@@ -163,7 +163,7 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
                 Text(content ?: if (error.isNotBlank()) error else "Opening text…", color = if (error.isNotBlank()) Gold else White, fontSize = 13.sp, lineHeight = 20.sp)
                 if (truncated) {
                     Text(
-                        "Preview limited to the first 1 MB of text. Your original file has not been changed.",
+                        "Preview limited to the first 1,000,000 characters. Your original file has not been changed.",
                         color = Gold,
                         fontSize = 10.sp,
                         lineHeight = 15.sp,
@@ -172,6 +172,6 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
                 }
             }
         }
-        Text("Local text reader · up to 1 MB displayed per file", color = Muted, fontSize = 10.sp)
+        Text("Local text reader · up to 1,000,000 characters displayed", color = Muted, fontSize = 10.sp)
     }
 }
