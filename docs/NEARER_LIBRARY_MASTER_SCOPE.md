@@ -131,6 +131,7 @@ The following repairs are now part of the active branch and must remain in the f
 - PDF render sizing has focused JVM tests for landscape pages, extreme portrait pages, bounded upscaling and invalid inputs.
 - Bible pack import now has Android instrumentation coverage for successful commit, checksum rejection before transaction start, unsafe archive path rejection and rollback after a simulated target write failure.
 - A database-backed replacement test installs a valid translation, attempts a duplicate-verse replacement, and verifies SQLite rollback preserves the previously installed translation and verse data.
+- Bible and lexicon NDJSON import now reads records in bounded chunks and rejects any individual record above 256 KiB before building an unbounded line string; JVM tests cover CRLF, final unterminated records, exact limits and oversized records.
 
 These are code changes, not yet proof of successful exact-head CI or physical-device behaviour. Re-run the relevant JVM/instrumentation/build checks against the final PR head and record phone acceptance separately.
 
