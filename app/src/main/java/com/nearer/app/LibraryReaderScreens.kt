@@ -140,16 +140,20 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
 internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
     var content by remember(uri) { mutableStateOf<String?>(null) }
+    var truncated by remember(uri) { mutableStateOf(false) }
     var error by remember(uri) { mutableStateOf("") }
     LaunchedEffect(uri) {
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                    reader.readText().take(1_000_000)
+                    readLibraryTextBounded(reader)
                 } ?: throw IllegalStateException("Android could not open this text file.")
             }
         }
-        result.onSuccess { content = it }.onFailure { error = it.message ?: "Unable to read this file." }
+        result.onSuccess {
+            content = it.text
+            truncated = it.truncated
+        }.onFailure { error = it.message ?: "Unable to read this file." }
     }
     Column(Modifier.fillMaxSize().background(Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
@@ -157,6 +161,15 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp)) {
                 Text(content ?: if (error.isNotBlank()) error else "Opening text…", color = if (error.isNotBlank()) Gold else White, fontSize = 13.sp, lineHeight = 20.sp)
+                if (truncated) {
+                    Text(
+                        "Preview limited to the first 1 MB of text. Your original file has not been changed.",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+                }
             }
         }
         Text("Local text reader · up to 1 MB displayed per file", color = Muted, fontSize = 10.sp)
