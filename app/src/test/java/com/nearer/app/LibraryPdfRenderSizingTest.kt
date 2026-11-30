@@ -44,6 +44,24 @@ class LibraryPdfRenderSizingTest {
         assertTrue(size.width.toLong() * size.height <= 500_000L)
     }
 
+    @Test
+    fun extremeOnePixelWidePageStillRespectsPixelBudget() {
+        val size = libraryPdfRenderSize(pageWidth = 1, pageHeight = Int.MAX_VALUE)
+
+        assertEquals(1, size.width)
+        assertTrue(size.height.toLong() <= 4_000_000L)
+        assertTrue(size.width.toLong() * size.height <= 4_000_000L)
+    }
+
+    @Test
+    fun extremeOnePixelTallPageStillRespectsPixelBudget() {
+        val size = libraryPdfRenderSize(pageWidth = Int.MAX_VALUE, pageHeight = 1)
+
+        assertEquals(1, size.height)
+        assertTrue(size.width.toLong() <= 4_000_000L)
+        assertTrue(size.width.toLong() * size.height <= 4_000_000L)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsZeroWidth() {
         libraryPdfRenderSize(pageWidth = 0, pageHeight = 100)
