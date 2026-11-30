@@ -71,6 +71,39 @@ class BiblePackImporterInstrumentedTest {
     }
 
     @Test
+    fun failedReplacementPreservesPreviouslyInstalledTranslation() {
+        context.deleteDatabase("nearer_word.db")
+        val database = BibleLocalDatabase(context)
+        val original = createPack()
+        val invalidReplacement = createPack(
+            duplicateVerse = true,
+            translationName = "Replacement That Must Not Commit"
+        )
+        try {
+            val first = BiblePackImporter(context, SqliteBiblePackInstallTarget(database))
+                .import(original)
+            assertEquals(1, first.importedVerses)
+
+            val failure = runCatching {
+                BiblePackImporter(context, SqliteBiblePackInstallTarget(database))
+                    .import(invalidReplacement)
+            }.exceptionOrNull()
+            assertTrue("Duplicate verse should abort replacement.", failure is IllegalArgumentException)
+
+            val installed = database.listTranslations().single { it.id == "TEST" }
+            assertEquals("Test English", installed.name)
+            val verses = database.readChapter("TEST", "GEN", 1)
+            assertEquals(1, verses.size)
+            assertEquals("In the beginning.", verses.single().text)
+        } finally {
+            original.delete()
+            invalidReplacement.delete()
+            database.close()
+            context.deleteDatabase("nearer_word.db")
+        }
+    }
+
+    @Test
     fun unsafeArchivePathIsRejectedBeforeInstallBegins() {
         val file = createPack(includeUnsafeEntry = true)
         val target = RecordingInstallTarget()
@@ -87,18 +120,20 @@ class BiblePackImporterInstrumentedTest {
 
     private fun createPack(
         checksumOverride: String? = null,
-        includeUnsafeEntry: Boolean = false
+        includeUnsafeEntry: Boolean = false,
+        duplicateVerse: Boolean = false,
+        translationName: String = "Test English"
     ): File {
-        val scripture = (
-            JSONObject()
-                .put("translationId", "TEST")
-                .put("bookId", "GEN")
-                .put("bookName", "Genesis")
-                .put("chapter", 1)
-                .put("verse", 1)
-                .put("text", "In the beginning.")
-                .toString() + "\n"
-            ).toByteArray(Charsets.UTF_8)
+        val verseLine = JSONObject()
+            .put("translationId", "TEST")
+            .put("bookId", "GEN")
+            .put("bookName", "Genesis")
+            .put("chapter", 1)
+            .put("verse", 1)
+            .put("text", "In the beginning.")
+            .toString()
+        val scripture = (verseLine + "\n" + if (duplicateVerse) verseLine + "\n" else "")
+            .toByteArray(Charsets.UTF_8)
         val books = (
             JSONObject()
                 .put("bookId", "GEN")
@@ -115,7 +150,7 @@ class BiblePackImporterInstrumentedTest {
             .put("packId", "test-pack")
             .put("version", 1)
             .put("translationId", "TEST")
-            .put("translationName", "Test English")
+            .put("translationName", translationName)
             .put("languageTag", "en")
             .put("languageName", "English")
             .put("abbreviation", "TST")
@@ -124,7 +159,7 @@ class BiblePackImporterInstrumentedTest {
             .put("licenseId", "public-domain")
             .put("coverage", "PARTIAL")
             .put("bookCount", 1)
-            .put("verseCount", 1)
+            .put("verseCount", if (duplicateVerse) 2 else 1)
             .put("sha256", checksum)
             .put("minimumReaderVersion", 1)
             .put("attribution", "NeaRer test fixture")
