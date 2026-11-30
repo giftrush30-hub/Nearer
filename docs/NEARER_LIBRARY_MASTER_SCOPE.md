@@ -127,6 +127,7 @@ The PR #313 head recorded before the latest follow-up was f5048814e4f0bb699c6f85
 - The Library home now links into one integrated Dictionary/Saved Words screen and routes locally selected audio files into a Media3 player screen.
 - A Media3 MediaSessionService now owns the ExoPlayer instance, exposes Android system media controls/notification, and supports a service-owned sleep timer. Audio URI and playback position are persisted locally and restored when the service is recreated.
 - The audio service uses Android's mediaPlayback foreground-service type and the matching permission. Exact-head CI and physical-device background/notification/timer behaviour remain required before claiming the audio feature validated.
+- When the sleep timer expires it pauses playback and saves the current URI/position rather than clearing the media item, so the listener can resume from the same point.
 - Generic annotation storage is implemented as a reusable data layer; EPUB/PDF/text selection-to-annotation UI and cross-format location adapters are still required before the generic annotation experience is complete.
 - Dictionary pack ingestion and local search are implemented, but a rights-cleared, populated English dictionary dataset is not bundled. The screen explicitly says when no pack is installed.
 
