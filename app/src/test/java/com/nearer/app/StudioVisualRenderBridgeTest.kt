@@ -78,6 +78,15 @@ class StudioVisualRenderBridgeTest {
         assertTrue(result.errors.any { it.contains("at most") })
     }
 
+    @Test fun refusesToCompileMasksUntilTheGpuMaskEffectIsIntegrated() {
+        val result = StudioVisualRenderBridge.compile(command(masks = listOf(
+            StudioMaskLayer("subject", StudioMask.Rectangle(0f, 0f, 1f, 1f))
+        )))
+        assertFalse(result.isValid)
+        assertTrue(result.effects.isEmpty())
+        assertTrue(result.errors.single().contains("not integrated"))
+    }
+
     @Test fun refusesToReturnPartialChainWhenAnyNodeIsUnsupported() {
         val result = StudioVisualRenderBridge.compile(command(
             effects = listOf(StudioVisualEffectNode("glow", StudioVisualEffectKind.GLOW)),
