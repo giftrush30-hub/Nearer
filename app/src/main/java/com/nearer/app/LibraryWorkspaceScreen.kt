@@ -101,8 +101,12 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     var showFavourites by remember { mutableStateOf(false) }
     var readingEntry by remember { mutableStateOf<LibraryEntry?>(null) }
     var showBible by remember { mutableStateOf(false) }
+    var showDictionary by remember { mutableStateOf(false) }
+    var audioEntry by remember { mutableStateOf<LibraryEntry?>(null) }
     var relinkTargetUri by remember { mutableStateOf<Uri?>(null) }
     BackHandler(enabled = showBible) { showBible = false }
+    BackHandler(enabled = showDictionary) { showDictionary = false }
+    BackHandler(enabled = audioEntry != null) { audioEntry = null }
 
     fun saveCollection() {
         val json = JSONArray()
@@ -205,6 +209,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
 
         when {
             entry.kind == "PDF" -> readingEntry = markOpened(entry)
+            entry.kind == "AUDIO" -> audioEntry = markOpened(entry)
             entry.kind == "BOOK" && entry.name.endsWith(".epub", true) -> {
                 runCatching {
                     context.startActivity(
@@ -238,6 +243,17 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
         (filter == "ALL" || entry.kind == filter) &&
             (!showFavourites || entry.favourite) &&
             (query.isBlank() || entry.name.contains(query.trim(), ignoreCase = true))
+    }
+
+    if (showDictionary) {
+        LibraryDictionaryScreen(onBack = { showDictionary = false })
+        return
+    }
+
+    if (audioEntry != null) {
+        val entry = audioEntry!!
+        LibraryAudioPlayerScreen(uri = entry.uri, title = entry.name, onBack = { audioEntry = null })
+        return
     }
 
     if (showBible) {
@@ -288,6 +304,20 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                 Button(onClick = { showBible = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                     Text("Open NeaRer Word", fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { showDictionary = true }) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("DICTIONARY & SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Search installed offline definitions and keep a private vocabulary list on this phone.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("OPEN DICTIONARY  ›", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("AUDIO & AUDIOBOOKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Open an audio file from your collection for background playback, media controls and a sleep timer.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Choose AUDIO in the collection below to play.", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (continueReading.isNotEmpty()) {
