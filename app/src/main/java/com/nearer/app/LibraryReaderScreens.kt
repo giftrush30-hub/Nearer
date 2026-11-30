@@ -18,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -118,6 +120,7 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
             Button(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageCount > 0 && pageIndex < pageCount - 1 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("NEXT") }
         }
+        LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "page:$pageIndex")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 bookmarkedPage = pageIndex
@@ -172,6 +175,56 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
                 }
             }
         }
+        LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "text:0")
         Text("Local text reader · up to 1,000,000 characters displayed", color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: String) {
+    val context = LocalContext.current
+    val database = remember(context) { LibraryAnnotationsDatabase(context) }
+    var refresh by remember(documentKey, locationKey) { mutableStateOf(0) }
+    var note by remember(documentKey, locationKey) { mutableStateOf("") }
+    val annotations = remember(documentKey, locationKey, refresh) {
+        database.list(documentKey).filter { it.locationKey == locationKey }
+    }
+    Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("MY NOTES & BOOKMARKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    database.save(documentKey, locationKey, "BOOKMARK")
+                    refresh++
+                }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+                    Text("BOOKMARK HERE")
+                }
+                Button(onClick = {
+                    if (note.isNotBlank()) {
+                        database.save(documentKey, locationKey, "NOTE", body = note.trim())
+                        note = ""
+                        refresh++
+                    }
+                }, enabled = note.isNotBlank(), modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                    Text("SAVE NOTE")
+                }
+            }
+            TextField(value = note, onValueChange = { note = it.take(2_000) },
+                modifier = Modifier.fillMaxWidth(), placeholder = { Text("Write a private note for this location") },
+                colors = TextFieldDefaults.colors(focusedContainerColor = Midnight, unfocusedContainerColor = Midnight,
+                    focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
+                    focusedIndicatorColor = Mint, unfocusedIndicatorColor = Midnight))
+            annotations.forEach { item ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (item.kind == "BOOKMARK") "Saved bookmark" else item.body,
+                        color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    Text("REMOVE", color = Gold, fontSize = 9.sp,
+                        modifier = Modifier.clickable { database.delete(item.id); refresh++ })
+                }
+            }
+            Text("Stored privately on this phone.", color = Muted, fontSize = 9.sp)
+        }
     }
 }
