@@ -62,9 +62,9 @@ internal object StudioVisualRenderBridge {
         if (!plan.isValid) return StudioVisualRenderCompilation(emptyList(), plan.errors)
         val visual = StudioMedia3EffectCompiler.compile(command.effects)
         val transform = StudioMedia3TransformCompiler.compile(command.transform)
-        val maskEffects = if (command.masks.isEmpty()) emptyList() else listOf(
-            StudioGpuMaskEffect(command.masks)
-        )
-        return StudioVisualRenderCompilation(visual.effects + maskEffects + transform.effects, emptyList())
+        if (command.masks.isNotEmpty()) {
+            return StudioVisualRenderCompilation(emptyList(), listOf("GPU mask effect is not integrated in this build."))
+        }
+        return StudioVisualRenderCompilation(visual.effects + transform.effects, emptyList())
     }
 }
