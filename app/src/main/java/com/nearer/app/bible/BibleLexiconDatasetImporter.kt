@@ -40,7 +40,7 @@ class BibleLexiconDatasetImporter(
         try {
             BufferedReader(InputStreamReader(entriesStream,Charsets.UTF_8)).use { reader ->
                 reader.forEachBoundedLine { line ->
-                    if(line.isBlank()) return@forEachLine
+                    if(line.isBlank()) return@forEachBoundedLine
                     require(++entries<=maxEntries) { "Lexicon dataset exceeds its entry limit." }
                     val json=JSONObject(line)
                     val language=when(json.getString("languageCode")) {
@@ -68,7 +68,7 @@ class BibleLexiconDatasetImporter(
             }
             BufferedReader(InputStreamReader(alignmentsStream,Charsets.UTF_8)).use { reader ->
                 reader.forEachBoundedLine { line ->
-                    if(line.isBlank()) return@forEachLine
+                    if(line.isBlank()) return@forEachBoundedLine
                     require(++alignments<=maxAlignments) { "Word alignment dataset exceeds its limit." }
                     val json=JSONObject(line)
                     val translationId=json.getString("translationId")
