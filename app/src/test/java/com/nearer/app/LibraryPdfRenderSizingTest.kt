@@ -31,6 +31,19 @@ class LibraryPdfRenderSizingTest {
         )
     }
 
+    @Test
+    fun honoursCustomWidthAndSmallerPixelBudgetTogether() {
+        val size = libraryPdfRenderSize(
+            pageWidth = 4000,
+            pageHeight = 3000,
+            maxWidth = 800,
+            maxPixels = 500_000L
+        )
+
+        assertEquals(800, size.width)
+        assertTrue(size.width.toLong() * size.height <= 500_000L)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsZeroWidth() {
         libraryPdfRenderSize(pageWidth = 0, pageHeight = 100)
