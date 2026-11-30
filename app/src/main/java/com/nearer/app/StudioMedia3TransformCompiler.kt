@@ -105,7 +105,8 @@ internal object StudioTransformEffectPlanner {
 
 /**
  * Compiles the pure transform plan into Media3 GPU effects.
- * Translation remains rejected until the custom compositor matrix pass exists. Mask feathering\n * is validated here and applied by the dedicated GPU mask pass.
+ * Translation remains rejected until the custom compositor matrix pass exists.
+ * Mask feathering is validated here and applied by the dedicated GPU mask pass.
  */
 @UnstableApi
 internal object StudioMedia3TransformCompiler {
