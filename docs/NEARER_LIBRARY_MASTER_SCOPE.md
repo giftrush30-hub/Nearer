@@ -127,6 +127,7 @@ The following repairs are now part of the active branch and must remain in the f
 - EPUB publication lifecycle: close the opened Readium Publication whenever its host Activity is torn down, including configuration changes and normal finish.
 - Library document permission recovery: retain collection metadata when Android no longer reports a persisted read grant; visibly mark the entry as needing access renewal and allow the user to select the replacement document URI while preserving its favourite and added-time metadata.
 - PDF rendering: cap rendered page bitmaps at a 1600-pixel width and 4,000,000-pixel budget, close every opened PdfRenderer.Page in a finally block, and recycle a partially rendered bitmap if rendering throws.
+- Plain-text reading: stream a bounded 1,000,000-character preview rather than reading an entire potentially huge file into memory, and clearly disclose when the preview is truncated without changing the original.
 - PDF render sizing has focused JVM tests for landscape pages, extreme portrait pages, bounded upscaling and invalid inputs.
 
 These are code changes, not yet proof of successful exact-head CI or physical-device behaviour. Re-run the relevant JVM/instrumentation/build checks against the final PR head and record phone acceptance separately.
