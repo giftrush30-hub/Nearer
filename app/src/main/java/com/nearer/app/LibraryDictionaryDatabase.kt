@@ -120,6 +120,35 @@ internal class LibraryDictionaryDatabase(context: Context) :
             put("headword", word); put("looked_up_at", System.currentTimeMillis())
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
+    fun installPack(manifestSource: String, manifestLicense: String, manifestAttribution: String, records: Sequence<DictionaryDefinition>): Int {
+        require(manifestSource.isNotBlank() && manifestLicense.isNotBlank() && manifestAttribution.isNotBlank()) {
+            "Dictionary pack manifest must identify source, licence and attribution."
+        }
+        val db = writableDatabase
+        var count = 0
+        db.beginTransaction()
+        try {
+            records.forEach { entry ->
+                require(entry.headword.isNotBlank() && entry.headword.length <= 100)
+                require(entry.definition.isNotBlank() && entry.definition.length <= 20_000)
+                db.insertWithOnConflict("dictionary_entries", null, ContentValues().apply {
+                    put("headword", entry.headword.trim())
+                    put("normalized", normalize(entry.headword))
+                    put("pronunciation", entry.pronunciation.take(200))
+                    put("part_of_speech", entry.partOfSpeech.take(100))
+                    put("definition", entry.definition)
+                    put("examples", entry.examples.take(10_000))
+                    put("source", manifestSource); put("license", manifestLicense)
+                    put("attribution", manifestAttribution)
+                }, SQLiteDatabase.CONFLICT_REPLACE)
+                count++
+            }
+            require(count > 0) { "Dictionary pack contains no entries." }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        return count
+    }
+
     fun entryCount(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM dictionary_entries", null).use {
         if (it.moveToFirst()) it.getInt(0) else 0
     }
