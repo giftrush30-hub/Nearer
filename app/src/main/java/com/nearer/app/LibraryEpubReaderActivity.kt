@@ -42,6 +42,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
     private lateinit var navigatorContainer: FrameLayout
     private lateinit var statusText: TextView
     private lateinit var titleText: TextView
+    private var activeReaderPreferences = EpubPreferences()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Readium's navigator fragment needs a factory during Android process restoration.
@@ -159,6 +160,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                 } else null
 
                 val preferences = loadReaderPreferences(progressPrefs, uriString)
+                activeReaderPreferences = preferences
                 val factory = EpubNavigatorFactory(
                     publication = publication,
                     configuration = EpubNavigatorFactory.Configuration(
@@ -191,7 +193,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                     showTableOfContents(publication.tableOfContents, navigator)
                 }
                 addToolbarAction(toolbar, "Aa") {
-                    showReaderSettings(preferences, progressPrefs, uriString, navigator)
+                    showReaderSettings(progressPrefs, uriString, navigator)
                 }
                 (navigator as? OverflowableNavigator)?.addInputListener(
                     DirectionalNavigationAdapter(navigator, animatedTransition = true)
@@ -265,11 +267,11 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
     }
 
     private fun showReaderSettings(
-        current: EpubPreferences,
         preferences: android.content.SharedPreferences,
         uri: String,
         navigator: EpubNavigatorFragment
     ) {
+        val current = activeReaderPreferences
         val currentFont = current.fontSize ?: 1.0
         val options = arrayOf(
             "Smaller text",
@@ -290,6 +292,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                     4 -> current.copy(theme = Theme.DARK)
                     else -> EpubPreferences(fontSize = 1.0, theme = Theme.LIGHT)
                 }
+                activeReaderPreferences = updated
                 preferences.edit()
                     .putFloat("epub-font-size:$uri", (updated.fontSize ?: 1.0).toFloat())
                     .putString("epub-theme:$uri", (updated.theme ?: Theme.LIGHT).name)
