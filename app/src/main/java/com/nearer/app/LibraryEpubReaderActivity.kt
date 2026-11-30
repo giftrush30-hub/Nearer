@@ -308,11 +308,11 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) {
-            publicationToClose?.close()
-            publicationToClose = null
-        }
+        // The navigator and Activity are both being torn down for finishing, configuration
+        // changes, and process recreation. Release the opened publication in every case.
         super.onDestroy()
+        publicationToClose?.close()
+        publicationToClose = null
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
