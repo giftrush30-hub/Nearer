@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -166,6 +167,12 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                     )
                     saveCollection()
                 }
+            }.onFailure { failure ->
+                Toast.makeText(
+                    context,
+                    failure.message ?: "NeaRer could not restore access to that file. Please try again.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
