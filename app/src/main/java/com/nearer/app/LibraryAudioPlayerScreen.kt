@@ -53,8 +53,11 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
             runCatching {
                 val mediaController = future.get()
                 controller = mediaController
-                mediaController.setMediaItem(MediaItem.fromUri(uri))
-                mediaController.prepare()
+                val alreadyLoaded = mediaController.currentMediaItem?.localConfiguration?.uri == uri
+                if (!alreadyLoaded) {
+                    mediaController.setMediaItem(MediaItem.fromUri(uri))
+                    mediaController.prepare()
+                }
                 mediaController.play()
             }
         }, executor)
