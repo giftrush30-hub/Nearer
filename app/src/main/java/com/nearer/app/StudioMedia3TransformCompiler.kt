@@ -75,7 +75,6 @@ internal object StudioTransformEffectPlanner {
         }
         if (transform.blurRadius !in 0f..64f) errors += "Layer blur radius must be within 0..64."
         if (transform.maskFeather !in 0f..0.25f) errors += "Mask feather must be within 0..0.25."
-        else if (transform.maskFeather > 0f) errors += "Feathered masks require the custom mask compositor and are not yet supported."
 
         if (errors.isNotEmpty()) return StudioTransformPlanCompilation(null, errors)
 
@@ -106,7 +105,7 @@ internal object StudioTransformEffectPlanner {
 
 /**
  * Compiles the pure transform plan into Media3 GPU effects.
- * Translation and feathered masks are rejected until a custom compositor pass exists.
+ * Translation remains rejected until the custom compositor matrix pass exists. Mask feathering\n * is validated here and applied by the dedicated GPU mask pass.
  */
 @UnstableApi
 internal object StudioMedia3TransformCompiler {
