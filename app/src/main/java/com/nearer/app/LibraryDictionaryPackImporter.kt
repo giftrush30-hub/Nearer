@@ -19,8 +19,8 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
         fun importFrom(context: Context, uri: android.net.Uri): Int {
             val database = LibraryDictionaryDatabase(context)
             val resolver = context.contentResolver
-            val manifestBytes = java.io.ByteArrayOutputStream()
             val records = mutableListOf<DictionaryDefinition>()
+            val seenEntries = mutableSetOf<String>()
             var expandedBytes = 0L
             var manifest: JSONObject? = null
             var entriesDigest: String? = null
@@ -33,6 +33,7 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
                             entry.name.split('/').none { it == ".." || it.isBlank() }) {
                             "Dictionary pack contains an unsafe archive path."
                         }
+                        require(seenEntries.add(entry.name)) { "Duplicate dictionary archive entry." }
                         when (entry.name) {
                             "manifest.json" -> {
                                 require(manifest == null) { "Duplicate dictionary manifest." }
@@ -82,7 +83,11 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
             require(entriesDigest.equals(meta.getString("entriesSha256"), ignoreCase = true)) {
                 "Dictionary pack checksum does not match."
             }
-            return database.installPack(source, license, attribution, records.asSequence())
+            return try {
+                database.installPack(source, license, attribution, records.asSequence())
+            } finally {
+                database.close()
+            }
         }
 
         private const val MAX_MANIFEST_BYTES = 64 * 1024
