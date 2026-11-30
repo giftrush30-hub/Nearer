@@ -47,6 +47,9 @@ class LibraryEpubReaderInstrumentedTest {
                 assertTrue(publication.conformsTo(Publication.Profile.EPUB))
                 assertEquals(1, publication.readingOrder.size)
                 assertEquals("chapter.xhtml", publication.readingOrder.single().href.toString().substringAfterLast('/'))
+                assertEquals(1, publication.tableOfContents.size)
+                assertEquals("Chapter One", publication.tableOfContents.single().title)
+                assertEquals("chapter.xhtml", publication.tableOfContents.single().href.toString().substringAfterLast('/'))
             } finally {
                 publication.close()
             }
@@ -82,9 +85,16 @@ class LibraryEpubReaderInstrumentedTest {
                     <dc:title>NeaRer EPUB Fixture</dc:title>
                     <dc:language>en</dc:language>
                   </metadata>
-                  <manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest>
+                  <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest>
                   <spine><itemref idref="chapter"/></spine>
                 </package>
+            """.trimIndent())
+            zipEntry(zip, "OEBPS/nav.xhtml", """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en">
+                  <head><title>Contents</title></head>
+                  <body><nav epub:type="toc"><h1>Contents</h1><ol><li><a href="chapter.xhtml">Chapter One</a></li></ol></nav></body>
+                </html>
             """.trimIndent())
             zipEntry(zip, "OEBPS/chapter.xhtml", """
                 <?xml version="1.0" encoding="UTF-8"?>
