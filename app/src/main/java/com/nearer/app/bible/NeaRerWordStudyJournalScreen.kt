@@ -37,11 +37,11 @@ fun NeaRerWordStudyJournalScreen(
     onDeleteBookmark:(String)->Unit,
     onDeleteHighlight:(String)->Unit,
     onOpenReference:(String,String,Int,Int?)->Unit,
+    modifier:Modifier=Modifier,
     defaultTranslationId:String?=null,
     defaultBookId:String?=null,
     defaultChapter:Int?=null,
-    defaultVerse:Int?=null,
-    modifier:Modifier=Modifier
+    defaultVerse:Int?=null
 ) {
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
