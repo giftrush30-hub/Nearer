@@ -63,13 +63,23 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                         require(renderer.pageCount > 0) { "This PDF has no readable pages." }
                         val safePage = pageIndex.coerceIn(0, renderer.pageCount - 1)
                         val page = renderer.openPage(safePage)
-                        val scale = minOf(2.0, 1600.0 / page.width.toDouble())
-                        val width = (page.width * scale).toInt().coerceAtLeast(1)
-                        val height = (page.height * scale).toInt().coerceAtLeast(1)
-                        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                        page.render(output, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        page.close()
-                        output to renderer.pageCount
+                        try {
+                            val renderSize = libraryPdfRenderSize(page.width, page.height)
+                            val output = Bitmap.createBitmap(
+                                renderSize.width,
+                                renderSize.height,
+                                Bitmap.Config.ARGB_8888
+                            )
+                            try {
+                                page.render(output, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                output to renderer.pageCount
+                            } catch (failure: Throwable) {
+                                output.recycle()
+                                throw failure
+                            }
+                        } finally {
+                            page.close()
+                        }
                     }
                 }
             }
