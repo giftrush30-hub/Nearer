@@ -17,6 +17,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +39,13 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
     var refresh by remember { mutableStateOf(0) }
     val results = remember(query, refresh) { database.search(query) }
     val saved = remember(refresh) { database.savedWords() }
+    val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            LibraryDictionaryPackImporter(context).import(uri)
+        }.onSuccess { count -> Toast.makeText(context, "Installed $count dictionary entries.", Toast.LENGTH_LONG).show(); refresh++ }
+            .onFailure { Toast.makeText(context, it.message ?: "Dictionary pack could not be installed.", Toast.LENGTH_LONG).show() }
+    }
     val history = remember(refresh) { database.history() }
 
     Column(Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -49,6 +59,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
             colors = TextFieldDefaults.colors(focusedContainerColor = Panel, unfocusedContainerColor = Panel,
                 focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
                 focusedIndicatorColor = Mint, unfocusedIndicatorColor = Panel))
+        Button(onClick = { packPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("INSTALL OFFLINE DICTIONARY PACK") }
         if (database.entryCount() == 0) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
