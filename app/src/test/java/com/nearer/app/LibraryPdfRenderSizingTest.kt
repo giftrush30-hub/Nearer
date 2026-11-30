@@ -1,0 +1,43 @@
+package com.nearer.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LibraryPdfRenderSizingTest {
+    @Test
+    fun keepsNormalLandscapePageWithinWidthAndPixelBudgets() {
+        val size = libraryPdfRenderSize(pageWidth = 2400, pageHeight = 1600)
+
+        assertEquals(1600, size.width)
+        assertTrue(size.height > 0)
+        assertTrue(size.width.toLong() * size.height <= 4_000_000L)
+    }
+
+    @Test
+    fun limitsVeryTallPortraitPageByPixelBudget() {
+        val size = libraryPdfRenderSize(pageWidth = 1000, pageHeight = 20_000)
+
+        assertTrue(size.width <= 1600)
+        assertTrue(size.height > size.width)
+        assertTrue(size.width.toLong() * size.height <= 4_000_000L)
+    }
+
+    @Test
+    fun permitsSmallPagesToScaleUpWithoutExceedingTwoTimes() {
+        assertEquals(
+            LibraryPdfRenderSize(200, 300),
+            libraryPdfRenderSize(pageWidth = 100, pageHeight = 150)
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsZeroWidth() {
+        libraryPdfRenderSize(pageWidth = 0, pageHeight = 100)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsInvalidPixelBudget() {
+        libraryPdfRenderSize(pageWidth = 100, pageHeight = 100, maxPixels = 0)
+    }
+}
