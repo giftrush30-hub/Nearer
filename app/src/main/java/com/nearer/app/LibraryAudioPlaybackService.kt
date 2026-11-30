@@ -14,6 +14,17 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val timerHandler = Handler(Looper.getMainLooper())
     private var timerDeadline = 0L
+    private val persistPlayback = object : Runnable {
+        override fun run() {
+            val player = session?.player ?: return
+            val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(KEY_URI, currentUri)
+                .putLong(KEY_POSITION, player.currentPosition.coerceAtLeast(0L))
+                .apply()
+            if (player.isPlaying) timerHandler.postDelayed(this, POSITION_SAVE_INTERVAL_MS)
+        }
+    }
     private val stopForTimer = Runnable {
         session?.player?.let { player ->
             player.pause()
@@ -23,6 +34,7 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
                 .apply()
         }
         timerDeadline = 0L
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_TIMER_DEADLINE).apply()
     }
 
     override fun onCreate() {
@@ -31,6 +43,7 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
         val saved = getSharedPreferences(PREFS, MODE_PRIVATE)
         val savedUri = saved.getString(KEY_URI, null)
         val savedPosition = saved.getLong(KEY_POSITION, 0L).coerceAtLeast(0L)
+        timerDeadline = saved.getLong(KEY_TIMER_DEADLINE, 0L)
         if (!savedUri.isNullOrBlank()) {
             player.setMediaItem(androidx.media3.common.MediaItem.fromUri(savedUri))
             player.prepare()
@@ -43,12 +56,26 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
             }
         })
         session = MediaSession.Builder(this, player).build()
+        if (timerDeadline > System.currentTimeMillis()) {
+            timerHandler.postDelayed(stopForTimer, timerDeadline - System.currentTimeMillis())
+        } else if (timerDeadline != 0L) {
+            timerDeadline = 0L
+            saved.edit().remove(KEY_TIMER_DEADLINE).apply()
+        }
+        timerHandler.post(persistPlayback)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
         timerHandler.removeCallbacks(stopForTimer)
+        timerHandler.removeCallbacks(persistPlayback)
+        session?.player?.let { player ->
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(KEY_URI, player.currentMediaItem?.localConfiguration?.uri?.toString())
+                .putLong(KEY_POSITION, player.currentPosition.coerceAtLeast(0L))
+                .apply()
+        }
         session?.let {
             it.player.release()
             it.release()
@@ -63,6 +90,8 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
         private const val PREFS = "nearer_library_audio_resume"
         private const val KEY_URI = "last_uri"
         private const val KEY_POSITION = "last_position"
+        private const val KEY_TIMER_DEADLINE = "sleep_timer_deadline"
+        private const val POSITION_SAVE_INTERVAL_MS = 5_000L
     }
 
     override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
@@ -70,6 +99,7 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
             val minutes = intent.getIntExtra(EXTRA_TIMER_MINUTES, 0).coerceIn(0, 240)
             timerHandler.removeCallbacks(stopForTimer)
             timerDeadline = if (minutes == 0) 0L else System.currentTimeMillis() + minutes * 60_000L
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putLong(KEY_TIMER_DEADLINE, timerDeadline).apply()
             if (minutes > 0) timerHandler.postDelayed(stopForTimer, minutes * 60_000L)
         }
         return super.onStartCommand(intent, flags, startId)
