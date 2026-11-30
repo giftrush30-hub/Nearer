@@ -1,0 +1,145 @@
+# NeaRer Library — master product scope and completion contract
+
+**Purpose:** Preserve the complete Library vision agreed during NeaRer planning, so new conversations and parallel work do not silently narrow the department to only a Bible screen or an EPUB reader.
+
+**Product identity:** One beginner-friendly Library department. It is the user's private reading, Scripture study, reference, document and listening home. It is offline-first, locally useful without an account, and does not require a cloud backend for reading or study.
+
+## 1. The complete Library shelves
+
+The Library home should remain simple and recognizable. The primary shelves are Continue Reading, My Books, Bible / NeaRer Word, Dictionary, Documents, Audio, Downloads and Saved Words. Keep advanced tools inside the shelf where they belong; do not turn the home screen into a crowded control panel.
+
+### Books and general reading
+
+- Import and organize user-selected EPUB 2/3, PDF, text and supported document formats.
+- Preserve source document URIs and permissions; do not copy large originals unless the user explicitly chooses an app-managed copy.
+- Provide a comfortable paper-like reading experience, animated directional page navigation where supported, readable scrolling mode, progress restoration and local bookmarks.
+- EPUB controls: table of contents, font size, reading theme (light, sepia, dark), and accessible navigation.
+- Support metadata/cover display where available, favourites, search/filter, reading history and Continue Reading.
+- Keep fixed-layout EPUB and PDF behaviour honest: they cannot always reflow like ordinary text.
+- Never bypass DRM or claim unsupported protected formats are readable.
+
+### Bible and NeaRer Word
+
+- Full offline Scripture reading after the user installs an edition pack.
+- Multiple translations and language editions, chapter/verse navigation, full-text search, side-by-side comparison, and clear full-Bible / New Testament / Scripture-portion coverage labels.
+- Nigerian languages are a major discovery and rights-clearance priority, alongside international languages. Catalogue leads are not approved downloads until the exact edition and offline redistribution rights are confirmed.
+- Display each edition's source, licence, attribution and required copyright notice at the point of use.
+- Personal study tools: verse bookmarks, highlights, private notes/journal, reading plans, completed-day tracking and restored reading position.
+- Original-language study for Biblical Hebrew, Biblical Aramaic and Koine Greek. Search script, transliteration, lemma, Strong number and gloss where source data supports it.
+- A selected translated word may open an original-language entry only when trusted, imported source-token alignment maps it. If alignment is absent or ambiguous, say it is unavailable; never fabricate a Greek/Hebrew equivalent.
+- Locally imported Bible audio must remain user-controlled and rights-cleared.
+- Further study ideas from brainstorming include maps, timelines, historical/contextual learning aids, fellowship and a Bible companion experience. These are later extensions, not reasons to delay the reliable offline reader and study foundation.
+
+### Dictionary and saved words
+
+- General-purpose offline English dictionary first, followed by additional language dictionaries as rights-cleared datasets become available.
+- Local indexed lookup, alphabetical browsing, prefix search, normalized case/diacritics, headword, pronunciation/IPA when sourced, part of speech, senses, examples and cross-references.
+- Word selection from ordinary supported reading content should lead to dictionary lookup and saving a word; Bible word study remains linked to verified original-language alignment.
+- Saved words, favourites and search history stay local and are searchable.
+- Pronunciation is available only when an installed offline voice supports the language. Show missing voice/data clearly; do not promise universal offline speech.
+- Every imported dataset must preserve source and licence provenance. Wiktionary-derived data requires compliance with its applicable CC BY-SA/GFDL terms and attribution.
+
+### Documents and knowledge files
+
+- Keep the existing local collection, PDF reader and text reader working.
+- Support office/document formats only where an actual reader implementation exists; file recognition or categorization alone must not be described as full document rendering.
+- Provide stable local file organization, favourites, filtering, search, last-opened position and clear handling when the user revokes a file permission or moves/deletes the source.
+- Never silently discard user files or personal study data.
+
+### Audio and listening
+
+- User-owned audiobooks, imported Bible audio and recordings with remembered playback position.
+- Reliable pause/resume, seeking, track/chapter navigation, playback speed where supported, and a sleep timer.
+- User-controlled background playback with proper Android media-session/foreground-service behaviour, notification controls and lifecycle cleanup.
+- Optional text-to-speech for supported books/languages only when the device has the required voice data; state clearly when it is online-only or missing.
+- Synchronised text/audio position is a later capability requiring reliable chapter/track mapping; do not fake synchronisation.
+
+### Discovery, publishing and community
+
+- Optional catalogue discovery and content-pack updates. Reading installed content must never silently fetch remote resources.
+- Curated books and Bible editions, including Nigerian-language material, subject to title-by-title rights clearance.
+- Author/publisher profiles, submission, proof of distribution rights, licence metadata, moderation, user reports and takedown process are required before open publishing.
+- Recommendations should be useful and transparent, not a confusing feed or a requirement to use the Library.
+- Sponsorship, gifting, paid reading and author payouts were part of the broader brainstorm. They are deliberately deferred until the approved NeaRer Wallet/payment phase, with applicable payment/store compliance. No fake local balance, payment collection, or local preference used as proof of purchase.
+
+## 2. Non-negotiable product rules
+
+1. **Offline-first:** Reading, search, saved words, annotations and playback of installed/imported content must work in airplane mode once the relevant content is on the device.
+2. **No mandatory cloud:** Local reading and study do not depend on Firebase, Supabase or a cloud account.
+3. **No silent downloads:** Online discovery and updates are opt-in. Do not fetch large content while the user is reading.
+4. **Respect ownership:** Keep source files in place by default. Never automatically delete a user's books, notes, highlights, recordings or exports.
+5. **Safe imports:** Validate format/version, checksums, path names, archive size and expanded size; reject traversal and archive bombs; install transactionally; roll back failures; preserve the last known-good pack.
+6. **Rights before distribution:** Public-domain, licensed and unverified catalogue leads must be visibly distinguished. Viewing a translation elsewhere is not permission to redistribute it.
+7. **Privacy:** Notes, bookmarks, reading history and saved words remain on-device by default. No reading history is sent to publishers/providers by default.
+8. **Accessibility:** Large text, font scaling, TalkBack focus/order, readable contrast, RTL, keyboard navigation where available, and no page-turn-only interaction.
+9. **Honest format support:** Identify unsupported/corrupt files clearly; distinguish reflowable EPUB from fixed-layout content; never claim DRM bypass.
+10. **One Library:** Integrate features into the existing Library destination. Do not create duplicate Library modules or parallel standalone shelves outside the main workspace.
+
+## 3. Current implementation baseline (verified on PR #313 head before the latest follow-up changes)
+
+- Existing main-branch local file collection, PDF reader and text reader.
+- Recovered offline Scripture SQLite store and full-text search.
+- Versioned Bible pack validation/import, translation selection, chapter navigation and comparison.
+- Verse bookmarks, highlights, private notes and reading plans.
+- Greek/Hebrew lexicon import and source-token alignment safeguards; Aramaic is represented in the language model but a complete independently sourced Aramaic lexicon pack is not yet verified.
+- User-imported local Bible audio.
+- EPUB 2/3 opening through Readium 3.1.2, paginated animated directional navigation, and saved/restored reading progression.
+- Bible pack generation, verification and provenance tooling, plus focused JVM/instrumentation tests.
+
+The PR #313 head recorded before the latest follow-up was f5048814e4f0bb699c6f85b3c2682ada646c6139; exact-head workflows passed on that commit. Subsequent commits must be revalidated. The current code should not be called fully complete or physically validated until the exit gates below are met.
+
+## 4. Work still required, in priority order
+
+### P0 — finish the integrated base
+
+- Complete PR #313's current-head review and annotation audit; resolve real defects and rerun exact-head CI.
+- EPUB TOC navigation and persistent font-size/theme settings.
+- Reader state restoration, source permission loss/deletion handling, malformed/large EPUB tests, RTL and accessibility coverage.
+- Reconcile the Library shelf UX into one simple home: Continue Reading, Books, Bible, Dictionary, Documents, Audio, Downloads and Saved Words.
+- Review the existing document reader and make supported formats explicit.
+
+### P1 — close the everyday reading and study gaps
+
+- Unified generic book bookmarks, highlights and notes across formats where the format supports stable locations; preserve Bible verse-level data as its own semantic model.
+- General-purpose offline dictionary pack format, indexed database, importer, attribution and saved-word/history experience.
+- Text selection to dictionary lookup and annotation in ordinary EPUB/text content; PDF selection only where the renderer can support it reliably.
+- Audiobook track/chapter controls, resume, background playback, media notification and sleep timer.
+- Local opt-in reading goals, reminders and quiet hours.
+
+### P2 — content ecosystem and richer study
+
+- Rights-cleared Nigerian-language and international book/Bible catalogue, accurately labelled by language, canon and coverage.
+- Optional catalogue refresh and versioned pack updates with safe rollback.
+- Recommendations, learning aids, Bible maps/timelines and companion/fellowship features, each evaluated for offline support, privacy and a simple UX.
+- Publishing submission, rights verification, moderation, report/takedown and versioned distribution.
+
+### Deferred to later architecture
+
+- Paid reading, sponsored reading, gifting and author payouts: only after Wallet/payment partner architecture and policy review.
+- Cloud sync: optional future feature only; local functionality remains complete without it.
+- DRM-protected content: only if a lawful, supported DRM integration is explicitly selected; no bypass.
+
+## 5. Automated and physical acceptance gates
+
+### Automated tests
+
+- Importer: malformed manifest/JSON, unknown schema, duplicate IDs, unsafe paths, zip bombs, expanded-size limits, checksum mismatch, empty/truncated files, wrong counts, rollback and preservation of prior pack.
+- Database: migrations from every supported version, FTS search, unique constraints, large imports, concurrent access and preservation of personal data across content refresh.
+- Reader: EPUB 2 and EPUB 3 fixtures, missing resources, malformed archives, nested TOC, fixed-layout vs reflowable behaviour, font/theme persistence, RTL, process restart and revoked URI permissions.
+- Annotations: stable identity and location, create/edit/delete, duplicate prevention and no cross-book collisions.
+- Audio: local file import, unsupported/corrupt media, resume, lifecycle, background service and timer cleanup.
+- Rights: every distributable content pack has source, licence, attribution and copyright notice policy.
+- Build: exact PR-head JVM tests, tooling tests, manifest validation, relevant Android instrumentation, diagnostic lint report and debug APK assembly.
+
+### Physical-device acceptance (owner-run; CI is not a substitute)
+
+- Airplane mode after content installation.
+- Import/read/search/compare Scripture; notes/bookmarks/highlights/plans persist after force-stop/reopen.
+- EPUB/PDF open, page/scroll navigation, TOC, font/theme, progress restoration, RTL and accessibility.
+- Dictionary search, saved words, pronunciation voice availability.
+- Audio play/pause/seek/resume, screen-off/background, notification controls and sleep timer.
+- Low storage, large files, interrupted/failed imports, revoked file permission and app restart.
+- Check crashes, ANRs, battery use, responsiveness and unexpected network activity.
+- Record device model, Android version, app version, free storage, commit SHA and reproducible failures.
+
+**Completion rule:** Library is complete only when P0 and P1 are implemented and tested, P2/deferred work is clearly scoped in-product without misleading placeholders, all rights and safety gates are respected, exact-head CI is green, and the owner-run physical acceptance checklist is recorded. A green build or generated APK alone is not completion.
