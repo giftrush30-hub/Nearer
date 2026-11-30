@@ -38,6 +38,9 @@ internal object StudioVisualRenderBridge {
                 add("GPU mask pass supports at most ${MAX_GPU_MASKS} masks.")
             }
             addAll(command.masks.flatMap { StudioKeyframeEvaluator.validateMask(it).errors })
+            if (command.transform.maskFeather > 0f && command.masks.isEmpty()) {
+                add("Mask feathering requires at least one mask layer.")
+            }
         }
         val errors = visual.errors + transform.errors + maskErrors
         if (errors.isNotEmpty()) return StudioVisualRenderPlan(0, 0, 0, errors)
