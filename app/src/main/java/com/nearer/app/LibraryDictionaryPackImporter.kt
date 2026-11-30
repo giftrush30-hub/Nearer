@@ -17,7 +17,6 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
 
     companion object {
         fun importFrom(context: Context, uri: android.net.Uri): Int {
-            val database = LibraryDictionaryDatabase(context)
             val resolver = context.contentResolver
             val records = mutableListOf<DictionaryDefinition>()
             val seenEntries = mutableSetOf<String>()
@@ -48,10 +47,10 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
                                 var lineCount = 0
                                 while (true) {
                                     val line = reader.readLineBounded(MAX_RECORD_CHARS) ?: break
-                                    if (line.isBlank()) continue
                                     val bytes = (line + "\n").toByteArray(Charsets.UTF_8)
                                     expandedBytes += bytes.size
                                     require(expandedBytes <= MAX_EXPANDED_BYTES) { "Dictionary pack is larger than the allowed expanded size." }
+                                    if (line.isBlank()) continue
                                     digest.update(bytes)
                                     val item = JSONObject(line)
                                     records += DictionaryDefinition(
@@ -79,10 +78,14 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
             val source = meta.getString("source")
             val license = meta.getString("license")
             val attribution = meta.getString("attribution")
+            require(source.length <= 2_000 && license.length <= 2_000 && attribution.length <= 8_000) {
+                "Dictionary pack provenance fields exceed the permitted size."
+            }
             require(records.size == meta.getInt("entryCount")) { "Dictionary entry count does not match the manifest." }
             require(entriesDigest.equals(meta.getString("entriesSha256"), ignoreCase = true)) {
                 "Dictionary pack checksum does not match."
             }
+            val database = LibraryDictionaryDatabase(context)
             return try {
                 database.installPack(source, license, attribution, records.asSequence())
             } finally {
