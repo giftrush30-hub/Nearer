@@ -53,6 +53,8 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
             override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) {
                 val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
                 saved.edit().putString(KEY_URI, currentUri).putLong(KEY_POSITION, player.currentPosition.coerceAtLeast(0L)).apply()
+                timerHandler.removeCallbacks(persistPlayback)
+                if (player.isPlaying) timerHandler.postDelayed(persistPlayback, POSITION_SAVE_INTERVAL_MS)
             }
         })
         session = MediaSession.Builder(this, player).build()
@@ -62,7 +64,6 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
             timerDeadline = 0L
             saved.edit().remove(KEY_TIMER_DEADLINE).apply()
         }
-        timerHandler.post(persistPlayback)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
