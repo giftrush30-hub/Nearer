@@ -43,8 +43,8 @@ class BiblePackImporterInstrumentedTest {
         val file = createPack(checksumOverride = "0".repeat(64))
         val target = RecordingInstallTarget()
         try {
-            runCatching { BiblePackImporter(context, target).import(file) }
-                .onSuccess { error("A pack with a mismatched checksum must be rejected.") }
+            val failure = runCatching { BiblePackImporter(context, target).import(file) }.exceptionOrNull()
+            assertTrue("Checksum mismatch should be rejected with an argument error.", failure is IllegalArgumentException)
 
             assertFalse(target.began)
             assertFalse(target.committed)
@@ -59,8 +59,8 @@ class BiblePackImporterInstrumentedTest {
         val file = createPack()
         val target = RecordingInstallTarget(failOnVerse = true)
         try {
-            runCatching { BiblePackImporter(context, target).import(file) }
-                .onSuccess { error("The simulated target failure must abort installation.") }
+            val failure = runCatching { BiblePackImporter(context, target).import(file) }.exceptionOrNull()
+            assertTrue("The simulated target failure should propagate.", failure is IllegalStateException)
 
             assertTrue(target.began)
             assertFalse(target.committed)
@@ -75,8 +75,8 @@ class BiblePackImporterInstrumentedTest {
         val file = createPack(includeUnsafeEntry = true)
         val target = RecordingInstallTarget()
         try {
-            runCatching { BiblePackImporter(context, target).import(file) }
-                .onSuccess { error("An archive path traversal entry must be rejected.") }
+            val failure = runCatching { BiblePackImporter(context, target).import(file) }.exceptionOrNull()
+            assertTrue("Unsafe archive paths should be rejected with an argument error.", failure is IllegalArgumentException)
 
             assertFalse(target.began)
             assertFalse(File(context.cacheDir, "escape.txt").exists())
