@@ -224,7 +224,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     }
 
     val continueReading = entries
-        .filter { it.lastOpenedAt > 0L }
+        .filter { it.lastOpenedAt > 0L && it.kind in setOf("PDF", "BOOK", "TEXT", "WORD", "SHEET", "SLIDES") }
         .sortedByDescending { it.lastOpenedAt }
         .take(5)
 
