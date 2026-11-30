@@ -59,7 +59,7 @@ class BiblePackImporter(
                 target.installTranslation(manifest)
                 var booksImported=0
                 BufferedReader(InputStreamReader(booksFile.inputStream(),Charsets.UTF_8)).use { reader ->
-                    reader.forEachLine { line ->
+                    reader.forEachBoundedLine { line ->
                         if(line.isBlank()) return@forEachLine
                         val json=JSONObject(line)
                         target.putBook(BibleBook(
@@ -76,7 +76,7 @@ class BiblePackImporter(
                 }
                 require(booksImported==manifest.bookCount) { "Book count does not match manifest." }
                 BufferedReader(InputStreamReader(scriptureFile.inputStream(),Charsets.UTF_8)).use { reader ->
-                    reader.forEachLine { line ->
+                    reader.forEachBoundedLine { line ->
                         if(line.isBlank()) return@forEachLine
                         val json=JSONObject(line)
                         val translationId=json.getString("translationId")
