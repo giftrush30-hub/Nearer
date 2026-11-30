@@ -128,6 +128,7 @@ The following repairs are now part of the active branch and must remain in the f
 - Library document permission recovery: retain collection metadata when Android no longer reports a persisted read grant; visibly mark the entry as needing access renewal and allow the user to select the replacement document URI while preserving its favourite and added-time metadata.
 - PDF rendering: cap rendered page bitmaps at a 1600-pixel width and 4,000,000-pixel budget, close every opened PdfRenderer.Page in a finally block, and recycle a partially rendered bitmap if rendering throws.
 - Plain-text reading: stream a bounded 1,000,000-character preview rather than reading an entire potentially huge file into memory, and clearly disclose when the preview is truncated without changing the original.
+- The local collection now persists last-opened timestamps and surfaces a small Continue Reading shelf for supported reading/document types; media items are deliberately excluded from that shelf.
 - PDF render sizing has focused JVM tests for landscape pages, extreme portrait pages, bounded upscaling and invalid inputs.
 - Bible pack import now has Android instrumentation coverage for successful commit, checksum rejection before transaction start, unsafe archive path rejection and rollback after a simulated target write failure.
 - A database-backed replacement test installs a valid translation, attempts a duplicate-verse replacement, and verifies SQLite rollback preserves the previously installed translation and verse data.
