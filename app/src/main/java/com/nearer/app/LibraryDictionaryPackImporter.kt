@@ -12,19 +12,8 @@ import java.util.zip.ZipInputStream
  * The manifest must contain schemaVersion=1, source, license, attribution,
  * entryCount and entriesSha256. Archive expansion and each record are bounded.
  */
-internal class LibraryDictionaryPackImporter(context: Context) {
-    private val database = LibraryDictionaryDatabase(context)
-
-    fun import(uri: android.net.Uri): Int {
-        val resolver = database.readableDatabase // Force database initialization before archive parsing.
-        resolver.close()
-        val context = databaseContext(uri) // Kept separate so URI streams are opened by ContentResolver.
-        return context
-    }
-
-    private fun databaseContext(uri: android.net.Uri): Int = throw UnsupportedOperationException(
-        "Use importFrom(context, uri) to provide the Android content resolver."
-    )
+internal class LibraryDictionaryPackImporter(private val context: Context) {
+    fun import(uri: android.net.Uri): Int = importFrom(context, uri)
 
     companion object {
         fun importFrom(context: Context, uri: android.net.Uri): Int {
