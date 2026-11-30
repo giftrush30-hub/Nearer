@@ -129,6 +129,7 @@ The following repairs are now part of the active branch and must remain in the f
 - PDF rendering: cap rendered page bitmaps at a 1600-pixel width and 4,000,000-pixel budget, close every opened PdfRenderer.Page in a finally block, and recycle a partially rendered bitmap if rendering throws.
 - Plain-text reading: stream a bounded 1,000,000-character preview rather than reading an entire potentially huge file into memory, and clearly disclose when the preview is truncated without changing the original.
 - PDF render sizing has focused JVM tests for landscape pages, extreme portrait pages, bounded upscaling and invalid inputs.
+- Bible pack import now has Android instrumentation coverage for successful commit, checksum rejection before transaction start, unsafe archive path rejection and rollback after a simulated target write failure.
 
 These are code changes, not yet proof of successful exact-head CI or physical-device behaviour. Re-run the relevant JVM/instrumentation/build checks against the final PR head and record phone acceptance separately.
 
