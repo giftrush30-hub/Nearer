@@ -88,8 +88,9 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             if (saved != null) for (index in 0 until saved.length()) {
                 val item = saved.optJSONObject(index) ?: continue
                 val uri = runCatching { Uri.parse(item.optString("uri")) }.getOrNull() ?: continue
-                val granted = context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
-                if (granted) add(LibraryEntry(uri, item.optString("name", "Untitled"), item.optString("mime", "*/*"), item.optString("kind", "FILE"), item.optLong("size", 0L), item.optBoolean("favourite"), item.optLong("added")))
+                // Keep the collection record even when Android has revoked the URI grant.
+                // Dropping it here would silently erase the user's saved Library metadata.
+                add(LibraryEntry(uri, item.optString("name", "Untitled"), item.optString("mime", "*/*"), item.optString("kind", "FILE"), item.optLong("size", 0L), item.optBoolean("favourite"), item.optLong("added")))
             }
         }
     }
@@ -98,6 +99,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     var showFavourites by remember { mutableStateOf(false) }
     var readingEntry by remember { mutableStateOf<LibraryEntry?>(null) }
     var showBible by remember { mutableStateOf(false) }
+    var relinkTargetUri by remember { mutableStateOf<Uri?>(null) }
     BackHandler(enabled = showBible) { showBible = false }
 
     fun saveCollection() {
@@ -129,6 +131,43 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             }
         }
         saveCollection()
+    }
+
+    val relinkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { replacementUri ->
+        val previousUri = relinkTargetUri
+        relinkTargetUri = null
+        if (replacementUri != null && previousUri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    replacementUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                val index = entries.indexOfFirst { it.uri == previousUri }
+                if (index >= 0) {
+                    val previous = entries[index]
+                    var name = replacementUri.lastPathSegment?.substringAfterLast('/') ?: previous.name
+                    var size = 0L
+                    context.contentResolver.query(
+                        replacementUri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                        null, null, null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            if (nameIndex >= 0) name = cursor.getString(nameIndex) ?: name
+                            if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
+                        }
+                    }
+                    val mime = context.contentResolver.getType(replacementUri) ?: "*/*"
+                    entries[index] = LibraryEntry(
+                        replacementUri, name, mime, libraryKind(mime, name), size,
+                        previous.favourite, previous.addedAt
+                    )
+                    saveCollection()
+                }
+            }
+        }
     }
 
     val filtered = entries.filter { entry ->
@@ -245,7 +284,13 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(entry.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                            Text(entry.kind + "  •  " + librarySizeLabel(entry.sizeBytes), color = Muted, fontSize = 9.sp)
+                            val hasReadGrant = context.contentResolver.persistedUriPermissions.any { it.uri == entry.uri && it.isReadPermission }
+                            Text(
+                                entry.kind + "  •  " + librarySizeLabel(entry.sizeBytes) +
+                                    if (hasReadGrant) "" else "  •  ACCESS NEEDS RENEWAL",
+                                color = if (hasReadGrant) Muted else Gold,
+                                fontSize = 9.sp
+                            )
                         }
                         Text(if (entry.favourite) "★" else "☆", color = Gold, fontSize = 19.sp, modifier = Modifier.clickable {
                             val index = entries.indexOfFirst { it.uri == entry.uri }
@@ -254,8 +299,17 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                                 saveCollection()
                             }
                         }.padding(5.dp))
-                        Text(if (entry.kind == "PDF" || (entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain"))) "READ" else "OPEN", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                            if (entry.kind == "PDF") readingEntry = entry
+                        val hasReadGrant = context.contentResolver.persistedUriPermissions.any { it.uri == entry.uri && it.isReadPermission }
+                        Text(
+                            if (!hasReadGrant) "RELINK" else if (entry.kind == "PDF" || (entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain"))) "READ" else "OPEN",
+                            color = if (hasReadGrant) Mint else Gold,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable {
+                            if (!hasReadGrant) {
+                                relinkTargetUri = entry.uri
+                                relinkPicker.launch(arrayOf("*/*"))
+                            } else if (entry.kind == "PDF") readingEntry = entry
                             else if (entry.kind == "BOOK" && entry.name.endsWith(".epub", true)) {
                                 context.startActivity(
                                     Intent(context, LibraryEpubReaderActivity::class.java)
