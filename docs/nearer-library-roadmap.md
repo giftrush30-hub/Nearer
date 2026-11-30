@@ -38,8 +38,8 @@ The Library screen now has an entry point to NeaRer Word. This integration is pe
 
 ## Explicit gaps — do not claim these are complete
 
-1. General EPUB 2/3 reader integrated into the ordinary Books shelf.
-2. Realistic, accessible page-turn animation for ordinary books; current PDF renderer is not a general ebook page-turn engine.
+1. EPUB table-of-contents navigation, font-size/theme controls and fuller reader settings.
+2. Refine the accessible page-turn experience for ordinary books; current implementation uses Readium's animated directional navigation, but it is not a custom paper-curl engine.
 3. General-purpose English dictionary and language dictionaries with an offline data-pack installer.
 4. Word selection from ordinary EPUB/PDF/text content linked to dictionary lookup, saved words and annotations.
 5. Generic book highlights, notes and bookmarks across all supported formats.
@@ -51,9 +51,9 @@ The Library screen now has an entry point to NeaRer Word. This integration is pe
 
 ## Reader-engine research and decision
 
-Readium Kotlin Toolkit is the leading candidate for EPUB 2/3 and accessible reading, because its documented feature matrix includes reflowable EPUB pagination, RTL, search, highlighting and TTS. It also supports PDF and audiobook-related formats. It is a toolkit, not a complete Library product: NeaRer still owns the shelf UI, local catalogue, user progress and storage policy.
+Readium Kotlin Toolkit 3.1.2 has been selected and added to the app's Maven dependencies. The Library branch now includes a local EPUB 2/3 reader that opens a user-selected content URI without copying the original file, uses a paginated navigator with animated directional page navigation, and restores reading progression from local preferences. An Android instrumentation fixture exercises opening a minimal EPUB and reading its metadata/spine. These capabilities are implemented on the integration branch; exact-head validation after the branch was synchronized with current main is still required.
 
-The official Readium documentation lists Android/Kotlin/Gradle requirements by release. Before adding it, verify the exact version against NeaRer's current Kotlin, Gradle, compile SDK, min SDK and dependency constraints. Do not blindly upgrade the Android build stack or increase APK size. A small dependency spike and CI build must precede adoption.
+Readium is a toolkit, not a complete Library product: NeaRer still owns the shelf UI, local catalogue, user progress, content rights, annotations and storage policy. The current screen still needs a table-of-contents control, font-size/theme controls, and broader reader usability/accessibility coverage. DRM-restricted publications are not claimed supported; the app reports that it cannot unlock them.
 
 EPUB reflowable content should adapt to screen size and user font preferences; fixed-layout content is a different reading mode and cannot always be reflowed. Keep both modes honest. Page turning is a presentation preference, not a reason to break accessibility, text selection, RTL or reading position.
 
@@ -144,3 +144,15 @@ References:
 ## Physical acceptance remains with the project owner
 
 Use `docs/NEARER_WORD_DEVICE_SMOKE_TEST.md` for Bible/Word checks. Add ordinary EPUB/PDF, dictionary, audio, airplane-mode, low-memory, large-file, font scaling, TalkBack and RTL checks before declaring Library complete.
+
+
+## CI baseline and merge policy
+
+The Android validation workflow runs the full lint task in diagnostic, non-blocking mode because the existing application baseline is not clean. On the pre-synchronization Library commit, that report contained 155 lint errors, 199 warnings and 38 hints; its first reported error was a missing runtime-permission check in the pre-existing `OpenSendHotspot.kt`, outside the Library changes. A green workflow therefore means the required JVM tests, manifest validation and APK build passed; it does not mean lint is clean.
+
+For each Library change:
+- Keep new and modified Library code free of new lint errors and warnings where practical.
+- Do not suppress a permission finding without adding a real runtime permission check or safe exception handling.
+- Track the repository-wide lint baseline separately and reduce it in focused, tested batches.
+- Run the Bible/content-pack workflow and Android tests again after any merge-base synchronization.
+- Merge only when the PR head is based on current `main`, required checks have completed on that exact head, and the final diff preserves concurrent department work.
