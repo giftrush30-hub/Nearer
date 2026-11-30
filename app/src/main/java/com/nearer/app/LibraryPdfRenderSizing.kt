@@ -25,8 +25,16 @@ internal fun libraryPdfRenderSize(
     val pixelScale = sqrt(maxPixels.toDouble() / sourcePixels)
     val scale = minOf(2.0, maxWidth.toDouble() / pageWidth.toDouble(), pixelScale)
 
-    return LibraryPdfRenderSize(
-        width = (pageWidth * scale).toInt().coerceAtLeast(1),
-        height = (pageHeight * scale).toInt().coerceAtLeast(1)
-    )
+    var width = (pageWidth * scale).toInt().coerceAtLeast(1)
+    var height = (pageHeight * scale).toInt().coerceAtLeast(1)
+
+    // Keep the guarantee even for pathological one-pixel-wide/tall pages where
+    // rounding either dimension up to one could otherwise exceed the pixel budget.
+    val pixelCount = width.toLong() * height.toLong()
+    if (pixelCount > maxPixels) {
+        val singleDimensionLimit = maxPixels.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        if (width >= height) width = singleDimensionLimit else height = singleDimensionLimit
+    }
+
+    return LibraryPdfRenderSize(width = width, height = height)
 }
