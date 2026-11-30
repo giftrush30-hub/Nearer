@@ -29,11 +29,12 @@ internal data class StudioVisualRenderCompilation(
  */
 @UnstableApi
 internal object StudioVisualRenderBridge {
+    const val MAX_GPU_MASKS = 8
     fun plan(command: StudioVisualDrawCommand): StudioVisualRenderPlan {
         val visual = StudioMedia3EffectCompiler.plan(command.effects)
         val transform = StudioTransformEffectPlanner.plan(command.transform)
         val maskErrors = buildList {
-            if (command.masks.size > StudioGpuMaskTexturePlanner.MAX_MASKS) {
+            if (command.masks.size > MAX_GPU_MASKS) {
                 add("GPU mask pass supports at most ${StudioGpuMaskTexturePlanner.MAX_MASKS} masks.")
             }
             addAll(command.masks.flatMap { StudioKeyframeEvaluator.validateMask(it).errors })
