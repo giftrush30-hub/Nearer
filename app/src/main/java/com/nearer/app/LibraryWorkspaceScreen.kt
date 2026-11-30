@@ -130,6 +130,12 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                     val mime = context.contentResolver.getType(uri) ?: "*/*"
                     entries.add(0, LibraryEntry(uri, name, mime, libraryKind(mime, name), size, false, System.currentTimeMillis()))
                 }
+            }.onFailure { failure ->
+                Toast.makeText(
+                    context,
+                    failure.message ?: "NeaRer could not add this file. Please try again.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
         saveCollection()
@@ -255,7 +261,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("NEARER LIBRARY", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Everything worth keeping. All in one place.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Books, study notes, PDFs, documents, images and media you choose. Your collection stays on this phone and is available without internet.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                Text("Books, PDFs, documents and media you choose. NeaRer keeps your collection list and reading state on this phone. Local files work offline; cloud-backed files may still depend on their provider.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(12.dp)) {
