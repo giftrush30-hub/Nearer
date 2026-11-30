@@ -136,6 +136,7 @@ jobs:
             adb wait-for-device
             gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.bible.BibleWordOccurrenceInstrumentedTest
             gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.LibraryEpubReaderInstrumentedTest
+            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.bible.BiblePackImporterInstrumentedTest
 
   android-apk:
     runs-on: ubuntu-24.04
