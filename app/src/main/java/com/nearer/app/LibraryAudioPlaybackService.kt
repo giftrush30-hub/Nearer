@@ -15,8 +15,13 @@ internal class LibraryAudioPlaybackService : MediaSessionService() {
     private val timerHandler = Handler(Looper.getMainLooper())
     private var timerDeadline = 0L
     private val stopForTimer = Runnable {
-        session?.player?.pause()
-        session?.player?.clearMediaItems()
+        session?.player?.let { player ->
+            player.pause()
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(KEY_URI, player.currentMediaItem?.localConfiguration?.uri?.toString())
+                .putLong(KEY_POSITION, player.currentPosition.coerceAtLeast(0L))
+                .apply()
+        }
         timerDeadline = 0L
     }
 
