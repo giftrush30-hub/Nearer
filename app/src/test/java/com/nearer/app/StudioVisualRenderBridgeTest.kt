@@ -68,6 +68,15 @@ class StudioVisualRenderBridgeTest {
         assertEquals(0, result.totalEffectCount)
     }
 
+    @Test fun rejectsMoreMasksThanTheGpuPassCanRepresent() {
+        val masks = (0..StudioGpuMaskTexturePlanner.MAX_MASKS).map { index ->
+            StudioMaskLayer("mask-$index", StudioMask.Rectangle(0f, 0f, 1f, 1f))
+        }
+        val result = StudioVisualRenderBridge.plan(command(masks = masks))
+        assertFalse(result.isValid)
+        assertTrue(result.errors.any { it.contains("at most") })
+    }
+
     @Test fun refusesToReturnPartialChainWhenAnyNodeIsUnsupported() {
         val result = StudioVisualRenderBridge.compile(command(
             effects = listOf(StudioVisualEffectNode("glow", StudioVisualEffectKind.GLOW)),
