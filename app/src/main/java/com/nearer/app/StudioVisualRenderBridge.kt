@@ -32,7 +32,12 @@ internal object StudioVisualRenderBridge {
     fun plan(command: StudioVisualDrawCommand): StudioVisualRenderPlan {
         val visual = StudioMedia3EffectCompiler.plan(command.effects)
         val transform = StudioTransformEffectPlanner.plan(command.transform)
-        val maskErrors = command.masks.flatMap { StudioKeyframeEvaluator.validateMask(it).errors }
+        val maskErrors = buildList {
+            if (command.masks.size > StudioGpuMaskTexturePlanner.MAX_MASKS) {
+                add("GPU mask pass supports at most ${StudioGpuMaskTexturePlanner.MAX_MASKS} masks.")
+            }
+            addAll(command.masks.flatMap { StudioKeyframeEvaluator.validateMask(it).errors })
+        }
         val errors = visual.errors + transform.errors + maskErrors
         if (errors.isNotEmpty()) return StudioVisualRenderPlan(0, 0, 0, errors)
 
