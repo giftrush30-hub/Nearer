@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -19,7 +20,10 @@ import org.readium.r2.navigator.OverflowableNavigator
 import org.readium.r2.navigator.epub.EpubDefaults
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
+import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.services.isRestricted
 import org.readium.r2.shared.publication.services.locateProgression
 import org.readium.r2.shared.util.asset.AssetRetriever
@@ -66,19 +70,20 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
             setBackgroundColor(AndroidColor.rgb(26, 41, 64))
         }
         val back = TextView(this).apply {
-            text = "‹  LIBRARY"
-            textSize = 13f
+            text = "‹"
+            textSize = 25f
+            contentDescription = "Back to Library"
             setTextColor(AndroidColor.rgb(105, 224, 192))
-            setPadding(0, dp(8), dp(16), dp(8))
+            setPadding(0, dp(4), dp(12), dp(4))
             setOnClickListener { finish() }
         }
         titleText = TextView(this).apply {
             text = title
-            textSize = 15f
+            textSize = 14f
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(AndroidColor.WHITE)
@@ -86,7 +91,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
         toolbar.addView(back, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        toolbar.addView(titleText, LinearLayout.LayoutParams(0, dp(40), 1f))
+        toolbar.addView(titleText, LinearLayout.LayoutParams(0, dp(42), 1f))
         root.addView(toolbar, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
@@ -153,6 +158,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                     withContext(Dispatchers.IO) { publication.locateProgression(savedProgress) }
                 } else null
 
+                val preferences = loadReaderPreferences(progressPrefs, uriString)
                 val factory = EpubNavigatorFactory(
                     publication = publication,
                     configuration = EpubNavigatorFactory.Configuration(
@@ -160,7 +166,8 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                     )
                 )
                 supportFragmentManager.fragmentFactory = factory.createFragmentFactory(
-                    initialLocator = initialLocator
+                    initialLocator = initialLocator,
+                    initialPreferences = preferences
                 )
                 statusText.visibility = View.GONE
                 supportFragmentManager.beginTransaction()
@@ -179,6 +186,13 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                     statusText.text = "The EPUB reader could not be attached. Please reopen the book."
                     return@onSuccess
                 }
+
+                addToolbarAction(toolbar, "CONTENTS") {
+                    showTableOfContents(publication.tableOfContents, navigator)
+                }
+                addToolbarAction(toolbar, "Aa") {
+                    showReaderSettings(preferences, progressPrefs, uriString, navigator)
+                }
                 (navigator as? OverflowableNavigator)?.addInputListener(
                     DirectionalNavigationAdapter(navigator, animatedTransition = true)
                 )
@@ -196,6 +210,94 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    private fun addToolbarAction(toolbar: LinearLayout, label: String, action: () -> Unit) {
+        val control = TextView(this).apply {
+            text = label
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(AndroidColor.rgb(255, 209, 45))
+            setPadding(dp(7), dp(10), dp(7), dp(10))
+            contentDescription = label
+            setOnClickListener { action() }
+        }
+        toolbar.addView(control, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(42)
+        ))
+    }
+
+    private fun showTableOfContents(items: List<Link>, navigator: EpubNavigatorFragment) {
+        val flattened = mutableListOf<Pair<Link, Int>>()
+        fun append(links: List<Link>, depth: Int) {
+            links.forEach { link ->
+                flattened += link to depth
+                if (link.children.isNotEmpty()) append(link.children, depth + 1)
+            }
+        }
+        append(items, 0)
+        if (flattened.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setMessage("This book does not provide a table of contents.")
+                .setPositiveButton("Close", null)
+                .show()
+            return
+        }
+        val labels = flattened.map { (link, depth) ->
+            ("   ".repeat(depth)) + (link.title?.takeIf { it.isNotBlank() } ?: link.href.toString())
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Contents")
+            .setItems(labels) { _, index -> navigator.go(flattened[index].first, true) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun loadReaderPreferences(
+        preferences: android.content.SharedPreferences,
+        uri: String
+    ): EpubPreferences {
+        val fontSize = preferences.getFloat("epub-font-size:$uri", 1f)
+            .toDouble().coerceIn(0.75, 2.0)
+        val themeName = preferences.getString("epub-theme:$uri", Theme.LIGHT.name) ?: Theme.LIGHT.name
+        val theme = runCatching { Theme.valueOf(themeName) }.getOrDefault(Theme.LIGHT)
+        return EpubPreferences(fontSize = fontSize, theme = theme)
+    }
+
+    private fun showReaderSettings(
+        current: EpubPreferences,
+        preferences: android.content.SharedPreferences,
+        uri: String,
+        navigator: EpubNavigatorFragment
+    ) {
+        val currentFont = current.fontSize ?: 1.0
+        val options = arrayOf(
+            "Smaller text",
+            "Larger text",
+            "Light page",
+            "Sepia page",
+            "Dark page",
+            "Reset reading appearance"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Reading appearance")
+            .setItems(options) { _, index ->
+                val updated = when (index) {
+                    0 -> current.copy(fontSize = (currentFont - 0.1).coerceAtLeast(0.75))
+                    1 -> current.copy(fontSize = (currentFont + 0.1).coerceAtMost(2.0))
+                    2 -> current.copy(theme = Theme.LIGHT)
+                    3 -> current.copy(theme = Theme.SEPIA)
+                    4 -> current.copy(theme = Theme.DARK)
+                    else -> EpubPreferences(fontSize = 1.0, theme = Theme.LIGHT)
+                }
+                preferences.edit()
+                    .putFloat("epub-font-size:$uri", (updated.fontSize ?: 1.0).toFloat())
+                    .putString("epub-theme:$uri", (updated.theme ?: Theme.LIGHT).name)
+                    .apply()
+                navigator.submitPreferences(updated)
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     override fun onDestroy() {
