@@ -46,15 +46,19 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Readium's navigator fragment needs a factory during Android process restoration.
-        // We deliberately finish and reopen the document rather than restoring a fragment
-        // without its in-memory Publication object.
+        // The Publication is reopened from the original document URI below, so discard the
+        // restored navigator instance instead of retaining a fragment tied to a closed/missing
+        // in-memory Publication. The last persisted progression is then used as its locator.
         if (savedInstanceState != null) {
             supportFragmentManager.fragmentFactory = EpubNavigatorFragment.createDummyFactory()
         }
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
-            finish()
-            return
+            supportFragmentManager.findFragmentByTag(NAVIGATOR_TAG)?.let { restored ->
+                supportFragmentManager.beginTransaction()
+                    .remove(restored)
+                    .commitNow()
+            }
         }
 
         val uriString = intent.getStringExtra(EXTRA_URI)
