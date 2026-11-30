@@ -119,6 +119,17 @@ The PR #313 head recorded before the latest follow-up was f5048814e4f0bb699c6f85
 - Cloud sync: optional future feature only; local functionality remains complete without it.
 - DRM-protected content: only if a lawful, supported DRM integration is explicitly selected; no bypass.
 
+## 4B. Shared reading, dictionary and audio foundations added in this PR
+
+- A single format-neutral local annotation database now stores generic BOOKMARK, HIGHLIGHT and NOTE records keyed by document identity plus a stable format-specific location. It enforces document/location uniqueness for bookmarks, validates bounded note/quote sizes and keeps Bible verse annotations in their existing semantic database.
+- A local dictionary database now supports normalized case/diacritic-insensitive prefix lookup, source/licence/attribution per entry, private saved words and recent lookup history. Definitions are not fabricated when no dataset is installed.
+- Version-1 dictionary packs are ZIP files containing `manifest.json` and `entries.ndjson`; the manifest declares schemaVersion, source, license, attribution, entryCount and SHA-256 of entries.ndjson. The importer rejects unknown/unsafe entries, oversized manifests/records, excessive expanded data and excessive entry counts, checks the digest/count and commits the database installation transactionally.
+- The Library home now links into one integrated Dictionary/Saved Words screen and routes locally selected audio files into a Media3 player screen.
+- A Media3 MediaSessionService now owns the ExoPlayer instance, exposes Android system media controls/notification, and supports a service-owned sleep timer. Audio URI and playback position are persisted locally and restored when the service is recreated.
+- The audio service uses Android's mediaPlayback foreground-service type and the matching permission. Exact-head CI and physical-device background/notification/timer behaviour remain required before claiming the audio feature validated.
+- Generic annotation storage is implemented as a reusable data layer; EPUB/PDF/text selection-to-annotation UI and cross-format location adapters are still required before the generic annotation experience is complete.
+- Dictionary pack ingestion and local search are implemented, but a rights-cleared, populated English dictionary dataset is not bundled. The screen explicitly says when no pack is installed.
+
 ## 4A. Reliability hardening added during the current PR #313 review
 
 The following repairs are now part of the active branch and must remain in the final acceptance checklist:
