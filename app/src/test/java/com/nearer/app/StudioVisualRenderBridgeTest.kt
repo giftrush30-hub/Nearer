@@ -45,6 +45,29 @@ class StudioVisualRenderBridgeTest {
         assertTrue(result.effects[2] is AlphaScale)
     }
 
+    @Test fun plansMaskBetweenPixelAndTransformEffectsWithoutConstructingAndroidGlObjects() {
+        val result = StudioVisualRenderBridge.plan(command(
+            effects = listOf(StudioVisualEffectNode("grade", StudioVisualEffectKind.COLOR_GRADE, mapOf("saturation" to 1.2f))),
+            masks = listOf(StudioMaskLayer("subject", StudioMask.Rectangle(0.1f, 0.1f, 0.9f, 0.9f), feather = 0.02f)),
+            transform = StudioVisualTransform(0f, 0f, 1.2f, 1.2f, 0f, 0.8f, 0f, 0f, 1f, 1f, 2f, 0.02f)
+        ))
+        assertTrue(result.isValid)
+        assertEquals(1, result.pixelEffectCount)
+        assertEquals(1, result.maskCount)
+        assertEquals(3, result.transformEffectCount)
+        assertEquals(1, result.maskInsertionIndex)
+        assertEquals(5, result.totalEffectCount)
+    }
+
+    @Test fun rejectsInvalidMasksDuringPurePlanning() {
+        val result = StudioVisualRenderBridge.plan(command(masks = listOf(
+            StudioMaskLayer("invalid", StudioMask.Rectangle(0.8f, 0f, 0.2f, 1f))
+        )))
+        assertFalse(result.isValid)
+        assertTrue(result.errors.isNotEmpty())
+        assertEquals(0, result.totalEffectCount)
+    }
+
     @Test fun refusesToReturnPartialChainWhenAnyNodeIsUnsupported() {
         val result = StudioVisualRenderBridge.compile(command(
             effects = listOf(StudioVisualEffectNode("glow", StudioVisualEffectKind.GLOW)),
