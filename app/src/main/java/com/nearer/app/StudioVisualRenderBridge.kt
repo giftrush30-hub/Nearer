@@ -35,7 +35,7 @@ internal object StudioVisualRenderBridge {
         val transform = StudioTransformEffectPlanner.plan(command.transform)
         val maskErrors = buildList {
             if (command.masks.size > MAX_GPU_MASKS) {
-                add("GPU mask pass supports at most ${StudioGpuMaskTexturePlanner.MAX_MASKS} masks.")
+                add("GPU mask pass supports at most ${MAX_GPU_MASKS} masks.")
             }
             addAll(command.masks.flatMap { StudioKeyframeEvaluator.validateMask(it).errors })
         }
