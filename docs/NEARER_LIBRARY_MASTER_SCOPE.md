@@ -119,6 +119,18 @@ The PR #313 head recorded before the latest follow-up was f5048814e4f0bb699c6f85
 - Cloud sync: optional future feature only; local functionality remains complete without it.
 - DRM-protected content: only if a lawful, supported DRM integration is explicitly selected; no bypass.
 
+## 4A. Reliability hardening added during the current PR #313 review
+
+The following repairs are now part of the active branch and must remain in the final acceptance checklist:
+
+- EPUB process/configuration recreation: remove the stale restored navigator fragment, reopen the publication from its original URI, and restore the last persisted reading progression. Do not simply finish the Activity on recreation.
+- EPUB publication lifecycle: close the opened Readium Publication whenever its host Activity is torn down, including configuration changes and normal finish.
+- Library document permission recovery: retain collection metadata when Android no longer reports a persisted read grant; visibly mark the entry as needing access renewal and allow the user to select the replacement document URI while preserving its favourite and added-time metadata.
+- PDF rendering: cap rendered page bitmaps at a 1600-pixel width and 4,000,000-pixel budget, close every opened PdfRenderer.Page in a finally block, and recycle a partially rendered bitmap if rendering throws.
+- PDF render sizing has focused JVM tests for landscape pages, extreme portrait pages, bounded upscaling and invalid inputs.
+
+These are code changes, not yet proof of successful exact-head CI or physical-device behaviour. Re-run the relevant JVM/instrumentation/build checks against the final PR head and record phone acceptance separately.
+
 ## 5. Automated and physical acceptance gates
 
 ### Automated tests
