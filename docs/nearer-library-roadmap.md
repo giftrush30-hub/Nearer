@@ -156,3 +156,18 @@ For each Library change:
 - Track the repository-wide lint baseline separately and reduce it in focused, tested batches.
 - Run the Bible/content-pack workflow and Android tests again after any merge-base synchronization.
 - Merge only when the PR head is based on current `main`, required checks have completed on that exact head, and the final diff preserves concurrent department work.
+
+
+## Full product vision preservation
+
+The complete Library brainstorm and product contract is maintained in [NEARER_LIBRARY_MASTER_SCOPE.md](NEARER_LIBRARY_MASTER_SCOPE.md). It is the canonical scope reference for all Library work and future conversations. It preserves Books, Bible/NeaRer Word, Dictionary/Saved Words, Documents, Audio, optional catalogue/publishing, recommendations/sponsorship, and the future study extensions (maps, timelines, fellowship and companion). It also distinguishes current implementation, P0/P1 completion, P2 future work and Wallet-dependent commerce.
+
+## Follow-up work after the synchronized validation snapshot
+
+After the earlier verified head `f5048814e4f0bb699c6f85b3c2682ada646c6139`, the Library branch received additional work:
+
+- Added a real EPUB table-of-contents action backed by Readium's parsed `Publication.tableOfContents` and navigator `go(Link, animated)` API.
+- Added per-book font-size and light/sepia/dark theme controls, persisted locally and applied through Readium `EpubPreferences`.
+- Extended the EPUB instrumentation fixture with a Navigation Document and assertions for parsed TOC entries.
+
+These changes are committed on the existing PR branch. They are **not considered validated until the new exact-head CI runs complete successfully**. See the PR head and latest workflow results before treating these as passed.
