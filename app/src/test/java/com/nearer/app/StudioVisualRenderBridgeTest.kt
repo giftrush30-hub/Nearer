@@ -13,6 +13,7 @@ import org.junit.Test
 class StudioVisualRenderBridgeTest {
     private fun command(
         effects: List<StudioVisualEffectNode> = emptyList(),
+        masks: List<StudioMaskLayer> = emptyList(),
         transform: StudioVisualTransform = StudioVisualTransform(
             0f, 0f, 1f, 1f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 0f
         )
@@ -25,7 +26,7 @@ class StudioVisualRenderBridgeTest {
         sourceKind = StudioVisualSourceKind.VIDEO,
         blendMode = StudioVisualBlendMode.NORMAL,
         transform = transform,
-        masks = emptyList(),
+        masks = masks,
         effects = effects
     )
 
