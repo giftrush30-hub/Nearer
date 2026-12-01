@@ -1,5 +1,5 @@
 #version 100
-precision highp float;
+precision mediump float;
 uniform sampler2D uTexSampler;
 uniform vec4 uWarpPins[8];
 uniform float uWarpRadii[8];
