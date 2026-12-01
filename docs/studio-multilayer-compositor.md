@@ -115,3 +115,21 @@ JVM tests use a recording producer to verify metadata retention, exactly-once re
 The fence tracker is a lifecycle primitive, not yet a connected Media3 `VideoCompositor` implementation. The graph still needs to route every input callback through producer-fence wait, frame synchronization, blend rendering, consumer-fence retention, output publication, and producer release. It must also establish a shared EGL context and GLES 3.0 capability before enabling this path. Existing source-over preview/export remains the active production path.
 
 The Media3 listener contract defines `syncObject` as a GL sync inserted after the producer's last write, with zero meaning `glFenceSync` failed; Android GLES30 exposes server-side `glWaitSync`, `glFenceSync` and non-blocking `glClientWaitSync`. See the official [Media3 texture listener API](https://developer.android.com/reference/androidx/media3/effect/GlTextureProducer.Listener) and [Android GLES30 API](https://developer.android.com/reference/android/opengl/GLES30).
+
+
+## Synchronized Media3 batch execution bridge (new)
+
+`StudioGpuMedia3BlendBatchPlanner` converts one synchronizer batch plus its retained Media3 leases into a validated, back-to-front GPU render plan. It requires exact agreement between frame IDs and layer configurations, validates lease identity/timestamps, enforces the 1 ms batch cadence, requires distinct producer textures/tokens and non-zero producer fences, and sorts by z-index with input ID as a stable tie-breaker.
+
+`StudioGpuMedia3BlendBatchProcessor` now executes the runtime sequence for one batch:
+
+1. Resolve every frame token to its retained Media3 input lease.
+2. Validate the complete batch before issuing GL work.
+3. Queue a producer-fence wait for each input.
+4. Render the ordered texture layers through `StudioGpuBlendPassRenderer`.
+5. Insert a consumer fence for all sampled tokens; the lease registry retains those slots until the consumer fence signals.
+6. Return the rendered texture ID and primary timestamp to the future graph publisher.
+
+If a GL step fails, it invokes scoped `glFinish` recovery for that batch and releases its producer slots; unrelated pending batches remain tracked. The graph still owns output texture publication, downstream output-slot lifecycle, and Media3 listener callbacks.
+
+This is now an executable batch-processing bridge, but it is **not yet a complete VideoCompositor/VideoGraph adapter** and does not switch the user-facing preview or export route. Output texture publication and graph lifecycle remain separate work. The planner has JVM tests for ordering, exact input matching, lease identity, timestamp tolerance, opacity/mode validation, fence presence and texture/token alias rejection.
