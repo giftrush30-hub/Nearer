@@ -2,8 +2,6 @@ package com.nearer.app
 
 import android.content.Context
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
@@ -108,24 +106,11 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
             while (true) {
                 val count = read(buffer)
                 if (count < 0) break
-                require(output.size() + count <= maxBytes) { "Dictionary manifest is too large." }
+                require(output.size() + count <= maxBytes) { "Dictionary archive entry exceeds the permitted expanded size." }
                 output.write(buffer, 0, count)
             }
             return output.toByteArray()
         }
 
-        private fun BufferedReader.readLineBounded(maxChars: Int): String? {
-            val out = StringBuilder()
-            while (true) {
-                val c = read()
-                if (c < 0) return if (out.isEmpty()) null else out.toString()
-                if (c == '\n'.code) {
-                    if (out.isNotEmpty() && out.last() == '\r') out.setLength(out.length - 1)
-                    return out.toString()
-                }
-                require(out.length < maxChars) { "Dictionary record exceeds the permitted size." }
-                out.append(c.toChar())
-            }
-        }
     }
 }
