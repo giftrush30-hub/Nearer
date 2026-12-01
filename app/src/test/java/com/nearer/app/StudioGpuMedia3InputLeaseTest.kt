@@ -1,0 +1,89 @@
+package com.nearer.app
+
+import androidx.media3.common.ColorInfo
+import androidx.media3.common.GlTextureInfo
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.GlTextureProducer
+import org.junit.Assert.*
+import org.junit.Test
+
+@UnstableApi
+class StudioGpuMedia3InputLeaseTest {
+    private class RecordingProducer : GlTextureProducer {
+        val releasedTimestamps = mutableListOf<Long>()
+        override fun releaseOutputTexture(presentationTimeUs: Long) {
+            releasedTimestamps += presentationTimeUs
+        }
+    }
+
+    private fun lease(producer: RecordingProducer, timestamp: Long = 42L) =
+        StudioGpuMedia3InputLease(
+            inputId = 2,
+            producer = producer,
+            textureInfo = GlTextureInfo(17, 3, -1, 1280, 720),
+            colorInfo = ColorInfo.SDR_BT709_LIMITED,
+            presentationTimeUs = timestamp
+        )
+
+    @Test fun retainsTextureAndColorMetadataWithoutTakingTextureOwnership() {
+        val producer = RecordingProducer()
+        val input = lease(producer)
+        assertEquals(17, input.textureId)
+        assertEquals(1280, input.width)
+        assertEquals(720, input.height)
+        assertEquals(ColorInfo.SDR_BT709_LIMITED, input.colorInfo)
+        assertFalse(input.isReleased)
+        assertTrue(producer.releasedTimestamps.isEmpty())
+    }
+
+    @Test fun releasesProducerOutputExactlyOnce() {
+        val producer = RecordingProducer()
+        val input = lease(producer, 1234L)
+        assertTrue(input.releaseOnGlThread())
+        assertFalse(input.releaseOnGlThread())
+        assertTrue(input.isReleased)
+        assertEquals(listOf(1234L), producer.releasedTimestamps)
+    }
+
+    @Test fun registryRetainsAndReleasesByUniqueToken() {
+        val producer = RecordingProducer()
+        val input = lease(producer, 99L)
+        val registry = StudioGpuMedia3LeaseRegistry()
+        assertTrue(registry.retain(7L, input))
+        assertFalse(registry.retain(7L, input))
+        assertEquals(1, registry.size())
+        assertTrue(registry.releaseOnGlThread(7L))
+        assertFalse(registry.releaseOnGlThread(7L))
+        assertEquals(0, registry.size())
+        assertEquals(listOf(99L), producer.releasedTimestamps)
+    }
+
+    @Test fun releaseAllDrainsEveryRetainedLeaseExactlyOnce() {
+        val firstProducer = RecordingProducer()
+        val secondProducer = RecordingProducer()
+        val registry = StudioGpuMedia3LeaseRegistry()
+        assertTrue(registry.retain(1L, lease(firstProducer, 10L)))
+        assertTrue(registry.retain(2L, lease(secondProducer, 20L)))
+        assertEquals(2, registry.releaseAllOnGlThread())
+        assertEquals(0, registry.releaseAllOnGlThread())
+        assertEquals(0, registry.size())
+        assertEquals(listOf(10L), firstProducer.releasedTimestamps)
+        assertEquals(listOf(20L), secondProducer.releasedTimestamps)
+    }
+
+    @Test fun invalidTextureMetadataIsRejectedBeforeRetention() {
+        val producer = RecordingProducer()
+        assertThrows(IllegalArgumentException::class.java) {
+            StudioGpuMedia3InputLease(
+                0, producer, GlTextureInfo(0, -1, -1, 1, 1),
+                ColorInfo.SDR_BT709_LIMITED, 0L
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            StudioGpuMedia3InputLease(
+                0, producer, GlTextureInfo(1, -1, -1, 0, 1),
+                ColorInfo.SDR_BT709_LIMITED, 0L
+            )
+        }
+    }
+}
