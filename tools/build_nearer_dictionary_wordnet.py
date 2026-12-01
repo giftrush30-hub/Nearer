@@ -14,13 +14,14 @@ from pathlib import Path
 
 FILES = {"noun": "data.noun", "verb": "data.verb", "adj": "data.adj", "adv": "data.adv"}
 POS = {"noun": "noun", "verb": "verb", "adj": "adjective", "adv": "adverb"}
+POS_CODES = {"noun": {"n"}, "verb": {"v"}, "adj": {"a", "s"}, "adv": {"r"}}
 
 def parse_data_line(line: str, pos: str):
     data, separator, gloss = line.partition("|")
     if not separator:
         return []
     fields = data.split()
-    if len(fields) < 5:
+    if len(fields) < 6 or fields[2] not in POS_CODES[pos]:
         return []
     try:
         word_count = int(fields[3], 16)
