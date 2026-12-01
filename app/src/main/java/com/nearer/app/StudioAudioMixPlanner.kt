@@ -68,9 +68,13 @@ internal object StudioAudioMixPlanner {
                 val fadeOutFrames = studioAudioMillisecondsToFrames(cue.fadeOutMs, sampleRate)
                 val gain = studioAudioGainAtFrame(localFrame, totalFrames, cue.gain, fadeInFrames, fadeOutFrames)
                 val (left, right) = studioAudioPanFactors(cue.pan)
+                val sourceStartFrame = studioAudioMillisecondsToFrames(cue.sourceInMs, sampleRate)
+                val sourceEndFrame = studioAudioMillisecondsToFrames(cue.sourceOutMs, sampleRate)
+                val mappedSourceFrame = (sourceStartFrame + (localFrame * cue.playbackSpeed).toLong())
+                    .coerceAtMost((sourceEndFrame - 1L).coerceAtLeast(sourceStartFrame))
                 StudioAudioMixSample(
                     cue.id,
-                    studioAudioMillisecondsToFrames(cue.sourceInMs, sampleRate) + (localFrame * cue.playbackSpeed).toLong(),
+                    mappedSourceFrame,
                     gain,
                     left,
                     right
