@@ -336,7 +336,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         var videoCursor = 0L
         val videoItems = clips.mapIndexed { index, clip ->
             val item = StudioTimelineItem(
-                id = "clip-${clip.uri.toString().hashCode()}",
+                id = StudioVideoClipItemIdentity.id(index, clip.uri.toString()),
                 sourceUri = clip.uri.toString(),
                 timelineStartMs = videoCursor,
                 sourceInMs = clip.inMs,
@@ -391,9 +391,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             ))
         }
         val sourceClip = clips.getOrNull(clipIndex)
-        val drawCommand = StudioVisualDrawCommand(
+        val fallbackDrawCommand = StudioVisualDrawCommand(
             trackId = "video-main",
-            itemId = sourceClip?.let { "clip-${it.uri.toString().hashCode()}" } ?: "preview-clip-$clipIndex",
+            itemId = sourceClip?.let { StudioVideoClipItemIdentity.id(clipIndex, it.uri.toString()) } ?: "preview-clip-$clipIndex",
             sourceUri = sourceClip?.uri?.toString().orEmpty(),
             sourceTimeUs = (sourceClip?.inMs ?: 0L) * 1_000L,
             zIndex = 0,
@@ -419,6 +419,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             ) else emptyList(),
             effects = visualNodes
         )
+        // Prefer the saved timeline's resolved frame command. Fall back only while the
+        // asynchronously persisted timeline is being synchronized after an edit.
+        val drawCommand = sourceClip?.let { clip ->
+            StudioMovieTimelineFrameBridge.commandForClip(multiTrackProject, clipIndex, clip.uri.toString())
+        }?.copy(
+            transform = fallbackDrawCommand.transform,
+            masks = fallbackDrawCommand.masks,
+            effects = fallbackDrawCommand.effects
+        ) ?: fallbackDrawCommand
         exportQuality.targetHeight?.let { height -> add(Presentation.createForHeight(height)) }
         val compiledVisualEffects = StudioVisualRenderBridge.compile(drawCommand)
         check(compiledVisualEffects.isValid) {
