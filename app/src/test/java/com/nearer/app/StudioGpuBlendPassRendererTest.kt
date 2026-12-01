@@ -43,6 +43,20 @@ class StudioGpuBlendPassRendererTest {
         }
     }
 
+    @Test fun rejectsMalformedLayerTransformationMatrices() {
+        assertTrue(
+            StudioGpuBlendPassRenderer.validateLayerInputs(
+                listOf(StudioGpuBlendPassLayer(1, transformationMatrix = floatArrayOf(1f, 2f)))
+            ).isNotEmpty()
+        )
+        val invalidMatrix = FloatArray(16).apply { this[0] = Float.NaN }
+        assertTrue(
+            StudioGpuBlendPassRenderer.validateLayerInputs(
+                listOf(StudioGpuBlendPassLayer(1, transformationMatrix = invalidMatrix))
+            ).isNotEmpty()
+        )
+    }
+
     @Test fun rejectsUnknownBlendMode() {
         assertTrue(
             StudioGpuBlendPassRenderer.validateLayerInputs(
