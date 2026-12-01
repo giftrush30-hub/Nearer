@@ -44,6 +44,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.ui.PlayerView
 import java.io.File
 
+@androidx.media3.common.util.UnstableApi
 @Composable
 internal fun StudioVideoEditorScreen(uri: Uri, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
