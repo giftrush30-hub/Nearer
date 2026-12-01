@@ -1,0 +1,100 @@
+package com.nearer.app
+
+internal data class StudioGpuMedia3BlendLayerConfig(
+    val inputId: Int,
+    val zIndex: Int,
+    val opacity: Float = 1f,
+    val blendModeCode: Int = StudioGpuBlendModeCode.NORMAL
+)
+
+internal data class StudioGpuMedia3PlannedLayer(
+    val inputId: Int,
+    val textureToken: Long,
+    val textureId: Int,
+    val producerSyncObject: Long,
+    val opacity: Float,
+    val blendModeCode: Int,
+    val zIndex: Int
+)
+
+internal data class StudioGpuMedia3BlendBatchPlan(
+    val presentationTimeUs: Long,
+    val layers: List<StudioGpuMedia3PlannedLayer>,
+    val errors: List<String>
+) {
+    val isValid: Boolean get() = errors.isEmpty()
+    val textureTokens: List<Long> get() = layers.map { it.textureToken }
+    val renderLayers: List<StudioGpuBlendPassLayer>
+        get() = layers.map { StudioGpuBlendPassLayer(it.textureId, it.opacity, it.blendModeCode) }
+}
+
+/** Pure bridge from a synchronized Media3 frame batch to the GLES renderer's ordered inputs. */
+internal object StudioGpuMedia3BlendBatchPlanner {
+    fun plan(
+        batch: StudioGpuFrameBatch,
+        configs: List<StudioGpuMedia3BlendLayerConfig>,
+        leasesByToken: Map<Long, StudioGpuMedia3InputLease>
+    ): StudioGpuMedia3BlendBatchPlan {
+        val errors = mutableListOf<String>()
+        if (batch.framesByInput.size !in 2..StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
+            errors += "A GPU blend batch must contain 2..8 synchronized inputs."
+        }
+        if (batch.presentationTimeUs < 0L) errors += "Batch presentation timestamp cannot be negative."
+        val frameIds = batch.framesByInput.keys
+        if (frameIds.size != frameIds.toSet().size) errors += "Batch input IDs must be unique."
+        val configIds = configs.map { it.inputId }
+        if (configIds.size != configIds.toSet().size) errors += "Layer configuration input IDs must be unique."
+        if (configIds.toSet() != frameIds) errors += "Layer configurations must match every synchronized batch input exactly."
+
+        val planned = mutableListOf<StudioGpuMedia3PlannedLayer>()
+        configs.forEach { config ->
+            if (!config.opacity.isFinite() || config.opacity !in 0f..1f) {
+                errors += "Input ${config.inputId} opacity must be finite and within 0..1."
+            }
+            if (config.blendModeCode !in StudioGpuBlendShaderProgram.MODE_NORMAL..StudioGpuBlendShaderProgram.MODE_LIGHTEN) {
+                errors += "Input ${config.inputId} has an unsupported blend mode."
+            }
+            val frame = batch.framesByInput[config.inputId] ?: return@forEach
+            val lease = leasesByToken[frame.textureToken]
+            if (lease == null) {
+                errors += "Input ${config.inputId} has no retained Media3 texture lease."
+                return@forEach
+            }
+            if (lease.inputId != config.inputId) errors += "Input ${config.inputId} lease identity does not match."
+            if (lease.textureId <= 0 || lease.width <= 0 || lease.height <= 0) {
+                errors += "Input ${config.inputId} has invalid texture metadata."
+            }
+            if (lease.presentationTimeUs != frame.presentationTimeUs) {
+                errors += "Input ${config.inputId} lease timestamp does not match its synchronized frame."
+            }
+            val delta = kotlin.math.abs(frame.presentationTimeUs - batch.presentationTimeUs)
+            if (delta > StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US) {
+                errors += "Input ${config.inputId} is outside the 1 ms batch timestamp tolerance."
+            }
+            if (lease.producerSyncObject == 0L) {
+                errors += "Input ${config.inputId} has no valid producer fence; refusing unsafe GPU sampling."
+            }
+            planned += StudioGpuMedia3PlannedLayer(
+                inputId = config.inputId,
+                textureToken = frame.textureToken,
+                textureId = lease.textureId,
+                producerSyncObject = lease.producerSyncObject,
+                opacity = config.opacity,
+                blendModeCode = config.blendModeCode,
+                zIndex = config.zIndex
+            )
+        }
+        if (planned.map { it.textureToken }.distinct().size != planned.size) {
+            errors += "Each synchronized input must own a distinct texture lease token."
+        }
+        if (planned.map { it.textureId }.distinct().size != planned.size) {
+            errors += "Synchronized inputs cannot alias the same producer texture ID."
+        }
+        if (errors.isNotEmpty()) return StudioGpuMedia3BlendBatchPlan(batch.presentationTimeUs, emptyList(), errors.distinct())
+        return StudioGpuMedia3BlendBatchPlan(
+            batch.presentationTimeUs,
+            planned.sortedWith(compareBy<StudioGpuMedia3PlannedLayer> { it.zIndex }.thenBy { it.inputId }),
+            emptyList()
+        )
+    }
+}
