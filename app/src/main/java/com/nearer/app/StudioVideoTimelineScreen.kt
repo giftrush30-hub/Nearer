@@ -642,7 +642,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
@@ -748,7 +748,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(projectId, player, clips.size, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
+    DisposableEffect(projectId, player, clips.size, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
         val captionListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val index = player.currentMediaItemIndex.coerceAtLeast(0)
