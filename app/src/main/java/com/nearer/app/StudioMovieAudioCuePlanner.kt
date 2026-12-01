@@ -16,7 +16,8 @@ internal data class StudioMovieAudioClipInput(
     val muted: Boolean = false,
     val playbackSpeed: Float = 1f,
     val fadeInMs: Long = 0L,
-    val fadeOutMs: Long = 0L
+    val fadeOutMs: Long = 0L,
+    val vocalProfile: StudioVocalProfile? = null
 ) {
     val durationMs: Long get() = ((sourceOutMs - sourceInMs) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
     val timelineEndMs: Long get() = runCatching { Math.addExact(timelineStartMs, durationMs) }.getOrDefault(Long.MAX_VALUE)
@@ -99,7 +100,8 @@ internal object StudioMovieAudioCuePlanner {
                     gain = clip.gain,
                     playbackSpeed = clip.playbackSpeed,
                     fadeInMs = clip.fadeInMs,
-                    fadeOutMs = clip.fadeOutMs
+                    fadeOutMs = clip.fadeOutMs,
+                    vocalProfile = clip.vocalProfile
                 )
             }
         }
