@@ -38,6 +38,7 @@ import org.json.JSONObject
 
 private data class StudioAsset(val uri: Uri, val name: String, val kind: String)
 
+@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
 @Composable
 internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
     val context = LocalContext.current
