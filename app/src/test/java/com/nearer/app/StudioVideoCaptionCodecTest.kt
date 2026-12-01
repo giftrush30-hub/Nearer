@@ -57,4 +57,28 @@ class StudioVideoCaptionCodecTest {
         assertTrue(StudioVideoCaptionCodec.decode("{broken").isEmpty())
         assertTrue(StudioVideoCaptionCodec.decode("{\"version\":99}").isEmpty())
     }
+
+    @Test fun splittingClipKeepsCaptionsOnTheCorrectHalfAndShiftsLaterClips() {
+        val layers = listOf(
+            StudioVideoCaptionLayer("before", "Before", 0, 0L, 1_000L),
+            StudioVideoCaptionLayer("crossing", "Crossing", 0, 1_500L, 2_500L),
+            StudioVideoCaptionLayer("after", "After", 0, 2_200L, 2_800L),
+            StudioVideoCaptionLayer("next-clip", "Next", 1, 0L, 1_000L)
+        )
+
+        val split = splitStudioCaptionLayersForClip(layers, splitClipIndex = 0, splitOffsetMs = 2_000L)
+
+        assertEquals(listOf("before", "crossing", "after", "next-clip"), split.map { it.id })
+        assertEquals(listOf(0, 0, 1, 2), split.map { it.clipIndex })
+        assertEquals(2_000L, split[1].endMs)
+        assertEquals(200L, split[2].startMs)
+        assertEquals(800L, split[2].endMs)
+    }
+
+    @Test fun invalidSplitLeavesCaptionAssignmentsUnchanged() {
+        val layers = listOf(StudioVideoCaptionLayer("a", "Caption", 0, 0L, 1_000L))
+        assertEquals(layers, splitStudioCaptionLayersForClip(layers, -1, 500L))
+        assertEquals(layers, splitStudioCaptionLayersForClip(layers, 0, 0L))
+    }
+
 }
