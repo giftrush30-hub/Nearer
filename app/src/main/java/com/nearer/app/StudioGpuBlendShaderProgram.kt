@@ -32,6 +32,7 @@ internal object StudioGpuBlendShaderProgram {
 
     const val FRAGMENT_SHADER = """
         precision mediump float;
+        precision mediump int;
         varying vec2 vTexCoord;
         uniform sampler2D uBackdrop;
         uniform sampler2D uSource;
