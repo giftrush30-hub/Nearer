@@ -87,7 +87,8 @@ internal class StudioGpuMedia3OutputTexturePool(
             return true
         } catch (failure: Throwable) {
             synchronized(this) {
-                if (inUseByTimestamp[presentationTimeUs]?.contains(slot) != true) freeSlots.addFirst(slot)
+                val stillInUse = inUseByTimestamp[presentationTimeUs]?.contains(slot) == true
+                if (!stillInUse && !freeSlots.contains(slot)) freeSlots.addFirst(slot)
             }
             throw failure
         } finally {
@@ -111,16 +112,14 @@ internal class StudioGpuMedia3OutputTexturePool(
         checkThread()
         check(!closed) { "Output texture pool is closed." }
         listener.flush()
-        synchronized(this) {
-            inUseByTimestamp.clear()
-            freeSlots.clear()
-            freeSlots.addAll(allSlots)
-        }
     }
 
     override fun close() {
         if (closed) return
         checkThread()
+        check(inUseSlotCount() == 0) {
+            "Cannot close Studio output pool while Media3 still holds output texture leases."
+        }
         GLES20.glFinish()
         checkGl("finishing Studio output pool")
         GLES20.glDeleteFramebuffers(1, sourceFramebuffer, 0)
@@ -151,9 +150,13 @@ internal class StudioGpuMedia3OutputTexturePool(
                 val framebufferIds = IntArray(1)
                 GLES20.glGenTextures(1, textureIds, 0)
                 GLES20.glGenFramebuffers(1, framebufferIds, 0)
-                check(textureIds[0] != 0 && framebufferIds[0] != 0) {
-                    "Unable to allocate Studio Media3 output texture."
+                if (textureIds[0] == 0 || framebufferIds[0] == 0) {
+                    GLES20.glDeleteFramebuffers(1, framebufferIds, 0)
+                    GLES20.glDeleteTextures(1, textureIds, 0)
+                    error("Unable to allocate Studio Media3 output texture.")
                 }
+                val slot = Slot(GlTextureInfo(textureIds[0], framebufferIds[0], -1, width, height))
+                allSlots += slot
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureIds[0])
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
@@ -172,8 +175,6 @@ internal class StudioGpuMedia3OutputTexturePool(
                 check(status == GLES20.GL_FRAMEBUFFER_COMPLETE) {
                     "Studio output framebuffer is incomplete: 0x${status.toString(16)}"
                 }
-                val slot = Slot(GlTextureInfo(textureIds[0], framebufferIds[0], -1, width, height))
-                allSlots += slot
                 freeSlots.addLast(slot)
             }
             checkGl("allocating Studio output pool")
