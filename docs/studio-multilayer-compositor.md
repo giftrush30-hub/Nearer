@@ -156,3 +156,10 @@ The app pins Media3 1.11.1. The current public API/source has an important integ
 The source inspection was performed against the AndroidX Media3 release source. The relevant public contracts are the [VideoGraph.Factory API](https://developer.android.com/reference/androidx/media3/common/VideoGraph.Factory), [VideoCompositor API](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor), [MultipleInputVideoGraph API](https://developer.android.com/reference/androidx/media3/effect/MultipleInputVideoGraph), and [GlTextureProducer.Listener API](https://developer.android.com/reference/androidx/media3/effect/GlTextureProducer.Listener).
 
 **Current safe boundary:** the GPU renderer, frame/lease processor and output producer now exist as separately testable primitives. The custom graph is still not implemented, so none of these primitives is wired into the active editor or Transformer export. Existing source-over behavior remains the active production route.
+
+
+## Render-to-output publication coordinator (new)
+
+`StudioGpuMedia3FrameOutputPipeline` joins the validated batch processor and output texture producer. It checks output-slot availability before consuming a synchronized batch, returns explicit `OUTPUT_BACK_PRESSURE` without consuming that batch when the pool is full, and otherwise renders then publishes the output texture with the batch's primary timestamp. It requires all GL-owned collaborators to share one serialized GL executor. Since output releases can only increase free capacity, the preflight remains valid under the pool's release callback behavior.
+
+This closes the per-batch path from a synchronized set of retained Media3 inputs through GPU blend execution to a Media3 output texture callback. It still does not own the VideoCompositor's cross-thread input queues, graph factory, input stream lifecycle, output-surface handling, or preview/export selection.
