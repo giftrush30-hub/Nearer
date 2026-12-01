@@ -135,14 +135,14 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     val clips = remember(context, projectId) {
         mutableStateListOf<StudioVideoClip>().apply {
-            addAll(restoredProject.clips.map { saved -> StudioVideoClip(Uri.parse(saved.uri), saved.name, saved.durationMs, saved.inMs, saved.outMs, saved.isImage) })
+            addAll(restoredProject.clips.map { saved -> StudioVideoClip(Uri.parse(saved.uri), saved.name, saved.durationMs, saved.inMs, saved.outMs, saved.isImage, saved.playbackSpeed) })
         }
     }
     var backgroundAudio by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioUri?.let { Uri.parse(it) }) }
     var backgroundName by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioName) }
     LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed) }, backgroundAudio?.toString(), backgroundName) {
         val project = StudioVideoProjectState(
-            clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage) },
+            clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed) },
             backgroundAudioUri = backgroundAudio?.toString(),
             backgroundAudioName = backgroundName
         )
@@ -438,6 +438,26 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     var useCompositionPreview by remember(context, projectId) { mutableStateOf(false) }
     var compositionPreviewFailed by remember(context, projectId) { mutableStateOf(false) }
 
+    fun speedProviderForClip(speed: Float): SpeedProvider = object : SpeedProvider {
+        override fun getSpeed(timeUs: Long): Float = speed.coerceIn(0.25f, 4f)
+        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
+    }
+
+    fun mediaItemForClip(clip: StudioVideoClip): MediaItem {
+        val builder = MediaItem.Builder().setUri(clip.uri)
+        if (clip.isImage) {
+            builder.setImageDurationMs(clip.durationMs)
+        } else {
+            builder.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(clip.inMs)
+                    .setEndPositionMs(clip.outMs)
+                    .build()
+            )
+        }
+        return builder.build()
+    }
+
     DisposableEffect(projectId, player, compositionPlayer) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -547,26 +567,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         player.addListener(captionListener)
         onDispose { player.removeListener(captionListener) }
-    }
-
-    fun speedProviderForClip(speed: Float): SpeedProvider = object : SpeedProvider {
-        override fun getSpeed(timeUs: Long): Float = speed.coerceIn(0.25f, 4f)
-        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
-    }
-
-    fun mediaItemForClip(clip: StudioVideoClip): MediaItem {
-        val builder = MediaItem.Builder().setUri(clip.uri)
-        if (clip.isImage) {
-            builder.setImageDurationMs(clip.durationMs)
-        } else {
-            builder.setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(clip.inMs)
-                    .setEndPositionMs(clip.outMs)
-                    .build()
-            )
-        }
-        return builder.build()
     }
 
     val activePreviewPlayer: Player = if (useCompositionPreview) compositionPlayer else player
@@ -1180,9 +1180,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     clips.any { it.isImage || it.inMs != 0L || it.outMs != it.durationMs || it.playbackSpeed != 1f ||
                         context.contentResolver.getType(it.uri)?.equals("video/mp4", ignoreCase = true) != true }
                 val videoSignatures = if (!editsPreventTransmux && clips.size > 1) {
-                    withContext(Dispatchers.IO) {
-                        clips.map { clip -> StudioVideoTransmuxProbe.inspect(context, clip.uri) }
-                    }
+                    clips.map { clip -> StudioVideoTransmuxProbe.inspect(context, clip.uri) }
                 } else emptyList()
                 val allowVideoTransmux = StudioVideoTransmuxPlanner.canTransmux(
                     signatures = videoSignatures,
