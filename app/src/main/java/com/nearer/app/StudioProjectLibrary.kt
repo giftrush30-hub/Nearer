@@ -125,12 +125,11 @@ internal class StudioProjectLibraryStore(context: Context) {
 
     fun read(): StudioProjectLibrary = readResult().library
 
-    fun write(library: StudioProjectLibrary) = synchronized(processLock) {
+    fun write(library: StudioProjectLibrary): Boolean = synchronized(processLock) {
         val existing = readResult()
-        check(existing.canWrite) {
-            "Saved movie catalogue is protected (${existing.status.name.lowercase()}). It was not overwritten."
-        }
+        if (!existing.canWrite) return@synchronized false
         writeUnchecked(library)
+        true
     }
 
     private fun writeUnchecked(library: StudioProjectLibrary) {
@@ -147,33 +146,30 @@ internal class StudioProjectLibraryStore(context: Context) {
         }
     }
 
-    fun upsert(project: StudioProjectRecord) = synchronized(processLock) {
+    fun upsert(project: StudioProjectRecord): Boolean = synchronized(processLock) {
         require(project.id.isNotBlank()) { "Project ID cannot be blank" }
         val existing = readResult()
-        check(existing.canWrite) {
-            "Saved movie catalogue is protected (${existing.status.name.lowercase()}). It was not overwritten."
-        }
+        if (!existing.canWrite) return@synchronized false
         val current = existing.library.projects.filterNot { it.id == project.id }
         writeUnchecked(StudioProjectLibrary((current + project).sortedByDescending { it.updatedAtMs }))
+        true
     }
 
-    fun touch(projectId: String, updatedAtMs: Long = System.currentTimeMillis()) = synchronized(processLock) {
+    fun touch(projectId: String, updatedAtMs: Long = System.currentTimeMillis()): Boolean = synchronized(processLock) {
         val existing = readResult()
-        check(existing.canWrite) {
-            "Saved movie catalogue is protected (${existing.status.name.lowercase()}). It was not overwritten."
-        }
-        existing.library.projects.firstOrNull { it.id == projectId }?.let { project ->
-            val current = existing.library.projects.filterNot { it.id == projectId }
-            writeUnchecked(StudioProjectLibrary((current + project.copy(updatedAtMs = updatedAtMs.coerceAtLeast(0L)))
-                .sortedByDescending { it.updatedAtMs }))
-        }
+        if (!existing.canWrite) return@synchronized false
+        val project = existing.library.projects.firstOrNull { it.id == projectId }
+            ?: return@synchronized false
+        val current = existing.library.projects.filterNot { it.id == projectId }
+        writeUnchecked(StudioProjectLibrary((current + project.copy(updatedAtMs = updatedAtMs.coerceAtLeast(0L)))
+            .sortedByDescending { it.updatedAtMs }))
+        true
     }
 
-    fun remove(projectId: String) = synchronized(processLock) {
+    fun remove(projectId: String): Boolean = synchronized(processLock) {
         val existing = readResult()
-        check(existing.canWrite) {
-            "Saved movie catalogue is protected (${existing.status.name.lowercase()}). It was not overwritten."
-        }
+        if (!existing.canWrite) return@synchronized false
         writeUnchecked(StudioProjectLibrary(existing.library.projects.filterNot { it.id == projectId }))
+        true
     }
 }
