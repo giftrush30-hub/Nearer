@@ -103,6 +103,39 @@ internal class StudioGpuMedia3FenceLifecycle(
     }
 
     /**
+     * Blocking failure-recovery path for one batch. glFinish proves its submitted reads are
+     * complete; any consumer fence containing one of these tokens is then safe to retire.
+     * Other batches remain tracked and retained.
+     */
+    fun finishAndReleaseTokens(textureTokens: List<Long>): Int {
+        checkThread()
+        check(!closed) { "Fence lifecycle is closed." }
+        require(textureTokens.distinct().size == textureTokens.size) { "Texture tokens must be unique." }
+        val requested = textureTokens.toSet()
+        GLES20.glFinish()
+        checkGl("finishing failed Studio batch")
+        val releaseTokens = LinkedHashSet<Long>()
+        releaseTokens.addAll(requested)
+        val iterator = pendingConsumerFences.iterator()
+        while (iterator.hasNext()) {
+            val pending = iterator.next()
+            if (pending.textureTokens.any { it in requested }) {
+                GLES30.glDeleteSync(pending.sync)
+                releaseTokens.addAll(pending.textureTokens)
+                iterator.remove()
+                trackedTokens.removeAll(pending.textureTokens.toSet())
+            }
+        }
+        retryReleaseTokens.removeAll(releaseTokens)
+        var released = 0
+        releaseTokens.forEach { token ->
+            if (leases.releaseOnGlThread(token)) released++
+        }
+        checkGl("releasing failed Studio batch")
+        return released
+    }
+
+    /**
      * Blocking shutdown path. glFinish proves all queued reads are complete before leases
      * are released. Use only when stopping/tearing down, never per preview frame.
      */
