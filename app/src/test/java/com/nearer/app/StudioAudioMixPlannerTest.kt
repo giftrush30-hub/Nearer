@@ -12,6 +12,26 @@ class StudioAudioMixPlannerTest {
         StudioAudioMixCue("muted", "content://audio/muted", 0L, 0L, 5_000L, 1f, muted = true)
     )
 
+    @Test fun playbackSpeedChangesTimelineDurationAndKeepsSourceAudioPositionAligned() {
+        val fast = StudioAudioMixCue(
+            id = "fast", sourceUri = "content://audio/fast", timelineStartMs = 0L,
+            sourceInMs = 1_000L, sourceOutMs = 5_000L, playbackSpeed = 2f
+        )
+        assertEquals(2_000L, fast.durationMs)
+        val sample = StudioAudioMixPlanner.samplesAt(listOf(fast), 1_000L, 48_000).single()
+        assertEquals(3_000L * 48_000L / 1_000L, sample.sourceFrame)
+    }
+
+    @Test fun slowMotionExpandsTimelineWithoutReadingPastTheSourceTrim() {
+        val slow = StudioAudioMixCue(
+            id = "slow", sourceUri = "content://audio/slow", timelineStartMs = 0L,
+            sourceInMs = 0L, sourceOutMs = 4_000L, playbackSpeed = 0.5f
+        )
+        assertEquals(8_000L, slow.durationMs)
+        val sample = StudioAudioMixPlanner.samplesAt(listOf(slow), 7_000L, 48_000).single()
+        assertTrue(sample.sourceFrame < 4_000L * 48_000L / 1_000L)
+    }
+
     @Test fun validatesOfflineTracksAndRejectsRemoteSources() {
         assertTrue(StudioAudioMixPlanner.validate(cues, 48_000).isValid)
         val invalid = cues + StudioAudioMixCue("remote", "https://example.invalid/audio", 0L, 0L, 1_000L)
