@@ -32,40 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.UUID
 
-private val studioEditorPreferenceGroups = listOf(
-    "nearer_studio_video_timeline" to "project_v1",
-    "nearer_studio_video_grade" to "grade_v1",
-    "nearer_studio_video_text" to "overlay_v1",
-    "nearer_studio_video_captions" to "captions_v1",
-    "nearer_studio_video_transitions" to "",
-    "nearer_studio_chroma" to "",
-    "nearer_studio_particles" to "",
-    "nearer_studio_multitrack" to ""
-)
 
-private fun copyStudioEditorPreferences(context: Context, fromId: String?, toId: String) {
-    studioEditorPreferenceGroups.forEach { (baseName, _) ->
-        val sourceName = if (fromId == null) baseName else "${baseName}_${fromId}"
-        val targetName = "${baseName}_${toId}"
-        val source = context.getSharedPreferences(sourceName, Context.MODE_PRIVATE)
-        val target = context.getSharedPreferences(targetName, Context.MODE_PRIVATE)
-        val values = source.all
-        if (values.isNotEmpty()) {
-            val editor = target.edit().clear()
-            values.forEach { (key, value) ->
-                when (value) {
-                    is String -> editor.putString(key, value)
-                    is Int -> editor.putInt(key, value)
-                    is Long -> editor.putLong(key, value)
-                    is Float -> editor.putFloat(key, value)
-                    is Boolean -> editor.putBoolean(key, value)
-                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
-                }
-            }
-            editor.apply()
-        }
-    }
-}
+
 
 /** Local project manager. Source media stays in its original location; only editor settings are copied. */
 @Composable
@@ -107,7 +75,7 @@ internal fun StudioVideoProjectsScreen(
             return
         }
         val id = "legacy-video-project"
-        copyStudioEditorPreferences(context, null, id)
+        StudioVideoProjectPreferences.copy(context, null, id)
         val migrated = store.upsert(
             StudioProjectRecord(
                 id = id,
@@ -175,7 +143,7 @@ internal fun StudioVideoProjectsScreen(
                 TextButton(onClick = {
                     if (catalogueProtected) return@TextButton
                     if (store.remove(target.id)) {
-                        studioEditorPreferenceGroups.forEach { (baseName, _) ->
+                        StudioVideoProjectPreferences.groups.forEach { (baseName, _) ->
                             context.getSharedPreferences("${baseName}_${target.id}", Context.MODE_PRIVATE).edit().clear().apply()
                         }
                     }
@@ -243,7 +211,7 @@ internal fun StudioVideoProjectsScreen(
                             Text("DUPLICATE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) {
                                 val duplicateId = UUID.randomUUID().toString()
                                 if (store.upsert(project.copy(id = duplicateId, title = "${project.title} copy".take(80), updatedAtMs = System.currentTimeMillis()))) {
-                                    copyStudioEditorPreferences(context, project.id, duplicateId)
+                                    StudioVideoProjectPreferences.copy(context, project.id, duplicateId)
                                 }
                                 refresh()
                             }.padding(8.dp))
