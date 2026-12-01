@@ -125,6 +125,19 @@ class StudioGpuMedia3BlendBatchPlannerTest {
             12L to lease(1, 22, 1_000_700L, colorInfo = hdr)
         )
         assertFalse(StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), hdrLeases).isValid)
+
+        val tenBit = ColorInfo.Builder()
+            .setColorTransfer(C.COLOR_TRANSFER_SDR)
+            .setLumaBitdepth(10)
+            .setChromaBitdepth(10)
+            .build()
+        val highBitDepthLeases = mapOf(
+            11L to lease(0, 21, 1_000_000L, colorInfo = tenBit),
+            12L to lease(1, 22, 1_000_700L, colorInfo = tenBit)
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), highBitDepthLeases).isValid
+        )
     }
 
     @Test fun acceptsMedia3AlphaScaleAboveOne() {
