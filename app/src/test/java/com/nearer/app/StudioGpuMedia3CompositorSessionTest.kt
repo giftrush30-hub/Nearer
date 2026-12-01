@@ -56,6 +56,7 @@ class StudioGpuMedia3CompositorSessionTest {
             batch: StudioGpuFrameBatch,
             layerConfigs: List<StudioGpuMedia3BlendLayerConfig>
         ): StudioGpuMedia3PublishResult {
+            failure?.let { throw it }
             if (backPressure) return StudioGpuMedia3PublishResult.OUTPUT_BACK_PRESSURE
             published += batch
             configs += layerConfigs
