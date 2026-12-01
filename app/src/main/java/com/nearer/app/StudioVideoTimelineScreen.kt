@@ -1272,7 +1272,24 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 StudioExportCapabilityPlanner.assess(
                     requested = exportQuality,
                     durationMs = preflightCursor,
-                    device = StudioExportDeviceCapabilityProbe.inspect(context)
+                    device = StudioExportDeviceCapabilityProbe.inspect(context),
+                    requiresVideoEncoding = clips.singleOrNull()?.let { clip ->
+                        !StudioFastExportPlanner.canCopyOriginal(
+                            StudioFastExportConditions(
+                                clipCount = clips.size,
+                                isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
+                                sourceMimeType = context.contentResolver.getType(clip.uri),
+                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f ||
+                                    chromaKeyEnabled || manualMaskEnabled || meshWarpEnabled || clip.playbackSpeed != 1f ||
+                                    textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
+                                hasCaptions = captionLayers.isNotEmpty(),
+                                hasParticleEffects = selectedParticlePreset != null,
+                                hasMusic = backgroundAudio != null && !musicMuted,
+                                hasReplacementBackground = replacementBackground != null,
+                                hasTransition = transitionStyle != StudioVideoTransitionStyle.CUT
+                            )
+                        )
+                    } ?: true
                 )
             } else null
             if (clips.isEmpty()) {
