@@ -103,12 +103,12 @@ internal class StudioGpuMedia3CompositorSession(
         check(leases.retain(token, lease)) { "Studio texture lease token collision: $token." }
 
         val offer = synchronizer.offer(StudioGpuQueuedFrame(inputId, presentationTimeUs, token))
-        when (offer) {
+        return when (offer) {
             StudioGpuFrameOfferResult.ACCEPTED -> {
                 drain()
                 return StudioGpuMedia3OfferResult.ACCEPTED
             }
-            StudioGpuFrameOfferResult.UNKNOWN_INPUT -> StudioGpuMedia3OfferResult.UNKNOWN_INPUT
+            StudioGpuFrameOfferResult.UNKNOWN_INPUT -> {\n                leases.releaseOnGlThread(token)\n                StudioGpuMedia3OfferResult.UNKNOWN_INPUT\n            }
             StudioGpuFrameOfferResult.INPUT_ENDED -> {
                 leases.releaseOnGlThread(token)
                 StudioGpuMedia3OfferResult.INPUT_ENDED
