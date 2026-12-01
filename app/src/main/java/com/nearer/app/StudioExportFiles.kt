@@ -2,6 +2,7 @@ package com.nearer.app
 
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
 
 /**
  * Keeps incomplete exports separate from finished movies.
@@ -31,9 +32,14 @@ internal object StudioExportFiles {
     /** Returns false rather than publishing an empty, malformed, or colliding output. */
     fun publish(pending: File, destination: File): Boolean {
         if (!pending.isFile || pending.length() < 12L || destination.exists()) return false
-        if (!hasMp4FileTypeBox(pending)) return false
-        destination.parentFile?.let { if (!it.exists() && !it.mkdirs()) return false }
-        return pending.renameTo(destination)
+        if (!isMp4Container(pending)) return false
+        val pendingParent = pending.absoluteFile.parentFile ?: return false
+        val destinationParent = destination.absoluteFile.parentFile ?: return false
+        if (!pendingParent.exists() || !pendingParent.isDirectory) return false
+        if (!destinationParent.exists() && !destinationParent.mkdirs()) return false
+        // Keep publication on one filesystem and fail if another export wins a name race.
+        if (pendingParent.canonicalFile != destinationParent.canonicalFile) return false
+        return runCatching { Files.move(pending.toPath(), destination.toPath()); true }.getOrDefault(false)
     }
 
     fun discard(pending: File): Boolean = !pending.exists() || pending.delete()
@@ -47,7 +53,7 @@ internal object StudioExportFiles {
         }
     }
 
-    private fun hasMp4FileTypeBox(file: File): Boolean = runCatching {
+    fun isMp4Container(file: File): Boolean = runCatching {
         RandomAccessFile(file, "r").use { input ->
             input.seek(4L)
             val type = ByteArray(4)
