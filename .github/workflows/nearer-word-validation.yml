@@ -25,7 +25,8 @@ jobs:
           tar -xzf build/wordnet/WNdb-3.0.tar.gz -C build/wordnet
           SOURCE_DIR="$(dirname "$(find build/wordnet -type f -name data.noun -print -quit)")"
           test -n "$SOURCE_DIR"
-          test -f "$SOURCE_DIR/LICENSE"
+          curl --fail --location --retry 3 https://wordnetcode.princeton.edu/3.0/LICENSE --output "$SOURCE_DIR/LICENSE"
+          test -s "$SOURCE_DIR/LICENSE"
           echo "WORDNET_SOURCE_DIR=$SOURCE_DIR" >> "$GITHUB_ENV"
       - name: Build rights-attributed offline dictionary pack
         run: |
