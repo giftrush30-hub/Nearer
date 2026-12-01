@@ -18,6 +18,7 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
             val resolver = context.contentResolver
             val records = mutableListOf<DictionaryDefinition>()
             val seenEntries = mutableSetOf<String>()
+            val seenHeadwords = mutableSetOf<String>()
             var expandedBytes = 0L
             var manifest: JSONObject? = null
             var entriesDigest: String? = null
@@ -51,11 +52,18 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
                                     if (line.isBlank()) return@forEach
                                     require(line.length <= MAX_RECORD_CHARS) { "Dictionary record exceeds the permitted size." }
                                     val item = JSONObject(line)
+                                    val headword = item.getString("headword").trim()
+                                    val definition = item.getString("definition").trim()
+                                    require(headword.isNotBlank() && headword.length <= 100) { "Dictionary headword is empty or too long." }
+                                    require(definition.isNotBlank() && definition.length <= 20_000) { "Dictionary definition is empty or too long." }
+                                    require(seenHeadwords.add(LibraryDictionaryDatabase.normalize(headword))) {
+                                        "Dictionary pack contains duplicate normalized headwords."
+                                    }
                                     records += DictionaryDefinition(
-                                        item.getString("headword"),
+                                        headword,
                                         item.optString("pronunciation"),
                                         item.optString("partOfSpeech"),
-                                        item.getString("definition"),
+                                        definition,
                                         item.optString("examples"),
                                         "", "", ""
                                     )
@@ -78,7 +86,9 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
             require(source.length <= 2_000 && license.length <= 2_000 && attribution.length <= 8_000) {
                 "Dictionary pack provenance fields exceed the permitted size."
             }
-            require(records.size == meta.getInt("entryCount")) { "Dictionary entry count does not match the manifest." }
+            val declaredCount = meta.getInt("entryCount")
+            require(declaredCount in 1..MAX_ENTRIES) { "Dictionary manifest entry count is outside the permitted range." }
+            require(records.size == declaredCount) { "Dictionary entry count does not match the manifest." }
             require(entriesDigest.equals(meta.getString("entriesSha256"), ignoreCase = true)) {
                 "Dictionary pack checksum does not match."
             }
