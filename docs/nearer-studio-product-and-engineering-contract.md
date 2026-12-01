@@ -139,7 +139,7 @@ Fast-save guarantee: do not claim that edited movies can always be saved instant
 The active rendering integration branch adds the following implementation, pending exact-head CI and device verification:
 
 - Real overlapping crossfade timing is represented as separate video-only Media3 sequences with explicit leading gaps. The overlap is aligned to the selected frame rate and capped to half of each adjacent clip so three clips do not occupy the same transition window.
-- A time-dependent `VideoCompositorSettings` alpha ramp blends the outgoing and incoming video inputs. The offline PCM audio planner receives the same clip start times and fade-in/fade-out envelopes, so picture and source audio share the shortened crossfade timeline.
+- A time-dependent `VideoCompositorSettings` alpha ramp blends the outgoing and incoming video inputs. Media3 overlays the first registered input on top, so the upper outgoing input fades down while the lower incoming input remains opaque; this avoids double-alpha darkening. The offline PCM audio planner receives the same clip start times and fade-in/fade-out envelopes, so picture and source audio share the shortened crossfade timeline.
 - The Media3 documentation still lists crossfading tracks as an unsupported built-in Composition operation. This implementation is an application-managed source-over alpha transition using separate sequences and the compositor settings callback; it must remain behind the Studio transition control until exact-device playback and export parity are verified.
 - A manual GPU shape-warp effect uses up to eight validated local displacement pins. The first editor control exposes one pin with manual position, horizontal/vertical displacement and influence radius. It does not detect bodies or faces, and it does not claim automatic segmentation or tracking. The effect is used by the same preview/export video-effect chain and stores its controls locally.
 - Export preflight probes the device's local H.264 encoder size/rate capabilities, available RAM, free storage and Android thermal status. It recommends a lower supported size rather than silently changing a requested resolution; memory/storage/thermal pressure is surfaced as a warning.
@@ -148,6 +148,7 @@ The active rendering integration branch adds the following implementation, pendi
 Research references:
 - Android Media3 Composition guide: https://developer.android.com/media/media3/transformer/composition
 - Media3 VideoCompositorSettings API: https://developer.android.com/reference/kotlin/androidx/media3/common/VideoCompositorSettings
+- Media3 DefaultVideoCompositor stacking order: https://developer.android.com/reference/kotlin/androidx/media3/effect/DefaultVideoCompositor
 - Media3 sequence gaps: https://developer.android.com/reference/androidx/media3/transformer/EditedMediaItemSequence.Builder
 - Android MediaCodec capability guidance: https://developer.android.com/reference/android/media/MediaCodec
 
