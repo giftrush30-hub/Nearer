@@ -17,17 +17,18 @@ A first-time user should be able to make a short movie using plain-language acti
 3. **Beginner language.** Use words such as “Add video”, “Cut”, “Join”, “Move”, “Add music”, “Put words on screen” and “Make video”. Explain technical controls only when the user opens advanced tools.
 4. **Ready-made first.** Prefer ready-made characters, movement clips, environments, effects and scene templates. Do not make users model, rig, script or build a game-like scene just to make a movie.
 5. **Fast, safe project saving.** Save small project changes locally and often. Saving an edit must not trigger a full video export. Preserve original media and recover project state after an interrupted session.
+   - If an individual project or the project catalogue is corrupt, blank, or uses a newer unsupported format, preserve the original bytes, show a read-only recovery message, and block catalogue mutations. Never autosave an empty/default replacement over saved data.
 6. **Protect the rest of NeaRer.** Studio must be isolated from Messaging and HyperTransfer failures, loaded only when opened, and must not keep large render buffers or 3D assets resident when it is closed.
 7. **Be honest about device limits.** Check memory, graphics and codec support. Offer lower-cost previews and export settings. Do not promise a resolution or effect that the phone cannot process.
 
 ## Agreed Studio departments
 
 - Movie Editor: trim, split, join, reorder, crop, speed, titles, captions, transitions and colour adjustments.
-- Visual Effects: compositing, particles, fire, lightning, smoke, water, explosions, glow and other conventional effects.
+- Visual Effects: compositing, HD chroma-key background replacement, manual masks/rotoscoping, particles, fire, lightning, smoke, water, explosions, glow and other conventional effects. Body/appearance transformations should use explicit manual masks, mesh warps and keyframes; do not imply automatic person recognition or AI cut-outs.
 - Character Workshop: ready-made people, animals and creatures, plus optional character appearance controls.
 - Movie World Workshop: ready-made locations and a simple way to arrange or customize sets.
 - 3D Movie Studio: complete 3D scenes with characters, animation, virtual cameras, lights, environments and sound.
-- Sound Studio: voice recording, sound effects, music, mixing and voice processing.
+- Sound Studio: voice recording, sound effects, music, mixing and conventional voice processing, including pitch, formant, timing, equalization, reverb and ready-made radio/robot/character-style presets where the processing can be rendered offline.
 - Scene Director: guided, template-based scene assembly with plain-language steps.
 - NeaRer Film School: short offline lessons and practice tasks built into Studio.
 
@@ -65,7 +66,7 @@ The 3D system should support realistic and stylized looks. Motion capture may be
 
 ### Next: visual effects
 - Layered composition, chroma key, manual masks/rotoscoping, motion tracking and reusable effect presets.
-- Build and test each effect as a real offline feature; never present a decorative mockup as a working effect.
+- Build and test each effect as a real offline feature; verify the same result in preview and the exported file. Include ready-made cinematic/action-style presets only when the final render contains the effect; never present a decorative mockup as a working effect.
 
 ### Next: ready-made 3D filmmaking
 - Separate 3D engine evaluation and Android device benchmark.
@@ -73,6 +74,34 @@ The 3D system should support realistic and stylized looks. Motion capture may be
 - Scene templates that can be changed without game-development knowledge.
 - Optional packs and memory-aware loading.
 - Only after the engine and export pipeline pass real-device tests should the full 3D workflow be advertised.
+
+## Movie editor implementation audit — 1 December 2026
+
+This is a source-code inspection, not a claim of successful device testing.
+
+### Present in the current code
+- Named local movie projects, project duplication, rename/delete, and versioned local project data.
+- A multi-clip video sequence with up to 12 clips, clip ordering, in/out trimming, and a split-in-half action that keeps timed captions aligned.
+- Local preview and a separate export path using Media3 Transformer, offline PCM audio mixing, AAC encoding, and MP4 remuxing.
+- Original clip audio plus an optional looping music bed, with mute control.
+- Brightness, contrast and saturation adjustments.
+- Green/blue chroma key with edge softness and spill controls, plus an image/video replacement layer.
+- Static titles, up to four timed caption layers, clean cuts and fade-through-black.
+- Ready-made fire, smoke, explosion, sparks and lightning particle presets.
+- An offline Film School with seven short lessons and locally stored lesson progress.
+
+### Still required before calling the movie editor complete
+- Expose and test clip splitting and a more direct timeline editing workflow.
+- Add photo/still-image clips to a movie sequence, with predictable duration and motion options.
+- Add clip speed controls and verify synchronized audio handling.
+- Implement true overlapping crossfades and additional transition presets; the current UI explicitly documents that crossfades are not supported.
+- Expand ready-made cinematic/action effects and confirm each one appears in the exported file, not only in a preview.
+- Build manual body/appearance transformations using masks, mesh warps and keyframes; automatic AI cut-outs or recognition are out of scope.
+- Add practical offline voice-style presets and verify their rendered audio output.
+- Add capability-aware export choices and verify resolution, audio/video sync, frame pacing, storage use, memory and heat on real Android phones.
+- Validate project recovery, missing source media, interrupted exports and low-storage behaviour.
+
+Do not mark a capability complete solely because a button, model, planner or preview exists. The acceptance gate is a successful exported result plus relevant automated tests and, for device-sensitive behaviour, physical Android testing.
 
 ## Acceptance checks for every Studio feature
 
@@ -82,5 +111,5 @@ The 3D system should support realistic and stylized looks. Motion capture may be
 - Does not modify source media unless the user explicitly chooses to overwrite it.
 - Saves project settings without starting a full export.
 - Handles missing files, denied permissions, low storage and process recreation safely.
-- Has unit tests for codecs and editing rules, plus device tests for playback, GPU use, memory, heat and export.
+- Has unit tests for codecs and editing rules, plus device tests for playback, GPU use, memory, heat and export. Verify exported resolution, frame pacing, audio/video sync and effect parity; do not claim HD output until checked on supported devices.
 - Does not block or destabilize messaging, nearby connections or file transfer.

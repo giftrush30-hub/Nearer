@@ -148,10 +148,10 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                     Text("＋  Mix music and sound", fontWeight = FontWeight.Bold)
                 }
                 Button(onClick = { videoProjects = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
-                    Text("▤  My movies · create or continue", fontWeight = FontWeight.Bold)
+                    Text("▤  Make or continue a movie", fontWeight = FontWeight.Bold)
                 }
                 Button(onClick = { threeDScene = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                    Text("◇  Preview a 3D model or animate a character", fontWeight = FontWeight.Bold)
+                    Text("◇  Preview a 3D model or its built-in animations", fontWeight = FontWeight.Bold)
                 }
                 Button(onClick = { filmSchool = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                     Text("▶  Teach me how to make movies", fontWeight = FontWeight.Bold)
@@ -195,7 +195,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Text("MORE TO COME", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text("You can make a movie from clips, cut a video, change a photo, record your voice and mix sounds. More movie-making tools are being built.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("OFFLINE WORKSPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("Your original photos, videos and recordings stay unchanged. Finished movies are saved as separate files.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
     }
 }

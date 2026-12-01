@@ -17,6 +17,23 @@ internal data class StudioVideoProjectState(
     val backgroundAudioName: String
 )
 
+internal enum class StudioVideoProjectLoadStatus {
+    EMPTY,
+    READY,
+    UNSUPPORTED_VERSION,
+    CORRUPT
+}
+
+internal data class StudioVideoProjectLoadResult(
+    val project: StudioVideoProjectState,
+    val status: StudioVideoProjectLoadStatus,
+    val storedVersion: Int? = null
+) {
+    /** Only an absent project or a project understood by this app may be edited and autosaved. */
+    val canEdit: Boolean
+        get() = status == StudioVideoProjectLoadStatus.EMPTY || status == StudioVideoProjectLoadStatus.READY
+}
+
 /** Versioned local timeline codec. Invalid clip entries are skipped safely. */
 internal object StudioVideoProjectCodec {
     private const val VERSION = 1
@@ -37,12 +54,24 @@ internal object StudioVideoProjectCodec {
         return root.put("clips", clips).toString()
     }
 
-    fun decode(raw: String?): StudioVideoProjectState {
-        if (raw.isNullOrBlank()) return StudioVideoProjectState(emptyList(), null, "")
-        return runCatching {
+    /**
+     * Distinguishes a new project from damaged or newer project data.
+     * Callers must not autosave when [StudioVideoProjectLoadResult.canEdit] is false:
+     * decoding an unknown version as an empty project and saving it would destroy future edits.
+     */
+    fun decodeResult(raw: String?): StudioVideoProjectLoadResult {
+        val empty = StudioVideoProjectState(emptyList(), null, "")
+        if (raw.isNullOrBlank()) {
+            return StudioVideoProjectLoadResult(empty, StudioVideoProjectLoadStatus.EMPTY)
+        }
+        return try {
             val root = JSONObject(raw)
-            if (root.optInt("version", -1) != VERSION) return StudioVideoProjectState(emptyList(), null, "")
-            val items = root.optJSONArray("clips") ?: JSONArray()
+            val version = if (root.has("version")) root.optInt("version", -1) else null
+            if (version != VERSION) {
+                return StudioVideoProjectLoadResult(empty, StudioVideoProjectLoadStatus.UNSUPPORTED_VERSION, version)
+            }
+            val items = root.optJSONArray("clips")
+                ?: return StudioVideoProjectLoadResult(empty, StudioVideoProjectLoadStatus.CORRUPT, version)
             val clips = buildList {
                 for (index in 0 until items.length()) {
                     val item = items.optJSONObject(index) ?: continue
@@ -54,11 +83,20 @@ internal object StudioVideoProjectCodec {
                     add(StudioVideoClipState(uri, item.optString("name", "Video clip"), duration, inMs, outMs))
                 }
             }.take(12)
-            StudioVideoProjectState(
-                clips = clips,
-                backgroundAudioUri = root.optString("backgroundAudioUri", "").takeIf { it.isNotBlank() && it != "null" },
-                backgroundAudioName = root.optString("backgroundAudioName", "")
+            StudioVideoProjectLoadResult(
+                StudioVideoProjectState(
+                    clips = clips,
+                    backgroundAudioUri = root.optString("backgroundAudioUri", "").takeIf { it.isNotBlank() && it != "null" },
+                    backgroundAudioName = root.optString("backgroundAudioName", "")
+                ),
+                StudioVideoProjectLoadStatus.READY,
+                version
             )
-        }.getOrDefault(StudioVideoProjectState(emptyList(), null, ""))
+        } catch (_: Throwable) {
+            StudioVideoProjectLoadResult(empty, StudioVideoProjectLoadStatus.CORRUPT)
+        }
     }
+
+    /** Backwards-compatible convenience API for callers that only need a decoded value. */
+    fun decode(raw: String?): StudioVideoProjectState = decodeResult(raw).project
 }

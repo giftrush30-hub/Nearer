@@ -86,7 +86,46 @@ private data class StudioVideoClip(
 internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val projectPreferences = remember(context, projectId) { context.getSharedPreferences("nearer_studio_video_timeline_$projectId", android.content.Context.MODE_PRIVATE) }
-    val restoredProject = remember(context, projectId) { StudioVideoProjectCodec.decode(projectPreferences.getString("project_v1", null)) }
+    val restoredResult = remember(context, projectId) {
+        StudioVideoProjectCodec.decodeResult(projectPreferences.getString("project_v1", null))
+    }
+    val restoredProject = restoredResult.project
+    if (!restoredResult.canEdit) {
+        val explanation = when (restoredResult.status) {
+            StudioVideoProjectLoadStatus.UNSUPPORTED_VERSION ->
+                "This movie was saved with a newer project format${restoredResult.storedVersion?.let { " (version $it)" } ?: ""}. This version of NeaRer cannot safely edit it. The saved project has been left untouched. Update NeaRer before editing it."
+            StudioVideoProjectLoadStatus.CORRUPT ->
+                "NeaRer could not read this movie's saved edit data. It has not overwritten the saved data. Go back to your movie list and keep this project while the issue is investigated."
+            else -> "This movie cannot be edited safely right now. Its saved data has been left untouched."
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().background(Midnight).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                "‹  STUDIO",
+                color = Mint,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp)
+            )
+            Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("MOVIE PROTECTED", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(explanation, color = White, fontSize = 13.sp, lineHeight = 20.sp)
+                    Text("No edit or autosave has been run for this project.", color = Mint, fontSize = 11.sp)
+                    Button(
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                    ) {
+                        Text("BACK TO MY MOVIES", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        return
+    }
     val clips = remember(context, projectId) {
         mutableStateListOf<StudioVideoClip>().apply {
             addAll(restoredProject.clips.map { saved -> StudioVideoClip(Uri.parse(saved.uri), saved.name, saved.durationMs, saved.inMs, saved.outMs) })
@@ -109,6 +148,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
     }
+    var advancedTools by remember(context, projectId) { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Add video clips, arrange their order, trim each clip and optionally lay music underneath.") }
     var exported by remember { mutableStateOf<File?>(null) }
@@ -506,6 +546,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Text("Shape the story.", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text("Arrange up to 12 clips in sequence. Trim each one, preview the ordered reel and optionally add a looping music bed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Text("● TIMELINE AUTO-SAVED ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("Start with the simple movie tools. Extra effects and technical controls are optional.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Button(
+            onClick = { advancedTools = !advancedTools },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
+        ) {
+            Text(if (advancedTools) "HIDE ADVANCED TOOLS" else "SHOW ADVANCED TOOLS")
+        }
+        if (advancedTools || brightness != 0f || contrast != 0f || saturation != 0f) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("COLOUR LAB  ·  LIVE PREVIEW + EXPORT", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
@@ -519,6 +568,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Button(onClick = { brightness = 0f; contrast = 0f; saturation = 0f; exported = null }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("RESET COLOUR") }
             }
         }
+        }
+        if (advancedTools || chromaKeyEnabled) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("GREEN SCREEN / BACKGROUND REPLACEMENT", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -574,6 +625,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TEXT & CAPTION OVERLAY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
@@ -620,6 +672,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        if (advancedTools || captionLayers.isNotEmpty()) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -704,6 +757,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        }
 
         if (clips.isNotEmpty()) {
             AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = activePreviewPlayer; useController = true } },
@@ -734,6 +788,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
 
+        if (advancedTools || selectedParticlePreset != null) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("OFFLINE PARTICLE EFFECTS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -764,6 +819,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Text(selectedParticlePreset?.let { "ACTIVE · ${it.name.lowercase().replace('_', ' ')}" } ?: "NO PARTICLE EFFECT SELECTED",
                     color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
+        }
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -799,6 +855,24 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     exported = null
                                 }.padding(5.dp))
                             }
+                            Text(
+                                "SPLIT CLIP IN HALF",
+                                color = if (!videoTrackLocked && clips.size < 12 && clip.outMs - clip.inMs >= 1_000L) Mint else Muted,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable(
+                                    enabled = !videoTrackLocked && clips.size < 12 && clip.outMs - clip.inMs >= 1_000L
+                                ) {
+                                    val splitOffsetMs = (clip.outMs - clip.inMs) / 2L
+                                    val splitSourceMs = clip.inMs + splitOffsetMs
+                                    clips[index] = clip.copy(outMs = splitSourceMs)
+                                    clips.add(index + 1, clip.copy(inMs = splitSourceMs))
+                                    val remapped = splitStudioCaptionLayersForClip(captionLayers.toList(), index, splitOffsetMs)
+                                    captionLayers.clear()
+                                    captionLayers.addAll(remapped)
+                                    exported = null
+                                }.padding(vertical = 4.dp)
+                            )
                             Text("IN  ·  ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.inMs.toFloat(), onValueChange = { value ->
                                 clips[index] = clip.copy(inMs = value.toLong().coerceAtMost(clip.outMs - 500L)); exported = null
@@ -816,6 +890,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        if (advancedTools || videoTrackLocked) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -853,10 +928,20 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("BACKGROUND MUSIC", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(backgroundName.ifBlank { "Optional · no music selected" }, color = if (backgroundAudio == null) Muted else Mint, fontSize = 11.sp)
+                if (backgroundAudio != null) {
+                    Text(
+                        if (musicMuted) "MUSIC MUTED · TAP TO UNMUTE" else "MUTE BACKGROUND MUSIC",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { musicMuted = !musicMuted; exported = null }.padding(vertical = 4.dp)
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("ADD MUSIC") }
