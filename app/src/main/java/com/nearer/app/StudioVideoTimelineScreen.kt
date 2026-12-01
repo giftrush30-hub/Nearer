@@ -1391,6 +1391,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 )
             }
             val preflight = StudioRenderPlanBuilder.build(StudioMultiTrackProject(preflightTracks, preflightCursor))
+            val trackCoverageErrors = StudioMovieExportCoverageGuard.validate(multiTrackProject)
             val capabilityAssessment = if (clips.isNotEmpty()) {
                 StudioExportCapabilityPlanner.assess(
                     requested = exportQuality,
@@ -1419,6 +1420,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 message = "Add at least one video clip before exporting."
             } else if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground == null) {
                 message = "Choose a replacement image or video before exporting the chroma-keyed film."
+            } else if (trackCoverageErrors.isNotEmpty()) {
+                message = "Export stopped to protect saved timeline layers: " + trackCoverageErrors.joinToString(" ")
             } else if (!preflight.isValid) {
                 message = "Export preflight stopped: " + preflight.errors.joinToString(" ")
             } else if (capabilityAssessment != null && !capabilityAssessment.canStart) {
