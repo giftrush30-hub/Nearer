@@ -5,6 +5,7 @@ import androidx.media3.common.ColorInfo
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.effect.GlTextureProducer
+import androidx.media3.effect.StaticOverlaySettings
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -163,6 +164,31 @@ class StudioGpuMedia3BlendBatchPlannerTest {
         assertFalse(
             StudioGpuMedia3BlendBatchPlanner.plan(lateBatch, configs(), leases()).isValid
         )
+    }
+
+    @Test fun mapsMedia3OverlaySettingsIntoGpuLayerConfig() {
+        val overlay = StaticOverlaySettings.Builder()
+            .setAlphaScale(1.4f)
+            .setBackgroundFrameAnchor(0.2f, -0.3f)
+            .setOverlayFrameAnchor(-0.5f, 0.25f)
+            .setScale(-0.6f, 0.7f)
+            .setRotationDegrees(30f)
+            .build()
+        val config = StudioGpuMedia3BlendLayerConfig.fromOverlaySettings(
+            inputId = 1,
+            zIndex = 4,
+            overlaySettings = overlay,
+            blendModeCode = StudioGpuBlendShaderProgram.MODE_SCREEN
+        )
+        assertEquals(1.4f, config.opacity, 0f)
+        assertEquals(StudioGpuBlendShaderProgram.MODE_SCREEN, config.blendModeCode)
+        assertEquals(0.2f, config.transform.backgroundAnchorX, 0f)
+        assertEquals(-0.3f, config.transform.backgroundAnchorY, 0f)
+        assertEquals(-0.5f, config.transform.overlayAnchorX, 0f)
+        assertEquals(0.25f, config.transform.overlayAnchorY, 0f)
+        assertEquals(-0.6f, config.transform.scaleX, 0f)
+        assertEquals(0.7f, config.transform.scaleY, 0f)
+        assertEquals(30f, config.transform.rotationDegrees, 0f)
     }
 
     @Test fun carriesMedia3OverlayPositionScaleAndRotationIntoRenderPass() {
