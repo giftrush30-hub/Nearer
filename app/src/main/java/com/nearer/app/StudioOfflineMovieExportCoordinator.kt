@@ -143,7 +143,6 @@ internal object StudioOfflineMovieExportCoordinator {
         var pcmMaster: File? = null
         var aacOnly: File? = null
         var stagedFinal: File? = null
-        var success = false
 
         try {
             progress("Checking local audio sources", null)
@@ -264,7 +263,6 @@ internal object StudioOfflineMovieExportCoordinator {
                 StudioAtomicFilePublisher.publishPrepared(staged, request.outputFile)
                 rendered.copy(file = request.outputFile, bytes = request.outputFile.length())
             }
-            success = true
             progress("Movie export complete", 100)
             return StudioOfflineMovieExportResult(
                 file = muxed.file,
