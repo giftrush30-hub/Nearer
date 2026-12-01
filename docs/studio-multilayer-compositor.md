@@ -175,3 +175,8 @@ This brings position/scale/rotation into the same GPU blend path as the seven bl
 
 
 The batch layer config also now has a direct `fromOverlaySettings` adapter. It copies Media3's alpha scale, background anchor, overlay anchor, scale and rotation into the GPU batch config, while retaining the caller's blend-mode code and z-index. This means the existing `StudioMedia3VideoCompositorSettings` layout values can be translated without re-deriving their geometry in a future graph adapter.
+
+
+## Combined GPU memory guard (new)
+
+The render-to-output pipeline now validates the combined allocation, not just each component independently: two RGBA8 ping-pong targets plus the configured RGBA8 output slots must fit within a 128 MiB total GPU budget. This prevents a renderer configuration and a separately valid output pool from jointly exceeding the mobile memory ceiling. The arithmetic is overflow-safe, and the pipeline also verifies exact renderer/output-pool dimensions. JVM tests cover Full HD with four slots, 4K with one slot, over-budget combinations and invalid/overflow-sized dimensions.
