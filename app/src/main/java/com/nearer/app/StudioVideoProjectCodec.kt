@@ -9,7 +9,8 @@ internal data class StudioVideoClipState(
     val durationMs: Long,
     val inMs: Long,
     val outMs: Long,
-    val isImage: Boolean = false
+    val isImage: Boolean = false,
+    val playbackSpeed: Float = 1f
 )
 
 internal data class StudioVideoProjectState(
@@ -37,7 +38,7 @@ internal data class StudioVideoProjectLoadResult(
 
 /** Versioned local timeline codec. Invalid clip entries are skipped safely. */
 internal object StudioVideoProjectCodec {
-    private const val VERSION = 2
+    private const val VERSION = 3
 
     fun encode(project: StudioVideoProjectState): String {
         val root = JSONObject().put("version", VERSION)
@@ -51,7 +52,8 @@ internal object StudioVideoProjectCodec {
                 .put("durationMs", clip.durationMs.coerceAtLeast(0L))
                 .put("inMs", clip.inMs.coerceAtLeast(0L))
                 .put("outMs", clip.outMs.coerceAtLeast(0L))
-                .put("isImage", clip.isImage))
+                .put("isImage", clip.isImage)
+                .put("playbackSpeed", clip.playbackSpeed.coerceIn(0.25f, 4f)))
         }
         return root.put("clips", clips).toString()
     }
@@ -82,7 +84,7 @@ internal object StudioVideoProjectCodec {
                     if (duration <= 500L) continue
                     val inMs = item.optLong("inMs", 0L).coerceIn(0L, duration - 500L)
                     val outMs = item.optLong("outMs", duration).coerceIn(inMs + 500L, duration)
-                    add(StudioVideoClipState(uri, item.optString("name", "Video clip"), duration, inMs, outMs, item.optBoolean("isImage", false)))
+                    add(StudioVideoClipState(uri, item.optString("name", "Video clip"), duration, inMs, outMs, item.optBoolean("isImage", false), item.optDouble("playbackSpeed", 1.0).toFloat().coerceIn(0.25f, 4f)))
                 }
             }.take(12)
             StudioVideoProjectLoadResult(
