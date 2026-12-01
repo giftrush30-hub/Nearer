@@ -2,6 +2,7 @@ package com.nearer.app
 
 import android.opengl.GLES20
 import android.opengl.GLES30
+import java.util.ArrayDeque
 
 /**
  * GLES3 cross-context fence lifecycle for Media3 texture inputs and Studio blend draws.
