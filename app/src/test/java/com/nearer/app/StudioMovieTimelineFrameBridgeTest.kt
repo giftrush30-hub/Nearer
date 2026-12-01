@@ -31,6 +31,7 @@ class StudioMovieTimelineFrameBridgeTest {
                 timelineStartMs = 2_000L,
                 sourceInMs = 500L,
                 sourceOutMs = 2_500L,
+                opacity = 0.65f,
                 playbackSpeed = 2f
             )
         )
@@ -42,6 +43,7 @@ class StudioMovieTimelineFrameBridgeTest {
         assertEquals("video-main", command!!.trackId)
         assertEquals(StudioVideoClipItemIdentity.id(1, source), command.itemId)
         assertEquals(500_000L, command.sourceTimeUs)
+        assertEquals(0.65f, command.transform.opacity, 0.0001f)
     }
 
     @Test fun returnsNoCommandForAClipNotPresentInTheSavedTimeline() {
