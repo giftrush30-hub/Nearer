@@ -162,14 +162,28 @@ class BibleLocalDatabase(context: Context) : SQLiteOpenHelper(
     fun deleteNote(id:String) { writableDatabase.delete("study_notes","id=?",arrayOf(id)) }
 
     fun installTranslation(t: BibleTranslation) {
-        writableDatabase.delete("verse_search","translation_id=?",arrayOf(t.id))
-        writableDatabase.insertWithOnConflict("translations", null, ContentValues().apply {
-            put("id",t.id); put("name",t.name); put("language_tag",t.languageTag)
-            put("language_name",t.languageName); put("abbreviation",t.abbreviation)
-            put("canon_id",t.canonId); put("source_id",t.sourceId); put("license_id",t.licenseId)
-            put("copyright_notice",t.copyrightNotice); put("attribution",t.attribution)
-            put("installed_at",System.currentTimeMillis())
-        }, SQLiteDatabase.CONFLICT_REPLACE)
+        val db=writableDatabase
+        val ownTransaction=!db.inTransaction()
+        if(ownTransaction) db.beginTransaction()
+        try {
+            // Word alignments are tied to the exact installed translation text.
+            // Clear them before replacing that text so stale token mappings can
+            // never survive a translation update. The caller's pack transaction
+            // restores them automatically if the replacement later rolls back.
+            db.delete("word_occurrences","translation_id=?",arrayOf(t.id))
+            db.delete("installed_packs","translation_id=?",arrayOf(t.id))
+            db.delete("verse_search","translation_id=?",arrayOf(t.id))
+            db.insertWithOnConflict("translations", null, ContentValues().apply {
+                put("id",t.id); put("name",t.name); put("language_tag",t.languageTag)
+                put("language_name",t.languageName); put("abbreviation",t.abbreviation)
+                put("canon_id",t.canonId); put("source_id",t.sourceId); put("license_id",t.licenseId)
+                put("copyright_notice",t.copyrightNotice); put("attribution",t.attribution)
+                put("installed_at",System.currentTimeMillis())
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+            if(ownTransaction) db.setTransactionSuccessful()
+        } finally {
+            if(ownTransaction) db.endTransaction()
+        }
     }
     fun insertBook(b: BibleBook) {
         writableDatabase.insertWithOnConflict("books",null,ContentValues().apply {
