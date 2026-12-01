@@ -32,6 +32,16 @@ class StudioAudioMixPlannerTest {
         assertTrue(sample.sourceFrame < 4_000L * 48_000L / 1_000L)
     }
 
+    @Test fun fastPlaybackNeverReadsPastTheSelectedSourceTrim() {
+        val cue = StudioAudioMixCue(
+            id = "very-fast", sourceUri = "content://audio/fast", timelineStartMs = 0L,
+            sourceInMs = 500L, sourceOutMs = 2_500L, playbackSpeed = 4f
+        )
+        val lastTimelineMs = cue.durationMs - 1L
+        val sample = StudioAudioMixPlanner.samplesAt(listOf(cue), lastTimelineMs, 48_000).single()
+        assertTrue(sample.sourceFrame < 2_500L * 48_000L / 1_000L)
+    }
+
     @Test fun validatesOfflineTracksAndRejectsRemoteSources() {
         assertTrue(StudioAudioMixPlanner.validate(cues, 48_000).isValid)
         val invalid = cues + StudioAudioMixCue("remote", "https://example.invalid/audio", 0L, 0L, 1_000L)
