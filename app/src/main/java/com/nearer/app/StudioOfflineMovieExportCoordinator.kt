@@ -200,12 +200,12 @@ internal object StudioOfflineMovieExportCoordinator {
                 Composition.Builder(request.composition.sequences).setTransmuxVideo(true).build()
             } else request.composition
             try {
-                renderVideoOnly(context, renderComposition, videoOnly)
+                renderVideoOnly(context, renderComposition, videoOnly, request.allowTrimOptimization)
             } catch (failure: Throwable) {
                 if (!request.transmuxVideo || cancelled()) throw failure
                 videoOnly.delete()
                 progress("Fast join was not supported by this device; switching to normal rendering", null)
-                renderVideoOnly(context, request.composition, videoOnly)
+                renderVideoOnly(context, request.composition, videoOnly, false)
             }
 
             check(!cancelled()) { "Movie export was cancelled." }
@@ -253,12 +253,13 @@ internal object StudioOfflineMovieExportCoordinator {
     private suspend fun renderVideoOnly(
         context: Context,
         composition: Composition,
-        outputFile: File
+        outputFile: File,
+        allowTrimOptimization: Boolean
     ) = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine<Unit> { continuation ->
             try {
                 val transformerBuilder = Transformer.Builder(context)
-                if (request.allowTrimOptimization) transformerBuilder.experimentalSetTrimOptimizationEnabled(true)
+                if (allowTrimOptimization) transformerBuilder.experimentalSetTrimOptimizationEnabled(true)
                 request.videoBitrate?.let { bitrate ->
                     require(bitrate in 500_000..20_000_000) { "Selected export bitrate is outside the safe range." }
                     transformerBuilder.setEncoderFactory(
