@@ -28,7 +28,11 @@ internal class StudioGpuMedia3BlendBatchProcessor(
                 frame.textureToken to (leases.get(frame.textureToken)
                     ?: error("Missing Media3 texture lease for token ${frame.textureToken}."))
             }
-            val plan = StudioGpuMedia3BlendBatchPlanner.plan(batch, layerConfigs, leasesByToken)
+            val plan = StudioGpuMedia3BlendBatchPlanner.plan(
+                batch, layerConfigs, leasesByToken,
+                outputWidth = renderer.configuredWidth,
+                outputHeight = renderer.configuredHeight
+            )
             require(plan.isValid) { plan.errors.joinToString(" ") }
 
             plan.layers.forEach { layer ->
