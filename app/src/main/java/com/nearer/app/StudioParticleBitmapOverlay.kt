@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.VideoFrameProcessingException
+import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.CanvasOverlay
 import androidx.media3.effect.GlEffect
@@ -30,12 +31,22 @@ internal class StudioParticleCanvasOverlay(
         style = Paint.Style.FILL
         strokeCap = Paint.Cap.ROUND
     }
+    private companion object { const val MAX_OVERLAY_PIXELS = 8_294_400L }
+
     private val overlaySettings = StaticOverlaySettings.Builder()
         .setOverlayFrameAnchor(0f, 0f)
         .setBackgroundFrameAnchor(0f, 0f)
         .setScale(1f, 1f)
         .setAlphaScale(1f)
         .build()
+
+    override fun configure(videoSize: Size) {
+        require(videoSize.width > 0 && videoSize.height > 0) { "Particle overlay received invalid video dimensions." }
+        require(videoSize.width.toLong() * videoSize.height <= MAX_OVERLAY_PIXELS) {
+            "Particle overlay exceeds the 4K UHD memory safety limit."
+        }
+        super.configure(videoSize)
+    }
 
     override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
         // CanvasOverlay reuses its backing bitmap. Clear every frame to avoid particle trails.
