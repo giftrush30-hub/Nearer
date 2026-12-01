@@ -77,15 +77,22 @@ internal fun StudioVideoProjectsScreen(
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<StudioProjectRecord?>(null) }
     var name by remember { mutableStateOf("") }
+    var catalogueProtected by remember(store) { mutableStateOf(!store.readResult().canWrite) }
+    var catalogueStatus by remember(store) { mutableStateOf(store.readResult().status) }
 
     fun refresh() {
+        val result = store.readResult()
+        catalogueProtected = !result.canWrite
+        catalogueStatus = result.status
         projects.clear()
-        projects.addAll(store.read().projects.filter { it.kind == "VIDEO" && !it.archived })
+        projects.addAll(result.library.projects.filter { it.kind == "VIDEO" && !it.archived })
     }
     fun migrateLegacyProjectIfNeeded() {
         val migration = context.getSharedPreferences("nearer_studio_projects_migration", Context.MODE_PRIVATE)
         if (migration.getBoolean("legacy_video_migrated", false)) return
-        val current = store.read().projects
+        val catalogue = store.readResult()
+        if (!catalogue.canWrite) return
+        val current = catalogue.library.projects
         if (current.isNotEmpty()) {
             migration.edit().putBoolean("legacy_video_migrated", true).apply()
             return
@@ -129,6 +136,7 @@ internal fun StudioVideoProjectsScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
+                    if (catalogueProtected) return@TextButton
                     val cleanName = name.trim().ifBlank { "My movie" }
                     val targetId = renameTarget
                     if (targetId == null) {
@@ -137,14 +145,14 @@ internal fun StudioVideoProjectsScreen(
                         refresh()
                         onOpenProject(id)
                     } else {
-                        store.read().projects.firstOrNull { it.id == targetId }?.let {
+                        store.readResult().library.projects.firstOrNull { it.id == targetId }?.let {
                             store.upsert(it.copy(title = cleanName, updatedAtMs = System.currentTimeMillis()))
                         }
                         refresh()
                     }
                     nameDialog = false
                     renameTarget = null
-                }) { Text("SAVE") }
+                }, enabled = !catalogueProtected) { Text("SAVE") }
             },
             dismissButton = {
                 TextButton(onClick = { nameDialog = false; renameTarget = null }) { Text("CANCEL") }
@@ -159,13 +167,14 @@ internal fun StudioVideoProjectsScreen(
             text = { Text("This removes the movie's edit settings from NeaRer. Your original videos, photos and music are not deleted.") },
             confirmButton = {
                 TextButton(onClick = {
+                    if (catalogueProtected) return@TextButton
                     store.remove(target.id)
                     studioEditorPreferenceGroups.forEach { (baseName, _) ->
                         context.getSharedPreferences("${baseName}_${target.id}", Context.MODE_PRIVATE).edit().clear().apply()
                     }
                     refresh()
                     deleteTarget = null
-                }) { Text("DELETE") }
+                }, enabled = !catalogueProtected) { Text("DELETE") }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("KEEP") } }
         )
@@ -181,8 +190,24 @@ internal fun StudioVideoProjectsScreen(
         }
         Text("Your movie projects", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text("Each movie keeps its own clips, trims, captions, colour and transitions. Everything is saved on this phone.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        if (catalogueProtected) {
+            Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("MOVIE CATALOGUE PROTECTED", color = Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(
+                        when (catalogueStatus) {
+                            StudioProjectLibraryLoadStatus.UNSUPPORTED_VERSION -> "These saved projects use a newer NeaRer catalogue format. They are read-only here and have not been overwritten."
+                            StudioProjectLibraryLoadStatus.CORRUPT -> "NeaRer could not safely read every saved movie record. Editing the catalogue is paused so your projects are not erased."
+                            else -> "The saved movie catalogue is read-only until it can be checked safely."
+                        },
+                        color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                    )
+                }
+            }
+        }
         Button(
-            onClick = { name = ""; renameTarget = null; nameDialog = true },
+            onClick = { if (!catalogueProtected) { name = ""; renameTarget = null; nameDialog = true } },
+            enabled = !catalogueProtected,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
@@ -205,16 +230,16 @@ internal fun StudioVideoProjectsScreen(
                             Text("OPEN MOVIE", fontWeight = FontWeight.Bold)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("RENAME", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                            Text("RENAME", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) {
                                 name = project.title; renameTarget = project.id; nameDialog = true
                             }.padding(8.dp))
-                            Text("DUPLICATE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                            Text("DUPLICATE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) {
                                 val duplicateId = UUID.randomUUID().toString()
                                 copyStudioEditorPreferences(context, project.id, duplicateId)
                                 store.upsert(project.copy(id = duplicateId, title = "${project.title} copy".take(80), updatedAtMs = System.currentTimeMillis()))
                                 refresh()
                             }.padding(8.dp))
-                            Text("DELETE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { deleteTarget = project }.padding(8.dp))
+                            Text("DELETE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) { deleteTarget = project }.padding(8.dp))
                         }
                     }
                 }
