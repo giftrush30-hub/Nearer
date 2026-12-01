@@ -739,6 +739,36 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("MANUAL SUBJECT MASK & TRANSFORM", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Place an oval mask over a person or object yourself. This uses ordinary graphics—no automatic person detection or AI. Choose a background to see through the masked area.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Button(
+                    onClick = { manualMaskEnabled = !manualMaskEnabled; exported = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (manualMaskEnabled) Mint else Midnight, contentColor = if (manualMaskEnabled) Midnight else White)
+                ) { Text(if (manualMaskEnabled) "MANUAL MASK · ON" else "TURN ON MANUAL MASK") }
+                if (manualMaskEnabled) {
+                    Text("MASK CENTRE LEFT / RIGHT · ${(maskCenterX * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = maskCenterX, onValueChange = { maskCenterX = it; exported = null }, valueRange = 0.05f..0.95f)
+                    Text("MASK CENTRE TOP / BOTTOM · ${(maskCenterY * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = maskCenterY, onValueChange = { maskCenterY = it; exported = null }, valueRange = 0.05f..0.95f)
+                    Text("MASK WIDTH · ${(maskRadiusX * 200).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = maskRadiusX, onValueChange = { maskRadiusX = it; exported = null }, valueRange = 0.05f..0.45f)
+                    Text("MASK HEIGHT · ${(maskRadiusY * 200).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = maskRadiusY, onValueChange = { maskRadiusY = it; exported = null }, valueRange = 0.05f..0.48f)
+                    Text("EDGE FEATHER · ${(maskFeather * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = maskFeather, onValueChange = { maskFeather = it; exported = null }, valueRange = 0f..0.25f)
+                    Text("SUBJECT SIZE · ${(subjectScale * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = subjectScale, onValueChange = { subjectScale = it; exported = null }, valueRange = 0.25f..4f)
+                    Text("SUBJECT ROTATION · ${subjectRotation.toInt()}°", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = subjectRotation, onValueChange = { subjectRotation = it; exported = null }, valueRange = -180f..180f)
+                    Text(replacementBackground?.lastPathSegment ?: "Choose a replacement background to place behind the masked subject.", color = if (replacementBackground == null) Gold else Mint, fontSize = 10.sp)
+                    Button(onClick = { replacementBackgroundPicker.launch(arrayOf("image/*", "video/*")) }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("CHOOSE BACKGROUND") }
+                }
+            }
+        }
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
