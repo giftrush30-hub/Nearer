@@ -59,4 +59,24 @@ class StudioVideoProjectCodecTest {
         assertEquals(saved, result.project)
     }
 
+    @Test fun photoAndSpeedMetadataRoundTripAndLegacyProjectsRemainReadable() {
+        val project = StudioVideoProjectState(
+            clips = listOf(
+                StudioVideoClipState("content://image/photo.jpg", "Photo", 5_000L, 0L, 5_000L, true, 1f),
+                StudioVideoClipState("content://video/a", "Fast clip", 8_000L, 0L, 8_000L, false, 2f)
+            ),
+            backgroundAudioUri = null,
+            backgroundAudioName = ""
+        )
+        val restored = StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(project))
+        assertEquals(project, restored)
+        assertTrue(restored.clips.first().isImage)
+        assertEquals(2f, restored.clips.last().playbackSpeed)
+
+        val legacy = """{"version":1,"clips":[{"uri":"content://video/a","name":"Old clip","durationMs":2000,"inMs":0,"outMs":2000}]}"""
+        val migrated = StudioVideoProjectCodec.decodeResult(legacy)
+        assertEquals(StudioVideoProjectLoadStatus.READY, migrated.status)
+        assertFalse(migrated.project.clips.single().isImage)
+    }
+
 }
