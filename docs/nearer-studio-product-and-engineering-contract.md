@@ -17,18 +17,18 @@ A first-time user should be able to make a short movie using plain-language acti
 3. **Beginner language.** Use words such as “Add video”, “Cut”, “Join”, “Move”, “Add music”, “Put words on screen” and “Make video”. Explain technical controls only when the user opens advanced tools.
 4. **Ready-made first.** Prefer ready-made characters, movement clips, environments, effects and scene templates. Do not make users model, rig, script or build a game-like scene just to make a movie.
 5. **Fast, safe project saving.** Save small project changes locally and often. Saving an edit must not trigger a full video export. Preserve original media and recover project state after an interrupted session.
-   - If saved project data is corrupt or uses a newer unsupported format, open it read-only and never autosave an empty/default replacement over it.
+   - If an individual project or the project catalogue is corrupt, blank, or uses a newer unsupported format, preserve the original bytes, show a read-only recovery message, and block catalogue mutations. Never autosave an empty/default replacement over saved data.
 6. **Protect the rest of NeaRer.** Studio must be isolated from Messaging and HyperTransfer failures, loaded only when opened, and must not keep large render buffers or 3D assets resident when it is closed.
 7. **Be honest about device limits.** Check memory, graphics and codec support. Offer lower-cost previews and export settings. Do not promise a resolution or effect that the phone cannot process.
 
 ## Agreed Studio departments
 
 - Movie Editor: trim, split, join, reorder, crop, speed, titles, captions, transitions and colour adjustments.
-- Visual Effects: compositing, particles, fire, lightning, smoke, water, explosions, glow and other conventional effects.
+- Visual Effects: compositing, HD chroma-key background replacement, manual masks/rotoscoping, particles, fire, lightning, smoke, water, explosions, glow and other conventional effects. Body/appearance transformations should use explicit manual masks, mesh warps and keyframes; do not imply automatic person recognition or AI cut-outs.
 - Character Workshop: ready-made people, animals and creatures, plus optional character appearance controls.
 - Movie World Workshop: ready-made locations and a simple way to arrange or customize sets.
 - 3D Movie Studio: complete 3D scenes with characters, animation, virtual cameras, lights, environments and sound.
-- Sound Studio: voice recording, sound effects, music, mixing and voice processing.
+- Sound Studio: voice recording, sound effects, music, mixing and conventional voice processing, including pitch, formant, timing, equalization, reverb and ready-made radio/robot/character-style presets where the processing can be rendered offline.
 - Scene Director: guided, template-based scene assembly with plain-language steps.
 - NeaRer Film School: short offline lessons and practice tasks built into Studio.
 
@@ -66,7 +66,7 @@ The 3D system should support realistic and stylized looks. Motion capture may be
 
 ### Next: visual effects
 - Layered composition, chroma key, manual masks/rotoscoping, motion tracking and reusable effect presets.
-- Build and test each effect as a real offline feature; never present a decorative mockup as a working effect.
+- Build and test each effect as a real offline feature; verify the same result in preview and the exported file. Include ready-made cinematic/action-style presets only when the final render contains the effect; never present a decorative mockup as a working effect.
 
 ### Next: ready-made 3D filmmaking
 - Separate 3D engine evaluation and Android device benchmark.
@@ -83,5 +83,5 @@ The 3D system should support realistic and stylized looks. Motion capture may be
 - Does not modify source media unless the user explicitly chooses to overwrite it.
 - Saves project settings without starting a full export.
 - Handles missing files, denied permissions, low storage and process recreation safely.
-- Has unit tests for codecs and editing rules, plus device tests for playback, GPU use, memory, heat and export.
+- Has unit tests for codecs and editing rules, plus device tests for playback, GPU use, memory, heat and export. Verify exported resolution, frame pacing, audio/video sync and effect parity; do not claim HD output until checked on supported devices.
 - Does not block or destabilize messaging, nearby connections or file transfer.
