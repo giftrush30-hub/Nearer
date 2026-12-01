@@ -79,7 +79,8 @@ private data class StudioVideoClip(
     val durationMs: Long,
     val inMs: Long = 0L,
     val outMs: Long = durationMs,
-    val isImage: Boolean = false
+    val isImage: Boolean = false,
+    val playbackSpeed: Float = 1f
 )
 
 @OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
@@ -134,7 +135,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     var backgroundAudio by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioUri?.let { Uri.parse(it) }) }
     var backgroundName by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioName) }
-    LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage) }, backgroundAudio?.toString(), backgroundName) {
+    LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed) }, backgroundAudio?.toString(), backgroundName) {
         val project = StudioVideoProjectState(
             clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage) },
             backgroundAudioUri = backgroundAudio?.toString(),
@@ -1059,7 +1060,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             timelineStartMs = timelineCursor,
                             sourceInMs = clip.inMs,
                             sourceOutMs = clip.outMs,
-                            isImage = clip.isImage
+                            isImage = clip.isImage,
+                            playbackSpeed = clip.playbackSpeed
                         )
                         timelineCursor += (clip.outMs - clip.inMs).coerceAtLeast(0L)
                         item
