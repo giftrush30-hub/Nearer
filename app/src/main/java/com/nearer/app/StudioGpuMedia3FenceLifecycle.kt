@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import androidx.media3.common.util.UnstableApi
 import android.opengl.GLES20
 import android.opengl.GLES30
 import java.util.ArrayDeque
@@ -11,6 +12,7 @@ import java.util.ArrayDeque
  * sharing objects with the producer contexts. A producer fence is waited on before sampling.
  * Input producer slots are NOT released until a consumer fence after the blend draw signals.
  */
+@UnstableApi
 internal class StudioGpuMedia3FenceLifecycle(
     private val leases: StudioGpuMedia3LeaseRegistry
 ) : AutoCloseable {
