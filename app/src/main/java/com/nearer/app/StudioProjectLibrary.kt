@@ -117,7 +117,11 @@ internal class StudioProjectLibraryStore(context: Context) {
                 }
             }
         } catch (_: FileNotFoundException) {
-            StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.EMPTY)
+            val hasUnopenedCatalogue = baseFile.exists() || File(baseFile.path + ".bak").exists()
+            StudioProjectLibraryLoadResult(
+                StudioProjectLibrary(emptyList()),
+                if (hasUnopenedCatalogue) StudioProjectLibraryLoadStatus.CORRUPT else StudioProjectLibraryLoadStatus.EMPTY
+            )
         } catch (_: Throwable) {
             StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.CORRUPT)
         }
