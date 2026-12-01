@@ -150,13 +150,13 @@ internal fun StudioAudioRecorderScreen(onBack: () -> Unit, onRecorded: (Uri, Str
                     Text("Connect a USB microphone or USB-C audio interface. Compatible input devices will appear here.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 } else {
                     availableUsbInputs.forEach { device ->
-                        Button(onClick = { selectedUsbInputId = device.id }, enabled = !recording && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P, modifier = Modifier.fillMaxWidth(),
+                        Button(onClick = { selectedUsbInputId = device.id }, enabled = !recording && StudioPlatformCompatibility.supportsUsbMediaRecorderRouting(Build.VERSION.SDK_INT), modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = if (selectedUsbInputId == device.id) Mint else Midnight, contentColor = if (selectedUsbInputId == device.id) Midnight else White)) {
                             Text((if (selectedUsbInputId == device.id) "✓  " else "") + device.productName.toString(), fontSize = 10.sp)
                         }
                     }
                 }
-                Text(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) "USB routing is selected before recording starts. If Android or the adapter does not expose a usable USB input, choose Phone Default." else "Direct USB microphone routing requires Android 9 or later. On Android 8, use Phone Default.", color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
+                Text(if (StudioPlatformCompatibility.supportsUsbMediaRecorderRouting(Build.VERSION.SDK_INT)) "USB routing is selected before recording starts. If Android or the adapter does not expose a usable USB input, choose Phone Default." else "Direct USB microphone routing requires Android 9 or later. On Android 8, use Phone Default.", color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
             }
         }
         Text(
@@ -187,7 +187,7 @@ internal fun StudioAudioRecorderScreen(onBack: () -> Unit, onRecorded: (Uri, Str
                                 next.setAudioSource(if (supportsUnprocessedInput) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.VOICE_RECOGNITION)
                                 var usbRoutingUnavailable = false
                                 selectedUsbInput?.let { device ->
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                    if (StudioPlatformCompatibility.supportsUsbMediaRecorderRouting(Build.VERSION.SDK_INT)) {
                                         check(next.setPreferredDevice(device)) { "Android could not route recording to the selected USB microphone. Reconnect it or choose Phone Default." }
                                     } else {
                                         // MediaRecorder.setPreferredDevice() was added in API 28.
