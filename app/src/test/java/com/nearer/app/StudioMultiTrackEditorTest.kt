@@ -126,4 +126,49 @@ class StudioMultiTrackEditorTest {
         assertNull(StudioMultiTrackEditor.reorderTrack(reordered, "missing", 0))
     }
 
+
+    @Test fun splitRespectsFastAndSlowPlaybackTimelineDuration() {
+        val fastProject = StudioMultiTrackProject(
+            listOf(StudioTimelineTrack("v", "Video", StudioTrackKind.VIDEO, items = listOf(
+                StudioTimelineItem("fast", "content://video/fast", 1_000L, 0L, 8_000L, playbackSpeed = 2f)
+            ))), 5_000L
+        )
+        val fast = StudioMultiTrackEditor.splitItem(fastProject, "v", "fast", 3_000L)!!
+            .tracks.single().items
+        assertEquals(1_500L, fast[0].durationMs)
+        assertEquals(2_500L, fast[1].timelineStartMs)
+        assertEquals(2_500L, fast[1].durationMs)
+        assertEquals(5_000L, fast[1].timelineEndMs)
+
+        val slowProject = StudioMultiTrackProject(
+            listOf(StudioTimelineTrack("v", "Video", StudioTrackKind.VIDEO, items = listOf(
+                StudioTimelineItem("slow", "content://video/slow", 1_000L, 0L, 8_000L, playbackSpeed = 0.5f)
+            ))), 17_000L
+        )
+        val slow = StudioMultiTrackEditor.splitItem(slowProject, "v", "slow", 3_000L)!!
+            .tracks.single().items
+        assertEquals(6_000L, slow[0].durationMs)
+        assertEquals(7_000L, slow[1].timelineStartMs)
+        assertEquals(10_000L, slow[1].durationMs)
+        assertEquals(17_000L, slow[1].timelineEndMs)
+    }
+
+    @Test fun trimOverflowUsesSpeedAdjustedDuration() {
+        val fastNearLimit = StudioMultiTrackProject(
+            listOf(StudioTimelineTrack("v", "Video", StudioTrackKind.VIDEO, items = listOf(
+                StudioTimelineItem("fast", "content://video/fast", 86_397_000L, 0L, 8_000L, playbackSpeed = 2f)
+            ))), 86_400_000L
+        )
+        val trimmedFast = StudioMultiTrackEditor.trimItem(fastNearLimit, "v", "fast", 0L, 4_000L)
+        assertTrue(trimmedFast != null)
+        assertEquals(86_399_000L, trimmedFast!!.durationMs)
+
+        val slowNearLimit = StudioMultiTrackProject(
+            listOf(StudioTimelineTrack("v", "Video", StudioTrackKind.VIDEO, items = listOf(
+                StudioTimelineItem("slow", "content://video/slow", 86_399_000L, 0L, 1_000L, playbackSpeed = 0.5f)
+            ))), 86_400_000L
+        )
+        assertNull(StudioMultiTrackEditor.trimItem(slowNearLimit, "v", "slow", 0L, 1_000L))
+    }
+
 }
