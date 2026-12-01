@@ -91,6 +91,9 @@ internal object StudioGpuOverlayTransformPlanner {
         Matrix.multiplyMM(result, 0, result, 0, rotate, 0)
         Matrix.multiplyMM(result, 0, result, 0, overlayAspectInverse, 0)
         Matrix.multiplyMM(result, 0, result, 0, scale, 0)
+        if (result.any { !it.isFinite() }) {
+            return StudioGpuOverlayTransformPlan(null, listOf("Overlay transform produces a non-finite matrix."))
+        }
         return StudioGpuOverlayTransformPlan(result, emptyList())
     }
 }
