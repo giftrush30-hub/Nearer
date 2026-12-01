@@ -133,3 +133,12 @@ The Media3 listener contract defines `syncObject` as a GL sync inserted after th
 If a GL step fails, it invokes scoped `glFinish` recovery for that batch and releases its producer slots; unrelated pending batches remain tracked. The graph still owns output texture publication, downstream output-slot lifecycle, and Media3 listener callbacks.
 
 This is now an executable batch-processing bridge, but it is **not yet a complete VideoCompositor/VideoGraph adapter** and does not switch the user-facing preview or export route. Output texture publication and graph lifecycle remain separate work. The planner has JVM tests for ordering, exact input matching, lease identity, timestamp tolerance, opacity/mode validation, fence presence and texture/token alias rejection.
+
+
+## Bounded Media3 output texture producer (new)
+
+`StudioGpuMedia3OutputTexturePool` provides the downstream half of the texture lifecycle. It owns a small pool of RGBA output textures/FBOs, copies the rendered GPU texture into a free slot with `glCopyTexSubImage2D` (no CPU readback), inserts a GLES3 output fence, and publishes the slot through Media3's `GlTextureProducer.Listener.onTextureRendered`. The downstream consumer returns a slot with `releaseOutputTexture(presentationTimeUs)`; repeated timestamps are tracked as FIFO queues.
+
+The pool applies bounded back-pressure: `publish` returns false when all slots are still held downstream. Capacity is 1–4 and allocation is capped at 64 MiB; this deliberately means 4K output uses one slot rather than two. The pool does not recycle outstanding outputs on flush, and refuses to close while downstream still owns slots. A caller must stop/flush the consumer and wait for its releases before destroying the pool.
+
+`StudioGpuMedia3OutputPoolPolicy` has JVM tests for 1080p multi-slot use, 4K single-slot use, over-budget rejection and invalid capacities. The GL copy, fence callback and real downstream release loop still need EGL/GLES integration tests. This output producer is a primitive; the full VideoCompositor must still coordinate it with frame batches and Media3 graph lifecycle.
