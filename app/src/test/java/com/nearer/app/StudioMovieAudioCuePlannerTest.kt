@@ -6,6 +6,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioMovieAudioCuePlannerTest {
+    @Test fun crossfadeClipAudioUsesMatchingOverlappingTimelineAndGainEnvelopes() {
+        val plan = StudioMovieAudioCuePlanner.build(
+            clips = listOf(
+                StudioMovieAudioClipInput(
+                    id = "outgoing", sourceUri = "content://video/a",
+                    timelineStartMs = 0L, sourceInMs = 0L, sourceOutMs = 4_000L,
+                    sourceDurationMs = 4_000L, hasAudioTrack = true, fadeOutMs = 600L
+                ),
+                StudioMovieAudioClipInput(
+                    id = "incoming", sourceUri = "content://video/b",
+                    timelineStartMs = 3_400L, sourceInMs = 0L, sourceOutMs = 3_000L,
+                    sourceDurationMs = 3_000L, hasAudioTrack = true, fadeInMs = 600L
+                )
+            ),
+            music = null
+        )
+        assertTrue(plan.isValid)
+        val middle = StudioAudioMixPlanner.samplesAt(plan.cues, 3_700L, 48_000)
+        assertEquals(2, middle.size)
+        assertTrue(middle.first { it.cueId.contains("outgoing") }.gain < 1f)
+        assertTrue(middle.first { it.cueId.contains("incoming") }.gain > 0f)
+    }
+
     @Test fun clipSpeedChangesMovieDurationAndAudioCuePlaybackRate() {
         val plan = StudioMovieAudioCuePlanner.build(
             clips = listOf(
