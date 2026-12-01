@@ -51,7 +51,7 @@ internal object StudioPcmBlockMixer {
         output.fill(0f, sampleOffset, sampleOffset + frameCount * CHANNELS)
 
         // Reuse one scratch block sequentially so memory does not grow with track count.
-        val scratch = FloatArray(frameCount * CHANNELS)
+        val scratch = FloatArray(MAX_SOURCE_FRAMES_PER_BLOCK * CHANNELS)
         var activeCueCount = 0
         var peakBefore = 0f
 
