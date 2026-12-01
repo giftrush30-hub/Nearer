@@ -22,7 +22,7 @@ internal data class StudioPcmMixBlockResult(
  * The caller owns decoding, URI permissions and final encoding/muxing.
  */
 internal class StudioPcmMixWorkspace {
-    internal val sourceScratch = FloatArray(StudioPcmBlockMixer.MAX_SOURCE_FRAMES_PER_BLOCK * StudioPcmBlockMixer.CHANNELS)
+    internal val sourceScratch = FloatArray((StudioPcmBlockMixer.MAX_BLOCK_FRAMES * 4 + 2) * StudioPcmBlockMixer.CHANNELS)
 }
 
 internal object StudioPcmBlockMixer {
@@ -55,7 +55,7 @@ internal object StudioPcmBlockMixer {
         output.fill(0f, sampleOffset, sampleOffset + frameCount * CHANNELS)
 
         // Reuse one scratch block sequentially so memory does not grow with track count.
-        val scratch = FloatArray(frameCount * CHANNELS)
+        val scratch = workspace?.sourceScratch ?: FloatArray((MAX_BLOCK_FRAMES * 4 + 2) * CHANNELS)
         var activeCueCount = 0
         var peakBefore = 0f
 
