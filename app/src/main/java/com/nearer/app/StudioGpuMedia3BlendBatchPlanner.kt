@@ -51,7 +51,7 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         if (outputWidth <= 0 || outputHeight <= 0) errors += "Output dimensions must be positive."
         val batchColorInfos = batch.framesByInput.values.mapNotNull { leasesByToken[it.textureToken]?.colorInfo }.distinct()
         if (batchColorInfos.size > 1) errors += "All GPU blend inputs must use the same ColorInfo."
-        if (batchColorInfos.any(ColorInfo::isTransferHdr)) {
+        if (batchColorInfos.any { ColorInfo.isTransferHdr(it) }) {
             errors += "HDR input is not supported by the current SDR GLES blend shader."
         }
         val frameIds = batch.framesByInput.keys
