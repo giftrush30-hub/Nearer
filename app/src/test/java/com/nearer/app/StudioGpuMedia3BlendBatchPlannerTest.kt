@@ -5,7 +5,10 @@ import androidx.media3.common.GlTextureInfo
 import androidx.media3.effect.GlTextureProducer
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class StudioGpuMedia3BlendBatchPlannerTest {
     private class Producer : GlTextureProducer {
         override fun releaseOutputTexture(presentationTimeUs: Long) = Unit
