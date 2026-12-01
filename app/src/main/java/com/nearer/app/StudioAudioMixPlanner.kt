@@ -11,7 +11,9 @@ internal data class StudioAudioMixCue(
     val fadeOutMs: Long = 0L,
     val pan: Float = 0f,
     val muted: Boolean = false,
-    val playbackSpeed: Float = 1f
+    val playbackSpeed: Float = 1f,
+    /** Optional offline polish applied only to this source track before mixing. */
+    val vocalProfile: StudioVocalProfile? = null
 ) {
     val durationMs: Long get() = ((sourceOutMs - sourceInMs) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
     val timelineEndMs: Long get() = timelineStartMs + durationMs
