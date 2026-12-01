@@ -19,7 +19,8 @@ internal class StudioGpuMedia3InputLease(
     val producer: GlTextureProducer,
     val textureInfo: GlTextureInfo,
     val colorInfo: ColorInfo,
-    val presentationTimeUs: Long
+    val presentationTimeUs: Long,
+    val producerSyncObject: Long = 0L
 ) {
     private val released = AtomicBoolean(false)
 
@@ -30,6 +31,7 @@ internal class StudioGpuMedia3InputLease(
             "Media3 input texture dimensions must be positive."
         }
         require(presentationTimeUs >= 0L) { "Presentation timestamp cannot be negative." }
+        require(producerSyncObject >= 0L) { "Producer GL sync handle cannot be negative." }
     }
 
     val textureId: Int get() = textureInfo.texId
@@ -88,6 +90,9 @@ internal class StudioGpuMedia3LeaseRegistry {
         }
         return releasedCount
     }
+
+    @Synchronized
+    fun get(token: Long): StudioGpuMedia3InputLease? = leases[token]
 
     @Synchronized
     fun contains(token: Long): Boolean = leases.containsKey(token)
