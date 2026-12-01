@@ -176,6 +176,51 @@ class StudioGpuMedia3CompositorSessionTest {
         f.session.close()
     }
 
+
+    @Test fun nonMonotonicInputIsReleasedImmediately() {
+        val f = fixture()
+        offer(f.session, 0, 7_000_000L, 71)
+        val producer = RecordingProducer()
+        val result = f.session.offerInputTexture(
+            0, producer, GlTextureInfo(72, 172, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 7_000_000L
+        )
+        assertEquals(StudioGpuMedia3OfferResult.NON_MONOTONIC_TIMESTAMP, result)
+        assertEquals(listOf(7_000_000L), producer.released)
+        assertEquals(1, f.leases.size())
+        f.session.close()
+    }
+
+    @Test fun fullInputQueueReturnsBackPressureAndReleasesRejectedProducer() {
+        val f = fixture()
+        offer(f.session, 0, 8_000_000L, 81)
+        offer(f.session, 0, 8_010_000L, 82)
+        offer(f.session, 0, 8_020_000L, 83)
+        val producer = RecordingProducer()
+        val result = f.session.offerInputTexture(
+            0, producer, GlTextureInfo(84, 184, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 8_030_000L
+        )
+        assertEquals(StudioGpuMedia3OfferResult.BACK_PRESSURE, result)
+        assertEquals(listOf(8_030_000L), producer.released)
+        assertEquals(3, f.leases.size())
+        f.session.close()
+    }
+
+    @Test fun endedInputRejectsAndReleasesLaterTexture() {
+        val f = fixture()
+        f.session.signalEndOfInput(1)
+        val producer = RecordingProducer()
+        val result = f.session.offerInputTexture(
+            1, producer, GlTextureInfo(91, 191, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 9_000_000L
+        )
+        assertEquals(StudioGpuMedia3OfferResult.INPUT_ENDED, result)
+        assertEquals(listOf(9_000_000L), producer.released)
+        assertEquals(0, f.leases.size())
+        f.session.close()
+    }
+
     @Test fun closeReleasesQueuedUnmatchedFrames() {
         val f = fixture()
         val queued = offer(f.session, 0, 6_000_000L, 61).second
