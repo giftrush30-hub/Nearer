@@ -142,3 +142,17 @@ This is now an executable batch-processing bridge, but it is **not yet a complet
 The pool applies bounded back-pressure: `publish` returns false when all slots are still held downstream. Capacity is 1–4 and allocation is capped at 64 MiB; this deliberately means 4K output uses one slot rather than two. The pool does not recycle outstanding outputs on flush, and refuses to close while downstream still owns slots. A caller must stop/flush the consumer and wait for its releases before destroying the pool.
 
 `StudioGpuMedia3OutputPoolPolicy` has JVM tests for 1080p multi-slot use, 4K single-slot use, over-budget rejection and invalid capacities. The GL copy, fence callback and real downstream release loop still need EGL/GLES integration tests. This output producer is a primitive; the full VideoCompositor must still coordinate it with frame batches and Media3 graph lifecycle.
+
+
+## Media3 1.11.1 integration audit (official source inspection)
+
+The app pins Media3 1.11.1. The current public API/source has an important integration limitation:
+
+- `MultipleInputVideoGraph.Factory` accepts a `VideoFrameProcessor.Factory`, but the implementation constructs `DefaultVideoCompositor` internally. It does not accept a custom `VideoCompositor.Factory`.
+- `DefaultVideoCompositor` itself creates a shared EGL context on its executor, queues input frames, draws them, emits an output `GlTextureProducer.Listener` callback with a sync fence, and releases producer input slots after the draw. Its setup requests OpenGL ES 2.0.
+- `VideoCompositor.queueInputTexture` does not carry a producer `syncObject`; the sync object appears on the separate `GlTextureProducer.Listener.onTextureRendered` output callback. This is why the input lease's explicit fence is optional. A direct compositor adapter must follow the shared-context serialized command path rather than fabricate an input fence.
+- To install Studio's custom compositor in preview/export, NeaRer needs a Studio-owned `VideoGraph.Factory` (or an equivalent custom graph implementation) that owns input preprocessors, composition frame processor, output back-pressure, timestamps, surface lifecycle, flush/end/release, and the custom compositor. Merely setting `VideoCompositorSettings` on `MultipleInputVideoGraph` cannot replace its internal compositor.
+
+The source inspection was performed against the AndroidX Media3 release source. The relevant public contracts are the [VideoGraph.Factory API](https://developer.android.com/reference/androidx/media3/common/VideoGraph.Factory), [VideoCompositor API](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor), [MultipleInputVideoGraph API](https://developer.android.com/reference/androidx/media3/effect/MultipleInputVideoGraph), and [GlTextureProducer.Listener API](https://developer.android.com/reference/androidx/media3/effect/GlTextureProducer.Listener).
+
+**Current safe boundary:** the GPU renderer, frame/lease processor and output producer now exist as separately testable primitives. The custom graph is still not implemented, so none of these primitives is wired into the active editor or Transformer export. Existing source-over behavior remains the active production route.
