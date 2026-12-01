@@ -1181,7 +1181,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
                 val sequences = mutableListOf(videoSequence)
                 if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) {
-                    val movieDurationMs = clips.sumOf { (it.outMs - it.inMs).coerceAtLeast(0L) }
+                    val movieDurationMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                     val backgroundUri = replacementBackground!!
                     val backgroundMime = context.contentResolver.getType(backgroundUri).orEmpty()
                     val backgroundMedia = if (backgroundMime.startsWith("image/")) {
@@ -1241,7 +1241,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 clipCount = clips.size,
                                                 isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
                                                 sourceMimeType = context.contentResolver.getType(clip.uri),
-                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
+                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || clip.playbackSpeed != 1f || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
                                                 hasCaptions = captionLayers.isNotEmpty(),
                                                 hasParticleEffects = selectedParticlePreset != null,
                                                 hasMusic = backgroundAudio != null && !musicMuted,
