@@ -31,12 +31,8 @@ internal class StudioGpuMedia3OutputTexturePool(
     private var closed = false
 
     init {
-        require(width > 0 && height > 0) { "Output texture dimensions must be positive." }
-        require(capacity in 1..4) { "Output texture pool capacity must be within 1..4." }
-        val bytes = width.toLong() * height.toLong() * 4L * capacity.toLong()
-        require(bytes <= MAX_POOL_BYTES) {
-            "Output texture pool exceeds the 64 MiB allocation budget."
-        }
+        val configErrors = StudioGpuMedia3OutputPoolPolicy.validate(width, height, capacity)
+        require(configErrors.isEmpty()) { configErrors.joinToString() }
         checkGles3Context()
         allocateSlots()
     }
@@ -227,7 +223,5 @@ internal class StudioGpuMedia3OutputTexturePool(
         }
     }
 
-    companion object {
-        private const val MAX_POOL_BYTES = 64L * 1024L * 1024L
-    }
+    companion object
 }
