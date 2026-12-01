@@ -119,6 +119,76 @@ internal object StudioFilmSchoolLessons {
             practice = "Add a simple title at the start of a short movie."
         ),
         StudioLesson(
+            id = "transitions",
+            title = "Make clips flow together",
+            summary = "Choose a clean cut, fade through black or overlapping crossfade.",
+            steps = listOf(
+                "Open your movie and find Clip Transitions.",
+                "Choose Clean Cut for a direct change between clips.",
+                "Choose Fade to Black when you want the picture to darken before the next clip appears.",
+                "Choose Crossfade when you want the two pictures to overlap and blend.",
+                "Adjust the transition length. Short clips automatically use a shorter overlap when needed.",
+                "Play across the join and listen to make sure the sound changes smoothly."
+            ),
+            practice = "Try a short crossfade between two clips. Compare it with a clean cut."
+        ),
+        StudioLesson(
+            id = "replace-background",
+            title = "Replace a video background",
+            summary = "Use a green or blue screen and place a local picture or video behind the subject.",
+            steps = listOf(
+                "Record your subject in front of an evenly lit green or blue background.",
+                "Open the movie and turn on Chroma Key.",
+                "Choose the colour that should become transparent.",
+                "Adjust tolerance, edge softness and spill cleanup until the edge looks natural.",
+                "Choose a picture or video already stored on your phone as the replacement background.",
+                "Preview the whole clip. Keep the original recording unchanged."
+            ),
+            practice = "Try replacing a short green-screen clip with one background picture stored on your phone."
+        ),
+        StudioLesson(
+            id = "shape-warp",
+            title = "Adjust a small part of the picture",
+            summary = "Use a manual shape-warp control point for a local visual adjustment.",
+            steps = listOf(
+                "Open Advanced Tools and find Manual Shape Warp.",
+                "Turn the effect on. It starts with one soft control point.",
+                "Move the control point over the area you want to adjust.",
+                "Change horizontal or vertical shape movement a little at a time.",
+                "Adjust the influence size so the change blends into the surrounding picture.",
+                "Preview before exporting. This is manual graphics work, not automatic body or face detection."
+            ),
+            practice = "Make a very small adjustment to a test clip, then turn the effect off and compare."
+        ),
+        StudioLesson(
+            id = "looks-and-effects",
+            title = "Use ready-made movie looks and effects",
+            summary = "Give a clip a cinema, action, night, vintage or practical-effects style.",
+            steps = listOf(
+                "Open the colour and effects controls.",
+                "Try one ready-made look, such as Cinema, Action, Night or Vintage.",
+                "Preview the result before choosing another look.",
+                "Use a particle effect such as Fire, Smoke, Sparks or Lightning only where it helps the story.",
+                "Keep effects gentle enough that the subject and words remain easy to see.",
+                "The built-in looks and effects work offline and do not use AI."
+            ),
+            practice = "Apply one look to a short clip and compare it with the original."
+        ),
+        StudioLesson(
+            id = "export-quality",
+            title = "Choose the right export quality",
+            summary = "Understand Original, 480p, 720p and 1080p before saving.",
+            steps = listOf(
+                "Open Finished Video Quality near the export controls.",
+                "Choose Original when you want the source size and the fastest eligible no-reencode save.",
+                "Choose 480p for a smaller output, 720p for HD or 1080p for Full HD when your phone supports it.",
+                "NeaRer checks the local encoder and available resources. It will not silently lower the quality you selected.",
+                "If your phone cannot report support for the chosen size, select the suggested lower size yourself.",
+                "Keep enough free storage for the temporary render and final video."
+            ),
+            practice = "Export a short test at 720p, then check the saved file's dimensions and playback."
+        ),
+        StudioLesson(
             id = "save-movie",
             title = "Save and share your movie",
             summary = "Create a finished video while keeping your original clips safe.",
