@@ -109,7 +109,12 @@ internal class StudioProjectLibraryStore(context: Context) {
     fun readResult(): StudioProjectLibraryLoadResult = synchronized(processLock) {
         try {
             file.openRead().bufferedReader(Charsets.UTF_8).use { reader ->
-                StudioProjectLibraryCodec.decodeResult(reader.readText())
+                val raw = reader.readText()
+                if (raw.isBlank()) {
+                    StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.CORRUPT)
+                } else {
+                    StudioProjectLibraryCodec.decodeResult(raw)
+                }
             }
         } catch (_: FileNotFoundException) {
             StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.EMPTY)
