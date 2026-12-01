@@ -55,6 +55,22 @@ class StudioExportFilesTest {
         }
     }
 
+    @Test fun refusesToPublishAcrossDirectoriesAndKeepsPendingFile() {
+        val root = Files.createTempDirectory("nearer-export-test").toFile()
+        val other = Files.createTempDirectory("nearer-export-destination").toFile()
+        try {
+            val pending = StudioExportFiles.pendingFile(root, "cross-directory")
+            mp4LikeFile(pending)
+            val destination = StudioExportFiles.finalFile(other, "cross-directory")
+            assertFalse(StudioExportFiles.publish(pending, destination))
+            assertTrue(pending.exists())
+            assertFalse(destination.exists())
+        } finally {
+            root.deleteRecursively()
+            other.deleteRecursively()
+        }
+    }
+
     @Test fun cleanupRemovesOnlyAbandonedPendingExports() {
         val directory = Files.createTempDirectory("nearer-export-test").toFile()
         try {
