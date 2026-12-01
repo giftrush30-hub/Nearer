@@ -855,6 +855,24 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     exported = null
                                 }.padding(5.dp))
                             }
+                            Text(
+                                "SPLIT CLIP IN HALF",
+                                color = if (!videoTrackLocked && clips.size < 12 && clip.outMs - clip.inMs >= 1_000L) Mint else Muted,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable(
+                                    enabled = !videoTrackLocked && clips.size < 12 && clip.outMs - clip.inMs >= 1_000L
+                                ) {
+                                    val splitOffsetMs = (clip.outMs - clip.inMs) / 2L
+                                    val splitSourceMs = clip.inMs + splitOffsetMs
+                                    clips[index] = clip.copy(outMs = splitSourceMs)
+                                    clips.add(index + 1, clip.copy(inMs = splitSourceMs))
+                                    val remapped = splitStudioCaptionLayersForClip(captionLayers.toList(), index, splitOffsetMs)
+                                    captionLayers.clear()
+                                    captionLayers.addAll(remapped)
+                                    exported = null
+                                }.padding(vertical = 4.dp)
+                            )
                             Text("IN  ·  ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.inMs.toFloat(), onValueChange = { value ->
                                 clips[index] = clip.copy(inMs = value.toLong().coerceAtMost(clip.outMs - 500L)); exported = null
