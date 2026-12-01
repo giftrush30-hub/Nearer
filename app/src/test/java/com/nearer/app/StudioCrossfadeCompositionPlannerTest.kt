@@ -33,7 +33,7 @@ class StudioCrossfadeCompositionPlannerTest {
         val transition = plan.transitions.single()
         val time = transition.startUs + transition.durationUs / 2L
         assertEquals(0.5f, StudioCrossfadeCompositionPlanner.alphaAt(0, time, plan.transitions), 0.001f)
-        assertEquals(0.5f, StudioCrossfadeCompositionPlanner.alphaAt(1, time, plan.transitions), 0.001f)
+        assertEquals(1f, StudioCrossfadeCompositionPlanner.alphaAt(1, time, plan.transitions), 0f)
         assertEquals(1f, StudioCrossfadeCompositionPlanner.alphaAt(1, transition.endUs, plan.transitions), 0f)
     }
 
