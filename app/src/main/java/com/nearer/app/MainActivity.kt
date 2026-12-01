@@ -132,6 +132,8 @@ private data class PendingHyperTransferOfferUi(
     val offer: HyperTransferTcpOfferCodec.Offer
 )
 
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var nearbyTransport: NearbyConnectionsTransport? = null
