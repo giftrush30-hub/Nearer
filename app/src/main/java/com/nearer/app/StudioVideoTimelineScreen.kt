@@ -53,7 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.effect.Brightness
@@ -81,7 +83,9 @@ private data class StudioVideoClip(
     val outMs: Long = durationMs,
     val isImage: Boolean = false,
     val playbackSpeed: Float = 1f
-)
+) {
+    val timelineDurationMs: Long get() = ((outMs - inMs).coerceAtLeast(0L) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
+}
 
 @OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
 @Composable
@@ -230,7 +234,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 sourceInMs = clip.inMs,
                 sourceOutMs = clip.outMs
             )
-            videoCursor = (videoCursor + item.durationMs).coerceAtMost(86_400_000L)
+            videoCursor = (videoCursor + clip.timelineDurationMs).coerceAtMost(86_400_000L)
             item
         }
         val textItems = buildList {
@@ -238,7 +242,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 add(StudioTimelineItem("main-title", null, 0L, 0L, videoCursor))
             }
             captionLayers.forEachIndexed { index, layer ->
-                val clipOffset = clips.take(layer.clipIndex.coerceIn(0, clips.size)).sumOf { (it.outMs - it.inMs).coerceAtLeast(0L) }
+                val clipOffset = clips.take(layer.clipIndex.coerceIn(0, clips.size)).sumOf { it.timelineDurationMs }
                 val duration = (layer.endMs - layer.startMs).coerceAtLeast(1L)
                 if (layer.clipIndex in clips.indices && layer.text.isNotBlank()) {
                     add(StudioTimelineItem("caption-${layer.id.ifBlank { index.toString() }}", null,
@@ -334,7 +338,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             val clip = clips.getOrNull(clipIndex)
             if (clip != null) {
                 StudioVideoTransitionPlanner.plan(
-                    clipDurationMs = (clip.outMs - clip.inMs).coerceAtLeast(0L),
+                    clipDurationMs = clip.timelineDurationMs,
                     transitionDurationMs = transitionDurationMs,
                     includeFadeIn = clipIndex > 0,
                     includeFadeOut = clipIndex < clips.lastIndex
@@ -412,12 +416,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         } else {
             val canLayerPreview = chromaKeyEnabled && replacementBackground != null && !compositionPreviewFailed
             val layered = if (canLayerPreview) runCatching {
-                val movieDurationMs = clips.sumOf { (it.outMs - it.inMs).coerceAtLeast(0L) }.coerceAtLeast(1L)
+                val movieDurationMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
                     val mediaItem = mediaItemForClip(clip)
                     val editedBuilder = EditedMediaItem.Builder(mediaItem)
                         .setDurationUs(clip.durationMs.coerceAtLeast(1L) * 1_000L)
                     if (clip.isImage) editedBuilder.setFrameRate(30)
+                    else if (clip.playbackSpeed != 1f) editedBuilder.setSpeed(speedProviderForClip(clip.playbackSpeed))
                     editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
                 val sequences = mutableListOf(EditedMediaItemSequence.Builder(videoItems).build())
@@ -485,11 +490,18 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     DisposableEffect(projectId, player, clips.size, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
         val captionListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
+                val index = player.currentMediaItemIndex.coerceAtLeast(0)
+                player.setVideoEffects(videoEffects(index))
+                player.setPlaybackSpeed(clips.getOrNull(index)?.playbackSpeed ?: 1f)
             }
         }
         player.addListener(captionListener)
         onDispose { player.removeListener(captionListener) }
+    }
+
+    fun speedProviderForClip(speed: Float): SpeedProvider = object : SpeedProvider {
+        override fun getSpeed(timeUs: Long): Float = speed.coerceIn(0.25f, 4f)
+        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
     }
 
     fun mediaItemForClip(clip: StudioVideoClip): MediaItem {
@@ -771,7 +783,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
                 Button(onClick = {
                     if (clips.isNotEmpty() && captionLayers.size < 4) {
-                        val firstDuration = (clips.first().outMs - clips.first().inMs).coerceAtLeast(250L)
+                        val firstDuration = clips.first().timelineDurationMs.coerceAtLeast(250L)
                         captionLayers.add(StudioVideoCaptionLayer(System.currentTimeMillis().toString(), "", 0, 0L, minOf(2_000L, firstDuration)))
                         exported = null
                     }
@@ -1019,6 +1031,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     // sound and music are mixed once, not duplicated by Transformer.
                     val editedBuilder = EditedMediaItem.Builder(item).setRemoveAudio(true)
                     if (clip.isImage) editedBuilder.setFrameRate(30)
+                    else if (clip.playbackSpeed != 1f) editedBuilder.setSpeed(speedProviderForClip(clip.playbackSpeed))
                     editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
                 val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
@@ -1063,7 +1076,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             isImage = clip.isImage,
                             playbackSpeed = clip.playbackSpeed
                         )
-                        timelineCursor += (clip.outMs - clip.inMs).coerceAtLeast(0L)
+                        timelineCursor += clip.timelineDurationMs
                         item
                     }
                     exportJob = exportScope.launch {
