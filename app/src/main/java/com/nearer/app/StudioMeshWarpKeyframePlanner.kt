@@ -5,7 +5,10 @@ internal data class StudioMeshWarpKeyframe(
     val pins: List<StudioMeshWarpPin>
 )
 
-/** Pure, deterministic interpolation for manual mesh-warp control points. */
+/**
+ * Pure, deterministic interpolation for manual mesh-warp control points.
+ * Keyframe times are milliseconds from the start of this clip; callers pass item-local Media3 PTS.
+ */
 internal object StudioMeshWarpKeyframePlanner {
     const val MAX_KEYFRAMES = 128
     const val MAX_DURATION_MS = 86_400_000L
