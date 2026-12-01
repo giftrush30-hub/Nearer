@@ -5,9 +5,11 @@ on:
     branches: [main]
     paths:
       - "app/src/main/java/com/nearer/app/bible/**"
-      - "app/src/main/java/com/nearer/app/LibraryDictionaryDatabase.kt"
+      - "app/src/main/java/com/nearer/app/Library*"
       - "app/src/test/**"
       - "app/build.gradle.kts"
+      - "gradle/**"
+      - "settings.gradle.kts"
       - ".github/workflows/library-sqlite-jvm-validation.yml"
   workflow_dispatch:
 
@@ -33,5 +35,15 @@ jobs:
           gradle-version: "8.11.1"
       - name: Run JVM and Robolectric database tests without an emulator
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+      - name: Upload JVM and Robolectric test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: library-sqlite-jvm-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Build Android debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
