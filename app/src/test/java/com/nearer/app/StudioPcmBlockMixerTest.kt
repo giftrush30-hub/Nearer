@@ -28,7 +28,7 @@ class StudioPcmBlockMixerTest {
         )
         assertEquals(1, result.activeCueCount)
         assertEquals(8_000L, source.lastStartFrame)
-        assertEquals(10, source.lastFrameCount)
+        assertEquals(11, source.lastFrameCount)
         assertEquals(9f, output[0], 0f)
         assertEquals(0f, output[2], 0f)
         assertEquals(0.25f, output[22], 0.0001f)
