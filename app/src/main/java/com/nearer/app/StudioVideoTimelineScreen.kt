@@ -167,6 +167,26 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         exportQualityPreferences.edit().putString("quality", exportQuality.name).apply()
         exported = null
     }
+    val manualMaskPreferences = remember(context, projectId) {
+        context.getSharedPreferences("nearer_studio_manual_subject_mask_$projectId", android.content.Context.MODE_PRIVATE)
+    }
+    var manualMaskEnabled by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getBoolean("enabled", false)) }
+    var maskCenterX by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("center_x", 0.5f).coerceIn(0.05f, 0.95f)) }
+    var maskCenterY by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("center_y", 0.5f).coerceIn(0.05f, 0.95f)) }
+    var maskRadiusX by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("radius_x", 0.22f).coerceIn(0.05f, 0.45f)) }
+    var maskRadiusY by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("radius_y", 0.38f).coerceIn(0.05f, 0.48f)) }
+    var maskFeather by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("feather", 0.025f).coerceIn(0f, 0.25f)) }
+    var subjectScale by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("scale", 1f).coerceIn(0.25f, 4f)) }
+    var subjectRotation by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("rotation", 0f).coerceIn(-180f, 180f)) }
+    LaunchedEffect(projectId, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation) {
+        manualMaskPreferences.edit()
+            .putBoolean("enabled", manualMaskEnabled)
+            .putFloat("center_x", maskCenterX).putFloat("center_y", maskCenterY)
+            .putFloat("radius_x", maskRadiusX).putFloat("radius_y", maskRadiusY)
+            .putFloat("feather", maskFeather).putFloat("scale", subjectScale)
+            .putFloat("rotation", subjectRotation).apply()
+        exported = null
+    }
     var advancedTools by remember(context, projectId) { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Add video clips, arrange their order, trim each clip and optionally lay music underneath.") }
@@ -305,12 +325,19 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             sourceKind = StudioVisualSourceKind.VIDEO,
             blendMode = StudioVisualBlendMode.NORMAL,
             transform = StudioVisualTransform(
-                x = 0f, y = 0f, scaleX = 1f, scaleY = 1f,
-                rotationDegrees = 0f, opacity = 1f,
+                x = 0f, y = 0f, scaleX = if (manualMaskEnabled) subjectScale else 1f,
+                scaleY = if (manualMaskEnabled) subjectScale else 1f,
+                rotationDegrees = if (manualMaskEnabled) subjectRotation else 0f, opacity = 1f,
                 cropLeft = 0f, cropTop = 0f, cropRight = 1f, cropBottom = 1f,
-                blurRadius = 0f, maskFeather = 0f
+                blurRadius = 0f, maskFeather = if (manualMaskEnabled) maskFeather else 0f
             ),
-            masks = emptyList(),
+            masks = if (manualMaskEnabled) listOf(
+                StudioMaskLayer(
+                    id = "manual-subject-ellipse",
+                    mask = StudioMask.Ellipse(maskCenterX, maskCenterY, maskRadiusX, maskRadiusY),
+                    feather = maskFeather
+                )
+            ) else emptyList(),
             effects = visualNodes
         )
         exportQuality.targetHeight?.let { height -> add(Presentation.createForHeight(height)) }
@@ -423,13 +450,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), exportQuality, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         if (clips.isEmpty()) {
             player.clearMediaItems()
             useCompositionPreview = false
         } else {
-            val canLayerPreview = chromaKeyEnabled && replacementBackground != null && !compositionPreviewFailed
+            val canLayerPreview = (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null && !compositionPreviewFailed
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
@@ -502,7 +529,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(projectId, player, clips.size, exportQuality, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
+    DisposableEffect(projectId, player, clips.size, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
         val captionListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val index = player.currentMediaItemIndex.coerceAtLeast(0)
@@ -1098,7 +1125,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             val preflight = StudioRenderPlanBuilder.build(StudioMultiTrackProject(preflightTracks, preflightCursor))
             if (clips.isEmpty()) {
                 message = "Add at least one video clip before exporting."
-            } else if (chromaKeyEnabled && replacementBackground == null) {
+            } else if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground == null) {
                 message = "Choose a replacement image or video before exporting the chroma-keyed film."
             } else if (!preflight.isValid) {
                 message = "Export preflight stopped: " + preflight.errors.joinToString(" ")
@@ -1119,7 +1146,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
                 val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
                 val sequences = mutableListOf(videoSequence)
-                if (chromaKeyEnabled && replacementBackground != null) {
+                if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) {
                     val movieDurationMs = clips.sumOf { (it.outMs - it.inMs).coerceAtLeast(0L) }
                     val backgroundUri = replacementBackground!!
                     val backgroundMime = context.contentResolver.getType(backgroundUri).orEmpty()
@@ -1133,7 +1160,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
                 val compositionBuilder = Composition.Builder(sequences)
-                if (chromaKeyEnabled && replacementBackground != null) {
+                if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) {
                     compositionBuilder.setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
                 }
                 val composition = compositionBuilder.build()
@@ -1180,7 +1207,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 clipCount = clips.size,
                                                 isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
                                                 sourceMimeType = context.contentResolver.getType(clip.uri),
-                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
+                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
                                                 hasCaptions = captionLayers.isNotEmpty(),
                                                 hasParticleEffects = selectedParticlePreset != null,
                                                 hasMusic = backgroundAudio != null && !musicMuted,
