@@ -4,7 +4,8 @@ internal data class StudioGpuMedia3BlendLayerConfig(
     val inputId: Int,
     val zIndex: Int,
     val opacity: Float = 1f,
-    val blendModeCode: Int = StudioGpuBlendModeCode.NORMAL
+    val blendModeCode: Int = StudioGpuBlendModeCode.NORMAL,
+    val transform: StudioGpuOverlayTransform = StudioGpuOverlayTransform()
 )
 
 internal data class StudioGpuMedia3PlannedLayer(
@@ -14,7 +15,8 @@ internal data class StudioGpuMedia3PlannedLayer(
     val producerSyncObject: Long?,
     val opacity: Float,
     val blendModeCode: Int,
-    val zIndex: Int
+    val zIndex: Int,
+    val transformationMatrix: FloatArray
 )
 
 internal data class StudioGpuMedia3BlendBatchPlan(
@@ -25,7 +27,9 @@ internal data class StudioGpuMedia3BlendBatchPlan(
     val isValid: Boolean get() = errors.isEmpty()
     val textureTokens: List<Long> get() = layers.map { it.textureToken }
     val renderLayers: List<StudioGpuBlendPassLayer>
-        get() = layers.map { StudioGpuBlendPassLayer(it.textureId, it.opacity, it.blendModeCode) }
+        get() = layers.map {
+            StudioGpuBlendPassLayer(it.textureId, it.opacity, it.blendModeCode, it.transformationMatrix)
+        }
 }
 
 /** Pure bridge from a synchronized Media3 frame batch to the GLES renderer's ordered inputs. */
@@ -33,13 +37,16 @@ internal object StudioGpuMedia3BlendBatchPlanner {
     fun plan(
         batch: StudioGpuFrameBatch,
         configs: List<StudioGpuMedia3BlendLayerConfig>,
-        leasesByToken: Map<Long, StudioGpuMedia3InputLease>
+        leasesByToken: Map<Long, StudioGpuMedia3InputLease>,
+        outputWidth: Int = 1920,
+        outputHeight: Int = 1080
     ): StudioGpuMedia3BlendBatchPlan {
         val errors = mutableListOf<String>()
         if (batch.framesByInput.size !in 2..StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
             errors += "A GPU blend batch must contain 2..8 synchronized inputs."
         }
         if (batch.presentationTimeUs < 0L) errors += "Batch presentation timestamp cannot be negative."
+        if (outputWidth <= 0 || outputHeight <= 0) errors += "Output dimensions must be positive."
         val frameIds = batch.framesByInput.keys
         if (frameIds.size != frameIds.toSet().size) errors += "Batch input IDs must be unique."
         val configIds = configs.map { it.inputId }
@@ -71,6 +78,17 @@ internal object StudioGpuMedia3BlendBatchPlanner {
             if (delta > StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US) {
                 errors += "Input ${config.inputId} is outside the 1 ms batch timestamp tolerance."
             }
+            val transformPlan = StudioGpuOverlayTransformPlanner.plan(
+                overlayWidth = lease.width,
+                overlayHeight = lease.height,
+                backgroundWidth = outputWidth,
+                backgroundHeight = outputHeight,
+                transform = config.transform
+            )
+            if (!transformPlan.isValid) {
+                errors += transformPlan.errors.map { "Input ${config.inputId}: $it" }
+                return@forEach
+            }
             planned += StudioGpuMedia3PlannedLayer(
                 inputId = config.inputId,
                 textureToken = frame.textureToken,
@@ -78,7 +96,8 @@ internal object StudioGpuMedia3BlendBatchPlanner {
                 producerSyncObject = lease.producerSyncObject,
                 opacity = config.opacity,
                 blendModeCode = config.blendModeCode,
-                zIndex = config.zIndex
+                zIndex = config.zIndex,
+                transformationMatrix = checkNotNull(transformPlan.matrix)
             )
         }
         if (planned.map { it.textureToken }.distinct().size != planned.size) {
