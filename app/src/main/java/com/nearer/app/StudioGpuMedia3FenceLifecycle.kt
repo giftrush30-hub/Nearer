@@ -38,9 +38,8 @@ internal class StudioGpuMedia3FenceLifecycle(
     fun awaitProducerWrite(syncObject: Long) {
         checkThread()
         check(!closed) { "Fence lifecycle is closed." }
-        require(syncObject != 0L) {
-            "Media3 producer fence is zero (glFenceSync failed); refusing unsafe texture sampling."
-        }
+        val validationErrors = StudioGpuMedia3FencePolicy.validateProducerFence(syncObject, supportsGles3 = true)
+        require(validationErrors.isEmpty()) { validationErrors.joinToString() }
         check(GLES30.glIsSync(syncObject)) { "Media3 producer supplied an invalid or non-shared GL sync object." }
         GLES30.glWaitSync(syncObject, 0, GLES30.GL_TIMEOUT_IGNORED)
         checkGl("waiting for producer texture")
@@ -81,17 +80,19 @@ internal class StudioGpuMedia3FenceLifecycle(
         val iterator = pendingConsumerFences.iterator()
         while (iterator.hasNext()) {
             val pending = iterator.next()
-            when (GLES30.glClientWaitSync(pending.sync, 0, 0L)) {
-                GLES30.GL_ALREADY_SIGNALED, GLES30.GL_CONDITION_SATISFIED -> {
+            when (StudioGpuMedia3FencePolicy.classifyConsumerFenceStatus(
+                GLES30.glClientWaitSync(pending.sync, 0, 0L)
+            )) {
+                StudioGpuFencePollState.SIGNALED -> {
                     GLES30.glDeleteSync(pending.sync)
                     checkGl("deleting completed consumer fence")
                     iterator.remove()
                     trackedTokens.removeAll(pending.textureTokens.toSet())
                     retryReleaseTokens.addAll(pending.textureTokens)
                 }
-                GLES30.GL_TIMEOUT_EXPIRED -> Unit
-                GLES30.GL_WAIT_FAILED -> error("GPU reported GL_WAIT_FAILED while checking a Studio consumer fence.")
-                else -> error("GPU returned an unknown consumer fence status.")
+                StudioGpuFencePollState.PENDING -> Unit
+                StudioGpuFencePollState.FAILED -> error("GPU reported GL_WAIT_FAILED while checking a Studio consumer fence.")
+                StudioGpuFencePollState.UNKNOWN -> error("GPU returned an unknown consumer fence status.")
             }
         }
         releasedCount += retryReleases()
