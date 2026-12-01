@@ -453,7 +453,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         addAll(compiledVisualEffects.effects)
         if (photoMotionEnabled && sourceClip?.isImage == true) {
-            add(StudioPhotoMotionEffect(StudioPhotoMotionPlanner.kenBurnsZoomIn(sourceClip.timelineDurationMs)))
+            add(StudioPhotoMotionEffect(StudioPhotoMotionPlanner.kenBurnsZoomIn(sourceClip.timelineDurationMs.coerceAtLeast(1L))))
         }
         if (meshWarpEnabled) add(
             StudioMeshWarpEffect(
@@ -690,7 +690,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(projectId, player, clips.size, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
+    DisposableEffect(projectId, player, clips.size, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
         val captionListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val index = player.currentMediaItemIndex.coerceAtLeast(0)
