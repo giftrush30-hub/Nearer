@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.coroutines.cancellation.CancellationException
 
 @androidx.media3.common.util.UnstableApi
 class StudioVocalPcmFileProcessorTest {
@@ -79,7 +80,7 @@ class StudioVocalPcmFileProcessorTest {
                 isCancelled = { true }
             )
             fail("Cancelled voice processing should not publish a processed source.")
-        } catch (expected: IllegalStateException) {
+        } catch (expected: CancellationException) {
             assertTrue(expected.message.orEmpty().contains("cancelled"))
         }
 
