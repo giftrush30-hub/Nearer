@@ -29,7 +29,8 @@ internal data class StudioMovieExportClip(
     val playbackSpeed: Float = 1f
 )
 
-@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 internal data class StudioOfflineMovieExportRequest(
     val composition: Composition,
     val clips: List<StudioMovieExportClip>,
@@ -60,7 +61,8 @@ internal data class StudioOfflineMovieExportResult(
  * probe local audio -> decode/mix PCM -> encode AAC -> render video-only -> final MP4 remux.
  * All intermediate assets are private temporary files and are removed on success or failure.
  */
-@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 internal object StudioOfflineMovieExportCoordinator {
     private const val AUDIO_SAMPLE_RATE = 48_000
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -273,7 +275,6 @@ internal object StudioOfflineMovieExportCoordinator {
         }
     }.getOrDefault(false)
 
-    @OptIn(androidx.media3.common.util.ExperimentalApi::class)
     private suspend fun renderVideoOnly(
         context: Context,
         composition: Composition,
