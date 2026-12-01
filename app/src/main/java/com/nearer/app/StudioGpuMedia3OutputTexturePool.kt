@@ -223,5 +223,4 @@ internal class StudioGpuMedia3OutputTexturePool(
         }
     }
 
-    companion object
 }
