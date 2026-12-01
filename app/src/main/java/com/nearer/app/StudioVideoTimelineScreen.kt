@@ -1055,7 +1055,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(
                             onClick = {
-                                val frame = StudioMeshWarpKeyframe(meshWarpKeyframeTimeMs.toLong(), meshWarpPins.toList())
+                                val frame = StudioMeshWarpKeyframe(meshWarpKeyframeTimeMs.toLong().coerceIn(0L, keyframeDuration), meshWarpPins.toList())
                                 val updated = (clipKeyframes.filterNot { it.timeMs == frame.timeMs } + frame).sortedBy { it.timeMs }
                                 if (updated.size <= StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES &&
                                     StudioMeshWarpKeyframePlanner.validate(meshWarpPins.toList(), updated).isEmpty()) {
@@ -1063,8 +1063,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     exported = null
                                 }
                             },
-                            enabled = clipKeyframes.size < StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES ||
-                                clipKeyframes.any { it.timeMs == meshWarpKeyframeTimeMs.toLong() },
+                            enabled = clips.getOrNull(meshWarpKeyframeClipIndex) != null && (clipKeyframes.size < StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES ||
+                                clipKeyframes.any { it.timeMs == meshWarpKeyframeTimeMs.toLong() }),
                             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
                         ) { Text("SAVE KEYFRAME") }
                         Button(
