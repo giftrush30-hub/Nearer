@@ -40,7 +40,8 @@ internal data class StudioOfflineMovieExportRequest(
     val minimumDurationMs: Long = 0L,
     val musicGain: Float = 0.7f,
     val fastCopySourceUri: String? = null,
-    val videoBitrate: Int? = null
+    val videoBitrate: Int? = null,
+    val transmuxVideo: Boolean = false
 )
 
 internal data class StudioOfflineMovieExportResult(
@@ -194,7 +195,10 @@ internal object StudioOfflineMovieExportCoordinator {
             aacOnly = encodedAudio.file
 
             progress("Rendering video and visual effects", null)
-            renderVideoOnly(context, request.composition, videoOnly)
+            val renderComposition = if (request.transmuxVideo) {
+                Composition.Builder(request.composition.sequences).setTransmuxVideo(true).build()
+            } else request.composition
+            renderVideoOnly(context, renderComposition, videoOnly)
 
             check(!cancelled()) { "Movie export was cancelled." }
             progress("Assembling final MP4", 0)
