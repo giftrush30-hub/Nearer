@@ -67,19 +67,19 @@ class StudioCompositionTimelinePlanTest {
         assertEquals(16_000_000L, result.videoSequences[1].clips.single().durationUs)
     }
 
-    @Test fun rejectsTimelineDurationThatDoesNotMatchPlaybackSpeed() {
+    @Test fun rejectsPlaybackSpeedOutsideSupportedRange() {
         val invalid = StudioRenderPlan(
             durationMs = 4_000L,
             videoTracks = listOf(
                 StudioRenderTrack("fast", "Fast", StudioRenderTrackType.VIDEO, listOf(
-                    StudioRenderClip("fast", "clip", "content://video/fast", 0L, 0L, 8_000L, 1f, 1f, 2f)
+                    StudioRenderClip("fast", "clip", "content://video/fast", 0L, 0L, 8_000L, 1f, 1f, 5f)
                 ))
             ),
             audioTracks = emptyList(), warnings = emptyList(), errors = emptyList()
         )
         val result = StudioCompositionTimelinePlanBuilder.build(invalid)
         assertFalse(result.isValid)
-        assertTrue(result.errors.any { it.contains("speed-adjusted timeline duration") })
+        assertTrue(result.errors.any { it.contains("playback speed outside 0.25x..4x") })
     }
 
     @Test fun rejectsNegativeSourceTimingBeforeComposition() {
