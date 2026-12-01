@@ -113,6 +113,7 @@ internal object StudioOfflineMovieExportCoordinator {
                 check(duration > 0L) { "The copied MP4 has no readable duration." }
                 Pair(duration, request.outputFile.length())
             }
+            videoOnly.delete()
             progress("Movie saved without re-encoding", 100)
             return StudioOfflineMovieExportResult(
                 file = request.outputFile, durationMs = result.first,
