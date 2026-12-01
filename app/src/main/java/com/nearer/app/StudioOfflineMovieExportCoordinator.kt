@@ -26,7 +26,9 @@ internal data class StudioMovieExportClip(
     val sourceInMs: Long,
     val sourceOutMs: Long,
     val isImage: Boolean = false,
-    val playbackSpeed: Float = 1f
+    val playbackSpeed: Float = 1f,
+    val fadeInMs: Long = 0L,
+    val fadeOutMs: Long = 0L
 )
 
 @androidx.media3.common.util.UnstableApi
@@ -155,7 +157,9 @@ internal object StudioOfflineMovieExportCoordinator {
                         sourceOutMs = clip.sourceOutMs,
                         sourceDurationMs = clip.sourceDurationMs,
                         hasAudioTrack = hasAudioTrack,
-                        playbackSpeed = clip.playbackSpeed
+                        playbackSpeed = clip.playbackSpeed,
+                        fadeInMs = clip.fadeInMs,
+                        fadeOutMs = clip.fadeOutMs
                     )
                 }
             }

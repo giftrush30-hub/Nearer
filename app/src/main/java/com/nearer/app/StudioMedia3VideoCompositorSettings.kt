@@ -80,7 +80,8 @@ internal object StudioCompositorLayoutPlanner {
 @UnstableApi
 internal class StudioMedia3VideoCompositorSettings(
     layouts: List<StudioCompositorLayerLayout>,
-    private val fallbackOutputSize: Size = Size(1920, 1080)
+    private val fallbackOutputSize: Size = Size(1920, 1080),
+    private val crossfadeTransitions: List<StudioCrossfadeTransitionWindow> = emptyList()
 ) : VideoCompositorSettings {
     private val compilation = StudioCompositorLayoutPlanner.plan(layouts)
     private val byInputId = compilation.placements.associateBy { it.inputId }
@@ -100,14 +101,20 @@ internal class StudioMedia3VideoCompositorSettings(
     }
 
     override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
-        val placement = byInputId[inputId] ?: return StaticOverlaySettings.Builder().build()
-        return StaticOverlaySettings.Builder()
-            .setOverlayFrameAnchor(0f, 0f)
-            .setBackgroundFrameAnchor(placement.centerX, placement.centerY)
-            .setScale(placement.scaleX, placement.scaleY)
-            .setRotationDegrees(placement.rotationDegrees)
-            .setAlphaScale(placement.opacity)
-            .build()
+        val placement = byInputId[inputId]
+        val transitionAlpha = StudioCrossfadeCompositionPlanner.alphaAt(
+            inputId, presentationTimeUs, crossfadeTransitions
+        )
+        val builder = StaticOverlaySettings.Builder()
+            .setAlphaScale((placement?.opacity ?: 1f) * transitionAlpha)
+        if (placement != null) {
+            builder
+                .setOverlayFrameAnchor(0f, 0f)
+                .setBackgroundFrameAnchor(placement.centerX, placement.centerY)
+                .setScale(placement.scaleX, placement.scaleY)
+                .setRotationDegrees(placement.rotationDegrees)
+        }
+        return builder.build()
     }
 
     fun validationErrors(): List<String> = compilation.errors

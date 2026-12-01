@@ -132,3 +132,24 @@ Current implementation in the active movie-editor completion PR:
 - Remaining work: real multi-input crossfade rendering, freeform/mesh body warps beyond the oval-mask transform, device-capability-aware quality fallback, export performance benchmarks, and physical-device validation.
 
 Fast-save guarantee: do not claim that edited movies can always be saved instantly. Any edit requiring decoding, compositing, effects, speed changes, audio mixing, or resolution changes still needs rendering. Prefer safe sample-copy/transmux paths when compatibility is proven, and otherwise use hardware-assisted rendering with progress and cancellation.
+
+
+## Rendering and device-safety follow-up — 2026-12-01
+
+The active rendering integration branch adds the following implementation, pending exact-head CI and device verification:
+
+- Real overlapping crossfade timing is represented as separate video-only Media3 sequences with explicit leading gaps. The overlap is aligned to the selected frame rate and capped to half of each adjacent clip so three clips do not occupy the same transition window.
+- A time-dependent `VideoCompositorSettings` alpha ramp blends the outgoing and incoming video inputs. Media3 overlays the first registered input on top, so the upper outgoing input fades down while the lower incoming input remains opaque; this avoids double-alpha darkening. The offline PCM audio planner receives the same clip start times and fade-in/fade-out envelopes, so picture and source audio share the shortened crossfade timeline.
+- The Media3 documentation still lists crossfading tracks as an unsupported built-in Composition operation. This implementation is an application-managed source-over alpha transition using separate sequences and the compositor settings callback; it must remain behind the Studio transition control until exact-device playback and export parity are verified.
+- A manual GPU shape-warp effect uses up to eight validated local displacement pins. The first editor control exposes one pin with manual position, horizontal/vertical displacement and influence radius. It does not detect bodies or faces, and it does not claim automatic segmentation or tracking. The effect is used by the same preview/export video-effect chain and stores its controls locally.
+- Export preflight probes the device's local H.264 encoder size/rate capabilities, available RAM, free storage and Android thermal status. It recommends a lower supported size rather than silently changing a requested resolution; memory/storage/thermal pressure is surfaced as a warning.
+- The PCM master remains disk-backed and bounded-block mixed; exports remain cancellable and temporary intermediates are cleaned on completion/failure. Fast-copy/transmux paths are only eligible when the edit would not be lost.
+
+Research references:
+- Android Media3 Composition guide: https://developer.android.com/media/media3/transformer/composition
+- Media3 VideoCompositorSettings API: https://developer.android.com/reference/kotlin/androidx/media3/common/VideoCompositorSettings
+- Media3 DefaultVideoCompositor stacking order: https://developer.android.com/reference/kotlin/androidx/media3/effect/DefaultVideoCompositor
+- Media3 sequence gaps: https://developer.android.com/reference/androidx/media3/transformer/EditedMediaItemSequence.Builder
+- Android MediaCodec capability guidance: https://developer.android.com/reference/android/media/MediaCodec
+
+Acceptance boundary: automated planner tests and a successful APK build are necessary but not sufficient. Verify crossfade alpha timing, audio sync, shader compilation, exported MP4 dimensions/duration, frame pacing, memory/heat and cancellation on physical Android devices before marking these features complete.

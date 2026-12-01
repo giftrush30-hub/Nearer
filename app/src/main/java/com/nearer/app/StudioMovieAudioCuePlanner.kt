@@ -14,7 +14,9 @@ internal data class StudioMovieAudioClipInput(
     val hasAudioTrack: Boolean,
     val gain: Float = 1f,
     val muted: Boolean = false,
-    val playbackSpeed: Float = 1f
+    val playbackSpeed: Float = 1f,
+    val fadeInMs: Long = 0L,
+    val fadeOutMs: Long = 0L
 ) {
     val durationMs: Long get() = ((sourceOutMs - sourceInMs) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
     val timelineEndMs: Long get() = runCatching { Math.addExact(timelineStartMs, durationMs) }.getOrDefault(Long.MAX_VALUE)
@@ -75,6 +77,10 @@ internal object StudioMovieAudioCuePlanner {
                 errors += "${clip.id}: video audio trim or timeline range is invalid."
             }
             if (!clip.playbackSpeed.isFinite() || clip.playbackSpeed !in 0.25f..4f) errors += "${clip.id}: playback speed must be between 0.25x and 4x."
+            if (clip.fadeInMs < 0L || clip.fadeOutMs < 0L ||
+                clip.fadeInMs > clip.durationMs || clip.fadeOutMs > clip.durationMs) {
+                errors += "${clip.id}: crossfade audio envelopes must fit inside the clip."
+            }
             if (!clip.gain.isFinite() || clip.gain !in 0f..1f) {
                 errors += "${clip.id}: source audio gain must be between 0 and 1."
             }
@@ -91,7 +97,9 @@ internal object StudioMovieAudioCuePlanner {
                     sourceInMs = clip.sourceInMs,
                     sourceOutMs = clip.sourceOutMs,
                     gain = clip.gain,
-                    playbackSpeed = clip.playbackSpeed
+                    playbackSpeed = clip.playbackSpeed,
+                    fadeInMs = clip.fadeInMs,
+                    fadeOutMs = clip.fadeOutMs
                 )
             }
         }

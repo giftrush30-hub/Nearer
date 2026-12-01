@@ -182,6 +182,23 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     var maskFeather by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("feather", 0.025f).coerceIn(0f, 0.25f)) }
     var subjectScale by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("scale", 1f).coerceIn(0.25f, 4f)) }
     var subjectRotation by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("rotation", 0f).coerceIn(-180f, 180f)) }
+    val meshWarpPreferences = remember(context, projectId) {
+        context.getSharedPreferences("nearer_studio_mesh_warp_$projectId", android.content.Context.MODE_PRIVATE)
+    }
+    var meshWarpEnabled by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getBoolean("enabled", false)) }
+    var meshWarpCenterX by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("center_x", 0.5f).coerceIn(0f, 1f)) }
+    var meshWarpCenterY by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("center_y", 0.5f).coerceIn(0f, 1f)) }
+    var meshWarpOffsetX by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("offset_x", 0f).coerceIn(-0.25f, 0.25f)) }
+    var meshWarpOffsetY by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("offset_y", 0f).coerceIn(-0.25f, 0.25f)) }
+    var meshWarpRadius by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("radius", 0.18f).coerceIn(0.01f, 0.5f)) }
+    LaunchedEffect(projectId, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius) {
+        meshWarpPreferences.edit()
+            .putBoolean("enabled", meshWarpEnabled)
+            .putFloat("center_x", meshWarpCenterX).putFloat("center_y", meshWarpCenterY)
+            .putFloat("offset_x", meshWarpOffsetX).putFloat("offset_y", meshWarpOffsetY)
+            .putFloat("radius", meshWarpRadius).apply()
+        exported = null
+    }
     LaunchedEffect(projectId, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation) {
         manualMaskPreferences.edit()
             .putBoolean("enabled", manualMaskEnabled)
@@ -353,6 +370,22 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             "The selected visual effects cannot be rendered: ${compiledVisualEffects.errors.joinToString(" ")}"
         }
         addAll(compiledVisualEffects.effects)
+        if (meshWarpEnabled) add(
+            StudioMeshWarpEffect(
+                StudioMeshWarpSettings(
+                    listOf(
+                        StudioMeshWarpPin(
+                            id = "manual-shape-warp",
+                            centerX = meshWarpCenterX,
+                            centerY = meshWarpCenterY,
+                            offsetX = meshWarpOffsetX,
+                            offsetY = meshWarpOffsetY,
+                            radius = meshWarpRadius
+                        )
+                    )
+                )
+            )
+        )
         if (brightness != 0f) add(Brightness(brightness))
         if (contrast != 0f) add(Contrast(contrast))
         selectedParticlePreset?.let { preset ->
@@ -477,16 +510,18 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
             player.clearMediaItems()
             useCompositionPreview = false
         } else {
-            val canLayerPreview = (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null && !compositionPreviewFailed
+            val canLayerPreview = ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null || transitionStyle == StudioVideoTransitionStyle.CROSSFADE) && !compositionPreviewFailed
             val layered = if (canLayerPreview) runCatching {
-                val movieDurationMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
+                val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
+                    (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
+                } else clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
                     val mediaItem = mediaItemForClip(clip)
                     val editedBuilder = EditedMediaItem.Builder(mediaItem)
@@ -498,28 +533,44 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                     editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
-                val sequences = mutableListOf(EditedMediaItemSequence.Builder(videoItems).build())
-                val backgroundUri = replacementBackground!!
-                val backgroundMime = context.contentResolver.getType(backgroundUri).orEmpty()
-                val backgroundIsImage = backgroundMime.startsWith("image/")
-                val backgroundMedia = if (backgroundIsImage) {
-                    MediaItem.Builder().setUri(backgroundUri).setImageDurationMs(movieDurationMs).build()
-                } else MediaItem.fromUri(backgroundUri)
-                val backgroundEditedBuilder = EditedMediaItem.Builder(backgroundMedia).setRemoveAudio(true)
-                if (!backgroundIsImage) {
-                    val backgroundDurationMs = withContext(Dispatchers.IO) {
-                        val retriever = MediaMetadataRetriever()
-                        try {
-                            retriever.setDataSource(context, backgroundUri)
-                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                                ?: error("Could not read the replacement video's duration.")
-                        } finally { runCatching { retriever.release() } }
+                val useCrossfade = transitionStyle == StudioVideoTransitionStyle.CROSSFADE
+                val crossfadeComposition = if (useCrossfade) {
+                    StudioCrossfadeMedia3SequenceBuilder.build(
+                        items = videoItems,
+                        clipDurationsMs = clips.map { it.timelineDurationMs },
+                        transitionDurationMs = transitionDurationMs,
+                        replacementBackgroundLayout = replacementBackground
+                            ?.takeIf { chromaKeyEnabled || manualMaskEnabled }
+                            ?.let { backgroundLayout }
+                    )
+                } else null
+                val sequences = mutableListOf<EditedMediaItemSequence>()
+                if (crossfadeComposition != null) sequences.addAll(crossfadeComposition.videoSequences)
+                else sequences.add(EditedMediaItemSequence.Builder(videoItems).build())
+
+                if (replacementBackground != null && (chromaKeyEnabled || manualMaskEnabled)) {
+                    val backgroundUri = replacementBackground!!
+                    val backgroundMime = context.contentResolver.getType(backgroundUri).orEmpty()
+                    val backgroundIsImage = backgroundMime.startsWith("image/")
+                    val backgroundMedia = if (backgroundIsImage) {
+                        MediaItem.Builder().setUri(backgroundUri).setImageDurationMs(movieDurationMs).build()
+                    } else MediaItem.fromUri(backgroundUri)
+                    val backgroundEditedBuilder = EditedMediaItem.Builder(backgroundMedia).setRemoveAudio(true)
+                    if (!backgroundIsImage) {
+                        val backgroundDurationMs = withContext(Dispatchers.IO) {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(context, backgroundUri)
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                                    ?: error("Could not read the replacement video's duration.")
+                            } finally { runCatching { retriever.release() } }
+                        }
+                        require(backgroundDurationMs > 0L) { "Replacement background video has no readable duration." }
+                        backgroundEditedBuilder.setDurationUs(backgroundDurationMs * 1_000L)
                     }
-                    require(backgroundDurationMs > 0L) { "Replacement background video has no readable duration." }
-                    backgroundEditedBuilder.setDurationUs(backgroundDurationMs * 1_000L)
+                    sequences.add(EditedMediaItemSequence.Builder(listOf(backgroundEditedBuilder.build()))
+                        .setIsLooping(!backgroundIsImage).build())
                 }
-                sequences.add(EditedMediaItemSequence.Builder(listOf(backgroundEditedBuilder.build()))
-                    .setIsLooping(!backgroundIsImage).build())
 
                 if (backgroundAudio != null && !musicMuted) {
                     val musicUri = backgroundAudio!!
@@ -537,9 +588,14 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .build()
                     sequences.add(EditedMediaItemSequence.Builder(listOf(musicItem)).setIsLooping(true).build())
                 }
-                val composition = Composition.Builder(sequences)
-                    .setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
-                    .build()
+                val compositionBuilder = Composition.Builder(sequences)
+                when {
+                    crossfadeComposition != null -> compositionBuilder
+                        .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
+                    replacementBackground != null && (chromaKeyEnabled || manualMaskEnabled) -> compositionBuilder
+                        .setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
+                }
+                val composition = compositionBuilder.build()
                 compositionPlayer.setComposition(composition)
                 compositionPlayer.prepare()
                 compositionPlayer.playWhenReady = false
@@ -560,7 +616,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(projectId, player, clips.size, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
+    DisposableEffect(projectId, player, clips.size, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
         val captionListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val index = player.currentMediaItemIndex.coerceAtLeast(0)
@@ -783,6 +839,32 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("MANUAL SHAPE WARP", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Move a soft control point to reshape a small area of the picture. This is manual GPU graphics, not automatic body detection. Use the position and influence sliders to place it over a waist, shoulder, face or other area.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Button(
+                    onClick = { meshWarpEnabled = !meshWarpEnabled; exported = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (meshWarpEnabled) Mint else Midnight,
+                        contentColor = if (meshWarpEnabled) Midnight else White
+                    )
+                ) { Text(if (meshWarpEnabled) "SHAPE WARP · ON" else "ENABLE SHAPE WARP") }
+                if (meshWarpEnabled) {
+                    Text("CONTROL POINT LEFT / RIGHT · ${(meshWarpCenterX * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpCenterX, onValueChange = { meshWarpCenterX = it; exported = null }, valueRange = 0f..1f)
+                    Text("CONTROL POINT TOP / BOTTOM · ${(meshWarpCenterY * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpCenterY, onValueChange = { meshWarpCenterY = it; exported = null }, valueRange = 0f..1f)
+                    Text("HORIZONTAL SHAPE CHANGE · ${(meshWarpOffsetX * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpOffsetX, onValueChange = { meshWarpOffsetX = it; exported = null }, valueRange = -0.25f..0.25f)
+                    Text("VERTICAL SHAPE CHANGE · ${(meshWarpOffsetY * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpOffsetY, onValueChange = { meshWarpOffsetY = it; exported = null }, valueRange = -0.25f..0.25f)
+                    Text("INFLUENCE SIZE · ${(meshWarpRadius * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpRadius, onValueChange = { meshWarpRadius = it; exported = null }, valueRange = 0.01f..0.5f)
+                }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TEXT & CAPTION OVERLAY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
                 Text("Add a title, subtitle or creator tag. It appears in both the live preview and the exported clips.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 androidx.compose.material3.OutlinedTextField(
@@ -941,19 +1023,23 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("CLIP TRANSITIONS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("Choose a clean cut or a fade through black between clips. Fade-through-black dims the end of one clip and brings in the next; it does not overlap the clips.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Choose a clean cut, fade through black, or a real overlapping crossfade. Crossfade blends the outgoing and incoming pictures and fades their original clip audio.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(StudioVideoTransitionStyle.CUT, StudioVideoTransitionStyle.FADE_TO_BLACK).forEach { style ->
+                    listOf(StudioVideoTransitionStyle.CUT, StudioVideoTransitionStyle.FADE_TO_BLACK, StudioVideoTransitionStyle.CROSSFADE).forEach { style ->
                         Button(onClick = { transitionStyle = style; exported = null }, modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (transitionStyle == style) Mint else Midnight,
                                 contentColor = if (transitionStyle == style) Midnight else White
                             )) {
-                            Text(if (style == StudioVideoTransitionStyle.CUT) "CLEAN CUT" else "FADE TO BLACK", fontSize = 9.sp)
+                            Text(when (style) {
+                                StudioVideoTransitionStyle.CUT -> "CLEAN CUT"
+                                StudioVideoTransitionStyle.FADE_TO_BLACK -> "FADE TO BLACK"
+                                StudioVideoTransitionStyle.CROSSFADE -> "CROSSFADE"
+                            }, fontSize = 9.sp)
                         }
                     }
                 }
-                if (transitionStyle == StudioVideoTransitionStyle.FADE_TO_BLACK) {
+                if (transitionStyle == StudioVideoTransitionStyle.FADE_TO_BLACK || transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
                     Text("TRANSITION LENGTH · ${transitionDurationMs} ms", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Slider(value = transitionDurationMs.toFloat(), onValueChange = { transitionDurationMs = it.toInt(); exported = null }, valueRange = 200f..1_000f, steps = 7)
                     Text("The fade is applied to the outgoing and incoming edges of each middle clip. Very short clips automatically shorten the fade to fit.", color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
@@ -1182,19 +1268,47 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 )
             }
             val preflight = StudioRenderPlanBuilder.build(StudioMultiTrackProject(preflightTracks, preflightCursor))
+            val capabilityAssessment = if (clips.isNotEmpty()) {
+                StudioExportCapabilityPlanner.assess(
+                    requested = exportQuality,
+                    durationMs = preflightCursor,
+                    device = StudioExportDeviceCapabilityProbe.inspect(context),
+                    requiresVideoEncoding = clips.singleOrNull()?.let { clip ->
+                        !StudioFastExportPlanner.canCopyOriginal(
+                            StudioFastExportConditions(
+                                clipCount = clips.size,
+                                isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
+                                sourceMimeType = context.contentResolver.getType(clip.uri),
+                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f ||
+                                    chromaKeyEnabled || manualMaskEnabled || meshWarpEnabled || clip.playbackSpeed != 1f ||
+                                    textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
+                                hasCaptions = captionLayers.isNotEmpty(),
+                                hasParticleEffects = selectedParticlePreset != null,
+                                hasMusic = backgroundAudio != null && !musicMuted,
+                                hasReplacementBackground = replacementBackground != null,
+                                hasTransition = transitionStyle != StudioVideoTransitionStyle.CUT
+                            )
+                        )
+                    } ?: true
+                )
+            } else null
             if (clips.isEmpty()) {
                 message = "Add at least one video clip before exporting."
             } else if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground == null) {
                 message = "Choose a replacement image or video before exporting the chroma-keyed film."
             } else if (!preflight.isValid) {
                 message = "Export preflight stopped: " + preflight.errors.joinToString(" ")
+            } else if (capabilityAssessment != null && !capabilityAssessment.canStart) {
+                message = capabilityAssessment.recommendedQuality?.let {
+                    "This phone does not report support for ${exportQuality.label}. Select ${it.label} and try again; NeaRer will not silently reduce your chosen quality."
+                } ?: capabilityAssessment.errors.joinToString(" ")
             } else {
                 exporting = true
                 exported = null
                 exportProgress = 0
                 exportCancellationRequested = false
                 val editsPreventTransmux = brightness != 0f || contrast != 0f || saturation != 0f ||
-                    chromaKeyEnabled || manualMaskEnabled || textOverlay.text.isNotBlank() ||
+                    chromaKeyEnabled || manualMaskEnabled || meshWarpEnabled || textOverlay.text.isNotBlank() ||
                     captionLayers.isNotEmpty() || selectedParticlePreset != null ||
                     transitionStyle != StudioVideoTransitionStyle.CUT ||
                     replacementBackground != null || exportQuality != StudioExportQuality.ORIGINAL ||
@@ -1215,7 +1329,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         clip.playbackSpeed == 1f &&
                         context.contentResolver.getType(clip.uri)?.equals("video/mp4", ignoreCase = true) == true &&
                         brightness == 0f && contrast == 0f && saturation == 0f &&
-                        !chromaKeyEnabled && !manualMaskEnabled && replacementBackground == null &&
+                        !chromaKeyEnabled && !manualMaskEnabled && !meshWarpEnabled && replacementBackground == null &&
                         textOverlay.text.isBlank() && captionLayers.isEmpty() && selectedParticlePreset == null &&
                         transitionStyle == StudioVideoTransitionStyle.CUT &&
                         exportQuality == StudioExportQuality.ORIGINAL
@@ -1233,14 +1347,29 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                     editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
-                val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
-                val sequences = mutableListOf(videoSequence)
+                val crossfadeComposition = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
+                    StudioCrossfadeMedia3SequenceBuilder.build(
+                        items = videoItems,
+                        clipDurationsMs = clips.map { it.timelineDurationMs },
+                        transitionDurationMs = transitionDurationMs,
+                        replacementBackgroundLayout = replacementBackground
+                            ?.takeIf { chromaKeyEnabled || manualMaskEnabled }
+                            ?.let { backgroundLayout }
+                    )
+                } else null
+                val exportTimelinePlan = crossfadeComposition?.plan
+                    ?: StudioCrossfadeCompositionPlanner.plan(
+                        clips.map { it.timelineDurationMs }, 0, enabled = false
+                    )
+                val exportDurationMs = (exportTimelinePlan.durationUs / 1_000L).coerceAtLeast(1L)
+                val sequences = mutableListOf<EditedMediaItemSequence>()
+                if (crossfadeComposition != null) sequences.addAll(crossfadeComposition.videoSequences)
+                else sequences.add(EditedMediaItemSequence.Builder(videoItems).build())
                 if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) {
-                    val movieDurationMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                     val backgroundUri = replacementBackground!!
                     val backgroundMime = context.contentResolver.getType(backgroundUri).orEmpty()
                     val backgroundMedia = if (backgroundMime.startsWith("image/")) {
-                        MediaItem.Builder().setUri(backgroundUri).setImageDurationMs(movieDurationMs.coerceAtLeast(1L)).build()
+                        MediaItem.Builder().setUri(backgroundUri).setImageDurationMs(exportDurationMs).build()
                     } else {
                         MediaItem.fromUri(backgroundUri)
                     }
@@ -1249,8 +1378,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
                 val compositionBuilder = Composition.Builder(sequences)
-                if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) {
-                    compositionBuilder.setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
+                when {
+                    crossfadeComposition != null -> compositionBuilder
+                        .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
+                    (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null -> compositionBuilder
+                        .setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
                 }
                 val composition = compositionBuilder.build()
                 val outputDirectory = File(context.filesDir, "studio-exports")
@@ -1263,20 +1395,25 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
                         error("Could not create the export folder. Check available storage.")
                     }
-                    var timelineCursor = 0L
+                    val timelineCursor = exportDurationMs
                     val audioClips = clips.mapIndexed { index, clip ->
-                        val item = StudioMovieExportClip(
+                        val window = exportTimelinePlan.clips[index]
+                        val fadeInMs = exportTimelinePlan.transitions
+                            .firstOrNull { it.incomingInputId == index }?.durationUs?.div(1_000L) ?: 0L
+                        val fadeOutMs = exportTimelinePlan.transitions
+                            .firstOrNull { it.outgoingInputId == index }?.durationUs?.div(1_000L) ?: 0L
+                        StudioMovieExportClip(
                             id = "clip-$index-${clip.uri.toString().hashCode()}",
                             sourceUri = clip.uri.toString(),
                             sourceDurationMs = clip.durationMs,
-                            timelineStartMs = timelineCursor,
+                            timelineStartMs = window.startUs / 1_000L,
                             sourceInMs = clip.inMs,
                             sourceOutMs = clip.outMs,
                             isImage = clip.isImage,
-                            playbackSpeed = clip.playbackSpeed
+                            playbackSpeed = clip.playbackSpeed,
+                            fadeInMs = fadeInMs,
+                            fadeOutMs = fadeOutMs
                         )
-                        timelineCursor += clip.timelineDurationMs
-                        item
                     }
                     exportJob = exportScope.launch {
                         try {
@@ -1296,7 +1433,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 clipCount = clips.size,
                                                 isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
                                                 sourceMimeType = context.contentResolver.getType(clip.uri),
-                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || clip.playbackSpeed != 1f || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
+                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || meshWarpEnabled || clip.playbackSpeed != 1f || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
                                                 hasCaptions = captionLayers.isNotEmpty(),
                                                 hasParticleEffects = selectedParticlePreset != null,
                                                 hasMusic = backgroundAudio != null && !musicMuted,
@@ -1311,7 +1448,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     expectedVideoHeight = exportQuality.targetHeight
                                 ),
                                 onProgress = { stage, percent ->
-                                    message = stage
+                                    val warnings = capabilityAssessment?.warnings.orEmpty()
+                                    message = if (warnings.isEmpty()) stage else stage + " · " + warnings.joinToString(" ")
                                     exportProgress = percent
                                 }
                             )
@@ -1323,7 +1461,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 exported = finalOutput
                                 exportProgress = 100
                                 message = "Film export complete · ${result.bytes / (1024L * 1024L)} MB. Original clips remain unchanged."
-                                if (result.warnings.isNotEmpty()) message += " " + result.warnings.joinToString(" ")
+                                val exportWarnings = result.warnings + capabilityAssessment?.warnings.orEmpty()
+                                if (exportWarnings.isNotEmpty()) message += " " + exportWarnings.joinToString(" ")
                             } else {
                                 StudioExportFiles.discard(pending)
                                 exported = null
@@ -1400,7 +1539,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Text("SHARE EXPORTED VIDEO")
             }
         }
-        Text("The timeline, trims, colour grade, title and timed caption layers are saved locally. Timed captions are attached to individual clips. Crossfades remain unsupported by the current Media3 composition pipeline; fade-through-black and timed caption layers are now available in the editor.", color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
+        Text("The timeline, trims, colour grade, title and timed caption layers are saved locally. Crossfades use separate overlapping video sequences with timed alpha and audio envelopes; this custom Media3 compositor path still needs device playback/export verification.", color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
     }
 }
 

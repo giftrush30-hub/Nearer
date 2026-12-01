@@ -2,7 +2,8 @@ package com.nearer.app
 
 internal enum class StudioVideoTransitionStyle {
     CUT,
-    FADE_TO_BLACK
+    FADE_TO_BLACK,
+    CROSSFADE
 }
 
 internal data class StudioVideoTransitionSegment(

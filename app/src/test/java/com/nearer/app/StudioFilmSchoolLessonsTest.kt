@@ -20,6 +20,15 @@ class StudioFilmSchoolLessonsTest {
         }
     }
 
+    @Test fun newVisualEffectsAndExportFeaturesHaveOfflineBeginnerLessons() {
+        val lessons = StudioFilmSchoolLessons.all.associateBy { it.id }
+        listOf("transitions", "replace-background", "shape-warp", "looks-and-effects", "export-quality")
+            .forEach { assertTrue("Missing lesson: $it", it in lessons) }
+        assertTrue(lessons.getValue("shape-warp").steps.any { it.contains("not automatic", ignoreCase = true) })
+        assertTrue(lessons.getValue("looks-and-effects").steps.any { it.contains("offline", ignoreCase = true) })
+        assertTrue(lessons.getValue("export-quality").steps.any { it.contains("silently", ignoreCase = true) })
+    }
+
     @Test fun firstMovieLessonUsesPlainLanguageAndStartsWithAnAction() {
         val lesson = StudioFilmSchoolLessons.all.first { it.id == "first-movie" }
         assertTrue(lesson.title.contains("first movie", ignoreCase = true))
