@@ -27,7 +27,9 @@ internal class StudioGpuMedia3BlendBatchProcessor(
         require(plan.isValid) { plan.errors.joinToString(" ") }
 
         try {
-            plan.layers.forEach { layer -> fences.awaitProducerWrite(layer.producerSyncObject) }
+            plan.layers.forEach { layer ->
+                layer.producerSyncObject?.let(fences::awaitProducerWrite)
+            }
             val outputTextureId = renderer.render(plan.renderLayers)
             fences.fenceConsumedInputs(plan.textureTokens)
             return StudioGpuMedia3RenderedBatch(
