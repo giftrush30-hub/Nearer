@@ -56,7 +56,9 @@ internal data class StudioCompositionFramePlan(
                 trackId = clip.trackId,
                 itemId = clip.itemId,
                 sourceUri = clip.sourceUri,
-                sourceTimeUs = clip.sourceInUs + localTimeUs,
+                // Timeline time advances at project speed; source time advances at the clip playback rate.
+                sourceTimeUs = (clip.sourceInUs + (localTimeUs.toDouble() * clip.playbackSpeed.toDouble()).toLong())
+                    .coerceAtMost((clip.sourceOutUs - 1L).coerceAtLeast(clip.sourceInUs)),
                 localTimeUs = localTimeUs,
                 opacity = clip.opacity,
                 volume = if (isAudio) clip.volume else 1f,

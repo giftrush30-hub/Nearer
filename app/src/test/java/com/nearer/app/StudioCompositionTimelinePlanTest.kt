@@ -45,6 +45,43 @@ class StudioCompositionTimelinePlanTest {
         assertEquals(2_000_000L, clip.timelineEndUs)
     }
 
+    @Test fun preservesFastAndSlowPlaybackRatesInCompositionTimings() {
+        val clips = listOf(
+            StudioRenderClip("fast", "fast", "content://video/fast", 0L, 2_000L, 10_000L, 1f, 1f, 2f),
+            StudioRenderClip("slow", "slow", "content://video/slow", 0L, 1_000L, 9_000L, 1f, 1f, 0.5f)
+        )
+        val result = StudioCompositionTimelinePlanBuilder.build(
+            StudioRenderPlan(
+                durationMs = 16_000L,
+                videoTracks = listOf(
+                    StudioRenderTrack("fast", "Fast", StudioRenderTrackType.VIDEO, listOf(clips[0])),
+                    StudioRenderTrack("slow", "Slow", StudioRenderTrackType.VIDEO, listOf(clips[1]))
+                ),
+                audioTracks = emptyList(), warnings = emptyList(), errors = emptyList()
+            )
+        )
+        assertTrue(result.isValid)
+        assertEquals(2f, result.videoSequences[0].clips.single().playbackSpeed, 0.0001f)
+        assertEquals(0.5f, result.videoSequences[1].clips.single().playbackSpeed, 0.0001f)
+        assertEquals(4_000_000L, result.videoSequences[0].clips.single().durationUs)
+        assertEquals(16_000_000L, result.videoSequences[1].clips.single().durationUs)
+    }
+
+    @Test fun rejectsPlaybackSpeedOutsideSupportedRange() {
+        val invalid = StudioRenderPlan(
+            durationMs = 4_000L,
+            videoTracks = listOf(
+                StudioRenderTrack("fast", "Fast", StudioRenderTrackType.VIDEO, listOf(
+                    StudioRenderClip("fast", "clip", "content://video/fast", 0L, 0L, 8_000L, 1f, 1f, 5f)
+                ))
+            ),
+            audioTracks = emptyList(), warnings = emptyList(), errors = emptyList()
+        )
+        val result = StudioCompositionTimelinePlanBuilder.build(invalid)
+        assertFalse(result.isValid)
+        assertTrue(result.errors.any { it.contains("playback speed outside 0.25x..4x") })
+    }
+
     @Test fun rejectsNegativeSourceTimingBeforeComposition() {
         val bad = plan().copy(videoTracks = listOf(
             StudioRenderTrack("v", "Video", StudioRenderTrackType.VIDEO, listOf(
