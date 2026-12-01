@@ -414,10 +414,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 val movieDurationMs = clips.sumOf { (it.outMs - it.inMs).coerceAtLeast(0L) }.coerceAtLeast(1L)
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
                     val mediaItem = mediaItemForClip(clip)
-                    EditedMediaItem.Builder(mediaItem)
+                    val editedBuilder = EditedMediaItem.Builder(mediaItem)
                         .setDurationUs(clip.durationMs.coerceAtLeast(1L) * 1_000L)
-                        .setEffects(Effects(emptyList(), videoEffects(clipIndex)))
-                        .build()
+                    if (clip.isImage) editedBuilder.setFrameRate(30)
+                    editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
                 val sequences = mutableListOf(EditedMediaItemSequence.Builder(videoItems).build())
                 val backgroundUri = replacementBackground!!
