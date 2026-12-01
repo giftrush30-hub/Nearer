@@ -233,6 +233,39 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
     }
+    val meshWarpKeyframes = remember(context, projectId) {
+        mutableStateOf(runCatching {
+            val count = meshWarpPreferences.getInt("keyframe_count", 0).coerceIn(0, 12_800)
+            buildMap<Int, List<StudioMeshWarpKeyframe>> {
+                val grouped = mutableMapOf<Int, MutableList<StudioMeshWarpKeyframe>>()
+                repeat(count) { frameIndex ->
+                    val prefix = "keyframe_$frameIndex"
+                    val clipIndex = meshWarpPreferences.getInt("${prefix}_clip", 0).coerceAtLeast(0)
+                    val timeMs = meshWarpPreferences.getLong("${prefix}_time", 0L)
+                    val pinCount = meshWarpPreferences.getInt("${prefix}_pin_count", 0).coerceIn(0, StudioMeshWarpPlanner.MAX_PINS)
+                    val pins = buildList {
+                        repeat(pinCount) { pinIndex ->
+                            val pinPrefix = "${prefix}_pin_$pinIndex"
+                            add(StudioMeshWarpPin(
+                                id = meshWarpPreferences.getString("${pinPrefix}_id", null) ?: return@repeat,
+                                centerX = meshWarpPreferences.getFloat("${pinPrefix}_cx", 0.5f),
+                                centerY = meshWarpPreferences.getFloat("${pinPrefix}_cy", 0.5f),
+                                offsetX = meshWarpPreferences.getFloat("${pinPrefix}_ox", 0f),
+                                offsetY = meshWarpPreferences.getFloat("${pinPrefix}_oy", 0f),
+                                radius = meshWarpPreferences.getFloat("${pinPrefix}_r", 0.18f)
+                            ))
+                        }
+                    }
+                    if (timeMs >= 0L && pins.size == pinCount && pinCount > 0) {
+                        grouped.getOrPut(clipIndex) { mutableListOf() }.add(StudioMeshWarpKeyframe(timeMs, pins))
+                    }
+                }
+                grouped.forEach { (clipIndex, frames) -> put(clipIndex, frames.sortedBy { it.timeMs }) }
+            }
+        }.getOrDefault(emptyMap()))
+    }
+    var meshWarpKeyframeClipIndex by remember(context, projectId) { mutableStateOf(0) }
+    var meshWarpKeyframeTimeMs by remember(context, projectId) { mutableStateOf(0f) }
     var selectedMeshWarpPinIndex by remember(context, projectId) { mutableStateOf(0) }
     val selectedMeshWarpPin = meshWarpPins.getOrNull(selectedMeshWarpPinIndex) ?: meshWarpPins.first()
     var meshWarpEnabled by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getBoolean("enabled", false)) }
@@ -252,6 +285,29 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             editor.putFloat("center_x", first.centerX).putFloat("center_y", first.centerY)
                 .putFloat("offset_x", first.offsetX).putFloat("offset_y", first.offsetY)
                 .putFloat("radius", first.radius)
+        }
+        editor.apply()
+        exported = null
+    }
+    LaunchedEffect(projectId, meshWarpKeyframes.value) {
+        val flattened = meshWarpKeyframes.value.toSortedMap().flatMap { (clipIndex, frames) ->
+            frames.sortedBy { it.timeMs }.map { clipIndex to it }
+        }.take(12_800)
+        val editor = meshWarpPreferences.edit().putInt("keyframe_count", flattened.size)
+        flattened.forEachIndexed { frameIndex, (clipIndex, frame) ->
+            val prefix = "keyframe_$frameIndex"
+            editor.putInt("${prefix}_clip", clipIndex)
+                .putLong("${prefix}_time", frame.timeMs)
+                .putInt("${prefix}_pin_count", frame.pins.size)
+            frame.pins.forEachIndexed { pinIndex, pin ->
+                val pinPrefix = "${prefix}_pin_$pinIndex"
+                editor.putString("${pinPrefix}_id", pin.id)
+                    .putFloat("${pinPrefix}_cx", pin.centerX)
+                    .putFloat("${pinPrefix}_cy", pin.centerY)
+                    .putFloat("${pinPrefix}_ox", pin.offsetX)
+                    .putFloat("${pinPrefix}_oy", pin.offsetY)
+                    .putFloat("${pinPrefix}_r", pin.radius)
+            }
         }
         editor.apply()
         exported = null
@@ -459,7 +515,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         if (meshWarpEnabled) add(
             StudioMeshWarpEffect(
-                StudioMeshWarpSettings(meshWarpPins.toList())
+                StudioMeshWarpSettings(meshWarpPins.toList(), meshWarpKeyframes.value[clipIndex].orEmpty())
             )
         )
         if (brightness != 0f) add(Brightness(brightness))
@@ -586,7 +642,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
@@ -692,7 +748,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(projectId, player, clips.size, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
+    DisposableEffect(projectId, player, clips.size, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
         val captionListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val index = player.currentMediaItemIndex.coerceAtLeast(0)
@@ -932,6 +988,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 if (meshWarpPins.size < StudioMeshWarpPlanner.MAX_PINS) {
                                     val next = meshWarpPins.size
                                     meshWarpPins.add(StudioMeshWarpPin("manual-shape-warp-${UUID.randomUUID()}", 0.5f, 0.5f, 0f, 0f, 0.18f))
+                                    meshWarpKeyframes.value = emptyMap()
                                     selectedMeshWarpPinIndex = next
                                     exported = null
                                 }
@@ -943,6 +1000,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             onClick = {
                                 if (meshWarpPins.size > 1) {
                                     meshWarpPins.removeAt(selectedMeshWarpPinIndex)
+                                    meshWarpKeyframes.value = emptyMap()
                                     selectedMeshWarpPinIndex = (selectedMeshWarpPinIndex - 1).coerceAtLeast(0)
                                     exported = null
                                 }
@@ -974,6 +1032,54 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Text("INFLUENCE SIZE · ${(selectedMeshWarpPin.radius * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Slider(value = selectedMeshWarpPin.radius, onValueChange = { value -> meshWarpPins[selectedMeshWarpPinIndex] = selectedMeshWarpPin.copy(radius = value); exported = null }, valueRange = 0.01f..0.5f)
                     Text("Each point changes only its nearby area. Add points for separate areas; no automatic person detection is used.", color = Muted, fontSize = 9.sp)
+                    Text("ANIMATION KEYFRAMES · SAVE THE CURRENT SHAPE AT DIFFERENT TIMES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        clips.forEachIndexed { index, clip ->
+                            Button(
+                                onClick = { meshWarpKeyframeClipIndex = index; meshWarpKeyframeTimeMs = 0f },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (meshWarpKeyframeClipIndex == index) Mint else Midnight,
+                                    contentColor = if (meshWarpKeyframeClipIndex == index) Midnight else White
+                                )
+                            ) { Text("CLIP ${index + 1}") }
+                        }
+                    }
+                    val keyframeDuration = clips.getOrNull(meshWarpKeyframeClipIndex)?.timelineDurationMs?.coerceAtLeast(1L) ?: 1L
+                    Text("KEYFRAME TIME · ${meshWarpKeyframeTimeMs.toLong()} ms", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(
+                        value = meshWarpKeyframeTimeMs.coerceIn(0f, keyframeDuration.toFloat()),
+                        onValueChange = { meshWarpKeyframeTimeMs = it },
+                        valueRange = 0f..keyframeDuration.toFloat()
+                    )
+                    val clipKeyframes = meshWarpKeyframes.value[meshWarpKeyframeClipIndex].orEmpty()
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                val frame = StudioMeshWarpKeyframe(meshWarpKeyframeTimeMs.toLong().coerceIn(0L, keyframeDuration), meshWarpPins.toList())
+                                val updated = (clipKeyframes.filterNot { it.timeMs == frame.timeMs } + frame).sortedBy { it.timeMs }
+                                if (updated.size <= StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES &&
+                                    StudioMeshWarpKeyframePlanner.validate(meshWarpPins.toList(), updated).isEmpty()) {
+                                    meshWarpKeyframes.value = meshWarpKeyframes.value + (meshWarpKeyframeClipIndex to updated)
+                                    exported = null
+                                }
+                            },
+                            enabled = clips.getOrNull(meshWarpKeyframeClipIndex) != null && (clipKeyframes.size < StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES ||
+                                clipKeyframes.any { it.timeMs == meshWarpKeyframeTimeMs.toLong() }),
+                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                        ) { Text("SAVE KEYFRAME") }
+                        Button(
+                            onClick = {
+                                val updated = clipKeyframes.filterNot { it.timeMs == meshWarpKeyframeTimeMs.toLong() }
+                                meshWarpKeyframes.value = if (updated.isEmpty()) meshWarpKeyframes.value - meshWarpKeyframeClipIndex
+                                    else meshWarpKeyframes.value + (meshWarpKeyframeClipIndex to updated)
+                                exported = null
+                            },
+                            enabled = clipKeyframes.any { it.timeMs == meshWarpKeyframeTimeMs.toLong() },
+                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = White)
+                        ) { Text("REMOVE KEY") }
+                    }
+                    Text("${clipKeyframes.size}/${StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES} keys for this clip. Changing the number of control points clears keys so animation data stays compatible.", color = Muted, fontSize = 9.sp)
+
                 }
             }
         }
