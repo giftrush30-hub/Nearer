@@ -119,7 +119,7 @@ The Media3 listener contract defines `syncObject` as a GL sync inserted after th
 
 ## Synchronized Media3 batch execution bridge (new)
 
-`StudioGpuMedia3BlendBatchPlanner` converts one synchronizer batch plus its retained Media3 leases into a validated, back-to-front GPU render plan. It requires exact agreement between frame IDs and layer configurations, validates lease identity/timestamps, enforces the 1 ms batch cadence, requires distinct producer textures/tokens, validates any supplied producer fence, and sorts by z-index with input ID as a stable tie-breaker.
+`StudioGpuMedia3BlendBatchPlanner` converts one synchronizer batch plus its retained Media3 leases into a validated, back-to-front GPU render plan. It requires exact agreement between frame IDs and layer configurations, validates lease identity/timestamps, enforces the 1 ms batch cadence, requires distinct producer textures/tokens, validates any supplied producer fence, rejects mixed ColorInfo or HDR batches (the current shader is SDR-only), and sorts by z-index with input ID as a stable tie-breaker.
 
 `StudioGpuMedia3BlendBatchProcessor` now executes the runtime sequence for one batch:
 
