@@ -182,6 +182,23 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     var maskFeather by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("feather", 0.025f).coerceIn(0f, 0.25f)) }
     var subjectScale by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("scale", 1f).coerceIn(0.25f, 4f)) }
     var subjectRotation by remember(context, projectId) { mutableStateOf(manualMaskPreferences.getFloat("rotation", 0f).coerceIn(-180f, 180f)) }
+    val meshWarpPreferences = remember(context, projectId) {
+        context.getSharedPreferences("nearer_studio_mesh_warp_$projectId", android.content.Context.MODE_PRIVATE)
+    }
+    var meshWarpEnabled by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getBoolean("enabled", false)) }
+    var meshWarpCenterX by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("center_x", 0.5f).coerceIn(0f, 1f)) }
+    var meshWarpCenterY by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("center_y", 0.5f).coerceIn(0f, 1f)) }
+    var meshWarpOffsetX by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("offset_x", 0f).coerceIn(-0.25f, 0.25f)) }
+    var meshWarpOffsetY by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("offset_y", 0f).coerceIn(-0.25f, 0.25f)) }
+    var meshWarpRadius by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("radius", 0.18f).coerceIn(0.01f, 0.5f)) }
+    LaunchedEffect(projectId, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius) {
+        meshWarpPreferences.edit()
+            .putBoolean("enabled", meshWarpEnabled)
+            .putFloat("center_x", meshWarpCenterX).putFloat("center_y", meshWarpCenterY)
+            .putFloat("offset_x", meshWarpOffsetX).putFloat("offset_y", meshWarpOffsetY)
+            .putFloat("radius", meshWarpRadius).apply()
+        exported = null
+    }
     LaunchedEffect(projectId, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation) {
         manualMaskPreferences.edit()
             .putBoolean("enabled", manualMaskEnabled)
@@ -353,6 +370,22 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             "The selected visual effects cannot be rendered: ${compiledVisualEffects.errors.joinToString(" ")}"
         }
         addAll(compiledVisualEffects.effects)
+        if (meshWarpEnabled) add(
+            StudioMeshWarpEffect(
+                StudioMeshWarpSettings(
+                    listOf(
+                        StudioMeshWarpPin(
+                            id = "manual-shape-warp",
+                            centerX = meshWarpCenterX,
+                            centerY = meshWarpCenterY,
+                            offsetX = meshWarpOffsetX,
+                            offsetY = meshWarpOffsetY,
+                            radius = meshWarpRadius
+                        )
+                    )
+                )
+            )
+        )
         if (brightness != 0f) add(Brightness(brightness))
         if (contrast != 0f) add(Contrast(contrast))
         selectedParticlePreset?.let { preset ->
@@ -477,7 +510,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
@@ -581,7 +614,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(projectId, player, clips.size, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
+    DisposableEffect(projectId, player, clips.size, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
         val captionListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val index = player.currentMediaItemIndex.coerceAtLeast(0)
@@ -801,6 +834,32 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("MANUAL SHAPE WARP", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Move a soft control point to reshape a small area of the picture. This is manual GPU graphics, not automatic body detection. Use the position and influence sliders to place it over a waist, shoulder, face or other area.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Button(
+                    onClick = { meshWarpEnabled = !meshWarpEnabled; exported = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (meshWarpEnabled) Mint else Midnight,
+                        contentColor = if (meshWarpEnabled) Midnight else White
+                    )
+                ) { Text(if (meshWarpEnabled) "SHAPE WARP · ON" else "ENABLE SHAPE WARP") }
+                if (meshWarpEnabled) {
+                    Text("CONTROL POINT LEFT / RIGHT · ${(meshWarpCenterX * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpCenterX, onValueChange = { meshWarpCenterX = it; exported = null }, valueRange = 0f..1f)
+                    Text("CONTROL POINT TOP / BOTTOM · ${(meshWarpCenterY * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpCenterY, onValueChange = { meshWarpCenterY = it; exported = null }, valueRange = 0f..1f)
+                    Text("HORIZONTAL SHAPE CHANGE · ${(meshWarpOffsetX * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpOffsetX, onValueChange = { meshWarpOffsetX = it; exported = null }, valueRange = -0.25f..0.25f)
+                    Text("VERTICAL SHAPE CHANGE · ${(meshWarpOffsetY * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpOffsetY, onValueChange = { meshWarpOffsetY = it; exported = null }, valueRange = -0.25f..0.25f)
+                    Text("INFLUENCE SIZE · ${(meshWarpRadius * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = meshWarpRadius, onValueChange = { meshWarpRadius = it; exported = null }, valueRange = 0.01f..0.5f)
+                }
+            }
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1230,7 +1289,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 exportProgress = 0
                 exportCancellationRequested = false
                 val editsPreventTransmux = brightness != 0f || contrast != 0f || saturation != 0f ||
-                    chromaKeyEnabled || manualMaskEnabled || textOverlay.text.isNotBlank() ||
+                    chromaKeyEnabled || manualMaskEnabled || meshWarpEnabled || textOverlay.text.isNotBlank() ||
                     captionLayers.isNotEmpty() || selectedParticlePreset != null ||
                     transitionStyle != StudioVideoTransitionStyle.CUT ||
                     replacementBackground != null || exportQuality != StudioExportQuality.ORIGINAL ||
@@ -1251,7 +1310,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         clip.playbackSpeed == 1f &&
                         context.contentResolver.getType(clip.uri)?.equals("video/mp4", ignoreCase = true) == true &&
                         brightness == 0f && contrast == 0f && saturation == 0f &&
-                        !chromaKeyEnabled && !manualMaskEnabled && replacementBackground == null &&
+                        !chromaKeyEnabled && !manualMaskEnabled && !meshWarpEnabled && replacementBackground == null &&
                         textOverlay.text.isBlank() && captionLayers.isEmpty() && selectedParticlePreset == null &&
                         transitionStyle == StudioVideoTransitionStyle.CUT &&
                         exportQuality == StudioExportQuality.ORIGINAL
@@ -1355,7 +1414,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 clipCount = clips.size,
                                                 isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
                                                 sourceMimeType = context.contentResolver.getType(clip.uri),
-                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || clip.playbackSpeed != 1f || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
+                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || meshWarpEnabled || clip.playbackSpeed != 1f || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
                                                 hasCaptions = captionLayers.isNotEmpty(),
                                                 hasParticleEffects = selectedParticlePreset != null,
                                                 hasMusic = backgroundAudio != null && !musicMuted,
