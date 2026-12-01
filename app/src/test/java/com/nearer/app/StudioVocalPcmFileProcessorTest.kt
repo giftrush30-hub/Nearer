@@ -8,7 +8,9 @@ import java.nio.file.Files
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,21 +44,47 @@ class StudioVocalPcmFileProcessorTest {
         assertEquals(frames * 8L, processed.file.length())
         val outputBytes = processed.file.readBytes()
         val output = ByteBuffer.wrap(outputBytes).order(ByteOrder.LITTLE_ENDIAN)
+        val originalFloats = ByteBuffer.wrap(sourceBytes.array()).order(ByteOrder.LITTLE_ENDIAN)
         var peak = 0f
         var changedSamples = 0
-        repeat(frames * 2) { index ->
+        repeat(frames * 2) {
             val sample = output.float
             assertTrue(sample.isFinite())
             peak = maxOf(peak, abs(sample))
-            val originalSample = sourceBytes.duplicate().order(ByteOrder.LITTLE_ENDIAN).getFloat(index * 4)
+            val originalSample = originalFloats.float
             if (abs(sample - originalSample) > 0.0005f) changedSamples++
         }
         assertTrue("The selected voice preset should process the source samples", changedSamples > frames)
         assertTrue("Processed samples must stay within normalized full scale", peak <= 1f)
-        assertTrue("Original media must remain unchanged", original.length() == frames * 8L)
+        assertArrayEquals("Original media must remain unchanged", sourceBytes.array(), original.readBytes())
 
         processed.file.delete()
         original.delete()
+        directory.deleteRecursively()
+    }
+
+    @Test fun cancellationRemovesPartialProcessedFileAndPreservesOriginal() {
+        val directory = Files.createTempDirectory("nearer-voice-cancel").toFile()
+        val frames = 4_096
+        val original = File(directory, "original.f32")
+        val bytes = ByteBuffer.allocate(frames * 8).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(frames) { bytes.putFloat(0.1f).putFloat(0.1f) }
+        FileOutputStream(original).use { it.write(bytes.array()) }
+
+        try {
+            StudioVocalPcmFileProcessor.process(
+                source = StudioDecodedPcmInfo(original, 48_000, frames.toLong(), 48_000, 2),
+                outputDirectory = directory,
+                profile = StudioVocalProfile.CLEAN,
+                isCancelled = { true }
+            )
+            fail("Cancelled voice processing should not publish a processed source.")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("cancelled"))
+        }
+
+        assertEquals(listOf("original.f32"), directory.listFiles()?.map { it.name })
+        assertArrayEquals(bytes.array(), original.readBytes())
         directory.deleteRecursively()
     }
 }
