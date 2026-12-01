@@ -35,6 +35,58 @@ class StudioPcmBlockMixerTest {
         assertEquals(-0.25f, output[23], 0.0001f)
     }
 
+    private class RampSource : StudioPcmStereoSource {
+        var lastStartFrame = -1L
+        var lastFrameCount = -1
+        override fun readStereoFrames(sourceStartFrame: Long, frameCount: Int, destination: FloatArray, destinationOffset: Int): Int {
+            lastStartFrame = sourceStartFrame
+            lastFrameCount = frameCount
+            repeat(frameCount) { frame ->
+                val value = (sourceStartFrame + frame).toFloat() / 1_000f
+                destination[destinationOffset + frame * 2] = value
+                destination[destinationOffset + frame * 2 + 1] = value
+            }
+            return frameCount
+        }
+    }
+
+    @Test fun fastPlaybackReadsAndResamplesTheMatchingSourceFrames() {
+        val cue = StudioAudioMixCue("fast", "content://fast", 0L, 0L, 1_000L, playbackSpeed = 2f)
+        val source = RampSource()
+        val output = FloatArray(8)
+        StudioPcmBlockMixer.mixBlock(listOf(cue), mapOf("fast" to source), 0L, 4, 8_000, output)
+        assertEquals(0L, source.lastStartFrame)
+        assertEquals(8, source.lastFrameCount)
+        assertEquals(0f, output[0], 0.0001f)
+        assertEquals(0.002f, output[2], 0.0001f)
+        assertEquals(0.004f, output[4], 0.0001f)
+        assertEquals(0.006f, output[6], 0.0001f)
+    }
+
+    @Test fun slowPlaybackInterpolatesSourceFramesWithoutRunningOutEarly() {
+        val cue = StudioAudioMixCue("slow", "content://slow", 0L, 0L, 1_000L, playbackSpeed = 0.5f)
+        val source = RampSource()
+        val output = FloatArray(8)
+        StudioPcmBlockMixer.mixBlock(listOf(cue), mapOf("slow" to source), 0L, 4, 8_000, output)
+        assertEquals(0L, source.lastStartFrame)
+        assertEquals(3, source.lastFrameCount)
+        assertEquals(0f, output[0], 0.0001f)
+        assertEquals(0.0005f, output[2], 0.0001f)
+        assertEquals(0.001f, output[4], 0.0001f)
+        assertEquals(0.0015f, output[6], 0.0001f)
+    }
+
+    @Test fun playbackSpeedMappingIncludesTimelineOffsetInsideTheClip() {
+        val cue = StudioAudioMixCue("offset", "content://offset", 0L, 0L, 1_000L, playbackSpeed = 2f)
+        val source = RampSource()
+        val output = FloatArray(4)
+        StudioPcmBlockMixer.mixBlock(listOf(cue), mapOf("offset" to source), 2L, 2, 8_000, output)
+        assertEquals(4L, source.lastStartFrame)
+        assertEquals(6, source.lastFrameCount)
+        assertEquals(0.004f, output[0], 0.0001f)
+        assertEquals(0.006f, output[2], 0.0001f)
+    }
+
     @Test fun mixesOverlappingTracksWithGainAndStereoPan() {
         val cues = listOf(
             StudioAudioMixCue("left", "content://left", 0L, 0L, 100L, gain = 0.5f, pan = -1f),
