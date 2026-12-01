@@ -143,9 +143,7 @@ internal fun StudioVideoProjectsScreen(
                 TextButton(onClick = {
                     if (catalogueProtected) return@TextButton
                     if (store.remove(target.id)) {
-                        StudioVideoProjectPreferences.groups.forEach { (baseName, _) ->
-                            context.getSharedPreferences("${baseName}_${target.id}", Context.MODE_PRIVATE).edit().clear().apply()
-                        }
+                        StudioVideoProjectPreferences.clear(context, target.id)
                     }
                     refresh()
                     deleteTarget = null
