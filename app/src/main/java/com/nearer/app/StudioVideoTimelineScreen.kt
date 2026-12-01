@@ -90,7 +90,9 @@ private data class StudioVideoClip(
     val isImage: Boolean = false,
     val playbackSpeed: Float = 1f
 ) {
-    val timelineDurationMs: Long get() = ((outMs - inMs).coerceAtLeast(0L) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
+    val sourceDurationMs: Long get() = (outMs - inMs).coerceAtLeast(0L)
+    val timelineDurationMs: Long get() =
+        StudioEditedClipTimingPlanner.plan(inMs, outMs, playbackSpeed)?.timelineDurationMs ?: 0L
 }
 
 @androidx.media3.common.util.UnstableApi
@@ -543,7 +545,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     fun mediaItemForClip(clip: StudioVideoClip): MediaItem {
         val builder = MediaItem.Builder().setUri(clip.uri)
         if (clip.isImage) {
-            builder.setImageDurationMs(clip.durationMs)
+            builder.setImageDurationMs(clip.sourceDurationMs.coerceAtLeast(1L))
         } else {
             builder.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
@@ -586,7 +588,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
                     val mediaItem = mediaItemForClip(clip)
                     val editedBuilder = EditedMediaItem.Builder(mediaItem)
-                        .setDurationUs(clip.durationMs.coerceAtLeast(1L) * 1_000L)
+                        .setDurationUs(StudioEditedClipTimingPlanner.plan(clip.inMs, clip.outMs, clip.playbackSpeed)?.sourceDurationUs ?: error("Clip trim or playback speed is invalid."))
                     if (clip.isImage) editedBuilder.setFrameRate(30)
                     else if (clip.playbackSpeed != 1f) {
                         editedBuilder.setSpeed(speedProviderForClip(clip.playbackSpeed))
