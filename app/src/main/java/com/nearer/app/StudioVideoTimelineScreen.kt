@@ -78,7 +78,8 @@ private data class StudioVideoClip(
     val name: String,
     val durationMs: Long,
     val inMs: Long = 0L,
-    val outMs: Long = durationMs
+    val outMs: Long = durationMs,
+    val isImage: Boolean = false
 )
 
 @OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
@@ -128,12 +129,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     val clips = remember(context, projectId) {
         mutableStateListOf<StudioVideoClip>().apply {
-            addAll(restoredProject.clips.map { saved -> StudioVideoClip(Uri.parse(saved.uri), saved.name, saved.durationMs, saved.inMs, saved.outMs) })
+            addAll(restoredProject.clips.map { saved -> StudioVideoClip(Uri.parse(saved.uri), saved.name, saved.durationMs, saved.inMs, saved.outMs, saved.isImage) })
         }
     }
     var backgroundAudio by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioUri?.let { Uri.parse(it) }) }
     var backgroundName by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioName) }
-    LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs) }, backgroundAudio?.toString(), backgroundName) {
+    LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage) }, backgroundAudio?.toString(), backgroundName) {
         val project = StudioVideoProjectState(
             clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs) },
             backgroundAudioUri = backgroundAudio?.toString(),
@@ -412,12 +413,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = clips.sumOf { (it.outMs - it.inMs).coerceAtLeast(0L) }.coerceAtLeast(1L)
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
-                    val mediaItem = MediaItem.Builder().setUri(clip.uri).setClippingConfiguration(
-                        MediaItem.ClippingConfiguration.Builder()
-                            .setStartPositionMs(clip.inMs)
-                            .setEndPositionMs(clip.outMs)
-                            .build()
-                    ).build()
+                    val mediaItem = mediaItemForClip(clip)
                     EditedMediaItem.Builder(mediaItem)
                         .setDurationUs(clip.durationMs.coerceAtLeast(1L) * 1_000L)
                         .setEffects(Effects(emptyList(), videoEffects(clipIndex)))
@@ -476,9 +472,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             } else {
                 useCompositionPreview = false
                 val previewItems = clips.map { clip ->
-                    MediaItem.Builder().setUri(clip.uri).setClippingConfiguration(
-                        MediaItem.ClippingConfiguration.Builder().setStartPositionMs(clip.inMs).setEndPositionMs(clip.outMs).build()
-                    ).build()
+                    mediaItemForClip(clip)
                 }
                 player.setMediaItems(previewItems)
                 player.prepare()
@@ -495,6 +489,21 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         player.addListener(captionListener)
         onDispose { player.removeListener(captionListener) }
+    }
+
+    fun mediaItemForClip(clip: StudioVideoClip): MediaItem {
+        val builder = MediaItem.Builder().setUri(clip.uri)
+        if (clip.isImage) {
+            builder.setImageDurationMs(clip.durationMs)
+        } else {
+            builder.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(clip.inMs)
+                    .setEndPositionMs(clip.outMs)
+                    .build()
+            )
+        }
+        return builder.build()
     }
 
     val activePreviewPlayer: Player = if (useCompositionPreview) compositionPlayer else player
@@ -517,6 +526,20 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                 }
             }.onFailure { message = "A selected video could not be read: ${it.message ?: "unsupported video"}" }
+        }
+        exported = null
+    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selected ->
+        selected.forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (clips.none { it.uri == uri } && clips.size < 12) {
+                    val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    } ?: "Photo ${clips.size + 1}"
+                    clips.add(StudioVideoClip(uri, name, 5_000L, isImage = true))
+                }
+            }.onFailure { message = "A selected photo could not be read: ${it.message ?: "unsupported image"}" }
         }
         exported = null
     }
@@ -986,12 +1009,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 exportCancellationRequested = false
                 message = "Preparing the complete movie export…"
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
-                    val item = MediaItem.Builder().setUri(clip.uri).setClippingConfiguration(
-                        MediaItem.ClippingConfiguration.Builder().setStartPositionMs(clip.inMs).setEndPositionMs(clip.outMs).build()
-                    ).build()
+                    val item = mediaItemForClip(clip)
                     // Audio is rendered separately through the offline PCM/AAC pipeline so clip
                     // sound and music are mixed once, not duplicated by Transformer.
                     EditedMediaItem.Builder(item).setRemoveAudio(true)
+                        .setFrameRate(if (clip.isImage) 30 else 0)
                         .setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
                 val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
@@ -1032,7 +1054,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             sourceDurationMs = clip.durationMs,
                             timelineStartMs = timelineCursor,
                             sourceInMs = clip.inMs,
-                            sourceOutMs = clip.outMs
+                            sourceOutMs = clip.outMs,
+                            isImage = clip.isImage
                         )
                         timelineCursor += (clip.outMs - clip.inMs).coerceAtLeast(0L)
                         item
