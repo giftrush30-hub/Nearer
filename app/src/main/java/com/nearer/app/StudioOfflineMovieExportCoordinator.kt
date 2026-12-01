@@ -70,12 +70,6 @@ internal object StudioOfflineMovieExportCoordinator {
 
         val directory = request.workingDirectory
         require(directory.exists() || directory.mkdirs()) { "Could not create the movie export work folder." }
-        val videoOnly = File.createTempFile("studio-video-only-", ".mp4", directory)
-        check(videoOnly.delete()) { "Could not prepare the temporary video-only output path." }
-        var pcmMaster: File? = null
-        var aacOnly: File? = null
-        var success = false
-
         fun cancelled(): Boolean = !coroutineContext.isActive
         fun progress(stage: String, percent: Int?) {
             if (Looper.myLooper() == Looper.getMainLooper()) onProgress(stage, percent)
@@ -122,6 +116,12 @@ internal object StudioOfflineMovieExportCoordinator {
             )
         }
 
+
+        val videoOnly = File.createTempFile("studio-video-only-", ".mp4", directory)
+        check(videoOnly.delete()) { "Could not prepare the temporary video-only output path." }
+        var pcmMaster: File? = null
+        var aacOnly: File? = null
+        var success = false
 
         try {
             progress("Checking local audio sources", null)
