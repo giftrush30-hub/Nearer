@@ -11,7 +11,7 @@ internal data class StudioGpuMedia3PlannedLayer(
     val inputId: Int,
     val textureToken: Long,
     val textureId: Int,
-    val producerSyncObject: Long,
+    val producerSyncObject: Long?,
     val opacity: Float,
     val blendModeCode: Int,
     val zIndex: Int
@@ -70,9 +70,6 @@ internal object StudioGpuMedia3BlendBatchPlanner {
             val delta = kotlin.math.abs(frame.presentationTimeUs - batch.presentationTimeUs)
             if (delta > StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US) {
                 errors += "Input ${config.inputId} is outside the 1 ms batch timestamp tolerance."
-            }
-            if (lease.producerSyncObject == 0L) {
-                errors += "Input ${config.inputId} has no valid producer fence; refusing unsafe GPU sampling."
             }
             planned += StudioGpuMedia3PlannedLayer(
                 inputId = config.inputId,
