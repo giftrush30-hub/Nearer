@@ -148,8 +148,10 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
         val framebufferIds = IntArray(2)
         GLES20.glGenTextures(2, textureIds, 0)
         GLES20.glGenFramebuffers(2, framebufferIds, 0)
-        check(textureIds.all { it != 0 } && framebufferIds.all { it != 0 }) {
-            "Unable to allocate Studio blend framebuffer targets."
+        if (textureIds.any { it == 0 } || framebufferIds.any { it == 0 }) {
+            GLES20.glDeleteFramebuffers(2, framebufferIds, 0)
+            GLES20.glDeleteTextures(2, textureIds, 0)
+            error("Unable to allocate Studio blend framebuffer targets.")
         }
 
         val created = mutableListOf<Target>()
