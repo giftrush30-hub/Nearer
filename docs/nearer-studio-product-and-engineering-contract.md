@@ -88,7 +88,7 @@ This is a source-code inspection, not a claim of successful device testing.
 - Green/blue chroma key with edge softness and spill controls, plus an image/video replacement layer.
 - Static titles, up to four timed caption layers, clean cuts and fade-through-black.
 - Ready-made fire, smoke, explosion, sparks and lightning particle presets.
-- An offline Film School with six short lessons and locally stored lesson progress.
+- An offline Film School with seven short lessons and locally stored lesson progress.
 
 ### Still required before calling the movie editor complete
 - Expose and test clip splitting and a more direct timeline editing workflow.
