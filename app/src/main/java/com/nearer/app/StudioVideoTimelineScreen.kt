@@ -1448,7 +1448,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Text("SHARE EXPORTED VIDEO")
             }
         }
-        Text("The timeline, trims, colour grade, title and timed caption layers are saved locally. Timed captions are attached to individual clips. Crossfades remain unsupported by the current Media3 composition pipeline; fade-through-black and timed caption layers are now available in the editor.", color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
+        Text("The timeline, trims, colour grade, title and timed caption layers are saved locally. Crossfades use separate overlapping video sequences with timed alpha and audio envelopes; this custom Media3 compositor path still needs device playback/export verification.", color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
     }
 }
 
