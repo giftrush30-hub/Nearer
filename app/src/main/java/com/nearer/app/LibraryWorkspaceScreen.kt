@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nearer.app.bible.BibleWorkspaceScreen
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -50,7 +53,8 @@ private data class LibraryEntry(
     val kind: String,
     val sizeBytes: Long,
     val favourite: Boolean,
-    val addedAt: Long
+    val addedAt: Long,
+    val lastOpenedAt: Long = 0L
 )
 
 private fun libraryKind(mime: String, name: String): String {
@@ -86,8 +90,9 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             if (saved != null) for (index in 0 until saved.length()) {
                 val item = saved.optJSONObject(index) ?: continue
                 val uri = runCatching { Uri.parse(item.optString("uri")) }.getOrNull() ?: continue
-                val granted = context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
-                if (granted) add(LibraryEntry(uri, item.optString("name", "Untitled"), item.optString("mime", "*/*"), item.optString("kind", "FILE"), item.optLong("size", 0L), item.optBoolean("favourite"), item.optLong("added")))
+                // Keep the collection record even when Android has revoked the URI grant.
+                // Dropping it here would silently erase the user's saved Library metadata.
+                add(LibraryEntry(uri, item.optString("name", "Untitled"), item.optString("mime", "*/*"), item.optString("kind", "FILE"), item.optLong("size", 0L), item.optBoolean("favourite"), item.optLong("added"), item.optLong("lastOpened", 0L)))
             }
         }
     }
@@ -95,11 +100,18 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     var filter by remember { mutableStateOf("ALL") }
     var showFavourites by remember { mutableStateOf(false) }
     var readingEntry by remember { mutableStateOf<LibraryEntry?>(null) }
+    var showBible by remember { mutableStateOf(false) }
+    var showDictionary by remember { mutableStateOf(false) }
+    var audioEntry by remember { mutableStateOf<LibraryEntry?>(null) }
+    var relinkTargetUri by remember { mutableStateOf<Uri?>(null) }
+    BackHandler(enabled = showBible) { showBible = false }
+    BackHandler(enabled = showDictionary) { showDictionary = false }
+    BackHandler(enabled = audioEntry != null) { audioEntry = null }
 
     fun saveCollection() {
         val json = JSONArray()
         entries.forEach { entry ->
-            json.put(JSONObject().put("uri", entry.uri.toString()).put("name", entry.name).put("mime", entry.mime).put("kind", entry.kind).put("size", entry.sizeBytes).put("favourite", entry.favourite).put("added", entry.addedAt))
+            json.put(JSONObject().put("uri", entry.uri.toString()).put("name", entry.name).put("mime", entry.mime).put("kind", entry.kind).put("size", entry.sizeBytes).put("favourite", entry.favourite).put("added", entry.addedAt).put("lastOpened", entry.lastOpenedAt))
         }
         preferences.edit().putString("entries", json.toString()).apply()
     }
@@ -122,15 +134,131 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                     val mime = context.contentResolver.getType(uri) ?: "*/*"
                     entries.add(0, LibraryEntry(uri, name, mime, libraryKind(mime, name), size, false, System.currentTimeMillis()))
                 }
+            }.onFailure { failure ->
+                Toast.makeText(
+                    context,
+                    failure.message ?: "NeaRer could not add this file. Please try again.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
         saveCollection()
     }
 
+    val relinkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { replacementUri ->
+        val previousUri = relinkTargetUri
+        relinkTargetUri = null
+        if (replacementUri != null && previousUri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    replacementUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                val index = entries.indexOfFirst { it.uri == previousUri }
+                if (index >= 0) {
+                    val previous = entries[index]
+                    var name = replacementUri.lastPathSegment?.substringAfterLast('/') ?: previous.name
+                    var size = 0L
+                    context.contentResolver.query(
+                        replacementUri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                        null, null, null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            if (nameIndex >= 0) name = cursor.getString(nameIndex) ?: name
+                            if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
+                        }
+                    }
+                    val mime = context.contentResolver.getType(replacementUri) ?: "*/*"
+                    entries[index] = LibraryEntry(
+                        replacementUri, name, mime, libraryKind(mime, name), size,
+                        previous.favourite, previous.addedAt, previous.lastOpenedAt
+                    )
+                    saveCollection()
+                }
+            }.onFailure { failure ->
+                Toast.makeText(
+                    context,
+                    failure.message ?: "NeaRer could not restore access to that file. Please try again.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    fun markOpened(entry: LibraryEntry): LibraryEntry {
+        val index = entries.indexOfFirst { it.uri == entry.uri }
+        if (index < 0) return entry
+        val updated = entries[index].copy(lastOpenedAt = System.currentTimeMillis())
+        entries[index] = updated
+        saveCollection()
+        return updated
+    }
+
+    fun openEntry(entry: LibraryEntry) {
+        val hasReadGrant = context.contentResolver.persistedUriPermissions.any {
+            it.uri == entry.uri && it.isReadPermission
+        }
+        if (!hasReadGrant) {
+            relinkTargetUri = entry.uri
+            relinkPicker.launch(arrayOf("*/*"))
+            return
+        }
+
+        when {
+            entry.kind == "PDF" -> readingEntry = markOpened(entry)
+            entry.kind == "AUDIO" -> audioEntry = markOpened(entry)
+            entry.kind == "BOOK" && entry.name.endsWith(".epub", true) -> {
+                runCatching {
+                    context.startActivity(
+                        Intent(context, LibraryEpubReaderActivity::class.java)
+                            .putExtra(LibraryEpubReaderActivity.EXTRA_URI, entry.uri.toString())
+                            .putExtra(LibraryEpubReaderActivity.EXTRA_TITLE, entry.name)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    )
+                }.onSuccess { markOpened(entry) }
+                    .onFailure { Toast.makeText(context, it.message ?: "Unable to open this EPUB.", Toast.LENGTH_LONG).show() }
+            }
+            entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain") ->
+                readingEntry = markOpened(entry)
+            else -> runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(entry.uri, entry.mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+            }.onSuccess { markOpened(entry) }
+                .onFailure { Toast.makeText(context, it.message ?: "No installed app could open this file.", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    val continueReading = entries
+        .filter { it.lastOpenedAt > 0L && it.kind in setOf("PDF", "BOOK", "TEXT", "WORD", "SHEET", "SLIDES") }
+        .sortedByDescending { it.lastOpenedAt }
+        .take(5)
+
     val filtered = entries.filter { entry ->
         (filter == "ALL" || entry.kind == filter) &&
             (!showFavourites || entry.favourite) &&
             (query.isBlank() || entry.name.contains(query.trim(), ignoreCase = true))
+    }
+
+    if (showDictionary) {
+        LibraryDictionaryScreen(onBack = { showDictionary = false })
+        return
+    }
+
+    if (audioEntry != null) {
+        val entry = audioEntry!!
+        LibraryAudioPlayerScreen(uri = entry.uri, title = entry.name, onBack = { audioEntry = null })
+        return
+    }
+
+    if (showBible) {
+        BibleWorkspaceScreen(onBack = { showBible = false })
+        return
     }
 
     if (readingEntry != null) {
@@ -149,7 +277,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("NEARER LIBRARY", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Everything worth keeping. All in one place.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Books, study notes, PDFs, documents, images and media you choose. Your collection stays on this phone and is available without internet.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                Text("Books, PDFs, documents and media you choose. NeaRer keeps your collection list and reading state on this phone. Local files work offline; cloud-backed files may still depend on their provider.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -166,6 +294,57 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                 }
                 Button(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                     Text("＋  Add books & files", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("BIBLE & SCRIPTURE STUDY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Read offline, compare translations and explore original-language word studies.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Button(onClick = { showBible = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                    Text("Open NeaRer Word", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { showDictionary = true }) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("DICTIONARY & SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Search installed offline definitions and keep a private vocabulary list on this phone.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("OPEN DICTIONARY  ›", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("AUDIO & AUDIOBOOKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Open an audio file from your collection for background playback, media controls and a sleep timer.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Choose AUDIO in the collection below to play.", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (continueReading.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("CONTINUE READING", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("RECENT", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                continueReading.forEach { entry ->
+                    Surface(
+                        color = Panel,
+                        shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { openEntry(entry) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("↗", color = Mint, fontSize = 17.sp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(entry.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(entry.kind + " · Opened recently", color = Muted, fontSize = 9.sp)
+                            }
+                            Text("OPEN", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
@@ -227,7 +406,13 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(entry.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                            Text(entry.kind + "  •  " + librarySizeLabel(entry.sizeBytes), color = Muted, fontSize = 9.sp)
+                            val hasReadGrant = context.contentResolver.persistedUriPermissions.any { it.uri == entry.uri && it.isReadPermission }
+                            Text(
+                                entry.kind + "  •  " + librarySizeLabel(entry.sizeBytes) +
+                                    if (hasReadGrant) "" else "  •  ACCESS NEEDS RENEWAL",
+                                color = if (hasReadGrant) Muted else Gold,
+                                fontSize = 9.sp
+                            )
                         }
                         Text(if (entry.favourite) "★" else "☆", color = Gold, fontSize = 19.sp, modifier = Modifier.clickable {
                             val index = entries.indexOfFirst { it.uri == entry.uri }
@@ -236,13 +421,13 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                                 saveCollection()
                             }
                         }.padding(5.dp))
-                        Text(if (entry.kind == "PDF" || (entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain"))) "READ" else "OPEN", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                            if (entry.kind == "PDF") readingEntry = entry
-                            else if (entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain")) readingEntry = entry
-                            else runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(entry.uri, entry.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                            }
-                        }.padding(5.dp))
+                        val hasReadGrant = context.contentResolver.persistedUriPermissions.any { it.uri == entry.uri && it.isReadPermission }
+                        Text(
+                            if (!hasReadGrant) "RELINK" else if (entry.kind == "PDF" || (entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain"))) "READ" else "OPEN",
+                            color = if (hasReadGrant) Mint else Gold,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { openEntry(entry) }.padding(5.dp))
                         Text("×", color = Muted, fontSize = 17.sp, modifier = Modifier.clickable {
                             entries.removeAll { it.uri == entry.uri }
                             saveCollection()

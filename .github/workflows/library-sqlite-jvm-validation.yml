@@ -1,0 +1,49 @@
+name: Library SQLite JVM validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/src/main/java/com/nearer/app/bible/**"
+      - "app/src/main/java/com/nearer/app/Library*"
+      - "app/src/test/**"
+      - "app/build.gradle.kts"
+      - "gradle/**"
+      - "settings.gradle.kts"
+      - ".github/workflows/library-sqlite-jvm-validation.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: library-sqlite-jvm-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  robolectric-sqlite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Run JVM and Robolectric database tests without an emulator
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+      - name: Upload JVM and Robolectric test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: library-sqlite-jvm-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Build Android debug APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug

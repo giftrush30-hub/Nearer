@@ -18,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -63,13 +65,23 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                         require(renderer.pageCount > 0) { "This PDF has no readable pages." }
                         val safePage = pageIndex.coerceIn(0, renderer.pageCount - 1)
                         val page = renderer.openPage(safePage)
-                        val scale = minOf(2.0, 1600.0 / page.width.toDouble())
-                        val width = (page.width * scale).toInt().coerceAtLeast(1)
-                        val height = (page.height * scale).toInt().coerceAtLeast(1)
-                        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                        page.render(output, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        page.close()
-                        output to renderer.pageCount
+                        try {
+                            val renderSize = libraryPdfRenderSize(page.width, page.height)
+                            val output = Bitmap.createBitmap(
+                                renderSize.width,
+                                renderSize.height,
+                                Bitmap.Config.ARGB_8888
+                            )
+                            try {
+                                page.render(output, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                output to renderer.pageCount
+                            } catch (failure: Throwable) {
+                                output.recycle()
+                                throw failure
+                            }
+                        } finally {
+                            page.close()
+                        }
                     }
                 }
             }
@@ -108,6 +120,7 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
             Button(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageCount > 0 && pageIndex < pageCount - 1 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("NEXT") }
         }
+        LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "page:$pageIndex")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 bookmarkedPage = pageIndex
@@ -130,16 +143,20 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
 internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
     var content by remember(uri) { mutableStateOf<String?>(null) }
+    var truncated by remember(uri) { mutableStateOf(false) }
     var error by remember(uri) { mutableStateOf("") }
     LaunchedEffect(uri) {
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                    reader.readText().take(1_000_000)
+                    readLibraryTextBounded(reader)
                 } ?: throw IllegalStateException("Android could not open this text file.")
             }
         }
-        result.onSuccess { content = it }.onFailure { error = it.message ?: "Unable to read this file." }
+        result.onSuccess {
+            content = it.text
+            truncated = it.truncated
+        }.onFailure { error = it.message ?: "Unable to read this file." }
     }
     Column(Modifier.fillMaxSize().background(Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
@@ -147,8 +164,85 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp)) {
                 Text(content ?: if (error.isNotBlank()) error else "Opening text…", color = if (error.isNotBlank()) Gold else White, fontSize = 13.sp, lineHeight = 20.sp)
+                if (truncated) {
+                    Text(
+                        "Preview limited to the first 1,000,000 characters. Your original file has not been changed.",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+                }
             }
         }
-        Text("Local text reader · up to 1 MB displayed per file", color = Muted, fontSize = 10.sp)
+        LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "text:0")
+        Text("Local text reader · up to 1,000,000 characters displayed", color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: String) {
+    val context = LocalContext.current
+    val database = remember(context) { LibraryAnnotationsDatabase(context) }
+    DisposableEffect(database) { onDispose { database.close() } }
+    var refresh by remember(documentKey, locationKey) { mutableStateOf(0) }
+    var note by remember(documentKey, locationKey) { mutableStateOf("") }
+    var editingId by remember(documentKey, locationKey) { mutableStateOf<String?>(null) }
+    val annotations = remember(documentKey, locationKey, refresh) {
+        database.list(documentKey).filter { it.locationKey == locationKey }
+    }
+    Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("MY NOTES & BOOKMARKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    database.save(documentKey, locationKey, "BOOKMARK")
+                    refresh++
+                }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+                    Text("BOOKMARK HERE")
+                }
+                Button(onClick = {
+                    if (note.isNotBlank()) {
+                        val currentId = editingId
+                        if (currentId == null) database.save(documentKey, locationKey, "NOTE", body = note.trim())
+                        else database.update(currentId, quote = "", body = note.trim(), colorArgb = 0L)
+                        note = ""
+                        editingId = null
+                        refresh++
+                    }
+                }, enabled = note.isNotBlank(), modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                    Text(if (editingId == null) "SAVE NOTE" else "UPDATE NOTE")
+                }
+            }
+            TextField(value = note, onValueChange = { note = it.take(2_000) },
+                modifier = Modifier.fillMaxWidth(), placeholder = { Text("Write a private note for this location") },
+                colors = TextFieldDefaults.colors(focusedContainerColor = Midnight, unfocusedContainerColor = Midnight,
+                    focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
+                    focusedIndicatorColor = Mint, unfocusedIndicatorColor = Midnight))
+            annotations.forEach { item ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(if (item.kind == "BOOKMARK") "Saved bookmark" else item.body.ifBlank { "Saved ${item.kind.lowercase()}" },
+                            color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        if (item.kind == "NOTE") Text("EDIT", color = Mint, fontSize = 9.sp,
+                            modifier = Modifier.clickable { editingId = item.id; note = item.body })
+                        Text("REMOVE", color = Gold, fontSize = 9.sp,
+                            modifier = Modifier.clickable {
+                                database.delete(item.id)
+                                if (editingId == item.id) { editingId = null; note = "" }
+                                refresh++
+                            })
+                    }
+                    if (item.quote.isNotBlank()) Text("“${item.quote}”", color = Muted, fontSize = 10.sp)
+                }
+            }
+            if (editingId != null) {
+                Text("Editing a saved note", color = Mint, fontSize = 10.sp,
+                    modifier = Modifier.clickable { editingId = null; note = "" })
+            }
+            Text("Stored privately on this phone.", color = Muted, fontSize = 9.sp)
+        }
     }
 }

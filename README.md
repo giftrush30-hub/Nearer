@@ -21,6 +21,19 @@ NeaRer is a native Android app for nearby communication, file sharing and local 
 - Nearby group messaging to currently connected members.
 - Ludo includes a traditional four-colour board, visible dice, token movement, safe squares, captures, computer opponents and nearby multiplayer foundations. Same-device offline pass-and-play supports two to four human players; solo mode supports three computer opponents. Nearby multiplayer still requires physical two-phone verification. Internet multiplayer and live voice calling are not claimed as complete.
 
+### NeaRer Library
+
+- Unified Library destination for the local document collection and NeaRer Word Bible/study workspace.
+- Existing local collection supports user-selected files, search, filters, favourites, PDF rendering and saved reading position.
+- Recovered Bible work adds offline Scripture packs, translation/book/chapter navigation, verse search, translation comparison, bookmarks, highlights, private notes, original-language word study, reading plans and user-imported offline audio.
+- Local EPUB 2/3 reading is implemented with Readium; PDF and plain-text readers remain local, bounded previews. DOC/DOCX, spreadsheets, presentations and RTF are handed to another installed app rather than read natively by NeaRer.
+- The offline dictionary index, saved words and lookup history are implemented. Dictionary definitions arrive through an explicitly imported, source-attributed pack; the populated WordNet dataset is a separate CI artifact and is not bundled into the APK.
+- Local audio playback uses a Media3 background service with resume state, system media controls and a sleep timer. A full audiobook chapter/track catalogue and synchronized text/audio remain planned.
+- Generic bookmarks, highlights and private notes are available for supported document locations. EPUB text-selection highlights and stable cross-format annotation anchors remain incomplete.
+- Bible content and lexical datasets are separate licensed packs; the base APK does not bundle large Scripture or audio corpora. Nigerian-language editions remain permission-required until each exact translation is cleared by its rights holder.
+- Publisher catalogue, paid book sales and sponsored reading remain planned work. Paid access is deferred until the approved Wallet/payment phase.
+- See [NeaRer Library roadmap](docs/nearer-library-roadmap.md) and [NeaRer Word device checklist](docs/NEARER_WORD_DEVICE_SMOKE_TEST.md).
+
 ### Business Center
 - Local-first business identity with category, service area, hours and optional public contact details.
 - Bounded local product/service catalogue (up to 100 listings), availability labels, search/filter, private product-photo storage and local catalogue sharing through Android's share sheet.
