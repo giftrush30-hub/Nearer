@@ -44,12 +44,23 @@ class StudioProjectLibraryCodecTest {
         val restored = StudioProjectLibraryCodec.decode(raw)
         assertEquals(1, restored.projects.size)
         assertEquals("ok", restored.projects.single().id)
+        val result = StudioProjectLibraryCodec.decodeResult(raw)
+        assertEquals(StudioProjectLibraryLoadStatus.CORRUPT, result.status)
+        assertFalse(result.canWrite)
+        assertEquals("ok", result.library.projects.single().id)
     }
 
     @Test fun blankOrUnknownVersionsProduceAnEmptyLibrary() {
         assertTrue(StudioProjectLibraryCodec.decode(null).projects.isEmpty())
         assertTrue(StudioProjectLibraryCodec.decode("not json").projects.isEmpty())
         assertTrue(StudioProjectLibraryCodec.decode("""{"version":99,"projects":[]}""").projects.isEmpty())
+        assertEquals(StudioProjectLibraryLoadStatus.EMPTY, StudioProjectLibraryCodec.decodeResult(null).status)
+        val future = StudioProjectLibraryCodec.decodeResult("""{"version":99,"projects":[]}""")
+        assertEquals(StudioProjectLibraryLoadStatus.UNSUPPORTED_VERSION, future.status)
+        assertFalse(future.canWrite)
+        val malformed = StudioProjectLibraryCodec.decodeResult("not json")
+        assertEquals(StudioProjectLibraryLoadStatus.CORRUPT, malformed.status)
+        assertFalse(malformed.canWrite)
     }
 
     @Test fun negativeTimestampsAreNormalizedAndLongTitlesAreCapped() {
@@ -59,5 +70,17 @@ class StudioProjectLibraryCodecTest {
         assertEquals(80, restored.title.length)
         assertEquals(0L, restored.updatedAtMs)
         assertFalse(restored.archived)
+    }
+
+    @Test fun missingProjectArrayIsCorruptRatherThanAnEmptyLibrary() {
+        val result = StudioProjectLibraryCodec.decodeResult("""{"version":1}""")
+        assertEquals(StudioProjectLibraryLoadStatus.CORRUPT, result.status)
+        assertFalse(result.canWrite)
+    }
+
+    @Test fun anEmptyValidCatalogueCanBeWritten() {
+        val result = StudioProjectLibraryCodec.decodeResult("""{"version":1,"projects":[]}""")
+        assertEquals(StudioProjectLibraryLoadStatus.READY, result.status)
+        assertTrue(result.canWrite)
     }
 }
