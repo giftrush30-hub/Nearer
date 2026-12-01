@@ -17,7 +17,7 @@ class WordNetDictionaryPackTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "dict"
             root.mkdir()
-            (root / "LICENSE").write_text("WordNet Release 3.0\\nPermission to use, copy, modify and distribute this software and database.", encoding="utf-8")
+            (root / "LICENSE").write_text("WordNet Release 3.0\nPermission to use, copy, modify and distribute this software and database.", encoding="utf-8")
             samples = {
                 "data.noun": "00001740 03 1 entity 0 000 | that which is perceived or known\n",
                 "data.verb": "00002000 29 1 act 0 000 | perform an action\n",
