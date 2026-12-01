@@ -20,7 +20,7 @@ internal class StudioGpuMedia3InputLease(
     val textureInfo: GlTextureInfo,
     val colorInfo: ColorInfo,
     val presentationTimeUs: Long,
-    val producerSyncObject: Long = 0L
+    val producerSyncObject: Long? = null
 ) {
     private val released = AtomicBoolean(false)
 
@@ -31,7 +31,9 @@ internal class StudioGpuMedia3InputLease(
             "Media3 input texture dimensions must be positive."
         }
         require(presentationTimeUs >= 0L) { "Presentation timestamp cannot be negative." }
-        require(producerSyncObject >= 0L) { "Producer GL sync handle cannot be negative." }
+        require(producerSyncObject == null || producerSyncObject > 0L) {
+            "Producer GL sync handle must be null or a positive handle."
+        }
     }
 
     val textureId: Int get() = textureInfo.texId
