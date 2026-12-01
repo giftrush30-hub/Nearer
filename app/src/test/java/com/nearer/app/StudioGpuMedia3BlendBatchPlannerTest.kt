@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import androidx.media3.common.C
 import androidx.media3.common.ColorInfo
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.effect.GlTextureProducer
@@ -14,12 +15,18 @@ class StudioGpuMedia3BlendBatchPlannerTest {
         override fun releaseOutputTexture(presentationTimeUs: Long) = Unit
     }
 
-    private fun lease(inputId: Int, textureId: Int, timeUs: Long, fence: Long? = 100L) =
+    private fun lease(
+        inputId: Int,
+        textureId: Int,
+        timeUs: Long,
+        fence: Long? = 100L,
+        colorInfo: ColorInfo = ColorInfo.SDR_BT709_LIMITED
+    ) =
         StudioGpuMedia3InputLease(
             inputId = inputId,
             producer = Producer(),
             textureInfo = GlTextureInfo(textureId, 3, -1, 640, 480),
-            colorInfo = ColorInfo.SDR_BT709_LIMITED,
+            colorInfo = colorInfo,
             presentationTimeUs = timeUs,
             producerSyncObject = fence
         )
@@ -79,6 +86,21 @@ class StudioGpuMedia3BlendBatchPlannerTest {
             StudioGpuMedia3BlendLayerConfig(1, 1, 1f, 99)
         )
         assertFalse(StudioGpuMedia3BlendBatchPlanner.plan(batch(), bad, leases()).isValid)
+    }
+
+    @Test fun rejectsMixedColorInfoAndHdrInputs() {
+        val mixed = mapOf(
+            11L to lease(0, 21, 1_000_000L),
+            12L to lease(1, 22, 1_000_700L, colorInfo = ColorInfo.SRGB_BT709_FULL)
+        )
+        assertFalse(StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), mixed).isValid)
+
+        val hdr = ColorInfo.Builder().setColorTransfer(C.COLOR_TRANSFER_ST2084).build()
+        val hdrLeases = mapOf(
+            11L to lease(0, 21, 1_000_000L, colorInfo = hdr),
+            12L to lease(1, 22, 1_000_700L, colorInfo = hdr)
+        )
+        assertFalse(StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), hdrLeases).isValid)
     }
 
     @Test fun acceptsMedia3AlphaScaleAboveOne() {
