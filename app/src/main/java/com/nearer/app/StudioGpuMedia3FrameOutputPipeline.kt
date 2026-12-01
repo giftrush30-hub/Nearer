@@ -16,7 +16,13 @@ internal class StudioGpuMedia3FrameOutputPipeline(
     private val outputHeight: Int
 ) {
     init {
-        require(outputWidth > 0 && outputHeight > 0) { "Output dimensions must be positive." }
+        val memoryErrors = StudioGpuMedia3PipelineMemoryPolicy.validate(
+            outputWidth, outputHeight, outputPool.configuredCapacity
+        )
+        require(memoryErrors.isEmpty()) { memoryErrors.joinToString() }
+        require(outputWidth == outputPool.configuredWidth && outputHeight == outputPool.configuredHeight) {
+            "Output pool dimensions must match the requested pipeline output size."
+        }
         require(processor.configuredWidth == outputWidth && processor.configuredHeight == outputHeight) {
             "Output pool dimensions must exactly match the configured GPU renderer."
         }
