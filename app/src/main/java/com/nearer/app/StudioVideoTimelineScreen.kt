@@ -1207,12 +1207,23 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 )
             }
             val preflight = StudioRenderPlanBuilder.build(StudioMultiTrackProject(preflightTracks, preflightCursor))
+            val capabilityAssessment = if (clips.isNotEmpty()) {
+                StudioExportCapabilityPlanner.assess(
+                    requested = exportQuality,
+                    durationMs = preflightCursor,
+                    device = StudioExportDeviceCapabilityProbe.inspect(context)
+                )
+            } else null
             if (clips.isEmpty()) {
                 message = "Add at least one video clip before exporting."
             } else if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground == null) {
                 message = "Choose a replacement image or video before exporting the chroma-keyed film."
             } else if (!preflight.isValid) {
                 message = "Export preflight stopped: " + preflight.errors.joinToString(" ")
+            } else if (capabilityAssessment != null && !capabilityAssessment.canStart) {
+                message = capabilityAssessment.recommendedQuality?.let {
+                    "This phone does not report support for ${exportQuality.label}. Select ${it.label} and try again; NeaRer will not silently reduce your chosen quality."
+                } ?: capabilityAssessment.errors.joinToString(" ")
             } else {
                 exporting = true
                 exported = null
@@ -1371,7 +1382,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 exported = finalOutput
                                 exportProgress = 100
                                 message = "Film export complete · ${result.bytes / (1024L * 1024L)} MB. Original clips remain unchanged."
-                                if (result.warnings.isNotEmpty()) message += " " + result.warnings.joinToString(" ")
+                                val exportWarnings = result.warnings + capabilityAssessment?.warnings.orEmpty()
+                                if (exportWarnings.isNotEmpty()) message += " " + exportWarnings.joinToString(" ")
                             } else {
                                 StudioExportFiles.discard(pending)
                                 exported = null
