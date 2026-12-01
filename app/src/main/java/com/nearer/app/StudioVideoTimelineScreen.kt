@@ -86,7 +86,46 @@ private data class StudioVideoClip(
 internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val projectPreferences = remember(context, projectId) { context.getSharedPreferences("nearer_studio_video_timeline_$projectId", android.content.Context.MODE_PRIVATE) }
-    val restoredProject = remember(context, projectId) { StudioVideoProjectCodec.decode(projectPreferences.getString("project_v1", null)) }
+    val restoredResult = remember(context, projectId) {
+        StudioVideoProjectCodec.decodeResult(projectPreferences.getString("project_v1", null))
+    }
+    val restoredProject = restoredResult.project
+    if (!restoredResult.canEdit) {
+        val explanation = when (restoredResult.status) {
+            StudioVideoProjectLoadStatus.UNSUPPORTED_VERSION ->
+                "This movie was saved with a newer project format${restoredResult.storedVersion?.let { " (version $it)" } ?: ""}. This version of NeaRer cannot safely edit it. The saved project has been left untouched. Update NeaRer before editing it."
+            StudioVideoProjectLoadStatus.CORRUPT ->
+                "NeaRer could not read this movie's saved edit data. It has not overwritten the saved data. Go back to your movie list and keep this project while the issue is investigated."
+            else -> "This movie cannot be edited safely right now. Its saved data has been left untouched."
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().background(Midnight).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                "‹  STUDIO",
+                color = Mint,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp)
+            )
+            Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("MOVIE PROTECTED", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(explanation, color = White, fontSize = 13.sp, lineHeight = 20.sp)
+                    Text("No edit or autosave has been run for this project.", color = Mint, fontSize = 11.sp)
+                    Button(
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                    ) {
+                        Text("BACK TO MY MOVIES", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        return
+    }
     val clips = remember(context, projectId) {
         mutableStateListOf<StudioVideoClip>().apply {
             addAll(restoredProject.clips.map { saved -> StudioVideoClip(Uri.parse(saved.uri), saved.name, saved.durationMs, saved.inMs, saved.outMs) })
