@@ -74,8 +74,11 @@ internal class LibraryDictionaryDatabase(context: Context) :
         val q = normalize(query.trim())
         if (q.isBlank()) return emptyList()
         val out = mutableListOf<DictionaryDefinition>()
-        readableDatabase.query("dictionary_entries", null, "normalized LIKE ?",
-            arrayOf("$q%"), null, null, "normalized", limit.coerceIn(1, 100).toString()).use { c ->
+        val escapedPrefix = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        readableDatabase.query("dictionary_entries", null, "normalized LIKE ? ESCAPE '\\'",
+            arrayOf("$escapedPrefix%"), null, null,
+            "CASE WHEN normalized=? THEN 0 ELSE 1 END, normalized",
+            limit.coerceIn(1, 100).toString()).use { c ->
             while (c.moveToNext()) out += DictionaryDefinition(
                 c.getString(c.getColumnIndexOrThrow("headword")),
                 c.getString(c.getColumnIndexOrThrow("pronunciation")),
