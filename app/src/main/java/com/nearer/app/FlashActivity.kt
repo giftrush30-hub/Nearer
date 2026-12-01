@@ -32,9 +32,9 @@ class FlashActivity : ComponentActivity() {
             var code by remember { mutableIntStateOf(5) }
             var step by remember { mutableIntStateOf(0) }
             var status by remember { mutableStateOf("Enable Flash receiving on this phone before receiving signals.") }
-            val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getSystemService(RoleManager::class.java) else null
+            val roleManager = if (StudioPlatformCompatibility.supportsCallScreeningRole(Build.VERSION.SDK_INT)) getSystemService(RoleManager::class.java) else null
             val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-                status = if (Build.VERSION.SDK_INT >= 29 && roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true) "Flash receiver is enabled." else "Call screening was not enabled."
+                status = if (StudioPlatformCompatibility.supportsCallScreeningRole(Build.VERSION.SDK_INT) && roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true) "Flash receiver is enabled." else "Call screening was not enabled."
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFFFD45A), background = Color(0xFF081426), surface = Color(0xFF142640))) {
                 LazyColumn(Modifier.fillMaxSize().background(Color(0xFF081426)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
