@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.VideoEncoderSettings
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -37,7 +39,8 @@ internal data class StudioOfflineMovieExportRequest(
     val workingDirectory: File,
     val minimumDurationMs: Long = 0L,
     val musicGain: Float = 0.7f,
-    val fastCopySourceUri: String? = null
+    val fastCopySourceUri: String? = null,
+    val videoBitrate: Int? = null
 )
 
 internal data class StudioOfflineMovieExportResult(
@@ -241,7 +244,16 @@ internal object StudioOfflineMovieExportCoordinator {
     ) = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine<Unit> { continuation ->
             try {
-                val activeTransformer = Transformer.Builder(context)
+                val transformerBuilder = Transformer.Builder(context)
+                request.videoBitrate?.let { bitrate ->
+                    require(bitrate in 500_000..20_000_000) { "Selected export bitrate is outside the safe range." }
+                    transformerBuilder.setEncoderFactory(
+                        DefaultEncoderFactory.Builder(context)
+                            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).build())
+                            .build()
+                    )
+                }
+                val activeTransformer = transformerBuilder
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             continuation.completeSafely(Result.success(Unit))
