@@ -60,6 +60,7 @@ internal class StudioGpuMedia3InputLease(
 internal class StudioGpuMedia3LeaseRegistry {
     private val leases = java.util.concurrent.ConcurrentHashMap<Long, StudioGpuMedia3InputLease>()
 
+    @Synchronized
     fun retain(token: Long, lease: StudioGpuMedia3InputLease): Boolean {
         require(token > 0L) { "Texture lease token must be positive." }
         return leases.putIfAbsent(token, lease) == null
