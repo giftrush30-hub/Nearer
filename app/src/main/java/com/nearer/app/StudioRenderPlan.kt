@@ -102,8 +102,11 @@ internal object StudioRenderPlanBuilder {
                     if (renderType == StudioRenderTrackType.VIDEO && item.volume != 1f) {
                         warnings += track.name + "/" + item.id + ": volume is ignored on video."
                     }
-                    clips += StudioRenderClip(track.id, item.id, uri, item.timelineStartMs,
-                        item.sourceInMs, item.sourceOutMs, item.opacity, item.volume)
+                    clips += StudioRenderClip(
+                        track.id, item.id, uri, item.timelineStartMs,
+                        item.sourceInMs, item.sourceOutMs, item.opacity, item.volume,
+                        playbackSpeed = item.playbackSpeed
+                    )
                 }
 
             clips.zipWithNext().forEach { (left, right) ->
