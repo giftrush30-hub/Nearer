@@ -70,11 +70,6 @@ internal object StudioCompositionTimelinePlanBuilder {
                     errors += "${track.name}/${clip.itemId} has playback speed outside 0.25x..4x."
                     return@forEach
                 }
-                val expectedDurationMs = clip.durationMs
-                if (clip.timelineEndMs - clip.timelineStartMs != expectedDurationMs) {
-                    errors += "${track.name}/${clip.itemId} has inconsistent speed-adjusted timeline duration."
-                    return@forEach
-                }
                 clips += StudioCompositionClipTiming(
                     trackId = clip.trackId,
                     itemId = clip.itemId,
