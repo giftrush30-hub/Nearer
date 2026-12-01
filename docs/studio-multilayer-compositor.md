@@ -163,3 +163,12 @@ The source inspection was performed against the AndroidX Media3 release source. 
 `StudioGpuMedia3FrameOutputPipeline` joins the validated batch processor and output texture producer. It checks output-slot availability before consuming a synchronized batch, returns explicit `OUTPUT_BACK_PRESSURE` without consuming that batch when the pool is full, and otherwise renders then publishes the output texture with the batch's primary timestamp. It requires all GL-owned collaborators to share one serialized GL executor and validates that renderer and output-pool dimensions match exactly. Since output releases can only increase free capacity, the preflight remains valid under the pool's release callback behavior.
 
 This closes the per-batch path from a synchronized set of retained Media3 inputs through GPU blend execution to a Media3 output texture callback. It still does not own the VideoCompositor's cross-thread input queues, graph factory, input stream lifecycle, output-surface handling, or preview/export selection.
+
+
+## Per-layer position, scale and rotation in GPU passes (new)
+
+The GPU renderer now accepts a 4×4 transformation matrix per input layer. Each pass first copies the full backdrop into the alternate ping-pong target, then draws the transformed overlay quad into that same target. This preserves pixels outside the overlay bounds while keeping the blend equation and opacity active only over the transformed layer. The shader's vertex stage applies the matrix; there is no CPU frame readback.
+
+`StudioGpuOverlayTransformPlanner` implements Media3's overlay-matrix order: background anchor, overlay/background aspect correction, scale, overlay anchor, aspect-correct rotation, and final scale. The batch planner computes this matrix using each input texture's dimensions and the configured output dimensions, then passes it to the GLES renderer. Invalid dimensions, anchors, scales, rotation values or non-finite matrices are rejected before drawing.
+
+This brings position/scale/rotation into the same GPU blend path as the seven blend modes. It does not yet include arbitrary masks, per-pixel effects or complete preview/export graph wiring. Matrix tests use Robolectric; actual GLES rasterization, orientation and pixel-parity checks still require EGL integration.
