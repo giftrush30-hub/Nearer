@@ -35,7 +35,7 @@ internal class StudioGpuMedia3FrameOutputPipeline(
      * Returns OUTPUT_BACK_PRESSURE without consuming the batch when no output slot is free.
      * Caller may retry that same batch after Media3 releases an output texture.
      */
-    fun renderAndPublish(
+    override fun renderAndPublish(
         batch: StudioGpuFrameBatch,
         layerConfigs: List<StudioGpuMedia3BlendLayerConfig>
     ): StudioGpuMedia3PublishResult {
