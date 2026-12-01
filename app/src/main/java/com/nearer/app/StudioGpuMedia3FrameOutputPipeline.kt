@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import androidx.media3.common.util.UnstableApi
 internal enum class StudioGpuMedia3PublishResult {
     PUBLISHED,
     OUTPUT_BACK_PRESSURE
@@ -9,6 +10,7 @@ internal enum class StudioGpuMedia3PublishResult {
  * Joins the batch processor to Media3 output publication.
  * Must be called on the same GL executor used by the renderer, fence lifecycle and output pool.
  */
+@UnstableApi
 internal class StudioGpuMedia3FrameOutputPipeline(
     private val processor: StudioGpuMedia3BlendBatchProcessor,
     private val outputPool: StudioGpuMedia3OutputTexturePool,
