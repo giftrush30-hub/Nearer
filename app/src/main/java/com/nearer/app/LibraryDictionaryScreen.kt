@@ -21,6 +21,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.sp
 internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val database = remember(context) { LibraryDictionaryDatabase(context) }
+    DisposableEffect(database) { onDispose { database.close() } }
     var query by remember { mutableStateOf("") }
     var refresh by remember { mutableStateOf(0) }
     val results = remember(query, refresh) { database.search(query) }
