@@ -60,6 +60,27 @@ class StudioGpuMedia3BlendBatchPlannerTest {
         assertEquals(1_000_000L, plan.presentationTimeUs)
     }
 
+    @Test fun rejectsFrameMapIdentityAndInvalidLeaseTokens() {
+        val mismatchedIdentity = batch().copy(
+            framesByInput = mapOf(
+                0 to StudioGpuQueuedFrame(1, 1_000_000L, 11L),
+                1 to StudioGpuQueuedFrame(1, 1_000_700L, 12L)
+            )
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(mismatchedIdentity, configs(), leases()).isValid
+        )
+        val invalidToken = batch().copy(
+            framesByInput = mapOf(
+                0 to StudioGpuQueuedFrame(0, 1_000_000L, 0L),
+                1 to StudioGpuQueuedFrame(1, 1_000_700L, 12L)
+            )
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(invalidToken, configs(), leases()).isValid
+        )
+    }
+
     @Test fun rejectsMissingOrExtraLayerConfiguration() {
         val missing = StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs().take(1), leases())
         assertFalse(missing.isValid)
