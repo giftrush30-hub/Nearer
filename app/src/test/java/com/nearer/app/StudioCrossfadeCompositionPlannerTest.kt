@@ -47,4 +47,19 @@ class StudioCrossfadeCompositionPlannerTest {
         assertTrue(cut.transitions.isEmpty())
         assertEquals(2_000_000L, cut.durationUs)
     }
+
+    @Test fun rejectsClipDurationThatWouldOverflowMicrosecondConversion() {
+        val plan = StudioCrossfadeCompositionPlanner.plan(listOf(Long.MAX_VALUE), 0)
+        assertFalse(plan.isValid)
+        assertTrue(plan.errors.any { it.contains("too large") })
+        assertTrue(plan.clips.isEmpty())
+    }
+
+    @Test fun rejectsCombinedDurationThatWouldOverflowTimelineAccumulation() {
+        val duration = Long.MAX_VALUE / 1_000L
+        val plan = StudioCrossfadeCompositionPlanner.plan(listOf(duration, duration), 0)
+        assertFalse(plan.isValid)
+        assertTrue(plan.errors.any { it.contains("combined movie duration") })
+        assertTrue(plan.clips.isEmpty())
+    }
 }
