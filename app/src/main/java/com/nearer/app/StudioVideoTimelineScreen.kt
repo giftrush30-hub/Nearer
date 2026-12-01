@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -905,7 +906,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         ) { Text("REMOVE") }
                     }
                     Text("CONTROL POINTS · ${meshWarpPins.size}/${StudioMeshWarpPlanner.MAX_PINS}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         meshWarpPins.forEachIndexed { index, pin ->
                             Button(
                                 onClick = { selectedMeshWarpPinIndex = index },
