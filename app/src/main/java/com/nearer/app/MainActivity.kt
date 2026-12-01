@@ -828,6 +828,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // AndroidX lint does not carry Media3 opt-in markers through these nested Compose call sites.
     @android.annotation.SuppressLint("UnsafeOptInUsageError")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
