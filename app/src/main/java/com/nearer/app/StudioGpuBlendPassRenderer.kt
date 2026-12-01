@@ -313,7 +313,7 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
             }
             layers.forEachIndexed { index, layer ->
                 if (layer.textureId <= 0) errors += "Layer $index has an invalid GL texture ID."
-                if (!layer.opacity.isFinite() || layer.opacity !in 0f..1f) errors += "Layer $index opacity must be within 0..1."
+                if (!layer.opacity.isFinite() || layer.opacity < 0f) errors += "Layer $index opacity must be finite and non-negative."
                 if (layer.blendModeCode !in StudioGpuBlendShaderProgram.MODE_NORMAL..StudioGpuBlendShaderProgram.MODE_LIGHTEN) {
                     errors += "Layer $index has an unsupported blend mode code."
                 }
