@@ -45,6 +45,11 @@ class LibraryStudyStorageInstrumentedTest {
             assertEquals(2, rows.size)
             assertTrue(rows.any { it.quote == "Selected passage" && it.locationKey == "page:4" })
             assertTrue(rows.any { it.body == "My private note" && it.kind == "NOTE" })
+            val note = rows.single { it.kind == "NOTE" }
+            assertTrue(db.update(note.id, quote = "", body = "Edited privately", colorArgb = 0xFF112233L))
+            assertEquals("Edited privately", db.list("local-pdf-uri").single { it.kind == "NOTE" }.body)
+            db.delete(note.id)
+            assertTrue(db.list("local-pdf-uri").none { it.kind == "NOTE" })
         } finally {
             db.close()
             context.deleteDatabase("nearer_library_annotations.db")
@@ -54,7 +59,7 @@ class LibraryStudyStorageInstrumentedTest {
     @Test
     fun dictionaryZipImporterChecksExactNdjsonBytesAndRejectsBadDigest() {
         context.deleteDatabase("nearer_offline_dictionary.db")
-        val entries = """{"headword":"reliable","pronunciation":"","partOfSpeech":"adjective","definition":"Able to be trusted.","examples":""}"" + "\\n"
+        val entries = """{"headword":"reliable","pronunciation":"","partOfSpeech":"adjective","definition":"Able to be trusted.","examples":""}"" + "\n"
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(entries.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         fun archive(checksum: String): File {
