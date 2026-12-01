@@ -19,14 +19,15 @@ internal class StudioGpuMedia3BlendBatchProcessor(
         batch: StudioGpuFrameBatch,
         layerConfigs: List<StudioGpuMedia3BlendLayerConfig>
     ): StudioGpuMedia3RenderedBatch {
-        val leasesByToken = batch.framesByInput.values.associate { frame ->
-            frame.textureToken to (leases.get(frame.textureToken)
-                ?: error("Missing Media3 texture lease for token ${frame.textureToken}."))
-        }
-        val plan = StudioGpuMedia3BlendBatchPlanner.plan(batch, layerConfigs, leasesByToken)
-        require(plan.isValid) { plan.errors.joinToString(" ") }
-
+        val batchTokens = batch.framesByInput.values.map { it.textureToken }.distinct()
         try {
+            val leasesByToken = batch.framesByInput.values.associate { frame ->
+                frame.textureToken to (leases.get(frame.textureToken)
+                    ?: error("Missing Media3 texture lease for token ${frame.textureToken}."))
+            }
+            val plan = StudioGpuMedia3BlendBatchPlanner.plan(batch, layerConfigs, leasesByToken)
+            require(plan.isValid) { plan.errors.joinToString(" ") }
+
             plan.layers.forEach { layer ->
                 layer.producerSyncObject?.let(fences::awaitProducerWrite)
             }
@@ -39,7 +40,7 @@ internal class StudioGpuMedia3BlendBatchProcessor(
             )
         } catch (failure: Throwable) {
             try {
-                fences.finishAndReleaseTokens(plan.textureTokens)
+                fences.finishAndReleaseTokens(batchTokens)
             } catch (cleanupFailure: Throwable) {
                 failure.addSuppressed(cleanupFailure)
             }
