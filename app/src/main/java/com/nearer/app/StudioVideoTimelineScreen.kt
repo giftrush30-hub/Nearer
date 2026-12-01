@@ -172,6 +172,18 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         exportQualityPreferences.edit().putString("quality", exportQuality.name).apply()
         exported = null
     }
+    val movieVoicePreferences = remember(context, projectId) {
+        context.getSharedPreferences("nearer_studio_movie_vocal_style_$projectId", android.content.Context.MODE_PRIVATE)
+    }
+    var movieVocalProfile by remember(context, projectId) {
+        mutableStateOf(movieVoicePreferences.getString("profile", null)?.let { stored ->
+            runCatching { StudioVocalProfile.valueOf(stored) }.getOrNull()
+        })
+    }
+    LaunchedEffect(projectId, movieVocalProfile) {
+        movieVoicePreferences.edit().putString("profile", movieVocalProfile?.name).apply()
+        exported = null
+    }
     val manualMaskPreferences = remember(context, projectId) {
         context.getSharedPreferences("nearer_studio_manual_subject_mask_$projectId", android.content.Context.MODE_PRIVATE)
     }
@@ -1295,6 +1307,30 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("VOICE SOUND · OFFLINE POLISH", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Polish the original sound from your video clips. Background music stays unchanged. These ready-made effects work offline and use no AI.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                val voiceOptions = listOf<StudioVocalProfile?>(null) + StudioVocalProfile.values().toList()
+                voiceOptions.chunked(3).forEach { optionRow ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        optionRow.forEach { profile ->
+                            Button(
+                                onClick = { movieVocalProfile = profile },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 7.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (movieVocalProfile == profile) Mint else Midnight,
+                                    contentColor = if (movieVocalProfile == profile) Midnight else White
+                                )
+                            ) { Text(profile?.title ?: "NATURAL", fontSize = 8.sp, maxLines = 1) }
+                        }
+                        repeat(3 - optionRow.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                Text(if (movieVocalProfile == null) "NATURAL · original clip sound" else "ACTIVE · ${movieVocalProfile?.title}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("FINISHED VIDEO QUALITY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text("Original saves fastest when no edits are applied. Higher output sizes take longer and depend on your phone's encoder.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
@@ -1479,6 +1515,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             sourceOutMs = clip.outMs,
                             isImage = clip.isImage,
                             playbackSpeed = clip.playbackSpeed,
+                            vocalProfile = movieVocalProfile,
                             fadeInMs = fadeInMs,
                             fadeOutMs = fadeOutMs
                         )
@@ -1496,7 +1533,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     workingDirectory = outputDirectory,
                                     minimumDurationMs = timelineCursor,
                                     fastCopySourceUri = clips.singleOrNull()?.takeIf { clip ->
-                                        StudioFastExportPlanner.canCopyOriginal(
+                                        movieVocalProfile == null && StudioFastExportPlanner.canCopyOriginal(
                                             StudioFastExportConditions(
                                                 clipCount = clips.size,
                                                 isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
