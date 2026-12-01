@@ -38,20 +38,20 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
                                 require(manifest == null) { "Duplicate dictionary manifest." }
                                 val bytes = zip.readBounded(MAX_MANIFEST_BYTES)
                                 expandedBytes += bytes.size
-                                manifest = JSONObject(bytes.toString(Charsets.UTF_8))
+                                require(expandedBytes <= MAX_EXPANDED_BYTES) { "Dictionary pack is larger than the allowed expanded size." }
+                                manifest = JSONObject(decodeUtf8(bytes))
                             }
                             "entries.ndjson" -> {
                                 require(entriesDigest == null) { "Duplicate dictionary entries file." }
-                                val digest = MessageDigest.getInstance("SHA-256")
-                                val reader = BufferedReader(InputStreamReader(zip, Charsets.UTF_8))
+                                val bytes = zip.readBounded((MAX_EXPANDED_BYTES - expandedBytes).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                                expandedBytes += bytes.size
+                                val decoded = decodeUtf8(bytes)
+                                entriesDigest = MessageDigest.getInstance("SHA-256")
+                                    .digest(bytes).joinToString("") { "%02x".format(it) }
                                 var lineCount = 0
-                                while (true) {
-                                    val line = reader.readLineBounded(MAX_RECORD_CHARS) ?: break
-                                    val bytes = (line + "\n").toByteArray(Charsets.UTF_8)
-                                    expandedBytes += bytes.size
-                                    require(expandedBytes <= MAX_EXPANDED_BYTES) { "Dictionary pack is larger than the allowed expanded size." }
-                                    if (line.isBlank()) continue
-                                    digest.update(bytes)
+                                decoded.lineSequence().forEach { line ->
+                                    if (line.isBlank()) return@forEach
+                                    require(line.length <= MAX_RECORD_CHARS) { "Dictionary record exceeds the permitted size." }
                                     val item = JSONObject(line)
                                     records += DictionaryDefinition(
                                         item.getString("headword"),
@@ -64,8 +64,6 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
                                     lineCount++
                                     require(lineCount <= MAX_ENTRIES) { "Dictionary pack contains too many entries." }
                                 }
-                                entriesDigest = digest.digest().joinToString("") { "%02x".format(it) }
-                                zip.closeEntry()
                             }
                             else -> throw IllegalArgumentException("Dictionary pack contains an unsupported file: ${entry.name}")
                         }
@@ -78,6 +76,7 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
             val source = meta.getString("source")
             val license = meta.getString("license")
             val attribution = meta.getString("attribution")
+            require(source.isNotBlank() && license.isNotBlank() && attribution.isNotBlank()) { "Dictionary pack provenance is required." }
             require(source.length <= 2_000 && license.length <= 2_000 && attribution.length <= 8_000) {
                 "Dictionary pack provenance fields exceed the permitted size."
             }
@@ -97,6 +96,11 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
         private const val MAX_RECORD_CHARS = 256 * 1024
         private const val MAX_ENTRIES = 200_000
         private const val MAX_EXPANDED_BYTES = 64L * 1024L * 1024L
+
+        private fun decodeUtf8(bytes: ByteArray): String = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
 
         private fun java.io.InputStream.readBounded(maxBytes: Int): ByteArray {
             val output = java.io.ByteArrayOutputStream()
