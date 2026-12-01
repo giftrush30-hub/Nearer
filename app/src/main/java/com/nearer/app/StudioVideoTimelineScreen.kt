@@ -354,7 +354,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         if (contrast != 0f) add(Contrast(contrast))
         selectedParticlePreset?.let { preset ->
             if (sourceClip != null) {
-                val clipDurationUs = (sourceClip.outMs - sourceClip.inMs).coerceAtLeast(1L) * 1_000L
+                val clipDurationUs = sourceClip.timelineDurationMs.coerceAtLeast(1L) * 1_000L
                 val emitter = StudioParticlePresets.defaultEmitter(
                     id = "particle-${preset.name.lowercase()}-$clipIndex",
                     seed = projectId.hashCode().toLong() xor clipIndex.toLong(),
@@ -456,6 +456,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
 
     LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
+        player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
             player.clearMediaItems()
             useCompositionPreview = false
@@ -831,7 +832,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 if (clips.isEmpty()) Text("Add video clips first to create timed captions.", color = Muted, fontSize = 10.sp)
                 captionLayers.forEachIndexed { layerIndex, layer ->
                     val selectedClip = clips.getOrNull(layer.clipIndex)
-                    val layerDuration = selectedClip?.let { (it.outMs - it.inMs).coerceAtLeast(250L) } ?: 2_000L
+                    val layerDuration = selectedClip?.let { it.timelineDurationMs.coerceAtLeast(250L) } ?: 2_000L
                     Surface(color = Midnight, shape = RoundedCornerShape(13.dp)) {
                         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -850,7 +851,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 clips.forEachIndexed { clipIndex, clip ->
                                     Button(onClick = {
-                                        val duration = (clip.outMs - clip.inMs).coerceAtLeast(250L)
+                                        val duration = clip.timelineDurationMs.coerceAtLeast(250L)
                                         captionLayers[layerIndex] = layer.copy(clipIndex = clipIndex, startMs = 0L, endMs = minOf(2_000L, duration))
                                         exported = null
                                     }, modifier = Modifier.weight(1f),
@@ -982,7 +983,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text("${index + 1}. ${clip.name}", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text("${formatStudioTimelineTime(clip.outMs - clip.inMs)} selected / ${formatStudioTimelineTime(clip.durationMs)} source", color = Mint, fontSize = 9.sp)
+                                    Text("${formatStudioTimelineTime(clip.timelineDurationMs)} selected / ${formatStudioTimelineTime(clip.durationMs)} source", color = Mint, fontSize = 9.sp)
                                 }
                                 Text("↑", color = Mint, modifier = Modifier.clickable(enabled = index > 0 && !videoTrackLocked) {
                                     val item = clips.removeAt(index); clips.add(index - 1, item)
