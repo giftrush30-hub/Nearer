@@ -49,6 +49,7 @@ class StudioGpuMedia3CompositorSessionTest {
 
     private class RecordingPublisher : StudioGpuMedia3BatchPublisher {
         var backPressure = false
+        var failure: RuntimeException? = null
         val published = mutableListOf<StudioGpuFrameBatch>()
         val configs = mutableListOf<List<StudioGpuMedia3BlendLayerConfig>>()
         override fun renderAndPublish(
@@ -134,6 +135,28 @@ class StudioGpuMedia3CompositorSessionTest {
         assertEquals(1, f.publisher.published.size())
         f.session.close()
         assertEquals(0, f.leases.size())
+    }
+
+
+    @Test fun failedBatchIsNotRetriedAndItsLeasesAreReleased() {
+        val f = fixture()
+        f.publisher.failure = IllegalStateException("synthetic renderer failure")
+        offer(f.session, 0, 10_000_000L, 101)
+        try {
+            f.session.offerInputTexture(
+                1, RecordingProducer(), GlTextureInfo(102, 202, -1, 640, 480),
+                ColorInfo.SDR_BT709_LIMITED, 10_000_000L
+            )
+            fail("Expected publisher failure.")
+        } catch (expected: IllegalStateException) {
+            assertEquals("synthetic renderer failure", expected.message)
+        }
+        assertEquals(0, f.leases.size())
+        f.publisher.failure = null
+        val drained = f.session.drain()
+        assertEquals(0, drained.publishedBatches)
+        assertTrue(f.publisher.published.isEmpty())
+        f.session.close()
     }
 
     @Test fun unknownInputIsReleasedImmediately() {
