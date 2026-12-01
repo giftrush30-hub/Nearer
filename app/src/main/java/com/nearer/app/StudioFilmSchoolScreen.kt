@@ -67,6 +67,19 @@ internal object StudioFilmSchoolLessons {
             practice = "Choose one video and make a shorter copy of your favourite moment."
         ),
         StudioLesson(
+            id = "split-clip",
+            title = "Split one video into two parts",
+            summary = "Turn one longer clip into two smaller clips that you can arrange separately.",
+            steps = listOf(
+                "Open the movie you are editing.",
+                "Find the clip you want to divide.",
+                "Choose “Split clip in half”. NeaRer makes two clips from the same original video.",
+                "Move the two parts into the order you want and trim either part if needed.",
+                "Preview the movie to check that the split looks right. Your original video stays unchanged."
+            ),
+            practice = "Split a short video, move the second part after another clip, and preview the result."
+        ),
+        StudioLesson(
             id = "join-clips",
             title = "Join videos together",
             summary = "Put separate moments into one smooth movie.",
