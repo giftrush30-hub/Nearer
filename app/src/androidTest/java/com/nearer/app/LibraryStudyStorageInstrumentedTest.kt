@@ -112,6 +112,7 @@ class LibraryStudyStorageInstrumentedTest {
             val installed = db.installPack("Test source", "CC-BY-SA", "Attribution", sequenceOf(valid))
             assertEquals(1, installed)
             assertEquals("café", db.search("CAFE").single().headword)
+            assertTrue(db.search("%").isEmpty())
             db.saveWord("café")
             assertEquals(listOf("café"), db.savedWords())
             assertEquals(listOf("café"), db.history())
