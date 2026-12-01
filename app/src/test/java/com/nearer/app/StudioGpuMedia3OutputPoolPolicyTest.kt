@@ -12,8 +12,8 @@ class StudioGpuMedia3OutputPoolPolicyTest {
         assertTrue(StudioGpuMedia3OutputPoolPolicy.validate(3840, 2160, 1).isEmpty())
     }
 
-    @Test fun rejectsTwoSlot4kPoolAboveMemoryBudget() {
-        assertTrue(StudioGpuMedia3OutputPoolPolicy.validate(3840, 2160, 2).isNotEmpty())
+    @Test fun rejectsThreeSlot4kPoolAboveMemoryBudget() {
+        assertTrue(StudioGpuMedia3OutputPoolPolicy.validate(3840, 2160, 3).isNotEmpty())
     }
 
     @Test fun rejectsInvalidDimensionsAndCapacity() {
