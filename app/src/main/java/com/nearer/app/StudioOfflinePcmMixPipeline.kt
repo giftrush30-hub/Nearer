@@ -27,7 +27,7 @@ internal data class StudioOfflinePcmMixResult(
  * timeline duration allows silent movies to receive a valid, synchronized silent AAC track.
  */
 internal object StudioOfflinePcmMixPipeline {
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     fun render(
         context: Context,
         cues: List<StudioAudioMixCue>,
