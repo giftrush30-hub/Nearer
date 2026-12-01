@@ -554,7 +554,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         ) {
             Text(if (advancedTools) "HIDE ADVANCED TOOLS" else "SHOW ADVANCED TOOLS")
         }
-        if (advancedTools) {
+        if (advancedTools || brightness != 0f || contrast != 0f || saturation != 0f) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("COLOUR LAB  ·  LIVE PREVIEW + EXPORT", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
@@ -569,7 +569,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         }
-        if (advancedTools) {
+        if (advancedTools || chromaKeyEnabled) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("GREEN SCREEN / BACKGROUND REPLACEMENT", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -672,7 +672,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
-        if (advancedTools) {
+        if (advancedTools || captionLayers.isNotEmpty()) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -788,7 +788,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
 
-        if (advancedTools) {
+        if (advancedTools || selectedParticlePreset != null) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("OFFLINE PARTICLE EFFECTS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -915,6 +915,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("BACKGROUND MUSIC", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(backgroundName.ifBlank { "Optional · no music selected" }, color = if (backgroundAudio == null) Muted else Mint, fontSize = 11.sp)
+                if (backgroundAudio != null) {
+                    Text(
+                        if (musicMuted) "MUSIC MUTED · TAP TO UNMUTE" else "MUTE BACKGROUND MUSIC",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { musicMuted = !musicMuted; exported = null }.padding(vertical = 4.dp)
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { audioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("ADD MUSIC") }
