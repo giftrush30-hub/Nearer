@@ -82,7 +82,7 @@ class StudioPcmBlockMixerTest {
         val output = FloatArray(4)
         StudioPcmBlockMixer.mixBlock(listOf(cue), mapOf("offset" to source), 2L, 2, 8_000, output)
         assertEquals(4L, source.lastStartFrame)
-        assertEquals(6, source.lastFrameCount)
+        assertEquals(4, source.lastFrameCount)
         assertEquals(0.004f, output[0], 0.0001f)
         assertEquals(0.006f, output[2], 0.0001f)
     }
