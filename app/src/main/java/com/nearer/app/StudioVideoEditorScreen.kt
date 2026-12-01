@@ -128,12 +128,31 @@ internal fun StudioVideoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                 val transformer = Transformer.Builder(context).addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         exportBusy = false
-                        if (StudioExportFiles.publish(pending, output)) {
+                        val validationErrors = runCatching {
+                            val retriever = android.media.MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(pending.absolutePath)
+                                StudioExportOutputValidator.validate(
+                                    StudioExportOutputFacts(
+                                        isMp4 = StudioExportFiles.isMp4Container(pending),
+                                        videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+                                        videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
+                                        durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
+                                        rotationDegrees = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                                    ),
+                                    minimumDurationMs = endMs - startMs
+                                )
+                            } finally {
+                                retriever.release()
+                            }
+                        }.getOrElse { listOf("Android could not inspect the finished trimmed video.") }
+                        if (validationErrors.isEmpty() && StudioExportFiles.publish(pending, output)) {
                             exportedFile = output
                             exportMessage = "Export complete · ${output.length() / 1024L} KB saved on this device."
                         } else {
                             StudioExportFiles.discard(pending)
-                            exportMessage = "The trimmed video could not be safely saved. Your original video is unchanged."
+                            exportMessage = validationErrors.takeIf { it.isNotEmpty() }?.joinToString(" ")
+                                ?: "The trimmed video could not be safely saved. Your original video is unchanged."
                         }
                     }
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
