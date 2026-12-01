@@ -105,7 +105,7 @@ internal fun StudioVideoProjectsScreen(
         }
         val id = "legacy-video-project"
         copyStudioEditorPreferences(context, null, id)
-        store.upsert(
+        val migrated = store.upsert(
             StudioProjectRecord(
                 id = id,
                 title = "My first movie",
@@ -114,7 +114,7 @@ internal fun StudioVideoProjectsScreen(
                 payloadJson = legacyTimeline.getString("project_v1", "{}") ?: "{}"
             )
         )
-        migration.edit().putBoolean("legacy_video_migrated", true).apply()
+        if (migrated) migration.edit().putBoolean("legacy_video_migrated", true).apply()
     }
     LaunchedEffect(context) {
         migrateLegacyProjectIfNeeded()
@@ -141,9 +141,12 @@ internal fun StudioVideoProjectsScreen(
                     val targetId = renameTarget
                     if (targetId == null) {
                         val id = UUID.randomUUID().toString()
-                        store.upsert(StudioProjectRecord(id, cleanName, "VIDEO", System.currentTimeMillis(), "{}"))
-                        refresh()
-                        onOpenProject(id)
+                        if (store.upsert(StudioProjectRecord(id, cleanName, "VIDEO", System.currentTimeMillis(), "{}"))) {
+                            refresh()
+                            onOpenProject(id)
+                        } else {
+                            refresh()
+                        }
                     } else {
                         store.readResult().library.projects.firstOrNull { it.id == targetId }?.let {
                             store.upsert(it.copy(title = cleanName, updatedAtMs = System.currentTimeMillis()))
@@ -168,9 +171,10 @@ internal fun StudioVideoProjectsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (catalogueProtected) return@TextButton
-                    store.remove(target.id)
-                    studioEditorPreferenceGroups.forEach { (baseName, _) ->
-                        context.getSharedPreferences("${baseName}_${target.id}", Context.MODE_PRIVATE).edit().clear().apply()
+                    if (store.remove(target.id)) {
+                        studioEditorPreferenceGroups.forEach { (baseName, _) ->
+                            context.getSharedPreferences("${baseName}_${target.id}", Context.MODE_PRIVATE).edit().clear().apply()
+                        }
                     }
                     refresh()
                     deleteTarget = null
@@ -235,8 +239,9 @@ internal fun StudioVideoProjectsScreen(
                             }.padding(8.dp))
                             Text("DUPLICATE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) {
                                 val duplicateId = UUID.randomUUID().toString()
-                                copyStudioEditorPreferences(context, project.id, duplicateId)
-                                store.upsert(project.copy(id = duplicateId, title = "${project.title} copy".take(80), updatedAtMs = System.currentTimeMillis()))
+                                if (store.upsert(project.copy(id = duplicateId, title = "${project.title} copy".take(80), updatedAtMs = System.currentTimeMillis()))) {
+                                    copyStudioEditorPreferences(context, project.id, duplicateId)
+                                }
                                 refresh()
                             }.padding(8.dp))
                             Text("DELETE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) { deleteTarget = project }.padding(8.dp))
