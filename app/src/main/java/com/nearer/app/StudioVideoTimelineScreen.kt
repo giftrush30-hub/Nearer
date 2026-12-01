@@ -334,7 +334,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             masks = if (manualMaskEnabled) listOf(
                 StudioMaskLayer(
                     id = "manual-subject-ellipse",
-                    mask = StudioMask.Ellipse(maskCenterX, maskCenterY, maskRadiusX, maskRadiusY),
+                    mask = StudioMask.Ellipse(
+                        maskCenterX, maskCenterY,
+                        maskRadiusX.coerceAtMost(minOf(maskCenterX, 1f - maskCenterX)),
+                        maskRadiusY.coerceAtMost(minOf(maskCenterY, 1f - maskCenterY))
+                    ),
                     feather = maskFeather
                 )
             ) else emptyList(),
