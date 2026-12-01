@@ -45,6 +45,12 @@ class StudioGpuBlendShaderProgramTest {
         assertTrue(shader.contains("premultiplied / outputAlpha"))
     }
 
+    @Test fun vertexShaderAppliesPerLayerTransformationMatrix() {
+        val vertex = StudioGpuBlendShaderProgram.VERTEX_SHADER
+        assertTrue(vertex.contains("uniform mat4 uTransformationMatrix"))
+        assertTrue(vertex.contains("uTransformationMatrix * aPosition"))
+    }
+
     @Test fun shaderDeclaresEs2CompatiblePrecisionAndTextureSampling() {
         val fragment = StudioGpuBlendShaderProgram.FRAGMENT_SHADER
         val vertex = StudioGpuBlendShaderProgram.VERTEX_SHADER
