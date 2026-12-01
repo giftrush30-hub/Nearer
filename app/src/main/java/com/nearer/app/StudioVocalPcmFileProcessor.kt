@@ -23,7 +23,8 @@ internal object StudioVocalPcmFileProcessor {
         source: StudioDecodedPcmInfo,
         outputDirectory: File,
         profile: StudioVocalProfile,
-        isCancelled: () -> Boolean = { false }
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
     ): StudioDecodedPcmInfo {
         require(source.sampleRate in StudioAudioMixPlanner.MIN_SAMPLE_RATE..StudioAudioMixPlanner.MAX_SAMPLE_RATE)
         require(source.frameCount > 0L) { "The voice source contains no audio frames." }
@@ -46,6 +47,7 @@ internal object StudioVocalPcmFileProcessor {
         fun writeProcessedBlock(stream: BufferedOutputStream): Long {
             val pcmOutput = processor.output
             val sampleCount = pcmOutput.remaining() / 2
+            check(sampleCount % 2 == 0) { "The voice processor returned an incomplete stereo frame." }
             if (sampleCount == 0) return 0L
             val floatOutput = ByteBuffer.allocate(sampleCount * 4).order(ByteOrder.LITTLE_ENDIAN)
             while (pcmOutput.remaining() >= 2) {
@@ -81,14 +83,26 @@ internal object StudioVocalPcmFileProcessor {
                             pcmInput.putShort((safe * 32767f).toInt().toShort())
                         }
                         pcmInput.flip()
-                        processor.queueInput(pcmInput)
-                        outputFrames += writeProcessedBlock(stream)
+                        while (pcmInput.hasRemaining()) {
+                            val positionBefore = pcmInput.position()
+                            processor.queueInput(pcmInput)
+                            outputFrames += writeProcessedBlock(stream)
+                            check(pcmInput.position() > positionBefore) {
+                                "The voice processor stopped consuming its input buffer."
+                            }
+                        }
                         remainingFrames -= frames
+                        onProgress(source.frameCount - remainingFrames, source.frameCount)
                     }
 
                     processor.queueEndOfStream()
-                    outputFrames += writeProcessedBlock(stream)
-                    check(processor.isEnded) { "The voice processor did not finish its output stream." }
+                    while (!processor.isEnded) {
+                        val drainedFrames = writeProcessedBlock(stream)
+                        outputFrames += drainedFrames
+                        check(drainedFrames > 0L || processor.isEnded) {
+                            "The voice processor did not finish its output stream."
+                        }
+                    }
                 }
             }
 
