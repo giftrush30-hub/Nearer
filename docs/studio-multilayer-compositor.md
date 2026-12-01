@@ -25,15 +25,14 @@ This uses Media3 1.11.1 VideoCompositorSettings, which Android documents as beta
 
 All planning and rendering are local. No AI, network, cloud, or backend services are used.
 
-
 ## Custom multi-input compositor implementation decision
 
-Research against the public AndroidX Media3 APIs (1.11.x) confirms an important integration boundary:
+Research against the public AndroidX Media3 APIs (1.11.x) confirms:
 
 - `CompositionPlayer.Builder.setVideoGraphFactory(VideoGraph.Factory)` allows the preview player to receive a custom video graph. `MultipleInputVideoGraph.Factory` is the supported built-in multi-input graph.
-- `MultipleInputVideoGraph` exposes `setCompositorSettings(VideoCompositorSettings)` and composition-level effects. Its default compositor is still a source-over compositor; settings control overlay geometry/alpha, not arbitrary per-layer blend equations.
-- `Transformer.Builder.setVideoFrameProcessorFactory` is the export hook, but Media3 documents that compositions with multiple video sequences must use `DefaultVideoFrameProcessor.Factory`. Its public builder does not expose a custom `VideoCompositor.Factory`.
-- `Composition.Builder.setVideoCompositorSettings` also configures the supported overlay settings; it does not install a custom fragment shader compositor.
+- `MultipleInputVideoGraph` exposes `setCompositorSettings(VideoCompositorSettings)` and composition-level effects. Its default compositor is still source-over; settings control overlay geometry/alpha, not arbitrary per-layer blend equations.
+- The public `VideoCompositor` interface is implementable and accepts/relinquishes GL textures, but `MultipleInputVideoGraph.Factory` accepts a `VideoFrameProcessor.Factory`, not a `VideoCompositor.Factory`. A Studio-owned graph is needed to own a custom compositor.
+- `Transformer.Builder.setVideoFrameProcessorFactory` is the export hook, but Media3's multi-sequence export path still relies on the default frame processor factory. Preview-only custom rendering would create preview/export mismatch.
 
 References:
 - [CompositionPlayer.Builder](https://developer.android.com/reference/androidx/media3/transformer/CompositionPlayer.Builder)
@@ -41,47 +40,26 @@ References:
 - [VideoCompositor](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor)
 - [DefaultVideoCompositor](https://developer.android.com/reference/androidx/media3/effect/DefaultVideoCompositor)
 - [Transformer.Builder](https://developer.android.com/reference/androidx/media3/transformer/Transformer.Builder)
-- [DefaultVideoFrameProcessor.Factory.Builder](https://developer.android.com/reference/androidx/media3/effect/DefaultVideoFrameProcessor.Factory.Builder)
 
-### Engineering consequence
+## Runtime synchronization foundation (new)
 
-Do not pretend that adding a `GlEffect` to each clip enables inter-layer Multiply/Screen/Overlay. A per-input effect cannot sample another input's texture. Preview can accept a custom `VideoGraph.Factory`, but Transformer multi-sequence export currently requires the default frame-processor factory.
+`StudioGpuFrameSynchronizer` is a pure Kotlin, bounded frame scheduler intended to sit between Media3's input texture callbacks and a Studio-owned GL compositor:
 
-The real blend-mode milestone therefore needs a shared Studio frame-graph contract and a custom multi-input GPU compositor. The export side must either use a future supported Media3 injection point or a dedicated local decode → GL composite → hardware encode/mux path. Keep the current Media3 source-over path as the safe fallback until preview/export pixel parity is demonstrated.
+- Uses the first registered input as the output cadence/primary clock.
+- Holds at most three queued texture tokens per input by default; a full queue returns back-pressure without taking ownership of the rejected token.
+- Matches every input to the primary presentation timestamp within a configurable tolerance (default 1 ms).
+- Drops stale secondary frames or stale primary frames deterministically and returns every discarded token to the caller for GL texture release.
+- Rejects unknown/ended inputs and non-monotonic timestamps; end-of-input drains impossible unmatched primary frames rather than waiting forever.
+- `release()` drains all still-owned tokens exactly once. The caller remains responsible for releasing these tokens on the correct GL executor.
 
-### Required implementation gates
+The scheduler is covered by JVM tests for tolerance boundaries, stale-frame selection, back-pressure, monotonicity, ended streams and release ownership. It does not yet allocate GL textures, run shaders, implement a Media3 VideoGraph, or encode/export frames. Those remain separate required steps.
 
-1. Keep one deterministic frame plan for both preview and export, including z-order, timestamps, crop, transform, mask, opacity and blend mode.
-2. Queue per-input textures by presentation timestamp; define bounded back-pressure and release ownership for every texture.
-3. Composite in linear-light where supported, with explicit SDR/HDR policy and a tested GLES2 fallback for older Android devices.
-4. Avoid full-resolution CPU readback. Keep masks and blend passes on the GPU.
-5. Test identical frames from preview and export on physical Android hardware before enabling advanced blend modes by default.
+## Required implementation gates
 
-This is an architecture constraint, not a claim that the custom compositor is already implemented.
+1. Implement the Studio-owned `VideoGraph.Factory` and connect the synchronizer to Media3's `VideoCompositor` texture lifecycle.
+2. Implement GPU ping-pong blend passes for NORMAL, ADD, MULTIPLY, SCREEN, OVERLAY, DARKEN and LIGHTEN without full-resolution CPU readback.
+3. Reuse the same GL core and deterministic frame plan in preview and a local hardware encode/mux export path.
+4. Define SDR/HDR behavior, GLES2 fallback, cancellation, bounded output capacity and failure-safe teardown.
+5. Verify preview/export pixel parity and sustained memory/thermal behavior on physical Android devices before enabling the advanced modes by default.
 
-
-## API clarification (Media3 1.11.1, checked 2026-12-01)
-
-The public API does expose `androidx.media3.effect.VideoCompositor` as an implementable interface. It accepts input textures through `queueInputTexture`, source registration and end-of-input signals, and exposes output texture release. Therefore it is inaccurate to say that Media3 has no public custom compositor interface.
-
-The actual restriction is the graph/factory integration boundary:
-
-- `MultipleInputVideoGraph.Factory` accepts a `VideoFrameProcessor.Factory`, not a `VideoCompositor.Factory`. Its built-in graph therefore does not provide a constructor hook to replace its internal compositor directly.
-- A custom `VideoGraph.Factory` can be supplied to `CompositionPlayer.Builder`; a Studio-owned graph can in principle own a custom `VideoCompositor`. This is a substantial graph implementation, not a small effect adapter.
-- The public `VideoCompositor` interface is a texture producer/consumer contract. A correct implementation must manage GL thread affinity, texture lifetime callbacks, output texture delivery, synchronized timestamps, output capacity/back-pressure, input end signals and failure teardown.
-- This does not remove the Transformer export limitation: the documented multi-sequence export path still relies on the default frame processor factory. Preview-only implementation would create preview/export mismatch and is not acceptable as completion.
-
-### Updated implementation route
-
-1. Implement a Studio-owned `VideoGraph.Factory` for preview and a standalone shared GL frame compositor core with deterministic input queues and texture ownership.
-2. Keep the compositor core independent of Media3 adapters so a local decode → GL composite → hardware encode/mux export path can reuse the exact same blend shader and frame plan.
-3. Add GLES instrumentation tests for queue pressure, timestamp pairing, cancellation, texture release and teardown before wiring it into the editor.
-4. Keep advanced blend modes hidden/disabled in final export until preview and export use the same compositor core and match pixel-reference tests.
-
-API references checked:
-- [VideoCompositor interface](https://developer.android.com/reference/kotlin/androidx/media3/effect/VideoCompositor)
-- [VideoCompositor.Listener](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor.Listener)
-- [MultipleInputVideoGraph.Factory constructors](https://developer.android.com/reference/androidx/media3/effect/MultipleInputVideoGraph.Factory)
-- [Media3 1.11.1 release notes](https://developer.android.com/jetpack/androidx/releases/media3#1.11.1)
-
-This clarification narrows the blocker: custom composition is technically possible through a Studio-owned graph, but the export path still needs a reusable local GL renderer rather than pretending a per-clip `GlEffect` is a multi-input compositor.
+This is a synchronization foundation, not a claim that the custom compositor or Movie Editor is complete.
