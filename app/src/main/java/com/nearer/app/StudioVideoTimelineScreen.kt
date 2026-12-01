@@ -62,6 +62,7 @@ import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.MultipleInputVideoGraph
+import androidx.media3.effect.Presentation
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
@@ -153,6 +154,18 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 store.upsert(record.copy(payloadJson = encoded, updatedAtMs = System.currentTimeMillis()))
             }
         }
+    }
+    val exportQualityPreferences = remember(context, projectId) {
+        context.getSharedPreferences("nearer_studio_export_quality_$projectId", android.content.Context.MODE_PRIVATE)
+    }
+    var exportQuality by remember(context, projectId) {
+        mutableStateOf(runCatching {
+            StudioExportQuality.valueOf(exportQualityPreferences.getString("quality", StudioExportQuality.ORIGINAL.name)!!)
+        }.getOrDefault(StudioExportQuality.ORIGINAL))
+    }
+    LaunchedEffect(projectId, exportQuality) {
+        exportQualityPreferences.edit().putString("quality", exportQuality.name).apply()
+        exported = null
     }
     var advancedTools by remember(context, projectId) { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
@@ -300,6 +313,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             masks = emptyList(),
             effects = visualNodes
         )
+        exportQuality.targetHeight?.let { height -> add(Presentation.createForHeight(height)) }
         val compiledVisualEffects = StudioVisualRenderBridge.compile(drawCommand)
         check(compiledVisualEffects.isValid) {
             "The selected visual effects cannot be rendered: ${compiledVisualEffects.errors.joinToString(" ")}"
@@ -1040,6 +1054,24 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("FINISHED VIDEO QUALITY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Original saves fastest when no edits are applied. Higher output sizes take longer and depend on your phone's encoder.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    StudioExportQuality.values().forEach { quality ->
+                        Button(
+                            onClick = { exportQuality = quality },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (exportQuality == quality) Mint else Midnight,
+                                contentColor = if (exportQuality == quality) Midnight else White
+                            )
+                        ) { Text(quality.label, fontSize = 8.sp, maxLines = 1) }
+                    }
+                }
+            }
+        }
         Button(onClick = {
             var preflightCursor = 0L
             val preflightVideoItems = clips.mapIndexed { index, clip ->
@@ -1148,7 +1180,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 clipCount = clips.size,
                                                 isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
                                                 sourceMimeType = context.contentResolver.getType(clip.uri),
-                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || textOverlay.text.isNotBlank(),
+                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
                                                 hasCaptions = captionLayers.isNotEmpty(),
                                                 hasParticleEffects = selectedParticlePreset != null,
                                                 hasMusic = backgroundAudio != null && !musicMuted,
@@ -1156,7 +1188,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 hasTransition = transitionStyle != StudioVideoTransitionStyle.CUT
                                             )
                                         )
-                                    }?.uri?.toString()
+                                    }?.uri?.toString(),
+                                    videoBitrate = exportQuality.targetBitrate
                                 ),
                                 onProgress = { stage, percent ->
                                     message = stage
