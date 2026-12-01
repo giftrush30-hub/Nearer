@@ -23,7 +23,8 @@ internal data class StudioMovieExportClip(
     val timelineStartMs: Long,
     val sourceInMs: Long,
     val sourceOutMs: Long,
-    val isImage: Boolean = false
+    val isImage: Boolean = false,
+    val playbackSpeed: Float = 1f
 )
 
 @OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
@@ -139,7 +140,8 @@ internal object StudioOfflineMovieExportCoordinator {
                         sourceInMs = clip.sourceInMs,
                         sourceOutMs = clip.sourceOutMs,
                         sourceDurationMs = clip.sourceDurationMs,
-                        hasAudioTrack = hasAudioTrack
+                        hasAudioTrack = hasAudioTrack,
+                        playbackSpeed = clip.playbackSpeed
                     )
                 }
             }
