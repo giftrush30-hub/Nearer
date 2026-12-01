@@ -7,6 +7,7 @@ import androidx.media3.effect.GaussianBlur
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.ScaleAndRotateTransformation
 
+@UnstableApi
 internal data class StudioTransformCompilation(
     val effects: List<GlEffect>,
     val errors: List<String>
