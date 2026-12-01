@@ -24,8 +24,9 @@ internal object StudioGpuBlendShaderProgram {
         attribute vec4 aPosition;
         attribute vec2 aTexCoord;
         varying vec2 vTexCoord;
+        uniform mat4 uTransformationMatrix;
         void main() {
-            gl_Position = aPosition;
+            gl_Position = uTransformationMatrix * aPosition;
             vTexCoord = aTexCoord;
         }
     """
@@ -85,7 +86,8 @@ internal object StudioGpuBlendShaderProgram {
         val backdropSampler: Int,
         val sourceSampler: Int,
         val opacity: Int,
-        val blendMode: Int
+        val blendMode: Int,
+        val transformationMatrix: Int
     )
 
     /** Must be called with the compositor's GLES context current. */
@@ -124,11 +126,13 @@ internal object StudioGpuBlendShaderProgram {
             backdropSampler = GLES20.glGetUniformLocation(program, "uBackdrop"),
             sourceSampler = GLES20.glGetUniformLocation(program, "uSource"),
             opacity = GLES20.glGetUniformLocation(program, "uOpacity"),
-            blendMode = GLES20.glGetUniformLocation(program, "uBlendMode")
+            blendMode = GLES20.glGetUniformLocation(program, "uBlendMode"),
+            transformationMatrix = GLES20.glGetUniformLocation(program, "uTransformationMatrix")
         )
         require(locations.position >= 0 && locations.texCoord >= 0 &&
             locations.backdropSampler >= 0 && locations.sourceSampler >= 0 &&
-            locations.opacity >= 0 && locations.blendMode >= 0) {
+            locations.opacity >= 0 && locations.blendMode >= 0 &&
+            locations.transformationMatrix >= 0) {
             GLES20.glDeleteProgram(program)
             "Studio blend shader is missing a required attribute or uniform."
         }
