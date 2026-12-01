@@ -71,7 +71,7 @@ class StudioVideoProjectCodecTest {
         val restored = StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(project))
         assertEquals(project, restored)
         assertTrue(restored.clips.first().isImage)
-        assertEquals(2f, restored.clips.last().playbackSpeed)
+        assertEquals(2f, restored.clips.last().playbackSpeed, 0.0001f)
 
         val legacy = """{"version":1,"clips":[{"uri":"content://video/a","name":"Old clip","durationMs":2000,"inMs":0,"outMs":2000}]}"""
         val migrated = StudioVideoProjectCodec.decodeResult(legacy)
