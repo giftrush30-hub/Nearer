@@ -1431,7 +1431,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     expectedVideoHeight = exportQuality.targetHeight
                                 ),
                                 onProgress = { stage, percent ->
-                                    message = stage
+                                    val warnings = capabilityAssessment?.warnings.orEmpty()
+                                    message = if (warnings.isEmpty()) stage else stage + " · " + warnings.joinToString(" ")
                                     exportProgress = percent
                                 }
                             )
