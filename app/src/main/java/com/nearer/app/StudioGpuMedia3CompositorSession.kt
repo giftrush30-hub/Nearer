@@ -150,7 +150,22 @@ internal class StudioGpuMedia3CompositorSession(
         while (true) {
             val currentPending = pendingBatch
             if (currentPending != null) {
-                when (publisher.renderAndPublish(currentPending, layerConfigsAt(currentPending.presentationTimeUs))) {
+                val publishResult = try {
+                    publisher.renderAndPublish(currentPending, layerConfigsAt(currentPending.presentationTimeUs))
+                } catch (failure: Throwable) {
+                    // A failed render/publication must never leave a retryable batch whose
+                    // producer leases may already have been consumed or released.
+                    pendingBatch = null
+                    try {
+                        fences.finishAndReleaseTokens(
+                            currentPending.framesByInput.values.map { it.textureToken }
+                        )
+                    } catch (cleanupFailure: Throwable) {
+                        failure.addSuppressed(cleanupFailure)
+                    }
+                    throw failure
+                }
+                when (publishResult) {
                     StudioGpuMedia3PublishResult.PUBLISHED -> {
                         pendingBatch = null
                         published++
