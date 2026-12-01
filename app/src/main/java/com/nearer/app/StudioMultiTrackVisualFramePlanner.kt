@@ -12,9 +12,12 @@ internal data class StudioMultiTrackVisualFrameResult(
     val timelinePlan: StudioCompositionTimelinePlan,
     val framePlan: StudioCompositionFramePlan,
     val visualPlan: StudioVisualFramePlan,
+    val warnings: List<String>,
     val errors: List<String>
 ) {
     val isValid: Boolean get() = errors.isEmpty()
+    /** False when procedural text/effect lanes still need their own renderer assets. */
+    val isComplete: Boolean get() = isValid && warnings.isEmpty()
 }
 
 /**
@@ -59,6 +62,7 @@ internal object StudioMultiTrackVisualFramePlanner {
             timelinePlan = timelinePlan,
             framePlan = framePlan,
             visualPlan = visualPlan,
+            warnings = renderPlan.warnings,
             errors = errors
         )
     }
