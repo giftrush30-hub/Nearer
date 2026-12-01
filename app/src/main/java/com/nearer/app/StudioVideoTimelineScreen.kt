@@ -1050,14 +1050,19 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     workingDirectory = outputDirectory,
                                     minimumDurationMs = timelineCursor,
                                     fastCopySourceUri = clips.singleOrNull()?.takeIf { clip ->
-                                        val isUntrimmed = clip.inMs == 0L && clip.outMs == clip.durationMs
-                                        val noVisualEdits = brightness == 0f && contrast == 0f && saturation == 0f &&
-                                            !chromaKeyEnabled && replacementBackground == null && textOverlay.text.isBlank() &&
-                                            captionLayers.isEmpty() && selectedParticlePreset == null &&
-                                            transitionStyle == StudioVideoTransitionStyle.CUT
-                                        val noMusic = backgroundAudio == null || musicMuted
-                                        val isMp4 = context.contentResolver.getType(clip.uri)?.equals("video/mp4", ignoreCase = true) == true
-                                        isUntrimmed && noVisualEdits && noMusic && isMp4
+                                        StudioFastExportPlanner.canCopyOriginal(
+                                            StudioFastExportConditions(
+                                                clipCount = clips.size,
+                                                isFullLength = clip.inMs == 0L && clip.outMs == clip.durationMs,
+                                                sourceMimeType = context.contentResolver.getType(clip.uri),
+                                                hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || textOverlay.text.isNotBlank(),
+                                                hasCaptions = captionLayers.isNotEmpty(),
+                                                hasParticleEffects = selectedParticlePreset != null,
+                                                hasMusic = backgroundAudio != null && !musicMuted,
+                                                hasReplacementBackground = replacementBackground != null,
+                                                hasTransition = transitionStyle != StudioVideoTransitionStyle.CUT
+                                            )
+                                        )
                                     }?.uri?.toString()
                                 ),
                                 onProgress = { stage, percent ->
