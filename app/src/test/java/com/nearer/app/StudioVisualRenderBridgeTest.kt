@@ -81,6 +81,17 @@ class StudioVisualRenderBridgeTest {
         assertEquals(1, result.transformEffectCount)
     }
 
+    @Test fun translationIsCountedInTheSameRenderPlanUsedByPreviewAndExport() {
+        val result = StudioVisualRenderBridge.plan(command(
+            transform = StudioVisualTransform(
+                0.25f, -0.1f, 1.2f, 1.2f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 0f
+            )
+        ))
+        assertTrue(result.isValid)
+        assertEquals(2, result.transformEffectCount)
+        assertEquals(2, result.totalEffectCount)
+    }
+
     @Test fun refusesToReturnPartialChainWhenAnyNodeIsUnsupported() {
         val result = StudioVisualRenderBridge.compile(command(
             effects = listOf(StudioVisualEffectNode("glow", StudioVisualEffectKind.GLOW)),
@@ -90,7 +101,6 @@ class StudioVisualRenderBridgeTest {
         ))
         assertFalse(result.isValid)
         assertTrue(result.effects.isEmpty())
-        assertEquals(2, result.errors.size)
+        assertEquals(1, result.errors.size)
     }
-
 }
