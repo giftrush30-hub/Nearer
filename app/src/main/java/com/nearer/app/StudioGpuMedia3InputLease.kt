@@ -40,8 +40,14 @@ internal class StudioGpuMedia3InputLease(
     /** Returns true only for the call that actually released this producer slot. */
     fun releaseOnGlThread(): Boolean {
         if (!released.compareAndSet(false, true)) return false
-        producer.releaseOutputTexture(presentationTimeUs)
-        return true
+        try {
+            producer.releaseOutputTexture(presentationTimeUs)
+            return true
+        } catch (failure: Throwable) {
+            // Preserve retryability if Media3 rejects the release operation.
+            released.set(false)
+            throw failure
+        }
     }
 }
 
@@ -59,19 +65,23 @@ internal class StudioGpuMedia3LeaseRegistry {
         return leases.putIfAbsent(token, lease) == null
     }
 
+    @Synchronized
     fun releaseOnGlThread(token: Long): Boolean {
-        val lease = leases.remove(token) ?: return false
+        val lease = leases[token] ?: return false
         lease.releaseOnGlThread()
+        leases.remove(token, lease)
         return true
     }
 
     /** Removes and releases every retained input; caller must invoke on the GL executor. */
+    @Synchronized
     fun releaseAllOnGlThread(): Int {
         val pending = leases.entries.toList()
         var releasedCount = 0
         pending.forEach { entry ->
-            if (leases.remove(entry.key, entry.value)) {
+            if (leases[entry.key] === entry.value) {
                 entry.value.releaseOnGlThread()
+                leases.remove(entry.key, entry.value)
                 releasedCount++
             }
         }
