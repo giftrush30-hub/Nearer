@@ -64,6 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
+@androidx.media3.common.util.UnstableApi
 @Composable
 internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     val context = LocalContext.current
