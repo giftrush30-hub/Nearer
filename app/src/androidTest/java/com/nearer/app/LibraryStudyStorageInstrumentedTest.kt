@@ -3,6 +3,12 @@ package com.nearer.app
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.content.Context
+import android.net.Uri
+import java.io.File
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,6 +48,48 @@ class LibraryStudyStorageInstrumentedTest {
         } finally {
             db.close()
             context.deleteDatabase("nearer_library_annotations.db")
+        }
+    }
+
+    @Test
+    fun dictionaryZipImporterChecksExactNdjsonBytesAndRejectsBadDigest() {
+        context.deleteDatabase("nearer_offline_dictionary.db")
+        val entries = """{"headword":"reliable","pronunciation":"","partOfSpeech":"adjective","definition":"Able to be trusted.","examples":""}"" + "\\n"
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(entries.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        fun archive(checksum: String): File {
+            val file = File(context.cacheDir, "dictionary-${checksum.take(8)}.zip")
+            val manifest = JSONObject().apply {
+                put("schemaVersion", 1)
+                put("source", "NeaRer test fixture")
+                put("license", "CC0-1.0")
+                put("attribution", "Test fixture")
+                put("entryCount", 1)
+                put("entriesSha256", checksum)
+            }.toString()
+            ZipOutputStream(file.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write(manifest.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("entries.ndjson"))
+                zip.write(entries.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            return file
+        }
+        val db = LibraryDictionaryDatabase(context)
+        try {
+            val bad = archive("0".repeat(64))
+            assertTrue(runCatching { LibraryDictionaryPackImporter.importFrom(context, Uri.fromFile(bad)) }.isFailure)
+            assertEquals(0, db.entryCount())
+            val good = archive(digest)
+            assertEquals(1, LibraryDictionaryPackImporter.importFrom(context, Uri.fromFile(good)))
+            assertEquals("reliable", db.search("rel").single().headword)
+            bad.delete()
+            good.delete()
+        } finally {
+            db.close()
+            context.deleteDatabase("nearer_offline_dictionary.db")
         }
     }
 
