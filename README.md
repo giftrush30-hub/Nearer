@@ -26,8 +26,12 @@ NeaRer is a native Android app for nearby communication, file sharing and local 
 - Unified Library destination for the local document collection and NeaRer Word Bible/study workspace.
 - Existing local collection supports user-selected files, search, filters, favourites, PDF rendering and saved reading position.
 - Recovered Bible work adds offline Scripture packs, translation/book/chapter navigation, verse search, translation comparison, bookmarks, highlights, private notes, original-language word study, reading plans and user-imported offline audio.
-- Bible content and lexical datasets are separate licensed packs; the base APK does not bundle large Scripture or audio corpora.
-- General EPUB reading, a general-purpose dictionary, unified annotations across formats, publisher catalogue, paid book sales and sponsored reading remain planned work. Paid access is deferred until the approved Wallet/payment phase.
+- Local EPUB 2/3 reading is implemented with Readium; PDF and plain-text readers remain local, bounded previews. DOC/DOCX, spreadsheets, presentations and RTF are handed to another installed app rather than read natively by NeaRer.
+- The offline dictionary index, saved words and lookup history are implemented. Dictionary definitions arrive through an explicitly imported, source-attributed pack; the populated WordNet dataset is a separate CI artifact and is not bundled into the APK.
+- Local audio playback uses a Media3 background service with resume state, system media controls and a sleep timer. A full audiobook chapter/track catalogue and synchronized text/audio remain planned.
+- Generic bookmarks, highlights and private notes are available for supported document locations. EPUB text-selection highlights and stable cross-format annotation anchors remain incomplete.
+- Bible content and lexical datasets are separate licensed packs; the base APK does not bundle large Scripture or audio corpora. Nigerian-language editions remain permission-required until each exact translation is cleared by its rights holder.
+- Publisher catalogue, paid book sales and sponsored reading remain planned work. Paid access is deferred until the approved Wallet/payment phase.
 - See [NeaRer Library roadmap](docs/nearer-library-roadmap.md) and [NeaRer Word device checklist](docs/NEARER_WORD_DEVICE_SMOKE_TEST.md).
 
 ### Business Center
