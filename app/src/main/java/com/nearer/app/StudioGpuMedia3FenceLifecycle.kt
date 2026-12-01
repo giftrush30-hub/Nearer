@@ -129,7 +129,11 @@ internal class StudioGpuMedia3FenceLifecycle(
         retryReleaseTokens.removeAll(releaseTokens)
         var released = 0
         releaseTokens.forEach { token ->
-            if (leases.releaseOnGlThread(token)) released++
+            try {
+                if (leases.releaseOnGlThread(token)) released++
+            } catch (_: Throwable) {
+                retryReleaseTokens.add(token)
+            }
         }
         checkGl("releasing failed Studio batch")
         return released
