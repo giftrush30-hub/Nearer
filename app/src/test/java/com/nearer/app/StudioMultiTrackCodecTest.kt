@@ -5,6 +5,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioMultiTrackCodecTest {
+    @Test fun multiTrackCodecRoundTripsPlaybackSpeedAndReadsVersionOne() {
+        val project = StudioMultiTrackProject(
+            tracks = listOf(
+                StudioTimelineTrack(
+                    id = "video", name = "Video", kind = StudioTrackKind.VIDEO,
+                    items = listOf(StudioTimelineItem("clip", "content://video/a", 0L, 0L, 8_000L, playbackSpeed = 2f))
+                )
+            ),
+            durationMs = 4_000L
+        )
+        val restored = StudioMultiTrackCodec.decode(StudioMultiTrackCodec.encode(project))
+        assertEquals(2f, restored.tracks.single().items.single().playbackSpeed)
+        val legacy = """{"version":1,"durationMs":1000,"tracks":[]}"""
+        assertEquals(0L, StudioMultiTrackCodec.decode(legacy).durationMs)
+    }
+
     @Test fun roundTripsIndependentVideoAudioTextAndEffectTracks() {
         val project = StudioMultiTrackProject(
             tracks = listOf(
