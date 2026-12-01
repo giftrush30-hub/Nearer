@@ -71,14 +71,15 @@ internal object StudioExportCapabilityPlanner {
     fun assess(
         requested: StudioExportQuality,
         durationMs: Long,
-        device: StudioExportDeviceSnapshot
+        device: StudioExportDeviceSnapshot,
+        requiresVideoEncoding: Boolean = true
     ): StudioExportCapabilityAssessment {
         val errors = mutableListOf<String>()
         val warnings = mutableListOf<String>()
         if (durationMs <= 0L || durationMs > StudioRenderPlanBuilder.MAX_DURATION_MS) {
             errors += "Movie duration is outside the supported export range."
         }
-        if (requested.targetHeight != null && requested.targetHeight !in device.supportedH264Heights) {
+        if (requiresVideoEncoding && requested.targetHeight != null && requested.targetHeight !in device.supportedH264Heights) {
             val lower = StudioExportQuality.values()
                 .filter { it.targetHeight != null && it.targetHeight < requested.targetHeight }
                 .sortedByDescending { it.targetHeight }
@@ -89,7 +90,7 @@ internal object StudioExportCapabilityPlanner {
             }
             errors += "This phone does not report an H.264 encoder mode for the selected ${requested.label} output."
         }
-        if (!device.hasH264Encoder) errors += "No local H.264 video encoder was reported by Android."
+        if (requiresVideoEncoding && !device.hasH264Encoder) errors += "No local H.264 video encoder was reported by Android."
         if (device.availableMemoryBytes in 1 until 128L * MIB) {
             warnings += "Available memory is low; close other apps before rendering a long movie."
         }
