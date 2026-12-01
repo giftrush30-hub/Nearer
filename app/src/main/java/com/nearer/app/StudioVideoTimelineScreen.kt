@@ -423,11 +423,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         // asynchronously persisted timeline is being synchronized after an edit.
         val drawCommand = sourceClip?.let { clip ->
             StudioMovieTimelineFrameBridge.commandForClip(multiTrackProject, clipIndex, clip.uri.toString())
-        }?.copy(
-            transform = fallbackDrawCommand.transform,
-            masks = fallbackDrawCommand.masks,
-            effects = fallbackDrawCommand.effects
-        ) ?: fallbackDrawCommand
+        }?.let { savedCommand ->
+            savedCommand.copy(
+                transform = fallbackDrawCommand.transform.copy(opacity = savedCommand.transform.opacity),
+                masks = fallbackDrawCommand.masks,
+                effects = fallbackDrawCommand.effects
+            )
+        } ?: fallbackDrawCommand
         exportQuality.targetHeight?.let { height -> add(Presentation.createForHeight(height)) }
         val compiledVisualEffects = StudioVisualRenderBridge.compile(drawCommand)
         check(compiledVisualEffects.isValid) {
