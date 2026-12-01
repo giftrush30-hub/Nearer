@@ -1168,7 +1168,26 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 exported = null
                 exportProgress = 0
                 exportCancellationRequested = false
-                message = "Preparing the complete movie export…"
+                val editsPreventTransmux = brightness != 0f || contrast != 0f || saturation != 0f ||
+                    chromaKeyEnabled || manualMaskEnabled || textOverlay.text.isNotBlank() ||
+                    captionLayers.isNotEmpty() || selectedParticlePreset != null ||
+                    transitionStyle != StudioVideoTransitionStyle.CUT ||
+                    replacementBackground != null || exportQuality != StudioExportQuality.ORIGINAL ||
+                    clips.any { it.isImage || it.inMs != 0L || it.outMs != it.durationMs || it.playbackSpeed != 1f ||
+                        context.contentResolver.getType(it.uri)?.equals("video/mp4", ignoreCase = true) != true }
+                val videoSignatures = if (!editsPreventTransmux && clips.size > 1) {
+                    withContext(Dispatchers.IO) {
+                        clips.map { clip -> StudioVideoTransmuxProbe.inspect(context, clip.uri) }
+                    }
+                } else emptyList()
+                val allowVideoTransmux = StudioVideoTransmuxPlanner.canTransmux(
+                    signatures = videoSignatures,
+                    clipsAreFullLength = !editsPreventTransmux,
+                    effectsAreAbsent = !editsPreventTransmux,
+                    speedIsNormal = clips.all { it.playbackSpeed == 1f },
+                    originalQualitySelected = exportQuality == StudioExportQuality.ORIGINAL
+                )
+                message = if (allowVideoTransmux) "Preparing a no-reencode MP4 join…" else "Preparing the complete movie export…"
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
                     val item = mediaItemForClip(clip)
                     // Audio is rendered separately through the offline PCM/AAC pipeline so clip
@@ -1250,7 +1269,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             )
                                         )
                                     }?.uri?.toString(),
-                                    videoBitrate = exportQuality.targetBitrate
+                                    videoBitrate = exportQuality.targetBitrate,
+                                    transmuxVideo = allowVideoTransmux
                                 ),
                                 onProgress = { stage, percent ->
                                     message = stage
