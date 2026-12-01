@@ -62,6 +62,23 @@ class BiblePackImporterRobolectricTest {
     }
 
     @Test
+    fun failureDuringDatabaseWritesInvokesRollback() {
+        writePack(checksumOverride = null)
+        val target = RecordingInstallTarget(failOnVerse = true)
+
+        val failure = runCatching {
+            BiblePackImporter(context, target).import(archive)
+        }.exceptionOrNull()
+
+        assertTrue("The injected storage failure should propagate.", failure is IllegalStateException)
+        assertTrue(target.began)
+        assertFalse(target.committed)
+        assertTrue(target.rolledBack)
+        assertTrue(target.books.isEmpty())
+        assertTrue(target.verses.isEmpty())
+    }
+
+    @Test
     fun malformedArchiveEntryIsRejectedWithoutLeavingStagedFiles() {
         writePack(checksumOverride = null, extraPath = "../escape.txt")
         val target = RecordingInstallTarget()
@@ -135,7 +152,7 @@ class BiblePackImporterRobolectricTest {
         }
     }
 
-    private class RecordingInstallTarget : BiblePackInstallTarget {
+    private class RecordingInstallTarget(private val failOnVerse: Boolean = false) : BiblePackInstallTarget {
         var began = false
         var committed = false
         var rolledBack = false
@@ -145,7 +162,10 @@ class BiblePackImporterRobolectricTest {
         override fun begin() { began = true }
         override fun installTranslation(manifest: BiblePackManifest) = Unit
         override fun putBook(book: BibleBook) { books += book }
-        override fun putVerse(verse: BibleVerse) { verses += verse }
+        override fun putVerse(verse: BibleVerse) {
+            if (failOnVerse) throw IllegalStateException("Injected storage failure")
+            verses += verse
+        }
         override fun commit() { committed = true }
         override fun rollback() { rolledBack = true; books.clear(); verses.clear() }
     }
