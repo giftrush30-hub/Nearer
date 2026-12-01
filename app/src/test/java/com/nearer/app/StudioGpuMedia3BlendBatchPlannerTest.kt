@@ -1,0 +1,127 @@
+package com.nearer.app
+
+import androidx.media3.common.ColorInfo
+import androidx.media3.common.GlTextureInfo
+import androidx.media3.effect.GlTextureProducer
+import org.junit.Assert.*
+import org.junit.Test
+
+class StudioGpuMedia3BlendBatchPlannerTest {
+    private class Producer : GlTextureProducer {
+        override fun releaseOutputTexture(presentationTimeUs: Long) = Unit
+    }
+
+    private fun lease(inputId: Int, textureId: Int, timeUs: Long, fence: Long = 100L) =
+        StudioGpuMedia3InputLease(
+            inputId = inputId,
+            producer = Producer(),
+            textureInfo = GlTextureInfo(textureId, 3, -1, 640, 480),
+            colorInfo = ColorInfo.SDR_BT709_LIMITED,
+            presentationTimeUs = timeUs,
+            producerSyncObject = fence
+        )
+
+    private fun batch() = StudioGpuFrameBatch(
+        presentationTimeUs = 1_000_000L,
+        framesByInput = linkedMapOf(
+            0 to StudioGpuQueuedFrame(0, 1_000_000L, 11L),
+            1 to StudioGpuQueuedFrame(1, 1_000_700L, 12L)
+        )
+    )
+
+    private fun configs() = listOf(
+        StudioGpuMedia3BlendLayerConfig(0, zIndex = 5, opacity = 1f),
+        StudioGpuMedia3BlendLayerConfig(1, zIndex = 1, opacity = 0.6f, blendModeCode = StudioGpuBlendShaderProgram.MODE_SCREEN)
+    )
+
+    private fun leases() = mapOf(
+        11L to lease(0, 21, 1_000_000L),
+        12L to lease(1, 22, 1_000_700L)
+    )
+
+    @Test fun createsBackToFrontRenderPlanByZOrder() {
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), leases())
+        assertTrue(plan.errors.joinToString(), plan.isValid)
+        assertEquals(listOf(1, 0), plan.layers.map { it.inputId })
+        assertEquals(listOf(22, 21), plan.renderLayers.map { it.textureId })
+        assertEquals(listOf(12L, 11L), plan.textureTokens)
+        assertEquals(1_000_000L, plan.presentationTimeUs)
+    }
+
+    @Test fun rejectsMissingOrExtraLayerConfiguration() {
+        val missing = StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs().take(1), leases())
+        assertFalse(missing.isValid)
+        val extra = StudioGpuMedia3BlendBatchPlanner.plan(
+            batch(), configs() + StudioGpuMedia3BlendLayerConfig(2, 3), leases()
+        )
+        assertFalse(extra.isValid)
+    }
+
+    @Test fun rejectsMissingLeaseAndMismatchedInputIdentity() {
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), emptyMap()).isValid
+        )
+        val wrongIdentity = mapOf(
+            11L to lease(1, 21, 1_000_000L),
+            12L to lease(1, 22, 1_000_700L)
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), wrongIdentity).isValid
+        )
+    }
+
+    @Test fun rejectsInvalidOpacityAndBlendMode() {
+        val bad = listOf(
+            StudioGpuMedia3BlendLayerConfig(0, 0, Float.NaN),
+            StudioGpuMedia3BlendLayerConfig(1, 1, 1f, 99)
+        )
+        assertFalse(StudioGpuMedia3BlendBatchPlanner.plan(batch(), bad, leases()).isValid)
+    }
+
+    @Test fun rejectsMissingProducerFence() {
+        val noFence = mapOf(
+            11L to lease(0, 21, 1_000_000L, fence = 0L),
+            12L to lease(1, 22, 1_000_700L)
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), noFence).isValid
+        )
+    }
+
+    @Test fun rejectsLeaseTimestampMismatchAndOutOfToleranceFrames() {
+        val mismatch = mapOf(
+            11L to lease(0, 21, 999_000L),
+            12L to lease(1, 22, 1_000_700L)
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), mismatch).isValid
+        )
+        val lateBatch = batch().copy(
+            framesByInput = batch().framesByInput + (
+                1 to StudioGpuQueuedFrame(1, 1_002_000L, 12L)
+            )
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(lateBatch, configs(), leases()).isValid
+        )
+    }
+
+    @Test fun rejectsAliasedTextureIdsAndLeaseTokens() {
+        val aliasedTextures = mapOf(
+            11L to lease(0, 21, 1_000_000L),
+            12L to lease(1, 21, 1_000_700L)
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), aliasedTextures).isValid
+        )
+        val duplicateTokens = batch().copy(
+            framesByInput = mapOf(
+                0 to StudioGpuQueuedFrame(0, 1_000_000L, 11L),
+                1 to StudioGpuQueuedFrame(1, 1_000_700L, 11L)
+            )
+        )
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(duplicateTokens, configs(), leases()).isValid
+        )
+    }
+}
