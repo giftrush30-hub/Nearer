@@ -42,7 +42,8 @@ internal data class StudioOfflineMovieExportRequest(
     val fastCopySourceUri: String? = null,
     val videoBitrate: Int? = null,
     val transmuxVideo: Boolean = false,
-    val allowTrimOptimization: Boolean = false
+    val allowTrimOptimization: Boolean = false,
+    val expectedVideoHeight: Int? = null
 )
 
 internal data class StudioOfflineMovieExportResult(
@@ -107,12 +108,18 @@ internal object StudioOfflineMovieExportCoordinator {
                     "The copied file did not pass MP4 container validation."
                 }
                 val retriever = android.media.MediaMetadataRetriever()
-                val duration = try {
+                val facts = try {
                     retriever.setDataSource(request.outputFile.absolutePath)
-                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    StudioExportOutputFacts(
+                        isMp4 = hasMp4FileTypeBox(request.outputFile),
+                        videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+                        videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
+                        durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    )
                 } finally { retriever.release() }
-                check(duration > 0L) { "The copied MP4 has no readable duration." }
-                Pair(duration, request.outputFile.length())
+                val validationErrors = StudioExportOutputValidator.validate(facts, request.minimumDurationMs)
+                check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
+                Pair(facts.durationMs, request.outputFile.length())
             }
             progress("Movie saved without re-encoding", 100)
             return StudioOfflineMovieExportResult(
@@ -221,6 +228,22 @@ internal object StudioOfflineMovieExportCoordinator {
                     }
                 )
             }
+            val outputFacts = withContext(Dispatchers.IO) {
+                val retriever = android.media.MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(muxed.file.absolutePath)
+                    StudioExportOutputFacts(
+                        isMp4 = hasMp4FileTypeBox(muxed.file),
+                        videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+                        videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
+                        durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    )
+                } finally { retriever.release() }
+            }
+            val validationErrors = StudioExportOutputValidator.validate(
+                outputFacts, request.minimumDurationMs, request.expectedVideoHeight
+            )
+            check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
             success = true
             progress("Movie export complete", 100)
             return StudioOfflineMovieExportResult(
