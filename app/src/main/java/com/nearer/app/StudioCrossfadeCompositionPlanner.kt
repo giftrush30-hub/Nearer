@@ -89,6 +89,9 @@ internal object StudioCrossfadeCompositionPlanner {
         } ?: return 1f
         val progress = ((presentationTimeUs - active.startUs).toFloat() / active.durationUs.toFloat())
             .coerceIn(0f, 1f)
-        return if (inputId == active.outgoingInputId) 1f - progress else progress
+        // Media3 overlays the first registered input on top. Keep the incoming
+        // lower layer opaque and fade only the outgoing upper layer to avoid
+        // multiplying two alpha values and darkening the transition.
+        return if (inputId == active.outgoingInputId) 1f - progress else 1f
     }
 }
