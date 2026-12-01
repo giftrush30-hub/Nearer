@@ -30,6 +30,10 @@ internal class StudioGpuMedia3OutputTexturePool(
     private val sourceFramebuffer = IntArray(1)
     private var closed = false
 
+    val configuredWidth: Int get() = width
+    val configuredHeight: Int get() = height
+    val configuredCapacity: Int get() = capacity
+
     init {
         val configErrors = StudioGpuMedia3OutputPoolPolicy.validate(width, height, capacity)
         require(configErrors.isEmpty()) { configErrors.joinToString() }
