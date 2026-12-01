@@ -198,7 +198,14 @@ internal object StudioOfflineMovieExportCoordinator {
             val renderComposition = if (request.transmuxVideo) {
                 Composition.Builder(request.composition.sequences).setTransmuxVideo(true).build()
             } else request.composition
-            renderVideoOnly(context, renderComposition, videoOnly)
+            try {
+                renderVideoOnly(context, renderComposition, videoOnly)
+            } catch (failure: Throwable) {
+                if (!request.transmuxVideo || cancelled()) throw failure
+                videoOnly.delete()
+                progress("Fast join was not supported by this device; switching to normal rendering", null)
+                renderVideoOnly(context, request.composition, videoOnly)
+            }
 
             check(!cancelled()) { "Movie export was cancelled." }
             progress("Assembling final MP4", 0)
