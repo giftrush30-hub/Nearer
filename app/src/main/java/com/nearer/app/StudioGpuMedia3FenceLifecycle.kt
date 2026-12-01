@@ -41,9 +41,12 @@ internal class StudioGpuMedia3FenceLifecycle(
         val validationErrors = StudioGpuMedia3FencePolicy.validateProducerFence(syncObject, supportsGles3 = true)
         require(validationErrors.isEmpty()) { validationErrors.joinToString() }
         check(GLES30.glIsSync(syncObject)) { "Media3 producer supplied an invalid or non-shared GL sync object." }
-        GLES30.glWaitSync(syncObject, 0, GLES30.GL_TIMEOUT_IGNORED)
-        checkGl("waiting for producer texture")
-        GLES30.glDeleteSync(syncObject)
+        try {
+            GLES30.glWaitSync(syncObject, 0, GLES30.GL_TIMEOUT_IGNORED)
+            checkGl("waiting for producer texture")
+        } finally {
+            GLES30.glDeleteSync(syncObject)
+        }
         checkGl("releasing producer fence")
     }
 
@@ -85,10 +88,10 @@ internal class StudioGpuMedia3FenceLifecycle(
             )) {
                 StudioGpuFencePollState.SIGNALED -> {
                     GLES30.glDeleteSync(pending.sync)
-                    checkGl("deleting completed consumer fence")
                     iterator.remove()
                     trackedTokens.removeAll(pending.textureTokens.toSet())
                     retryReleaseTokens.addAll(pending.textureTokens)
+                    checkGl("deleting completed consumer fence")
                 }
                 StudioGpuFencePollState.PENDING -> Unit
                 StudioGpuFencePollState.FAILED -> error("GPU reported GL_WAIT_FAILED while checking a Studio consumer fence.")
