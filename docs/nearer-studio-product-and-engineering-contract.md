@@ -113,3 +113,21 @@ Do not mark a capability complete solely because a button, model, planner or pre
 - Handles missing files, denied permissions, low storage and process recreation safely.
 - Has unit tests for codecs and editing rules, plus device tests for playback, GPU use, memory, heat and export. Verify exported resolution, frame pacing, audio/video sync and effect parity; do not claim HD output until checked on supported devices.
 - Does not block or destabilize messaging, nearby connections or file transfer.
+
+
+## Movie editor completion batch — 2026-12-01
+
+The offline movie editor must remain beginner-first, preserve source media, and never require AI, cloud processing, or network access.
+
+Current implementation in the active movie-editor completion PR:
+- Still-photo timeline items use a default five-second duration and are persisted with a versioned project format. Legacy v1/v2 projects remain readable.
+- Per-clip speed is constrained to 0.25x–4x. Preview/export video timing and PCM source-audio sampling use the same playback rate; timeline duration, captions and later clips must use the shortened/expanded duration.
+- Ready-made looks are combinations of existing offline colour and particle effects. They must affect both preview and the exported result.
+- Manual oval masking provides adjustable centre, width, height and feather, plus scale/rotation of the masked subject. It is manual masking, not AI segmentation or automatic body detection. Use with a replacement background.
+- Export choices are Original, 480p, 720p and 1080p. Requested encoder bitrates are presets, not guaranteed device performance or quality measurements.
+- Fast-save path: one untouched, full-length MP4 at Original quality is copied unchanged on an IO dispatcher and validated before publishing.
+- Multi-clip fast-join path: only untouched, full-length MP4 clips with matching, probed AVC/HEVC video sample formats may be joined by video transmuxing. Unknown or incompatible formats must fall back to normal rendering.
+- A crossfade timing/opacity planner exists, but true overlapping crossfades are not exposed until a dedicated multi-input compositor/export path is implemented and verified. Media3 Composition currently documents crossfading video/audio tracks as unsupported.
+- Remaining work: real multi-input crossfade rendering, freeform/mesh body warps beyond the oval-mask transform, device-capability-aware quality fallback, export performance benchmarks, and physical-device validation.
+
+Fast-save guarantee: do not claim that edited movies can always be saved instantly. Any edit requiring decoding, compositing, effects, speed changes, audio mixing, or resolution changes still needs rendering. Prefer safe sample-copy/transmux paths when compatibility is proven, and otherwise use hardware-assisted rendering with progress and cancellation.
