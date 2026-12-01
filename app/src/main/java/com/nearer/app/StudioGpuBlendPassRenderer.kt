@@ -139,6 +139,11 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
     }
 
     private fun createTargets(): List<Target> {
+        val maxTextureSize = IntArray(1)
+        GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, maxTextureSize, 0)
+        check(width <= maxTextureSize[0] && height <= maxTextureSize[0]) {
+            "Requested output ${width}x${height} exceeds this device's GLES texture limit of ${maxTextureSize[0]} pixels per side."
+        }
         val textureIds = IntArray(2)
         val framebufferIds = IntArray(2)
         GLES20.glGenTextures(2, textureIds, 0)
@@ -219,9 +224,10 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
 
     private fun checkGl(operation: String) {
         val errors = mutableListOf<Int>()
-        repeat(16) {
+        var remainingChecks = 16
+        while (remainingChecks-- > 0) {
             val error = GLES20.glGetError()
-            if (error == GLES20.GL_NO_ERROR) return@repeat
+            if (error == GLES20.GL_NO_ERROR) break
             errors += error
         }
         check(errors.isEmpty()) {
