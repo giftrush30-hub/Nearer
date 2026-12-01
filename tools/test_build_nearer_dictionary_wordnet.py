@@ -17,7 +17,7 @@ class WordNetDictionaryPackTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "dict"
             root.mkdir()
-            (root / "LICENSE").write_text("WordNet Release 3.0", encoding="utf-8")
+            (root / "LICENSE").write_text("WordNet Release 3.0\\nPermission to use, copy, modify and distribute this software and database.", encoding="utf-8")
             samples = {
                 "data.noun": "00001740 03 1 entity 0 000 | that which is perceived or known\n",
                 "data.verb": "00002000 29 1 act 0 000 | perform an action\n",
@@ -29,7 +29,7 @@ class WordNetDictionaryPackTest(unittest.TestCase):
             entries = Path(tmp) / "entries.ndjson"
             pack = Path(tmp) / "dictionary.zip"
             count = convert(root, entries)
-            package(entries, pack, count)
+            package(entries, pack, count, root / "LICENSE")
             self.assertEqual(4, count)
             with zipfile.ZipFile(pack) as archive:
                 self.assertEqual({"manifest.json", "entries.ndjson"}, set(archive.namelist()))
@@ -38,7 +38,7 @@ class WordNetDictionaryPackTest(unittest.TestCase):
                 import hashlib
                 self.assertEqual(hashlib.sha256(payload).hexdigest(), manifest["entriesSha256"])
                 self.assertEqual(count, manifest["entryCount"])
-                self.assertIn("Princeton WordNet", manifest["attribution"])
+                self.assertIn("Permission to use, copy, modify and distribute", manifest["attribution"])
 
     def test_requires_original_license_file(self):
         with tempfile.TemporaryDirectory() as tmp:
