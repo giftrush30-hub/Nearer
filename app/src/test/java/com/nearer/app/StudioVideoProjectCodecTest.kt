@@ -83,6 +83,17 @@ class StudioVideoProjectCodecTest {
         assertFalse(restored.project.clips.single().isImage)
     }
 
+    @Test fun persistsPerClipSpeedAlongsidePhotoType() {
+        val project = StudioVideoProjectState(
+            clips = listOf(StudioVideoClipState("content://video/a", "Clip", 8_000L, 0L, 8_000L, false, 2f)),
+            backgroundAudioUri = null,
+            backgroundAudioName = ""
+        )
+        val restored = StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(project))
+        assertEquals(project, restored)
+        assertEquals(2f, restored.clips.single().playbackSpeed)
+    }
+
     @Test fun validSavedProjectsAreMarkedEditable() {
         val saved = StudioVideoProjectState(
             clips = listOf(StudioVideoClipState("content://video/a", "Clip", 2_000L, 0L, 2_000L)),
