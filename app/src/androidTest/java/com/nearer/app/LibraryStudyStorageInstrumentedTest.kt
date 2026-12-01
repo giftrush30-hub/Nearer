@@ -59,11 +59,18 @@ class LibraryStudyStorageInstrumentedTest {
     @Test
     fun dictionaryZipImporterChecksExactNdjsonBytesAndRejectsBadDigest() {
         context.deleteDatabase("nearer_offline_dictionary.db")
-        val entries = """{"headword":"reliable","pronunciation":"","partOfSpeech":"adjective","definition":"Able to be trusted.","examples":""}"" + "\n"
+        val entry = JSONObject().apply {
+            put("headword", "reliable")
+            put("pronunciation", "")
+            put("partOfSpeech", "adjective")
+            put("definition", "Able to be trusted.")
+            put("examples", "")
+        }
+        val entries = entry.toString() + "\n"
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest(entries.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+            .digest(entries.toByteArray(Charsets.UTF_8)).joinToString("") { byte -> "%02x".format(byte) }
         fun archive(checksum: String): File {
-            val file = File(context.cacheDir, "dictionary-${checksum.take(8)}.zip")
+            val file = File(context.cacheDir, "dictionary-" + checksum.take(8) + ".zip")
             val manifest = JSONObject().apply {
                 put("schemaVersion", 1)
                 put("source", "NeaRer test fixture")
@@ -83,16 +90,18 @@ class LibraryStudyStorageInstrumentedTest {
             return file
         }
         val db = LibraryDictionaryDatabase(context)
+        val bad = archive("0".repeat(64))
+        val good = archive(digest)
         try {
-            val bad = archive("0".repeat(64))
-            assertTrue(runCatching { LibraryDictionaryPackImporter.importFrom(context, Uri.fromFile(bad)) }.isFailure)
+            assertTrue(runCatching {
+                LibraryDictionaryPackImporter.importFrom(context, Uri.fromFile(bad))
+            }.isFailure)
             assertEquals(0, db.entryCount())
-            val good = archive(digest)
             assertEquals(1, LibraryDictionaryPackImporter.importFrom(context, Uri.fromFile(good)))
             assertEquals("reliable", db.search("rel").single().headword)
+        } finally {
             bad.delete()
             good.delete()
-        } finally {
             db.close()
             context.deleteDatabase("nearer_offline_dictionary.db")
         }
@@ -104,8 +113,14 @@ class LibraryStudyStorageInstrumentedTest {
         val db = LibraryDictionaryDatabase(context)
         try {
             val valid = DictionaryDefinition("café", "", "noun", "A coffee shop.", "", "", "", "")
-            val failed = runCatching { db.installPack("Test source", "CC-BY-SA", "Attribution", sequenceOf(valid,
-                DictionaryDefinition("invalid", "", "", "Definition", "", "", "", ""))) }
+            val failed = runCatching {
+                db.installPack(
+                    "Test source",
+                    "CC-BY-SA",
+                    "Attribution",
+                    sequenceOf(valid, DictionaryDefinition("invalid", "", "", "Definition", "", "", "", ""))
+                )
+            }
             assertTrue(failed.isFailure)
             assertEquals(0, db.entryCount())
 
