@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import androidx.media3.common.util.UnstableApi
 internal data class StudioGpuMedia3RenderedBatch(
     val presentationTimeUs: Long,
     val outputTextureId: Int,
@@ -10,6 +11,7 @@ internal data class StudioGpuMedia3RenderedBatch(
  * Executes one synchronized Media3 batch through producer-fence waits, the shared GLES
  * blend renderer, and a consumer fence. Output publication remains the graph's responsibility.
  */
+@UnstableApi
 internal class StudioGpuMedia3BlendBatchProcessor(
     private val leases: StudioGpuMedia3LeaseRegistry,
     private val fences: StudioGpuMedia3FenceLifecycle,
