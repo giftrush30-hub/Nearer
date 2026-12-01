@@ -81,6 +81,15 @@ class StudioGpuMedia3BlendBatchPlannerTest {
         assertFalse(StudioGpuMedia3BlendBatchPlanner.plan(batch(), bad, leases()).isValid)
     }
 
+    @Test fun acceptsMedia3AlphaScaleAboveOne() {
+        val configs = listOf(
+            StudioGpuMedia3BlendLayerConfig(0, 0, opacity = 1.5f),
+            StudioGpuMedia3BlendLayerConfig(1, 1)
+        )
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs, leases())
+        assertTrue(plan.errors.joinToString(), plan.isValid)
+    }
+
     @Test fun acceptsMedia3QueueInputWithoutExplicitFenceHandle() {
         // VideoCompositor.queueInputTexture does not carry a syncObject. In that contract,
         // producer and compositor work must be serialized through the shared GL context.
