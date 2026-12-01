@@ -81,7 +81,7 @@ This is a source-code inspection, not a claim of successful device testing.
 
 ### Present in the current code
 - Named local movie projects, project duplication, rename/delete, and versioned local project data.
-- A multi-clip video sequence with up to 12 clips, clip ordering, and in/out trimming.
+- A multi-clip video sequence with up to 12 clips, clip ordering, in/out trimming, and a split-in-half action that keeps timed captions aligned.
 - Local preview and a separate export path using Media3 Transformer, offline PCM audio mixing, AAC encoding, and MP4 remuxing.
 - Original clip audio plus an optional looping music bed, with mute control.
 - Brightness, contrast and saturation adjustments.
