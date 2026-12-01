@@ -56,8 +56,8 @@ internal class LibraryDictionaryPackImporter(private val context: Context) {
                                     val definition = item.getString("definition").trim()
                                     require(headword.isNotBlank() && headword.length <= 100) { "Dictionary headword is empty or too long." }
                                     require(definition.isNotBlank() && definition.length <= 20_000) { "Dictionary definition is empty or too long." }
-                                    require(seenHeadwords.add(LibraryDictionaryDatabase.normalize(headword))) {
-                                        "Dictionary pack contains duplicate normalized headwords."
+                                    require(seenHeadwords.add(headword.lowercase(java.util.Locale.ROOT))) {
+                                        "Dictionary pack contains duplicate case-insensitive headwords."
                                     }
                                     records += DictionaryDefinition(
                                         headword,
