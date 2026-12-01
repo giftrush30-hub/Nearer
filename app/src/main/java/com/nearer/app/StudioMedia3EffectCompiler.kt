@@ -12,6 +12,7 @@ internal data class StudioEffectPlan(
     val isValid: Boolean get() = errors.isEmpty()
 }
 
+@UnstableApi
 internal data class StudioEffectCompilation(
     val effects: List<GlEffect>,
     val errors: List<String>
