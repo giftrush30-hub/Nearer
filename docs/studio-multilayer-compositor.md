@@ -74,3 +74,21 @@ The helper compiles and links on the caller's current GL context, reports shader
 JVM tests verify stable mode codes, shader inputs/uniforms, all blend equations, straight-alpha math and GLES2 shader syntax declarations. These tests do not compile the shader on a GPU; an EGL/GLES integration test and physical-device pixel comparison remain required before production use.
 
 This is a shader-program foundation, not yet an active preview/export renderer. The existing source-over preview/export path remains the safe path until the custom graph and shared export renderer are wired and verified.
+
+
+## Executable GLES2 ping-pong blend pass (new)
+
+`StudioGpuBlendPassRenderer` is the first actual draw executor for the shared shader. On its initializing GL thread and current EGL context it:
+
+- Compiles the shared GLES2 blend program and allocates two RGBA output textures with attached framebuffers.
+- Checks the device's maximum texture dimension and validates the existing 16-megapixel output safety bound.
+- Clears a transparent starting target, then draws each back-to-front source layer into the alternate framebuffer (ping-pong), avoiding sampling from the framebuffer currently being written.
+- Applies each layer's opacity and one of the seven stable blend-mode codes without CPU pixel readback.
+- Checks framebuffer completeness and drains/reports GLES errors; it rejects invalid texture IDs, unsupported modes, non-finite/out-of-range opacity, oversized layer batches and feedback-loop aliases.
+- Enforces one-thread ownership and explicitly deletes its GL resources on that same thread.
+
+The returned texture is renderer-owned and remains valid only until the next render or renderer close. Input textures remain producer-owned and must already be normalized RGBA `GL_TEXTURE_2D` textures in the same EGL context. The renderer owns GL state on a dedicated context; it does not restore arbitrary caller GL state.
+
+JVM tests cover request preflight (dimensions, texture IDs, opacity, mode codes and layer count). They do not create an EGL context or execute GPU draws. GPU shader compilation, framebuffer rendering, alpha pixel parity, texture orientation, context-loss recovery and sustained performance still require EGL/GLES integration and later physical-device checks.
+
+**Not yet integrated:** Media3's `VideoCompositor` callback adapter, producer texture lease/fence handling, custom `VideoGraph.Factory`, preview graph hookup and shared export encoder path. Existing source-over preview/export remains the active safe route. Do not enable this renderer in the user-facing editor until those paths and parity tests are complete.
