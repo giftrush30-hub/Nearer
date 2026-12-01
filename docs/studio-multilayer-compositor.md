@@ -81,7 +81,7 @@ This is a shader-program foundation, not yet an active preview/export renderer. 
 `StudioGpuBlendPassRenderer` is the first actual draw executor for the shared shader. On its initializing GL thread and current EGL context it:
 
 - Compiles the shared GLES2 blend program and allocates two RGBA output textures with attached framebuffers.
-- Checks the device's maximum texture dimension and validates the existing 16-megapixel output safety bound.
+- Checks the device's maximum texture dimension, the existing 16-megapixel safety bound, and a 96 MiB budget for the two RGBA8888 ping-pong targets (which still leaves input/source textures outside that budget).
 - Clears a transparent starting target, then draws each back-to-front source layer into the alternate framebuffer (ping-pong), avoiding sampling from the framebuffer currently being written.
 - Applies each layer's opacity and one of the seven stable blend-mode codes without CPU pixel readback.
 - Checks framebuffer completeness and drains/reports GLES errors; it rejects invalid texture IDs, unsupported modes, non-finite/out-of-range opacity, oversized layer batches and feedback-loop aliases.
