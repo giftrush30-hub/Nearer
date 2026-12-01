@@ -1,5 +1,7 @@
 package com.nearer.app
 
+import androidx.media3.common.ColorInfo
+
 internal data class StudioGpuMedia3BlendLayerConfig(
     val inputId: Int,
     val zIndex: Int,
@@ -47,6 +49,11 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         }
         if (batch.presentationTimeUs < 0L) errors += "Batch presentation timestamp cannot be negative."
         if (outputWidth <= 0 || outputHeight <= 0) errors += "Output dimensions must be positive."
+        val batchColorInfos = batch.framesByInput.values.mapNotNull { leasesByToken[it.textureToken]?.colorInfo }.distinct()
+        if (batchColorInfos.size > 1) errors += "All GPU blend inputs must use the same ColorInfo."
+        if (batchColorInfos.any(ColorInfo::isTransferHdr)) {
+            errors += "HDR input is not supported by the current SDR GLES blend shader."
+        }
         val frameIds = batch.framesByInput.keys
         if (frameIds.size != frameIds.toSet().size) errors += "Batch input IDs must be unique."
         val configIds = configs.map { it.inputId }
