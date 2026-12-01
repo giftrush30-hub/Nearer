@@ -645,7 +645,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(projectId, player, clips.size, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
+    DisposableEffect(projectId, player, clips.size, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, selectedParticlePreset) {
         val captionListener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val index = player.currentMediaItemIndex.coerceAtLeast(0)
@@ -884,7 +884,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             onClick = {
                                 if (meshWarpPins.size < StudioMeshWarpPlanner.MAX_PINS) {
                                     val next = meshWarpPins.size
-                                    meshWarpPins.add(StudioMeshWarpPin("manual-shape-warp-$next", 0.5f, 0.5f, 0f, 0f, 0.18f))
+                                    meshWarpPins.add(StudioMeshWarpPin("manual-shape-warp-${UUID.randomUUID()}", 0.5f, 0.5f, 0f, 0f, 0.18f))
                                     selectedMeshWarpPinIndex = next
                                     exported = null
                                 }
