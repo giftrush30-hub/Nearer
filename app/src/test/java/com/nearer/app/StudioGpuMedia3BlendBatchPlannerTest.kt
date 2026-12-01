@@ -11,7 +11,7 @@ class StudioGpuMedia3BlendBatchPlannerTest {
         override fun releaseOutputTexture(presentationTimeUs: Long) = Unit
     }
 
-    private fun lease(inputId: Int, textureId: Int, timeUs: Long, fence: Long = 100L) =
+    private fun lease(inputId: Int, textureId: Int, timeUs: Long, fence: Long? = 100L) =
         StudioGpuMedia3InputLease(
             inputId = inputId,
             producer = Producer(),
@@ -78,14 +78,16 @@ class StudioGpuMedia3BlendBatchPlannerTest {
         assertFalse(StudioGpuMedia3BlendBatchPlanner.plan(batch(), bad, leases()).isValid)
     }
 
-    @Test fun rejectsMissingProducerFence() {
+    @Test fun acceptsMedia3QueueInputWithoutExplicitFenceHandle() {
+        // VideoCompositor.queueInputTexture does not carry a syncObject. In that contract,
+        // producer and compositor work must be serialized through the shared GL context.
         val noFence = mapOf(
-            11L to lease(0, 21, 1_000_000L, fence = 0L),
-            12L to lease(1, 22, 1_000_700L)
+            11L to lease(0, 21, 1_000_000L, fence = null),
+            12L to lease(1, 22, 1_000_700L, fence = null)
         )
-        assertFalse(
-            StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), noFence).isValid
-        )
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), noFence)
+        assertTrue(plan.errors.joinToString(), plan.isValid)
+        assertTrue(plan.layers.all { it.producerSyncObject == null })
     }
 
     @Test fun rejectsLeaseTimestampMismatchAndOutOfToleranceFrames() {
