@@ -29,6 +29,21 @@ class StudioMovieAudioCuePlannerTest {
         assertTrue(middle.first { it.cueId.contains("incoming") }.gain > 0f)
     }
 
+    @Test fun selectedVoiceProfileAppliesOnlyToOriginalClipAudioNotMusic() {
+        val profile = StudioVocalProfile.WARM_CONDENSER
+        val plan = StudioMovieAudioCuePlanner.build(
+            clips = listOf(StudioMovieAudioClipInput(
+                id = "voice", sourceUri = "content://video/voice", timelineStartMs = 0L,
+                sourceInMs = 0L, sourceOutMs = 4_000L, sourceDurationMs = 4_000L,
+                hasAudioTrack = true, vocalProfile = profile
+            )),
+            music = StudioMovieMusicInput("content://music/bed", 2_000L)
+        )
+        assertTrue(plan.isValid)
+        assertEquals(profile, plan.cues.first { it.id.startsWith("video-audio:") }.vocalProfile)
+        assertTrue(plan.cues.filter { it.id.startsWith("music-bed:") }.all { it.vocalProfile == null })
+    }
+
     @Test fun clipSpeedChangesMovieDurationAndAudioCuePlaybackRate() {
         val plan = StudioMovieAudioCuePlanner.build(
             clips = listOf(
