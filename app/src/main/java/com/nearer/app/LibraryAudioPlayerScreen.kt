@@ -43,7 +43,7 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
     var playing by remember(uri) { mutableStateOf(false) }
     var position by remember(uri) { mutableStateOf(0L) }
     var duration by remember(uri) { mutableStateOf(0L) }
-    var timerMinutes by remember(uri) { mutableStateOf(0) }
+    var timerMinutes by remember(uri) { mutableStateOf(readRemainingTimerMinutes(context)) }
 
     DisposableEffect(uri) {
         val token = SessionToken(context, ComponentName(context, LibraryAudioPlaybackService::class.java))
@@ -117,6 +117,14 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Muted)) { Text("Cancel sleep timer") }
         Text(if (timerMinutes == 0) "No sleep timer set." else "Playback will stop after $timerMinutes minutes. The timer runs in the background service.", color = Muted, fontSize = 11.sp)
     }
+}
+
+private fun readRemainingTimerMinutes(context: Context): Int {
+    val deadline = context.getSharedPreferences("nearer_library_audio_resume", Context.MODE_PRIVATE)
+        .getLong("sleep_timer_deadline", 0L)
+    if (deadline <= System.currentTimeMillis()) return 0
+    val remainingMillis = deadline - System.currentTimeMillis()
+    return kotlin.math.ceil(remainingMillis / 60_000.0).toInt().coerceIn(1, 240)
 }
 
 private fun setSleepTimer(context: Context, minutes: Int) {
