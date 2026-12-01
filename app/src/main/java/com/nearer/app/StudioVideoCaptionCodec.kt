@@ -96,3 +96,26 @@ internal fun removeStudioCaptionLayersForClip(
 ): List<StudioVideoCaptionLayer> = layers
     .filterNot { it.clipIndex == removedIndex }
     .map { layer -> if (layer.clipIndex > removedIndex) layer.copy(clipIndex = layer.clipIndex - 1) else layer }
+
+
+/** Keeps timed captions aligned when a source clip is split into two adjacent timeline clips. */
+internal fun splitStudioCaptionLayersForClip(
+    layers: List<StudioVideoCaptionLayer>,
+    splitClipIndex: Int,
+    splitOffsetMs: Long
+): List<StudioVideoCaptionLayer> {
+    if (splitClipIndex < 0 || splitOffsetMs <= 0L) return layers
+    return layers.map { layer ->
+        when {
+            layer.clipIndex < splitClipIndex -> layer
+            layer.clipIndex > splitClipIndex -> layer.copy(clipIndex = layer.clipIndex + 1)
+            layer.startMs >= splitOffsetMs -> layer.copy(
+                clipIndex = layer.clipIndex + 1,
+                startMs = layer.startMs - splitOffsetMs,
+                endMs = layer.endMs - splitOffsetMs
+            )
+            layer.endMs > splitOffsetMs -> layer.copy(endMs = splitOffsetMs)
+            else -> layer
+        }
+    }
+}
