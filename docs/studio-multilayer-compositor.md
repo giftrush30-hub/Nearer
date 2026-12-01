@@ -85,7 +85,7 @@ This is a shader-program foundation, not yet an active preview/export renderer. 
 - Clears a transparent starting target, then draws each back-to-front source layer into the alternate framebuffer (ping-pong), avoiding sampling from the framebuffer currently being written.
 - Applies each layer's opacity and one of the seven stable blend-mode codes without CPU pixel readback.
 - Checks framebuffer completeness and drains/reports GLES errors; it rejects invalid texture IDs, unsupported modes, non-finite/out-of-range opacity, oversized layer batches and feedback-loop aliases.
-- Enforces one-thread ownership and explicitly deletes its GL resources on that same thread.
+- Enforces one-thread ownership, cleans up partially allocated texture/framebuffer pairs on allocation failure, and explicitly deletes its GL resources on that same thread.
 
 The returned texture is renderer-owned and remains valid only until the next render or renderer close. Input textures remain producer-owned and must already be normalized RGBA `GL_TEXTURE_2D` textures in the same EGL context. The renderer owns GL state on a dedicated context; it does not restore arbitrary caller GL state.
 
