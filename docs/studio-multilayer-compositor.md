@@ -63,3 +63,14 @@ The scheduler is covered by JVM tests for tolerance boundaries, stale-frame sele
 5. Verify preview/export pixel parity and sustained memory/thermal behavior on physical Android devices before enabling the advanced modes by default.
 
 This is a synchronization foundation, not a claim that the custom compositor or Movie Editor is complete.
+
+
+## Shared GLES2 blend shader foundation (new)
+
+`StudioGpuBlendShaderProgram` now contains a reusable GLES 2.0 vertex/fragment shader pair and a context-bound compile/link helper. The fragment shader accepts two normalized RGBA `GL_TEXTURE_2D` inputs, opacity and the stable blend-mode code, then applies the same straight-alpha source-over equation as `StudioGpuBlendReference` for NORMAL, ADD, MULTIPLY, SCREEN, OVERLAY, DARKEN and LIGHTEN.
+
+The helper compiles and links on the caller's current GL context, reports shader/program logs on failure, deletes intermediate shader objects, validates all required attribute/uniform locations, and exposes explicit program deletion. It deliberately does not own a GL thread, textures, framebuffers, viewport, draw call, Media3 input callbacks or encoder. The future compositor adapter must normalize Media3 input textures to 2D RGBA textures and call this shader from its owned GL executor.
+
+JVM tests verify stable mode codes, shader inputs/uniforms, all blend equations, straight-alpha math and GLES2 shader syntax declarations. These tests do not compile the shader on a GPU; an EGL/GLES integration test and physical-device pixel comparison remain required before production use.
+
+This is a shader-program foundation, not yet an active preview/export renderer. The existing source-over preview/export path remains the safe path until the custom graph and shared export renderer are wired and verified.
