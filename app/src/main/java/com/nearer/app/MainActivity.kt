@@ -132,6 +132,18 @@ private data class PendingHyperTransferOfferUi(
     val offer: HyperTransferTcpOfferCodec.Offer
 )
 
+@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@Composable
+private fun StudioWorkspaceEntry(onBack: () -> Unit) {
+    StudioWorkspaceScreen(onBack = onBack)
+}
+
+@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@Composable
+private fun MoviesWorkspaceEntry(onBack: () -> Unit) {
+    MoviesWorkspaceScreen(onBack = onBack)
+}
+
 @androidx.media3.common.util.UnstableApi
 @androidx.media3.common.util.ExperimentalApi
 class MainActivity : ComponentActivity() {
@@ -814,7 +826,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val diagnosticPreferences = getSharedPreferences("nearer_diagnostics", Context.MODE_PRIVATE)
@@ -5265,7 +5276,7 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Studio") {
-                StudioWorkspaceScreen(onBack = { selectedTab = "More" })
+                StudioWorkspaceEntry(onBack = { selectedTab = "More" })
             }
             if (selectedTab == "Academy") {
                 AcademyWorkspaceScreen(
@@ -5280,7 +5291,7 @@ private fun NeaRerHome(
                 BusinessCenterWorkspaceScreen(onBack = { selectedTab = "More" })
             }
             if (selectedTab == "Movies") {
-                MoviesWorkspaceScreen(onBack = { selectedTab = "More" })
+                MoviesWorkspaceEntry(onBack = { selectedTab = "More" })
             }
             if (selectedTab == "File Hub") {
                 FileHubWorkspaceScreen(onBack = { selectedTab = "More" })
