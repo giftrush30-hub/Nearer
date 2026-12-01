@@ -159,7 +159,8 @@ class StudioGpuMedia3CompositorSessionTest {
             ColorInfo.SDR_BT709_LIMITED, 4_000_000L
         )
         offer(f.session, 0, 4_010_000L, 42)
-        val next = offer(f.session, 1, 4_010_500L, 43)
+        offer(f.session, 0, 4_020_000L, 43)
+        val next = offer(f.session, 1, 4_020_500L, 44)
         assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, next.first)
         assertEquals(listOf(4_000_000L), staleProducer.released)
         assertEquals(1, f.publisher.published.size)
