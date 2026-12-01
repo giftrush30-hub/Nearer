@@ -59,6 +59,27 @@ class StudioPixelCompositorTest {
         assertEquals(pixel(255, 0, 0), result.pixels[3])
     }
 
+    @Test fun clipsExtremeOffsetsWithoutIntegerOverflowOrInvalidPixelReads() {
+        val source = IntArray(4) { pixel(255, 0, 0) }
+        val farRight = StudioPixelCompositor.compose(2, 2, listOf(
+            StudioPixelLayer("far-right", source, offsetX = Int.MAX_VALUE)
+        ))
+        assertTrue(farRight.isValid)
+        assertTrue(farRight.pixels.all { it == 0 })
+
+        val farLeft = StudioPixelCompositor.compose(2, 2, listOf(
+            StudioPixelLayer("far-left", source, offsetX = Int.MIN_VALUE)
+        ))
+        assertTrue(farLeft.isValid)
+        assertTrue(farLeft.pixels.all { it == 0 })
+
+        val farBelow = StudioPixelCompositor.compose(2, 2, listOf(
+            StudioPixelLayer("far-below", source, offsetY = Int.MAX_VALUE)
+        ))
+        assertTrue(farBelow.isValid)
+        assertTrue(farBelow.pixels.all { it == 0 })
+    }
+
     @Test fun rejectsInvalidDimensionsPixelCountsAndOpacity() {
         val invalid = StudioPixelCompositor.compose(2, 2, listOf(
             StudioPixelLayer("bad", intArrayOf(1, 2), opacity = 2f)
