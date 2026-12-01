@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.core.content.edit
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -182,7 +183,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         })
     }
     LaunchedEffect(projectId, movieVocalProfile) {
-        movieVoicePreferences.edit().putString("profile", movieVocalProfile?.name).apply()
+        movieVoicePreferences.edit { putString("profile", movieVocalProfile?.name) }
         exported = null
     }
     val manualMaskPreferences = remember(context, projectId) {

@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import android.annotation.SuppressLint
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -20,6 +21,7 @@ import kotlin.coroutines.cancellation.CancellationException
 internal object StudioVocalPcmFileProcessor {
     private const val BYTES_PER_STEREO_FLOAT_FRAME = 8
 
+    @SuppressLint("UsableSpace") // Conservatively require immediately free space for the extra temporary PCM copy.
     fun process(
         source: StudioDecodedPcmInfo,
         outputDirectory: File,
