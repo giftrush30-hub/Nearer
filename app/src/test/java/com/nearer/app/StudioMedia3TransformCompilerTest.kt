@@ -43,6 +43,7 @@ class StudioMedia3TransformCompilerTest {
         assertEquals(270f, plan.rotationDegrees, 0.0001f)
         assertEquals(4f, plan.blurRadius, 0f)
         assertEquals(0.6f, plan.opacity, 0f)
+        assertFalse(plan.needsTranslation)
         assertTrue(plan.needsScaleOrRotation)
         assertTrue(plan.needsBlur)
         assertTrue(plan.needsOpacity)
@@ -53,21 +54,20 @@ class StudioMedia3TransformCompilerTest {
         assertTrue(result.isValid)
         val plan = result.plan!!
         assertNull(plan.crop)
+        assertFalse(plan.needsTranslation)
         assertFalse(plan.needsScaleOrRotation)
         assertFalse(plan.needsBlur)
         assertFalse(plan.needsOpacity)
     }
 
-    @Test fun rejectsTranslationButAllowsFeatherForTheGpuMaskPass() {
-        val translated = StudioTransformEffectPlanner.plan(transform(x = 0.2f, feather = 0.02f))
-        assertFalse(translated.isValid)
-        assertNull(translated.plan)
-        assertTrue(translated.errors.any { it.contains("translation") })
-        assertFalse(translated.errors.any { it.contains("Feathered masks") })
-
-        val feathered = StudioTransformEffectPlanner.plan(transform(feather = 0.02f))
-        assertTrue(feathered.isValid)
-        assertNotNull(feathered.plan)
+    @Test fun plansTranslationInNormalizedFrameCoordinates() {
+        val translated = StudioTransformEffectPlanner.plan(transform(x = 0.2f, y = -0.35f, feather = 0.02f))
+        assertTrue(translated.isValid)
+        val plan = translated.plan!!
+        assertEquals(0.2f, plan.translationX, 0f)
+        assertEquals(-0.35f, plan.translationY, 0f)
+        assertTrue(plan.needsTranslation)
+        assertFalse(translated.errors.any { it.contains("translation") })
     }
 
     @Test fun rejectsNonFiniteAndOutOfRangeValues() {
@@ -76,6 +76,8 @@ class StudioMedia3TransformCompilerTest {
         assertTrue(result.errors.single().contains("non-finite"))
         val invalidOpacity = StudioTransformEffectPlanner.plan(transform(opacity = 1.2f))
         assertFalse(invalidOpacity.isValid)
+        val invalidTranslation = StudioTransformEffectPlanner.plan(transform(x = 2.1f))
+        assertFalse(invalidTranslation.isValid)
     }
 
     @Test fun normalizesNegativeRotationIntoMedia3Range() {

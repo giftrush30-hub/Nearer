@@ -50,6 +50,7 @@ internal object StudioVisualRenderBridge {
         val transformCount =
             (if (transformPlan.crop != null) 1 else 0) +
             (if (transformPlan.needsScaleOrRotation) 1 else 0) +
+            (if (transformPlan.needsTranslation) 1 else 0) +
             (if (transformPlan.needsBlur) 1 else 0) +
             (if (transformPlan.needsOpacity) 1 else 0)
 

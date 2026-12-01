@@ -1,10 +1,12 @@
 package com.nearer.app
 
+import android.graphics.Matrix
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.AlphaScale
 import androidx.media3.effect.Crop
 import androidx.media3.effect.GaussianBlur
 import androidx.media3.effect.GlEffect
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.ScaleAndRotateTransformation
 
 @UnstableApi
@@ -24,12 +26,15 @@ internal data class StudioCropNdcBounds(
 
 internal data class StudioTransformEffectPlan(
     val crop: StudioCropNdcBounds?,
+    val translationX: Float,
+    val translationY: Float,
     val scaleX: Float,
     val scaleY: Float,
     val rotationDegrees: Float,
     val blurRadius: Float,
     val opacity: Float
 ) {
+    val needsTranslation: Boolean get() = translationX != 0f || translationY != 0f
     val needsScaleOrRotation: Boolean
         get() = scaleX != 1f || scaleY != 1f || rotationDegrees != 0f
     val needsBlur: Boolean get() = blurRadius > 0f
@@ -59,8 +64,6 @@ internal object StudioTransformEffectPlanner {
         val errors = mutableListOf<String>()
         if (transform.x !in -2f..2f || transform.y !in -2f..2f) {
             errors += "Layer translation is outside the supported range."
-        } else if (transform.x != 0f || transform.y != 0f) {
-            errors += "Layer translation requires the custom compositor matrix pass and is not yet supported."
         }
         if (transform.scaleX !in 0.01f..20f || transform.scaleY !in 0.01f..20f) {
             errors += "Layer scale must be within 0.01..20."
@@ -93,6 +96,8 @@ internal object StudioTransformEffectPlanner {
         return StudioTransformPlanCompilation(
             StudioTransformEffectPlan(
                 crop = crop,
+                translationX = transform.x,
+                translationY = transform.y,
                 scaleX = transform.scaleX,
                 scaleY = transform.scaleY,
                 rotationDegrees = rotation,
@@ -105,8 +110,24 @@ internal object StudioTransformEffectPlanner {
 }
 
 /**
+ * Applies translation in normalized-device coordinates. Media3's matrix transformation maps
+ * the [-1, 1] frame coordinate space in the vertex shader, so offsets are resolution-independent.
+ */
+@UnstableApi
+private class StudioTranslationMatrixEffect(
+    private val translationX: Float,
+    private val translationY: Float
+) : MatrixTransformation {
+    override fun getMatrix(presentationTimeUs: Long): Matrix =
+        Matrix().apply { setTranslate(translationX, translationY) }
+
+    override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean =
+        translationX == 0f && translationY == 0f
+}
+
+/**
  * Compiles the pure transform plan into Media3 GPU effects.
- * Translation remains rejected until the custom compositor matrix pass exists.
+ * Translation uses Media3's public matrix-transform effect contract.
  * Mask feathering is validated here and applied by the dedicated GPU mask pass.
  */
 @UnstableApi
@@ -124,6 +145,9 @@ internal object StudioMedia3TransformCompiler {
                 .setScale(plan.scaleX, plan.scaleY)
                 .setRotationDegrees(plan.rotationDegrees)
                 .build()
+        }
+        if (plan.needsTranslation) {
+            effects += StudioTranslationMatrixEffect(plan.translationX, plan.translationY)
         }
         if (plan.needsBlur) effects += GaussianBlur(plan.blurRadius)
         if (plan.needsOpacity) effects += AlphaScale(plan.opacity)
