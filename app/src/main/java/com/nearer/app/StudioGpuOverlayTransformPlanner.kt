@@ -44,8 +44,8 @@ internal object StudioGpuOverlayTransformPlanner {
         if (transform.overlayAnchorX !in -1f..1f || transform.overlayAnchorY !in -1f..1f) {
             errors += "Overlay anchor must be within -1..1."
         }
-        if (transform.scaleX <= 0f || transform.scaleY <= 0f) {
-            errors += "Overlay scale must be greater than zero."
+        if (transform.scaleX == 0f || transform.scaleY == 0f) {
+            errors += "Overlay scale must be non-zero; negative values are allowed for mirroring."
         }
         if (transform.rotationDegrees !in -36_000f..36_000f) {
             errors += "Overlay rotation is outside -36000..36000 degrees."
