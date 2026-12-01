@@ -17,6 +17,7 @@ A first-time user should be able to make a short movie using plain-language acti
 3. **Beginner language.** Use words such as “Add video”, “Cut”, “Join”, “Move”, “Add music”, “Put words on screen” and “Make video”. Explain technical controls only when the user opens advanced tools.
 4. **Ready-made first.** Prefer ready-made characters, movement clips, environments, effects and scene templates. Do not make users model, rig, script or build a game-like scene just to make a movie.
 5. **Fast, safe project saving.** Save small project changes locally and often. Saving an edit must not trigger a full video export. Preserve original media and recover project state after an interrupted session.
+   - If saved project data is corrupt or uses a newer unsupported format, open it read-only and never autosave an empty/default replacement over it.
 6. **Protect the rest of NeaRer.** Studio must be isolated from Messaging and HyperTransfer failures, loaded only when opened, and must not keep large render buffers or 3D assets resident when it is closed.
 7. **Be honest about device limits.** Check memory, graphics and codec support. Offer lower-cost previews and export settings. Do not promise a resolution or effect that the phone cannot process.
 
