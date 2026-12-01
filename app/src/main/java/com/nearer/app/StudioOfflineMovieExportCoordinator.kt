@@ -67,6 +67,21 @@ internal object StudioOfflineMovieExportCoordinator {
         require(request.minimumDurationMs in 0L..StudioRenderPlanBuilder.MAX_DURATION_MS)
         require(request.outputFile.absoluteFile != request.workingDirectory.absoluteFile)
 
+
+        val directory = request.workingDirectory
+        require(directory.exists() || directory.mkdirs()) { "Could not create the movie export work folder." }
+        val videoOnly = File.createTempFile("studio-video-only-", ".mp4", directory)
+        check(videoOnly.delete()) { "Could not prepare the temporary video-only output path." }
+        var pcmMaster: File? = null
+        var aacOnly: File? = null
+        var success = false
+
+        fun cancelled(): Boolean = !coroutineContext.isActive
+        fun progress(stage: String, percent: Int?) {
+            if (Looper.myLooper() == Looper.getMainLooper()) onProgress(stage, percent)
+            else mainHandler.post { if (coroutineContext.isActive) onProgress(stage, percent) }
+        }
+
         // Untouched single MP4 projects can be saved by copying the existing encoded file.
         request.fastCopySourceUri?.let { sourceUri ->
             progress("Saving original movie without re-encoding", 0)
@@ -106,19 +121,6 @@ internal object StudioOfflineMovieExportCoordinator {
             )
         }
 
-        val directory = request.workingDirectory
-        require(directory.exists() || directory.mkdirs()) { "Could not create the movie export work folder." }
-        val videoOnly = File.createTempFile("studio-video-only-", ".mp4", directory)
-        check(videoOnly.delete()) { "Could not prepare the temporary video-only output path." }
-        var pcmMaster: File? = null
-        var aacOnly: File? = null
-        var success = false
-
-        fun cancelled(): Boolean = !coroutineContext.isActive
-        fun progress(stage: String, percent: Int?) {
-            if (Looper.myLooper() == Looper.getMainLooper()) onProgress(stage, percent)
-            else mainHandler.post { if (coroutineContext.isActive) onProgress(stage, percent) }
-        }
 
         try {
             progress("Checking local audio sources", null)
