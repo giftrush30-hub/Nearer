@@ -90,7 +90,8 @@ private data class StudioVideoClip(
     val timelineDurationMs: Long get() = ((outMs - inMs).coerceAtLeast(0L) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
 }
 
-@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 @Composable
 internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     val context = LocalContext.current
