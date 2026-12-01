@@ -194,7 +194,7 @@ internal object StudioOfflineMovieExportCoordinator {
             }
             aacOnly = encodedAudio.file
 
-            progress("Rendering video and visual effects", null)
+            progress(if (request.transmuxVideo) "Joining compatible MP4 clips without re-encoding" else "Rendering video and visual effects", null)
             val renderComposition = if (request.transmuxVideo) {
                 Composition.Builder(request.composition.sequences).setTransmuxVideo(true).build()
             } else request.composition
