@@ -2,6 +2,7 @@ package com.nearer.app
 
 import android.content.Context
 import android.net.Uri
+import androidx.media3.common.util.UnstableApi
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -26,6 +27,7 @@ internal data class StudioOfflinePcmMixResult(
  * timeline duration allows silent movies to receive a valid, synchronized silent AAC track.
  */
 internal object StudioOfflinePcmMixPipeline {
+    @OptIn(UnstableApi::class)
     fun render(
         context: Context,
         cues: List<StudioAudioMixCue>,
