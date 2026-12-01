@@ -1305,7 +1305,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     }?.uri?.toString(),
                                     videoBitrate = exportQuality.targetBitrate,
                                     transmuxVideo = allowVideoTransmux,
-                                    allowTrimOptimization = allowTrimOptimization
+                                    allowTrimOptimization = allowTrimOptimization,
+                                    expectedVideoHeight = exportQuality.targetHeight
                                 ),
                                 onProgress = { stage, percent ->
                                     message = stage
