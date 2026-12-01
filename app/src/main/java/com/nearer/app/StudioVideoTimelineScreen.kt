@@ -584,6 +584,24 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Text("Arrange up to 12 clips in sequence. Trim each one, preview the ordered reel and optionally add a looping music bed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Text("● TIMELINE AUTO-SAVED ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Text("Start with the simple movie tools. Extra effects and technical controls are optional.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("QUICK LOOKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("cinema", "blockbuster", "warm").mapNotNull { StudioCinematicLookCatalog.find(it) }.forEach { look ->
+                        Button(onClick = {
+                            brightness = look.brightness
+                            contrast = look.contrast
+                            saturation = look.saturation
+                            selectedParticlePreset = look.particlePreset
+                            exported = null
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                            Text(look.label, fontSize = 9.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
         Button(
             onClick = { advancedTools = !advancedTools },
             modifier = Modifier.fillMaxWidth(),
