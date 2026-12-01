@@ -75,6 +75,34 @@ The 3D system should support realistic and stylized looks. Motion capture may be
 - Optional packs and memory-aware loading.
 - Only after the engine and export pipeline pass real-device tests should the full 3D workflow be advertised.
 
+## Movie editor implementation audit — 1 December 2026
+
+This is a source-code inspection, not a claim of successful device testing.
+
+### Present in the current code
+- Named local movie projects, project duplication, rename/delete, and versioned local project data.
+- A multi-clip video sequence with up to 12 clips, clip ordering, and in/out trimming.
+- Local preview and a separate export path using Media3 Transformer, offline PCM audio mixing, AAC encoding, and MP4 remuxing.
+- Original clip audio plus an optional looping music bed, with mute control.
+- Brightness, contrast and saturation adjustments.
+- Green/blue chroma key with edge softness and spill controls, plus an image/video replacement layer.
+- Static titles, up to four timed caption layers, clean cuts and fade-through-black.
+- Ready-made fire, smoke, explosion, sparks and lightning particle presets.
+- An offline Film School with six short lessons and locally stored lesson progress.
+
+### Still required before calling the movie editor complete
+- Expose and test clip splitting and a more direct timeline editing workflow.
+- Add photo/still-image clips to a movie sequence, with predictable duration and motion options.
+- Add clip speed controls and verify synchronized audio handling.
+- Implement true overlapping crossfades and additional transition presets; the current UI explicitly documents that crossfades are not supported.
+- Expand ready-made cinematic/action effects and confirm each one appears in the exported file, not only in a preview.
+- Build manual body/appearance transformations using masks, mesh warps and keyframes; automatic AI cut-outs or recognition are out of scope.
+- Add practical offline voice-style presets and verify their rendered audio output.
+- Add capability-aware export choices and verify resolution, audio/video sync, frame pacing, storage use, memory and heat on real Android phones.
+- Validate project recovery, missing source media, interrupted exports and low-storage behaviour.
+
+Do not mark a capability complete solely because a button, model, planner or preview exists. The acceptance gate is a successful exported result plus relevant automated tests and, for device-sensitive behaviour, physical Android testing.
+
 ## Acceptance checks for every Studio feature
 
 - Works with airplane mode enabled, unless the feature is explicitly marked as an optional online service.
