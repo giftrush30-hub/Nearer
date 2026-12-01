@@ -16,9 +16,9 @@ class StudioMultiTrackCodecTest {
             durationMs = 4_000L
         )
         val restored = StudioMultiTrackCodec.decode(StudioMultiTrackCodec.encode(project))
-        assertEquals(2f, restored.tracks.single().items.single().playbackSpeed)
+        assertEquals(2f, restored.tracks.single().items.single().playbackSpeed, 0.0001f)
         val legacy = """{"version":1,"durationMs":1000,"tracks":[]}"""
-        assertEquals(0L, StudioMultiTrackCodec.decode(legacy).durationMs)
+        assertEquals(1_000L, StudioMultiTrackCodec.decode(legacy).durationMs)
     }
 
     @Test fun roundTripsIndependentVideoAudioTextAndEffectTracks() {

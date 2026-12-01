@@ -6,9 +6,9 @@ internal enum class StudioRenderTrackType { VIDEO, AUDIO }
 internal data class StudioRenderClip(
     val trackId: String, val itemId: String, val sourceUri: String,
     val timelineStartMs: Long, val sourceInMs: Long, val sourceOutMs: Long,
-    val opacity: Float, val volume: Float
+    val opacity: Float, val volume: Float, val playbackSpeed: Float = 1f
 ) {
-    val durationMs: Long get() = sourceOutMs - sourceInMs
+    val durationMs: Long get() = ((sourceOutMs - sourceInMs) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
     val timelineEndMs: Long get() = timelineStartMs + durationMs
 }
 
@@ -88,7 +88,11 @@ internal object StudioRenderPlanBuilder {
                         errors += track.name + "/" + item.id + ": opacity must be between 0 and 1."
                         return@itemLoop
                     }
-                    if (!item.volume.isFinite() || item.volume !in 0f..2f) {
+                    if (!item.playbackSpeed.isFinite() || item.playbackSpeed !in 0.25f..4f) {
+                errors += track.name + "/" + item.id + ": playback speed must be between 0.25x and 4x."
+                return@itemLoop
+            }
+            if (!item.volume.isFinite() || item.volume !in 0f..2f) {
                         errors += track.name + "/" + item.id + ": volume must be between 0 and 2."
                         return@itemLoop
                     }
@@ -98,8 +102,11 @@ internal object StudioRenderPlanBuilder {
                     if (renderType == StudioRenderTrackType.VIDEO && item.volume != 1f) {
                         warnings += track.name + "/" + item.id + ": volume is ignored on video."
                     }
-                    clips += StudioRenderClip(track.id, item.id, uri, item.timelineStartMs,
-                        item.sourceInMs, item.sourceOutMs, item.opacity, item.volume)
+                    clips += StudioRenderClip(
+                        track.id, item.id, uri, item.timelineStartMs,
+                        item.sourceInMs, item.sourceOutMs, item.opacity, item.volume,
+                        playbackSpeed = item.playbackSpeed
+                    )
                 }
 
             clips.zipWithNext().forEach { (left, right) ->

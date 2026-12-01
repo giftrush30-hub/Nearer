@@ -16,6 +16,7 @@ internal data class StudioVisualRenderPlan(
         pixelEffectCount + (if (maskCount == 0) 0 else 1) + transformEffectCount
 }
 
+@UnstableApi
 internal data class StudioVisualRenderCompilation(
     val effects: List<GlEffect>,
     val errors: List<String>

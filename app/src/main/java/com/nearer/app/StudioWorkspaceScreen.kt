@@ -38,6 +38,8 @@ import org.json.JSONObject
 
 private data class StudioAsset(val uri: Uri, val name: String, val kind: String)
 
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 @Composable
 internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
     val context = LocalContext.current

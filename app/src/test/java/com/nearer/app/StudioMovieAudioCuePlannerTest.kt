@@ -6,6 +6,43 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioMovieAudioCuePlannerTest {
+    @Test fun clipSpeedChangesMovieDurationAndAudioCuePlaybackRate() {
+        val plan = StudioMovieAudioCuePlanner.build(
+            clips = listOf(
+                StudioMovieAudioClipInput(
+                    id = "fast-clip", sourceUri = "content://video/fast",
+                    timelineStartMs = 0L, sourceInMs = 0L, sourceOutMs = 8_000L,
+                    sourceDurationMs = 8_000L, hasAudioTrack = true, playbackSpeed = 2f
+                )
+            ),
+            music = null
+        )
+        assertTrue(plan.isValid)
+        assertEquals(4_000L, plan.durationMs)
+        assertEquals(2f, plan.cues.single().playbackSpeed, 0.0001f)
+        assertEquals(4_000L, plan.cues.single().durationMs)
+    }
+
+    @Test fun stillImageClipKeepsItsTimelineDurationWithoutCreatingAudioCue() {
+        val plan = StudioMovieAudioCuePlanner.build(
+            clips = listOf(
+                StudioMovieAudioClipInput(
+                    id = "photo-1",
+                    sourceUri = "content://image/photo.jpg",
+                    timelineStartMs = 0L,
+                    sourceInMs = 0L,
+                    sourceOutMs = 5_000L,
+                    sourceDurationMs = 5_000L,
+                    hasAudioTrack = false
+                )
+            ),
+            music = null
+        )
+        assertTrue(plan.isValid)
+        assertEquals(5_000L, plan.durationMs)
+        assertTrue(plan.cues.isEmpty())
+    }
+
     @Test fun videoAudioUsesPictureTrimAndTimelineOffset() {
         val plan = StudioMovieAudioCuePlanner.build(
             clips = listOf(

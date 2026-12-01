@@ -92,4 +92,5 @@ class StudioVisualRenderBridgeTest {
         assertTrue(result.effects.isEmpty())
         assertEquals(2, result.errors.size)
     }
+
 }

@@ -10,9 +10,10 @@ internal data class StudioAudioMixCue(
     val fadeInMs: Long = 0L,
     val fadeOutMs: Long = 0L,
     val pan: Float = 0f,
-    val muted: Boolean = false
+    val muted: Boolean = false,
+    val playbackSpeed: Float = 1f
 ) {
-    val durationMs: Long get() = sourceOutMs - sourceInMs
+    val durationMs: Long get() = ((sourceOutMs - sourceInMs) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
     val timelineEndMs: Long get() = timelineStartMs + durationMs
 }
 
@@ -50,6 +51,7 @@ internal object StudioAudioMixPlanner {
                 errors += cue.id + ": fade durations must fit inside the clip."
             }
             if (!cue.pan.isFinite() || cue.pan !in -1f..1f) errors += cue.id + ": pan must be between -1 and 1."
+            if (!cue.playbackSpeed.isFinite() || cue.playbackSpeed !in 0.25f..4f) errors += cue.id + ": playback speed must be between 0.25x and 4x."
         }
         return StudioAudioMixValidation(errors.distinct())
     }
@@ -66,9 +68,13 @@ internal object StudioAudioMixPlanner {
                 val fadeOutFrames = studioAudioMillisecondsToFrames(cue.fadeOutMs, sampleRate)
                 val gain = studioAudioGainAtFrame(localFrame, totalFrames, cue.gain, fadeInFrames, fadeOutFrames)
                 val (left, right) = studioAudioPanFactors(cue.pan)
+                val sourceStartFrame = studioAudioMillisecondsToFrames(cue.sourceInMs, sampleRate)
+                val sourceEndFrame = studioAudioMillisecondsToFrames(cue.sourceOutMs, sampleRate)
+                val mappedSourceFrame = (sourceStartFrame + (localFrame * cue.playbackSpeed).toLong())
+                    .coerceAtMost((sourceEndFrame - 1L).coerceAtLeast(sourceStartFrame))
                 StudioAudioMixSample(
                     cue.id,
-                    studioAudioMillisecondsToFrames(cue.sourceInMs, sampleRate) + localFrame,
+                    mappedSourceFrame,
                     gain,
                     left,
                     right

@@ -13,9 +13,10 @@ internal data class StudioTimelineItem(
     val sourceInMs: Long,
     val sourceOutMs: Long,
     val volume: Float = 1f,
-    val opacity: Float = 1f
+    val opacity: Float = 1f,
+    val playbackSpeed: Float = 1f
 ) {
-    val durationMs: Long get() = (sourceOutMs - sourceInMs).coerceAtLeast(0L)
+    val durationMs: Long get() = ((sourceOutMs - sourceInMs).coerceAtLeast(0L) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
     val timelineEndMs: Long get() = timelineStartMs + durationMs
 }
 
@@ -38,7 +39,7 @@ internal data class StudioMultiTrackProject(
  * Stores source references and edit instructions, never decoded media bytes.
  */
 internal object StudioMultiTrackCodec {
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val MAX_TRACKS = 32
     private const val MAX_ITEMS = 500
     private const val MAX_ID = 128
@@ -57,7 +58,8 @@ internal object StudioMultiTrackCodec {
                     .put("sourceInMs", item.sourceInMs)
                     .put("sourceOutMs", item.sourceOutMs)
                     .put("volume", item.volume.coerceIn(0f, 2f).toDouble())
-                    .put("opacity", item.opacity.coerceIn(0f, 1f).toDouble()))
+                    .put("opacity", item.opacity.coerceIn(0f, 1f).toDouble())
+                    .put("playbackSpeed", item.playbackSpeed.coerceIn(0.25f, 4f)))
             }
             tracks.put(JSONObject()
                 .put("id", track.id)
@@ -78,7 +80,7 @@ internal object StudioMultiTrackCodec {
         if (raw.isNullOrBlank()) return empty()
         return runCatching {
             val root = JSONObject(raw)
-            if (root.optInt("version", -1) != VERSION) return empty()
+            if (root.optInt("version", -1) !in 1..VERSION) return empty()
             val trackArray = root.optJSONArray("tracks") ?: JSONArray()
             var remainingItems = MAX_ITEMS
             val tracks = buildList {
@@ -99,7 +101,8 @@ internal object StudioMultiTrackCodec {
                                 sourceInMs = item.optLong("sourceInMs", -1L),
                                 sourceOutMs = item.optLong("sourceOutMs", -1L),
                                 volume = item.optDouble("volume", 1.0).toFloat().coerceIn(0f, 2f),
-                                opacity = item.optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f)
+                                opacity = item.optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f),
+                                playbackSpeed = item.optDouble("playbackSpeed", 1.0).toFloat().coerceIn(0.25f, 4f)
                             )
                             if (isValid(decoded)) add(decoded)
                         }
@@ -126,7 +129,7 @@ internal object StudioMultiTrackCodec {
             item.sourceOutMs > item.sourceInMs &&
             item.sourceOutMs <= MAX_DURATION_MS &&
             item.timelineEndMs <= MAX_DURATION_MS &&
-            item.volume.isFinite() && item.opacity.isFinite()
+            item.volume.isFinite() && item.opacity.isFinite() && item.playbackSpeed.isFinite() && item.playbackSpeed in 0.25f..4f
 
     private fun validText(value: String, max: Int) = value.isNotBlank() && value.length <= max
     private fun empty() = StudioMultiTrackProject(emptyList(), 0L)

@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.VideoEncoderSettings
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -22,10 +24,13 @@ internal data class StudioMovieExportClip(
     val sourceDurationMs: Long,
     val timelineStartMs: Long,
     val sourceInMs: Long,
-    val sourceOutMs: Long
+    val sourceOutMs: Long,
+    val isImage: Boolean = false,
+    val playbackSpeed: Float = 1f
 )
 
-@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 internal data class StudioOfflineMovieExportRequest(
     val composition: Composition,
     val clips: List<StudioMovieExportClip>,
@@ -34,7 +39,12 @@ internal data class StudioOfflineMovieExportRequest(
     val outputFile: File,
     val workingDirectory: File,
     val minimumDurationMs: Long = 0L,
-    val musicGain: Float = 0.7f
+    val musicGain: Float = 0.7f,
+    val fastCopySourceUri: String? = null,
+    val videoBitrate: Int? = null,
+    val transmuxVideo: Boolean = false,
+    val allowTrimOptimization: Boolean = false,
+    val expectedVideoHeight: Int? = null
 )
 
 internal data class StudioOfflineMovieExportResult(
@@ -51,7 +61,8 @@ internal data class StudioOfflineMovieExportResult(
  * probe local audio -> decode/mix PCM -> encode AAC -> render video-only -> final MP4 remux.
  * All intermediate assets are private temporary files and are removed on success or failure.
  */
-@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 internal object StudioOfflineMovieExportCoordinator {
     private const val AUDIO_SAMPLE_RATE = 48_000
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -66,26 +77,76 @@ internal object StudioOfflineMovieExportCoordinator {
         require(request.minimumDurationMs in 0L..StudioRenderPlanBuilder.MAX_DURATION_MS)
         require(request.outputFile.absoluteFile != request.workingDirectory.absoluteFile)
 
+
         val directory = request.workingDirectory
         require(directory.exists() || directory.mkdirs()) { "Could not create the movie export work folder." }
-        val videoOnly = File.createTempFile("studio-video-only-", ".mp4", directory)
-        check(videoOnly.delete()) { "Could not prepare the temporary video-only output path." }
-        var pcmMaster: File? = null
-        var aacOnly: File? = null
-        var success = false
-
         fun cancelled(): Boolean = !coroutineContext.isActive
         fun progress(stage: String, percent: Int?) {
             if (Looper.myLooper() == Looper.getMainLooper()) onProgress(stage, percent)
             else mainHandler.post { if (coroutineContext.isActive) onProgress(stage, percent) }
         }
 
+        // Untouched single MP4 projects can be saved by copying the existing encoded file.
+        request.fastCopySourceUri?.let { sourceUri ->
+            progress("Saving original movie without re-encoding", 0)
+            val result = withContext(Dispatchers.IO) {
+                val uri = Uri.parse(sourceUri)
+                require(context.contentResolver.getType(uri)?.equals("video/mp4", ignoreCase = true) == true)
+                var copiedBytes = 0L
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    request.outputFile.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            check(!cancelled()) { "Movie save was cancelled." }
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            copiedBytes += count
+                        }
+                        output.flush()
+                    }
+                } ?: error("Could not open the selected MP4 file.")
+                check(copiedBytes >= 12L && hasMp4FileTypeBox(request.outputFile)) {
+                    "The copied file did not pass MP4 container validation."
+                }
+                val retriever = android.media.MediaMetadataRetriever()
+                val facts = try {
+                    retriever.setDataSource(request.outputFile.absolutePath)
+                    StudioExportOutputFacts(
+                        isMp4 = hasMp4FileTypeBox(request.outputFile),
+                        videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+                        videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
+                        durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
+                        rotationDegrees = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                    )
+                } finally { retriever.release() }
+                val validationErrors = StudioExportOutputValidator.validate(facts, request.minimumDurationMs)
+                check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
+                Pair(facts.durationMs, request.outputFile.length())
+            }
+            progress("Movie saved without re-encoding", 100)
+            return StudioOfflineMovieExportResult(
+                file = request.outputFile, durationMs = result.first,
+                videoSamples = 0L, audioSamples = 0L, bytes = result.second,
+                warnings = listOf("Fast save copied the original MP4 unchanged; no effects or edits were rendered.")
+            )
+        }
+
+
+        val videoOnly = File.createTempFile("studio-video-only-", ".mp4", directory)
+        check(videoOnly.delete()) { "Could not prepare the temporary video-only output path." }
+        var pcmMaster: File? = null
+        var aacOnly: File? = null
+        var success = false
+
         try {
             progress("Checking local audio sources", null)
             val clipInputs = withContext(Dispatchers.IO) {
                 request.clips.map { clip ->
                     check(!cancelled()) { "Movie export was cancelled." }
-                    val source = StudioMovieAudioSourceProbe.inspect(context, Uri.parse(clip.sourceUri))
+                    val hasAudioTrack = if (clip.isImage) false else {
+                        StudioMovieAudioSourceProbe.inspect(context, Uri.parse(clip.sourceUri)).hasAudioTrack
+                    }
                     StudioMovieAudioClipInput(
                         id = clip.id,
                         sourceUri = clip.sourceUri,
@@ -93,7 +154,8 @@ internal object StudioOfflineMovieExportCoordinator {
                         sourceInMs = clip.sourceInMs,
                         sourceOutMs = clip.sourceOutMs,
                         sourceDurationMs = clip.sourceDurationMs,
-                        hasAudioTrack = source.hasAudioTrack
+                        hasAudioTrack = hasAudioTrack,
+                        playbackSpeed = clip.playbackSpeed
                     )
                 }
             }
@@ -142,8 +204,18 @@ internal object StudioOfflineMovieExportCoordinator {
             }
             aacOnly = encodedAudio.file
 
-            progress("Rendering video and visual effects", null)
-            renderVideoOnly(context, request.composition, videoOnly)
+            progress(if (request.transmuxVideo) "Joining compatible MP4 clips without re-encoding" else "Rendering video and visual effects", null)
+            val renderComposition = if (request.transmuxVideo) {
+                Composition.Builder(request.composition.sequences).setTransmuxVideo(true).build()
+            } else request.composition
+            try {
+                renderVideoOnly(context, renderComposition, videoOnly, request.allowTrimOptimization, request.videoBitrate)
+            } catch (failure: Throwable) {
+                if (!request.transmuxVideo || cancelled()) throw failure
+                videoOnly.delete()
+                progress("Fast join was not supported by this device; switching to normal rendering", null)
+                renderVideoOnly(context, request.composition, videoOnly, false, request.videoBitrate)
+            }
 
             check(!cancelled()) { "Movie export was cancelled." }
             progress("Assembling final MP4", 0)
@@ -159,6 +231,23 @@ internal object StudioOfflineMovieExportCoordinator {
                     }
                 )
             }
+            val outputFacts = withContext(Dispatchers.IO) {
+                val retriever = android.media.MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(muxed.file.absolutePath)
+                    StudioExportOutputFacts(
+                        isMp4 = hasMp4FileTypeBox(muxed.file),
+                        videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+                        videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
+                        durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
+                        rotationDegrees = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                    )
+                } finally { retriever.release() }
+            }
+            val validationErrors = StudioExportOutputValidator.validate(
+                outputFacts, request.minimumDurationMs, request.expectedVideoHeight
+            )
+            check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
             success = true
             progress("Movie export complete", 100)
             return StudioOfflineMovieExportResult(
@@ -177,14 +266,35 @@ internal object StudioOfflineMovieExportCoordinator {
         }
     }
 
+    private fun hasMp4FileTypeBox(file: File): Boolean = runCatching {
+        java.io.RandomAccessFile(file, "r").use { input ->
+            input.seek(4L)
+            val type = ByteArray(4)
+            input.readFully(type)
+            String(type, Charsets.US_ASCII) == "ftyp"
+        }
+    }.getOrDefault(false)
+
     private suspend fun renderVideoOnly(
         context: Context,
         composition: Composition,
-        outputFile: File
+        outputFile: File,
+        allowTrimOptimization: Boolean,
+        videoBitrate: Int?
     ) = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine<Unit> { continuation ->
             try {
-                val activeTransformer = Transformer.Builder(context)
+                val transformerBuilder = Transformer.Builder(context)
+                if (allowTrimOptimization) transformerBuilder.experimentalSetTrimOptimizationEnabled(true)
+                videoBitrate?.let { bitrate ->
+                    require(bitrate in 500_000..20_000_000) { "Selected export bitrate is outside the safe range." }
+                    transformerBuilder.setEncoderFactory(
+                        DefaultEncoderFactory.Builder(context)
+                            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).build())
+                            .build()
+                    )
+                }
+                val activeTransformer = transformerBuilder
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             continuation.completeSafely(Result.success(Unit))

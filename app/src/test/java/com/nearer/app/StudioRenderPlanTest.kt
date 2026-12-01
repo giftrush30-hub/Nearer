@@ -18,6 +18,22 @@ class StudioRenderPlanTest {
         ), durationMs = 8_000L
     )
 
+    @Test fun speedAdjustedDurationIsPreservedInRenderPlan() {
+        val item = StudioTimelineItem(
+            id = "fast", sourceUri = "content://video/a", timelineStartMs = 0L,
+            sourceInMs = 0L, sourceOutMs = 8_000L, playbackSpeed = 2f
+        )
+        val plan = StudioRenderPlanBuilder.build(
+            StudioMultiTrackProject(
+                tracks = listOf(StudioTimelineTrack("video", "Video", StudioTrackKind.VIDEO, items = listOf(item))),
+                durationMs = 4_000L
+            )
+        )
+        assertTrue(plan.isValid)
+        assertEquals(4_000L, plan.durationMs)
+        assertEquals(2f, plan.videoTracks.single().clips.single().playbackSpeed, 0.0001f)
+    }
+
     @Test fun createsIndependentVideoAndAudioRenderLanes() {
         val plan = StudioRenderPlanBuilder.build(project())
         assertTrue(plan.isValid)
