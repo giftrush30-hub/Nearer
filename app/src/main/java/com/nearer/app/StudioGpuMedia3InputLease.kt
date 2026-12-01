@@ -89,5 +89,8 @@ internal class StudioGpuMedia3LeaseRegistry {
         return releasedCount
     }
 
+    @Synchronized
+    fun contains(token: Long): Boolean = leases.containsKey(token)
+
     fun size(): Int = leases.size
 }
