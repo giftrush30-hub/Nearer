@@ -87,5 +87,18 @@ internal class LibraryAnnotationsDatabase(context: Context) :
         return out
     }
 
+    fun update(
+        id: String, quote: String, body: String, colorArgb: Long
+    ): Boolean {
+        require(quote.length <= 16_384 && body.length <= 100_000)
+        val values = ContentValues().apply {
+            put("quote", quote)
+            put("body", body)
+            put("color_argb", colorArgb)
+            put("updated_at", System.currentTimeMillis())
+        }
+        return writableDatabase.update("annotations", values, "id=?", arrayOf(id)) == 1
+    }
+
     fun delete(id: String) { writableDatabase.delete("annotations", "id=?", arrayOf(id)) }
 }
