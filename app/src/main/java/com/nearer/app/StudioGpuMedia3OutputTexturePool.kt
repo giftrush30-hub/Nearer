@@ -69,7 +69,13 @@ internal class StudioGpuMedia3OutputTexturePool(
 
             val sync = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
             check(sync != 0L) { "Unable to fence Studio output texture; refusing to publish an unsynchronized frame." }
-            GLES20.glFlush()
+            try {
+                GLES20.glFlush()
+                checkGl("submitting Studio output fence")
+            } catch (failure: Throwable) {
+                GLES30.glDeleteSync(sync)
+                throw failure
+            }
             synchronized(this) {
                 inUseByTimestamp.getOrPut(presentationTimeUs) { ArrayDeque() }.addLast(slot)
             }
