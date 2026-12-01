@@ -105,34 +105,34 @@ JVM tests use a recording producer to verify metadata retention, exactly-once re
 
 ## Media3 cross-context fence lifecycle (new)
 
-`StudioGpuMedia3FenceLifecycle` adds the synchronization half of the producer-lease contract. It requires an OpenGL ES 3.0 context shared with Media3's producer contexts:
+`StudioGpuMedia3FenceLifecycle` adds explicit cross-context synchronization for sources that actually supply a GLsync handle. It requires an OpenGL ES 3.0 context shared with the producer context:
 
-- `awaitProducerWrite(syncObject)` rejects zero/invalid fence handles and queues `glWaitSync` before sampling a producer texture. A zero Media3 sync object is treated as a hard failure; it is never silently replaced with an unsafe assumption that the texture is ready.
+- `awaitProducerWrite(syncObject)` rejects zero/invalid supplied fence handles and queues `glWaitSync` before sampling. A supplied zero handle is a hard failure; absence of a handle is represented separately as `null`.
 - After the blend draw, `fenceConsumedInputs(tokens)` inserts a consumer fence and flushes the command stream. Producer slots remain retained.
 - `pollCompletedReads()` performs non-blocking `glClientWaitSync` polling. Only a signaled consumer fence permits producer output release. Timed-out fences remain pending; failed/unknown statuses fail closed.
 - Release failures remain queued for retry. Shutdown uses one deliberate `glFinish` before draining pending fences and all remaining leases; this blocking path is for teardown, not every preview frame.
 
-The fence tracker is a lifecycle primitive, not yet a connected Media3 `VideoCompositor` implementation. The graph still needs to route every input callback through producer-fence wait, frame synchronization, blend rendering, consumer-fence retention, output publication, and producer release. It must also establish a shared EGL context and GLES 3.0 capability before enabling this path. Existing source-over preview/export remains the active production path.
+The fence tracker is a lifecycle primitive, not yet a connected Media3 `VideoCompositor` implementation. Important API distinction: Media3 `VideoCompositor.queueInputTexture` supplies the producer, texture info, colour info and timestamp, but **does not supply a producer syncObject**. The separate `GlTextureProducer.Listener.onTextureRendered` callback does supply a syncObject. Therefore a future `VideoCompositor` adapter must not invent an input fence; it must use the same shared-context/serialized GL-executor ownership contract as Media3's own `DefaultVideoCompositor`, and only call `awaitProducerWrite` when an upstream callback genuinely provides a sync handle. The adapter still needs to coordinate frame synchronization, blend rendering, consumer-fence retention, output publication and producer release. Existing source-over preview/export remains the active production path.
 
 The Media3 listener contract defines `syncObject` as a GL sync inserted after the producer's last write, with zero meaning `glFenceSync` failed; Android GLES30 exposes server-side `glWaitSync`, `glFenceSync` and non-blocking `glClientWaitSync`. See the official [Media3 texture listener API](https://developer.android.com/reference/androidx/media3/effect/GlTextureProducer.Listener) and [Android GLES30 API](https://developer.android.com/reference/android/opengl/GLES30).
 
 
 ## Synchronized Media3 batch execution bridge (new)
 
-`StudioGpuMedia3BlendBatchPlanner` converts one synchronizer batch plus its retained Media3 leases into a validated, back-to-front GPU render plan. It requires exact agreement between frame IDs and layer configurations, validates lease identity/timestamps, enforces the 1 ms batch cadence, requires distinct producer textures/tokens and non-zero producer fences, and sorts by z-index with input ID as a stable tie-breaker.
+`StudioGpuMedia3BlendBatchPlanner` converts one synchronizer batch plus its retained Media3 leases into a validated, back-to-front GPU render plan. It requires exact agreement between frame IDs and layer configurations, validates lease identity/timestamps, enforces the 1 ms batch cadence, requires distinct producer textures/tokens, validates any supplied producer fence, and sorts by z-index with input ID as a stable tie-breaker.
 
 `StudioGpuMedia3BlendBatchProcessor` now executes the runtime sequence for one batch:
 
 1. Resolve every frame token to its retained Media3 input lease.
 2. Validate the complete batch before issuing GL work.
-3. Queue a producer-fence wait for each input.
+3. Queue a producer-fence wait only for inputs that explicitly carry a producer sync handle; ordinary `queueInputTexture` inputs use the graph's shared-context serialized path.
 4. Render the ordered texture layers through `StudioGpuBlendPassRenderer`.
 5. Insert a consumer fence for all sampled tokens; the lease registry retains those slots until the consumer fence signals.
 6. Return the rendered texture ID and primary timestamp to the future graph publisher.
 
 If a GL step fails, it invokes scoped `glFinish` recovery for that batch and releases its producer slots; unrelated pending batches remain tracked. The graph still owns output texture publication, downstream output-slot lifecycle, and Media3 listener callbacks.
 
-This is now an executable batch-processing bridge, but it is **not yet a complete VideoCompositor/VideoGraph adapter** and does not switch the user-facing preview or export route. Output texture publication and graph lifecycle remain separate work. The planner has JVM tests for ordering, exact input matching, lease identity, timestamp tolerance, opacity/mode validation, fence presence and texture/token alias rejection.
+This is now an executable batch-processing bridge, but it is **not yet a complete VideoCompositor/VideoGraph adapter** and does not switch the user-facing preview or export route. Output texture publication and graph lifecycle remain separate work. The planner has JVM tests for ordering, exact input matching, lease identity, timestamp tolerance, opacity/mode validation, optional fence handling and texture/token alias rejection.
 
 
 ## Bounded Media3 output texture producer (new)
