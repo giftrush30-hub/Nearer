@@ -180,3 +180,27 @@ The batch layer config also now has a direct `fromOverlaySettings` adapter. It c
 ## Combined GPU memory guard (new)
 
 The render-to-output pipeline now validates the combined allocation, not just each component independently: two RGBA8 ping-pong targets plus the configured RGBA8 output slots must fit within a 128 MiB total GPU budget. This prevents a renderer configuration and a separately valid output pool from jointly exceeding the mobile memory ceiling. The arithmetic is overflow-safe, and the pipeline also verifies exact renderer/output-pool dimensions. JVM tests cover Full HD with four slots, 4K with one slot, over-budget combinations and invalid/overflow-sized dimensions.
+
+
+## Serialized Media3 compositor session orchestration (new)
+
+`StudioGpuMedia3CompositorSession` now owns the runtime hand-off between the bounded frame synchronizer, retained Media3 input leases, GPU fence lifecycle and output publisher. The session is deliberately constructed and called on one serialized GL executor:
+
+- `offerInputTexture` retains the producer slot before queueing its token. Unknown, ended, non-monotonic and over-capacity inputs are returned immediately to their producer on the GL thread.
+- `drain` polls completed GPU reads, releases synchronizer-discarded frames, and publishes ready batches in primary-input timestamp order.
+- When the output pool reports back-pressure, the exact synchronized batch remains pending with all producer leases retained. A graph adapter must call `drain` again after downstream releases an output slot.
+- `signalEndOfInput` allows the synchronizer to discard frames that can no longer match a completed input.
+- `close` stops accepting frames and uses the fence controller's blocking teardown path before asserting that no producer leases remain.
+
+The session accepts small interfaces for its lease store, fence controller and batch publisher so ownership, back-pressure and shutdown can be tested without a live EGL context. It is an executable orchestration boundary, **not** a Media3 `VideoCompositor` or `VideoGraph` implementation. The existing source-over path remains active until the graph is connected.
+
+## Media3 1.11.1 custom graph integration decision
+
+The Media3 1.11.1 source audit confirms that `MultipleInputVideoGraph.initialize()` constructs `DefaultVideoCompositor` directly; its factory accepts a `DefaultVideoFrameProcessor.Factory`, not a `VideoCompositor.Factory`. Therefore it cannot be configured to use Studio's renderer by passing a different compositor factory. `MultipleInputVideoGraph` is final, so subclass replacement is not available either.
+
+The supported extension point is `CompositionPlayer.Builder.setVideoGraphFactory(VideoGraph.Factory)`. A production custom graph must implement the complete `VideoGraph` contract: input registration/surfaces, input-stream registration, texture/bitmap/frame queueing, composition effects and settings, output-surface lifecycle, render scheduling, flush, end-of-input, redraw/timestamp reporting and release. It must also preserve Media3's input-frame processed callbacks and output listener ordering. This is a distinct integration project, not a safe one-method adapter.
+
+Official source references:
+- [Media3 1.11.1 VideoGraph.java](https://github.com/androidx/media/blob/1.11.1/libraries/common/src/main/java/androidx/media3/common/VideoGraph.java)
+- [Media3 1.11.1 MultipleInputVideoGraph.java](https://github.com/androidx/media/blob/1.11.1/libraries/effect/src/main/java/androidx/media3/effect/MultipleInputVideoGraph.java)
+- [CompositionPlayer.Builder.setVideoGraphFactory](https://developer.android.com/reference/androidx/media3/transformer/CompositionPlayer.Builder#setVideoGraphFactory(androidx.media3.common.VideoGraph.Factory))
