@@ -30,4 +30,19 @@ class StudioMeshWarpPlannerTest {
         assertTrue(errors.any { it.contains("unique") })
         assertTrue(errors.any { it.contains("finite") })
     }
+    @Test fun computesPixelAspectScaleForLandscapePortraitAndSquareFrames() {
+        assertEquals(16f / 9f, StudioMeshWarpPlanner.pixelAspectScale(1920, 1080), 0.0001f)
+        assertEquals(9f / 16f, StudioMeshWarpPlanner.pixelAspectScale(1080, 1920), 0.0001f)
+        assertEquals(1f, StudioMeshWarpPlanner.pixelAspectScale(720, 720), 0.0001f)
+    }
+
+    @Test fun rejectsInvalidFrameDimensionsForWarpAspectScale() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            StudioMeshWarpPlanner.pixelAspectScale(0, 1080)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            StudioMeshWarpPlanner.pixelAspectScale(1920, -1)
+        }
+    }
+
 }

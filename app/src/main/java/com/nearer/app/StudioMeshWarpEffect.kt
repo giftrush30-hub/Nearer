@@ -26,6 +26,12 @@ internal data class StudioMeshWarpSettings(val pins: List<StudioMeshWarpPin>)
 internal object StudioMeshWarpPlanner {
     const val MAX_PINS = 8
 
+    /** Horizontal UV scale that makes shader distances circular in output pixels. */
+    fun pixelAspectScale(width: Int, height: Int): Float {
+        require(width > 0 && height > 0) { "Frame dimensions must be positive." }
+        return width.toFloat() / height.toFloat()
+    }
+
     fun validate(settings: StudioMeshWarpSettings): List<String> = buildList {
         if (settings.pins.size > MAX_PINS) add("Manual shape warp supports at most $MAX_PINS control points.")
         if (settings.pins.map { it.id }.toSet().size != settings.pins.size) add("Shape-warp control point IDs must be unique.")
@@ -99,7 +105,17 @@ private class StudioMeshWarpShaderProgram(
         }
     }
 
-    override fun configure(inputWidth: Int, inputHeight: Int): Size = Size(inputWidth, inputHeight)
+    override fun configure(inputWidth: Int, inputHeight: Int): Size {
+        return try {
+            glProgram.setFloatUniform(
+                "uFrameAspect",
+                StudioMeshWarpPlanner.pixelAspectScale(inputWidth, inputHeight)
+            )
+            Size(inputWidth, inputHeight)
+        } catch (error: GlUtil.GlException) {
+            throw VideoFrameProcessingException(error)
+        }
+    }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         try {
