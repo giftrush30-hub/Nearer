@@ -68,7 +68,8 @@ internal object StudioMultiTrackEditor {
         val track = project.tracks.firstOrNull { it.id == trackId } ?: return null
         if (track.locked || sourceInMs < 0L || sourceOutMs <= sourceInMs || sourceOutMs > 86_400_000L) return null
         val trimming = track.items.firstOrNull { it.id == itemId } ?: return null
-        if (trimming.timelineStartMs + (sourceOutMs - sourceInMs) > 86_400_000L) return null
+        val trimmedDurationMs = ((sourceOutMs - sourceInMs) / trimming.playbackSpeed.coerceIn(0.25f, 4f)).toLong()
+        if (trimming.timelineStartMs > 86_400_000L - trimmedDurationMs) return null
         val updated = project.tracks.map { lane ->
             if (lane.id != trackId) lane else lane.copy(items = lane.items.map { item ->
                 if (item.id == itemId) item.copy(sourceInMs = sourceInMs, sourceOutMs = sourceOutMs) else item
@@ -109,7 +110,10 @@ internal object StudioMultiTrackEditor {
         if (track.locked) return null
         val item = track.items.firstOrNull { it.id == itemId } ?: return null
         if (splitSourceMs <= item.sourceInMs || splitSourceMs >= item.sourceOutMs) return null
-        val firstDuration = splitSourceMs - item.sourceInMs
+        // Split timeline position must use playback-speed-adjusted duration, not source time.
+        // Derive the first segment from the total minus the second to avoid a rounding gap.
+        val secondDuration = ((item.sourceOutMs - splitSourceMs) / item.playbackSpeed.coerceIn(0.25f, 4f)).toLong()
+        val firstDuration = item.durationMs - secondDuration
         val second = item.copy(id = UUID.randomUUID().toString(),
             timelineStartMs = item.timelineStartMs + firstDuration, sourceInMs = splitSourceMs)
         if (second.timelineEndMs > 86_400_000L) return null
