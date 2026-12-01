@@ -1191,7 +1191,17 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     speedIsNormal = clips.all { it.playbackSpeed == 1f },
                     originalQualitySelected = exportQuality == StudioExportQuality.ORIGINAL
                 )
-                message = if (allowVideoTransmux) "Preparing a no-reencode MP4 join…" else "Preparing the complete movie export…"
+                val allowTrimOptimization = clips.singleOrNull()?.let { clip ->
+                    !clip.isImage && (clip.inMs > 0L || clip.outMs < clip.durationMs) &&
+                        clip.playbackSpeed == 1f &&
+                        context.contentResolver.getType(clip.uri)?.equals("video/mp4", ignoreCase = true) == true &&
+                        brightness == 0f && contrast == 0f && saturation == 0f &&
+                        !chromaKeyEnabled && !manualMaskEnabled && replacementBackground == null &&
+                        textOverlay.text.isBlank() && captionLayers.isEmpty() && selectedParticlePreset == null &&
+                        transitionStyle == StudioVideoTransitionStyle.CUT &&
+                        exportQuality == StudioExportQuality.ORIGINAL
+                } == true
+                message = if (allowVideoTransmux) "Preparing a no-reencode MP4 join…" else if (allowTrimOptimization) "Preparing an optimized MP4 trim…" else "Preparing the complete movie export…"
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
                     val item = mediaItemForClip(clip)
                     // Audio is rendered separately through the offline PCM/AAC pipeline so clip
@@ -1277,7 +1287,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                         )
                                     }?.uri?.toString(),
                                     videoBitrate = exportQuality.targetBitrate,
-                                    transmuxVideo = allowVideoTransmux
+                                    transmuxVideo = allowVideoTransmux,
+                                    allowTrimOptimization = allowTrimOptimization
                                 ),
                                 onProgress = { stage, percent ->
                                     message = stage
