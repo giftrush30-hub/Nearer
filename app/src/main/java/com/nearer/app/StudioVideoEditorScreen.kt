@@ -118,7 +118,9 @@ internal fun StudioVideoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                 exportedFile = null
                 exportMessage = "Preparing your trimmed video…"
                 val folder = File(context.filesDir, "studio-exports").apply { mkdirs() }
-                val output = File(folder, "NeaRer_Cut_${System.currentTimeMillis()}.mp4")
+                val exportId = "cut-${System.currentTimeMillis()}"
+                val pending = StudioExportFiles.pendingFile(folder, exportId)
+                val output = StudioExportFiles.finalFile(folder, exportId)
                 val clip = MediaItem.Builder().setUri(uri).setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build()
                 ).build()
@@ -126,16 +128,23 @@ internal fun StudioVideoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                 val transformer = Transformer.Builder(context).addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         exportBusy = false
-                        exportedFile = output
-                        exportMessage = "Export complete · ${output.length() / 1024L} KB saved on this device."
+                        if (StudioExportFiles.publish(pending, output)) {
+                            exportedFile = output
+                            exportMessage = "Export complete · ${output.length() / 1024L} KB saved on this device."
+                        } else {
+                            StudioExportFiles.discard(pending)
+                            exportMessage = "The trimmed video could not be safely saved. Your original video is unchanged."
+                        }
                     }
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                         exportBusy = false
+                        StudioExportFiles.discard(pending)
                         exportMessage = "Export failed: ${exportException.message ?: "unsupported media or device encoder error"}"
                     }
                 }).build()
-                runCatching { transformer.start(edited, output.absolutePath) }.onFailure {
+                runCatching { transformer.start(edited, pending.absolutePath) }.onFailure {
                     exportBusy = false
+                    StudioExportFiles.discard(pending)
                     exportMessage = "Could not start export: ${it.message ?: "unknown error"}"
                 }
             }
