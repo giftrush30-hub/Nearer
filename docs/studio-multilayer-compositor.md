@@ -101,3 +101,17 @@ JVM tests cover request preflight (dimensions, texture IDs, opacity, mode codes 
 `StudioGpuMedia3LeaseRegistry` maps synchronizer tokens to those leases, rejects duplicate tokens, and drains/release-all deterministically. Its release methods must be called by the compositor's GL executor after the last GPU read. It does not dispatch threads or claim to wait for GPU completion itself.
 
 JVM tests use a recording producer to verify metadata retention, exactly-once release, duplicate token rejection, and registry draining. The actual Media3 graph callback wiring is still not implemented. Media3's public `VideoCompositor.queueInputTexture` API provides the producer, texture info, color info and timestamp; the compositor must retain these until its GL work has completed, then release the producer slot. See the official [VideoCompositor API](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor) and [GlTextureInfo API](https://developer.android.com/reference/androidx/media3/common/GlTextureInfo).
+
+
+## Media3 cross-context fence lifecycle (new)
+
+`StudioGpuMedia3FenceLifecycle` adds the synchronization half of the producer-lease contract. It requires an OpenGL ES 3.0 context shared with Media3's producer contexts:
+
+- `awaitProducerWrite(syncObject)` rejects zero/invalid fence handles and queues `glWaitSync` before sampling a producer texture. A zero Media3 sync object is treated as a hard failure; it is never silently replaced with an unsafe assumption that the texture is ready.
+- After the blend draw, `fenceConsumedInputs(tokens)` inserts a consumer fence and flushes the command stream. Producer slots remain retained.
+- `pollCompletedReads()` performs non-blocking `glClientWaitSync` polling. Only a signaled consumer fence permits producer output release. Timed-out fences remain pending; failed/unknown statuses fail closed.
+- Release failures remain queued for retry. Shutdown uses one deliberate `glFinish` before draining pending fences and all remaining leases; this blocking path is for teardown, not every preview frame.
+
+The fence tracker is a lifecycle primitive, not yet a connected Media3 `VideoCompositor` implementation. The graph still needs to route every input callback through producer-fence wait, frame synchronization, blend rendering, consumer-fence retention, output publication, and producer release. It must also establish a shared EGL context and GLES 3.0 capability before enabling this path. Existing source-over preview/export remains the active production path.
+
+The Media3 listener contract defines `syncObject` as a GL sync inserted after the producer's last write, with zero meaning `glFenceSync` failed; Android GLES30 exposes server-side `glWaitSync`, `glFenceSync` and non-blocking `glClientWaitSync`. See the official [Media3 texture listener API](https://developer.android.com/reference/androidx/media3/effect/GlTextureProducer.Listener) and [Android GLES30 API](https://developer.android.com/reference/android/opengl/GLES30).
