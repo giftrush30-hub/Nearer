@@ -79,8 +79,13 @@ internal object StudioOfflinePcmMixPipeline {
                     val key = uri to profile
                     polishedFiles[key] ?: run {
                         onProgress("Applying offline ${profile.title} voice polish", index.toLong(), activeCues.size.toLong())
-                        StudioVocalPcmFileProcessor.process(decoded, workingDirectory, profile, isCancelled)
-                            .also { polishedFiles[key] = it }
+                        StudioVocalPcmFileProcessor.process(
+                            source = decoded,
+                            outputDirectory = workingDirectory,
+                            profile = profile,
+                            isCancelled = isCancelled,
+                            onProgress = { done, total -> onProgress("Applying offline ${profile.title} voice polish", done, total) }
+                        ).also { polishedFiles[key] = it }
                     }
                 } ?: decoded
                 sources[cue.id] = sources[prepared.file.absolutePath]
