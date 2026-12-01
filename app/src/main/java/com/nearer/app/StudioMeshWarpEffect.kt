@@ -46,6 +46,12 @@ internal object StudioMeshWarpPlanner {
                 if (pin.radius !in 0.01f..0.5f) add(pin.id + ": influence radius must be within 1%..50% of the picture.")
             }
         }
+        settings.keyframes.forEach { keyframe ->
+            if (keyframe.pins != settings.pins) {
+                val keyframeErrors = validate(StudioMeshWarpSettings(keyframe.pins))
+                addAll(keyframeErrors.map { "Keyframe ${keyframe.timeMs}ms: $it" })
+            }
+        }
         addAll(StudioMeshWarpKeyframePlanner.validate(settings.pins, settings.keyframes))
     }
 }
