@@ -17,7 +17,7 @@ internal class StudioGpuMedia3FrameOutputPipeline(
     private val outputPool: StudioGpuMedia3OutputTexturePool,
     private val outputWidth: Int,
     private val outputHeight: Int
-) {
+) : StudioGpuMedia3BatchPublisher {
     init {
         val memoryErrors = StudioGpuMedia3PipelineMemoryPolicy.validate(
             outputWidth, outputHeight, outputPool.configuredCapacity
