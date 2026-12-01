@@ -484,7 +484,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             player.clearMediaItems()
             useCompositionPreview = false
         } else {
-            val canLayerPreview = (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null && !compositionPreviewFailed
+            val canLayerPreview = ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null || transitionStyle == StudioVideoTransitionStyle.CROSSFADE) && !compositionPreviewFailed
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
@@ -498,28 +498,44 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                     editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
-                val sequences = mutableListOf(EditedMediaItemSequence.Builder(videoItems).build())
-                val backgroundUri = replacementBackground!!
-                val backgroundMime = context.contentResolver.getType(backgroundUri).orEmpty()
-                val backgroundIsImage = backgroundMime.startsWith("image/")
-                val backgroundMedia = if (backgroundIsImage) {
-                    MediaItem.Builder().setUri(backgroundUri).setImageDurationMs(movieDurationMs).build()
-                } else MediaItem.fromUri(backgroundUri)
-                val backgroundEditedBuilder = EditedMediaItem.Builder(backgroundMedia).setRemoveAudio(true)
-                if (!backgroundIsImage) {
-                    val backgroundDurationMs = withContext(Dispatchers.IO) {
-                        val retriever = MediaMetadataRetriever()
-                        try {
-                            retriever.setDataSource(context, backgroundUri)
-                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                                ?: error("Could not read the replacement video's duration.")
-                        } finally { runCatching { retriever.release() } }
+                val useCrossfade = transitionStyle == StudioVideoTransitionStyle.CROSSFADE
+                val crossfadeComposition = if (useCrossfade) {
+                    StudioCrossfadeMedia3SequenceBuilder.build(
+                        items = videoItems,
+                        clipDurationsMs = clips.map { it.timelineDurationMs },
+                        transitionDurationMs = transitionDurationMs,
+                        replacementBackgroundLayout = replacementBackground
+                            ?.takeIf { chromaKeyEnabled || manualMaskEnabled }
+                            ?.let { backgroundLayout }
+                    )
+                } else null
+                val sequences = mutableListOf<EditedMediaItemSequence>()
+                if (crossfadeComposition != null) sequences.addAll(crossfadeComposition.videoSequences)
+                else sequences.add(EditedMediaItemSequence.Builder(videoItems).build())
+
+                if (replacementBackground != null && (chromaKeyEnabled || manualMaskEnabled)) {
+                    val backgroundUri = replacementBackground!!
+                    val backgroundMime = context.contentResolver.getType(backgroundUri).orEmpty()
+                    val backgroundIsImage = backgroundMime.startsWith("image/")
+                    val backgroundMedia = if (backgroundIsImage) {
+                        MediaItem.Builder().setUri(backgroundUri).setImageDurationMs(movieDurationMs).build()
+                    } else MediaItem.fromUri(backgroundUri)
+                    val backgroundEditedBuilder = EditedMediaItem.Builder(backgroundMedia).setRemoveAudio(true)
+                    if (!backgroundIsImage) {
+                        val backgroundDurationMs = withContext(Dispatchers.IO) {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(context, backgroundUri)
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                                    ?: error("Could not read the replacement video's duration.")
+                            } finally { runCatching { retriever.release() } }
+                        }
+                        require(backgroundDurationMs > 0L) { "Replacement background video has no readable duration." }
+                        backgroundEditedBuilder.setDurationUs(backgroundDurationMs * 1_000L)
                     }
-                    require(backgroundDurationMs > 0L) { "Replacement background video has no readable duration." }
-                    backgroundEditedBuilder.setDurationUs(backgroundDurationMs * 1_000L)
+                    sequences.add(EditedMediaItemSequence.Builder(listOf(backgroundEditedBuilder.build()))
+                        .setIsLooping(!backgroundIsImage).build())
                 }
-                sequences.add(EditedMediaItemSequence.Builder(listOf(backgroundEditedBuilder.build()))
-                    .setIsLooping(!backgroundIsImage).build())
 
                 if (backgroundAudio != null && !musicMuted) {
                     val musicUri = backgroundAudio!!
@@ -537,9 +553,14 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .build()
                     sequences.add(EditedMediaItemSequence.Builder(listOf(musicItem)).setIsLooping(true).build())
                 }
-                val composition = Composition.Builder(sequences)
-                    .setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
-                    .build()
+                val compositionBuilder = Composition.Builder(sequences)
+                when {
+                    crossfadeComposition != null -> compositionBuilder
+                        .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
+                    replacementBackground != null && (chromaKeyEnabled || manualMaskEnabled) -> compositionBuilder
+                        .setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
+                }
+                val composition = compositionBuilder.build()
                 compositionPlayer.setComposition(composition)
                 compositionPlayer.prepare()
                 compositionPlayer.playWhenReady = false
@@ -941,19 +962,23 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("CLIP TRANSITIONS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("Choose a clean cut or a fade through black between clips. Fade-through-black dims the end of one clip and brings in the next; it does not overlap the clips.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Choose a clean cut, fade through black, or a real overlapping crossfade. Crossfade blends the outgoing and incoming pictures and fades their original clip audio.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(StudioVideoTransitionStyle.CUT, StudioVideoTransitionStyle.FADE_TO_BLACK).forEach { style ->
+                    listOf(StudioVideoTransitionStyle.CUT, StudioVideoTransitionStyle.FADE_TO_BLACK, StudioVideoTransitionStyle.CROSSFADE).forEach { style ->
                         Button(onClick = { transitionStyle = style; exported = null }, modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (transitionStyle == style) Mint else Midnight,
                                 contentColor = if (transitionStyle == style) Midnight else White
                             )) {
-                            Text(if (style == StudioVideoTransitionStyle.CUT) "CLEAN CUT" else "FADE TO BLACK", fontSize = 9.sp)
+                            Text(when (style) {
+                                StudioVideoTransitionStyle.CUT -> "CLEAN CUT"
+                                StudioVideoTransitionStyle.FADE_TO_BLACK -> "FADE TO BLACK"
+                                StudioVideoTransitionStyle.CROSSFADE -> "CROSSFADE"
+                            }, fontSize = 9.sp)
                         }
                     }
                 }
-                if (transitionStyle == StudioVideoTransitionStyle.FADE_TO_BLACK) {
+                if (transitionStyle == StudioVideoTransitionStyle.FADE_TO_BLACK || transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
                     Text("TRANSITION LENGTH · ${transitionDurationMs} ms", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Slider(value = transitionDurationMs.toFloat(), onValueChange = { transitionDurationMs = it.toInt(); exported = null }, valueRange = 200f..1_000f, steps = 7)
                     Text("The fade is applied to the outgoing and incoming edges of each middle clip. Very short clips automatically shorten the fade to fit.", color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
