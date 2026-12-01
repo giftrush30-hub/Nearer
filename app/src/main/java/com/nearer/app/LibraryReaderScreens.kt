@@ -184,6 +184,7 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
 private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: String) {
     val context = LocalContext.current
     val database = remember(context) { LibraryAnnotationsDatabase(context) }
+    DisposableEffect(database) { onDispose { database.close() } }
     var refresh by remember(documentKey, locationKey) { mutableStateOf(0) }
     var note by remember(documentKey, locationKey) { mutableStateOf("") }
     var editingId by remember(documentKey, locationKey) { mutableStateOf<String?>(null) }
