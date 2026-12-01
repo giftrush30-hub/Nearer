@@ -596,6 +596,24 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("COLOUR LAB  ·  LIVE PREVIEW + EXPORT", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
                 Text("Fine-tune the look of your whole sequence. These same adjustments are used in the preview and final render.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("READY-MADE LOOKS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                StudioCinematicLookCatalog.all.chunked(3).forEach { lookRow ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        lookRow.forEach { look ->
+                            Button(
+                                onClick = {
+                                    brightness = look.brightness
+                                    contrast = look.contrast
+                                    saturation = look.saturation
+                                    selectedParticlePreset = look.particlePreset
+                                    exported = null
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                            ) { Text(look.label, fontSize = 8.sp, maxLines = 1) }
+                        }
+                    }
+                }
                 Text("BRIGHTNESS  ·  ${((brightness + 0.5f) * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Slider(value = brightness, onValueChange = { brightness = it; exported = null }, valueRange = -0.5f..0.5f)
                 Text("CONTRAST  ·  ${((contrast + 0.5f) * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
