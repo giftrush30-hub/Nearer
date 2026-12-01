@@ -28,9 +28,10 @@ internal object StudioGpuBlendModeCode {
     }
 }
 /**
- * Pure preflight planner for a ping-pong GPU compositor. This is deliberately not a
- * VideoCompositor: current public Media3 graph factories do not expose custom compositor
- * injection, so runtime scheduling and texture ownership require a custom graph.
+ * Pure preflight planner for the ping-pong GPU compositor. This is not itself a
+ * VideoCompositor. Media3 exposes the VideoCompositor interface, but its built-in
+ * MultipleInputVideoGraph.Factory does not accept a custom compositor factory. A
+ * Studio-owned VideoGraph must connect the runtime scheduler and GL texture lifecycle.
  */
 internal object StudioGpuBlendPlanner {
     const val MAX_SIMULTANEOUS_LAYERS = 8
