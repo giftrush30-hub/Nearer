@@ -8,7 +8,7 @@ import java.io.File
 
 class StudioAtomicFilePublisherTest {
     @Test fun replacesDestinationOnlyAfterValidatedTemporaryFileIsReady() {
-        val directory = createTempDir(prefix = "nearer-atomic-publish-")
+        val directory = kotlin.io.path.createTempDirectory(prefix = "nearer-atomic-publish-").toFile()
         try {
             val destination = File(directory, "movie.mp4").apply { writeText("old movie") }
             val result = StudioAtomicFilePublisher.publish(destination, ".studio-test-", ".tmp") { temporary ->
@@ -25,7 +25,7 @@ class StudioAtomicFilePublisherTest {
     }
 
     @Test fun failedValidationLeavesPreviousExportUntouchedAndCleansTemporaryFile() {
-        val directory = createTempDir(prefix = "nearer-atomic-failure-")
+        val directory = kotlin.io.path.createTempDirectory(prefix = "nearer-atomic-failure-").toFile()
         try {
             val destination = File(directory, "movie.mp4").apply { writeText("previous good movie") }
             val failure = runCatching {
@@ -44,7 +44,7 @@ class StudioAtomicFilePublisherTest {
     }
 
     @Test fun failedWriteDoesNotCreateDestination() {
-        val directory = createTempDir(prefix = "nearer-atomic-write-")
+        val directory = kotlin.io.path.createTempDirectory(prefix = "nearer-atomic-write-").toFile()
         try {
             val destination = File(directory, "movie.mp4")
             runCatching {
