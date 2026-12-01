@@ -229,8 +229,12 @@ internal object StudioOfflineMovieExportCoordinator {
             progress("Assembling final MP4", 0)
             val muxed = withContext(Dispatchers.IO) {
                 // Render and validate beside the destination; never destroy a previous good export.
-                val staged = File.createTempFile("studio-final-movie-", ".mp4", request.outputFile.absoluteFile.parentFile
-                    ?: error("Export destination has no parent folder."))
+                val destinationParent = request.outputFile.absoluteFile.parentFile
+                    ?: error("Export destination has no parent folder.")
+                require(destinationParent.isDirectory || destinationParent.mkdirs()) {
+                    "Could not create the export destination folder."
+                }
+                val staged = File.createTempFile("studio-final-movie-", ".mp4", destinationParent)
                 stagedFinal = staged
                 val rendered = StudioFinalMovieMuxer.mux(
                     videoOnlyMp4 = videoOnly,
