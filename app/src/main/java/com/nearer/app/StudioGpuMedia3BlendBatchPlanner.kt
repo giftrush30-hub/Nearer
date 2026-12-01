@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import androidx.media3.common.ColorInfo
+import androidx.media3.common.util.UnstableApi
 
 internal data class StudioGpuMedia3BlendLayerConfig(
     val inputId: Int,
@@ -35,6 +36,7 @@ internal data class StudioGpuMedia3BlendBatchPlan(
 }
 
 /** Pure bridge from a synchronized Media3 frame batch to the GLES renderer's ordered inputs. */
+@UnstableApi
 internal object StudioGpuMedia3BlendBatchPlanner {
     fun plan(
         batch: StudioGpuFrameBatch,
