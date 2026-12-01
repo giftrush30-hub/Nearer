@@ -13,6 +13,7 @@ import org.junit.Test
 class StudioVisualRenderBridgeTest {
     private fun command(
         effects: List<StudioVisualEffectNode> = emptyList(),
+        masks: List<StudioMaskLayer> = emptyList(),
         transform: StudioVisualTransform = StudioVisualTransform(
             0f, 0f, 1f, 1f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 0f
         )
@@ -25,7 +26,7 @@ class StudioVisualRenderBridgeTest {
         sourceKind = StudioVisualSourceKind.VIDEO,
         blendMode = StudioVisualBlendMode.NORMAL,
         transform = transform,
-        masks = emptyList(),
+        masks = masks,
         effects = effects
     )
 
@@ -43,6 +44,47 @@ class StudioVisualRenderBridgeTest {
         assertTrue(result.effects[0] is HslAdjustment)
         assertTrue(result.effects[1] is GaussianBlur)
         assertTrue(result.effects[2] is AlphaScale)
+    }
+
+    @Test fun plansMaskBetweenPixelAndTransformEffectsWithoutConstructingAndroidGlObjects() {
+        val result = StudioVisualRenderBridge.plan(command(
+            effects = listOf(StudioVisualEffectNode("grade", StudioVisualEffectKind.COLOR_GRADE, mapOf("saturation" to 1.2f))),
+            masks = listOf(StudioMaskLayer("subject", StudioMask.Rectangle(0.1f, 0.1f, 0.9f, 0.9f), feather = 0.02f)),
+            transform = StudioVisualTransform(0f, 0f, 1.2f, 1.2f, 0f, 0.8f, 0f, 0f, 1f, 1f, 2f, 0.02f)
+        ))
+        assertTrue(result.isValid)
+        assertEquals(1, result.pixelEffectCount)
+        assertEquals(1, result.maskCount)
+        assertEquals(3, result.transformEffectCount)
+        assertEquals(1, result.maskInsertionIndex)
+        assertEquals(5, result.totalEffectCount)
+    }
+
+    @Test fun rejectsInvalidMasksDuringPurePlanning() {
+        val result = StudioVisualRenderBridge.plan(command(masks = listOf(
+            StudioMaskLayer("invalid", StudioMask.Rectangle(0.8f, 0f, 0.2f, 1f))
+        )))
+        assertFalse(result.isValid)
+        assertTrue(result.errors.isNotEmpty())
+        assertEquals(0, result.totalEffectCount)
+    }
+
+    @Test fun rejectsMoreMasksThanTheGpuPassCanRepresent() {
+        val masks = (0..StudioVisualRenderBridge.MAX_GPU_MASKS).map { index ->
+            StudioMaskLayer("mask-$index", StudioMask.Rectangle(0f, 0f, 1f, 1f))
+        }
+        val result = StudioVisualRenderBridge.plan(command(masks = masks))
+        assertFalse(result.isValid)
+        assertTrue(result.errors.any { it.contains("at most") })
+    }
+
+    @Test fun refusesToCompileMasksUntilTheGpuMaskEffectIsIntegrated() {
+        val result = StudioVisualRenderBridge.compile(command(masks = listOf(
+            StudioMaskLayer("subject", StudioMask.Rectangle(0f, 0f, 1f, 1f))
+        )))
+        assertFalse(result.isValid)
+        assertTrue(result.effects.isEmpty())
+        assertTrue(result.errors.single().contains("not integrated"))
     }
 
     @Test fun refusesToReturnPartialChainWhenAnyNodeIsUnsupported() {
