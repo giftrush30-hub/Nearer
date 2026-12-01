@@ -139,6 +139,8 @@ jobs:
           retention-days: 30
 
   android-emulator-smoke:
+    # Kept available for deliberate manual runs; do not boot an emulator on every PR.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
