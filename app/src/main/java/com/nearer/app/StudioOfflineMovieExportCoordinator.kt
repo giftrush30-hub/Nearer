@@ -22,7 +22,8 @@ internal data class StudioMovieExportClip(
     val sourceDurationMs: Long,
     val timelineStartMs: Long,
     val sourceInMs: Long,
-    val sourceOutMs: Long
+    val sourceOutMs: Long,
+    val isImage: Boolean = false
 )
 
 @OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
@@ -128,7 +129,9 @@ internal object StudioOfflineMovieExportCoordinator {
             val clipInputs = withContext(Dispatchers.IO) {
                 request.clips.map { clip ->
                     check(!cancelled()) { "Movie export was cancelled." }
-                    val source = StudioMovieAudioSourceProbe.inspect(context, Uri.parse(clip.sourceUri))
+                    val hasAudioTrack = if (clip.isImage) false else {
+                        StudioMovieAudioSourceProbe.inspect(context, Uri.parse(clip.sourceUri)).hasAudioTrack
+                    }
                     StudioMovieAudioClipInput(
                         id = clip.id,
                         sourceUri = clip.sourceUri,
@@ -136,7 +139,7 @@ internal object StudioOfflineMovieExportCoordinator {
                         sourceInMs = clip.sourceInMs,
                         sourceOutMs = clip.sourceOutMs,
                         sourceDurationMs = clip.sourceDurationMs,
-                        hasAudioTrack = source.hasAudioTrack
+                        hasAudioTrack = hasAudioTrack
                     )
                 }
             }
