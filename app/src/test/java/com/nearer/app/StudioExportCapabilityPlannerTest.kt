@@ -37,6 +37,15 @@ class StudioExportCapabilityPlannerTest {
         assertTrue(result.errors.isNotEmpty())
     }
 
+    @Test fun untouchedFastCopyDoesNotRequireAnEncoder() {
+        val result = StudioExportCapabilityPlanner.assess(
+            StudioExportQuality.ORIGINAL, 60_000L,
+            StudioExportDeviceSnapshot(emptySet(), false, 512L * 1024L * 1024L, 2L * 1024L * 1024L * 1024L, null),
+            requiresVideoEncoding = false
+        )
+        assertTrue(result.canStart)
+    }
+
     @Test fun warnsAboutLowMemoryStorageAndThermalPressure() {
         val result = StudioExportCapabilityPlanner.assess(
             StudioExportQuality.ORIGINAL, 600_000L,
