@@ -132,13 +132,15 @@ private data class PendingHyperTransferOfferUi(
     val offer: HyperTransferTcpOfferCodec.Offer
 )
 
-@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 @Composable
 private fun StudioWorkspaceEntry(onBack: () -> Unit) {
     StudioWorkspaceScreen(onBack = onBack)
 }
 
-@OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 @Composable
 private fun MoviesWorkspaceEntry(onBack: () -> Unit) {
     MoviesWorkspaceScreen(onBack = onBack)
