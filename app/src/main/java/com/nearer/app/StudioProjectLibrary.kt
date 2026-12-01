@@ -5,9 +5,9 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 
-/** A named local movie project. payloadJson contains the versioned editor state, not media bytes. */
 internal data class StudioProjectRecord(
     val id: String,
     val title: String,
@@ -19,10 +19,17 @@ internal data class StudioProjectRecord(
 
 internal data class StudioProjectLibrary(val projects: List<StudioProjectRecord>)
 
-/**
- * Versioned project catalogue codec. A bad catalogue or bad individual record must never crash Studio.
- * Media files are deliberately not copied into this catalogue; projects keep references to source media.
- */
+internal enum class StudioProjectLibraryLoadStatus { EMPTY, READY, UNSUPPORTED_VERSION, CORRUPT }
+
+internal data class StudioProjectLibraryLoadResult(
+    val library: StudioProjectLibrary,
+    val status: StudioProjectLibraryLoadStatus,
+    val storedVersion: Int? = null
+) {
+    val canWrite: Boolean
+        get() = status == StudioProjectLibraryLoadStatus.EMPTY || status == StudioProjectLibraryLoadStatus.READY
+}
+
 internal object StudioProjectLibraryCodec {
     private const val VERSION = 1
     private const val MAX_PROJECTS = 2_000
@@ -31,36 +38,38 @@ internal object StudioProjectLibraryCodec {
 
     fun encode(library: StudioProjectLibrary): String {
         val items = JSONArray()
-        library.projects
-            .asSequence()
-            .filter { isValid(it) }
-            .distinctBy { it.id }
-            .take(MAX_PROJECTS)
-            .forEach { project ->
-                items.put(
-                    JSONObject()
-                        .put("id", project.id)
-                        .put("title", project.title.trim().take(MAX_TITLE_LENGTH))
-                        .put("kind", project.kind)
-                        .put("updatedAtMs", project.updatedAtMs.coerceAtLeast(0L))
-                        .put("payloadJson", project.payloadJson)
-                        .put("archived", project.archived)
-                )
-            }
-        return JSONObject()
-            .put("version", VERSION)
-            .put("projects", items)
-            .toString()
+        library.projects.asSequence().filter { isValid(it) }.distinctBy { it.id }.take(MAX_PROJECTS).forEach { project ->
+            items.put(JSONObject()
+                .put("id", project.id)
+                .put("title", project.title.trim().take(MAX_TITLE_LENGTH))
+                .put("kind", project.kind)
+                .put("updatedAtMs", project.updatedAtMs.coerceAtLeast(0L))
+                .put("payloadJson", project.payloadJson)
+                .put("archived", project.archived))
+        }
+        return JSONObject().put("version", VERSION).put("projects", items).toString()
     }
 
-    fun decode(raw: String?): StudioProjectLibrary {
-        if (raw.isNullOrBlank()) return StudioProjectLibrary(emptyList())
-        return runCatching {
+    fun decodeResult(raw: String?): StudioProjectLibraryLoadResult {
+        if (raw.isNullOrBlank()) {
+            return StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.EMPTY)
+        }
+        return try {
             val root = JSONObject(raw)
-            if (root.optInt("version", -1) != VERSION) return StudioProjectLibrary(emptyList())
-            val items = root.optJSONArray("projects") ?: JSONArray()
-            val projects = buildList {
-                for (index in 0 until minOf(items.length(), MAX_PROJECTS)) {
+            if (!root.has("version")) {
+                return StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.CORRUPT)
+            }
+            val version = root.optInt("version", -1)
+            if (version != VERSION) {
+                return StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.UNSUPPORTED_VERSION, version)
+            }
+            val items = root.optJSONArray("projects")
+                ?: return StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.CORRUPT, version)
+            if (items.length() > MAX_PROJECTS) {
+                return StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.CORRUPT, version)
+            }
+            val parsed = buildList {
+                for (index in 0 until items.length()) {
                     val item = items.optJSONObject(index) ?: continue
                     val project = StudioProjectRecord(
                         id = item.optString("id", "").trim(),
@@ -72,40 +81,54 @@ internal object StudioProjectLibraryCodec {
                     )
                     if (isValid(project)) add(project.copy(title = project.title.take(MAX_TITLE_LENGTH)))
                 }
-            }.distinctBy { it.id }
-            StudioProjectLibrary(projects)
-        }.getOrDefault(StudioProjectLibrary(emptyList()))
+            }
+            val projects = parsed.distinctBy { it.id }
+            val status = if (projects.size == items.length()) StudioProjectLibraryLoadStatus.READY
+                else StudioProjectLibraryLoadStatus.CORRUPT
+            StudioProjectLibraryLoadResult(StudioProjectLibrary(projects), status, version)
+        } catch (_: Throwable) {
+            StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.CORRUPT)
+        }
     }
 
+    fun decode(raw: String?): StudioProjectLibrary = decodeResult(raw).library
+
     private fun isValid(project: StudioProjectRecord): Boolean =
-        project.id.isNotBlank() &&
-            project.id.length <= MAX_ID_LENGTH &&
-            project.title.isNotBlank() &&
-            project.kind.isNotBlank() &&
-            project.payloadJson.isNotBlank()
+        project.id.isNotBlank() && project.id.length <= MAX_ID_LENGTH &&
+            project.title.isNotBlank() && project.kind.isNotBlank() && project.payloadJson.isNotBlank()
 }
 
-/**
- * Small local catalogue backed by Android AtomicFile. The editor writes its project payload separately;
- * catalogue writes are quick and do not decode or render any video.
- */
 internal class StudioProjectLibraryStore(context: Context) {
-    private val file = AtomicFile(File(File(context.filesDir, "studio-projects").apply { mkdirs() }, "library.json"))
+    private val baseFile = File(File(context.filesDir, "studio-projects").apply { mkdirs() }, "library.json")
+    private val file = AtomicFile(baseFile)
 
     companion object {
-        // All store instances point at the same catalogue; serialize across instances as well.
         private val processLock = Any()
     }
 
-    fun read(): StudioProjectLibrary = synchronized(processLock) {
-        runCatching {
+    fun readResult(): StudioProjectLibraryLoadResult = synchronized(processLock) {
+        try {
             file.openRead().bufferedReader(Charsets.UTF_8).use { reader ->
-                StudioProjectLibraryCodec.decode(reader.readText())
+                StudioProjectLibraryCodec.decodeResult(reader.readText())
             }
-        }.getOrDefault(StudioProjectLibrary(emptyList()))
+        } catch (_: FileNotFoundException) {
+            StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.EMPTY)
+        } catch (_: Throwable) {
+            StudioProjectLibraryLoadResult(StudioProjectLibrary(emptyList()), StudioProjectLibraryLoadStatus.CORRUPT)
+        }
     }
 
+    fun read(): StudioProjectLibrary = readResult().library
+
     fun write(library: StudioProjectLibrary) = synchronized(processLock) {
+        val existing = readResult()
+        check(existing.canWrite) {
+            "Saved movie catalogue is protected (${existing.status.name.lowercase()}). It was not overwritten."
+        }
+        writeUnchecked(library)
+    }
+
+    private fun writeUnchecked(library: StudioProjectLibrary) {
         var output: FileOutputStream? = null
         try {
             val stream = file.startWrite()
@@ -121,17 +144,31 @@ internal class StudioProjectLibraryStore(context: Context) {
 
     fun upsert(project: StudioProjectRecord) = synchronized(processLock) {
         require(project.id.isNotBlank()) { "Project ID cannot be blank" }
-        val current = read().projects.filterNot { it.id == project.id }
-        write(StudioProjectLibrary((current + project).sortedByDescending { it.updatedAtMs }))
+        val existing = readResult()
+        check(existing.canWrite) {
+            "Saved movie catalogue is protected (${existing.status.name.lowercase()}). It was not overwritten."
+        }
+        val current = existing.library.projects.filterNot { it.id == project.id }
+        writeUnchecked(StudioProjectLibrary((current + project).sortedByDescending { it.updatedAtMs }))
     }
 
     fun touch(projectId: String, updatedAtMs: Long = System.currentTimeMillis()) = synchronized(processLock) {
-        read().projects.firstOrNull { it.id == projectId }?.let { project ->
-            upsert(project.copy(updatedAtMs = updatedAtMs.coerceAtLeast(0L)))
+        val existing = readResult()
+        check(existing.canWrite) {
+            "Saved movie catalogue is protected (${existing.status.name.lowercase()}). It was not overwritten."
+        }
+        existing.library.projects.firstOrNull { it.id == projectId }?.let { project ->
+            val current = existing.library.projects.filterNot { it.id == projectId }
+            writeUnchecked(StudioProjectLibrary((current + project.copy(updatedAtMs = updatedAtMs.coerceAtLeast(0L)))
+                .sortedByDescending { it.updatedAtMs }))
         }
     }
 
     fun remove(projectId: String) = synchronized(processLock) {
-        write(StudioProjectLibrary(read().projects.filterNot { it.id == projectId }))
+        val existing = readResult()
+        check(existing.canWrite) {
+            "Saved movie catalogue is protected (${existing.status.name.lowercase()}). It was not overwritten."
+        }
+        writeUnchecked(StudioProjectLibrary(existing.library.projects.filterNot { it.id == projectId }))
     }
 }
