@@ -108,6 +108,31 @@ class StudioGpuMedia3BlendBatchPlannerTest {
         )
     }
 
+    @Test fun carriesMedia3OverlayPositionScaleAndRotationIntoRenderPass() {
+        val transformedConfigs = listOf(
+            StudioGpuMedia3BlendLayerConfig(
+                0, zIndex = 0,
+                transform = StudioGpuOverlayTransform(backgroundAnchorX = 0.35f, scaleX = 0.6f, scaleY = 0.7f, rotationDegrees = 18f)
+            ),
+            StudioGpuMedia3BlendLayerConfig(1, zIndex = 1)
+        )
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(batch(), transformedConfigs, leases())
+        assertTrue(plan.errors.joinToString(), plan.isValid)
+        assertTrue(plan.layers.first { it.inputId == 0 }.transformationMatrix.any { kotlin.math.abs(it) > 0.0001f })
+        assertEquals(
+            plan.layers.first { it.inputId == 0 }.transformationMatrix.toList(),
+            plan.renderLayers.first { it.textureId == 21 }.transformationMatrix.toList()
+        )
+    }
+
+    @Test fun rejectsInvalidOverlayTransformBeforeGpuExecution() {
+        val badConfigs = listOf(
+            StudioGpuMedia3BlendLayerConfig(0, 0, transform = StudioGpuOverlayTransform(scaleX = 0f)),
+            StudioGpuMedia3BlendLayerConfig(1, 1)
+        )
+        assertFalse(StudioGpuMedia3BlendBatchPlanner.plan(batch(), badConfigs, leases()).isValid)
+    }
+
     @Test fun rejectsAliasedTextureIdsAndLeaseTokens() {
         val aliasedTextures = mapOf(
             11L to lease(0, 21, 1_000_000L),
