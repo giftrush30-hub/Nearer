@@ -142,6 +142,7 @@ internal object StudioOfflineMovieExportCoordinator {
         check(videoOnly.delete()) { "Could not prepare the temporary video-only output path." }
         var pcmMaster: File? = null
         var aacOnly: File? = null
+        var stagedFinal: File? = null
         var success = false
 
         try {
@@ -228,34 +229,41 @@ internal object StudioOfflineMovieExportCoordinator {
             check(!cancelled()) { "Movie export was cancelled." }
             progress("Assembling final MP4", 0)
             val muxed = withContext(Dispatchers.IO) {
-                StudioFinalMovieMuxer.mux(
+                // Render into a same-directory staging file. The user's destination is not
+                // touched until the final MP4 has passed container, track, duration and quality checks.
+                val staged = File.createTempFile("studio-final-movie-", ".mp4", directory)
+                stagedFinal = staged
+                val rendered = StudioFinalMovieMuxer.mux(
                     videoOnlyMp4 = videoOnly,
                     audioOnlyMp4 = encodedAudio.file,
-                    outputMp4 = request.outputFile,
+                    outputMp4 = staged,
                     isCancelled = ::cancelled,
                     onProgress = { done, total ->
                         val percent = if (total > 0L) ((done * 100L) / total).toInt().coerceIn(0, 100) else null
                         progress("Assembling final MP4", percent)
                     }
                 )
+                val outputFacts = run {
+                    val retriever = android.media.MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(staged.absolutePath)
+                        StudioExportOutputFacts(
+                            isMp4 = hasMp4FileTypeBox(staged),
+                            videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+                            videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
+                            durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
+                            rotationDegrees = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                        )
+                    } finally { retriever.release() }
+                }
+                val validationErrors = StudioExportOutputValidator.validate(
+                    outputFacts, request.minimumDurationMs, request.expectedVideoHeight
+                )
+                check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
+                check(!cancelled()) { "Movie export was cancelled before the completed file could be published." }
+                StudioAtomicFilePublisher.publishPrepared(staged, request.outputFile)
+                rendered.copy(file = request.outputFile, bytes = request.outputFile.length())
             }
-            val outputFacts = withContext(Dispatchers.IO) {
-                val retriever = android.media.MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(muxed.file.absolutePath)
-                    StudioExportOutputFacts(
-                        isMp4 = hasMp4FileTypeBox(muxed.file),
-                        videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
-                        videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
-                        durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
-                        rotationDegrees = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-                    )
-                } finally { retriever.release() }
-            }
-            val validationErrors = StudioExportOutputValidator.validate(
-                outputFacts, request.minimumDurationMs, request.expectedVideoHeight
-            )
-            check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
             success = true
             progress("Movie export complete", 100)
             return StudioOfflineMovieExportResult(
@@ -270,7 +278,8 @@ internal object StudioOfflineMovieExportCoordinator {
             videoOnly.delete()
             pcmMaster?.delete()
             aacOnly?.delete()
-            if (!success) request.outputFile.delete()
+            stagedFinal?.delete()
+            // A failed/cancelled render must leave any previous destination file untouched.
         }
     }
 
