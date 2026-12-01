@@ -8,8 +8,18 @@ import java.nio.FloatBuffer
 internal data class StudioGpuBlendPassLayer(
     val textureId: Int,
     val opacity: Float = 1f,
-    val blendModeCode: Int = StudioGpuBlendModeCode.NORMAL
-)
+    val blendModeCode: Int = StudioGpuBlendModeCode.NORMAL,
+    val transformationMatrix: FloatArray = IDENTITY_TRANSFORM.copyOf()
+) {
+    companion object {
+        private val IDENTITY_TRANSFORM = FloatArray(16).apply {
+            this[0] = 1f
+            this[5] = 1f
+            this[10] = 1f
+            this[15] = 1f
+        }
+    }
+}
 
 /**
  * Executes the Studio two-texture blend shader as real GLES2 draw passes.
@@ -96,23 +106,23 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
         layers.forEach { layer ->
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, output.framebufferId)
             GLES20.glViewport(0, 0, width, height)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, backdrop.textureId)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, layer.textureId)
-            GLES20.glUniform1f(shader.opacity, layer.opacity)
-            GLES20.glUniform1i(shader.blendMode, layer.blendModeCode)
 
-            vertices.position(0)
-            textureCoordinates.position(0)
-            GLES20.glEnableVertexAttribArray(shader.position)
-            GLES20.glEnableVertexAttribArray(shader.texCoord)
-            GLES20.glVertexAttribPointer(shader.position, 2, GLES20.GL_FLOAT, false, 0, vertices)
-            GLES20.glVertexAttribPointer(shader.texCoord, 2, GLES20.GL_FLOAT, false, 0, textureCoordinates)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            GLES20.glDisableVertexAttribArray(shader.position)
-            GLES20.glDisableVertexAttribArray(shader.texCoord)
-            checkGl("drawing blend pass")
+            // First preserve the complete backdrop in the destination. The second draw only
+            // touches the transformed overlay quad, leaving pixels outside it unchanged.
+            drawPass(
+                shader, backdrop.textureId, layer.textureId,
+                opacity = 0f,
+                blendModeCode = StudioGpuBlendModeCode.NORMAL,
+                transformationMatrix = IDENTITY_TRANSFORM
+            )
+            if (layer.opacity > 0f) {
+                drawPass(
+                    shader, backdrop.textureId, layer.textureId,
+                    opacity = layer.opacity,
+                    blendModeCode = layer.blendModeCode,
+                    transformationMatrix = layer.transformationMatrix
+                )
+            }
 
             val previousBackdrop = backdrop
             backdrop = output
@@ -191,6 +201,34 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
         }
     }
 
+    private fun drawPass(
+        shader: StudioGpuBlendShaderProgram.Locations,
+        backdropTextureId: Int,
+        sourceTextureId: Int,
+        opacity: Float,
+        blendModeCode: Int,
+        transformationMatrix: FloatArray
+    ) {
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, backdropTextureId)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sourceTextureId)
+        GLES20.glUniform1f(shader.opacity, opacity)
+        GLES20.glUniform1i(shader.blendMode, blendModeCode)
+        GLES20.glUniformMatrix4fv(shader.transformationMatrix, 1, false, transformationMatrix, 0)
+
+        vertices.position(0)
+        textureCoordinates.position(0)
+        GLES20.glEnableVertexAttribArray(shader.position)
+        GLES20.glEnableVertexAttribArray(shader.texCoord)
+        GLES20.glVertexAttribPointer(shader.position, 2, GLES20.GL_FLOAT, false, 0, vertices)
+        GLES20.glVertexAttribPointer(shader.texCoord, 2, GLES20.GL_FLOAT, false, 0, textureCoordinates)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        GLES20.glDisableVertexAttribArray(shader.position)
+        GLES20.glDisableVertexAttribArray(shader.texCoord)
+        checkGl("drawing blend pass")
+    }
+
     private fun validateLayers(
         layers: List<StudioGpuBlendPassLayer>,
         internalTextureIds: Set<Int>
@@ -206,6 +244,9 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
             if (!layer.opacity.isFinite() || layer.opacity !in 0f..1f) errors += "Layer $index opacity must be within 0..1."
             if (layer.blendModeCode !in StudioGpuBlendShaderProgram.MODE_NORMAL..StudioGpuBlendShaderProgram.MODE_LIGHTEN) {
                 errors += "Layer $index has an unsupported blend mode code."
+            }
+            if (layer.transformationMatrix.size != 16 || layer.transformationMatrix.any { !it.isFinite() }) {
+                errors += "Layer $index has an invalid 4x4 transformation matrix."
             }
         }
         return errors
@@ -241,6 +282,13 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
     }
 
     companion object {
+        private val IDENTITY_TRANSFORM = FloatArray(16).apply {
+            this[0] = 1f
+            this[5] = 1f
+            this[10] = 1f
+            this[15] = 1f
+        }
+
         const val MAX_PING_PONG_TARGET_BYTES: Long = 96L * 1024L * 1024L
 
         fun validateDimensions(width: Int, height: Int): List<String> = buildList {
@@ -268,6 +316,9 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
                 if (!layer.opacity.isFinite() || layer.opacity !in 0f..1f) errors += "Layer $index opacity must be within 0..1."
                 if (layer.blendModeCode !in StudioGpuBlendShaderProgram.MODE_NORMAL..StudioGpuBlendShaderProgram.MODE_LIGHTEN) {
                     errors += "Layer $index has an unsupported blend mode code."
+                }
+                if (layer.transformationMatrix.size != 16 || layer.transformationMatrix.any { !it.isFinite() }) {
+                    errors += "Layer $index has an invalid 4x4 transformation matrix."
                 }
             }
             return errors
