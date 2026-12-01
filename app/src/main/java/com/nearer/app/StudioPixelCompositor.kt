@@ -36,14 +36,16 @@ internal object StudioPixelCompositor {
         if (errors.isNotEmpty()) return StudioPixelCompositionResult(width, height, IntArray(0), errors)
         val output = IntArray(width * height)
         layers.forEach { layer ->
-            val left = max(0, layer.offsetX)
-            val top = max(0, layer.offsetY)
-            val right = min(width, layer.offsetX + width)
-            val bottom = min(height, layer.offsetY + height)
+            // Promote offsets before addition/subtraction: user-controlled Int offsets
+            // can otherwise overflow and turn a clipped layer into an invalid pixel index.
+            val left = max(0L, layer.offsetX.toLong()).coerceAtMost(width.toLong()).toInt()
+            val top = max(0L, layer.offsetY.toLong()).coerceAtMost(height.toLong()).toInt()
+            val right = min(width.toLong(), layer.offsetX.toLong() + width.toLong()).toInt()
+            val bottom = min(height.toLong(), layer.offsetY.toLong() + height.toLong()).toInt()
             for (y in top until bottom) {
-                val sourceY = y - layer.offsetY
+                val sourceY = (y.toLong() - layer.offsetY.toLong()).toInt()
                 for (x in left until right) {
-                    val sourceX = x - layer.offsetX
+                    val sourceX = (x.toLong() - layer.offsetX.toLong()).toInt()
                     val sourceIndex = sourceY * width + sourceX
                     val maskAlpha = layer.mask?.alphaAt(sourceX, sourceY)?.div(255f) ?: 1f
                     val source = applyOpacity(layer.pixels[sourceIndex], layer.opacity * maskAlpha)
