@@ -63,10 +63,10 @@ internal class StudioGpuMedia3FenceLifecycle(
 
         val sync = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         check(sync != 0L) { "Unable to create a consumer GL fence; input textures remain leased." }
-        GLES20.glFlush()
-        checkGl("submitting consumer fence")
         trackedTokens.addAll(textureTokens)
         pendingConsumerFences.addLast(PendingConsumerFence(sync, textureTokens.toList()))
+        GLES20.glFlush()
+        checkGl("submitting consumer fence")
         return true
     }
 
@@ -111,8 +111,10 @@ internal class StudioGpuMedia3FenceLifecycle(
         pendingConsumerFences.clear()
         retryReleaseTokens.addAll(trackedTokens)
         trackedTokens.clear()
-        val released = retryReleases()
-        check(retryReleaseTokens.isEmpty()) {
+        var released = retryReleases()
+        released += leases.releaseAllOnGlThread()
+        retryReleaseTokens.clear()
+        check(leases.size() == 0) {
             "Some Media3 input textures could not be released during GPU shutdown."
         }
         return released
@@ -148,9 +150,11 @@ internal class StudioGpuMedia3FenceLifecycle(
 
     private fun checkGl(operation: String) {
         val errors = mutableListOf<Int>()
-        repeat(16) {
+        var remaining = 16
+        while (remaining-- > 0) {
             val error = GLES20.glGetError()
-            if (error != GLES20.GL_NO_ERROR) errors += error
+            if (error == GLES20.GL_NO_ERROR) break
+            errors += error
         }
         check(errors.isEmpty()) {
             "GLES error while $operation: ${errors.joinToString { "0x${it.toString(16)}" }}"
