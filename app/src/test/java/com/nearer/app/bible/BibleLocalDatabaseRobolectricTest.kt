@@ -83,7 +83,7 @@ class BibleLocalDatabaseRobolectricTest {
             db.insertBook(BibleBook("EXO", "BSB", 2, "Exodus", "OT", 40))
             db.rollbackPackTransaction()
         } catch (failure: Throwable) {
-            if (db.isInTransactionForTest()) db.rollbackPackTransaction()
+            if (db.writableDatabase.inTransaction()) db.rollbackPackTransaction()
             throw failure
         }
 
@@ -102,7 +102,10 @@ class BibleLocalDatabaseRobolectricTest {
         val reopened = openDatabase()
         assertEquals("Test Bible", reopened.listTranslations().single().name)
         assertEquals("In the beginning God created", reopened.readChapter("BSB", "GEN", 1).single().text)
-        val integrity = reopened.readIntegrityResult()
+        val integrity = reopened.readableDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            cursor.getString(0)
+        }
         assertEquals("ok", integrity)
     }
 
