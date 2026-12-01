@@ -67,5 +67,10 @@ class StudioGpuOverlayTransformPlannerTest {
                 1, 1, 1, 1, StudioGpuOverlayTransform(rotationDegrees = Float.NaN)
             ).isValid
         )
+        assertFalse(
+            StudioGpuOverlayTransformPlanner.plan(
+                1, 1, 1, 1, StudioGpuOverlayTransform(scaleX = Float.MIN_VALUE)
+            ).isValid
+        )
     }
 }
