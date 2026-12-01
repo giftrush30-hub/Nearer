@@ -18,6 +18,13 @@ class StudioVideoTransmuxPlannerTest {
         ))
     }
 
+    @Test fun rejectsUnverifiedVideoCodecs() {
+        assertFalse(StudioVideoTransmuxPlanner.canTransmux(
+            listOf(h264.copy(mimeType = "video/x-vnd.on2.vp9"), h264.copy(mimeType = "video/x-vnd.on2.vp9")),
+            true, true, true, true
+        ))
+    }
+
     @Test fun refusesWhenAnyEditWouldRequireVideoRendering() {
         assertFalse(StudioVideoTransmuxPlanner.canTransmux(listOf(h264, h264), false, true, true, true))
         assertFalse(StudioVideoTransmuxPlanner.canTransmux(listOf(h264, h264), true, false, true, true))
