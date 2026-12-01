@@ -9,22 +9,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import tarfile
 import zipfile
 from pathlib import Path
 
-COPYRIGHT = "WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved."
-DISCLAIMER = (
-    "THIS SOFTWARE AND DATABASE IS PROVIDED \"AS IS\" AND PRINCETON UNIVERSITY MAKES NO "
-    "REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED. BY WAY OF EXAMPLE, BUT NOT LIMITATION, "
-    "PRINCETON UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANTABILITY OR FITNESS "
-    "FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION "
-    "WILL NOT INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS. "
-    "The name of Princeton University or Princeton may not be used in advertising or publicity "
-    "pertaining to distribution of the software and/or database. Title to copyright in the software, "
-    "database and documentation remains with Princeton University."
-)
-ATTRIBUTION = COPYRIGHT + " " + DISCLAIMER + " Source: https://wordnet.princeton.edu/license-and-commercial-use"
 FILES = {"noun": "data.noun", "verb": "data.verb", "adj": "data.adj", "adv": "data.adv"}
 POS = {"noun": "noun", "verb": "verb", "adj": "adjective", "adv": "adverb"}
 
@@ -98,7 +85,7 @@ def package(entries: Path, output: Path, count: int, license_file: Path):
     license_notice = license_file.read_text(encoding="utf-8").strip()
     if "WordNet Release 3.0" not in license_notice or "Permission to use, copy, modify and distribute" not in license_notice:
         raise ValueError("The original complete WordNet 3.0 LICENSE notice is required.")
-    attribution = license_notice + "\\nSource: https://wordnet.princeton.edu/license-and-commercial-use"
+    attribution = license_notice + "\nSource: https://wordnet.princeton.edu/license-and-commercial-use"
     manifest = {
         "schemaVersion": 1,
         "source": "Princeton WordNet 3.0",
