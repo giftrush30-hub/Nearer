@@ -56,6 +56,7 @@ class StudioProjectLibraryStoreTest {
         val store = StudioProjectLibraryStore(context)
 
         assertEquals(StudioProjectLibraryLoadStatus.CORRUPT, store.readResult().status)
+        assertFalse(store.upsert(StudioProjectRecord("new", "New movie", "VIDEO", 1L, "{}")))
         assertEquals("", file.readText())
     }
 }
