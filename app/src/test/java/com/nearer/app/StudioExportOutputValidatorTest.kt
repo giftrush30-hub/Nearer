@@ -14,6 +14,15 @@ class StudioExportOutputValidatorTest {
         assertTrue(errors.isEmpty())
     }
 
+    @Test fun validatesDisplayHeightForRotatedPortraitOutput() {
+        val errors = StudioExportOutputValidator.validate(
+            StudioExportOutputFacts(true, 1080, 1920, 8_000L, rotationDegrees = 90),
+            minimumDurationMs = 8_000L,
+            expectedHeight = 1080
+        )
+        assertTrue(errors.isEmpty())
+    }
+
     @Test fun rejectsWrongContainerMissingDimensionsShortOutputAndWrongQuality() {
         val errors = StudioExportOutputValidator.validate(
             StudioExportOutputFacts(false, 0, 0, 500L),
