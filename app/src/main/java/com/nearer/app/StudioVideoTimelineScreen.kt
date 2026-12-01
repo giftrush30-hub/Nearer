@@ -136,7 +136,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     var backgroundName by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioName) }
     LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage) }, backgroundAudio?.toString(), backgroundName) {
         val project = StudioVideoProjectState(
-            clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs) },
+            clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage) },
             backgroundAudioUri = backgroundAudio?.toString(),
             backgroundAudioName = backgroundName
         )
@@ -1016,9 +1016,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     val item = mediaItemForClip(clip)
                     // Audio is rendered separately through the offline PCM/AAC pipeline so clip
                     // sound and music are mixed once, not duplicated by Transformer.
-                    EditedMediaItem.Builder(item).setRemoveAudio(true)
-                        .setFrameRate(if (clip.isImage) 30 else 0)
-                        .setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
+                    val editedBuilder = EditedMediaItem.Builder(item).setRemoveAudio(true)
+                    if (clip.isImage) editedBuilder.setFrameRate(30)
+                    editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
                 val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
                 val sequences = mutableListOf(videoSequence)
