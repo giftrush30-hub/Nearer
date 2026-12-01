@@ -13,9 +13,10 @@ internal data class StudioMovieAudioClipInput(
     val sourceDurationMs: Long,
     val hasAudioTrack: Boolean,
     val gain: Float = 1f,
-    val muted: Boolean = false
+    val muted: Boolean = false,
+    val playbackSpeed: Float = 1f
 ) {
-    val durationMs: Long get() = sourceOutMs - sourceInMs
+    val durationMs: Long get() = ((sourceOutMs - sourceInMs) / playbackSpeed.coerceIn(0.25f, 4f)).toLong()
     val timelineEndMs: Long get() = runCatching { Math.addExact(timelineStartMs, durationMs) }.getOrDefault(Long.MAX_VALUE)
 }
 
@@ -73,6 +74,7 @@ internal object StudioMovieAudioCuePlanner {
                 clip.timelineEndMs > StudioRenderPlanBuilder.MAX_DURATION_MS) {
                 errors += "${clip.id}: video audio trim or timeline range is invalid."
             }
+            if (!clip.playbackSpeed.isFinite() || clip.playbackSpeed !in 0.25f..4f) errors += "${clip.id}: playback speed must be between 0.25x and 4x."
             if (!clip.gain.isFinite() || clip.gain !in 0f..1f) {
                 errors += "${clip.id}: source audio gain must be between 0 and 1."
             }
@@ -88,7 +90,8 @@ internal object StudioMovieAudioCuePlanner {
                     timelineStartMs = clip.timelineStartMs,
                     sourceInMs = clip.sourceInMs,
                     sourceOutMs = clip.sourceOutMs,
-                    gain = clip.gain
+                    gain = clip.gain,
+                    playbackSpeed = clip.playbackSpeed
                 )
             }
         }
