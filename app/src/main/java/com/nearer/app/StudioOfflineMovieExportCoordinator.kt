@@ -95,37 +95,39 @@ internal object StudioOfflineMovieExportCoordinator {
             val result = withContext(Dispatchers.IO) {
                 val uri = Uri.parse(sourceUri)
                 require(context.contentResolver.getType(uri)?.equals("video/mp4", ignoreCase = true) == true)
-                var copiedBytes = 0L
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    request.outputFile.outputStream().buffered().use { output ->
-                        val buffer = ByteArray(256 * 1024)
-                        while (true) {
-                            check(!cancelled()) { "Movie save was cancelled." }
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            copiedBytes += count
+                StudioAtomicFilePublisher.publish(request.outputFile, "studio-fast-copy-", ".mp4") { temporary ->
+                    var copiedBytes = 0L
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        temporary.outputStream().buffered().use { output ->
+                            val buffer = ByteArray(256 * 1024)
+                            while (true) {
+                                check(!cancelled()) { "Movie save was cancelled." }
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                                copiedBytes += count
+                            }
+                            output.flush()
                         }
-                        output.flush()
+                    } ?: error("Could not open the selected MP4 file.")
+                    check(copiedBytes >= 12L && hasMp4FileTypeBox(temporary)) {
+                        "The copied file did not pass MP4 container validation."
                     }
-                } ?: error("Could not open the selected MP4 file.")
-                check(copiedBytes >= 12L && hasMp4FileTypeBox(request.outputFile)) {
-                    "The copied file did not pass MP4 container validation."
+                    val retriever = android.media.MediaMetadataRetriever()
+                    val facts = try {
+                        retriever.setDataSource(temporary.absolutePath)
+                        StudioExportOutputFacts(
+                            isMp4 = hasMp4FileTypeBox(temporary),
+                            videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+                            videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
+                            durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
+                            rotationDegrees = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                        )
+                    } finally { retriever.release() }
+                    val validationErrors = StudioExportOutputValidator.validate(facts, request.minimumDurationMs)
+                    check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
+                    Pair(facts.durationMs, temporary.length())
                 }
-                val retriever = android.media.MediaMetadataRetriever()
-                val facts = try {
-                    retriever.setDataSource(request.outputFile.absolutePath)
-                    StudioExportOutputFacts(
-                        isMp4 = hasMp4FileTypeBox(request.outputFile),
-                        videoWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
-                        videoHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0,
-                        durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
-                        rotationDegrees = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-                    )
-                } finally { retriever.release() }
-                val validationErrors = StudioExportOutputValidator.validate(facts, request.minimumDurationMs)
-                check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
-                Pair(facts.durationMs, request.outputFile.length())
             }
             progress("Movie saved without re-encoding", 100)
             return StudioOfflineMovieExportResult(
