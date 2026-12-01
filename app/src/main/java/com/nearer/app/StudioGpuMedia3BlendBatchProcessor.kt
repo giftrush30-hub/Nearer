@@ -15,6 +15,9 @@ internal class StudioGpuMedia3BlendBatchProcessor(
     private val fences: StudioGpuMedia3FenceLifecycle,
     private val renderer: StudioGpuBlendPassRenderer
 ) {
+    val configuredWidth: Int get() = renderer.configuredWidth
+    val configuredHeight: Int get() = renderer.configuredHeight
+
     fun render(
         batch: StudioGpuFrameBatch,
         layerConfigs: List<StudioGpuMedia3BlendLayerConfig>
