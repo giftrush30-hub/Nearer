@@ -42,6 +42,14 @@ class StudioGpuOverlayTransformPlannerTest {
         assertTrue(transformed.matrix.all { it.isFinite() })
     }
 
+    @Test fun supportsNegativeScaleForHorizontalOrVerticalMirroring() {
+        val plan = StudioGpuOverlayTransformPlanner.plan(
+            1920, 1080, 1920, 1080,
+            StudioGpuOverlayTransform(scaleX = -1f, scaleY = 1f)
+        )
+        assertTrue(plan.errors.joinToString(), plan.isValid)
+    }
+
     @Test fun rejectsInvalidDimensionsAnchorsScaleAndRotation() {
         assertFalse(StudioGpuOverlayTransformPlanner.plan(0, 1, 1, 1, StudioGpuOverlayTransform()).isValid)
         assertFalse(
