@@ -142,6 +142,12 @@ class BiblePackImporter(
                 }
             }
             return outputs
+        } catch(error:SecurityException) {
+            // Android 14+ may reject ZIP traversal in ZipInputStream before our
+            // explicit entry-name validation runs. Normalize that platform
+            // security rejection to the importer's documented invalid-pack error.
+            outputs.values.forEach { it.delete() }
+            throw IllegalArgumentException("Unsafe or invalid archive entry.", error)
         } catch(error:Throwable) {
             outputs.values.forEach { it.delete() }
             throw error
