@@ -10,6 +10,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  general-offline-dictionary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Download official Princeton WordNet 3.0 source and licence
+        run: |
+          mkdir -p build/wordnet
+          curl --fail --location --retry 3 https://wordnetcode.princeton.edu/3.0/WNdb-3.0.tar.gz --output build/wordnet/WNdb-3.0.tar.gz
+          tar -xzf build/wordnet/WNdb-3.0.tar.gz -C build/wordnet
+          SOURCE_DIR="$(dirname "$(find build/wordnet -type f -name data.noun -print -quit)")"
+          test -n "$SOURCE_DIR"
+          test -f "$SOURCE_DIR/LICENSE"
+          echo "WORDNET_SOURCE_DIR=$SOURCE_DIR" >> "$GITHUB_ENV"
+      - name: Build rights-attributed offline dictionary pack
+        run: |
+          python tools/build_nearer_dictionary_wordnet.py \
+            --source-dir "$WORDNET_SOURCE_DIR" \
+            --output build/wordnet/nearer-offline-english-wordnet-3.0.zip \
+            --entries-output build/wordnet/entries.ndjson
+          python -m unittest tools.test_build_nearer_dictionary_wordnet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nearer-offline-english-dictionary-wordnet-3.0
+          path: |
+            build/wordnet/nearer-offline-english-wordnet-3.0.zip
+            build/wordnet/entries.ndjson
+            build/wordnet/WNdb-3.0.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
   bible-pack-tooling:
     runs-on: ubuntu-24.04
     steps:
