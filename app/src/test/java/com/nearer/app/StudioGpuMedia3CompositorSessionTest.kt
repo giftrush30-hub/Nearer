@@ -1,0 +1,185 @@
+package com.nearer.app
+
+import androidx.media3.common.ColorInfo
+import androidx.media3.common.GlTextureInfo
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.GlTextureProducer
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+class StudioGpuMedia3CompositorSessionTest {
+    private class RecordingProducer : GlTextureProducer {
+        val released = mutableListOf<Long>()
+        override fun releaseOutputTexture(presentationTimeUs: Long) {
+            released += presentationTimeUs
+        }
+    }
+
+    private class RecordingLeases : StudioGpuMedia3SessionLeaseStore {
+        val values = linkedMapOf<Long, StudioGpuMedia3InputLease>()
+        override fun retain(token: Long, lease: StudioGpuMedia3InputLease) = values.putIfAbsent(token, lease) == null
+        override fun releaseOnGlThread(token: Long): Boolean {
+            val lease = values[token] ?: return false
+            lease.releaseOnGlThread()
+            values.remove(token)
+            return true
+        }
+        override fun get(token: Long) = values[token]
+        override fun contains(token: Long) = values.containsKey(token)
+        override fun size() = values.size
+        fun releaseAll(): Int {
+            val tokens = values.keys.toList()
+            tokens.forEach(::releaseOnGlThread)
+            return tokens.size
+        }
+    }
+
+    private class RecordingFences(private val leases: RecordingLeases) : StudioGpuMedia3SessionFenceController {
+        var polls = 0
+        var teardownCalls = 0
+        override fun pollCompletedReads(): Int { polls++; return 0 }
+        override fun finishAndReleaseTokens(textureTokens: List<Long>) =
+            textureTokens.count(leases::releaseOnGlThread)
+        override fun finishAndReleaseAll(): Int { teardownCalls++; return leases.releaseAll() }
+    }
+
+    private class RecordingPublisher : StudioGpuMedia3BatchPublisher {
+        var backPressure = false
+        val published = mutableListOf<StudioGpuFrameBatch>()
+        val configs = mutableListOf<List<StudioGpuMedia3BlendLayerConfig>>()
+        override fun renderAndPublish(
+            batch: StudioGpuFrameBatch,
+            layerConfigs: List<StudioGpuMedia3BlendLayerConfig>
+        ): StudioGpuMedia3PublishResult {
+            if (backPressure) return StudioGpuMedia3PublishResult.OUTPUT_BACK_PRESSURE
+            published += batch
+            configs += layerConfigs
+            return StudioGpuMedia3PublishResult.PUBLISHED
+        }
+    }
+
+    private fun leaseProducer() = RecordingProducer()
+
+    private fun offer(
+        session: StudioGpuMedia3CompositorSession,
+        inputId: Int,
+        timeUs: Long,
+        textureId: Int
+    ): Pair<StudioGpuMedia3OfferResult, RecordingProducer> {
+        val producer = leaseProducer()
+        val result = session.offerInputTexture(
+            inputId = inputId,
+            producer = producer,
+            textureInfo = GlTextureInfo(textureId, textureId + 100, -1, 640, 480),
+            colorInfo = ColorInfo.SDR_BT709_LIMITED,
+            presentationTimeUs = timeUs
+        )
+        return result to producer
+    }
+
+    private data class Fixture(
+        val session: StudioGpuMedia3CompositorSession,
+        val leases: RecordingLeases,
+        val fences: RecordingFences,
+        val publisher: RecordingPublisher
+    )
+
+    private fun fixture(): Fixture {
+        val leases = RecordingLeases()
+        val fences = RecordingFences(leases)
+        val publisher = RecordingPublisher()
+        val session = StudioGpuMedia3CompositorSession(
+            inputIds = listOf(0, 1),
+            leases = leases,
+            fences = fences,
+            publisher = publisher,
+            layerConfigsAt = { listOf(StudioGpuMedia3BlendLayerConfig(0, 0), StudioGpuMedia3BlendLayerConfig(1, 1)) }
+        )
+        return Fixture(session, leases, fences, publisher)
+    }
+
+    @Test fun matchingInputsPublishOneBatchAndRetainUntilFenceControllerReleases() {
+        val f = fixture()
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, offer(f.session, 0, 1_000_000L, 11).first)
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, offer(f.session, 1, 1_000_500L, 12).first)
+        assertEquals(1, f.publisher.published.size)
+        assertEquals(1_000_000L, f.publisher.published.single().presentationTimeUs)
+        assertEquals(2, f.leases.size())
+        assertEquals(1, f.fences.polls)
+        f.session.close()
+        assertEquals(0, f.leases.size())
+        assertEquals(1, f.fences.teardownCalls)
+    }
+
+    @Test fun outputBackPressureKeepsBatchForRetryWithoutDroppingLeases() {
+        val f = fixture()
+        f.publisher.backPressure = true
+        offer(f.session, 0, 2_000_000L, 21)
+        val result = f.session.offerInputTexture(
+            1, RecordingProducer(), GlTextureInfo(22, 122, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 2_000_000L
+        )
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, result)
+        assertTrue(f.publisher.published.isEmpty())
+        assertEquals(2, f.leases.size())
+
+        f.publisher.backPressure = false
+        val drained = f.session.drain()
+        assertEquals(1, drained.publishedBatches)
+        assertFalse(drained.outputBackPressure)
+        assertEquals(1, f.publisher.published.size())
+        f.session.close()
+        assertEquals(0, f.leases.size())
+    }
+
+    @Test fun unknownInputIsReleasedImmediately() {
+        val f = fixture()
+        val producer = RecordingProducer()
+        assertEquals(
+            StudioGpuMedia3OfferResult.UNKNOWN_INPUT,
+            f.session.offerInputTexture(
+                9, producer, GlTextureInfo(31, 131, -1, 640, 480),
+                ColorInfo.SDR_BT709_LIMITED, 3_000_000L
+            )
+        )
+        assertEquals(listOf(3_000_000L), producer.released)
+        assertEquals(0, f.leases.size())
+        f.session.close()
+    }
+
+    @Test fun staleSecondaryFramesAreReleasedWhenPrimaryClockAdvances() {
+        val f = fixture()
+        val staleProducer = RecordingProducer()
+        f.session.offerInputTexture(
+            1, staleProducer, GlTextureInfo(41, 141, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 4_000_000L
+        )
+        offer(f.session, 0, 4_010_000L, 42)
+        val next = offer(f.session, 1, 4_010_500L, 43)
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, next.first)
+        assertEquals(listOf(4_000_000L), staleProducer.released)
+        assertEquals(1, f.publisher.published.size)
+        f.session.close()
+    }
+
+    @Test fun endOfInputReleasesUnmatchablePrimaryFrames() {
+        val f = fixture()
+        val primary = offer(f.session, 0, 5_000_000L, 51).second
+        f.session.signalEndOfInput(1)
+        assertEquals(listOf(5_000_000L), primary.released)
+        assertEquals(0, f.publisher.published.size)
+        f.session.close()
+    }
+
+    @Test fun closeReleasesQueuedUnmatchedFrames() {
+        val f = fixture()
+        val queued = offer(f.session, 0, 6_000_000L, 61).second
+        f.session.close()
+        assertEquals(listOf(6_000_000L), queued.released)
+        assertEquals(0, f.leases.size())
+    }
+}
