@@ -79,27 +79,28 @@ The 3D system should support realistic and stylized looks. Motion capture may be
 
 This is a source-code inspection, not a claim of successful device testing.
 
-### Present in the current code
-- Named local movie projects, project duplication, rename/delete, and versioned local project data.
-- A multi-clip video sequence with up to 12 clips, clip ordering, in/out trimming, and a split-in-half action that keeps timed captions aligned.
-- Local preview and a separate export path using Media3 Transformer, offline PCM audio mixing, AAC encoding, and MP4 remuxing.
-- Original clip audio plus an optional looping music bed, with mute control.
-- Brightness, contrast and saturation adjustments.
-- Green/blue chroma key with edge softness and spill controls, plus an image/video replacement layer.
-- Static titles, up to four timed caption layers, clean cuts and fade-through-black.
+### Present in the current code (source audit, 1 December 2026)
+- Named local movie projects, versioned local timeline data, project creation, duplication, rename and delete.
+- Up to 12 ordered clips, video trimming, split-in-half, still-photo clips (five-second default), and per-clip playback speed from 0.25× to 4×.
+- Persistent project settings for colour grade, titles, timed captions, transitions, chroma key, particle effects, manual subject masks, multi-point mesh warp and export quality.
+- Local preview plus a separate offline export path using Media3 Transformer, disk-backed PCM audio mixing, AAC encoding and MP4 remuxing.
+- Original clip audio plus an optional looping music bed and mute control; image clips are excluded from source-audio mixing.
+- Brightness, contrast and saturation; green/blue chroma key with edge softness and spill controls; image/video replacement backgrounds.
+- Static titles, timed caption layers, clean cuts, fade-through-black and an application-managed overlapping crossfade sequence with matching audio fade envelopes.
+- Manual oval subject masking and up to eight manually positioned mesh-warp control points. These are not automatic person segmentation or face/body detection.
 - Ready-made fire, smoke, explosion, sparks and lightning particle presets.
-- An offline Film School with seven short lessons and locally stored lesson progress.
+- Offline Film School with seven short lessons and locally stored lesson progress.
+- Safe temporary export publication, MP4/container and media-metadata checks, output-duration/resolution checks, cancellation cleanup, and fast-copy / eligible MP4 transmux paths.
 
-### Still required before calling the movie editor complete
-- Expose and test clip splitting and a more direct timeline editing workflow.
-- Add photo/still-image clips to a movie sequence, with predictable duration and motion options.
-- Add clip speed controls and verify synchronized audio handling.
-- Implement true overlapping crossfades and additional transition presets; the current UI explicitly documents that crossfades are not supported.
-- Expand ready-made cinematic/action effects and confirm each one appears in the exported file, not only in a preview.
-- Build manual body/appearance transformations using masks, mesh warps and keyframes; automatic AI cut-outs or recognition are out of scope.
-- Add practical offline voice-style presets and verify their rendered audio output.
-- Add capability-aware export choices and verify resolution, audio/video sync, frame pacing, storage use, memory and heat on real Android phones.
-- Validate project recovery, missing source media, interrupted exports and low-storage behaviour.
+### Remaining acceptance work before calling the movie editor complete
+- Physical-phone verification of preview/export parity for crossfades, chroma key, masks, mesh warp, particle effects, still images, clip speed and audio synchronization. Automated tests and a successful APK build do not replace this.
+- Add still-photo pan/zoom motion presets and additional beginner-friendly transitions beyond cut, fade-through-black and the current crossfade.
+- Expand and verify ready-made cinematic/action effects; only advertise effects that are present in the rendered MP4, not merely a preview or a planner.
+- Improve manual freeform body/appearance workflows (polygon masks, keyframed mask/warp editing and practical tracking controls). Keep manual operation explicit; no AI cut-outs or automatic person recognition.
+- Confirm the intended path for offline voice-style presets in movie projects, and verify processed voice tracks in the final render rather than assuming the separate Sound Desk preview is included.
+- Verify device-aware export choices and fallbacks on low-memory Android 8-class hardware: output dimensions, codec compatibility, frame pacing, peak memory, sustained export speed, storage requirements and thermal throttling.
+- Test process-death recovery, revoked/missing source-media permissions, interrupted exports, low-storage failure and project duplication/deletion on physical devices.
+- A true general-purpose multi-input GPU compositor for non-source-over blend modes and arbitrary independent visual layers is not yet wired into the movie export path. Do not expose Multiply/Screen/Overlay etc. as working movie-export features until a MediaCodec/EGL render path is implemented and validated.
 
 Do not mark a capability complete solely because a button, model, planner or preview exists. The acceptance gate is a successful exported result plus relevant automated tests and, for device-sensitive behaviour, physical Android testing.
 
