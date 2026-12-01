@@ -26,6 +26,6 @@ internal object StudioVideoTransmuxPlanner {
         if (signatures.size < 2 || signatures.any { it == null }) return false
         if (!clipsAreFullLength || !effectsAreAbsent || !speedIsNormal || !originalQualitySelected) return false
         val first = signatures.first() ?: return false
-        return first.mimeType.startsWith("video/") && signatures.all { it == first }
+        return first.mimeType in setOf("video/avc", "video/hevc") && signatures.all { it == first }
     }
 }
