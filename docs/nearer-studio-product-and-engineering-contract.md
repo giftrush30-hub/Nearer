@@ -127,6 +127,7 @@ Current implementation in the active movie-editor completion PR:
 - Export choices are Original, 480p, 720p and 1080p. Requested encoder bitrates are presets, not guaranteed device performance or quality measurements.
 - Fast-save path: one untouched, full-length MP4 at Original quality is copied unchanged on an IO dispatcher and validated before publishing.
 - Multi-clip fast-join path: only untouched, full-length MP4 clips with matching, probed AVC/HEVC video sample formats may be joined by video transmuxing. Unknown or incompatible formats must fall back to normal rendering.
+- Single-clip trim path: use Media3's partial-transmux trim optimization only for eligible unedited MP4 clips; it may fall back to full rendering when the encoder cannot stitch compatible samples.
 - A crossfade timing/opacity planner exists, but true overlapping crossfades are not exposed until a dedicated multi-input compositor/export path is implemented and verified. Media3 Composition currently documents crossfading video/audio tracks as unsupported.
 - Remaining work: real multi-input crossfade rendering, freeform/mesh body warps beyond the oval-mask transform, device-capability-aware quality fallback, export performance benchmarks, and physical-device validation.
 
