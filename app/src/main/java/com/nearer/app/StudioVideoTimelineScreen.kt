@@ -1258,14 +1258,29 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                     editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
-                val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
-                val sequences = mutableListOf(videoSequence)
+                val crossfadeComposition = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
+                    StudioCrossfadeMedia3SequenceBuilder.build(
+                        items = videoItems,
+                        clipDurationsMs = clips.map { it.timelineDurationMs },
+                        transitionDurationMs = transitionDurationMs,
+                        replacementBackgroundLayout = replacementBackground
+                            ?.takeIf { chromaKeyEnabled || manualMaskEnabled }
+                            ?.let { backgroundLayout }
+                    )
+                } else null
+                val exportTimelinePlan = crossfadeComposition?.plan
+                    ?: StudioCrossfadeCompositionPlanner.plan(
+                        clips.map { it.timelineDurationMs }, 0, enabled = false
+                    )
+                val exportDurationMs = (exportTimelinePlan.durationUs / 1_000L).coerceAtLeast(1L)
+                val sequences = mutableListOf<EditedMediaItemSequence>()
+                if (crossfadeComposition != null) sequences.addAll(crossfadeComposition.videoSequences)
+                else sequences.add(EditedMediaItemSequence.Builder(videoItems).build())
                 if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) {
-                    val movieDurationMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                     val backgroundUri = replacementBackground!!
                     val backgroundMime = context.contentResolver.getType(backgroundUri).orEmpty()
                     val backgroundMedia = if (backgroundMime.startsWith("image/")) {
-                        MediaItem.Builder().setUri(backgroundUri).setImageDurationMs(movieDurationMs.coerceAtLeast(1L)).build()
+                        MediaItem.Builder().setUri(backgroundUri).setImageDurationMs(exportDurationMs).build()
                     } else {
                         MediaItem.fromUri(backgroundUri)
                     }
@@ -1274,8 +1289,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
                 val compositionBuilder = Composition.Builder(sequences)
-                if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) {
-                    compositionBuilder.setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
+                when {
+                    crossfadeComposition != null -> compositionBuilder
+                        .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
+                    (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null -> compositionBuilder
+                        .setVideoCompositorSettings(StudioMedia3VideoCompositorSettings(StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)))
                 }
                 val composition = compositionBuilder.build()
                 val outputDirectory = File(context.filesDir, "studio-exports")
@@ -1288,20 +1306,25 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
                         error("Could not create the export folder. Check available storage.")
                     }
-                    var timelineCursor = 0L
+                    val timelineCursor = exportDurationMs
                     val audioClips = clips.mapIndexed { index, clip ->
-                        val item = StudioMovieExportClip(
+                        val window = exportTimelinePlan.clips[index]
+                        val fadeInMs = exportTimelinePlan.transitions
+                            .firstOrNull { it.incomingInputId == index }?.durationUs?.div(1_000L) ?: 0L
+                        val fadeOutMs = exportTimelinePlan.transitions
+                            .firstOrNull { it.outgoingInputId == index }?.durationUs?.div(1_000L) ?: 0L
+                        StudioMovieExportClip(
                             id = "clip-$index-${clip.uri.toString().hashCode()}",
                             sourceUri = clip.uri.toString(),
                             sourceDurationMs = clip.durationMs,
-                            timelineStartMs = timelineCursor,
+                            timelineStartMs = window.startUs / 1_000L,
                             sourceInMs = clip.inMs,
                             sourceOutMs = clip.outMs,
                             isImage = clip.isImage,
-                            playbackSpeed = clip.playbackSpeed
+                            playbackSpeed = clip.playbackSpeed,
+                            fadeInMs = fadeInMs,
+                            fadeOutMs = fadeOutMs
                         )
-                        timelineCursor += clip.timelineDurationMs
-                        item
                     }
                     exportJob = exportScope.launch {
                         try {
