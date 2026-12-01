@@ -92,4 +92,18 @@ class StudioVisualRenderBridgeTest {
         assertTrue(result.effects.isEmpty())
         assertEquals(2, result.errors.size)
     }
+    @Test fun manualEllipseMaskCanBeCombinedWithSubjectScaleAndRotation() {
+        val result = StudioVisualRenderBridge.plan(command(
+            masks = listOf(
+                StudioMaskLayer("manual-subject", StudioMask.Ellipse(0.5f, 0.48f, 0.2f, 0.4f), feather = 0.03f)
+            ),
+            transform = StudioVisualTransform(
+                0f, 0f, 1.35f, 1.35f, 18f, 1f, 0f, 0f, 1f, 1f, 0f, 0.03f
+            )
+        ))
+        assertTrue(result.isValid)
+        assertEquals(1, result.maskCount)
+        assertEquals(1, result.transformEffectCount)
+    }
+
 }
