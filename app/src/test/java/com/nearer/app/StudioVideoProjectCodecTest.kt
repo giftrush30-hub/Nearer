@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,4 +32,31 @@ class StudioVideoProjectCodecTest {
         val clips = (1..15).map { StudioVideoClipState("content://video/$it", "Clip $it", 1_000L, 0L, 1_000L) }
         assertEquals(12, StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(StudioVideoProjectState(clips, null, ""))).clips.size)
     }
+    @Test fun distinguishesNewProjectsFromUnsupportedAndCorruptSavedProjects() {
+        val empty = StudioVideoProjectCodec.decodeResult(null)
+        assertEquals(StudioVideoProjectLoadStatus.EMPTY, empty.status)
+        assertTrue(empty.canEdit)
+
+        val future = StudioVideoProjectCodec.decodeResult("""{"version":7,"clips":[]}""")
+        assertEquals(StudioVideoProjectLoadStatus.UNSUPPORTED_VERSION, future.status)
+        assertEquals(7, future.storedVersion)
+        assertFalse(future.canEdit)
+
+        val corrupt = StudioVideoProjectCodec.decodeResult("{not valid json")
+        assertEquals(StudioVideoProjectLoadStatus.CORRUPT, corrupt.status)
+        assertFalse(corrupt.canEdit)
+    }
+
+    @Test fun validSavedProjectsAreMarkedEditable() {
+        val saved = StudioVideoProjectState(
+            clips = listOf(StudioVideoClipState("content://video/a", "Clip", 2_000L, 0L, 2_000L)),
+            backgroundAudioUri = null,
+            backgroundAudioName = ""
+        )
+        val result = StudioVideoProjectCodec.decodeResult(StudioVideoProjectCodec.encode(saved))
+        assertEquals(StudioVideoProjectLoadStatus.READY, result.status)
+        assertTrue(result.canEdit)
+        assertEquals(saved, result.project)
+    }
+
 }
