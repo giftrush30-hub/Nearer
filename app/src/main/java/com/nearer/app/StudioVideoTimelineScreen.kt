@@ -232,7 +232,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 sourceUri = clip.uri.toString(),
                 timelineStartMs = videoCursor,
                 sourceInMs = clip.inMs,
-                sourceOutMs = clip.outMs
+                sourceOutMs = clip.outMs,
+                playbackSpeed = clip.playbackSpeed
             )
             videoCursor = (videoCursor + clip.timelineDurationMs).coerceAtMost(86_400_000L)
             item
@@ -909,6 +910,19 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     exported = null
                                 }.padding(vertical = 4.dp)
                             )
+                            if (!clip.isImage) {
+                                Text("CLIP SPEED · " + "%.2f".format(clip.playbackSpeed) + "×", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Slider(
+                                    value = clip.playbackSpeed,
+                                    onValueChange = { value ->
+                                        clips[index] = clip.copy(playbackSpeed = value.coerceIn(0.25f, 4f))
+                                        exported = null
+                                    },
+                                    valueRange = 0.25f..4f,
+                                    steps = 14,
+                                    enabled = !videoTrackLocked
+                                )
+                            }
                             Text("IN  ·  ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.inMs.toFloat(), onValueChange = { value ->
                                 clips[index] = clip.copy(inMs = value.toLong().coerceAtMost(clip.outMs - 500L)); exported = null
@@ -998,9 +1012,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     sourceUri = clip.uri.toString(),
                     timelineStartMs = preflightCursor,
                     sourceInMs = clip.inMs,
-                    sourceOutMs = clip.outMs
+                    sourceOutMs = clip.outMs,
+                    playbackSpeed = clip.playbackSpeed
                 )
-                preflightCursor += item.durationMs
+                preflightCursor += clip.timelineDurationMs
                 item
             }
             val preflightTracks = mutableListOf(
