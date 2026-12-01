@@ -55,8 +55,8 @@ internal object StudioGpuMedia3BlendBatchPlanner {
 
         val planned = mutableListOf<StudioGpuMedia3PlannedLayer>()
         configs.forEach { config ->
-            if (!config.opacity.isFinite() || config.opacity !in 0f..1f) {
-                errors += "Input ${config.inputId} opacity must be finite and within 0..1."
+            if (!config.opacity.isFinite() || config.opacity < 0f) {
+                errors += "Input ${config.inputId} alpha scale must be finite and non-negative."
             }
             if (config.blendModeCode !in StudioGpuBlendShaderProgram.MODE_NORMAL..StudioGpuBlendShaderProgram.MODE_LIGHTEN) {
                 errors += "Input ${config.inputId} has an unsupported blend mode."
