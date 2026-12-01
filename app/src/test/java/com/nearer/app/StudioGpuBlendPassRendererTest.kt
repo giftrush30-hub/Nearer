@@ -6,13 +6,14 @@ import org.junit.Test
 class StudioGpuBlendPassRendererTest {
     @Test fun acceptsSafeOutputDimensions() {
         assertTrue(StudioGpuBlendPassRenderer.validateDimensions(1920, 1080).isEmpty())
-        assertTrue(StudioGpuBlendPassRenderer.validateDimensions(4096, 4096).isEmpty())
+        assertTrue(StudioGpuBlendPassRenderer.validateDimensions(3840, 2160).isEmpty())
     }
 
     @Test fun rejectsInvalidAndOversizedOutputDimensions() {
         assertTrue(StudioGpuBlendPassRenderer.validateDimensions(0, 1080).isNotEmpty())
         assertTrue(StudioGpuBlendPassRenderer.validateDimensions(-1, 10).isNotEmpty())
         assertTrue(StudioGpuBlendPassRenderer.validateDimensions(8192, 4096).isNotEmpty())
+        assertTrue(StudioGpuBlendPassRenderer.validateDimensions(4096, 4096).isNotEmpty())
     }
 
     @Test fun acceptsSupportedTextureLayersAndModes() {
