@@ -55,7 +55,7 @@ class StudioDecodedPcmFileSourceTest {
             assertTrue(runCatching { source.readStereoFrames(0L, 4, FloatArray(4), 0) }.isFailure)
             assertTrue(runCatching { source.readStereoFrames(-1L, 1, FloatArray(2), 0) }.isFailure)
             assertTrue(runCatching {
-                source.readStereoFrames(0L, StudioPcmBlockMixer.MAX_BLOCK_FRAMES + 1, FloatArray(20_000), 0)
+                source.readStereoFrames(0L, StudioPcmBlockMixer.MAX_SOURCE_FRAMES_PER_BLOCK + 1, FloatArray(40_000), 0)
             }.isFailure)
         }
         decoded.file.delete()

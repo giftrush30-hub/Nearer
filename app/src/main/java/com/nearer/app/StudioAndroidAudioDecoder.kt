@@ -220,7 +220,7 @@ internal class StudioDecodedPcmFileSource(
     private val decoded: StudioDecodedPcmInfo
 ) : StudioPcmStereoSource, AutoCloseable {
     private val file = java.io.RandomAccessFile(decoded.file, "r")
-    private val scratch = ByteArray(StudioPcmBlockMixer.MAX_BLOCK_FRAMES * 8)
+    private val scratch = ByteArray(StudioPcmBlockMixer.MAX_SOURCE_FRAMES_PER_BLOCK * 8)
 
     @Synchronized
     override fun readStereoFrames(
@@ -229,7 +229,7 @@ internal class StudioDecodedPcmFileSource(
         destination: FloatArray,
         destinationOffset: Int
     ): Int {
-        require(sourceStartFrame >= 0L && frameCount in 0..StudioPcmBlockMixer.MAX_BLOCK_FRAMES)
+        require(sourceStartFrame >= 0L && frameCount in 0..StudioPcmBlockMixer.MAX_SOURCE_FRAMES_PER_BLOCK)
         require(destinationOffset >= 0 && destinationOffset <= destination.size - frameCount * 2)
         if (sourceStartFrame >= decoded.frameCount || frameCount == 0) return 0
         val available = minOf(frameCount.toLong(), decoded.frameCount - sourceStartFrame).toInt()

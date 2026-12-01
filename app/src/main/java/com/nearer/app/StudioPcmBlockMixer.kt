@@ -24,6 +24,7 @@ internal data class StudioPcmMixBlockResult(
 internal object StudioPcmBlockMixer {
     const val CHANNELS = 2
     const val MAX_BLOCK_FRAMES = 4_096
+    const val MAX_SOURCE_FRAMES_PER_BLOCK = MAX_BLOCK_FRAMES * 4 + 2
 
     fun mixBlock(
         cues: List<StudioAudioMixCue>,
@@ -50,7 +51,7 @@ internal object StudioPcmBlockMixer {
         output.fill(0f, sampleOffset, sampleOffset + frameCount * CHANNELS)
 
         // Reuse one scratch block sequentially so memory does not grow with track count.
-        val scratch = FloatArray(frameCount * CHANNELS)
+        val scratch = FloatArray(MAX_SOURCE_FRAMES_PER_BLOCK * CHANNELS)
         var activeCueCount = 0
         var peakBefore = 0f
 
@@ -66,10 +67,19 @@ internal object StudioPcmBlockMixer {
             val blockOffsetFrames = (overlapStart - timelineStartFrame).toInt()
             val cueLocalStart = overlapStart - cueStartFrame
             val overlapFrames = (overlapEnd - overlapStart).toInt()
-            val sourceStartFrame = studioAudioMillisecondsToFrames(cue.sourceInMs, sampleRate) + cueLocalStart
-            scratch.fill(0f)
-            val framesRead = source.readStereoFrames(sourceStartFrame, overlapFrames, scratch, 0)
-            require(framesRead in 0..overlapFrames) { "PCM source returned an invalid frame count." }
+            val sourceInFrame = studioAudioMillisecondsToFrames(cue.sourceInMs, sampleRate)
+            val sourceEndFrame = studioAudioMillisecondsToFrames(cue.sourceOutMs, sampleRate)
+            val speed = cue.playbackSpeed.toDouble()
+            val firstSourcePosition = sourceInFrame.toDouble() + cueLocalStart.toDouble() * speed
+            val lastSourcePosition = sourceInFrame.toDouble() +
+                (cueLocalStart + overlapFrames - 1L).toDouble() * speed
+            val readStartFrame = firstSourcePosition.toLong().coerceAtLeast(sourceInFrame)
+            val readEndFrame = minOf(sourceEndFrame, lastSourcePosition.toLong() + 2L)
+            val sourceFramesToRead = (readEndFrame - readStartFrame).coerceAtLeast(0L).toInt()
+                .coerceAtMost(MAX_SOURCE_FRAMES_PER_BLOCK)
+            scratch.fill(0f, 0, sourceFramesToRead * CHANNELS)
+            val framesRead = source.readStereoFrames(readStartFrame, sourceFramesToRead, scratch, 0)
+            require(framesRead in 0..sourceFramesToRead) { "PCM source returned an invalid frame count." }
             if (framesRead == 0) return@forEach
             activeCueCount++
 
@@ -78,13 +88,27 @@ internal object StudioPcmBlockMixer {
             val fadeOutFrames = studioAudioMillisecondsToFrames(cue.fadeOutMs, sampleRate)
             val (panLeft, panRight) = studioAudioPanFactors(cue.pan)
 
-            for (frame in 0 until framesRead) {
+            // Timeline frame N maps to sourceIn + N * playbackSpeed. Linear interpolation
+            // keeps fast/slow video audio aligned without allocating a whole resampled track.
+            for (frame in 0 until overlapFrames) {
                 val cueLocalFrame = cueLocalStart + frame
+                val sourcePosition = (sourceInFrame.toDouble() + cueLocalFrame.toDouble() * speed)
+                    .coerceAtMost((sourceEndFrame - 1L).coerceAtLeast(sourceInFrame).toDouble())
+                val lowerFrame = sourcePosition.toLong()
+                val upperFrame = minOf(lowerFrame + 1L, (sourceEndFrame - 1L).coerceAtLeast(sourceInFrame))
+                val lowerIndex = (lowerFrame - readStartFrame).toInt()
+                val upperIndex = (upperFrame - readStartFrame).toInt()
+                if (lowerIndex !in 0 until framesRead) continue
+                val fraction = (sourcePosition - lowerFrame.toDouble()).toFloat()
+                val lowerOffset = lowerIndex * CHANNELS
+                val upperOffset = if (upperIndex in 0 until framesRead) upperIndex * CHANNELS else lowerOffset
+                val left = scratch[lowerOffset] + (scratch[upperOffset] - scratch[lowerOffset]) * fraction
+                val right = scratch[lowerOffset + 1] +
+                    (scratch[upperOffset + 1] - scratch[lowerOffset + 1]) * fraction
                 val gain = studioAudioGainAtFrame(cueLocalFrame, totalCueFrames, cue.gain, fadeInFrames, fadeOutFrames)
                 val destinationIndex = sampleOffset + (blockOffsetFrames + frame) * CHANNELS
-                val sourceIndex = frame * CHANNELS
-                output[destinationIndex] += scratch[sourceIndex] * gain * panLeft
-                output[destinationIndex + 1] += scratch[sourceIndex + 1] * gain * panRight
+                output[destinationIndex] += left * gain * panLeft
+                output[destinationIndex + 1] += right * gain * panRight
                 peakBefore = maxOf(
                     peakBefore,
                     kotlin.math.abs(output[destinationIndex]),
