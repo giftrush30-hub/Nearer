@@ -336,7 +336,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         var videoCursor = 0L
         val videoItems = clips.mapIndexed { index, clip ->
             val item = StudioTimelineItem(
-                id = "clip-${clip.uri.toString().hashCode()}",
+                id = StudioVideoClipItemIdentity.id(index, clip.uri.toString()),
                 sourceUri = clip.uri.toString(),
                 timelineStartMs = videoCursor,
                 sourceInMs = clip.inMs,
@@ -391,20 +391,37 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             ))
         }
         val sourceClip = clips.getOrNull(clipIndex)
-        val drawCommand = StudioVisualDrawCommand(
+        val fallbackDrawCommand = StudioVisualDrawCommand(
             trackId = "video-main",
-            itemId = sourceClip?.let { "clip-${it.uri.toString().hashCode()}" } ?: "preview-clip-$clipIndex",
+            itemId = sourceClip?.let { StudioVideoClipItemIdentity.id(clipIndex, it.uri.toString()) } ?: "preview-clip-$clipIndex",
             sourceUri = sourceClip?.uri?.toString().orEmpty(),
             sourceTimeUs = (sourceClip?.inMs ?: 0L) * 1_000L,
             zIndex = 0,
             sourceKind = StudioVisualSourceKind.VIDEO,
             blendMode = StudioVisualBlendMode.NORMAL,
             transform = StudioVisualTransform(
-                x = 0f, y = 0f, scaleX = if (manualMaskEnabled) subjectScale else 1f,
-                scaleY = if (manualMaskEnabled) subjectScale else 1f,
-                rotationDegrees = if (manualMaskEnabled) subjectRotation else 0f, opacity = 1f,
+                x = 0f, y = 0f, scaleX = 1f, scaleY = 1f,
+                rotationDegrees = 0f, opacity = 1f,
                 cropLeft = 0f, cropTop = 0f, cropRight = 1f, cropBottom = 1f,
-                blurRadius = 0f, maskFeather = if (manualMaskEnabled) maskFeather else 0f
+                blurRadius = 0f, maskFeather = 0f
+            ),
+            masks = emptyList(),
+            effects = emptyList()
+        )
+        val timelineDrawCommand = sourceClip?.let {
+            StudioMovieTimelineFrameBridge.commandForClip(
+                project = multiTrackProject,
+                clipIndex = clipIndex,
+                sourceUri = it.uri.toString()
+            )
+        }
+        val baseDrawCommand = timelineDrawCommand ?: fallbackDrawCommand
+        val drawCommand = baseDrawCommand.copy(
+            transform = baseDrawCommand.transform.copy(
+                scaleX = if (manualMaskEnabled) subjectScale else baseDrawCommand.transform.scaleX,
+                scaleY = if (manualMaskEnabled) subjectScale else baseDrawCommand.transform.scaleY,
+                rotationDegrees = if (manualMaskEnabled) subjectRotation else baseDrawCommand.transform.rotationDegrees,
+                maskFeather = if (manualMaskEnabled) maskFeather else baseDrawCommand.transform.maskFeather
             ),
             masks = if (manualMaskEnabled) listOf(
                 StudioMaskLayer(
@@ -416,7 +433,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     ),
                     feather = maskFeather
                 )
-            ) else emptyList(),
+            ) else baseDrawCommand.masks,
             effects = visualNodes
         )
         exportQuality.targetHeight?.let { height -> add(Presentation.createForHeight(height)) }
@@ -554,7 +571,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
