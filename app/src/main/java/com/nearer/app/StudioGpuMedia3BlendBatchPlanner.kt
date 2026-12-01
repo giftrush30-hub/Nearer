@@ -85,6 +85,9 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         if (batchColorInfos.any { ColorInfo.isTransferHdr(it) }) {
             errors += "HDR input is not supported by the current SDR GLES blend shader."
         }
+        if (batchColorInfos.any { it.lumaBitdepth > 8 || it.chromaBitdepth > 8 }) {
+            errors += "The current RGBA8 GLES blend targets do not preserve input bit depth above 8 bits."
+        }
         val frameIds = batch.framesByInput.keys
         batch.framesByInput.forEach { (mapInputId, frame) ->
             if (frame.inputId != mapInputId) errors += "Frame input ID does not match its batch map key."
