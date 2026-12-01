@@ -186,6 +186,7 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
     val database = remember(context) { LibraryAnnotationsDatabase(context) }
     var refresh by remember(documentKey, locationKey) { mutableStateOf(0) }
     var note by remember(documentKey, locationKey) { mutableStateOf("") }
+    var editingId by remember(documentKey, locationKey) { mutableStateOf<String?>(null) }
     val annotations = remember(documentKey, locationKey, refresh) {
         database.list(documentKey).filter { it.locationKey == locationKey }
     }
@@ -202,13 +203,16 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
                 }
                 Button(onClick = {
                     if (note.isNotBlank()) {
-                        database.save(documentKey, locationKey, "NOTE", body = note.trim())
+                        val currentId = editingId
+                        if (currentId == null) database.save(documentKey, locationKey, "NOTE", body = note.trim())
+                        else database.update(currentId, quote = "", body = note.trim(), colorArgb = 0L)
                         note = ""
+                        editingId = null
                         refresh++
                     }
                 }, enabled = note.isNotBlank(), modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                    Text("SAVE NOTE")
+                    Text(if (editingId == null) "SAVE NOTE" else "UPDATE NOTE")
                 }
             }
             TextField(value = note, onValueChange = { note = it.take(2_000) },
@@ -217,12 +221,25 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
                     focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
                     focusedIndicatorColor = Mint, unfocusedIndicatorColor = Midnight))
             annotations.forEach { item ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (item.kind == "BOOKMARK") "Saved bookmark" else item.body,
-                        color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    Text("REMOVE", color = Gold, fontSize = 9.sp,
-                        modifier = Modifier.clickable { database.delete(item.id); refresh++ })
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(if (item.kind == "BOOKMARK") "Saved bookmark" else item.body.ifBlank { "Saved ${item.kind.lowercase()}" },
+                            color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        if (item.kind == "NOTE") Text("EDIT", color = Mint, fontSize = 9.sp,
+                            modifier = Modifier.clickable { editingId = item.id; note = item.body })
+                        Text("REMOVE", color = Gold, fontSize = 9.sp,
+                            modifier = Modifier.clickable {
+                                database.delete(item.id)
+                                if (editingId == item.id) { editingId = null; note = "" }
+                                refresh++
+                            })
+                    }
+                    if (item.quote.isNotBlank()) Text("“${item.quote}”", color = Muted, fontSize = 10.sp)
                 }
+            }
+            if (editingId != null) {
+                Text("Editing a saved note", color = Mint, fontSize = 10.sp,
+                    modifier = Modifier.clickable { editingId = null; note = "" })
             }
             Text("Stored privately on this phone.", color = Muted, fontSize = 9.sp)
         }
