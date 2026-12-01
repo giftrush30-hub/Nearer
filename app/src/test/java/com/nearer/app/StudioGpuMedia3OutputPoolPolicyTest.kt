@@ -21,5 +21,6 @@ class StudioGpuMedia3OutputPoolPolicyTest {
         assertTrue(StudioGpuMedia3OutputPoolPolicy.validate(1920, -1, 2).isNotEmpty())
         assertTrue(StudioGpuMedia3OutputPoolPolicy.validate(1920, 1080, 0).isNotEmpty())
         assertTrue(StudioGpuMedia3OutputPoolPolicy.validate(1920, 1080, 5).isNotEmpty())
+        assertTrue(StudioGpuMedia3OutputPoolPolicy.validate(Int.MAX_VALUE, Int.MAX_VALUE, 1).isNotEmpty())
     }
 }
