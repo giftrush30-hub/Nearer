@@ -12,8 +12,8 @@ class StudioGpuMedia3PipelineMemoryPolicyTest {
         assertTrue(StudioGpuMedia3PipelineMemoryPolicy.validate(3840, 2160, 1).isEmpty())
     }
 
-    @Test fun rejectsCombinedHighResolutionAndOutputPoolMemoryOverBudget() {
-        assertTrue(StudioGpuMedia3PipelineMemoryPolicy.validate(3840, 2160, 2).isNotEmpty())
+    @Test fun rejectsCombinedHighResolutionAndThreeSlotPoolMemoryOverBudget() {
+        assertTrue(StudioGpuMedia3PipelineMemoryPolicy.validate(3840, 2160, 3).isNotEmpty())
         assertTrue(StudioGpuMedia3PipelineMemoryPolicy.validate(6000, 4000, 1).isNotEmpty())
     }
 
