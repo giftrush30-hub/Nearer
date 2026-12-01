@@ -21,7 +21,7 @@ internal data class StudioMeshWarpPin(
     val radius: Float
 )
 
-internal data class StudioMeshWarpSettings(val pins: List<StudioMeshWarpPin>)
+internal data class StudioMeshWarpSettings(val pins: List<StudioMeshWarpPin>, val keyframes: List<StudioMeshWarpKeyframe> = emptyList())
 
 internal object StudioMeshWarpPlanner {
     const val MAX_PINS = 8
@@ -46,6 +46,13 @@ internal object StudioMeshWarpPlanner {
                 if (pin.radius !in 0.01f..0.5f) add(pin.id + ": influence radius must be within 1%..50% of the picture.")
             }
         }
+        settings.keyframes.forEach { keyframe ->
+            if (keyframe.pins != settings.pins) {
+                val keyframeErrors = validate(StudioMeshWarpSettings(keyframe.pins))
+                addAll(keyframeErrors.map { "Keyframe ${keyframe.timeMs}ms: $it" })
+            }
+        }
+        addAll(StudioMeshWarpKeyframePlanner.validate(settings.pins, settings.keyframes))
     }
 }
 
@@ -70,9 +77,12 @@ internal class StudioMeshWarpEffect(private val settings: StudioMeshWarpSettings
 private class StudioMeshWarpShaderProgram(
     context: Context,
     useHdr: Boolean,
-    settings: StudioMeshWarpSettings
+    private val settings: StudioMeshWarpSettings
 ) : BaseGlShaderProgram(useHdr, 1) {
     private val glProgram: GlProgram
+    private val packedPins = FloatArray(StudioMeshWarpPlanner.MAX_PINS * 4)
+    private val packedRadii = FloatArray(StudioMeshWarpPlanner.MAX_PINS)
+    private var lastAppliedTimeUs = Long.MIN_VALUE
 
     init {
         try {
@@ -85,24 +95,30 @@ private class StudioMeshWarpShaderProgram(
             val identity = GlUtil.create4x4IdentityMatrix()
             glProgram.setFloatsUniform("uTransformationMatrix", identity)
             glProgram.setFloatsUniform("uTexTransformationMatrix", identity)
-            val packedPins = FloatArray(StudioMeshWarpPlanner.MAX_PINS * 4)
-            val packedRadii = FloatArray(StudioMeshWarpPlanner.MAX_PINS)
-            settings.pins.forEachIndexed { index, pin ->
-                val offset = index * 4
-                packedPins[offset] = pin.centerX
-                packedPins[offset + 1] = pin.centerY
-                packedPins[offset + 2] = pin.offsetX
-                packedPins[offset + 3] = pin.offsetY
-                packedRadii[index] = pin.radius
-            }
-            glProgram.setFloatsUniform("uWarpPins", packedPins)
-            glProgram.setFloatsUniform("uWarpRadii", packedRadii)
-            glProgram.setFloatUniform("uWarpCount", settings.pins.size.toFloat())
+            applyPinsAt(settings, 0L)
         } catch (error: IOException) {
             throw VideoFrameProcessingException(error)
         } catch (error: GlUtil.GlException) {
             throw VideoFrameProcessingException(error)
         }
+    }
+
+    private fun applyPinsAt(settings: StudioMeshWarpSettings, presentationTimeUs: Long) {
+        val pins = StudioMeshWarpKeyframePlanner.pinsAt(settings.pins, settings.keyframes, presentationTimeUs)
+        packedPins.fill(0f)
+        packedRadii.fill(0f)
+        pins.forEachIndexed { index, pin ->
+            val offset = index * 4
+            packedPins[offset] = pin.centerX
+            packedPins[offset + 1] = pin.centerY
+            packedPins[offset + 2] = pin.offsetX
+            packedPins[offset + 3] = pin.offsetY
+            packedRadii[index] = pin.radius
+        }
+        glProgram.setFloatsUniform("uWarpPins", packedPins)
+        glProgram.setFloatsUniform("uWarpRadii", packedRadii)
+        glProgram.setFloatUniform("uWarpCount", pins.size.toFloat())
+        lastAppliedTimeUs = presentationTimeUs
     }
 
     override fun configure(inputWidth: Int, inputHeight: Int): Size {
@@ -120,6 +136,9 @@ private class StudioMeshWarpShaderProgram(
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         try {
             glProgram.use()
+            if (settings.keyframes.isNotEmpty() && presentationTimeUs != lastAppliedTimeUs) {
+                applyPinsAt(settings, presentationTimeUs)
+            }
             glProgram.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
             glProgram.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
