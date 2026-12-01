@@ -911,6 +911,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                     Text("＋  ADD VIDEO CLIPS", fontWeight = FontWeight.Bold)
                 }
+                Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = clips.size < 12 && !videoTrackLocked, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                    Text("＋  ADD PHOTOS", fontWeight = FontWeight.Bold)
+                }
             }
         }
         if (advancedTools || videoTrackLocked) {
