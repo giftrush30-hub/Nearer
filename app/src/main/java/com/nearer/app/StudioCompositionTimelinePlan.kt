@@ -10,7 +10,8 @@ internal data class StudioCompositionClipTiming(
     val sourceInUs: Long,
     val sourceOutUs: Long,
     val opacity: Float,
-    val volume: Float
+    val volume: Float,
+    val playbackSpeed: Float = 1f
 ) {
     val durationUs: Long get() = timelineEndUs - timelineStartUs
 }
@@ -61,8 +62,12 @@ internal object StudioCompositionTimelinePlanBuilder {
                 val sourceIn = toUs(clip.sourceInMs, "${track.name}/${clip.itemId} source in")
                 val sourceOut = toUs(clip.sourceOutMs, "${track.name}/${clip.itemId} source out")
                 if (start == null || end == null || sourceIn == null || sourceOut == null) return@forEach
-                if (end <= start || sourceOut <= sourceIn || end - start != sourceOut - sourceIn) {
-                    errors += "${track.name}/${clip.itemId} has inconsistent timeline and source durations."
+                if (end <= start || sourceOut <= sourceIn) {
+                    errors += "${track.name}/${clip.itemId} has invalid timeline or source duration."
+                    return@forEach
+                }
+                if (!clip.playbackSpeed.isFinite() || clip.playbackSpeed !in 0.25f..4f) {
+                    errors += "${track.name}/${clip.itemId} has playback speed outside 0.25x..4x."
                     return@forEach
                 }
                 clips += StudioCompositionClipTiming(
@@ -74,7 +79,8 @@ internal object StudioCompositionTimelinePlanBuilder {
                     sourceInUs = sourceIn,
                     sourceOutUs = sourceOut,
                     opacity = clip.opacity,
-                    volume = clip.volume
+                    volume = clip.volume,
+                    playbackSpeed = clip.playbackSpeed
                 )
             }
             return if (clips.isEmpty()) null else StudioCompositionSequenceTiming(
