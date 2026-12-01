@@ -9,6 +9,7 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Applies the existing Media3 vocal-polish processor to one disk-backed stereo Float PCM source.
@@ -71,7 +72,7 @@ internal object StudioVocalPcmFileProcessor {
                 BufferedOutputStream(FileOutputStream(outputFile), 64 * 1024).use { stream ->
                     var remainingFrames = source.frameCount
                     while (remainingFrames > 0L) {
-                        check(!isCancelled()) { "Voice processing was cancelled." }
+                        if (isCancelled()) throw CancellationException("Voice processing was cancelled.")
                         val frames = minOf(remainingFrames, StudioPcmBlockMixer.MAX_BLOCK_FRAMES.toLong()).toInt()
                         val byteCount = frames * BYTES_PER_STEREO_FLOAT_FRAME
                         input.readFully(floatScratch, 0, byteCount)
