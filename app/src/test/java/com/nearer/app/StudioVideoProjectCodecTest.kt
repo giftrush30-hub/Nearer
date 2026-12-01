@@ -65,6 +65,24 @@ class StudioVideoProjectCodecTest {
         assertFalse(restored.project.clips.single().isImage)
     }
 
+    @Test fun roundTripsStillImageClipMetadata() {
+        val project = StudioVideoProjectState(
+            clips = listOf(StudioVideoClipState("content://image/photo.jpg", "Photo", 5_000L, 0L, 5_000L, true)),
+            backgroundAudioUri = null,
+            backgroundAudioName = ""
+        )
+        val restored = StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(project))
+        assertEquals(project, restored)
+        assertTrue(restored.clips.single().isImage)
+    }
+
+    @Test fun readsLegacyVersionOneProjectsAsVideoClips() {
+        val legacy = """{"version":1,"clips":[{"uri":"content://video/a","name":"Old clip","durationMs":2000,"inMs":0,"outMs":2000}]}"""
+        val restored = StudioVideoProjectCodec.decodeResult(legacy)
+        assertEquals(StudioVideoProjectLoadStatus.READY, restored.status)
+        assertFalse(restored.project.clips.single().isImage)
+    }
+
     @Test fun validSavedProjectsAreMarkedEditable() {
         val saved = StudioVideoProjectState(
             clips = listOf(StudioVideoClipState("content://video/a", "Clip", 2_000L, 0L, 2_000L)),
