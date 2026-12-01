@@ -1048,7 +1048,17 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     musicMuted = musicMuted,
                                     outputFile = pending,
                                     workingDirectory = outputDirectory,
-                                    minimumDurationMs = timelineCursor
+                                    minimumDurationMs = timelineCursor,
+                                    fastCopySourceUri = clips.singleOrNull()?.takeIf { clip ->
+                                        val isUntrimmed = clip.inMs == 0L && clip.outMs == clip.durationMs
+                                        val noVisualEdits = brightness == 0f && contrast == 0f && saturation == 0f &&
+                                            !chromaKeyEnabled && replacementBackground == null && textOverlay.text.isBlank() &&
+                                            captionLayers.isEmpty() && selectedParticlePreset == null &&
+                                            transitionStyle == StudioVideoTransitionStyle.CUT
+                                        val noMusic = backgroundAudio == null || musicMuted
+                                        val isMp4 = context.contentResolver.getType(clip.uri)?.equals("video/mp4", ignoreCase = true) == true
+                                        isUntrimmed && noVisualEdits && noMusic && isMp4
+                                    }?.uri?.toString()
                                 ),
                                 onProgress = { stage, percent ->
                                     message = stage
