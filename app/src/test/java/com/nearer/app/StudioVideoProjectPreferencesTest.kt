@@ -23,7 +23,8 @@ class StudioVideoProjectPreferencesTest {
             "nearer_studio_multitrack",
             "nearer_studio_export_quality",
             "nearer_studio_manual_subject_mask",
-            "nearer_studio_mesh_warp"
+            "nearer_studio_mesh_warp",
+            "nearer_studio_movie_vocal_style"
         )))
     }
 
