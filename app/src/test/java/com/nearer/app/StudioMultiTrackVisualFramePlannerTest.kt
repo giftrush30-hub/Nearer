@@ -77,4 +77,29 @@ class StudioMultiTrackVisualFramePlannerTest {
         assertFalse(result.isValid)
         assertTrue(result.errors.any { it.contains("only local") })
     }
+
+    @Test fun reportsTextAndEffectLanesAsIncompleteUntilRendererAssetsExist() {
+        val project = StudioMultiTrackProject(
+            tracks = listOf(
+                StudioTimelineTrack("video", "Video", StudioTrackKind.VIDEO, items = listOf(
+                    StudioTimelineItem("base", "content://media/base", 0L, 0L, 2_000L)
+                )),
+                StudioTimelineTrack("titles", "Titles", StudioTrackKind.TEXT, items = listOf(
+                    StudioTimelineItem("title", null, 0L, 0L, 1_000L)
+                )),
+                StudioTimelineTrack("effects", "Effects", StudioTrackKind.EFFECT, items = listOf(
+                    StudioTimelineItem("glow", null, 500L, 0L, 1_500L)
+                ))
+            ),
+            durationMs = 2_000L
+        )
+
+        val result = StudioMultiTrackVisualFramePlanner.build(project, 500_000L)
+
+        assertTrue(result.isValid)
+        assertFalse(result.isComplete)
+        assertEquals(2, result.warnings.size)
+        assertTrue(result.warnings.all { it.contains("renderer asset") })
+    }
+
 }
