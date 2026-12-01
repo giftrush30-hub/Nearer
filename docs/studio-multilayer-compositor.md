@@ -92,3 +92,12 @@ The returned texture is renderer-owned and remains valid only until the next ren
 JVM tests cover request preflight (dimensions, texture IDs, opacity, mode codes and layer count). They do not create an EGL context or execute GPU draws. GPU shader compilation, framebuffer rendering, alpha pixel parity, texture orientation, context-loss recovery and sustained performance still require EGL/GLES integration and later physical-device checks.
 
 **Not yet integrated:** Media3's `VideoCompositor` callback adapter, producer texture lease/fence handling, custom `VideoGraph.Factory`, preview graph hookup and shared export encoder path. Existing source-over preview/export remains the active safe route. Do not enable this renderer in the user-facing editor until those paths and parity tests are complete.
+
+
+## Media3 input texture lease ownership (new)
+
+`StudioGpuMedia3InputLease` now preserves each queued input's Media3 producer, `GlTextureInfo`, `ColorInfo`, input ID and presentation timestamp. It exposes the texture ID and dimensions without taking ownership of the underlying GL texture. `releaseOnGlThread()` calls the producer's `releaseOutputTexture(presentationTimeUs)` exactly once; it does not delete the producer-owned texture or release its `GlTextureInfo` directly.
+
+`StudioGpuMedia3LeaseRegistry` maps synchronizer tokens to those leases, rejects duplicate tokens, and drains/release-all deterministically. Its release methods must be called by the compositor's GL executor after the last GPU read. It does not dispatch threads or claim to wait for GPU completion itself.
+
+JVM tests use a recording producer to verify metadata retention, exactly-once release, duplicate token rejection, and registry draining. The actual Media3 graph callback wiring is still not implemented. Media3's public `VideoCompositor.queueInputTexture` API provides the producer, texture info, color info and timestamp; the compositor must retain these until its GL work has completed, then release the producer slot. See the official [VideoCompositor API](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor) and [GlTextureInfo API](https://developer.android.com/reference/androidx/media3/common/GlTextureInfo).
