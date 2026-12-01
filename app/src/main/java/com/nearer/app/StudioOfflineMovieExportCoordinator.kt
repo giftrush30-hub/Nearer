@@ -41,7 +41,8 @@ internal data class StudioOfflineMovieExportRequest(
     val musicGain: Float = 0.7f,
     val fastCopySourceUri: String? = null,
     val videoBitrate: Int? = null,
-    val transmuxVideo: Boolean = false
+    val transmuxVideo: Boolean = false,
+    val allowTrimOptimization: Boolean = false
 )
 
 internal data class StudioOfflineMovieExportResult(
@@ -248,6 +249,7 @@ internal object StudioOfflineMovieExportCoordinator {
         }
     }.getOrDefault(false)
 
+    @OptIn(androidx.media3.common.util.ExperimentalApi::class)
     private suspend fun renderVideoOnly(
         context: Context,
         composition: Composition,
@@ -256,6 +258,7 @@ internal object StudioOfflineMovieExportCoordinator {
         suspendCancellableCoroutine<Unit> { continuation ->
             try {
                 val transformerBuilder = Transformer.Builder(context)
+                if (request.allowTrimOptimization) transformerBuilder.experimentalSetTrimOptimizationEnabled(true)
                 request.videoBitrate?.let { bitrate ->
                     require(bitrate in 500_000..20_000_000) { "Selected export bitrate is outside the safe range." }
                     transformerBuilder.setEncoderFactory(
