@@ -50,6 +50,21 @@ class StudioPcmBlockMixerTest {
         }
     }
 
+    @Test fun reusesWorkspaceAcrossAdjacentMixBlocks() {
+        val cue = StudioAudioMixCue("reuse", "content://reuse", 0L, 0L, 1_000L, playbackSpeed = 2f)
+        val source = RampSource()
+        val workspace = StudioPcmMixWorkspace()
+        val scratch = workspace.sourceScratch
+        val first = FloatArray(8)
+        val second = FloatArray(8)
+        StudioPcmBlockMixer.mixBlock(listOf(cue), mapOf("reuse" to source), 0L, 4, 8_000, first, workspace = workspace)
+        StudioPcmBlockMixer.mixBlock(listOf(cue), mapOf("reuse" to source), 4L, 4, 8_000, second, workspace = workspace)
+        assertTrue(scratch === workspace.sourceScratch)
+        assertEquals(8L, source.lastStartFrame)
+        assertEquals(0.008f, second[0], 0.0001f)
+        assertEquals(0.014f, second[6], 0.0001f)
+    }
+
     @Test fun fastPlaybackReadsAndResamplesTheMatchingSourceFrames() {
         val cue = StudioAudioMixCue("fast", "content://fast", 0L, 0L, 1_000L, playbackSpeed = 2f)
         val source = RampSource()

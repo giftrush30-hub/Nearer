@@ -21,6 +21,10 @@ internal data class StudioPcmMixBlockResult(
  * sources to trimmed frames, applies gain/fades/pan, sums overlaps and soft-limits output.
  * The caller owns decoding, URI permissions and final encoding/muxing.
  */
+internal class StudioPcmMixWorkspace {
+    internal val sourceScratch = FloatArray(StudioPcmBlockMixer.MAX_SOURCE_FRAMES_PER_BLOCK * StudioPcmBlockMixer.CHANNELS)
+}
+
 internal object StudioPcmBlockMixer {
     const val CHANNELS = 2
     const val MAX_BLOCK_FRAMES = 4_096
@@ -34,7 +38,8 @@ internal object StudioPcmBlockMixer {
         sampleRate: Int,
         output: FloatArray,
         outputOffset: Int = 0,
-        limiterCeiling: Float = 0.98f
+        limiterCeiling: Float = 0.98f,
+        workspace: StudioPcmMixWorkspace? = null
     ): StudioPcmMixBlockResult {
         val validation = StudioAudioMixPlanner.validate(cues, sampleRate)
         require(validation.isValid) { validation.errors.joinToString() }
@@ -51,7 +56,7 @@ internal object StudioPcmBlockMixer {
         output.fill(0f, sampleOffset, sampleOffset + frameCount * CHANNELS)
 
         // Reuse one scratch block sequentially so memory does not grow with track count.
-        val scratch = FloatArray(MAX_SOURCE_FRAMES_PER_BLOCK * CHANNELS)
+        val scratch = workspace?.sourceScratch ?: FloatArray(MAX_SOURCE_FRAMES_PER_BLOCK * CHANNELS)
         var activeCueCount = 0
         var peakBefore = 0f
 

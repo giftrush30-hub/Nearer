@@ -63,13 +63,14 @@ internal object StudioAndroidAudioDecoder {
         var alignerSourceRate = 0
         var lastProgressFrames = 0L
         val staging = FloatArray(StudioPcmBlockMixer.MAX_BLOCK_FRAMES * 2)
+        val stagingBytes = ByteBuffer.allocate(staging.size * 4).order(ByteOrder.LITTLE_ENDIAN)
         var stagingFrames = 0
 
         fun flushStaging(stream: BufferedOutputStream) {
             if (stagingFrames == 0) return
-            val bytes = ByteBuffer.allocate(stagingFrames * 8).order(ByteOrder.LITTLE_ENDIAN)
-            for (i in 0 until stagingFrames * 2) bytes.putFloat(staging[i])
-            stream.write(bytes.array(), 0, bytes.position())
+            stagingBytes.clear()
+            for (i in 0 until stagingFrames * 2) stagingBytes.putFloat(staging[i])
+            stream.write(stagingBytes.array(), 0, stagingBytes.position())
             stagingFrames = 0
         }
 
