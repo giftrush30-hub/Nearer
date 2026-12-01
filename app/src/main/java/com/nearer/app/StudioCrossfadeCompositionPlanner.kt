@@ -33,6 +33,7 @@ internal data class StudioCrossfadeCompositionPlan(
  */
 internal object StudioCrossfadeCompositionPlanner {
     const val MAX_CLIPS = 32
+    private const val MICROS_PER_MILLI = 1_000L
 
     fun plan(
         clipDurationsMs: List<Long>,
@@ -46,10 +47,28 @@ internal object StudioCrossfadeCompositionPlanner {
         if (clipDurationsMs.any { it <= 0L }) errors += "Every clip must have a positive duration."
         if (requestedOverlapMs !in 0..2_000) errors += "Crossfade duration must be within 0..2000 ms."
         if (frameRate !in 1..60) errors += "Crossfade frame rate must be within 1..60 fps."
-        if (errors.isNotEmpty()) return StudioCrossfadeCompositionPlan(emptyList(), emptyList(), 0L, errors)
+
+        // Validate before converting milliseconds to microseconds or accumulating
+        // the timeline. Overflow here could otherwise create negative timestamps
+        // that look like a valid render plan.
+        var totalDurationUs = 0L
+        for (durationMs in clipDurationsMs) {
+            if (durationMs <= 0L) continue
+            if (durationMs > Long.MAX_VALUE / MICROS_PER_MILLI) {
+                errors += "A clip duration is too large for the composition timebase."
+                break
+            }
+            val durationUs = durationMs * MICROS_PER_MILLI
+            if (durationUs > Long.MAX_VALUE - totalDurationUs) {
+                errors += "The combined movie duration is too large for the composition timebase."
+                break
+            }
+            totalDurationUs += durationUs
+        }
+        if (errors.isNotEmpty()) return StudioCrossfadeCompositionPlan(emptyList(), emptyList(), 0L, errors.distinct())
 
         val frameDurationUs = 1_000_000L / frameRate
-        val durationsUs = clipDurationsMs.map { it * 1_000L }
+        val durationsUs = clipDurationsMs.map { it * MICROS_PER_MILLI }
         val windows = ArrayList<StudioCrossfadeClipWindow>(durationsUs.size)
         val transitions = ArrayList<StudioCrossfadeTransitionWindow>((durationsUs.size - 1).coerceAtLeast(0))
         var cursorUs = 0L
@@ -57,7 +76,7 @@ internal object StudioCrossfadeCompositionPlanner {
         durationsUs.forEachIndexed { index, durationUs ->
             if (index > 0) {
                 val previousDurationUs = durationsUs[index - 1]
-                val requestedUs = if (enabled) requestedOverlapMs * 1_000L else 0L
+                val requestedUs = if (enabled) requestedOverlapMs * MICROS_PER_MILLI else 0L
                 val cappedUs = minOf(requestedUs, previousDurationUs / 2L, durationUs / 2L)
                 val overlapUs = (cappedUs / frameDurationUs) * frameDurationUs
                 val startUs = cursorUs - overlapUs
