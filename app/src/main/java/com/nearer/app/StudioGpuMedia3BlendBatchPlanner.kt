@@ -57,6 +57,11 @@ internal object StudioGpuMedia3BlendBatchPlanner {
             errors += "HDR input is not supported by the current SDR GLES blend shader."
         }
         val frameIds = batch.framesByInput.keys
+        batch.framesByInput.forEach { (mapInputId, frame) ->
+            if (frame.inputId != mapInputId) errors += "Frame input ID does not match its batch map key."
+            if (frame.textureToken <= 0L) errors += "Input $mapInputId has an invalid texture token."
+            if (frame.presentationTimeUs < 0L) errors += "Input $mapInputId has a negative presentation timestamp."
+        }
         if (frameIds.size != frameIds.toSet().size) errors += "Batch input IDs must be unique."
         val configIds = configs.map { it.inputId }
         if (configIds.size != configIds.toSet().size) errors += "Layer configuration input IDs must be unique."
