@@ -54,8 +54,8 @@ class StudioCompositionTimelinePlanTest {
             StudioRenderPlan(
                 durationMs = 16_000L,
                 videoTracks = listOf(
-                    StudioRenderTrack("fast", "Fast", StudioRenderTrackType.VIDEO, listOf(clips[0].copy(timelineEndMs = 4_000L))),
-                    StudioRenderTrack("slow", "Slow", StudioRenderTrackType.VIDEO, listOf(clips[1].copy(timelineEndMs = 16_000L)))
+                    StudioRenderTrack("fast", "Fast", StudioRenderTrackType.VIDEO, listOf(clips[0])),
+                    StudioRenderTrack("slow", "Slow", StudioRenderTrackType.VIDEO, listOf(clips[1]))
                 ),
                 audioTracks = emptyList(), warnings = emptyList(), errors = emptyList()
             )
