@@ -126,6 +126,9 @@ class BiblePackImporter(
                     !name.contains("\\") && !name.contains("..")) { "Unexpected or unsafe archive entry." }
                 require(!outputs.containsKey(name)) { "Duplicate archive entry." }
                 val out=File(staging,System.nanoTime().toString()+"-"+name)
+                // Track the staging file before writing so a partial extraction is
+                // also removed if the provider/ZIP stream fails mid-entry.
+                outputs[name]=out
                 out.outputStream().buffered().use { stream ->
                     val buffer=ByteArray(16*1024)
                     while(true) {
@@ -136,17 +139,19 @@ class BiblePackImporter(
                         stream.write(buffer,0,read)
                     }
                 }
-                outputs[name]=out
                 zip.closeEntry()
                     entry=zip.nextEntry
                 }
             }
             return outputs
-        } catch(error:SecurityException) {
-            // Android 14+ may reject ZIP traversal in ZipInputStream before our
-            // explicit entry-name validation runs. Normalize that platform
-            // security rejection to the importer's documented invalid-pack error.
+        } catch(error:Exception) {
+            // Android ZIP readers can reject a traversal entry while advancing to
+            // the next entry (for example with SecurityException or ZipException),
+            // before our explicit name check runs. Preserve deliberate validation
+            // errors and normalize platform/archive parsing failures to the same
+            // invalid-pack contract.
             outputs.values.forEach { it.delete() }
+            if(error is IllegalArgumentException) throw error
             throw IllegalArgumentException("Unsafe or invalid archive entry.", error)
         } catch(error:Throwable) {
             outputs.values.forEach { it.delete() }
