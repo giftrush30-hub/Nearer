@@ -263,6 +263,16 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             .putFloat("rotation", subjectRotation).apply()
         exported = null
     }
+    val photoMotionPreferences = remember(context, projectId) {
+        context.getSharedPreferences("nearer_studio_photo_motion_$projectId", android.content.Context.MODE_PRIVATE)
+    }
+    var photoMotionEnabled by remember(context, projectId) {
+        mutableStateOf(photoMotionPreferences.getBoolean("enabled", false))
+    }
+    LaunchedEffect(projectId, photoMotionEnabled) {
+        photoMotionPreferences.edit().putBoolean("enabled", photoMotionEnabled).apply()
+        exported = null
+    }
     var advancedTools by remember(context, projectId) { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Add video clips, arrange their order, trim each clip and optionally lay music underneath.") }
@@ -442,6 +452,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             "The selected visual effects cannot be rendered: ${compiledVisualEffects.errors.joinToString(" ")}"
         }
         addAll(compiledVisualEffects.effects)
+        if (photoMotionEnabled && sourceClip?.isImage == true) {
+            add(StudioPhotoMotionEffect(StudioPhotoMotionPlanner.kenBurnsZoomIn(sourceClip.timelineDurationMs)))
+        }
         if (meshWarpEnabled) add(
             StudioMeshWarpEffect(
                 StudioMeshWarpSettings(meshWarpPins.toList())
@@ -571,14 +584,14 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
             player.clearMediaItems()
             useCompositionPreview = false
         } else {
-            val canLayerPreview = ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null || transitionStyle == StudioVideoTransitionStyle.CROSSFADE) && !compositionPreviewFailed
+            val canLayerPreview = (((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage })) && !compositionPreviewFailed
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
                     (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
@@ -1262,6 +1275,17 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = clips.size < 12 && !videoTrackLocked, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                     Text("＋  ADD PHOTOS", fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = { photoMotionEnabled = !photoMotionEnabled; exported = null },
+                    enabled = clips.any { it.isImage },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (photoMotionEnabled) Mint else Panel,
+                        contentColor = if (photoMotionEnabled) Midnight else Gold
+                    )
+                ) {
+                    Text(if (photoMotionEnabled) "GENTLE PHOTO MOTION · ON" else "ADD GENTLE PHOTO MOTION")
                 }
             }
         }
