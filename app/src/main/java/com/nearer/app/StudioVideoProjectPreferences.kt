@@ -18,7 +18,8 @@ internal object StudioVideoProjectPreferences {
         "nearer_studio_multitrack" to "",
         "nearer_studio_export_quality" to "quality",
         "nearer_studio_manual_subject_mask" to "",
-        "nearer_studio_mesh_warp" to ""
+        "nearer_studio_mesh_warp" to "",
+        "nearer_studio_movie_vocal_style" to "profile"
     )
 
     fun copy(context: Context, fromId: String?, toId: String) {
