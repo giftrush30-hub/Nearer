@@ -54,6 +54,7 @@ internal object StudioOfflinePcmMixPipeline {
         }
 
         val decodedFiles = linkedMapOf<String, StudioDecodedPcmInfo>()
+        val polishedFiles = linkedMapOf<Pair<String, StudioVocalProfile>, StudioDecodedPcmInfo>()
         val sources = linkedMapOf<String, StudioDecodedPcmFileSource>()
         val output = File.createTempFile("studio-audio-master-", ".f32", workingDirectory)
         try {
@@ -74,8 +75,16 @@ internal object StudioOfflinePcmMixPipeline {
                         }
                     }
                 }
-                sources[cue.id] = sources[decoded.file.absolutePath]
-                    ?: StudioDecodedPcmFileSource(decoded).also { sources[decoded.file.absolutePath] = it }
+                val prepared = cue.vocalProfile?.let { profile ->
+                    val key = uri to profile
+                    polishedFiles[key] ?: run {
+                        onProgress("Applying offline ${profile.title} voice polish", index.toLong(), activeCues.size.toLong())
+                        StudioVocalPcmFileProcessor.process(decoded, workingDirectory, profile, isCancelled)
+                            .also { polishedFiles[key] = it }
+                    }
+                } ?: decoded
+                sources[cue.id] = sources[prepared.file.absolutePath]
+                    ?: StudioDecodedPcmFileSource(prepared).also { sources[prepared.file.absolutePath] = it }
                 onProgress("Preparing tracks", (index + 1).toLong(), activeCues.size.toLong())
             }
 
@@ -110,6 +119,7 @@ internal object StudioOfflinePcmMixPipeline {
             throw failure
         } finally {
             sources.values.distinct().forEach { runCatching { it.close() } }
+            polishedFiles.values.forEach { it.file.delete() }
             decodedFiles.values.forEach { it.file.delete() }
         }
     }
