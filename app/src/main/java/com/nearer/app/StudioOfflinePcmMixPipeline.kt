@@ -98,6 +98,11 @@ internal object StudioOfflinePcmMixPipeline {
             var peakBefore = 0f
             var peakAfter = 0f
             var timelineFrame = 0L
+            // Reuse one output block, one byte-encoding buffer and one bounded source window.
+            // Long movies otherwise allocate several tens of kilobytes for every 85 ms block.
+            val block = FloatArray(StudioPcmBlockMixer.MAX_BLOCK_FRAMES * 2)
+            val bytes = ByteBuffer.allocate(block.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+            val workspace = StudioPcmMixWorkspace()
             BufferedOutputStream(FileOutputStream(output), 64 * 1024).use { stream ->
                 while (timelineFrame < totalFrames) {
                     check(!isCancelled()) { "Audio render was cancelled." }
@@ -105,14 +110,14 @@ internal object StudioOfflinePcmMixPipeline {
                         StudioPcmBlockMixer.MAX_BLOCK_FRAMES.toLong(),
                         totalFrames - timelineFrame
                     ).toInt()
-                    val block = FloatArray(blockFrames * 2)
                     val result = StudioPcmBlockMixer.mixBlock(
-                        activeCues, sources, timelineFrame, blockFrames, sampleRate, block
+                        activeCues, sources, timelineFrame, blockFrames, sampleRate, block,
+                        workspace = workspace
                     )
                     peakBefore = maxOf(peakBefore, result.peakBeforeLimiter)
                     peakAfter = maxOf(peakAfter, result.peakAfterLimiter)
-                    val bytes = ByteBuffer.allocate(block.size * 4).order(ByteOrder.LITTLE_ENDIAN)
-                    block.forEach { bytes.putFloat(it) }
+                    bytes.clear()
+                    for (index in 0 until blockFrames * 2) bytes.putFloat(block[index])
                     stream.write(bytes.array(), 0, bytes.position())
                     timelineFrame += blockFrames
                     onProgress("Mixing audio", timelineFrame, totalFrames)
