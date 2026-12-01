@@ -2,6 +2,7 @@ package com.nearer.app
 
 import androidx.media3.common.C
 import androidx.media3.common.ColorInfo
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.effect.GlTextureProducer
 import org.junit.Assert.*
@@ -9,6 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+@UnstableApi
 @RunWith(RobolectricTestRunner::class)
 class StudioGpuMedia3BlendBatchPlannerTest {
     private class Producer : GlTextureProducer {
