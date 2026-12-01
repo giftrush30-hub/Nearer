@@ -34,6 +34,11 @@ internal class StudioGpuMedia3OutputTexturePool(
         val configErrors = StudioGpuMedia3OutputPoolPolicy.validate(width, height, capacity)
         require(configErrors.isEmpty()) { configErrors.joinToString() }
         checkGles3Context()
+        val maxTextureSize = IntArray(1)
+        GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, maxTextureSize, 0)
+        require(width <= maxTextureSize[0] && height <= maxTextureSize[0]) {
+            "Output dimensions exceed this device's GLES texture limit of ${maxTextureSize[0]} pixels per side."
+        }
         allocateSlots()
     }
 
