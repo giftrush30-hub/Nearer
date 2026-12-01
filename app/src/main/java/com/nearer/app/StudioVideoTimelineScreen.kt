@@ -519,7 +519,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         } else {
             val canLayerPreview = ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null || transitionStyle == StudioVideoTransitionStyle.CROSSFADE) && !compositionPreviewFailed
             val layered = if (canLayerPreview) runCatching {
-                val movieDurationMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
+                val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
+                    (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
+                } else clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                 val videoItems = clips.mapIndexed { clipIndex, clip ->
                     val mediaItem = mediaItemForClip(clip)
                     val editedBuilder = EditedMediaItem.Builder(mediaItem)
