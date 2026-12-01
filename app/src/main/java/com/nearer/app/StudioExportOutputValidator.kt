@@ -4,7 +4,8 @@ internal data class StudioExportOutputFacts(
     val isMp4: Boolean,
     val videoWidth: Int,
     val videoHeight: Int,
-    val durationMs: Long
+    val durationMs: Long,
+    val rotationDegrees: Int = 0
 )
 
 internal object StudioExportOutputValidator {
@@ -18,7 +19,8 @@ internal object StudioExportOutputValidator {
         if (facts.durationMs <= 0L || facts.durationMs + 250L < minimumDurationMs) {
             add("The finished movie is shorter than the edited timeline.")
         }
-        if (expectedHeight != null && facts.videoHeight != expectedHeight) {
+        val displayHeight = if (facts.rotationDegrees % 180 != 0) facts.videoWidth else facts.videoHeight
+        if (expectedHeight != null && displayHeight != expectedHeight) {
             add("The device did not produce the selected " + expectedHeight + "p output height.")
         }
     }
