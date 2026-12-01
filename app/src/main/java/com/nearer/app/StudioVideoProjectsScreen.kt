@@ -37,7 +37,10 @@ private val studioEditorPreferenceGroups = listOf(
     "nearer_studio_video_grade" to "grade_v1",
     "nearer_studio_video_text" to "overlay_v1",
     "nearer_studio_video_captions" to "captions_v1",
-    "nearer_studio_video_transitions" to ""
+    "nearer_studio_video_transitions" to "",
+    "nearer_studio_chroma" to "",
+    "nearer_studio_particles" to "",
+    "nearer_studio_multitrack" to ""
 )
 
 private fun copyStudioEditorPreferences(context: Context, fromId: String?, toId: String) {
