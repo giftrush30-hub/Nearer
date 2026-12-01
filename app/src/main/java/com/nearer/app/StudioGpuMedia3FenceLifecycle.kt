@@ -1,0 +1,159 @@
+package com.nearer.app
+
+import android.opengl.GLES20
+import android.opengl.GLES30
+
+/**
+ * GLES3 cross-context fence lifecycle for Media3 texture inputs and Studio blend draws.
+ *
+ * All calls must run on the compositor's GL thread with a GLES 3.0 context current and
+ * sharing objects with the producer contexts. A producer fence is waited on before sampling.
+ * Input producer slots are NOT released until a consumer fence after the blend draw signals.
+ */
+internal class StudioGpuMedia3FenceLifecycle(
+    private val leases: StudioGpuMedia3LeaseRegistry
+) : AutoCloseable {
+    private data class PendingConsumerFence(
+        val sync: Long,
+        val textureTokens: List<Long>
+    )
+
+    private val ownerThreadId = Thread.currentThread().id
+    private val pendingConsumerFences = ArrayDeque<PendingConsumerFence>()
+    private val retryReleaseTokens = LinkedHashSet<Long>()
+    private val trackedTokens = mutableSetOf<Long>()
+    private var closed = false
+
+    init {
+        val version = GLES20.glGetString(GLES20.GL_VERSION).orEmpty()
+        check(version.contains("OpenGL ES 3")) {
+            "Studio multi-input GPU synchronization requires an OpenGL ES 3.0 shared context; found '$version'."
+        }
+    }
+
+    /**
+     * Queue a server-side wait for the producer's last-write fence before sampling its texture.
+     * A zero/invalid fence is a hard error: proceeding would risk sampling incomplete pixels.
+     */
+    fun awaitProducerWrite(syncObject: Long) {
+        checkThread()
+        check(!closed) { "Fence lifecycle is closed." }
+        require(syncObject != 0L) {
+            "Media3 producer fence is zero (glFenceSync failed); refusing unsafe texture sampling."
+        }
+        check(GLES30.glIsSync(syncObject)) { "Media3 producer supplied an invalid or non-shared GL sync object." }
+        GLES30.glWaitSync(syncObject, 0, GLES30.GL_TIMEOUT_IGNORED)
+        checkGl("waiting for producer texture")
+        GLES30.glDeleteSync(syncObject)
+        checkGl("releasing producer fence")
+    }
+
+    /**
+     * Insert a fence after the current blend commands and associate all sampled input leases.
+     * The producer slots remain retained until [pollCompletedReads] observes this fence signaled.
+     */
+    fun fenceConsumedInputs(textureTokens: List<Long>): Boolean {
+        checkThread()
+        check(!closed) { "Fence lifecycle is closed." }
+        require(textureTokens.isNotEmpty()) { "At least one consumed input token is required." }
+        require(textureTokens.distinct().size == textureTokens.size) { "Input texture tokens must be unique per draw." }
+        require(textureTokens.all { it > 0L }) { "Input texture tokens must be positive." }
+        require(textureTokens.all { it !in trackedTokens }) { "An input texture token is already waiting on a consumer fence." }
+        require(textureTokens.all { leases.contains(it) }) { "Every consumed input must have a retained Media3 lease." }
+
+        val sync = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+        check(sync != 0L) { "Unable to create a consumer GL fence; input textures remain leased." }
+        GLES20.glFlush()
+        checkGl("submitting consumer fence")
+        trackedTokens.addAll(textureTokens)
+        pendingConsumerFences.addLast(PendingConsumerFence(sync, textureTokens.toList()))
+        return true
+    }
+
+    /**
+     * Non-blocking completion poll. Only signaled consumer fences release producer slots.
+     * Returns the number of leases successfully released during this poll.
+     */
+    fun pollCompletedReads(): Int {
+        checkThread()
+        check(!closed) { "Fence lifecycle is closed." }
+        var releasedCount = retryReleases()
+        val iterator = pendingConsumerFences.iterator()
+        while (iterator.hasNext()) {
+            val pending = iterator.next()
+            when (GLES30.glClientWaitSync(pending.sync, 0, 0L)) {
+                GLES30.GL_ALREADY_SIGNALED, GLES30.GL_CONDITION_SATISFIED -> {
+                    GLES30.glDeleteSync(pending.sync)
+                    checkGl("deleting completed consumer fence")
+                    iterator.remove()
+                    trackedTokens.removeAll(pending.textureTokens.toSet())
+                    retryReleaseTokens.addAll(pending.textureTokens)
+                }
+                GLES30.GL_TIMEOUT_EXPIRED -> Unit
+                GLES30.GL_WAIT_FAILED -> error("GPU reported GL_WAIT_FAILED while checking a Studio consumer fence.")
+                else -> error("GPU returned an unknown consumer fence status.")
+            }
+        }
+        releasedCount += retryReleases()
+        return releasedCount
+    }
+
+    /**
+     * Blocking shutdown path. glFinish proves all queued reads are complete before leases
+     * are released. Use only when stopping/tearing down, never per preview frame.
+     */
+    fun finishAndReleaseAll(): Int {
+        checkThread()
+        if (closed) return 0
+        GLES20.glFinish()
+        checkGl("finishing GPU reads during shutdown")
+        pendingConsumerFences.forEach { GLES30.glDeleteSync(it.sync) }
+        pendingConsumerFences.clear()
+        retryReleaseTokens.addAll(trackedTokens)
+        trackedTokens.clear()
+        val released = retryReleases()
+        check(retryReleaseTokens.isEmpty()) {
+            "Some Media3 input textures could not be released during GPU shutdown."
+        }
+        return released
+    }
+
+    override fun close() {
+        if (closed) return
+        checkThread()
+        finishAndReleaseAll()
+        closed = true
+    }
+
+    private fun retryReleases(): Int {
+        var count = 0
+        val iterator = retryReleaseTokens.iterator()
+        while (iterator.hasNext()) {
+            val token = iterator.next()
+            try {
+                if (leases.releaseOnGlThread(token)) count++
+                iterator.remove()
+            } catch (_: Throwable) {
+                // Retain the token for a later poll/shutdown attempt.
+            }
+        }
+        return count
+    }
+
+    private fun checkThread() {
+        check(ownerThreadId == Thread.currentThread().id) {
+            "Media3 GPU fence lifecycle must only be used on its initializing GL thread."
+        }
+    }
+
+    private fun checkGl(operation: String) {
+        val errors = mutableListOf<Int>()
+        repeat(16) {
+            val error = GLES20.glGetError()
+            if (error != GLES20.GL_NO_ERROR) errors += error
+        }
+        check(errors.isEmpty()) {
+            "GLES error while $operation: ${errors.joinToString { "0x${it.toString(16)}" }}"
+        }
+    }
+}
