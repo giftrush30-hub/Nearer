@@ -32,6 +32,9 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
     private var targets: List<Target> = emptyList()
     private var closed = false
 
+    val configuredWidth: Int get() = width
+    val configuredHeight: Int get() = height
+
     private val vertices = floatBuffer(
         -1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f
     )
