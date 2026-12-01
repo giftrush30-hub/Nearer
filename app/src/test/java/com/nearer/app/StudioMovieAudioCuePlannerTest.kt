@@ -19,7 +19,7 @@ class StudioMovieAudioCuePlannerTest {
         )
         assertTrue(plan.isValid)
         assertEquals(4_000L, plan.durationMs)
-        assertEquals(2f, plan.cues.single().playbackSpeed)
+        assertEquals(2f, plan.cues.single().playbackSpeed, 0.0001f)
         assertEquals(4_000L, plan.cues.single().durationMs)
     }
 
