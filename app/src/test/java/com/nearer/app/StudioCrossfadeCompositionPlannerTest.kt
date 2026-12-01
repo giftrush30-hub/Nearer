@@ -8,11 +8,14 @@ import org.junit.Test
 class StudioCrossfadeCompositionPlannerTest {
     @Test fun overlapsAdjacentClipsAndShortensTheMovie() {
         val plan = StudioCrossfadeCompositionPlanner.plan(listOf(4_000L, 3_000L), 600)
+        val frameDurationUs = 1_000_000L / 30L
+        val expectedOverlapUs = (600_000L / frameDurationUs) * frameDurationUs
         assertTrue(plan.isValid)
         assertEquals(2, plan.clips.size)
-        assertEquals(3_400_000L, plan.clips[1].startUs)
-        assertEquals(600_000L, plan.transitions.single().durationUs)
-        assertEquals(6_400_000L, plan.durationUs)
+        assertEquals(4_000_000L - expectedOverlapUs, plan.clips[1].startUs)
+        assertEquals(expectedOverlapUs, plan.transitions.single().durationUs)
+        assertEquals(7_000_000L - expectedOverlapUs, plan.durationUs)
+        assertEquals(0L, plan.transitions.single().durationUs % frameDurationUs)
     }
 
     @Test fun capsOverlapToHalfOfTheShorterClipAndAlignsToFrames() {
