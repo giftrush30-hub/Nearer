@@ -85,6 +85,7 @@ This is a source-code inspection, not a claim of successful device testing.
 - Persistent project settings for colour grade, titles, timed captions, transitions, chroma key, particle effects, manual subject masks, multi-point mesh warp and export quality.
 - Local preview plus a separate offline export path using Media3 Transformer, disk-backed PCM audio mixing, AAC encoding and MP4 remuxing.
 - Original clip audio plus an optional looping music bed and mute control; image clips are excluded from source-audio mixing.
+- Optional offline voice-polish presets applied only to original video audio before mixing; background music remains unchanged and movie project settings are copied/deleted with the project.
 - Brightness, contrast and saturation; green/blue chroma key with edge softness and spill controls; image/video replacement backgrounds.
 - Static titles, timed caption layers, clean cuts, fade-through-black and an application-managed overlapping crossfade sequence with matching audio fade envelopes.
 - Manual oval subject masking and up to eight manually positioned mesh-warp control points. These are not automatic person segmentation or face/body detection.
@@ -97,7 +98,7 @@ This is a source-code inspection, not a claim of successful device testing.
 - Add still-photo pan/zoom motion presets and additional beginner-friendly transitions beyond cut, fade-through-black and the current crossfade.
 - Expand and verify ready-made cinematic/action effects; only advertise effects that are present in the rendered MP4, not merely a preview or a planner.
 - Improve manual freeform body/appearance workflows (polygon masks, keyframed mask/warp editing and practical tracking controls). Keep manual operation explicit; no AI cut-outs or automatic person recognition.
-- Confirm the intended path for offline voice-style presets in movie projects, and verify processed voice tracks in the final render rather than assuming the separate Sound Desk preview is included.
+- Movie export now offers optional offline vocal-polish profiles on original video audio (Clean Studio, Warm Condenser, Bright Pop, Podcast Voice, Clean Narration and Lead Vocal). Processing uses bounded disk-backed PCM before mixing, leaves background music and source media unchanged, and is included in the final AAC mix. Listening acceptance across real recordings and physical devices remains; this is not pitch correction or spectral denoising.
 - Verify device-aware export choices and fallbacks on low-memory Android 8-class hardware: output dimensions, codec compatibility, frame pacing, peak memory, sustained export speed, storage requirements and thermal throttling.
 - Test process-death recovery, revoked/missing source-media permissions, interrupted exports, low-storage failure and project duplication/deletion on physical devices.
 - A true general-purpose multi-input GPU compositor for non-source-over blend modes and arbitrary independent visual layers is not yet wired into the movie export path. Do not expose Multiply/Screen/Overlay etc. as working movie-export features until a MediaCodec/EGL render path is implemented and validated.
