@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import androidx.media3.common.ColorInfo
+import androidx.media3.common.OverlaySettings
 import androidx.media3.common.util.UnstableApi
 
 internal data class StudioGpuMedia3BlendLayerConfig(
@@ -9,7 +10,35 @@ internal data class StudioGpuMedia3BlendLayerConfig(
     val opacity: Float = 1f,
     val blendModeCode: Int = StudioGpuBlendModeCode.NORMAL,
     val transform: StudioGpuOverlayTransform = StudioGpuOverlayTransform()
-)
+) {
+    companion object {
+        fun fromOverlaySettings(
+            inputId: Int,
+            zIndex: Int,
+            overlaySettings: OverlaySettings,
+            blendModeCode: Int = StudioGpuBlendModeCode.NORMAL
+        ): StudioGpuMedia3BlendLayerConfig {
+            val backgroundAnchor = overlaySettings.backgroundFrameAnchor
+            val overlayAnchor = overlaySettings.overlayFrameAnchor
+            val scale = overlaySettings.scale
+            return StudioGpuMedia3BlendLayerConfig(
+                inputId = inputId,
+                zIndex = zIndex,
+                opacity = overlaySettings.alphaScale,
+                blendModeCode = blendModeCode,
+                transform = StudioGpuOverlayTransform(
+                    backgroundAnchorX = backgroundAnchor.first,
+                    backgroundAnchorY = backgroundAnchor.second,
+                    overlayAnchorX = overlayAnchor.first,
+                    overlayAnchorY = overlayAnchor.second,
+                    scaleX = scale.first,
+                    scaleY = scale.second,
+                    rotationDegrees = overlaySettings.rotationDegrees
+                )
+            )
+        }
+    }
+}
 
 internal data class StudioGpuMedia3PlannedLayer(
     val inputId: Int,
