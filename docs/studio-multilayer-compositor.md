@@ -58,3 +58,30 @@ The real blend-mode milestone therefore needs a shared Studio frame-graph contra
 5. Test identical frames from preview and export on physical Android hardware before enabling advanced blend modes by default.
 
 This is an architecture constraint, not a claim that the custom compositor is already implemented.
+
+
+## API clarification (Media3 1.11.1, checked 2026-12-01)
+
+The public API does expose `androidx.media3.effect.VideoCompositor` as an implementable interface. It accepts input textures through `queueInputTexture`, source registration and end-of-input signals, and exposes output texture release. Therefore it is inaccurate to say that Media3 has no public custom compositor interface.
+
+The actual restriction is the graph/factory integration boundary:
+
+- `MultipleInputVideoGraph.Factory` accepts a `VideoFrameProcessor.Factory`, not a `VideoCompositor.Factory`. Its built-in graph therefore does not provide a constructor hook to replace its internal compositor directly.
+- A custom `VideoGraph.Factory` can be supplied to `CompositionPlayer.Builder`; a Studio-owned graph can in principle own a custom `VideoCompositor`. This is a substantial graph implementation, not a small effect adapter.
+- The public `VideoCompositor` interface is a texture producer/consumer contract. A correct implementation must manage GL thread affinity, texture lifetime callbacks, output texture delivery, synchronized timestamps, output capacity/back-pressure, input end signals and failure teardown.
+- This does not remove the Transformer export limitation: the documented multi-sequence export path still relies on the default frame processor factory. Preview-only implementation would create preview/export mismatch and is not acceptable as completion.
+
+### Updated implementation route
+
+1. Implement a Studio-owned `VideoGraph.Factory` for preview and a standalone shared GL frame compositor core with deterministic input queues and texture ownership.
+2. Keep the compositor core independent of Media3 adapters so a local decode → GL composite → hardware encode/mux export path can reuse the exact same blend shader and frame plan.
+3. Add GLES instrumentation tests for queue pressure, timestamp pairing, cancellation, texture release and teardown before wiring it into the editor.
+4. Keep advanced blend modes hidden/disabled in final export until preview and export use the same compositor core and match pixel-reference tests.
+
+API references checked:
+- [VideoCompositor interface](https://developer.android.com/reference/kotlin/androidx/media3/effect/VideoCompositor)
+- [VideoCompositor.Listener](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor.Listener)
+- [MultipleInputVideoGraph.Factory constructors](https://developer.android.com/reference/androidx/media3/effect/MultipleInputVideoGraph.Factory)
+- [Media3 1.11.1 release notes](https://developer.android.com/jetpack/androidx/releases/media3#1.11.1)
+
+This clarification narrows the blocker: custom composition is technically possible through a Studio-owned graph, but the export path still needs a reusable local GL renderer rather than pretending a per-clip `GlEffect` is a multi-input compositor.
