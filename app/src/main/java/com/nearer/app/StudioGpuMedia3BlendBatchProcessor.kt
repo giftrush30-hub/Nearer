@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import androidx.media3.common.util.UnstableApi
+
 internal data class StudioGpuMedia3RenderedBatch(
     val presentationTimeUs: Long,
     val outputTextureId: Int,
