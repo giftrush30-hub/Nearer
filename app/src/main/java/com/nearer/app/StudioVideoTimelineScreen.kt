@@ -469,7 +469,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     val editedBuilder = EditedMediaItem.Builder(mediaItem)
                         .setDurationUs(clip.durationMs.coerceAtLeast(1L) * 1_000L)
                     if (clip.isImage) editedBuilder.setFrameRate(30)
-                    else if (clip.playbackSpeed != 1f) editedBuilder.setSpeed(speedProviderForClip(clip.playbackSpeed))
+                    else if (clip.playbackSpeed != 1f) {
+                        editedBuilder.setSpeed(speedProviderForClip(clip.playbackSpeed))
+                        editedBuilder.setFrameRate(60)
+                    }
                     editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
                 val sequences = mutableListOf(EditedMediaItemSequence.Builder(videoItems).build())
@@ -1195,7 +1198,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     // sound and music are mixed once, not duplicated by Transformer.
                     val editedBuilder = EditedMediaItem.Builder(item).setRemoveAudio(true)
                     if (clip.isImage) editedBuilder.setFrameRate(30)
-                    else if (clip.playbackSpeed != 1f) editedBuilder.setSpeed(speedProviderForClip(clip.playbackSpeed))
+                    else if (clip.playbackSpeed != 1f) {
+                        editedBuilder.setSpeed(speedProviderForClip(clip.playbackSpeed))
+                        editedBuilder.setFrameRate(60)
+                    }
                     editedBuilder.setEffects(Effects(emptyList(), videoEffects(clipIndex))).build()
                 }
                 val videoSequence = EditedMediaItemSequence.Builder(videoItems).build()
