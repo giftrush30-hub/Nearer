@@ -83,6 +83,16 @@ class BiblePackImporterInstrumentedTest {
             val first = BiblePackImporter(context, SqliteBiblePackInstallTarget(database))
                 .import(original)
             assertEquals(1, first.importedVerses)
+            val originalVerse = database.readChapter("TEST", "GEN", 1).single()
+            database.insertLexicalEntry(BibleWordStudyEntry(
+                id="H7225",language=BiblicalLanguage.HEBREW,lemma="רֵאשִׁית",transliteration="reshit",
+                pronunciation=null,strongNumber="H7225",partOfSpeech="noun",gloss="beginning",
+                definition="Beginning or first part.",sourceName="test",sourceUrl="https://example.org",
+                licenseId="CC-BY-4.0",attribution="test attribution"
+            ))
+            database.insertWordOccurrence(BibleWordOccurrence(
+                "TEST","GEN",1,1,2,"beginning",null,"H7225",null
+            ))
 
             val failure = runCatching {
                 BiblePackImporter(context, SqliteBiblePackInstallTarget(database))
@@ -95,6 +105,7 @@ class BiblePackImporterInstrumentedTest {
             val verses = database.readChapter("TEST", "GEN", 1)
             assertEquals(1, verses.size)
             assertEquals("In the beginning.", verses.single().text)
+            assertEquals(1, database.findAlignedLexicalEntries(originalVerse, "beginning", 2).size)
         } finally {
             original.delete()
             invalidReplacement.delete()
