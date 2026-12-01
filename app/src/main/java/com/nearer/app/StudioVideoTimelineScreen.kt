@@ -870,7 +870,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("MANUAL SHAPE WARP", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("Move a soft control point to reshape a small area of the picture. This is manual GPU graphics, not automatic body detection. Use the position and influence sliders to place it over a waist, shoulder, face or other area.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Add up to eight soft control points to reshape separate areas of the picture. Select a point, then adjust its position, movement and influence. This is manual GPU graphics, not automatic body detection.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Button(
                     onClick = { meshWarpEnabled = !meshWarpEnabled; exported = null },
                     modifier = Modifier.fillMaxWidth(),
