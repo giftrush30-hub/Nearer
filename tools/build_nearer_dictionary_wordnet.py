@@ -93,13 +93,17 @@ def convert(source_dir: Path, output: Path) -> int:
         raise ValueError("No dictionary entries were parsed from the supplied WordNet files.")
     return count
 
-def package(entries: Path, output: Path, count: int):
+def package(entries: Path, output: Path, count: int, license_file: Path):
     payload = entries.read_bytes()
+    license_notice = license_file.read_text(encoding="utf-8").strip()
+    if "WordNet Release 3.0" not in license_notice or "Permission to use, copy, modify and distribute" not in license_notice:
+        raise ValueError("The original complete WordNet 3.0 LICENSE notice is required.")
+    attribution = license_notice + "\\nSource: https://wordnet.princeton.edu/license-and-commercial-use"
     manifest = {
         "schemaVersion": 1,
         "source": "Princeton WordNet 3.0",
         "license": "WordNet License",
-        "attribution": ATTRIBUTION,
+        "attribution": attribution,
         "entryCount": count,
         "entriesSha256": hashlib.sha256(payload).hexdigest()
     }
@@ -115,7 +119,7 @@ def main():
     parser.add_argument("--entries-output", type=Path, required=True)
     args = parser.parse_args()
     count = convert(args.source_dir, args.entries_output)
-    package(args.entries_output, args.output, count)
+    package(args.entries_output, args.output, count, args.source_dir / "LICENSE")
     print(f"Created {args.output}: {count} unique headwords")
 
 if __name__ == "__main__":
