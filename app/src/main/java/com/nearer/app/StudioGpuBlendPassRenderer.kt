@@ -297,9 +297,7 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
                 val pixels = width.toLong() * height.toLong()
                 if (pixels > StudioGpuBlendPlanner.MAX_PIXELS) {
                     add("Output exceeds the 16-megapixel GPU blend safety limit.")
-                }
-                val targetBytes = pixels * 8L // Two RGBA8888 ping-pong targets.
-                if (targetBytes > MAX_PING_PONG_TARGET_BYTES) {
+                } else if (pixels > MAX_PING_PONG_TARGET_BYTES / 8L) {
                     add("Two ping-pong targets would exceed the 96 MiB GPU allocation budget.")
                 }
             }
