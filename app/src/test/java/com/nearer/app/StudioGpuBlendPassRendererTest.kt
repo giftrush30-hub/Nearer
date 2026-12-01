@@ -34,8 +34,11 @@ class StudioGpuBlendPassRendererTest {
         assertTrue(StudioGpuBlendPassRenderer.validateLayerInputs(listOf(StudioGpuBlendPassLayer(-4))).isNotEmpty())
     }
 
-    @Test fun rejectsOpacityOutsideNormalizedRangeAndNan() {
-        listOf(-0.01f, 1.01f, Float.NaN, Float.POSITIVE_INFINITY).forEach { opacity ->
+    @Test fun supportsMedia3AlphaScaleAboveOneAndRejectsNegativeOrNonFiniteValues() {
+        assertTrue(
+            StudioGpuBlendPassRenderer.validateLayerInputs(listOf(StudioGpuBlendPassLayer(1, 1.5f))).isEmpty()
+        )
+        listOf(-0.01f, Float.NaN, Float.POSITIVE_INFINITY).forEach { opacity ->
             assertTrue(
                 "Opacity $opacity should be rejected",
                 StudioGpuBlendPassRenderer.validateLayerInputs(listOf(StudioGpuBlendPassLayer(1, opacity))).isNotEmpty()
