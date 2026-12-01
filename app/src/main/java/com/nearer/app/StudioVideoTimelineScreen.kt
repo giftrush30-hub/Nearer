@@ -185,18 +185,58 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     val meshWarpPreferences = remember(context, projectId) {
         context.getSharedPreferences("nearer_studio_mesh_warp_$projectId", android.content.Context.MODE_PRIVATE)
     }
+    val meshWarpPins = remember(context, projectId) {
+        mutableStateListOf<StudioMeshWarpPin>().apply {
+            val storedCount = meshWarpPreferences.getInt("pin_count", 0)
+            if (storedCount > 0) {
+                repeat(storedCount.coerceAtMost(StudioMeshWarpPlanner.MAX_PINS)) { index ->
+                    add(
+                        StudioMeshWarpPin(
+                            id = "manual-shape-warp-$index",
+                            centerX = meshWarpPreferences.getFloat("pin_${index}_center_x", 0.5f).coerceIn(0f, 1f),
+                            centerY = meshWarpPreferences.getFloat("pin_${index}_center_y", 0.5f).coerceIn(0f, 1f),
+                            offsetX = meshWarpPreferences.getFloat("pin_${index}_offset_x", 0f).coerceIn(-0.25f, 0.25f),
+                            offsetY = meshWarpPreferences.getFloat("pin_${index}_offset_y", 0f).coerceIn(-0.25f, 0.25f),
+                            radius = meshWarpPreferences.getFloat("pin_${index}_radius", 0.18f).coerceIn(0.01f, 0.5f)
+                        )
+                    )
+                }
+            } else {
+                // Migrate the original single-point settings without changing the user's saved edit.
+                add(
+                    StudioMeshWarpPin(
+                        id = "manual-shape-warp-0",
+                        centerX = meshWarpPreferences.getFloat("center_x", 0.5f).coerceIn(0f, 1f),
+                        centerY = meshWarpPreferences.getFloat("center_y", 0.5f).coerceIn(0f, 1f),
+                        offsetX = meshWarpPreferences.getFloat("offset_x", 0f).coerceIn(-0.25f, 0.25f),
+                        offsetY = meshWarpPreferences.getFloat("offset_y", 0f).coerceIn(-0.25f, 0.25f),
+                        radius = meshWarpPreferences.getFloat("radius", 0.18f).coerceIn(0.01f, 0.5f)
+                    )
+                )
+            }
+        }
+    }
+    var selectedMeshWarpPinIndex by remember(context, projectId) { mutableStateOf(0) }
+    val selectedMeshWarpPin = meshWarpPins.getOrNull(selectedMeshWarpPinIndex) ?: meshWarpPins.first()
     var meshWarpEnabled by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getBoolean("enabled", false)) }
-    var meshWarpCenterX by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("center_x", 0.5f).coerceIn(0f, 1f)) }
-    var meshWarpCenterY by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("center_y", 0.5f).coerceIn(0f, 1f)) }
-    var meshWarpOffsetX by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("offset_x", 0f).coerceIn(-0.25f, 0.25f)) }
-    var meshWarpOffsetY by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("offset_y", 0f).coerceIn(-0.25f, 0.25f)) }
-    var meshWarpRadius by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getFloat("radius", 0.18f).coerceIn(0.01f, 0.5f)) }
-    LaunchedEffect(projectId, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius) {
-        meshWarpPreferences.edit()
+    LaunchedEffect(projectId, meshWarpEnabled, meshWarpPins.toList()) {
+        val editor = meshWarpPreferences.edit()
             .putBoolean("enabled", meshWarpEnabled)
-            .putFloat("center_x", meshWarpCenterX).putFloat("center_y", meshWarpCenterY)
-            .putFloat("offset_x", meshWarpOffsetX).putFloat("offset_y", meshWarpOffsetY)
-            .putFloat("radius", meshWarpRadius).apply()
+            .putInt("pin_count", meshWarpPins.size)
+        meshWarpPins.forEachIndexed { index, pin ->
+            editor.putFloat("pin_${index}_center_x", pin.centerX)
+                .putFloat("pin_${index}_center_y", pin.centerY)
+                .putFloat("pin_${index}_offset_x", pin.offsetX)
+                .putFloat("pin_${index}_offset_y", pin.offsetY)
+                .putFloat("pin_${index}_radius", pin.radius)
+        }
+        // Keep the first-point keys readable by older NeaRer builds.
+        meshWarpPins.firstOrNull()?.let { first ->
+            editor.putFloat("center_x", first.centerX).putFloat("center_y", first.centerY)
+                .putFloat("offset_x", first.offsetX).putFloat("offset_y", first.offsetY)
+                .putFloat("radius", first.radius)
+        }
+        editor.apply()
         exported = null
     }
     LaunchedEffect(projectId, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation) {
@@ -372,18 +412,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         addAll(compiledVisualEffects.effects)
         if (meshWarpEnabled) add(
             StudioMeshWarpEffect(
-                StudioMeshWarpSettings(
-                    listOf(
-                        StudioMeshWarpPin(
-                            id = "manual-shape-warp",
-                            centerX = meshWarpCenterX,
-                            centerY = meshWarpCenterY,
-                            offsetX = meshWarpOffsetX,
-                            offsetY = meshWarpOffsetY,
-                            radius = meshWarpRadius
-                        )
-                    )
-                )
+                StudioMeshWarpSettings(meshWarpPins.toList())
             )
         )
         if (brightness != 0f) add(Brightness(brightness))
@@ -510,7 +539,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpCenterX, meshWarpCenterY, meshWarpOffsetX, meshWarpOffsetY, meshWarpRadius, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), exportQuality, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
@@ -850,16 +879,54 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     )
                 ) { Text(if (meshWarpEnabled) "SHAPE WARP · ON" else "ENABLE SHAPE WARP") }
                 if (meshWarpEnabled) {
-                    Text("CONTROL POINT LEFT / RIGHT · ${(meshWarpCenterX * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Slider(value = meshWarpCenterX, onValueChange = { meshWarpCenterX = it; exported = null }, valueRange = 0f..1f)
-                    Text("CONTROL POINT TOP / BOTTOM · ${(meshWarpCenterY * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Slider(value = meshWarpCenterY, onValueChange = { meshWarpCenterY = it; exported = null }, valueRange = 0f..1f)
-                    Text("HORIZONTAL SHAPE CHANGE · ${(meshWarpOffsetX * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Slider(value = meshWarpOffsetX, onValueChange = { meshWarpOffsetX = it; exported = null }, valueRange = -0.25f..0.25f)
-                    Text("VERTICAL SHAPE CHANGE · ${(meshWarpOffsetY * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Slider(value = meshWarpOffsetY, onValueChange = { meshWarpOffsetY = it; exported = null }, valueRange = -0.25f..0.25f)
-                    Text("INFLUENCE SIZE · ${(meshWarpRadius * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Slider(value = meshWarpRadius, onValueChange = { meshWarpRadius = it; exported = null }, valueRange = 0.01f..0.5f)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                if (meshWarpPins.size < StudioMeshWarpPlanner.MAX_PINS) {
+                                    val next = meshWarpPins.size
+                                    meshWarpPins.add(StudioMeshWarpPin("manual-shape-warp-$next", 0.5f, 0.5f, 0f, 0f, 0.18f))
+                                    selectedMeshWarpPinIndex = next
+                                    exported = null
+                                }
+                            },
+                            enabled = meshWarpPins.size < StudioMeshWarpPlanner.MAX_PINS,
+                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                        ) { Text("ADD POINT") }
+                        Button(
+                            onClick = {
+                                if (meshWarpPins.size > 1) {
+                                    meshWarpPins.removeAt(selectedMeshWarpPinIndex)
+                                    selectedMeshWarpPinIndex = (selectedMeshWarpPinIndex - 1).coerceAtLeast(0)
+                                    exported = null
+                                }
+                            },
+                            enabled = meshWarpPins.size > 1,
+                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = White)
+                        ) { Text("REMOVE") }
+                    }
+                    Text("CONTROL POINTS · ${meshWarpPins.size}/${StudioMeshWarpPlanner.MAX_PINS}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        meshWarpPins.forEachIndexed { index, pin ->
+                            Button(
+                                onClick = { selectedMeshWarpPinIndex = index },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (selectedMeshWarpPinIndex == index) Mint else Midnight,
+                                    contentColor = if (selectedMeshWarpPinIndex == index) Midnight else White
+                                )
+                            ) { Text("POINT ${index + 1}") }
+                        }
+                    }
+                    Text("POINT ${selectedMeshWarpPinIndex + 1} · LEFT / RIGHT · ${(selectedMeshWarpPin.centerX * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = selectedMeshWarpPin.centerX, onValueChange = { value -> meshWarpPins[selectedMeshWarpPinIndex] = selectedMeshWarpPin.copy(centerX = value); exported = null }, valueRange = 0f..1f)
+                    Text("TOP / BOTTOM · ${(selectedMeshWarpPin.centerY * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = selectedMeshWarpPin.centerY, onValueChange = { value -> meshWarpPins[selectedMeshWarpPinIndex] = selectedMeshWarpPin.copy(centerY = value); exported = null }, valueRange = 0f..1f)
+                    Text("HORIZONTAL SHAPE CHANGE · ${(selectedMeshWarpPin.offsetX * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = selectedMeshWarpPin.offsetX, onValueChange = { value -> meshWarpPins[selectedMeshWarpPinIndex] = selectedMeshWarpPin.copy(offsetX = value); exported = null }, valueRange = -0.25f..0.25f)
+                    Text("VERTICAL SHAPE CHANGE · ${(selectedMeshWarpPin.offsetY * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = selectedMeshWarpPin.offsetY, onValueChange = { value -> meshWarpPins[selectedMeshWarpPinIndex] = selectedMeshWarpPin.copy(offsetY = value); exported = null }, valueRange = -0.25f..0.25f)
+                    Text("INFLUENCE SIZE · ${(selectedMeshWarpPin.radius * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = selectedMeshWarpPin.radius, onValueChange = { value -> meshWarpPins[selectedMeshWarpPinIndex] = selectedMeshWarpPin.copy(radius = value); exported = null }, valueRange = 0.01f..0.5f)
+                    Text("Each point changes only its nearby area. Add points for separate areas; no automatic person detection is used.", color = Muted, fontSize = 9.sp)
                 }
             }
         }
