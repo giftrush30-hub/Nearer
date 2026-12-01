@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.fail
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,12 +21,7 @@ class StudioProjectLibraryStoreTest {
         val store = StudioProjectLibraryStore(context)
 
         assertEquals(StudioProjectLibraryLoadStatus.CORRUPT, store.readResult().status)
-        try {
-            store.upsert(StudioProjectRecord("new", "New movie", "VIDEO", 1L, "{}"))
-            fail("A corrupt catalogue must reject writes.")
-        } catch (_: IllegalStateException) {
-            // Expected: the source file must remain available for recovery.
-        }
+        assertFalse(store.upsert(StudioProjectRecord("new", "New movie", "VIDEO", 1L, "{}")))
         assertEquals("{broken catalogue", file.readText())
     }
 
@@ -38,12 +33,7 @@ class StudioProjectLibraryStoreTest {
         val store = StudioProjectLibraryStore(context)
 
         assertEquals(StudioProjectLibraryLoadStatus.UNSUPPORTED_VERSION, store.readResult().status)
-        try {
-            store.remove("future")
-            fail("A newer catalogue must reject destructive writes.")
-        } catch (_: IllegalStateException) {
-            // Expected: preserve data written by a newer app version.
-        }
+        assertFalse(store.remove("future"))
         assertEquals(futureCatalogue, file.readText())
     }
 
