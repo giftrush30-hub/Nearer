@@ -11,7 +11,12 @@ import org.junit.Test
 class StudioGpuMedia3InputLeaseTest {
     private class RecordingProducer : GlTextureProducer {
         val releasedTimestamps = mutableListOf<Long>()
+        var failNextRelease = false
         override fun releaseOutputTexture(presentationTimeUs: Long) {
+            if (failNextRelease) {
+                failNextRelease = false
+                error("simulated producer release failure")
+            }
             releasedTimestamps += presentationTimeUs
         }
     }
@@ -43,6 +48,22 @@ class StudioGpuMedia3InputLeaseTest {
         assertFalse(input.releaseOnGlThread())
         assertTrue(input.isReleased)
         assertEquals(listOf(1234L), producer.releasedTimestamps)
+    }
+
+    @Test fun failedProducerReleaseRemainsRetryableInRegistry() {
+        val producer = RecordingProducer()
+        val input = lease(producer, 77L)
+        val registry = StudioGpuMedia3LeaseRegistry()
+        assertTrue(registry.retain(9L, input))
+        producer.failNextRelease = true
+        assertThrows(IllegalStateException::class.java) {
+            registry.releaseOnGlThread(9L)
+        }
+        assertEquals(1, registry.size())
+        assertFalse(input.isReleased)
+        assertTrue(registry.releaseOnGlThread(9L))
+        assertEquals(0, registry.size())
+        assertEquals(listOf(77L), producer.releasedTimestamps)
     }
 
     @Test fun registryRetainsAndReleasesByUniqueToken() {
