@@ -134,6 +134,20 @@ private data class PendingHyperTransferOfferUi(
 
 @androidx.media3.common.util.UnstableApi
 @androidx.media3.common.util.ExperimentalApi
+@Composable
+private fun StudioWorkspaceEntry(onBack: () -> Unit) {
+    StudioWorkspaceScreen(onBack = onBack)
+}
+
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
+@Composable
+private fun MoviesWorkspaceEntry(onBack: () -> Unit) {
+    MoviesWorkspaceScreen(onBack = onBack)
+}
+
+@androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var nearbyTransport: NearbyConnectionsTransport? = null
@@ -814,6 +828,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // AndroidX lint does not carry Media3 opt-in markers through these nested Compose call sites.
+    @android.annotation.SuppressLint("UnsafeOptInUsageError")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val diagnosticPreferences = getSharedPreferences("nearer_diagnostics", Context.MODE_PRIVATE)
@@ -5264,7 +5280,7 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Studio") {
-                StudioWorkspaceScreen(onBack = { selectedTab = "More" })
+                StudioWorkspaceEntry(onBack = { selectedTab = "More" })
             }
             if (selectedTab == "Academy") {
                 AcademyWorkspaceScreen(
@@ -5279,7 +5295,7 @@ private fun NeaRerHome(
                 BusinessCenterWorkspaceScreen(onBack = { selectedTab = "More" })
             }
             if (selectedTab == "Movies") {
-                MoviesWorkspaceScreen(onBack = { selectedTab = "More" })
+                MoviesWorkspaceEntry(onBack = { selectedTab = "More" })
             }
             if (selectedTab == "File Hub") {
                 FileHubWorkspaceScreen(onBack = { selectedTab = "More" })
