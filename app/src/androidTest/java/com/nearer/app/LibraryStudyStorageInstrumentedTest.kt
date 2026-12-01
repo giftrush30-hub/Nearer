@@ -118,7 +118,7 @@ class LibraryStudyStorageInstrumentedTest {
                     "Test source",
                     "CC-BY-SA",
                     "Attribution",
-                    sequenceOf(valid, DictionaryDefinition("invalid", "", "", "Definition", "", "", "", ""))
+                    sequenceOf(valid, DictionaryDefinition("invalid", "", "", "", "", "", "", ""))
                 )
             }
             assertTrue(failed.isFailure)
