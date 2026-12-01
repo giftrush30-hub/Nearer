@@ -32,7 +32,7 @@ internal object StudioExportFiles {
     /** Returns false rather than publishing an empty, malformed, or colliding output. */
     fun publish(pending: File, destination: File): Boolean {
         if (!pending.isFile || pending.length() < 12L || destination.exists()) return false
-        if (!hasMp4FileTypeBox(pending)) return false
+        if (!isMp4Container(pending)) return false
         val pendingParent = pending.absoluteFile.parentFile ?: return false
         val destinationParent = destination.absoluteFile.parentFile ?: return false
         if (!pendingParent.exists() || !pendingParent.isDirectory) return false
@@ -53,7 +53,7 @@ internal object StudioExportFiles {
         }
     }
 
-    private fun hasMp4FileTypeBox(file: File): Boolean = runCatching {
+    fun isMp4Container(file: File): Boolean = runCatching {
         RandomAccessFile(file, "r").use { input ->
             input.seek(4L)
             val type = ByteArray(4)
