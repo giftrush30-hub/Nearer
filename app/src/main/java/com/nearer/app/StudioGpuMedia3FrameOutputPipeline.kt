@@ -17,6 +17,9 @@ internal class StudioGpuMedia3FrameOutputPipeline(
 ) {
     init {
         require(outputWidth > 0 && outputHeight > 0) { "Output dimensions must be positive." }
+        require(processor.configuredWidth == outputWidth && processor.configuredHeight == outputHeight) {
+            "Output pool dimensions must exactly match the configured GPU renderer."
+        }
     }
 
     /**
