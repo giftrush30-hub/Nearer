@@ -67,3 +67,12 @@ Do not mark NeaRer Word as physically verified until every applicable step above
 - On a real phone, import the BSB alignment archive (approximately 712,000 token-to-Strong links) after installing the BSB text and the Greek/Hebrew lexicons.
 - Record import duration, free storage before/after, any Android ANR or low-memory warning, and whether the import survives force-stop/reopen.
 - Confirm the UI remains responsive while the import runs and that a failed import rolls back rather than leaving partial alignments.
+
+## Emulator-free SQLite CI coverage
+
+The repository also includes JVM/Robolectric tests for the production SQLite helpers:
+- `BibleLocalDatabaseRobolectricTest` covers Scripture FTS search, multiple original-language links for one token, translation replacement cleanup, transaction rollback, database reopen persistence, and `PRAGMA integrity_check`.
+- `LibraryDictionaryDatabaseRobolectricTest` covers attributed pack installation, normalized prefix lookup, lookup history, saved-word persistence, and rollback of a malformed pack.
+- The `Library SQLite JVM validation` workflow runs `:app:testDebugUnitTest` and builds the debug APK without launching an emulator.
+
+These tests are an emulator-free substitute for routine database regression coverage, not proof of identical behaviour on every Android vendor build. Keep the physical-device checklist above for final acceptance, especially the large BSB alignment import, process restart, offline operation, and low-storage behaviour.
