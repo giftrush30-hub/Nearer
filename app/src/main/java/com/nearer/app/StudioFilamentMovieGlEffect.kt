@@ -328,11 +328,7 @@ internal object StudioFilamentMovieCompositionEffectApplier {
         composition: androidx.media3.transformer.Composition,
         scene: StudioFilamentMovieScene
     ): androidx.media3.transformer.Composition {
-        val originalEffects = composition.effects
-        val updatedEffects = androidx.media3.transformer.Effects(
-            originalEffects.audioProcessors,
-            originalEffects.videoEffects + StudioFilamentMovieGlEffect(scene)
-        )
+        val updatedEffects = appendEffects(composition.effects, scene)
         return androidx.media3.transformer.Composition.Builder(composition.sequences)
             .setVideoCompositorSettings(composition.videoCompositorSettings)
             .setEffects(updatedEffects)
@@ -343,4 +339,13 @@ internal object StudioFilamentMovieCompositionEffectApplier {
             .experimentalSetRetainHdrFromUltraHdrImage(composition.retainHdrFromUltraHdrImage)
             .build()
     }
+
+    fun appendEffects(
+        originalEffects: androidx.media3.transformer.Effects,
+        scene: StudioFilamentMovieScene
+    ): androidx.media3.transformer.Effects =
+        androidx.media3.transformer.Effects(
+            originalEffects.audioProcessors,
+            originalEffects.videoEffects + StudioFilamentMovieGlEffect(scene)
+        )
 }
