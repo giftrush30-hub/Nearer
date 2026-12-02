@@ -103,10 +103,14 @@ internal class StudioFilamentMultiActorFrameRenderer(
         try {
             zOrder.forEach { actor ->
                 val frame = renderers.getValue(actor.actorId).renderFrame(request)
-                check(frame.presentationTimeUs == request.presentationTimeUs) {
-                    "Filament returned a frame with a mismatched presentation timestamp."
-                }
+                // Record ownership immediately. Even a failed metadata assertion must release
+                // this texture rather than leaking the renderer's single outstanding slot.
                 rendered[actor.actorId] = frame
+                check(frame.actorId == actor.actorId &&
+                    frame.width == width && frame.height == height &&
+                    frame.presentationTimeUs == request.presentationTimeUs) {
+                    "Filament returned a frame with mismatched actor, dimensions, or presentation timestamp."
+                }
             }
         } catch (failure: Throwable) {
             rendered.forEach { (actorId, frame) ->
@@ -143,8 +147,11 @@ internal class StudioFilamentMultiActorFrameRenderer(
             outstandingPtsUs == lease.presentationTimeUs) {
             "Stale or duplicate multi-actor frame lease release."
         }
-        check(lease.actors.all { originalLeaseFrames[it.actorId] == it }) {
-            "The frame lease contains an unknown or altered actor texture."
+        check(lease.actors.size == originalLeaseFrames.size &&
+            lease.actors.map { it.actorId }.distinct().size == lease.actors.size &&
+            lease.actors.all { originalLeaseFrames[it.actorId] == it } &&
+            lease.actors.map { it.actorId }.toSet() == originalLeaseFrames.keys) {
+            "The frame lease must contain every original actor texture exactly once, unchanged."
         }
         val pending = checkNotNull(outstanding)
         var failure: Throwable? = null
