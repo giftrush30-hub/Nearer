@@ -259,6 +259,7 @@ class StudioGpuMedia3BlendBatchPlannerTest {
             StudioGpuMedia3BlendBatchPlanner.plan(duplicateTokens, configs(), leases()).isValid
         )
     }
+
     @Test fun rejectsExtremeTimestampDeltaWithoutOverflow() {
         val extremeBatch = StudioGpuFrameBatch(
             presentationTimeUs = 0L,
