@@ -5,6 +5,7 @@ import android.opengl.GLES20
 import android.opengl.Matrix
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
+import com.google.android.filament.Fence
 import com.google.android.filament.EntityManager
 import com.google.android.filament.LightManager
 import com.google.android.filament.RenderTarget
@@ -113,9 +114,13 @@ internal class StudioFilamentOffscreenFrameRenderer(
         applyAnimation(request.animations)
         applyUserTransform()
         checkNotNull(renderer).renderStandaloneView(checkNotNull(view))
-        // Filament owns a separate shared EGL context. Wait for its fence before handing the
-        // imported texture to Media3; shared-context visibility alone is not a completion fence.
-        checkNotNull(engine).flushAndWait()
+        // Filament owns a separate shared EGL context. Wait for a real GPU fence before handing
+        // the imported texture to Media3; a command-queue flush alone is not GPU completion.
+        val completionFence = checkNotNull(engine).createFence()
+        val fenceStatus = Fence.waitAndDestroy(completionFence, Fence.Mode.FLUSH)
+        check(fenceStatus == Fence.FenceStatus.CONDITION_SATISFIED) {
+            "Filament did not complete the off-screen GPU frame."
+        }
 
         val token = nextToken++
         check(token > 0L) { "3D frame token space exhausted." }
