@@ -23,7 +23,11 @@ internal class StudioGpuMedia3BlendBatchProcessor(
 
     fun render(
         batch: StudioGpuFrameBatch,
-        layerConfigs: List<StudioGpuMedia3BlendLayerConfig>
+        layerConfigs: List<StudioGpuMedia3BlendLayerConfig>,
+        timestampPolicy: StudioGpuMedia3BatchTimestampPolicy =
+            StudioGpuMedia3BatchTimestampPolicy.STRICT_SYNCHRONIZED,
+        primaryInputId: Int? = null,
+        onGpuReadComplete: (() -> Unit)? = null
     ): StudioGpuMedia3RenderedBatch {
         val batchTokens = batch.framesByInput.values.map { it.textureToken }.distinct()
         try {
@@ -34,7 +38,9 @@ internal class StudioGpuMedia3BlendBatchProcessor(
             val plan = StudioGpuMedia3BlendBatchPlanner.plan(
                 batch, layerConfigs, leasesByToken,
                 outputWidth = renderer.configuredWidth,
-                outputHeight = renderer.configuredHeight
+                outputHeight = renderer.configuredHeight,
+                timestampPolicy = timestampPolicy,
+                primaryInputId = primaryInputId
             )
             require(plan.isValid) { plan.errors.joinToString(" ") }
 
@@ -47,7 +53,7 @@ internal class StudioGpuMedia3BlendBatchProcessor(
                 fence?.let(fences::awaitProducerWrite)
             }
             val outputTextureId = renderer.render(plan.renderLayers)
-            fences.fenceConsumedInputs(plan.textureTokens)
+            fences.fenceConsumedInputs(plan.textureTokens, onGpuReadComplete)
             return StudioGpuMedia3RenderedBatch(
                 presentationTimeUs = plan.presentationTimeUs,
                 outputTextureId = outputTextureId,
@@ -62,4 +68,38 @@ internal class StudioGpuMedia3BlendBatchProcessor(
             throw failure
         }
     }
+
+    /**
+     * Renders a Media3-compatible nearest-frame selection. The primary input timestamp
+     * remains the output PTS; a reused secondary texture is protected by the fence ledger
+     * until every output that samples it has completed.
+     */
+    fun renderSelectionBatch(
+        batch: StudioGpuMedia3FrameSelectionBatch,
+        primaryInputId: Int,
+        layerConfigs: List<StudioGpuMedia3BlendLayerConfig>,
+        selectionPlanner: StudioGpuMedia3FrameSelectionPlanner
+    ): StudioGpuMedia3RenderedBatch {
+        val blendBatch = StudioGpuFrameBatch(
+            presentationTimeUs = batch.presentationTimeUs,
+            framesByInput = batch.framesByInput
+        )
+        return try {
+            render(
+                batch = blendBatch,
+                layerConfigs = layerConfigs,
+                timestampPolicy = StudioGpuMedia3BatchTimestampPolicy.PRIMARY_CADENCE_NEAREST_SECONDARY,
+                primaryInputId = primaryInputId,
+                onGpuReadComplete = { selectionPlanner.completeBatch(batch) }
+            )
+        } catch (failure: Throwable) {
+            try {
+                selectionPlanner.completeBatch(batch)
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            throw failure
+        }
+    }
+
 }
