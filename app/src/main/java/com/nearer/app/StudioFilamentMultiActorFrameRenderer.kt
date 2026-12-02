@@ -1,0 +1,207 @@
+package com.nearer.app
+
+/**
+ * One locally imported actor in a multi-character Studio scene.
+ * Actors render into independent transparent GPU textures; no CPU readback or movie-frame cache.
+ */
+internal data class StudioFilamentMovieActor(
+    val actorId: String,
+    val glbBytes: ByteArray,
+    val zIndex: Int,
+    val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings()
+)
+
+/** Same-PTS actor textures awaiting the compositor's final GPU read and release. */
+internal data class StudioFilamentMultiActorFrameLease(
+    val token: Long,
+    val frameIndex: Int,
+    val presentationTimeUs: Long,
+    val actors: List<Studio3DOffscreenGpuFrame>
+)
+
+/**
+ * Bounded multi-actor orchestration for Filament's existing one-actor renderer.
+ *
+ * Every active actor is sampled at the same timeline PTS. The returned textures are ordered by
+ * zIndex and actorId. The caller must composite all of them and release the lease only after the
+ * final GPU read completes. The conservative budget includes colour and depth targets.
+ */
+internal class StudioFilamentMultiActorFrameRenderer(
+    private val width: Int,
+    private val height: Int,
+    actors: List<StudioFilamentMovieActor>
+) : AutoCloseable {
+    private val ownerThreadId = Thread.currentThread().id
+    private val renderers = linkedMapOf<String, StudioFilamentOffscreenFrameRenderer>()
+    private val zOrder = actors.sortedWith(compareBy<StudioFilamentMovieActor> { it.zIndex }.thenBy { it.actorId })
+    private var nextLeaseToken = 1L
+    private var activeLeaseToken: Long? = null
+    private var outstanding: MutableMap<String, Studio3DOffscreenGpuFrame>? = null
+    private var originalLeaseFrames: Map<String, Studio3DOffscreenGpuFrame> = emptyMap()
+    private var outstandingFrameIndex: Int? = null
+    private var outstandingPtsUs: Long? = null
+    private var closed = false
+
+    init {
+        require(width in 1..Studio3DOffscreenFramePlan.MAX_WIDTH)
+        require(height in 1..Studio3DOffscreenFramePlan.MAX_HEIGHT)
+        require(width.toLong() * height.toLong() <= Studio3DOffscreenFramePlan.MAX_PIXELS)
+        require(actors.isNotEmpty()) { "Add at least one 3D actor to the scene." }
+        require(actors.size <= MAX_ACTORS) { "A scene can contain at most $MAX_ACTORS simultaneously loaded 3D actors." }
+        require(actors.map { it.actorId }.distinct().size == actors.size) { "Every 3D actor must have a unique ID." }
+        require(actors.all { it.actorId.isNotBlank() && it.actorId.length <= 128 }) {
+            "3D actor IDs must contain 1–128 characters."
+        }
+        require(actors.all { it.glbBytes.isNotEmpty() }) { "Every 3D actor needs a locally available GLB model." }
+        val estimatedTargetBytes = width.toLong() * height.toLong() *
+            BYTES_PER_PIXEL_WITH_DEPTH.toLong() * actors.size.toLong()
+        require(estimatedTargetBytes <= MAX_TOTAL_TARGET_BYTES) {
+            "This multi-character scene exceeds Studio's bounded GPU target budget. Reduce output resolution or the number of simultaneous actors."
+        }
+
+        try {
+            zOrder.forEach { actor ->
+                val renderer = StudioFilamentOffscreenFrameRenderer(
+                    actorId = actor.actorId,
+                    width = width,
+                    height = height,
+                    transformSettings = actor.transform
+                )
+                renderers[actor.actorId] = renderer
+                renderer.loadGlb(actor.glbBytes)
+            }
+        } catch (failure: Throwable) {
+            renderers.values.toList().asReversed().forEach { renderer ->
+                runCatching { renderer.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+            }
+            renderers.clear()
+            closed = true
+            throw failure
+        }
+    }
+
+    /** Render only actors with an active animation sample at this exact timeline timestamp. */
+    fun renderFrame(request: Studio3DOffscreenFrameRequest): StudioFilamentMultiActorFrameLease {
+        checkThread()
+        checkUsable()
+        require(request.width == width && request.height == height)
+        require(request.presentationTimeUs >= 0L && request.frameIndex >= 0)
+        check(outstanding == null) {
+            "Release the previous multi-actor frame after GPU composition before rendering another."
+        }
+
+        val activeSamples = request.animations.groupBy { it.actorId }
+        require(activeSamples.values.all { it.size == 1 }) {
+            "An actor cannot have overlapping animation samples in one frame."
+        }
+        val unknownActors = activeSamples.keys - renderers.keys
+        require(unknownActors.isEmpty()) {
+            "The timeline references unloaded 3D actors: " + unknownActors.sorted().joinToString()
+        }
+
+        val rendered = linkedMapOf<String, Studio3DOffscreenGpuFrame>()
+        try {
+            zOrder.forEach { actor ->
+                if (actor.actorId in activeSamples) {
+                    val frame = renderers.getValue(actor.actorId).renderFrame(request)
+                    check(frame.presentationTimeUs == request.presentationTimeUs) {
+                        "Filament returned a frame with a mismatched presentation timestamp."
+                    }
+                    rendered[actor.actorId] = frame
+                }
+            }
+        } catch (failure: Throwable) {
+            rendered.forEach { (actorId, frame) ->
+                runCatching { renderers.getValue(actorId).releaseFrame(frame) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+            }
+            throw failure
+        }
+
+        val token = nextLeaseToken++
+        check(token > 0L) { "Multi-actor frame lease token space exhausted." }
+        originalLeaseFrames = rendered.toMap()
+        outstanding = rendered.toMutableMap()
+        outstandingFrameIndex = request.frameIndex
+        outstandingPtsUs = request.presentationTimeUs
+        activeLeaseToken = token
+        return StudioFilamentMultiActorFrameLease(
+            token = token,
+            frameIndex = request.frameIndex,
+            presentationTimeUs = request.presentationTimeUs,
+            actors = rendered.values.toList()
+        )
+    }
+
+    /**
+     * Release actor textures after the compositor's final GPU read. Successfully released actors
+     * are removed from the pending set, allowing a failed release to be retried without double-free.
+     */
+    fun releaseFrame(lease: StudioFilamentMultiActorFrameLease) {
+        checkThread()
+        checkUsable()
+        check(activeLeaseToken == lease.token &&
+            outstandingFrameIndex == lease.frameIndex &&
+            outstandingPtsUs == lease.presentationTimeUs) {
+            "Stale or duplicate multi-actor frame lease release."
+        }
+        check(lease.actors.all { originalLeaseFrames[it.actorId] == it }) {
+            "The frame lease contains an unknown or altered actor texture."
+        }
+        val pending = checkNotNull(outstanding)
+        var failure: Throwable? = null
+        lease.actors.forEach { frame ->
+            if (pending[frame.actorId] == frame) {
+                try {
+                    renderers.getValue(frame.actorId).releaseFrame(frame)
+                    pending.remove(frame.actorId)
+                } catch (caught: Throwable) {
+                    if (failure == null) failure = caught else failure?.addSuppressed(caught)
+                }
+            }
+        }
+        if (pending.isEmpty()) {
+            outstanding = null
+            originalLeaseFrames = emptyMap()
+            outstandingFrameIndex = null
+            outstandingPtsUs = null
+            activeLeaseToken = null
+        }
+        failure?.let { throw it }
+    }
+
+    override fun close() {
+        if (closed) return
+        checkThread()
+        check(outstanding == null) {
+            "Release the outstanding multi-actor GPU frame before closing the Filament scene."
+        }
+        var failure: Throwable? = null
+        renderers.values.toList().asReversed().forEach { renderer ->
+            try {
+                renderer.close()
+            } catch (caught: Throwable) {
+                if (failure == null) failure = caught else failure?.addSuppressed(caught)
+            }
+        }
+        renderers.clear()
+        closed = true
+        failure?.let { throw it }
+    }
+
+    private fun checkUsable() {
+        check(!closed) { "Filament multi-actor renderer is closed." }
+    }
+
+    private fun checkThread() {
+        check(ownerThreadId == Thread.currentThread().id) {
+            "All multi-actor Filament operations must run on the initializing GL thread."
+        }
+    }
+
+    companion object {
+        const val MAX_ACTORS = 8
+        const val BYTES_PER_PIXEL_WITH_DEPTH = 8
+        const val MAX_TOTAL_TARGET_BYTES = 128L * 1024L * 1024L
+    }
+}
