@@ -45,6 +45,7 @@ internal class StudioGpuMedia3VideoCompositor(
 
     @Volatile private var compositorSettings: VideoCompositorSettings = VideoCompositorSettings.DEFAULT
     @Volatile private var released = false
+    @Volatile private var glThreadId: Long? = null
 
     // The following fields are only accessed on glExecutor's serialized GL thread.
     private var leases: StudioGpuMedia3LeaseRegistry? = null
@@ -85,6 +86,7 @@ internal class StudioGpuMedia3VideoCompositor(
         }
         try {
             glExecutor.execute {
+                glThreadId = Thread.currentThread().id
                 if (released) {
                     textureProducer.releaseOutputTexture(presentationTimeUs)
                     return@execute
@@ -166,6 +168,40 @@ internal class StudioGpuMedia3VideoCompositor(
         }
     }
 
+    /** Reset queued frames and GPU leases after a Media3 seek/flush, keeping inputs registered. */
+    fun flush() {
+        if (released) return
+        runOnGlThreadAndWait {
+            var failure: Throwable? = null
+            try {
+                session?.close()
+            } catch (caught: Throwable) {
+                failure = caught
+            }
+            session = null
+            try {
+                publisher?.close()
+            } catch (caught: Throwable) {
+                if (failure == null) failure = caught else failure.addSuppressed(caught)
+            }
+            publisher = null
+            outputPool = null
+            leases = null
+            pendingByInput.values.forEach { queue ->
+                queue.forEach { pending ->
+                    runCatching { pending.producer.releaseOutputTexture(pending.presentationTimeUs) }
+                        .exceptionOrNull()?.let { caught ->
+                            if (failure == null) failure = caught else failure.addSuppressed(caught)
+                        }
+                }
+                queue.clear()
+            }
+            endedInputs.clear()
+            endedCallbackSent = false
+            failure?.let { throw it }
+        }
+    }
+
     override fun releaseOutputTexture(presentationTimeUs: Long) {
         outputPool?.releaseOutputTexture(presentationTimeUs)
     }
@@ -230,8 +266,9 @@ internal class StudioGpuMedia3VideoCompositor(
             listener = outputListener,
             onOutputSlotReleased = {
                 if (!released) glExecutor.execute {
+                    glThreadId = Thread.currentThread().id
                     try {
-                        frameSession?.drain()
+                        session?.drain()
                         maybeNotifyEnded()
                     } catch (failure: Throwable) {
                         reportError(failure)
@@ -316,6 +353,21 @@ internal class StudioGpuMedia3VideoCompositor(
             StudioGpuMedia3SelectionOfferResult.DUPLICATE_TEXTURE_TOKEN,
             StudioGpuMedia3SelectionOfferResult.INVALID_PRODUCER_FENCE ->
                 reportError(IllegalStateException("Studio compositor rejected input ${frame.inputId} at ${frame.presentationTimeUs} us."), frame.presentationTimeUs)
+        }
+    }
+
+    private fun runOnGlThreadAndWait(block: () -> Unit) {
+        if (glThreadId == Thread.currentThread().id) {
+            block()
+            return
+        }
+        try {
+            glExecutor.submit(block).get()
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("Interrupted while flushing Studio's GPU compositor.", interrupted)
+        } catch (failure: java.util.concurrent.ExecutionException) {
+            throw IllegalStateException("Studio GPU compositor flush failed.", failure.cause ?: failure)
         }
     }
 
