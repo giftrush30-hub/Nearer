@@ -339,4 +339,58 @@ class StudioGpuMedia3CompositorSessionTest {
         assertEquals(listOf(888L), f.deletedProducerFences)
         assertEquals(0, f.leases.size())
     }
+    @Test fun flushDirectlyReleasesQueuedLeasesNotTrackedByGpuFences() {
+        val leases = RecordingLeases()
+        val fences = object : StudioGpuMedia3SessionFenceController {
+            override fun pollCompletedReads() = 0
+            override fun finishAndReleaseTokens(textureTokens: List<Long>) = 0
+            override fun finishAndReleaseAll() = 0
+        }
+        val session = StudioGpuMedia3CompositorSession(
+            inputIds = listOf(0, 1), leases = leases, fences = fences,
+            publisher = RecordingPublisher(),
+            layerConfigsAt = { listOf(StudioGpuMedia3BlendLayerConfig(0, 0), StudioGpuMedia3BlendLayerConfig(1, 1)) }
+        )
+        val queued = RecordingProducer()
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, session.offerInputTexture(
+            0, queued, GlTextureInfo(71, 171, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 11_000_000L
+        ))
+        assertEquals(1, leases.size())
+        assertEquals(1, session.flush())
+        assertEquals(listOf(11_000_000L), queued.released)
+        assertEquals(0, leases.size())
+        session.close()
+    }
+
+    @Test fun closeDirectlyReleasesBackPressuredBatchNotTrackedByGpuFences() {
+        val leases = RecordingLeases()
+        val fences = object : StudioGpuMedia3SessionFenceController {
+            override fun pollCompletedReads() = 0
+            override fun finishAndReleaseTokens(textureTokens: List<Long>) = 0
+            override fun finishAndReleaseAll() = 0
+        }
+        val publisher = RecordingPublisher().apply { backPressure = true }
+        val session = StudioGpuMedia3CompositorSession(
+            inputIds = listOf(0, 1), leases = leases, fences = fences,
+            publisher = publisher,
+            layerConfigsAt = { listOf(StudioGpuMedia3BlendLayerConfig(0, 0), StudioGpuMedia3BlendLayerConfig(1, 1)) }
+        )
+        val first = RecordingProducer()
+        val second = RecordingProducer()
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, session.offerInputTexture(
+            0, first, GlTextureInfo(72, 172, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 12_000_000L
+        ))
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, session.offerInputTexture(
+            1, second, GlTextureInfo(73, 173, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 12_000_000L
+        ))
+        assertEquals(2, leases.size())
+        session.close()
+        assertEquals(listOf(12_000_000L), first.released)
+        assertEquals(listOf(12_000_000L), second.released)
+        assertEquals(0, leases.size())
+    }
+
 }
