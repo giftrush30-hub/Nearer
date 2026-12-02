@@ -19,6 +19,14 @@ internal object StudioFilamentMultiActorFramePolicy {
     const val MAX_ACTORS = 8
     const val BYTES_PER_PIXEL_WITH_DEPTH = 8
     const val MAX_TOTAL_TARGET_BYTES = 128L * 1024L * 1024L
+    const val MAX_TOTAL_GLB_BYTES = 96L * 1024L * 1024L
+
+    fun validateTotalGlbBytes(totalBytes: Long): String? = when {
+        totalBytes < 0L -> "Total 3D model data size cannot be negative."
+        totalBytes > MAX_TOTAL_GLB_BYTES ->
+            "The combined 3D models exceed Studio's 96 MiB scene-memory limit. Remove a model or use smaller GLB assets."
+        else -> null
+    }
 
     fun validate(width: Int, height: Int, actors: List<StudioFilamentMovieActor>): List<String> {
         val errors = mutableListOf<String>()
@@ -40,6 +48,7 @@ internal object StudioFilamentMultiActorFramePolicy {
         if (actors.any { it.glbBytes.isEmpty() }) {
             errors += "Every 3D actor needs a locally available GLB model."
         }
+        validateTotalGlbBytes(actors.sumOf { it.glbBytes.size.toLong() })?.let(errors::add)
         if (width > 0 && height > 0 && actors.isNotEmpty()) {
             val estimatedTargetBytes = width.toLong() * height.toLong() *
                 BYTES_PER_PIXEL_WITH_DEPTH.toLong() * actors.size.toLong()
