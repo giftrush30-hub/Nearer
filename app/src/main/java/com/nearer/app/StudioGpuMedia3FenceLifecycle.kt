@@ -18,7 +18,8 @@ internal class StudioGpuMedia3FenceLifecycle(
 ) : AutoCloseable, StudioGpuMedia3SessionFenceController {
     private data class PendingConsumerFence(
         val sync: Long,
-        val textureTokens: List<Long>
+        val textureTokens: List<Long>,
+        val onCompleted: (() -> Unit)?
     )
 
     private val ownerThreadId = Thread.currentThread().id
@@ -57,7 +58,10 @@ internal class StudioGpuMedia3FenceLifecycle(
      * Insert a fence after the current blend commands and associate all sampled input leases.
      * The producer slots remain retained until [pollCompletedReads] observes this fence signaled.
      */
-    fun fenceConsumedInputs(textureTokens: List<Long>): Boolean {
+    fun fenceConsumedInputs(
+        textureTokens: List<Long>,
+        onCompleted: (() -> Unit)? = null
+    ): Boolean {
         checkThread()
         check(!closed) { "Fence lifecycle is closed." }
         require(textureTokens.isNotEmpty()) { "At least one consumed input token is required." }
@@ -73,7 +77,7 @@ internal class StudioGpuMedia3FenceLifecycle(
             GLES30.glDeleteSync(sync)
             throw failure
         }
-        pendingConsumerFences.addLast(PendingConsumerFence(sync, textureTokens.toList()))
+        pendingConsumerFences.addLast(PendingConsumerFence(sync, textureTokens.toList(), onCompleted))
         GLES20.glFlush()
         checkGl("submitting consumer fence")
         return true
@@ -97,6 +101,7 @@ internal class StudioGpuMedia3FenceLifecycle(
                     GLES30.glDeleteSync(pending.sync)
                     iterator.remove()
                     retryReleaseTokens.addAll(leaseUseLedger.complete(pending.textureTokens))
+                    pending.onCompleted?.invoke()
                     checkGl("deleting completed consumer fence")
                 }
                 StudioGpuFencePollState.PENDING -> Unit
@@ -127,6 +132,7 @@ internal class StudioGpuMedia3FenceLifecycle(
             if (pending.textureTokens.any { it in requested }) {
                 GLES30.glDeleteSync(pending.sync)
                 releaseTokens.addAll(leaseUseLedger.complete(pending.textureTokens))
+                pending.onCompleted?.invoke()
                 iterator.remove()
             }
         }
@@ -153,7 +159,10 @@ internal class StudioGpuMedia3FenceLifecycle(
         if (closed) return 0
         GLES20.glFinish()
         checkGl("finishing GPU reads during shutdown")
-        pendingConsumerFences.forEach { GLES30.glDeleteSync(it.sync) }
+        pendingConsumerFences.forEach {
+            GLES30.glDeleteSync(it.sync)
+            it.onCompleted?.invoke()
+        }
         pendingConsumerFences.clear()
         retryReleaseTokens.addAll(leaseUseLedger.drainAll())
         var released = retryReleases()
