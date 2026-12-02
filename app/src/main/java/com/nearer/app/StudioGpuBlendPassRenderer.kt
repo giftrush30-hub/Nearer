@@ -32,7 +32,7 @@ internal data class StudioGpuBlendPassLayer(
  * schedule callbacks, or encode output. Those responsibilities belong to the graph adapter.
  * GL state is treated as renderer-owned; use a dedicated compositor context/executor.
  */
-internal class StudioGpuBlendPassRenderer : AutoCloseable {
+internal class StudioGpuBlendPassRenderer : StudioGpuMedia3BlendRenderer {
     private data class Target(val textureId: Int, val framebufferId: Int)
 
     private var ownerThreadId: Long? = null
@@ -53,7 +53,7 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
     )
 
     /** Allocate shader and ping-pong targets. Must be called with the GL context current. */
-    fun initialize(outputWidth: Int, outputHeight: Int) {
+    override fun initialize(outputWidth: Int, outputHeight: Int) {
         check(!closed) { "Renderer is closed." }
         check(ownerThreadId == null) { "Renderer is already initialized." }
         require(validateDimensions(outputWidth, outputHeight).isEmpty()) {
@@ -80,7 +80,7 @@ internal class StudioGpuBlendPassRenderer : AutoCloseable {
      * Blend layers in caller-supplied back-to-front order.
      * Returns a renderer-owned texture ID valid until the next render or close().
      */
-    fun render(layers: List<StudioGpuBlendPassLayer>): Int {
+    override fun render(layers: List<StudioGpuBlendPassLayer>): Int {
         checkThread()
         check(!closed) { "Renderer is closed." }
         val errors = validateLayers(layers, targets.map { it.textureId }.toSet())

@@ -2,6 +2,7 @@ package com.nearer.app
 
 import androidx.media3.common.util.Size
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioMedia3VideoCompositorSettingsTest {
@@ -28,9 +29,33 @@ class StudioMedia3VideoCompositorSettingsTest {
         assertEquals(listOf(2, 1, 0), backToFront)
     }
 
-    @Test fun unconfiguredInputsUseStableInputOrder() {
+    @Test fun unconfiguredInputsPreserveMedia3FirstInputOnTopOrder() {
         val settings = StudioMedia3VideoCompositorSettings(emptyList())
         assertEquals(0, settings.zIndexFor(0))
-        assertEquals(7, settings.zIndexFor(7))
+        assertEquals(-7, settings.zIndexFor(7))
     }
+    @Test fun gpuBlendModeIsResolvedPerSequenceAndDefaultsToSourceOver() {
+        val settings = StudioMedia3VideoCompositorSettings(
+            layouts = listOf(
+                StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f),
+                StudioCompositorLayerLayout(1, -1f, -1f, 1f, 1f)
+            ),
+            blendModeCodes = mapOf(1 to StudioGpuBlendShaderProgram.MODE_SCREEN)
+        )
+
+        assertEquals(StudioGpuBlendShaderProgram.MODE_NORMAL, settings.blendModeCodeForInput(0))
+        assertEquals(StudioGpuBlendShaderProgram.MODE_SCREEN, settings.blendModeCodeForInput(1))
+    }
+
+    @Test fun unsupportedGpuBlendModeIsRejectedBeforeRendering() {
+        val failure = runCatching {
+            StudioMedia3VideoCompositorSettings(
+                layouts = listOf(StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f)),
+                blendModeCodes = mapOf(0 to 99)
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+    }
+
 }

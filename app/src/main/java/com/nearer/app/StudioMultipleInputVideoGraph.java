@@ -262,9 +262,7 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
 
     // Setting up the compositor.
     videoCompositor =
-        new DefaultVideoCompositor(
-            context,
-            glObjectsProvider,
+        new StudioGpuMedia3VideoCompositor(
             sharedExecutorService,
             new VideoCompositor.Listener() {
               // All of this listener's methods are called on the sharedExecutorService.
@@ -278,8 +276,9 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
                 onVideoCompositorEnded();
               }
             },
-            /* textureOutputListener= */ this::processCompositorOutputTexture,
-            COMPOSITOR_TEXTURE_OUTPUT_CAPACITY);
+            /* outputListener= */ this::processCompositorOutputTexture,
+            COMPOSITOR_TEXTURE_OUTPUT_CAPACITY,
+            /* maxFrameTimestampSkewUs= */ 50_000L);
     videoCompositor.setVideoCompositorSettings(videoCompositorSettings);
   }
 
@@ -404,8 +403,17 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
 
   @Override
   public void flush() {
+    if (videoCompositor instanceof StudioGpuMedia3VideoCompositor) {
+      ((StudioGpuMedia3VideoCompositor) videoCompositor).beginFlush();
+    }
     for (int i = 0; i < preProcessors.size(); i++) {
       preProcessors.get(preProcessors.keyAt(i)).flush();
+    }
+    if (compositionVideoFrameProcessor != null) {
+      compositionVideoFrameProcessor.flush();
+    }
+    if (videoCompositor instanceof StudioGpuMedia3VideoCompositor) {
+      ((StudioGpuMedia3VideoCompositor) videoCompositor).flush();
     }
   }
 
