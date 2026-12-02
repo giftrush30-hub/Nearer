@@ -62,6 +62,7 @@ internal object StudioFilamentMovieFrameClock {
  * Media3 GlEffect that renders the 3D actors at each input frame's exact composition timestamp.
  * Apply this at Composition level so it runs after all clip/background layers have been composed.
  */
+@androidx.media3.common.util.UnstableApi
 internal class StudioFilamentMovieGlEffect(
     private val scene: StudioFilamentMovieScene
 ) : GlEffect {
@@ -81,6 +82,7 @@ internal class StudioFilamentMovieGlEffect(
  * One-frame-at-a-time GPU compositor. BaseGlShaderProgram owns Media3's bounded output texture
  * pool; Filament owns only the per-actor RGBA/depth targets. No Bitmap or CPU pixel readback.
  */
+@androidx.media3.common.util.UnstableApi
 private class StudioFilamentMovieGlShaderProgram(
     private val scene: StudioFilamentMovieScene
 ) : BaseGlShaderProgram(
@@ -311,6 +313,8 @@ private class StudioFilamentMovieGlShaderProgram(
 }
 
 /** Preserves the original composition while adding the Filament pass after all video layers. */
+@androidx.media3.common.util.UnstableApi
+@OptIn(androidx.media3.common.util.ExperimentalApi::class)
 internal object StudioFilamentMovieCompositionEffectApplier {
     fun apply(
         composition: androidx.media3.transformer.Composition,
