@@ -103,6 +103,9 @@ internal class StudioFilamentOffscreenFrameRenderer(
         checkNotNull(asset) { "Load a GLB model before rendering its animation." }
         require(request.width == width && request.height == height)
         require(request.presentationTimeUs >= 0L)
+        require(request.frameIndex >= 0)
+        require(request.rowStrideBytes == width * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
+        require(request.rgbaByteCount == width * height * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
         check(outstandingToken == null) { "The previous 3D texture is still in use by Media3." }
 
         applyAnimation(request.animations)
@@ -132,6 +135,9 @@ internal class StudioFilamentOffscreenFrameRenderer(
     override fun close() {
         if (closed) return
         checkThread()
+        check(outstandingToken == null) {
+            "Media3 still owns the off-screen 3D texture; release its frame lease before closing."
+        }
         checkNotNull(engine).flushAndWait()
         asset?.let {
             scene?.removeEntities(it.entities)
@@ -141,11 +147,11 @@ internal class StudioFilamentOffscreenFrameRenderer(
         resourceLoader?.destroy()
         assetLoader?.destroy()
         materialProvider?.destroy()
+        view?.let { engine?.destroyView(it) }
         renderTarget?.let { engine?.destroyRenderTarget(it) }
         texture?.let { engine?.destroyTexture(it) }
-        skybox?.let { engine?.destroySkybox(it) }
-        view?.let { engine?.destroyView(it) }
         scene?.let { engine?.destroyScene(it) }
+        skybox?.let { engine?.destroySkybox(it) }
         renderer?.let { engine?.destroyRenderer(it) }
         if (cameraEntity != 0) {
             engine?.destroyCameraComponent(cameraEntity)
@@ -157,6 +163,12 @@ internal class StudioFilamentOffscreenFrameRenderer(
         }
         engine?.destroy()
         engine = null
+        if (importedTextureId != 0) {
+            // Deleting an already-released imported GL name is harmless; this also covers
+            // backends that do not take ownership of imported OpenGL texture names.
+            GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
+            importedTextureId = 0
+        }
         closed = true
     }
 
@@ -282,16 +294,20 @@ internal class StudioFilamentOffscreenFrameRenderer(
         resourceLoader?.destroy()
         assetLoader?.destroy()
         materialProvider?.destroy()
+        view?.let(e::destroyView)
         renderTarget?.let(e::destroyRenderTarget)
         texture?.let(e::destroyTexture)
-        skybox?.let(e::destroySkybox)
-        view?.let(e::destroyView)
         scene?.let(e::destroyScene)
+        skybox?.let(e::destroySkybox)
         renderer?.let(e::destroyRenderer)
         if (cameraEntity != 0) { e.destroyCameraComponent(cameraEntity); EntityManager.get().destroy(cameraEntity) }
         if (lightEntity != 0) { e.lightManager.destroy(lightEntity); EntityManager.get().destroy(lightEntity) }
         e.destroy()
         engine = null
+        if (importedTextureId != 0) {
+            GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
+            importedTextureId = 0
+        }
     }
 
     private fun checkUsable() {
