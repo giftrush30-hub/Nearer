@@ -190,10 +190,12 @@ internal class StudioFilamentOffscreenFrameRenderer(
             }
         }
         attempt { engine?.destroy(); engine = null }
-        attempt {
-            if (importedTextureId != 0) {
-                GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
-                importedTextureId = 0
+        if (engine == null) {
+            attempt {
+                if (importedTextureId != 0) {
+                    GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
+                    importedTextureId = 0
+                }
             }
         }
         closed = true
@@ -221,6 +223,7 @@ internal class StudioFilamentOffscreenFrameRenderer(
                 GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
             check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Unable to allocate the RGBA8 output target." }
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+            GLES20.glFinish()
 
             val e = Engine.Builder().backend(Engine.Backend.OPENGL).sharedContext(sharedContext).build()
             engine = e
