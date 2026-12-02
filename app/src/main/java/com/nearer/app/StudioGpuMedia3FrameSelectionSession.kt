@@ -180,9 +180,17 @@ internal class StudioGpuMedia3FrameSelectionSession(
                         }
                     }
                 } catch (failure: Throwable) {
-                    pendingBatch = null
-                    runCatching { fences.finishBatch(pending.batchId) }.onFailure(failure::addSuppressed)
-                    released += planner.completeBatch(pending).count(leases::releaseOnGlThread)
+                    // A renderer can fail after submitting some GL reads. Do not return any
+                    // producer slot until the fence tracker has synchronously finished that
+                    // batch. If cleanup itself fails, retain the batch so flush/close can retry.
+                    try {
+                        fences.finishBatch(pending.batchId)
+                        released += planner.completeBatch(pending).count(leases::releaseOnGlThread)
+                        pendingBatch = null
+                    } catch (cleanupFailure: Throwable) {
+                        failure.addSuppressed(cleanupFailure)
+                        pendingBatch = pending
+                    }
                     throw failure
                 }
             }
@@ -203,6 +211,7 @@ internal class StudioGpuMedia3FrameSelectionSession(
         check(!closed) { "Studio Media3 frame-selection session is closed." }
         var released = 0
         pendingBatch?.let { batch ->
+            fences.finishBatch(batch.batchId)
             released += planner.completeBatch(batch).count(leases::releaseOnGlThread)
             pendingBatch = null
         }
@@ -222,6 +231,7 @@ internal class StudioGpuMedia3FrameSelectionSession(
         var failure: Throwable? = null
         try {
             pendingBatch?.let { batch ->
+                fences.finishBatch(batch.batchId)
                 planner.completeBatch(batch).forEach(leases::releaseOnGlThread)
                 pendingBatch = null
             }
