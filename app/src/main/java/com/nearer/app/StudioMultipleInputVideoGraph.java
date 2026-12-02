@@ -407,6 +407,21 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
     for (int i = 0; i < preProcessors.size(); i++) {
       preProcessors.get(preProcessors.keyAt(i)).flush();
     }
+    if (compositionVideoFrameProcessor != null) {
+      compositionVideoFrameProcessor.flush();
+    }
+    // Release compositor outputs that were held because the composition processor was full.
+    while (!compositorOutputTextures.isEmpty()) {
+      TimedGlTextureInfo pending = compositorOutputTextures.remove();
+      CompositorOutputTextureRelease release = compositorOutputTextureReleases.get(pending.glTextureInfo.texId);
+      if (release != null) {
+        release.release();
+        compositorOutputTextureReleases.remove(pending.glTextureInfo.texId);
+      }
+    }
+    compositorEnded = false;
+    lastRenderedPresentationTimeUs = C.TIME_UNSET;
+    hasProducedFrameWithTimestampZero = false;
     if (videoCompositor != null) {
       ((StudioGpuMedia3VideoCompositor) videoCompositor).flushOutput();
     }
