@@ -4,6 +4,7 @@ import androidx.media3.common.ColorInfo
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.util.UnstableApi
 
+@UnstableApi
 internal data class StudioGpuMedia3BlendLayerConfig(
     val inputId: Int,
     val zIndex: Int,
