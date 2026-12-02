@@ -1,0 +1,28 @@
+package com.nearer.app
+
+import androidx.media3.common.util.Size
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class StudioMedia3VideoCompositorSettingsTest {
+    @Test fun gpuCompositorReceivesTheConfiguredZOrderAndOutputSize() {
+        val settings = StudioMedia3VideoCompositorSettings(
+            layouts = listOf(
+                StudioCompositorLayerLayout(4, -1f, -1f, 1f, 1f, zIndex = 9),
+                StudioCompositorLayerLayout(2, -0.5f, -0.5f, 0.5f, 0.5f, zIndex = 1)
+            ),
+            fallbackOutputSize = Size(1280, 720)
+        )
+
+        assertEquals(9, settings.zIndexFor(4))
+        assertEquals(1, settings.zIndexFor(2))
+        assertEquals(1280, settings.getOutputSize(mutableListOf(Size(640, 360))).width)
+        assertEquals(720, settings.getOutputSize(mutableListOf(Size(640, 360))).height)
+    }
+
+    @Test fun unconfiguredInputsUseStableInputOrder() {
+        val settings = StudioMedia3VideoCompositorSettings(emptyList())
+        assertEquals(0, settings.zIndexFor(0))
+        assertEquals(7, settings.zIndexFor(7))
+    }
+}
