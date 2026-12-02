@@ -73,7 +73,7 @@ internal class StudioGpuMedia3CompositorSession(
     private var closed = false
 
     init {
-        require(inputIds.size in 2..StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS)
+        require(inputIds.size in 1..StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS)
     }
 
     /**
