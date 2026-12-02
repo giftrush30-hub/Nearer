@@ -641,6 +641,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
+    val remembered3DModelUri = context.getSharedPreferences("nearer_studio_3d_scene", android.content.Context.MODE_PRIVATE)
+        .getString("model_uri", null)
+
     LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset, remembered3DModelUri) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
@@ -769,8 +772,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         onDispose { player.removeListener(captionListener) }
     }
 
-    val remembered3DModelUri = context.getSharedPreferences("nearer_studio_3d_scene", android.content.Context.MODE_PRIVATE)
-        .getString("model_uri", null)
     val activePreviewPlayer: Player = if (useCompositionPreview) compositionPlayer else player
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selected ->
