@@ -214,7 +214,6 @@ internal object StudioOfflineMovieExportCoordinator {
             }
             aacOnly = encodedAudio.file
 
-            progress(if (request.transmuxVideo) "Joining compatible MP4 clips without re-encoding" else "Rendering video and visual effects", null)
             val compositionWithScene = request.filamentScene?.let { scene ->
                 StudioFilamentMovieCompositionEffectApplier.apply(request.composition, scene)
             } ?: request.composition
@@ -227,6 +226,7 @@ internal object StudioOfflineMovieExportCoordinator {
                 }
             val useVideoTransmux = request.transmuxVideo &&
                 request.filamentScene == null && !hasVisualEffects
+            progress(if (useVideoTransmux) "Joining compatible MP4 clips without re-encoding" else "Rendering video and visual effects", null)
             val renderComposition = if (useVideoTransmux) {
                 Composition.Builder(compositionWithScene.sequences)
                     .setVideoCompositorSettings(compositionWithScene.videoCompositorSettings)
