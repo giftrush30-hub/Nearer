@@ -1,0 +1,174 @@
+package com.nearer.app
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class StudioGpuMedia3FrameSelectionPlannerTest {
+    private fun frame(input: Int, timeUs: Long, token: Long) =
+        StudioGpuQueuedFrame(input, timeUs, token)
+
+    @Test fun usesPrimaryCadenceAndChoosesNearestSecondaryFrame() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 0, 10))
+        planner.offer(frame(0, 33_333, 11))
+        planner.offer(frame(1, 0, 20))
+        planner.offer(frame(1, 16_667, 21))
+        planner.offer(frame(1, 33_334, 22))
+
+        val first = planner.poll().batch!!
+        assertEquals(0L, first.presentationTimeUs)
+        assertEquals(20L, first.framesByInput.getValue(1).textureToken)
+        assertTrue(planner.completeBatch(first).contains(10L))
+
+        val second = planner.poll().batch!!
+        assertEquals(33_333L, second.presentationTimeUs)
+        assertEquals(22L, second.framesByInput.getValue(1).textureToken)
+        assertTrue(planner.completeBatch(second).contains(11L))
+        assertTrue(planner.completeBatch(second).isEmpty())
+    }
+
+    @Test fun earlierSecondaryWinsAnEqualDistanceTie() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(1, 90, 2))
+        planner.offer(frame(1, 110, 3))
+        val batch = planner.poll().batch!!
+        assertEquals(2L, batch.framesByInput.getValue(1).textureToken)
+        planner.completeBatch(batch)
+    }
+
+    @Test fun waitsForFutureSecondaryLookaheadWhenOnlyOneFrameIsQueued() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(1, 90, 2))
+        assertNull(planner.poll().batch)
+
+        planner.offer(frame(1, 120, 3))
+        val batch = planner.poll().batch!!
+        assertEquals(2L, batch.framesByInput.getValue(1).textureToken)
+        planner.completeBatch(batch)
+    }
+
+    @Test fun retainsAndReusesSecondaryFrameAcrossPrimaryOutputs() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(0, 200, 2))
+        planner.offer(frame(1, 90, 3))
+        planner.offer(frame(1, 150, 4))
+        planner.offer(frame(1, 250, 5))
+
+        val first = planner.poll().batch!!
+        assertEquals(3L, first.framesByInput.getValue(1).textureToken)
+        assertTrue(planner.completeBatch(first).contains(1L))
+
+        val second = planner.poll().batch!!
+        assertEquals(4L, second.framesByInput.getValue(1).textureToken)
+        assertTrue(planner.completeBatch(second).contains(2L))
+    }
+
+    @Test fun retainsSelectedSecondaryUntilNoLongerQueuedAndAllGpuReadsFinish() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(0, 200, 2))
+        planner.offer(frame(1, 90, 3))
+        planner.offer(frame(1, 150, 4))
+        planner.offer(frame(1, 250, 5))
+
+        val first = planner.poll().batch!!
+        assertEquals(3L, first.framesByInput.getValue(1).textureToken)
+        // Complete the first render, but the selected secondary remains queued.
+        assertTrue(planner.completeBatch(first).contains(1L))
+        assertEquals(1, planner.queuedFrameCount(1))
+
+        val second = planner.poll().batch!!
+        assertEquals(4L, second.framesByInput.getValue(1).textureToken)
+        assertTrue(planner.completeBatch(second).contains(2L))
+    }
+
+    @Test fun outputBackPressureDoesNotConsumeAnyInputFrames() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(1, 90, 2))
+        planner.offer(frame(1, 110, 3))
+        assertNull(planner.poll(outputSlotAvailable = false).batch)
+        assertEquals(1, planner.queuedFrameCount(0))
+        assertEquals(2, planner.queuedFrameCount(1))
+        assertNotNull(planner.poll().batch)
+    }
+
+    @Test fun endedSecondaryCanUseItsLastQueuedFrameWithoutFutureLookahead() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 500, 1))
+        planner.offer(frame(1, 400, 2))
+        assertTrue(planner.signalEndOfInput(1).isEmpty())
+        val batch = planner.poll().batch!!
+        assertEquals(2L, batch.framesByInput.getValue(1).textureToken)
+        planner.completeBatch(batch)
+    }
+
+    @Test fun queuePruningKeepsTheLastSecondaryFrameBeforeNextPrimary() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(1, 10, 11))
+        planner.offer(frame(1, 20, 12))
+        planner.offer(frame(1, 30, 13))
+        planner.offer(frame(1, 40, 14))
+        planner.offer(frame(0, 25, 1))
+        assertEquals(3, planner.queuedFrameCount(1))
+        val batch = planner.poll().batch!!
+        assertEquals(12L, batch.framesByInput.getValue(1).textureToken)
+        assertTrue(planner.completeBatch(batch).contains(1L))
+    }
+
+    @Test fun primaryEndReleasesSecondaryQueueAfterPrimaryFramesAreConsumed() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(1, 90, 2))
+        planner.offer(frame(1, 120, 3))
+        val batch = planner.poll().batch!!
+        planner.completeBatch(batch)
+        val released = planner.signalEndOfInput(0)
+        assertTrue(released.contains(2L) || released.contains(3L))
+        assertEquals(0, planner.queuedFrameCount(1))
+    }
+
+    @Test fun resetDefersReleaseOfInFlightTextureUntilBatchCompletes() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(1, 90, 2))
+        planner.offer(frame(1, 120, 3))
+        val batch = planner.poll().batch!!
+        val releasedByReset = planner.reset()
+        assertFalse(releasedByReset.contains(1L))
+        assertFalse(releasedByReset.contains(2L))
+        assertFalse(releasedByReset.contains(3L))
+        val releasedAfterGpuCompletion = planner.completeBatch(batch)
+        assertTrue(releasedAfterGpuCompletion.containsAll(listOf(1L, 2L)))
+        assertTrue(releasedAfterGpuCompletion.contains(3L))
+    }
+
+    @Test fun rejectsInvalidDuplicateAndNonMonotonicFramesAndBoundsQueues() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1), maxQueuedFramesPerInput = 2)
+        assertEquals(StudioGpuMedia3FrameOfferResult.UNKNOWN_INPUT, planner.offer(frame(2, 1, 1)))
+        assertEquals(StudioGpuMedia3FrameOfferResult.DUPLICATE_TEXTURE_TOKEN, planner.offer(frame(0, 1, 0)))
+        assertEquals(StudioGpuMedia3FrameOfferResult.ACCEPTED, planner.offer(frame(0, 1, 1)))
+        assertEquals(StudioGpuMedia3FrameOfferResult.DUPLICATE_TEXTURE_TOKEN, planner.offer(frame(1, 1, 1)))
+        assertEquals(StudioGpuMedia3FrameOfferResult.NON_MONOTONIC_TIMESTAMP, planner.offer(frame(0, 1, 2)))
+        assertEquals(StudioGpuMedia3FrameOfferResult.ACCEPTED, planner.offer(frame(0, 2, 2)))
+        assertEquals(StudioGpuMedia3FrameOfferResult.BACK_PRESSURE, planner.offer(frame(0, 3, 3)))
+    }
+
+    @Test fun releaseWaitsForInFlightReadsAndRejectsNewOffers() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0))
+        planner.offer(frame(0, 10, 1))
+        val batch = planner.poll().batch!!
+        assertTrue(planner.release().isEmpty())
+        assertEquals(StudioGpuMedia3FrameOfferResult.UNKNOWN_INPUT, planner.offer(frame(0, 20, 2)))
+        assertEquals(listOf(1L), planner.completeBatch(batch))
+        assertTrue(planner.release().isEmpty())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsDuplicateInputIds() {
+        StudioGpuMedia3FrameSelectionPlanner(listOf(0, 0))
+    }
+}
