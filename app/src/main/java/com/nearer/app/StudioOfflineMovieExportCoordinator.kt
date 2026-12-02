@@ -217,20 +217,7 @@ internal object StudioOfflineMovieExportCoordinator {
 
             progress(if (request.transmuxVideo) "Joining compatible MP4 clips without re-encoding" else "Rendering video and visual effects", null)
             val compositionWithScene = request.filamentScene?.let { scene ->
-                val originalEffects = request.composition.effects
-                val updatedEffects = Effects(
-                    originalEffects.audioProcessors,
-                    originalEffects.videoEffects + StudioFilamentMovieGlEffect(scene)
-                )
-                Composition.Builder(request.composition.sequences)
-                    .setVideoCompositorSettings(request.composition.videoCompositorSettings)
-                    .setEffects(updatedEffects)
-                    .setTransmuxAudio(request.composition.transmuxAudio)
-                    .setTransmuxVideo(false)
-                    .setHdrMode(request.composition.hdrMode)
-                    .experimentalSetForceAudioTrack(request.composition.forceAudioTrack)
-                    .experimentalSetRetainHdrFromUltraHdrImage(request.composition.retainHdrFromUltraHdrImage)
-                    .build()
+                StudioFilamentMovieCompositionEffectApplier.apply(request.composition, scene)
             } ?: request.composition
 
             // Filament overlays require actual decoded frames; transmux and trim-copy shortcuts
