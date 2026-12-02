@@ -51,7 +51,11 @@ private object StudioFilamentInitializer {
     }
 }
 
-internal fun readLocalGlb(context: android.content.Context, uri: Uri): ByteArray {
+internal fun readLocalGlb(
+    context: android.content.Context,
+    uri: Uri,
+    maxBytes: Int = StudioGlbBoundedReader.DEFAULT_MAX_BYTES
+): ByteArray {
     // Prefer the provider's descriptor so a known-oversized file is rejected before payload reads.
     // Some document providers do not expose an AssetFileDescriptor; retain the bounded stream fallback.
     val descriptor = runCatching {
@@ -59,14 +63,18 @@ internal fun readLocalGlb(context: android.content.Context, uri: Uri): ByteArray
     }.getOrNull()
     if (descriptor != null) {
         return descriptor.use { asset ->
-            StudioGlbBoundedReader.rejectKnownSize(asset.length)
+            StudioGlbBoundedReader.rejectKnownSize(asset.length, maxBytes)
             asset.createInputStream().use { input ->
-                StudioGlbBoundedReader.read(input, expectedBytes = asset.length.takeIf { it >= 0L })
+                StudioGlbBoundedReader.read(
+                    input,
+                    maxBytes = maxBytes,
+                    expectedBytes = asset.length.takeIf { it >= 0L }
+                )
             }
         }
     }
     return context.contentResolver.openInputStream(uri)?.use { input ->
-        StudioGlbBoundedReader.read(input)
+        StudioGlbBoundedReader.read(input, maxBytes = maxBytes)
     } ?: throw IllegalStateException("Could not open the selected file.")
 }
 
