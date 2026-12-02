@@ -11,6 +11,12 @@ internal object StudioGlbBoundedReader {
     const val DEFAULT_MAX_BYTES = 64 * 1024 * 1024
     private const val READ_BUFFER_BYTES = 64 * 1024
 
+    /** Rejects a provider-reported size before reading; -1 means the provider does not know. */
+    fun rejectKnownSize(reportedBytes: Long, maxBytes: Int = DEFAULT_MAX_BYTES) {
+        require(maxBytes > 0) { "GLB import byte limit must be positive." }
+        if (reportedBytes > maxBytes.toLong()) throw tooLarge(maxBytes)
+    }
+
     fun read(input: InputStream, maxBytes: Int = DEFAULT_MAX_BYTES): ByteArray {
         require(maxBytes > 0) { "GLB import byte limit must be positive." }
         val output = ByteArrayOutputStream(minOf(maxBytes, READ_BUFFER_BYTES))
@@ -40,4 +46,8 @@ internal object StudioGlbBoundedReader {
         if (total == 0) throw IllegalArgumentException("The selected GLB file is empty.")
         return output.toByteArray()
     }
+
+    private fun tooLarge(maxBytes: Int) = IllegalArgumentException(
+        "This GLB is larger than the " + (maxBytes / (1024 * 1024)) + " MiB mobile import limit. Choose a smaller model."
+    )
 }
