@@ -37,7 +37,7 @@ internal object StudioGlbBoundedReader {
                 continue
             }
             if (count > maxBytes - total) {
-                throw IllegalArgumentException("This GLB is larger than the 64 MiB mobile import limit. Choose a smaller model.")
+                throw tooLarge(maxBytes)
             }
             output.write(buffer, 0, count)
             total += count
