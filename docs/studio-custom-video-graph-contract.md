@@ -74,6 +74,12 @@ A real Studio graph must implement the public `VideoGraph` contract and own its 
 - Renderer failure, listener failure, and teardown after partial initialization.
 - GLES instrumentation tests on real supported devices for shader output, texture orientation, alpha, color handling, and resource cleanup. JVM/Robolectric tests alone cannot validate actual GPU pixels.
 
+## Additional Media3 lifecycle hazards confirmed from source/API review
+
+- `OnInputFrameProcessedListener.onInputFrameProcessed(textureId, syncObject)` transfers a GL sync object whose ownership must be discharged: delete every non-zero sync object after the callback's synchronization/cleanup work. Do not copy the stock `MultipleInputVideoGraph` callback verbatim; its 1.11.1 implementation releases the compositor texture but does not delete this callback sync object. Upstream issue androidx/media#3519 documents a repeatable descriptor leak on Adreno during long multi-input processing.
+- `VideoGraph.Listener.onOutputFrameAvailableForRendering(timeUs, isRedrawnFrame)` distinguishes normal queued output from a redraw. A redrawn frame is rendered directly and must not be passed to `renderOutputFrame` again. For manual rendering, call `renderOutputFrame` exactly once for each normal available frame; for automatic rendering, preserve the factory's automatic scheduling contract.
+- A valid graph must accept a one-input composition as well as multiple inputs. The current Studio synchronizer/session/batch planner now support 1..8 inputs; retain this behaviour when the graph adapter is added.
+
 ## Required preview/export parity fixtures
 
 Use deterministic generated test media (not user media) containing:
