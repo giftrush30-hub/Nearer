@@ -145,39 +145,59 @@ internal class StudioFilamentOffscreenFrameRenderer(
         check(outstandingToken == null) {
             "Media3 still owns the off-screen 3D texture; release its frame lease before closing."
         }
-        checkNotNull(engine).flushAndWait()
-        asset?.let {
-            scene?.removeEntities(it.entities)
-            assetLoader?.destroyAsset(it)
-            asset = null
+
+        var failure: Throwable? = null
+        fun attempt(action: () -> Unit) {
+            try {
+                action()
+            } catch (caught: Throwable) {
+                if (failure == null) failure = caught else failure?.addSuppressed(caught)
+            }
         }
-        resourceLoader?.destroy()
-        assetLoader?.destroy()
-        materialProvider?.destroy()
-        view?.let { engine?.destroyView(it) }
-        renderTarget?.let { engine?.destroyRenderTarget(it) }
-        depthTexture?.let { engine?.destroyTexture(it) }
-        texture?.let { engine?.destroyTexture(it) }
-        scene?.let { engine?.destroyScene(it) }
-        skybox?.let { engine?.destroySkybox(it) }
-        renderer?.let { engine?.destroyRenderer(it) }
-        if (cameraEntity != 0) {
-            engine?.destroyCameraComponent(cameraEntity)
-            EntityManager.get().destroy(cameraEntity)
+
+        // Keep tearing down after an individual failure so one bad native resource cannot leave
+        // the remaining Filament objects and imported GL name permanently allocated.
+        attempt { engine?.flushAndWait() }
+        attempt {
+            asset?.let { loaded ->
+                scene?.removeEntities(loaded.entities)
+                assetLoader?.destroyAsset(loaded)
+                asset = null
+            }
         }
-        if (lightEntity != 0) {
-            engine?.lightManager?.destroy(lightEntity)
-            EntityManager.get().destroy(lightEntity)
+        attempt { resourceLoader?.destroy(); resourceLoader = null }
+        attempt { assetLoader?.destroy(); assetLoader = null }
+        attempt { materialProvider?.destroy(); materialProvider = null }
+        attempt { view?.let { engine?.destroyView(it) }; view = null }
+        attempt { renderTarget?.let { engine?.destroyRenderTarget(it) }; renderTarget = null }
+        attempt { depthTexture?.let { engine?.destroyTexture(it) }; depthTexture = null }
+        attempt { texture?.let { engine?.destroyTexture(it) }; texture = null }
+        attempt { scene?.let { engine?.destroyScene(it) }; scene = null }
+        attempt { skybox?.let { engine?.destroySkybox(it) }; skybox = null }
+        attempt { renderer?.let { engine?.destroyRenderer(it) }; renderer = null }
+        attempt {
+            if (cameraEntity != 0) {
+                engine?.destroyCameraComponent(cameraEntity)
+                EntityManager.get().destroy(cameraEntity)
+                cameraEntity = 0
+            }
         }
-        engine?.destroy()
-        engine = null
-        if (importedTextureId != 0) {
-            // Deleting an already-released imported GL name is harmless; this also covers
-            // backends that do not take ownership of imported OpenGL texture names.
-            GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
-            importedTextureId = 0
+        attempt {
+            if (lightEntity != 0) {
+                engine?.lightManager?.destroy(lightEntity)
+                EntityManager.get().destroy(lightEntity)
+                lightEntity = 0
+            }
+        }
+        attempt { engine?.destroy(); engine = null }
+        attempt {
+            if (importedTextureId != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
+                importedTextureId = 0
+            }
         }
         closed = true
+        failure?.let { throw it }
     }
 
     private fun initialize() {
