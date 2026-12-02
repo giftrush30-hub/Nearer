@@ -1,132 +1,58 @@
-# Studio custom Media3 VideoGraph contract
+# NeaRer Movie Editor Media3 preview graph
 
-Status: implementation design for the next renderer milestone. This document is not evidence that the custom graph or export path has been implemented.
+Status: the custom VideoGraph adapter is implemented in `StudioMultipleInputVideoGraph.java`. It delegates frame composition to Media3's `DefaultVideoCompositor`; it does not install NeaRer's experimental GPU blend renderer into the active preview path.
 
-## Current verified state
+## Why this is the selected architecture
 
-- The GPU blend shader and ping-pong render targets exist.
-- The Media3 frame synchronizer, producer leases, fence lifecycle, bounded output pool, and GL-thread session orchestration are integrated into `main`.
-- The session accepts retained Media3 producer textures and publishes synchronized batches through an injected publisher.
-- The timeline preview currently uses Media3's `MultipleInputVideoGraph.Factory` for Composition preview. Existing visual composition is still source-over.
-- Transformer export is a separate pipeline. A custom preview graph does not automatically replace Transformer's frame processor or compositor.
-- No custom `VideoGraph` implementation is present yet. No claim of preview/export parity is made.
+Media3's stock `DefaultVideoCompositor` already handles the difficult multi-input timeline semantics: it waits for enough secondary frames, selects the nearest frame to the primary input timestamp, retains/reuses secondary frames when appropriate, handles different source frame rates, and updates output dimensions from the actual frames being composited.
 
-## Public API boundary
+A replacement synchronizer that consumes one frame from every input only when timestamps are within a narrow tolerance is not equivalent. It can stall or drop frames for common 24/30 fps combinations and when one sequence ends before another. The custom GPU renderer foundation in NeaRer is therefore not substituted into this path until it can reproduce Media3's frame-selection and retention contract exactly.
 
-Media3 1.11.1 exposes `VideoGraph.Factory.create(...)` and `supportsMultipleInputs()`. The graph contract includes input registration, input surfaces, stream registration, input-frame registration, end-of-input, output-surface configuration, output rendering, flush, redraw, and release.
+The chosen graph keeps Media3's supported compositor and adds explicit ownership handling for GL sync objects. This is safer than shipping a custom compositor that could degrade normal editing.
 
-The standard `MultipleInputVideoGraph` is final. Its factory accepts a `VideoFrameProcessor.Factory`, not a public compositor factory. Replacing the processor factory is not equivalent to replacing the graph's internal compositor. Do not use reflection, copy internal Media3 classes, or depend on private implementation details to force a custom compositor into that graph.
+## Graph implementation
 
-A real Studio graph must implement the public `VideoGraph` contract and own its lifecycle. It must be written against the exact Media3 1.11.1 signatures in the resolved dependency, not signatures copied from a different release.
+- `StudioMultipleInputVideoGraph.Factory` implements the public Media3 `VideoGraph.Factory` contract and is used by Movie Editor `CompositionPlayer` preview.
+- It follows the Media3 1.11.1 multi-input graph lifecycle while using public APIs; it does not use reflection or access private Media3 classes.
+- All input processors, the default compositor, and the final composition processor share one EGL context and serialized GL executor on GLES 3-capable devices.
+- Devices without GLES 3 use Media3's stock `MultipleInputVideoGraph.Factory`.
+- The compositor remains `DefaultVideoCompositor`, preserving its nearest-frame selection, secondary-frame reuse, end-of-input, and per-batch output-size behavior.
+- The timeline's existing `VideoCompositorSettings`, overlays, chroma-key effect, replacement-background layout, manual masks, warp effects, captions and audio processing remain in place.
 
-## Required graph architecture
+## GL sync-object ownership
 
-1. **Factory and capability**
-   - Implement `VideoGraph.Factory`.
-   - Return `supportsMultipleInputs() == true` only when all registered inputs are actually supported.
-   - Validate input count and output color format before allocating GL resources.
-   - Keep all graph instances isolated; do not share mutable EGL or renderer state across CompositionPlayer instances.
+1. **Input processor output:** the texture callback's non-zero sync object is not accepted by the public `VideoCompositor.queueInputTexture` API. The graph serializes producer and compositor work on the same shared EGL context, queues the texture, then deletes the callback sync object. Same-context command ordering is the synchronization contract; no cross-context sampling is permitted.
+2. **Compositor output:** the compositor output callback's sync object is deleted after the output texture is queued into the composition processor on the same context.
+3. **Composition processor input completion:** the `OnInputFrameProcessedListener` sync object is waited on and deleted before releasing the compositor's output texture.
+4. Every non-zero sync object has one explicit cleanup path. Zero is not treated as a valid sync handle.
 
-2. **Serialized GL ownership**
-   - Create one dedicated GL executor/context per graph instance.
-   - Marshal all texture access, lease changes, synchronizer calls, fence operations, renderer calls, output publication, and teardown onto that executor.
-   - Never block the UI thread or Media3 listener executor waiting for GPU work.
-   - Release all surfaces, textures, framebuffers, shader programs, fences, and leases exactly once.
+## Preview and export
 
-3. **Inputs and stream lifecycle**
-   - Implement input registration and provide one valid input Surface per registered index.
-   - Implement stream registration with format, effects, timestamp offset, and input type.
-   - Preserve the Media3 ordering rule: do not register a replacement stream for an input until the previous stream's final frame has been registered/queued.
-   - Handle frame registration back-pressure without losing or double-releasing a frame.
-   - Handle end-of-input independently for every input; a finished input must not prevent other inputs from draining valid queued frames.
+- Preview uses `CompositionPlayer` with `StudioMultipleInputVideoGraph.Factory` and Media3's `DefaultVideoCompositor`.
+- Export continues through Media3 Transformer, which uses the supported composition pipeline and stock compositor.
+- This avoids having two unrelated custom composition algorithms. The same timeline composition and compositor settings are supplied to preview and export.
+- No pixel-perfect preview/export comparison on a physical phone is claimed. The current change protects the compositor algorithm and resource lifecycle; device validation is still required before claiming measured parity.
+- Untouched eligible MP4 projects retain the existing no-reencode copy path. Edited movies still require encoding; fast save is not promised for every edit.
 
-4. **Frame synchronization and composition**
-   - Convert incoming frames into retained producer leases before queueing their tokens.
-   - Match frames using the synchronizer's explicit timestamp tolerance and deterministic input ordering.
-   - Resolve per-frame z-order, transform, opacity, blend mode, masks, and background-replacement parameters from the timeline render plan.
-   - Use the existing GPU blend renderer only on compatible textures in the same EGL context. Add an explicit texture import/copy stage where producer and compositor contexts differ.
-   - Preserve source-over fallback for unsupported effects only when the UI clearly reports the fallback; never silently claim an unsupported blend mode was applied.
+## GPU renderer foundation
 
-5. **Output and callbacks**
-   - Implement output-surface changes, output-size negotiation, frame availability, render scheduling, and input-frame-processed callbacks according to Media3's contract.
-   - Do not recycle an output texture until its consumer has finished with it.
-   - Bound every queue and pool. On back-pressure, stop accepting or registering frames according to Media3's contract and resume when capacity returns.
-   - Keep presentation timestamps monotonic and preserve the graph's configured timestamp offset.
-   - Report processing errors through the appropriate graph/listener path and transition to a safe terminal state.
+NeaRer's GLES blend renderer, input lease/fence lifecycle, bounded output pool and batch planner remain in the repository as a separate foundation. They are not wired into the active Movie Editor preview by this PR. Connecting them later requires reproducing Media3's nearest-frame selection, frame reuse, per-batch output-size changes, back-pressure and end-of-input behaviour, plus preview/export verification.
 
-6. **Preview/export separation**
-   - First connect and validate CompositionPlayer preview using the custom graph.
-   - Keep Transformer export on its existing supported pipeline until a separate export renderer is implemented.
-   - Do not describe preview as export parity. For export, select a supported path that can run the same render plan offline and produce a standards-compliant MP4 with synchronized audio.
-   - Verify parity with deterministic synthetic fixtures before enabling the new path for user projects.
+## Validation gates
 
-## Required tests before preview integration
+- JVM/Robolectric and Android manifest checks must pass on the latest PR head.
+- The independent debug APK build must pass; no APK needs to be downloaded for this validation.
+- Android lint is diagnostic because the repository has unrelated existing lint findings. New graph-specific findings must be resolved.
+- No emulator run is required or claimed.
+- No physical-phone GPU run is claimed. The user can test on a physical phone when ready.
 
-- Factory capability and invalid-configuration tests.
-- Input registration, surface readiness, and stream re-registration ordering.
-- Two-input and multi-input synchronization with offset timestamps.
-- Timestamp tolerance boundaries, stale-frame release, and non-monotonic rejection.
-- Input-frame callback exactly-once behaviour.
-- Back-pressure at input registration, renderer output, and output-surface consumption.
-- Surface replacement while frames are queued.
-- End-of-input for one input while others continue.
-- Flush, redraw, release, and repeated release.
-- Renderer failure, listener failure, and teardown after partial initialization.
-- GLES instrumentation tests on real supported devices for shader output, texture orientation, alpha, color handling, and resource cleanup. JVM/Robolectric tests alone cannot validate actual GPU pixels.
+## Outside-main branch consolidation audit
 
-## Additional Media3 lifecycle hazards confirmed from source/API review
+The Movie Editor-related branch sweep screened 80 candidate branches and compared the relevant implementation paths against current `main`. No safe, unique feature implementation was found that should be copied wholesale:
 
-- `OnInputFrameProcessedListener.onInputFrameProcessed(textureId, syncObject)` transfers a GL sync object whose ownership must be discharged: delete every non-zero sync object after the callback's synchronization/cleanup work. Do not copy the stock `MultipleInputVideoGraph` callback verbatim; its 1.11.1 implementation releases the compositor texture but does not delete this callback sync object. Upstream issue androidx/media#3519 documents a repeatable descriptor leak on Adreno during long multi-input processing.
-- `VideoGraph.Listener.onOutputFrameAvailableForRendering(timeUs, isRedrawnFrame)` distinguishes normal queued output from a redraw. A redrawn frame is rendered directly and must not be passed to `renderOutputFrame` again. For manual rendering, call `renderOutputFrame` exactly once for each normal available frame; for automatic rendering, preserve the factory's automatic scheduling contract.
-- A valid graph must accept a one-input composition as well as multiple inputs. The current Studio synchronizer/session/batch planner now support 1..8 inputs; retain this behaviour when the graph adapter is added.
+- Caption, crossfade, timeline editing, mesh-warp, replacement-background, muxer, project recovery, fast-save, export validation and audio-cue work were already present or older than main.
+- The particle-timeline branch had a separate canvas/emitter implementation, while main already contains a more complete particle overlay/preset path with bounded bitmap handling.
+- GPU blend, mask, frame-sync and compositor-session foundations were already merged or superseded by newer mainline files.
+- Older branches were not merged wholesale because doing so would reintroduce stale code or duplicate current modules.
 
-## Required preview/export parity fixtures
-
-Use deterministic generated test media (not user media) containing:
-- opaque and transparent color bars;
-- two overlapping moving shapes with known z-order;
-- alpha ramps and all supported blend modes;
-- chroma-key foreground over a still background;
-- a moving video background;
-- rotation, crop, scale, and off-canvas placement;
-- audio clicks/beeps at known timestamps.
-
-Compare decoded preview captures and exported frames at the same presentation timestamps. Define explicit tolerances for pixel/color differences and audio/video synchronization before enabling parity.
-
-## Performance and safety gates
-
-- No source media is overwritten or recompressed in place.
-- No cloud service or AI processing is introduced.
-- Pool sizes and maximum dimensions are checked before allocation; allocation failure falls back safely without crashing the editor.
-- Measure frame latency, dropped frames, peak memory, and export throughput on supported physical devices before advertising HD capability or fast-save performance.
-- Do not use emulator results as a substitute for physical GPU validation.
-
-## Concrete implementation pipeline discovered in Media3 1.11.1 source
-
-The public API supports a custom compositor without modifying Media3 internals. The extension point is not a compositor setter on `MultipleInputVideoGraph`; it is a custom `VideoGraph` that owns its own public `VideoCompositor` implementation.
-
-The Media3 1.11.1 `MultipleInputVideoGraph` source provides a useful lifecycle blueprint:
-
-1. Create a shared `GlObjectsProvider` and serialized GL executor for the graph instance.
-2. Create one `DefaultVideoFrameProcessor` per registered input. Configure each processor with `DefaultVideoFrameProcessor.Factory.Builder.setTextureOutput(listener, capacity)` so decoded/processed input frames are delivered as `GlTextureProducer` + `GlTextureInfo` + presentation timestamp + sync object.
-3. Implement the public `VideoCompositor` interface in NeaRer. It receives each input texture with its producer, color information, input index and timestamp; it must release every producer texture after the GPU has finished sampling it.
-4. Use the NeaRer synchronizer/session and GPU blend renderer inside that compositor to match frames and render the z-ordered layers. Do not call Media3 callbacks from arbitrary threads; marshal them through the graph's serialized executor and the supplied listener executor as required.
-5. Create a final `VideoFrameProcessor` for composition-level effects and output. Feed the compositor's output textures into it using texture input, and forward its output-size, frame-available, ended and error events to the `VideoGraph.Listener`.
-6. Implement all `VideoGraph` methods by coordinating those processors and the custom compositor, including per-input stream registration, input-frame registration, surface readiness, end-of-input, output surface, manual/automatic rendering, flush, redraw, and release.
-
-This avoids reflection and avoids modifying or copying Media3 private classes. The custom graph can reuse Media3's stable frame-processing stages while owning the composition stage where NeaRer's blend implementation belongs.
-
-### Critical implementation details from source inspection
-
-- `DefaultVideoFrameProcessor.Factory.Builder.setTextureOutput(...)` enables texture output; without it the processor does not produce compositor input textures.
-- Texture output has a bounded capacity. Capacity exhaustion is back-pressure, not permission to drop producer ownership or recycle a texture early.
-- `GlTextureProducer.Listener.onTextureRendered` includes a GL sync object. The consumer must wait/synchronize correctly before sampling, and call `releaseOutputTexture(presentationTimeUs)` only after sampling is complete.
-- Important API distinction: the public `VideoCompositor.queueInputTexture(inputIndex, producer, texture, colorInfo, presentationTimeUs)` method does **not** accept a producer sync handle. The `DefaultVideoFrameProcessor.Factory.Builder.setTextureOutput` callback does receive `syncObject` as its fourth argument. A custom graph must preserve that callback value in its own internal hand-off (for example, a graph-private `queueInputTextureFromProcessor(..., syncObject)` entry point); it must not pretend the public `VideoCompositor` method carries the fence.
-- Treat `syncObject == 0` as producer-fence creation failure when the callback supplied it. Do not silently convert that failure into `null` and sample anyway. When producer and compositor work are deliberately serialized on the same shared EGL context/executor, the graph may use that shared-context ordering contract instead of a cross-context wait. If contexts differ, require a valid shared sync object and wait before sampling; otherwise perform a safe texture import/copy or reject the configuration.
-- The input lease owns each non-zero producer `syncObject` until the GL wait path explicitly takes ownership. Every other exit path—including unknown input, stale/unmatched frame, input back-pressure, failed batch planning, and graph shutdown—must delete the still-owned sync object before releasing the producer texture slot. The wait path must take it exactly once so lease cleanup cannot double-delete it. If the callback supplies `syncObject == 0`, reject the frame as a producer-fence failure, release the producer output slot, and never reinterpret zero as an absent fence.
-- The stock `MultipleInputVideoGraph` demonstrates the shared-context route: its per-input texture-output callback receives the sync handle, but its compositor hand-off uses the shared GL executor/context and the public compositor method (which has no sync parameter). NeaRer's custom graph must make this choice explicit and test it rather than mixing the two synchronization models.
-- The stock multi-input graph creates one pre-processor per input, a compositor, and a final composition processor. Its factory currently requires a `DefaultVideoFrameProcessor.Factory` and constructs `DefaultVideoCompositor` itself; that is why a custom `VideoCompositor` cannot be injected into the stock graph.
-- The stock `DefaultVideoCompositor` documents SDR/same-`ColorInfo` constraints. NeaRer's custom compositor must explicitly define supported color formats and reject or safely fall back for unsupported HDR/mixed-color inputs.
-- The graph's input surfaces are provided by the per-input processors. `registerInput` must create the processor and register its compositor source before accepting queued frames.
-
-The blueprint is based on the public Media3 interfaces and the 1.11.1 release-branch implementation. It is a design reference only; NeaRer's custom graph/compositor remains unimplemented until code and CI prove otherwise.
+No branch was deleted. The audit was consolidation-only: preserve main's newer implementation and only bring in missing work when it is demonstrably additive and compatible.

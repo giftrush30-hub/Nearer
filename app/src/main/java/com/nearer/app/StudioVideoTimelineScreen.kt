@@ -66,7 +66,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.HslAdjustment
-import androidx.media3.effect.MultipleInputVideoGraph
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.StaticOverlaySettings
@@ -600,7 +599,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         CompositionPlayer.Builder(context)
             // Foreground video plus replacement image/video are separate visual sequences.
             // The default SingleInputVideoGraph cannot composite both input streams.
-            .setVideoGraphFactory(MultipleInputVideoGraph.Factory())
+            .setVideoGraphFactory(StudioMultipleInputVideoGraph.Factory())
             .build()
     }
     var useCompositionPreview by remember(context, projectId) { mutableStateOf(false) }
@@ -1798,7 +1797,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Text("SHARE EXPORTED VIDEO")
             }
         }
-        Text("The timeline, trims, colour grade, title and timed caption layers are saved locally. Crossfades use separate overlapping video sequences with timed alpha and audio envelopes; this custom Media3 compositor path still needs device playback/export verification.", color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
+        Text("The timeline, trims, colour grade, title and timed caption layers are saved locally. Crossfades use separate overlapping video sequences with timed alpha and audio envelopes; the multi-input Media3 preview/export path still needs physical-device playback verification.", color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
     }
 }
 

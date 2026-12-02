@@ -134,6 +134,20 @@ internal class StudioGpuFrameSynchronizer(
         return StudioGpuFramePollResult(null, discarded)
     }
 
+    /** Clears queued frames and end-of-input state while keeping this synchronizer reusable after seek/flush. */
+    @Synchronized
+    fun reset(): List<Long> {
+        if (released) return emptyList()
+        val tokens = queues.values.flatMap { queue ->
+            buildList {
+                while (queue.isNotEmpty()) add(queue.removeFirst().textureToken)
+            }
+        }
+        endedInputs.clear()
+        lastAcceptedTimestampUs.clear()
+        return tokens
+    }
+
     /** Drains all still-queued texture tokens. Call after stopping producers and before GL teardown. */
     @Synchronized
     fun release(): List<Long> {

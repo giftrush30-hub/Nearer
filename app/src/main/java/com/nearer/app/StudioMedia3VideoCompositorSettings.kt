@@ -117,5 +117,7 @@ internal class StudioMedia3VideoCompositorSettings(
         return builder.build()
     }
 
+    fun zIndexFor(inputId: Int): Int = byInputId[inputId]?.zIndex ?: inputId
+
     fun validationErrors(): List<String> = compilation.errors
 }

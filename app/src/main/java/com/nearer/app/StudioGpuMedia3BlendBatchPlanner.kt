@@ -4,6 +4,7 @@ import androidx.media3.common.ColorInfo
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.util.UnstableApi
 
+@UnstableApi
 internal data class StudioGpuMedia3BlendLayerConfig(
     val inputId: Int,
     val zIndex: Int,
@@ -158,5 +159,14 @@ internal object StudioGpuMedia3BlendBatchPlanner {
             planned.sortedWith(compareBy<StudioGpuMedia3PlannedLayer> { it.zIndex }.thenBy { it.inputId }),
             emptyList()
         )
+    }
+}
+
+
+/** Matches Media3 DefaultVideoCompositor's rule that the first registered input is on top. */
+internal object StudioGpuMedia3ZOrder {
+    fun defaultSourceOverZIndex(inputId: Int): Int {
+        require(inputId >= 0) { "Input ID must be non-negative." }
+        return -inputId
     }
 }
