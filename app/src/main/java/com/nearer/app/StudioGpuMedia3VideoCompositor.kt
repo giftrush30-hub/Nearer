@@ -223,7 +223,7 @@ internal class StudioGpuMedia3VideoCompositor(
                     ids.map { id ->
                         val overlay: OverlaySettings = settings.getOverlaySettings(id, timeUs)
                         val zIndex = (settings as? StudioMedia3VideoCompositorSettings)
-                            ?.zIndexFor(id) ?: id
+                            ?.zIndexFor(id) ?: StudioGpuMedia3ZOrder.defaultSourceOverZIndex(id)
                         StudioGpuMedia3BlendLayerConfig.fromOverlaySettings(id, zIndex, overlay)
                     }
                 },
