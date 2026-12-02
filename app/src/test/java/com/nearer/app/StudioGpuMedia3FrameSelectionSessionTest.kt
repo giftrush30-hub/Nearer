@@ -227,10 +227,17 @@ class StudioGpuMedia3FrameSelectionSessionTest {
             ColorInfo.SDR_BT709_LIMITED, 4_000L, producerSyncObject = 777L
         )
         assertEquals(StudioGpuMedia3SelectionOfferResult.ACCEPTED, result)
-        // No batch can publish yet, but the producer fence remains with its lease.
-        assertTrue(f.fences.producerWaits.isEmpty())
+        session.offerInputTexture(
+            1, RecordingProducer(), GlTextureInfo(62, 162, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 3_900L
+        )
+        session.offerInputTexture(
+            1, RecordingProducer(), GlTextureInfo(63, 163, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 4_100L
+        )
+        assertEquals(listOf(777L), fences.producerWaits)
         session.close()
-        assertEquals(listOf(777L), deletedFences)
+        assertTrue("The consumed producer fence must not be deleted a second time.", deletedFences.isEmpty())
         assertEquals(listOf(4_000L), producer.released)
     }
 }
