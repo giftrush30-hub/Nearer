@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +38,7 @@ import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private object StudioFilamentInitializer {
@@ -95,6 +98,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         sceneActors = StudioFilamentMovieActorStore.load(context)
     }
     LaunchedEffect(modelScale, modelRotationY, modelHeight, selectedActorIndex) {
+        delay(180)
         scenePreferences.edit().putFloat("scale", modelScale)
             .putFloat("rotation_y", modelRotationY).putFloat("height", modelHeight).apply()
         StudioFilamentMovieActorStore.updateTransform(
@@ -244,7 +248,10 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         }
         if (sceneActors.isNotEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    Modifier.padding(10.dp).height(170.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text("CHARACTERS · LATER LAYERS APPEAR IN FRONT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     sceneActors.forEach { actor ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
