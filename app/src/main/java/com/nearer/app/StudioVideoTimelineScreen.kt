@@ -1703,7 +1703,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     videoBitrate = exportQuality.targetBitrate,
                                     transmuxVideo = allowVideoTransmux,
                                     allowTrimOptimization = allowTrimOptimization,
-                                    expectedVideoHeight = exportQuality.targetHeight
+                                    expectedVideoHeight = exportQuality.targetHeight,
+                                    filamentScene = withContext(Dispatchers.IO) {
+                                        StudioFilamentMovieSceneLoader.loadRemembered(context, timelineCursor)
+                                    }
                                 ),
                                 onProgress = { stage, percent ->
                                     val warnings = capabilityAssessment?.warnings.orEmpty()
