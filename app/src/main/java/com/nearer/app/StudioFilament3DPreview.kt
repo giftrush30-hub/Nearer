@@ -57,7 +57,9 @@ private fun readLocalGlb(context: android.content.Context, uri: Uri): ByteArray 
     if (descriptor != null) {
         return descriptor.use { asset ->
             StudioGlbBoundedReader.rejectKnownSize(asset.length)
-            asset.createInputStream().use { input -> StudioGlbBoundedReader.read(input) }
+            asset.createInputStream().use { input ->
+                StudioGlbBoundedReader.read(input, expectedBytes = asset.length.takeIf { it >= 0L })
+            }
         }
     }
     return context.contentResolver.openInputStream(uri)?.use { input ->
