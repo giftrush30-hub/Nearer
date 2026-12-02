@@ -52,6 +52,18 @@ class StudioGpuMedia3BlendBatchPlannerTest {
         12L to lease(1, 22, 1_000_700L)
     )
 
+    @Test fun acceptsSingleInputCompositionAsAValidGpuBatch() {
+        val singleBatch = StudioGpuFrameBatch(
+            presentationTimeUs = 500_000L,
+            framesByInput = mapOf(7 to StudioGpuQueuedFrame(7, 500_000L, 77L))
+        )
+        val singleLease = mapOf(77L to lease(7, 27, 500_000L, fence = null))
+        val singleConfig = listOf(StudioGpuMedia3BlendLayerConfig(7, zIndex = 0))
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(singleBatch, singleConfig, singleLease)
+        assertTrue(plan.errors.joinToString(), plan.isValid)
+        assertEquals(listOf(27), plan.renderLayers.map { it.textureId })
+    }
+
     @Test fun createsBackToFrontRenderPlanByZOrder() {
         val plan = StudioGpuMedia3BlendBatchPlanner.plan(batch(), configs(), leases())
         assertTrue(plan.errors.joinToString(), plan.isValid)
