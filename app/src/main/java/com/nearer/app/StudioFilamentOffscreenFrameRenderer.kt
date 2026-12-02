@@ -15,6 +15,7 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.gltfio.AssetLoader
 import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import com.google.android.filament.utils.Utils
@@ -174,6 +175,7 @@ internal class StudioFilamentOffscreenFrameRenderer(
 
     private fun initialize() {
         Utils.init()
+        Gltfio.init()
         val sharedContext = EGL14.eglGetCurrentContext()
         check(sharedContext != EGL14.EGL_NO_CONTEXT) {
             "A current Media3 GLES context is required for zero-readback 3D export."
