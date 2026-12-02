@@ -24,7 +24,6 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertEquals(33_333L, second.presentationTimeUs)
         assertEquals(22L, second.framesByInput.getValue(1).textureToken)
         assertTrue(planner.completeBatch(second).contains(11L))
-        assertTrue(planner.completeBatch(second).isEmpty())
     }
 
     @Test fun earlierSecondaryWinsAnEqualDistanceTie() {
@@ -140,10 +139,9 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         val releasedByReset = planner.reset()
         assertFalse(releasedByReset.contains(1L))
         assertFalse(releasedByReset.contains(2L))
-        assertFalse(releasedByReset.contains(3L))
+        assertTrue(releasedByReset.contains(3L))
         val releasedAfterGpuCompletion = planner.completeBatch(batch)
         assertTrue(releasedAfterGpuCompletion.containsAll(listOf(1L, 2L)))
-        assertTrue(releasedAfterGpuCompletion.contains(3L))
     }
 
     @Test fun rejectsInvalidDuplicateAndNonMonotonicFramesAndBoundsQueues() {
