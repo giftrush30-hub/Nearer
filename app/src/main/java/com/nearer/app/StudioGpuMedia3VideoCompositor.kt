@@ -118,6 +118,15 @@ internal class StudioGpuMedia3VideoCompositor(
             textureProducer.releaseOutputTexture(presentationTimeUs)
             return@onGl
         }
+        if (producerSyncObject != null && producerSyncObject <= 0L) {
+            textureProducer.releaseOutputTexture(presentationTimeUs)
+            listener.onError(
+                VideoFrameProcessingException.from(
+                    IllegalStateException("Media3 supplied an invalid producer GL fence.")
+                )
+            )
+            return@onGl
+        }
         if (fallback != null) {
             try {
                 fallback!!.queueInputTexture(inputIndex, textureProducer, inputTexture, colorInfo, presentationTimeUs)
