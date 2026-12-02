@@ -222,7 +222,7 @@ internal class StudioGpuMedia3VideoCompositor(
         }
         val registry = StudioGpuMedia3LeaseRegistry()
         val renderer = StudioGpuBlendPassRenderer()
-        lateinit var frameSession: StudioGpuMedia3FrameSelectionSession
+        var frameSession: StudioGpuMedia3FrameSelectionSession? = null
         val pool = StudioGpuMedia3OutputTexturePool(
             width = width,
             height = height,
@@ -231,7 +231,7 @@ internal class StudioGpuMedia3VideoCompositor(
             onOutputSlotReleased = {
                 if (!released) glExecutor.execute {
                     try {
-                        frameSession.drain()
+                        frameSession?.drain()
                         maybeNotifyEnded()
                     } catch (failure: Throwable) {
                         reportError(failure)
@@ -273,12 +273,12 @@ internal class StudioGpuMedia3VideoCompositor(
             leases = registry
             outputPool = pool
             publisher = blendPublisher
-            session = frameSession
+            session = checkNotNull(frameSession)
             ids.forEach { id ->
                 val queue = checkNotNull(pendingByInput[id])
                 while (queue.isNotEmpty()) offer(queue.removeFirst())
             }
-            endedInputs.forEach { id -> frameSession.signalEndOfInput(id) }
+            endedInputs.forEach { id -> frameSession?.signalEndOfInput(id) }
         } catch (failure: Throwable) {
             runCatching { session?.close() }.exceptionOrNull()?.let(failure::addSuppressed)
             session = null
