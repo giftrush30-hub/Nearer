@@ -641,14 +641,14 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset) {
+    LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset, remembered3DModelUri) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
         player.setPlaybackSpeed(clips.getOrNull(player.currentMediaItemIndex.coerceAtLeast(0))?.playbackSpeed ?: 1f)
         if (clips.isEmpty()) {
             player.clearMediaItems()
             useCompositionPreview = false
         } else {
-            val canLayerPreview = (((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage })) && !compositionPreviewFailed
+            val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage }) || remembered3DModelUri != null) && !compositionPreviewFailed)
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
                     (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
@@ -720,6 +720,16 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     sequences.add(EditedMediaItemSequence.Builder(listOf(musicItem)).setIsLooping(true).build())
                 }
                 val compositionBuilder = Composition.Builder(sequences)
+                if (remembered3DModelUri != null) {
+                    val scene = withContext(Dispatchers.IO) {
+                        StudioFilamentMovieSceneLoader.loadRemembered(context, movieDurationMs)
+                    }
+                    if (scene != null) {
+                        compositionBuilder.setEffects(
+                            Effects(emptyList(), listOf(StudioFilamentMovieGlEffect(scene)))
+                        )
+                    }
+                }
                 when {
                     crossfadeComposition != null -> compositionBuilder
                         .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
@@ -759,6 +769,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         onDispose { player.removeListener(captionListener) }
     }
 
+    val remembered3DModelUri = context.getSharedPreferences("nearer_studio_3d_scene", android.content.Context.MODE_PRIVATE)
+        .getString("model_uri", null)
     val activePreviewPlayer: Player = if (useCompositionPreview) compositionPlayer else player
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selected ->
