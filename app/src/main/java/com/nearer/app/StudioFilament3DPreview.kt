@@ -48,6 +48,23 @@ private object StudioFilamentInitializer {
     }
 }
 
+private fun readLocalGlb(context: android.content.Context, uri: Uri): ByteArray {
+    // Prefer the provider's descriptor so a known-oversized file is rejected before payload reads.
+    // Some document providers do not expose an AssetFileDescriptor; retain the bounded stream fallback.
+    val descriptor = runCatching {
+        context.contentResolver.openAssetFileDescriptor(uri, "r")
+    }.getOrNull()
+    if (descriptor != null) {
+        return descriptor.use { asset ->
+            StudioGlbBoundedReader.rejectKnownSize(asset.length)
+            asset.createInputStream().use { input -> StudioGlbBoundedReader.read(input) }
+        }
+    }
+    return context.contentResolver.openInputStream(uri)?.use { input ->
+        StudioGlbBoundedReader.read(input)
+    } ?: throw IllegalStateException("Could not open the selected file.")
+}
+
 @Composable
 internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -99,9 +116,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         status = "Checking your 3D model…"
         val bytes = runCatching {
             withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                        StudioGlbBoundedReader.read(input)
-                    } ?: throw IllegalStateException("Could not open the selected file.")
+                readLocalGlb(context, uri)
             }
         }.getOrElse {
             status = "Could not read this model: ${it.message ?: "unknown error"}"
