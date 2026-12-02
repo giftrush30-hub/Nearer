@@ -1,0 +1,69 @@
+package com.nearer.app
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StudioFilamentMultiActorFramePolicyTest {
+    private fun actor(id: String, bytes: ByteArray = byteArrayOf(1)) =
+        StudioFilamentMovieActor(actorId = id, glbBytes = bytes, zIndex = 0)
+
+    @Test
+    fun acceptsEightActorsWithinTheBoundedHdTargetBudget() {
+        val actors = (1..8).map { actor("actor-$it") }
+        assertTrue(
+            StudioFilamentMultiActorFramePolicy.validate(1920, 1080, actors).toString(),
+            StudioFilamentMultiActorFramePolicy.validate(1920, 1080, actors).isEmpty()
+        )
+    }
+
+    @Test
+    fun rejectsMoreThanEightSimultaneouslyLoadedActors() {
+        val errors = StudioFilamentMultiActorFramePolicy.validate(
+            1280, 720, (1..9).map { actor("actor-$it") }
+        )
+        assertTrue(errors.any { it.contains("at most 8") })
+    }
+
+    @Test
+    fun rejectsDuplicateOrMalformedActorIds() {
+        val errors = StudioFilamentMultiActorFramePolicy.validate(
+            1280, 720, listOf(actor("hero"), actor("hero"), actor(" "))
+        )
+        assertTrue(errors.any { it.contains("unique ID") })
+        assertTrue(errors.any { it.contains("1–128 characters") })
+    }
+
+    @Test
+    fun rejectsMissingLocalGlbBytesAndEmptyScenes() {
+        val missingModel = StudioFilamentMultiActorFramePolicy.validate(
+            1280, 720, listOf(actor("hero", byteArrayOf()))
+        )
+        assertTrue(missingModel.any { it.contains("locally available GLB") })
+        assertTrue(
+            StudioFilamentMultiActorFramePolicy.validate(1280, 720, emptyList())
+                .any { it.contains("at least one") }
+        )
+    }
+
+    @Test
+    fun rejectsOversizedGpuTargetsWithoutSilentlyReducingResolution() {
+        val errors = StudioFilamentMultiActorFramePolicy.validate(
+            3840, 2160, listOf(actor("hero"), actor("dragon"))
+        )
+        assertFalse(errors.isEmpty())
+        assertTrue(errors.any { it.contains("GPU target budget") })
+    }
+
+    @Test
+    fun rejectsInvalidDimensionsAndPixelCounts() {
+        assertTrue(
+            StudioFilamentMultiActorFramePolicy.validate(0, 720, listOf(actor("hero")))
+                .any { it.contains("dimensions") }
+        )
+        assertTrue(
+            StudioFilamentMultiActorFramePolicy.validate(3840, 2160, listOf(actor("hero")))
+                .isEmpty()
+        )
+    }
+}
