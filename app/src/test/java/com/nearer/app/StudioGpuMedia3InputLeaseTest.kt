@@ -89,7 +89,8 @@ class StudioGpuMedia3InputLeaseTest {
         }
         assertEquals(1, registry.size())
         assertFalse(input.isReleased)
-        assertTrue(deletedFences.isEmpty())
+        // The sync object was deleted before Media3 rejected the texture-slot release.
+        assertEquals(listOf(903L), deletedFences)
         assertTrue(registry.releaseOnGlThread(9L))
         assertEquals(listOf(903L), deletedFences)
         assertEquals(0, registry.size())
