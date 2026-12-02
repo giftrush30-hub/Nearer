@@ -259,4 +259,72 @@ class StudioGpuMedia3BlendBatchPlannerTest {
             StudioGpuMedia3BlendBatchPlanner.plan(duplicateTokens, configs(), leases()).isValid
         )
     }
+    @Test fun nearestSecondaryPolicyAllowsTimestampSkewButKeepsPrimaryCadence() {
+        val selected = StudioGpuFrameBatch(
+            presentationTimeUs = 2_000_000L,
+            framesByInput = linkedMapOf(
+                0 to StudioGpuQueuedFrame(0, 2_000_000L, 11L),
+                1 to StudioGpuQueuedFrame(1, 2_033_333L, 12L)
+            )
+        )
+        val selectedLeases = mapOf(
+            11L to lease(0, 21, 2_000_000L),
+            12L to lease(1, 22, 2_033_333L)
+        )
+        val strict = StudioGpuMedia3BlendBatchPlanner.plan(selected, configs(), selectedLeases)
+        assertFalse(strict.isValid)
+
+        val nearest = StudioGpuMedia3BlendBatchPlanner.plan(
+            selected, configs(), selectedLeases,
+            timestampPolicy = StudioGpuMedia3BatchTimestampPolicy.PRIMARY_CADENCE_NEAREST_SECONDARY,
+            primaryInputId = 0
+        )
+        assertTrue(nearest.errors.joinToString(), nearest.isValid)
+        assertEquals(2_000_000L, nearest.presentationTimeUs)
+        assertEquals(2_033_333L, nearest.layers.first { it.inputId == 1 }.let {
+            selectedLeases.getValue(it.textureToken).presentationTimeUs
+        })
+    }
+
+    @Test fun nearestSecondaryPolicyRequiresPrimaryFrameAtOutputTimestamp() {
+        val wrongPrimary = batch().copy(
+            framesByInput = batch().framesByInput + (
+                0 to StudioGpuQueuedFrame(0, 999_000L, 11L)
+            )
+        )
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(
+            wrongPrimary, configs(), leases(),
+            timestampPolicy = StudioGpuMedia3BatchTimestampPolicy.PRIMARY_CADENCE_NEAREST_SECONDARY,
+            primaryInputId = 0
+        )
+        assertFalse(plan.isValid)
+        assertTrue(plan.errors.any { it.contains("Primary input timestamp") })
+    }
+
+    @Test fun nearestSecondaryPolicyRequiresExplicitRegisteredPrimary() {
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(
+            batch(), configs(), leases(),
+            timestampPolicy = StudioGpuMedia3BatchTimestampPolicy.PRIMARY_CADENCE_NEAREST_SECONDARY
+        )
+        assertFalse(plan.isValid)
+        assertTrue(plan.errors.any { it.contains("primary input") })
+    }
+
+    @Test fun strictTimestampDeltaCannotOverflowAtExtremeNonNegativeValues() {
+        val extreme = StudioGpuFrameBatch(
+            presentationTimeUs = Long.MAX_VALUE,
+            framesByInput = mapOf(
+                0 to StudioGpuQueuedFrame(0, Long.MAX_VALUE, 11L),
+                1 to StudioGpuQueuedFrame(1, 0L, 12L)
+            )
+        )
+        val extremeLeases = mapOf(
+            11L to lease(0, 21, Long.MAX_VALUE),
+            12L to lease(1, 22, 0L)
+        )
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(extreme, configs(), extremeLeases)
+        assertFalse(plan.isValid)
+        assertTrue(plan.errors.any { it.contains("timestamp tolerance") })
+    }
+
 }
