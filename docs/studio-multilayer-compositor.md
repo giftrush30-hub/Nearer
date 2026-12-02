@@ -101,3 +101,82 @@ JVM tests cover request preflight (dimensions, texture IDs, opacity, mode codes 
 `StudioGpuMedia3LeaseRegistry` maps synchronizer tokens to those leases, rejects duplicate tokens, and drains/release-all deterministically. Its release methods must be called by the compositor's GL executor after the last GPU read. It does not dispatch threads or claim to wait for GPU completion itself.
 
 JVM tests use a recording producer to verify metadata retention, exactly-once release, duplicate token rejection, and registry draining. The actual Media3 graph callback wiring is still not implemented. Media3's public `VideoCompositor.queueInputTexture` API provides the producer, texture info, color info and timestamp; the compositor must retain these until its GL work has completed, then release the producer slot. See the official [VideoCompositor API](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor) and [GlTextureInfo API](https://developer.android.com/reference/androidx/media3/common/GlTextureInfo).
+
+
+## Media3 cross-context fence lifecycle (new)
+
+`StudioGpuMedia3FenceLifecycle` adds explicit cross-context synchronization for sources that actually supply a GLsync handle. It requires an OpenGL ES 3.0 context shared with the producer context:
+
+- `awaitProducerWrite(syncObject)` rejects zero/invalid supplied fence handles and queues `glWaitSync` before sampling. A supplied zero handle is a hard failure; absence of a handle is represented separately as `null`.
+- After the blend draw, `fenceConsumedInputs(tokens)` inserts a consumer fence and flushes the command stream. Producer slots remain retained.
+- `pollCompletedReads()` performs non-blocking `glClientWaitSync` polling. Only a signaled consumer fence permits producer output release. Timed-out fences remain pending; failed/unknown statuses fail closed.
+- Release failures remain queued for retry. Shutdown uses one deliberate `glFinish` before draining pending fences and all remaining leases; this blocking path is for teardown, not every preview frame.
+
+The fence tracker is a lifecycle primitive, not yet a connected Media3 `VideoCompositor` implementation. Important API distinction: Media3 `VideoCompositor.queueInputTexture` supplies the producer, texture info, colour info and timestamp, but **does not supply a producer syncObject**. The separate `GlTextureProducer.Listener.onTextureRendered` callback does supply a syncObject. Therefore a future `VideoCompositor` adapter must not invent an input fence; it must use the same shared-context/serialized GL-executor ownership contract as Media3's own `DefaultVideoCompositor`, and only call `awaitProducerWrite` when an upstream callback genuinely provides a sync handle. The adapter still needs to coordinate frame synchronization, blend rendering, consumer-fence retention, output publication and producer release. Existing source-over preview/export remains the active production path.
+
+The Media3 listener contract defines `syncObject` as a GL sync inserted after the producer's last write, with zero meaning `glFenceSync` failed; Android GLES30 exposes server-side `glWaitSync`, `glFenceSync` and non-blocking `glClientWaitSync`. See the official [Media3 texture listener API](https://developer.android.com/reference/androidx/media3/effect/GlTextureProducer.Listener) and [Android GLES30 API](https://developer.android.com/reference/android/opengl/GLES30).
+
+
+## Synchronized Media3 batch execution bridge (new)
+
+`StudioGpuMedia3BlendBatchPlanner` converts one synchronizer batch plus its retained Media3 leases into a validated, back-to-front GPU render plan. It requires exact agreement between frame IDs and layer configurations, validates lease identity/timestamps, enforces the 1 ms batch cadence, requires distinct producer textures/tokens, validates any supplied producer fence, rejects mixed ColorInfo, HDR and >8-bit input batches (current render targets are SDR RGBA8), and sorts by z-index with input ID as a stable tie-breaker.
+
+`StudioGpuMedia3BlendBatchProcessor` now executes the runtime sequence for one batch:
+
+1. Resolve every frame token to its retained Media3 input lease.
+2. Validate the complete batch before issuing GL work.
+3. Queue a producer-fence wait only for inputs that explicitly carry a producer sync handle; ordinary `queueInputTexture` inputs use the graph's shared-context serialized path.
+4. Render the ordered texture layers through `StudioGpuBlendPassRenderer`.
+5. Insert a consumer fence for all sampled tokens; the lease registry retains those slots until the consumer fence signals.
+6. Return the rendered texture ID and primary timestamp to the future graph publisher.
+
+If a GL step fails, it invokes scoped `glFinish` recovery for that batch and releases its producer slots; unrelated pending batches remain tracked. The graph still owns output texture publication, downstream output-slot lifecycle, and Media3 listener callbacks.
+
+This is now an executable batch-processing bridge, but it is **not yet a complete VideoCompositor/VideoGraph adapter** and does not switch the user-facing preview or export route. Output texture publication and graph lifecycle remain separate work. The planner has JVM tests for ordering, exact input matching, lease identity, timestamp tolerance, opacity/mode validation, optional fence handling and texture/token alias rejection.
+
+
+## Bounded Media3 output texture producer (new)
+
+`StudioGpuMedia3OutputTexturePool` provides the downstream half of the texture lifecycle. It owns a small pool of RGBA output textures/FBOs, copies the rendered GPU texture into a free slot with `glCopyTexSubImage2D` (no CPU readback), inserts a GLES3 output fence, and publishes the slot through Media3's `GlTextureProducer.Listener.onTextureRendered`. The downstream consumer returns a slot with `releaseOutputTexture(presentationTimeUs)`; repeated timestamps are tracked as FIFO queues.
+
+The pool applies bounded back-pressure: `publish` returns false when all slots are still held downstream. Capacity is 1–4 and allocation is capped at 64 MiB; this deliberately means 4K output uses one slot rather than two. The pool does not recycle outstanding outputs on flush, and refuses to close while downstream still owns slots. A caller must stop/flush the consumer and wait for its releases before destroying the pool.
+
+`StudioGpuMedia3OutputPoolPolicy` has JVM tests for 1080p multi-slot use, 4K single-slot use, over-budget rejection and invalid capacities. The GL copy, fence callback and real downstream release loop still need EGL/GLES integration tests. This output producer is a primitive; the full VideoCompositor must still coordinate it with frame batches and Media3 graph lifecycle.
+
+
+## Media3 1.11.1 integration audit (official source inspection)
+
+The app pins Media3 1.11.1. The current public API/source has an important integration limitation:
+
+- `MultipleInputVideoGraph.Factory` accepts a `VideoFrameProcessor.Factory`, but the implementation constructs `DefaultVideoCompositor` internally. It does not accept a custom `VideoCompositor.Factory`.
+- `DefaultVideoCompositor` itself creates a shared EGL context on its executor, queues input frames, draws them, emits an output `GlTextureProducer.Listener` callback with a sync fence, and releases producer input slots after the draw. Its setup requests OpenGL ES 2.0.
+- `VideoCompositor.queueInputTexture` does not carry a producer `syncObject`; the sync object appears on the separate `GlTextureProducer.Listener.onTextureRendered` output callback. This is why the input lease's explicit fence is optional. A direct compositor adapter must follow the shared-context serialized command path rather than fabricate an input fence.
+- To install Studio's custom compositor in preview/export, NeaRer needs a Studio-owned `VideoGraph.Factory` (or an equivalent custom graph implementation) that owns input preprocessors, composition frame processor, output back-pressure, timestamps, surface lifecycle, flush/end/release, and the custom compositor. Merely setting `VideoCompositorSettings` on `MultipleInputVideoGraph` cannot replace its internal compositor.
+
+The source inspection was performed against the AndroidX Media3 release source. The relevant public contracts are the [VideoGraph.Factory API](https://developer.android.com/reference/androidx/media3/common/VideoGraph.Factory), [VideoCompositor API](https://developer.android.com/reference/androidx/media3/effect/VideoCompositor), [MultipleInputVideoGraph API](https://developer.android.com/reference/androidx/media3/effect/MultipleInputVideoGraph), and [GlTextureProducer.Listener API](https://developer.android.com/reference/androidx/media3/effect/GlTextureProducer.Listener).
+
+**Current safe boundary:** the GPU renderer, frame/lease processor and output producer now exist as separately testable primitives. The custom graph is still not implemented, so none of these primitives is wired into the active editor or Transformer export. Existing source-over behavior remains the active production route.
+
+
+## Render-to-output publication coordinator (new)
+
+`StudioGpuMedia3FrameOutputPipeline` joins the validated batch processor and output texture producer. It checks output-slot availability before consuming a synchronized batch, returns explicit `OUTPUT_BACK_PRESSURE` without consuming that batch when the pool is full, and otherwise renders then publishes the output texture with the batch's primary timestamp. It requires all GL-owned collaborators to share one serialized GL executor and validates that renderer and output-pool dimensions match exactly. Since output releases can only increase free capacity, the preflight remains valid under the pool's release callback behavior.
+
+This closes the per-batch path from a synchronized set of retained Media3 inputs through GPU blend execution to a Media3 output texture callback. It still does not own the VideoCompositor's cross-thread input queues, graph factory, input stream lifecycle, output-surface handling, or preview/export selection.
+
+
+## Per-layer position, scale and rotation in GPU passes (new)
+
+The GPU renderer now accepts a 4×4 transformation matrix per input layer. Each pass first copies the full backdrop into the alternate ping-pong target, then draws the transformed overlay quad into that same target. This preserves pixels outside the overlay bounds while keeping the blend equation and opacity active only over the transformed layer. The shader's vertex stage applies the matrix; there is no CPU frame readback.
+
+`StudioGpuOverlayTransformPlanner` implements Media3's overlay-matrix order: background anchor, overlay/background aspect correction, scale, overlay anchor, aspect-correct rotation, and final scale. The batch planner computes this matrix using each input texture's dimensions and the configured output dimensions, then passes it to the GLES renderer. Invalid dimensions, anchors, zero scales, rotation values or non-finite matrices are rejected before drawing. Negative scale is supported for mirroring; Media3 alphaScale values above 1 are accepted and clamped by the shader as Media3's alpha scaling semantics require.
+
+This brings position/scale/rotation into the same GPU blend path as the seven blend modes. It does not yet include arbitrary masks, per-pixel effects or complete preview/export graph wiring. Matrix tests use Robolectric; actual GLES rasterization, orientation and pixel-parity checks still require EGL integration.
+
+
+The batch layer config also now has a direct `fromOverlaySettings` adapter. It copies Media3's alpha scale, background anchor, overlay anchor, scale and rotation into the GPU batch config, while retaining the caller's blend-mode code and z-index. This means the existing `StudioMedia3VideoCompositorSettings` layout values can be translated without re-deriving their geometry in a future graph adapter.
+
+
+## Combined GPU memory guard (new)
+
+The render-to-output pipeline now validates the combined allocation, not just each component independently: two RGBA8 ping-pong targets plus the configured RGBA8 output slots must fit within a 128 MiB total GPU budget. This prevents a renderer configuration and a separately valid output pool from jointly exceeding the mobile memory ceiling. The arithmetic is overflow-safe, and the pipeline also verifies exact renderer/output-pool dimensions. JVM tests cover Full HD with four slots, 4K with one slot, over-budget combinations and invalid/overflow-sized dimensions.
