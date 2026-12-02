@@ -62,4 +62,12 @@ class StudioGlbValidatorTest {
         ByteBuffer.wrap(truncated).order(ByteOrder.LITTLE_ENDIAN).putInt(8, truncated.size)
         assertFalse(StudioGlbValidator.validate(truncated).isValid)
     }
+
+    @Test fun acceptsLargeBinaryChunkWhileValidatingItsContainerWithoutExternalResources() {
+        val json = """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8388608}]}"""
+        val binary = ByteArray(8 * 1024 * 1024)
+        val result = StudioGlbValidator.validate(glb(json, binary))
+        assertTrue(result.isValid)
+        assertTrue(result.hasBinaryChunk)
+    }
 }
