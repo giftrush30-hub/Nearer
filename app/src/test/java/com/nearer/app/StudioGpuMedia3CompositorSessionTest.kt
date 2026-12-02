@@ -104,6 +104,28 @@ class StudioGpuMedia3CompositorSessionTest {
         return Fixture(session, leases, fences, publisher)
     }
 
+    @Test fun singleInputCompositionPublishesWithoutWaitingForSecondaryInput() {
+        val leases = RecordingLeases()
+        val fences = RecordingFences(leases)
+        val publisher = RecordingPublisher()
+        val session = StudioGpuMedia3CompositorSession(
+            inputIds = listOf(7),
+            leases = leases,
+            fences = fences,
+            publisher = publisher,
+            layerConfigsAt = { listOf(StudioGpuMedia3BlendLayerConfig(7, 0)) }
+        )
+        val result = session.offerInputTexture(
+            7, RecordingProducer(), GlTextureInfo(17, 117, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 3_000_000L
+        )
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, result)
+        assertEquals(1, publisher.published.size)
+        assertEquals(3_000_000L, publisher.published.single().presentationTimeUs)
+        session.close()
+        assertEquals(0, leases.size())
+    }
+
     @Test fun matchingInputsPublishOneBatchAndRetainUntilFenceControllerReleases() {
         val f = fixture()
         assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, offer(f.session, 0, 1_000_000L, 11).first)
