@@ -67,7 +67,12 @@ internal class StudioGpuMedia3FenceLifecycle(
 
         val sync = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         check(sync != 0L) { "Unable to create a consumer GL fence; input textures remain leased." }
-        leaseUseLedger.retain(textureTokens)
+        try {
+            leaseUseLedger.retain(textureTokens)
+        } catch (failure: Throwable) {
+            GLES30.glDeleteSync(sync)
+            throw failure
+        }
         pendingConsumerFences.addLast(PendingConsumerFence(sync, textureTokens.toList()))
         GLES20.glFlush()
         checkGl("submitting consumer fence")
@@ -116,7 +121,6 @@ internal class StudioGpuMedia3FenceLifecycle(
         GLES20.glFinish()
         checkGl("finishing failed Studio batch")
         val releaseTokens = LinkedHashSet<Long>()
-        releaseTokens.addAll(requested)
         val iterator = pendingConsumerFences.iterator()
         while (iterator.hasNext()) {
             val pending = iterator.next()
