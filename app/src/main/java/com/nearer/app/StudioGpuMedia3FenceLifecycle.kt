@@ -91,6 +91,7 @@ internal class StudioGpuMedia3FenceLifecycle(
         checkThread()
         check(!closed) { "Fence lifecycle is closed." }
         var releasedCount = retryReleases()
+        val callbackFailures = mutableListOf<Throwable>()
         val iterator = pendingConsumerFences.iterator()
         while (iterator.hasNext()) {
             val pending = iterator.next()
@@ -101,7 +102,7 @@ internal class StudioGpuMedia3FenceLifecycle(
                     GLES30.glDeleteSync(pending.sync)
                     iterator.remove()
                     retryReleaseTokens.addAll(leaseUseLedger.complete(pending.textureTokens))
-                    pending.onCompleted?.invoke()
+                    notifyCompletionSafely(pending, callbackFailures)
                     checkGl("deleting completed consumer fence")
                 }
                 StudioGpuFencePollState.PENDING -> Unit
@@ -110,6 +111,7 @@ internal class StudioGpuMedia3FenceLifecycle(
             }
         }
         releasedCount += retryReleases()
+        throwCallbackFailures(callbackFailures)
         return releasedCount
     }
 
@@ -126,14 +128,15 @@ internal class StudioGpuMedia3FenceLifecycle(
         GLES20.glFinish()
         checkGl("finishing failed Studio batch")
         val releaseTokens = LinkedHashSet<Long>()
+        val callbackFailures = mutableListOf<Throwable>()
         val iterator = pendingConsumerFences.iterator()
         while (iterator.hasNext()) {
             val pending = iterator.next()
             if (pending.textureTokens.any { it in requested }) {
                 GLES30.glDeleteSync(pending.sync)
-                releaseTokens.addAll(leaseUseLedger.complete(pending.textureTokens))
-                pending.onCompleted?.invoke()
                 iterator.remove()
+                releaseTokens.addAll(leaseUseLedger.complete(pending.textureTokens))
+                notifyCompletionSafely(pending, callbackFailures)
             }
         }
         requested.filterTo(releaseTokens) { leaseUseLedger.outstandingUseCount(it) == 0 }
@@ -147,6 +150,7 @@ internal class StudioGpuMedia3FenceLifecycle(
             }
         }
         checkGl("releasing failed Studio batch")
+        throwCallbackFailures(callbackFailures)
         return released
     }
 
@@ -159,11 +163,12 @@ internal class StudioGpuMedia3FenceLifecycle(
         if (closed) return 0
         GLES20.glFinish()
         checkGl("finishing GPU reads during shutdown")
-        pendingConsumerFences.forEach {
-            GLES30.glDeleteSync(it.sync)
-            it.onCompleted?.invoke()
+        val callbackFailures = mutableListOf<Throwable>()
+        while (pendingConsumerFences.isNotEmpty()) {
+            val pending = pendingConsumerFences.removeFirst()
+            GLES30.glDeleteSync(pending.sync)
+            notifyCompletionSafely(pending, callbackFailures)
         }
-        pendingConsumerFences.clear()
         retryReleaseTokens.addAll(leaseUseLedger.drainAll())
         var released = retryReleases()
         released += leases.releaseAllOnGlThread()
@@ -171,6 +176,7 @@ internal class StudioGpuMedia3FenceLifecycle(
         check(leases.size() == 0) {
             "Some Media3 input textures could not be released during GPU shutdown."
         }
+        throwCallbackFailures(callbackFailures)
         return released
     }
 
@@ -179,6 +185,28 @@ internal class StudioGpuMedia3FenceLifecycle(
         checkThread()
         finishAndReleaseAll()
         closed = true
+    }
+
+    /**
+     * Completion callbacks update the frame selector, but must never interrupt GL-resource
+     * retirement. Callers aggregate failures and rethrow only after all fences and leases
+     * in the current cleanup pass have been handled.
+     */
+    private fun notifyCompletionSafely(
+        pending: PendingConsumerFence,
+        failures: MutableList<Throwable>
+    ) {
+        try {
+            pending.onCompleted?.invoke()
+        } catch (failure: Throwable) {
+            failures += failure
+        }
+    }
+
+    private fun throwCallbackFailures(failures: List<Throwable>) {
+        val first = failures.firstOrNull() ?: return
+        failures.drop(1).forEach(first::addSuppressed)
+        throw first
     }
 
     private fun retryReleases(): Int {
