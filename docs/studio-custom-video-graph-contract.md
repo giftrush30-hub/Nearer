@@ -94,3 +94,29 @@ Compare decoded preview captures and exported frames at the same presentation ti
 - Pool sizes and maximum dimensions are checked before allocation; allocation failure falls back safely without crashing the editor.
 - Measure frame latency, dropped frames, peak memory, and export throughput on supported physical devices before advertising HD capability or fast-save performance.
 - Do not use emulator results as a substitute for physical GPU validation.
+
+## Concrete implementation pipeline discovered in Media3 1.11.1 source
+
+The public API supports a custom compositor without modifying Media3 internals. The extension point is not a compositor setter on `MultipleInputVideoGraph`; it is a custom `VideoGraph` that owns its own public `VideoCompositor` implementation.
+
+The Media3 1.11.1 `MultipleInputVideoGraph` source provides a useful lifecycle blueprint:
+
+1. Create a shared `GlObjectsProvider` and serialized GL executor for the graph instance.
+2. Create one `DefaultVideoFrameProcessor` per registered input. Configure each processor with `DefaultVideoFrameProcessor.Factory.Builder.setTextureOutput(listener, capacity)` so decoded/processed input frames are delivered as `GlTextureProducer` + `GlTextureInfo` + presentation timestamp + sync object.
+3. Implement the public `VideoCompositor` interface in NeaRer. It receives each input texture with its producer, color information, input index and timestamp; it must release every producer texture after the GPU has finished sampling it.
+4. Use the NeaRer synchronizer/session and GPU blend renderer inside that compositor to match frames and render the z-ordered layers. Do not call Media3 callbacks from arbitrary threads; marshal them through the graph's serialized executor and the supplied listener executor as required.
+5. Create a final `VideoFrameProcessor` for composition-level effects and output. Feed the compositor's output textures into it using texture input, and forward its output-size, frame-available, ended and error events to the `VideoGraph.Listener`.
+6. Implement all `VideoGraph` methods by coordinating those processors and the custom compositor, including per-input stream registration, input-frame registration, surface readiness, end-of-input, output surface, manual/automatic rendering, flush, redraw, and release.
+
+This avoids reflection and avoids modifying or copying Media3 private classes. The custom graph can reuse Media3's stable frame-processing stages while owning the composition stage where NeaRer's blend implementation belongs.
+
+### Critical implementation details from source inspection
+
+- `DefaultVideoFrameProcessor.Factory.Builder.setTextureOutput(...)` enables texture output; without it the processor does not produce compositor input textures.
+- Texture output has a bounded capacity. Capacity exhaustion is back-pressure, not permission to drop producer ownership or recycle a texture early.
+- `GlTextureProducer.Listener.onTextureRendered` includes a GL sync object. The consumer must wait/synchronize correctly before sampling, and call `releaseOutputTexture(presentationTimeUs)` only after sampling is complete.
+- The stock multi-input graph creates one pre-processor per input, a compositor, and a final composition processor. Its factory currently requires a `DefaultVideoFrameProcessor.Factory` and constructs `DefaultVideoCompositor` itself; that is why a custom `VideoCompositor` cannot be injected into the stock graph.
+- The stock `DefaultVideoCompositor` documents SDR/same-`ColorInfo` constraints. NeaRer's custom compositor must explicitly define supported color formats and reject or safely fall back for unsupported HDR/mixed-color inputs.
+- The graph's input surfaces are provided by the per-input processors. `registerInput` must create the processor and register its compositor source before accepting queued frames.
+
+The blueprint is based on the public Media3 interfaces and the 1.11.1 release-branch implementation. It is a design reference only; NeaRer's custom graph/compositor remains unimplemented until code and CI prove otherwise.
