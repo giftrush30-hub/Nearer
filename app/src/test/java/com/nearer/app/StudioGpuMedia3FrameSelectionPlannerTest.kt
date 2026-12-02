@@ -268,7 +268,6 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
     fun rejectsDuplicateInputIds() {
         StudioGpuMedia3FrameSelectionPlanner(listOf(0, 0))
     }
-}
 
     @Test fun releaseWaitsForEveryInFlightReadBeforeReturningReusedSecondaryTexture() {
         val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
@@ -294,3 +293,4 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertEquals(listOf(3L), planner.completeBatch(second))
         assertEquals(0, planner.inFlightUseCount(3))
     }
+}
