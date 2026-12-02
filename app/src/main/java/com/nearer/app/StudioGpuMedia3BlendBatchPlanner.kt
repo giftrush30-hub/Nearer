@@ -75,8 +75,8 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         outputHeight: Int = 1080
     ): StudioGpuMedia3BlendBatchPlan {
         val errors = mutableListOf<String>()
-        if (batch.framesByInput.size !in 2..StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
-            errors += "A GPU blend batch must contain 2..8 synchronized inputs."
+        if (batch.framesByInput.size !in 1..StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
+            errors += "A GPU blend batch must contain 1..8 synchronized inputs."
         }
         if (batch.presentationTimeUs < 0L) errors += "Batch presentation timestamp cannot be negative."
         if (outputWidth <= 0 || outputHeight <= 0) errors += "Output dimensions must be positive."

@@ -93,8 +93,12 @@ class StudioGpuFrameSynchronizerTest {
         StudioGpuFrameSynchronizer(listOf(0, 0))
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun rejectsSingleInputGraph() {
-        StudioGpuFrameSynchronizer(listOf(0))
+    @Test fun supportsSingleInputCompositionWithoutWaitingForAnotherStream() {
+        val sync = StudioGpuFrameSynchronizer(listOf(7))
+        assertEquals(StudioGpuFrameOfferResult.ACCEPTED, sync.offer(frame(7, 12_000L, 77L)))
+        val result = sync.poll()
+        assertEquals(12_000L, result.batch?.presentationTimeUs)
+        assertEquals(77L, result.batch?.framesByInput?.get(7)?.textureToken)
+        assertTrue(result.discardedTextureTokens.isEmpty())
     }
 }
