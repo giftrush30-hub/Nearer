@@ -52,7 +52,7 @@ internal class StudioGpuFrameSynchronizer(
     private var released = false
 
     init {
-        require(orderedInputIds.size in 2..8) { "A synchronized GPU composition requires 2..8 inputs." }
+        require(orderedInputIds.size in 1..8) { "A synchronized GPU composition requires 1..8 inputs." }
         require(orderedInputIds.distinct().size == orderedInputIds.size) { "Input IDs must be unique." }
         require(maxQueuedFramesPerInput in 1..8) { "Per-input queue capacity must be within 1..8." }
         require(toleranceUs >= 0L) { "Timestamp tolerance cannot be negative." }
