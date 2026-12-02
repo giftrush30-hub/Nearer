@@ -655,4 +655,16 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
       }
     }
   }
+
+  /** Local copy of Media3's package-private timed texture holder for this adapted graph. */
+  private static final class TimedGlTextureInfo {
+    public final GlTextureInfo glTextureInfo;
+    public final long presentationTimeUs;
+
+    public TimedGlTextureInfo(GlTextureInfo glTextureInfo, long presentationTimeUs) {
+      this.glTextureInfo = glTextureInfo;
+      this.presentationTimeUs = presentationTimeUs;
+    }
+  }
+
 }
