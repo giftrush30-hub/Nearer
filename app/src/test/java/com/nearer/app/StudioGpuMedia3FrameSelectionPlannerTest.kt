@@ -77,7 +77,8 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertEquals(3L, first.framesByInput.getValue(1).textureToken)
         // Complete the first render, but the selected secondary remains queued.
         assertTrue(planner.completeBatch(first).contains(1L))
-        assertEquals(1, planner.queuedFrameCount(1))
+        // The next primary is at 200us; both the 150us and 250us frames remain queued.
+        assertEquals(2, planner.queuedFrameCount(1))
 
         val second = planner.poll().batch!!
         assertEquals(4L, second.framesByInput.getValue(1).textureToken)
@@ -131,6 +132,9 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
             assertEquals(2, planner.inFlightUseCount(3))
         }
 
+        // Mark the still-queued reused secondary for release; it must remain retained
+        // until both already-submitted GPU reads have completed.
+        assertTrue(planner.release().isEmpty())
         assertTrue(planner.completeBatch(first).contains(1L))
         assertEquals(1, planner.inFlightUseCount(3))
         assertEquals(listOf(2L, 3L), planner.completeBatch(second).sorted())
@@ -288,9 +292,9 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertTrue(planner.release().isEmpty())
         assertEquals(2, planner.inFlightUseCount(3))
         assertEquals(StudioGpuMedia3FrameOfferResult.UNKNOWN_INPUT, planner.offer(frame(0, 140, 5)))
-        assertTrue(planner.completeBatch(first).isEmpty())
+        assertEquals(listOf(1L), planner.completeBatch(first))
         assertEquals(1, planner.inFlightUseCount(3))
-        assertEquals(listOf(3L), planner.completeBatch(second))
+        assertEquals(listOf(2L, 3L), planner.completeBatch(second).sorted())
         assertEquals(0, planner.inFlightUseCount(3))
     }
 
