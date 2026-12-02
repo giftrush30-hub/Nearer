@@ -80,7 +80,7 @@ internal class StudioFilamentMultiActorFrameRenderer(
         }
     }
 
-    /** Render only actors with an active animation sample at this exact timeline timestamp. */
+    /** Render every scene actor at this timestamp; actors without a sample hold their default pose. */
     fun renderFrame(request: Studio3DOffscreenFrameRequest): StudioFilamentMultiActorFrameLease {
         checkThread()
         checkUsable()
@@ -102,13 +102,11 @@ internal class StudioFilamentMultiActorFrameRenderer(
         val rendered = linkedMapOf<String, Studio3DOffscreenGpuFrame>()
         try {
             zOrder.forEach { actor ->
-                if (actor.actorId in activeSamples) {
-                    val frame = renderers.getValue(actor.actorId).renderFrame(request)
-                    check(frame.presentationTimeUs == request.presentationTimeUs) {
-                        "Filament returned a frame with a mismatched presentation timestamp."
-                    }
-                    rendered[actor.actorId] = frame
+                val frame = renderers.getValue(actor.actorId).renderFrame(request)
+                check(frame.presentationTimeUs == request.presentationTimeUs) {
+                    "Filament returned a frame with a mismatched presentation timestamp."
                 }
+                rendered[actor.actorId] = frame
             }
         } catch (failure: Throwable) {
             rendered.forEach { (actorId, frame) ->
