@@ -277,7 +277,8 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
               }
             },
             /* outputListener= */ this::processCompositorOutputTexture,
-            COMPOSITOR_TEXTURE_OUTPUT_CAPACITY);
+            COMPOSITOR_TEXTURE_OUTPUT_CAPACITY,
+            /* maxFrameTimestampSkewUs= */ 50_000L);
     videoCompositor.setVideoCompositorSettings(videoCompositorSettings);
   }
 
