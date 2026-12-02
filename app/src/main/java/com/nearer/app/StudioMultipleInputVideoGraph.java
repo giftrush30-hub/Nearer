@@ -406,6 +406,12 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
     for (int i = 0; i < preProcessors.size(); i++) {
       preProcessors.get(preProcessors.keyAt(i)).flush();
     }
+    if (compositionVideoFrameProcessor != null) {
+      compositionVideoFrameProcessor.flush();
+    }
+    if (videoCompositor instanceof StudioGpuMedia3VideoCompositor) {
+      ((StudioGpuMedia3VideoCompositor) videoCompositor).flush();
+    }
   }
 
   @Override
