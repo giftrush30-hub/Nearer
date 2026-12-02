@@ -121,7 +121,14 @@ internal object StudioGpuMedia3BlendBatchPlanner {
             if (lease.presentationTimeUs != frame.presentationTimeUs) {
                 errors += "Input ${config.inputId} lease timestamp does not match its synchronized frame."
             }
-            val delta = kotlin.math.abs(frame.presentationTimeUs - batch.presentationTimeUs)
+            // Both timestamps have already been validated as non-negative. Subtract the
+            // smaller from the larger so Long.MAX_VALUE - 0 stays representable; abs(a - b)
+            // can overflow to a negative value and incorrectly accept a wildly stale frame.
+            val delta = if (frame.presentationTimeUs >= batch.presentationTimeUs) {
+                frame.presentationTimeUs - batch.presentationTimeUs
+            } else {
+                batch.presentationTimeUs - frame.presentationTimeUs
+            }
             if (delta > StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US) {
                 errors += "Input ${config.inputId} is outside the 1 ms batch timestamp tolerance."
             }
