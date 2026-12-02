@@ -149,8 +149,28 @@ The branch `studio/custom-gpu-multi-input-video-graph` adds a real implementatio
 - The custom graph is wired into Movie Editor preview only. Transformer export still uses its supported stock composition compositor. Current source-over placement and effects should be comparable, but exact frame parity has not been measured.
 - There is not yet a deterministic GPU pixel test suite for two-input overlap, alpha, crop, rotation, output orientation, and transition timestamps.
 - The graph's stream-format changes, EOS under output back-pressure, surface replacement, and partial-initialization teardown still need targeted regression tests.
-- No emulator, physical-device GPU, or APK validation is claimed.
+- A physical-GPU instrumentation smoke test has been added. It renders a known two-layer source-over fixture and checks the read-back pixel. CI compiles the instrumentation test APK but does not run it. No physical-device GPU result is claimed; the emulator remains intentionally unused.
 
 ### Alternative Media3 frame-processing API reviewed
 
 Media3 1.11.1 also exposes `FrameProcessor.Factory` for CompositionPlayer and Transformer. CompositionPlayer's builder requires API 28+ for that path, and native HardwareBuffer helpers are required on API 32 and below. Media3's own demo uses `SimpleGlFrameProcessor` with `HardwareBufferJni`; its preview path is API 28+, while the demo gates its export frame-consumer mode to API 33+. This is a separate HardwareBuffer pipeline, not a way to inject a compositor into `MultipleInputVideoGraph`. NeaRer has not added that native helper library, so this branch keeps the existing GL-texture graph for preview and does not silently switch export to an unvalidated HardwareBuffer backend.
+
+
+### Physical-device GPU smoke test
+
+`StudioGpuBlendPassRendererInstrumentedTest` creates a GLES 3 pbuffer context, blends a solid blue background with a 50%-opacity red foreground, reads back the center pixel, and checks the expected red/blue mix and opaque alpha. It is intended to run on a real GLES 3 phone, not as an emulator substitute.
+
+- CI compiles it with `assembleDebugAndroidTest`; it does not launch an emulator or execute the test.
+- When a physical phone is available, run `./gradlew :app:connectedDebugAndroidTest`.
+- This validates the blend shader's pixel output only. It does not yet prove full Media3 preview versus Transformer export parity.
+
+## Outside-main branch consolidation audit
+
+The Movie Editor-related branch sweep screened 80 candidate branches and compared the most relevant code paths against the current `main` tree. No safe, unique feature implementation was found that should be copied over the current mainline:
+
+- Caption, crossfade, timeline editing, mesh-warp, replacement-background, muxer, project recovery, fast-save, export validation, and audio-cue branches were either already present or older than main.
+- The particle-timeline branch had a separate canvas/emitter implementation, but main already contains a more complete particle overlay/preset path with bounded bitmap handling.
+- The GPU blend, mask, frame-sync, compositor-session, and visual-render branches were already merged or superseded by the newer mainline files.
+- Older branches were not merged wholesale because doing so would reintroduce stale code or duplicate current modules.
+
+No branch was deleted. The audit was consolidation-only: keep main's newer implementation and only bring in missing work when it is demonstrably additive and compatible.
