@@ -39,7 +39,12 @@ internal class StudioGpuMedia3BlendBatchProcessor(
             require(plan.isValid) { plan.errors.joinToString(" ") }
 
             plan.layers.forEach { layer ->
-                layer.producerSyncObject?.let(fences::awaitProducerWrite)
+                val lease = checkNotNull(leasesByToken[layer.textureToken])
+                val fence = lease.takeProducerSyncObject()
+                check(fence == layer.producerSyncObject) {
+                    "Producer fence ownership changed while planning input " + layer.inputId + "."
+                }
+                fence?.let(fences::awaitProducerWrite)
             }
             val outputTextureId = renderer.render(plan.renderLayers)
             fences.fenceConsumedInputs(plan.textureTokens)
