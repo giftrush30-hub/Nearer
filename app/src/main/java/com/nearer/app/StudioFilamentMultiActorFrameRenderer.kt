@@ -11,6 +11,46 @@ internal data class StudioFilamentMovieActor(
     val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings()
 )
 
+/**
+ * Pure validation for the multi-actor off-screen target allocation.
+ * Kept separate from Filament so limits can be regression-tested without native GPU setup.
+ */
+internal object StudioFilamentMultiActorFramePolicy {
+    const val MAX_ACTORS = 8
+    const val BYTES_PER_PIXEL_WITH_DEPTH = 8
+    const val MAX_TOTAL_TARGET_BYTES = 128L * 1024L * 1024L
+
+    fun validate(width: Int, height: Int, actors: List<StudioFilamentMovieActor>): List<String> {
+        val errors = mutableListOf<String>()
+        if (width !in 1..Studio3DOffscreenFramePlan.MAX_WIDTH ||
+            height !in 1..Studio3DOffscreenFramePlan.MAX_HEIGHT ||
+            width.toLong() * height.toLong() > Studio3DOffscreenFramePlan.MAX_PIXELS) {
+            errors += "Multi-actor output dimensions exceed the supported off-screen frame limits."
+        }
+        if (actors.isEmpty()) errors += "Add at least one 3D actor to the scene."
+        if (actors.size > MAX_ACTORS) {
+            errors += "A scene can contain at most $MAX_ACTORS simultaneously loaded 3D actors."
+        }
+        if (actors.map { it.actorId }.distinct().size != actors.size) {
+            errors += "Every 3D actor must have a unique ID."
+        }
+        if (actors.any { it.actorId.isBlank() || it.actorId.length > 128 }) {
+            errors += "3D actor IDs must contain 1–128 characters."
+        }
+        if (actors.any { it.glbBytes.isEmpty() }) {
+            errors += "Every 3D actor needs a locally available GLB model."
+        }
+        if (width > 0 && height > 0 && actors.isNotEmpty()) {
+            val estimatedTargetBytes = width.toLong() * height.toLong() *
+                BYTES_PER_PIXEL_WITH_DEPTH.toLong() * actors.size.toLong()
+            if (estimatedTargetBytes > MAX_TOTAL_TARGET_BYTES) {
+                errors += "This multi-character scene exceeds Studio's bounded GPU target budget. Reduce output resolution or the number of simultaneous actors."
+            }
+        }
+        return errors
+    }
+}
+
 /** Same-PTS actor textures awaiting the compositor's final GPU read and release. */
 internal data class StudioFilamentMultiActorFrameLease(
     val token: Long,
@@ -43,21 +83,8 @@ internal class StudioFilamentMultiActorFrameRenderer(
     private var closed = false
 
     init {
-        require(width in 1..Studio3DOffscreenFramePlan.MAX_WIDTH)
-        require(height in 1..Studio3DOffscreenFramePlan.MAX_HEIGHT)
-        require(width.toLong() * height.toLong() <= Studio3DOffscreenFramePlan.MAX_PIXELS)
-        require(actors.isNotEmpty()) { "Add at least one 3D actor to the scene." }
-        require(actors.size <= MAX_ACTORS) { "A scene can contain at most $MAX_ACTORS simultaneously loaded 3D actors." }
-        require(actors.map { it.actorId }.distinct().size == actors.size) { "Every 3D actor must have a unique ID." }
-        require(actors.all { it.actorId.isNotBlank() && it.actorId.length <= 128 }) {
-            "3D actor IDs must contain 1–128 characters."
-        }
-        require(actors.all { it.glbBytes.isNotEmpty() }) { "Every 3D actor needs a locally available GLB model." }
-        val estimatedTargetBytes = width.toLong() * height.toLong() *
-            BYTES_PER_PIXEL_WITH_DEPTH.toLong() * actors.size.toLong()
-        require(estimatedTargetBytes <= MAX_TOTAL_TARGET_BYTES) {
-            "This multi-character scene exceeds Studio's bounded GPU target budget. Reduce output resolution or the number of simultaneous actors."
-        }
+        val validationErrors = StudioFilamentMultiActorFramePolicy.validate(width, height, actors)
+        require(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
 
         try {
             zOrder.forEach { actor ->
@@ -205,8 +232,5 @@ internal class StudioFilamentMultiActorFrameRenderer(
     }
 
     companion object {
-        const val MAX_ACTORS = 8
-        const val BYTES_PER_PIXEL_WITH_DEPTH = 8
-        const val MAX_TOTAL_TARGET_BYTES = 128L * 1024L * 1024L
     }
 }
