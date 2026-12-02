@@ -423,6 +423,7 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
       }
     }
     compositorEnded = false;
+    compositorOutputSize = Size.UNKNOWN;
     lastRenderedPresentationTimeUs = C.TIME_UNSET;
     hasProducedFrameWithTimestampZero = false;
     if (videoCompositor != null) {
