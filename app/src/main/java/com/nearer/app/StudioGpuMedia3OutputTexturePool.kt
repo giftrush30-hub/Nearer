@@ -21,7 +21,7 @@ internal class StudioGpuMedia3OutputTexturePool(
     private val capacity: Int,
     private val listener: GlTextureProducer.Listener,
     private val onOutputSlotReleased: (() -> Unit)? = null
-) : GlTextureProducer, StudioGpuMedia3OutputTexturePublisher {
+) : StudioGpuMedia3OutputTexturePublisher {
     private data class Slot(val texture: GlTextureInfo)
 
     private val ownerThreadId = Thread.currentThread().id
