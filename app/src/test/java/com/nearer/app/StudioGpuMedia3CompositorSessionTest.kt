@@ -273,6 +273,16 @@ class StudioGpuMedia3CompositorSessionTest {
     }
 
 
+    @Test fun inputEndedBeforeFirstFrameDoesNotBlockTheRemainingSession() {
+        val f = fixture()
+        f.session.signalEndOfInput(1)
+        val primary = offer(f.session, 0, 5_500_000L, 55).second
+        assertEquals(listOf(5_500_000L), primary.released)
+        assertEquals(0, f.leases.size())
+        assertEquals(0, f.publisher.published.size)
+        f.session.close()
+    }
+
     @Test fun nonMonotonicInputIsReleasedImmediately() {
         val f = fixture()
         offer(f.session, 0, 7_000_000L, 71)
