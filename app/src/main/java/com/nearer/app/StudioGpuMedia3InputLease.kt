@@ -61,17 +61,17 @@ internal class StudioGpuMedia3InputLease(
  * calling thread implicitly.
  */
 @UnstableApi
-internal class StudioGpuMedia3LeaseRegistry {
+internal class StudioGpuMedia3LeaseRegistry : StudioGpuMedia3SessionLeaseStore {
     private val leases = java.util.concurrent.ConcurrentHashMap<Long, StudioGpuMedia3InputLease>()
 
     @Synchronized
-    fun retain(token: Long, lease: StudioGpuMedia3InputLease): Boolean {
+    override fun retain(token: Long, lease: StudioGpuMedia3InputLease): Boolean {
         require(token > 0L) { "Texture lease token must be positive." }
         return leases.putIfAbsent(token, lease) == null
     }
 
     @Synchronized
-    fun releaseOnGlThread(token: Long): Boolean {
+    override fun releaseOnGlThread(token: Long): Boolean {
         val lease = leases[token] ?: return false
         lease.releaseOnGlThread()
         leases.remove(token, lease)
@@ -94,10 +94,10 @@ internal class StudioGpuMedia3LeaseRegistry {
     }
 
     @Synchronized
-    fun get(token: Long): StudioGpuMedia3InputLease? = leases[token]
+    override fun get(token: Long): StudioGpuMedia3InputLease? = leases[token]
 
     @Synchronized
-    fun contains(token: Long): Boolean = leases.containsKey(token)
+    override fun contains(token: Long): Boolean = leases.containsKey(token)
 
-    fun size(): Int = leases.size
+    override fun size(): Int = leases.size
 }

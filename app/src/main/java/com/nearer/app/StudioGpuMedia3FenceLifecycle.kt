@@ -15,7 +15,7 @@ import java.util.ArrayDeque
 @UnstableApi
 internal class StudioGpuMedia3FenceLifecycle(
     private val leases: StudioGpuMedia3LeaseRegistry
-) : AutoCloseable {
+) : AutoCloseable, StudioGpuMedia3SessionFenceController {
     private data class PendingConsumerFence(
         val sync: Long,
         val textureTokens: List<Long>
@@ -79,7 +79,7 @@ internal class StudioGpuMedia3FenceLifecycle(
      * Non-blocking completion poll. Only signaled consumer fences release producer slots.
      * Returns the number of leases successfully released during this poll.
      */
-    fun pollCompletedReads(): Int {
+    override fun pollCompletedReads(): Int {
         checkThread()
         check(!closed) { "Fence lifecycle is closed." }
         var releasedCount = retryReleases()
@@ -110,7 +110,7 @@ internal class StudioGpuMedia3FenceLifecycle(
      * complete; any consumer fence containing one of these tokens is then safe to retire.
      * Other batches remain tracked and retained.
      */
-    fun finishAndReleaseTokens(textureTokens: List<Long>): Int {
+    override fun finishAndReleaseTokens(textureTokens: List<Long>): Int {
         checkThread()
         check(!closed) { "Fence lifecycle is closed." }
         require(textureTokens.distinct().size == textureTokens.size) { "Texture tokens must be unique." }
@@ -146,7 +146,7 @@ internal class StudioGpuMedia3FenceLifecycle(
      * Blocking shutdown path. glFinish proves all queued reads are complete before leases
      * are released. Use only when stopping/tearing down, never per preview frame.
      */
-    fun finishAndReleaseAll(): Int {
+    override fun finishAndReleaseAll(): Int {
         checkThread()
         if (closed) return 0
         GLES20.glFinish()
