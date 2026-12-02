@@ -259,4 +259,71 @@ class StudioGpuMedia3BlendBatchPlannerTest {
             StudioGpuMedia3BlendBatchPlanner.plan(duplicateTokens, configs(), leases()).isValid
         )
     }
+
+    @Test fun acceptsNearestSecondaryFrameOnlyWhenCallerSetsBoundedSkew() {
+        val offsetBatch = batch().copy(
+            framesByInput = mapOf(
+                0 to StudioGpuQueuedFrame(0, 1_000_000L, 11L),
+                1 to StudioGpuQueuedFrame(1, 1_033_333L, 12L)
+            )
+        )
+        val offsetLeases = mapOf(
+            11L to lease(0, 21, 1_000_000L),
+            12L to lease(1, 22, 1_033_333L)
+        )
+
+        // Strict 1 ms behavior remains the default for legacy synchronized callers.
+        assertFalse(
+            StudioGpuMedia3BlendBatchPlanner.plan(offsetBatch, configs(), offsetLeases).isValid
+        )
+
+        val selected = StudioGpuMedia3BlendBatchPlanner.plan(
+            offsetBatch,
+            configs(),
+            offsetLeases,
+            maxFrameTimestampSkewUs = 33_333L
+        )
+        assertTrue(selected.errors.joinToString(), selected.isValid)
+        // Output cadence stays on the primary timestamp, not the secondary source PTS.
+        assertEquals(1_000_000L, selected.presentationTimeUs)
+        assertEquals(1_033_333L, offsetBatch.framesByInput.getValue(1).presentationTimeUs)
+    }
+
+    @Test fun rejectsSecondaryFrameOutsideConfiguredTimestampSkew() {
+        val offsetBatch = batch().copy(
+            framesByInput = batch().framesByInput + (
+                1 to StudioGpuQueuedFrame(1, 1_033_334L, 12L)
+            )
+        )
+        val offsetLeases = leases() + (12L to lease(1, 22, 1_033_334L))
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(
+            offsetBatch, configs(), offsetLeases, maxFrameTimestampSkewUs = 33_333L
+        )
+        assertFalse(plan.isValid)
+        assertTrue(plan.errors.any { it.contains("configured 33333 us") })
+    }
+
+    @Test fun rejectsNegativeConfiguredTimestampSkew() {
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(
+            batch(), configs(), leases(), maxFrameTimestampSkewUs = -1L
+        )
+        assertFalse(plan.isValid)
+        assertTrue(plan.errors.any { it.contains("cannot be negative") })
+    }
+
+    @Test fun rejectsExtremeTimestampDeltaWithoutOverflow() {
+        val extremeBatch = StudioGpuFrameBatch(
+            presentationTimeUs = 0L,
+            framesByInput = mapOf(0 to StudioGpuQueuedFrame(0, Long.MAX_VALUE, 11L))
+        )
+        val extremeLease = mapOf(11L to lease(0, 21, Long.MAX_VALUE))
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(
+            extremeBatch,
+            listOf(StudioGpuMedia3BlendLayerConfig(0, 0)),
+            extremeLease
+        )
+        assertFalse(plan.isValid)
+        assertTrue(plan.errors.any { it.contains("timestamp skew") })
+    }
+
 }
