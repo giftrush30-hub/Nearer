@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import androidx.media3.common.util.UnstableApi
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class StudioGpuMedia3RenderedBatch(
     val presentationTimeUs: Long,
@@ -30,6 +31,10 @@ internal class StudioGpuMedia3BlendBatchProcessor(
         onGpuReadComplete: (() -> Unit)? = null
     ): StudioGpuMedia3RenderedBatch {
         val batchTokens = batch.framesByInput.values.map { it.textureToken }.distinct()
+        val completionNotified = AtomicBoolean(false)
+        val notifyCompletion: (() -> Unit)? = onGpuReadComplete?.let { callback ->
+            { if (completionNotified.compareAndSet(false, true)) callback() }
+        }
         try {
             val leasesByToken = batch.framesByInput.values.associate { frame ->
                 frame.textureToken to (leases.get(frame.textureToken)
@@ -53,17 +58,26 @@ internal class StudioGpuMedia3BlendBatchProcessor(
                 fence?.let(fences::awaitProducerWrite)
             }
             val outputTextureId = renderer.render(plan.renderLayers)
-            fences.fenceConsumedInputs(plan.textureTokens, onGpuReadComplete)
+            fences.fenceConsumedInputs(plan.textureTokens, notifyCompletion)
             return StudioGpuMedia3RenderedBatch(
                 presentationTimeUs = plan.presentationTimeUs,
                 outputTextureId = outputTextureId,
                 consumedTextureTokens = plan.textureTokens
             )
         } catch (failure: Throwable) {
+            var cleanupSucceeded = false
             try {
                 fences.finishAndReleaseTokens(batchTokens)
+                cleanupSucceeded = true
             } catch (cleanupFailure: Throwable) {
                 failure.addSuppressed(cleanupFailure)
+            }
+            if (cleanupSucceeded) {
+                try {
+                    notifyCompletion?.invoke()
+                } catch (completionFailure: Throwable) {
+                    failure.addSuppressed(completionFailure)
+                }
             }
             throw failure
         }
@@ -84,22 +98,13 @@ internal class StudioGpuMedia3BlendBatchProcessor(
             presentationTimeUs = batch.presentationTimeUs,
             framesByInput = batch.framesByInput
         )
-        return try {
-            render(
-                batch = blendBatch,
-                layerConfigs = layerConfigs,
-                timestampPolicy = StudioGpuMedia3BatchTimestampPolicy.PRIMARY_CADENCE_NEAREST_SECONDARY,
-                primaryInputId = primaryInputId,
-                onGpuReadComplete = { selectionPlanner.completeBatch(batch) }
-            )
-        } catch (failure: Throwable) {
-            try {
-                selectionPlanner.completeBatch(batch)
-            } catch (cleanupFailure: Throwable) {
-                failure.addSuppressed(cleanupFailure)
-            }
-            throw failure
-        }
+        return render(
+            batch = blendBatch,
+            layerConfigs = layerConfigs,
+            timestampPolicy = StudioGpuMedia3BatchTimestampPolicy.PRIMARY_CADENCE_NEAREST_SECONDARY,
+            primaryInputId = primaryInputId,
+            onGpuReadComplete = { selectionPlanner.completeBatch(batch) }
+        )
     }
 
 }
