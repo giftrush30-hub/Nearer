@@ -56,6 +56,20 @@ class StudioFilamentMultiActorFramePolicyTest {
     }
 
     @Test
+    fun enforcesAnAggregateGlbBudgetWithoutAllocatingLargeTestArrays() {
+        assertTrue(
+            StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(
+                StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
+            ) == null
+        )
+        val error = StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(
+            StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES + 1L
+        )
+        assertTrue(error.orEmpty().contains("96 MiB"))
+        assertTrue(StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(-1L) != null)
+    }
+
+    @Test
     fun rejectsInvalidDimensionsAndPixelCounts() {
         assertTrue(
             StudioFilamentMultiActorFramePolicy.validate(0, 720, listOf(actor("hero")))
