@@ -38,18 +38,22 @@ internal object StudioGlbValidator {
                 return invalid("GLB contains an invalid or truncated chunk.")
             }
             if (chunkLength > Int.MAX_VALUE) return invalid("GLB chunk is too large for this device.")
-            val chunk = ByteArray(chunkLength.toInt())
-            buffer.get(chunk)
+            val chunkStart = buffer.position()
             when (chunkType) {
                 JSON_CHUNK -> {
                     if (chunkIndex != 0 || json != null) return invalid("GLB JSON must be the first and only JSON chunk.")
-                    json = chunk.toString(Charsets.UTF_8).trim()
+                    // JSON is required for structural and offline-resource validation.
+                    val jsonBytes = ByteArray(chunkLength.toInt())
+                    buffer.get(jsonBytes)
+                    json = jsonBytes.toString(Charsets.UTF_8).trim()
                 }
                 BIN_CHUNK -> {
                     if (hasBinary) return invalid("GLB contains duplicate binary chunks.")
                     hasBinary = true
                 }
             }
+            // Skip binary and extension chunks without duplicating potentially huge payloads.
+            buffer.position(chunkStart + chunkLength.toInt())
             chunkIndex++
         }
         val jsonText = json ?: return invalid("GLB is missing its JSON chunk.")
