@@ -362,7 +362,7 @@ internal class StudioGpuMedia3VideoCompositor(
             return
         }
         try {
-            glExecutor.submit(block).get()
+            glExecutor.submit { block() }.get()
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             throw IllegalStateException("Interrupted while flushing Studio's GPU compositor.", interrupted)
