@@ -1,10 +1,12 @@
 package com.nearer.app
 
+import android.opengl.GLES30
 import androidx.media3.common.ColorInfo
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.effect.GlTextureProducer
 import androidx.media3.common.util.UnstableApi
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Retains the Media3 producer/texture/color metadata for one queued compositor input.
@@ -20,9 +22,12 @@ internal class StudioGpuMedia3InputLease(
     val textureInfo: GlTextureInfo,
     val colorInfo: ColorInfo,
     val presentationTimeUs: Long,
-    val producerSyncObject: Long? = null
+    producerSyncObject: Long? = null,
+    private val deleteProducerFence: (Long) -> Unit = { GLES30.glDeleteSync(it) }
 ) {
     private val released = AtomicBoolean(false)
+    private val producerFenceHandle = AtomicLong(producerSyncObject ?: 0L)
+    val producerSyncObject: Long? get() = producerFenceHandle.get().takeIf { it > 0L }
 
     init {
         require(inputId >= 0) { "Media3 input ID must be non-negative." }
@@ -41,10 +46,24 @@ internal class StudioGpuMedia3InputLease(
     val height: Int get() = textureInfo.height
     val isReleased: Boolean get() = released.get()
 
+    /**
+     * Transfers the producer fence to the GL wait operation. Once taken, this lease will not
+     * delete it during release; the fence controller becomes responsible for deleting it.
+     */
+    fun takeProducerSyncObject(): Long? =
+        producerFenceHandle.getAndSet(0L).takeIf { it > 0L }
+
     /** Returns true only for the call that actually released this producer slot. */
     fun releaseOnGlThread(): Boolean {
         if (!released.compareAndSet(false, true)) return false
         try {
+            // Rejected, stale, unmatched and shutdown frames may never reach the renderer's
+            // fence-wait path. Their callback sync object still belongs to this lease.
+            val unconsumedFence = producerFenceHandle.get()
+            if (unconsumedFence > 0L) {
+                deleteProducerFence(unconsumedFence)
+                producerFenceHandle.compareAndSet(unconsumedFence, 0L)
+            }
             producer.releaseOutputTexture(presentationTimeUs)
             return true
         } catch (failure: Throwable) {
