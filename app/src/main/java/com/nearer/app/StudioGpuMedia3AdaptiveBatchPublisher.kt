@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import android.opengl.GLES20
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
@@ -70,6 +71,20 @@ internal class StudioGpuMedia3AdaptiveBatchPublisher(
         if (configuredSize == size) return true
         if ((outputPool?.inUseSlotCount() ?: 0) > 0) return false
 
+        val memoryErrors = StudioGpuMedia3PipelineMemoryPolicy.validate(
+            size.width, size.height, outputCapacity
+        ) + StudioGpuMedia3OutputPoolPolicy.validate(size.width, size.height, outputCapacity)
+        if (memoryErrors.isNotEmpty()) {
+            throw StudioGpuMedia3UnsupportedOutputSizeException(memoryErrors.joinToString(" "))
+        }
+        val maxTextureSize = IntArray(1)
+        GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, maxTextureSize, 0)
+        if (size.width > maxTextureSize[0] || size.height > maxTextureSize[0]) {
+            throw StudioGpuMedia3UnsupportedOutputSizeException(
+                "Requested output ${size.width}x${size.height} exceeds GLES texture limit ${maxTextureSize[0]}."
+            )
+        }
+
         releaseConfiguredResources()
         val nextRenderer = StudioGpuBlendPassRenderer()
         var nextOutputPool: StudioGpuMedia3OutputTexturePool? = null
@@ -113,3 +128,7 @@ internal class StudioGpuMedia3AdaptiveBatchPublisher(
         }
     }
 }
+
+
+@UnstableApi
+internal class StudioGpuMedia3UnsupportedOutputSizeException(message: String) : IllegalStateException(message)
