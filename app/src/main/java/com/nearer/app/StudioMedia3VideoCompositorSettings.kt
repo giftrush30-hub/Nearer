@@ -127,7 +127,7 @@ internal class StudioMedia3VideoCompositorSettings(
         return builder.build()
     }
 
-    fun zIndexFor(inputId: Int): Int = byInputId[inputId]?.zIndex ?: inputId
+    fun zIndexFor(inputId: Int): Int = byInputId[inputId]?.zIndex ?: StudioGpuMedia3ZOrder.defaultSourceOverZIndex(inputId)
 
     override fun blendModeCodeForInput(inputId: Int): Int =
         blendModeCodes[inputId] ?: StudioGpuBlendShaderProgram.MODE_NORMAL
