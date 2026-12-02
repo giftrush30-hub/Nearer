@@ -15,9 +15,14 @@ internal object StudioFilamentMovieSceneLoader {
 
         val actors = mutableListOf<StudioFilamentMovieActor>()
         val tracks = mutableListOf<Studio3DAnimationExportTrack>()
+        var remainingGlbBytes = StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
         storedActors.forEach { stored ->
             val uri = Uri.parse(stored.uri)
-            val bytes = readLocalGlb(context, uri)
+            require(remainingGlbBytes > 0L) {
+                "The combined 3D models exceed Studio's 96 MiB scene-memory limit."
+            }
+            val bytes = readLocalGlb(context, uri, remainingGlbBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            remainingGlbBytes -= bytes.size.toLong()
             val validation = StudioGlbValidator.validate(bytes)
             require(validation.isValid) {
                 "Character ${stored.index + 1}: ${validation.errors.joinToString(" ")}"
