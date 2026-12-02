@@ -96,8 +96,7 @@ class StudioGpuFrameSynchronizerTest {
         assertEquals(listOf(41L), sync.reset())
         assertEquals(0, sync.queuedFrameCount(0))
         assertEquals(StudioGpuFrameOfferResult.ACCEPTED, sync.offer(frame(0, 2_000, 42)))
-        assertTrue(sync.signalEndOfInput(1))
-        sync.offer(frame(1, 2_000, 52))
+        assertEquals(StudioGpuFrameOfferResult.ACCEPTED, sync.offer(frame(1, 2_000, 52)))
         assertEquals(2_000L, sync.poll().batch?.presentationTimeUs)
     }
 
