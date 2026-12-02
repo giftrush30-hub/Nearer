@@ -48,7 +48,7 @@ internal object StudioFilamentMovieActorStore {
                     animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0)
                 )
             }
-        }
+        }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
     }
 
     fun add(context: Context, uri: String): List<StudioFilamentStoredActor> {
@@ -97,6 +97,18 @@ internal object StudioFilamentMovieActorStore {
         val current = load(context)
         require(index in current.indices)
         return persist(context, current.filterNot { it.index == index })
+    }
+
+    fun move(context: Context, index: Int, direction: Int): List<StudioFilamentStoredActor> {
+        require(direction == -1 || direction == 1)
+        val current = load(context).toMutableList()
+        require(index in current.indices)
+        val target = index + direction
+        if (target !in current.indices) return current
+        val selected = current[index]
+        current[index] = current[target]
+        current[target] = selected
+        return persist(context, current)
     }
 
     private fun persist(
