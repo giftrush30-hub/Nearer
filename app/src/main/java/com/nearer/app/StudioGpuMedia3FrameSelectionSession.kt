@@ -178,7 +178,13 @@ internal class StudioGpuMedia3FrameSelectionSession(
                     batchLeases.values.forEach { lease ->
                         lease.takeProducerSyncObject()?.let(fences::awaitProducerWrite)
                     }
-                    when (publisher.renderAndPublish(pending, layerConfigsAt(pending.presentationTimeUs), batchLeases)) {
+                    // A source that has ended without ever producing a frame is omitted
+                    // from the selected batch. Keep the layer configuration set exactly aligned
+                    // with the selected inputs; the batch planner intentionally rejects extras.
+                    val selectedInputIds = pending.framesByInput.keys
+                    val selectedLayerConfigs = layerConfigsAt(pending.presentationTimeUs)
+                        .filter { it.inputId in selectedInputIds }
+                    when (publisher.renderAndPublish(pending, selectedLayerConfigs, batchLeases)) {
                         StudioGpuMedia3SelectionPublishResult.OUTPUT_BACK_PRESSURE ->
                             return StudioGpuMedia3SelectionDrainResult(published, released, true)
                         StudioGpuMedia3SelectionPublishResult.PUBLISHED -> {
