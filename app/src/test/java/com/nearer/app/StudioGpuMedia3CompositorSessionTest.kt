@@ -133,7 +133,7 @@ class StudioGpuMedia3CompositorSessionTest {
         val drained = f.session.drain()
         assertEquals(1, drained.publishedBatches)
         assertFalse(drained.outputBackPressure)
-        assertEquals(1, f.publisher.published.size())
+        assertEquals(1, f.publisher.published.size)
         f.session.close()
         assertEquals(0, f.leases.size())
     }
