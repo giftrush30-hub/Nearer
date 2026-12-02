@@ -99,8 +99,9 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         status = "Checking your 3D model…"
         val bytes = runCatching {
             withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalStateException("Could not open the selected file.")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                        StudioGlbBoundedReader.read(input)
+                    } ?: throw IllegalStateException("Could not open the selected file.")
             }
         }.getOrElse {
             status = "Could not read this model: ${it.message ?: "unknown error"}"
