@@ -37,12 +37,14 @@ internal class Studio3DExportFrameHandoff(
         val released: AtomicBoolean = AtomicBoolean(false)
     )
 
-    inner class FrameLease internal constructor(private val owned: OwnedFrame) : AutoCloseable {
-        val token: Studio3DExportFrameToken get() = owned.token
+    inner class FrameLease internal constructor(
+        val token: Studio3DExportFrameToken,
+        private val retire: () -> Unit
+    ) : AutoCloseable {
         private val closedLease = AtomicBoolean(false)
 
         override fun close() {
-            if (closedLease.compareAndSet(false, true)) releaseOwned(owned)
+            if (closedLease.compareAndSet(false, true)) retire()
         }
     }
 
@@ -86,7 +88,9 @@ internal class Studio3DExportFrameHandoff(
 
     /** Returns the next encoder-owned frame, or null when no frame is queued. */
     fun acquireNext(): FrameLease? = synchronized(lock) {
-        if (closed) null else queued.pollFirst()?.let(::FrameLease)
+        if (closed) null else queued.pollFirst()?.let { owned ->
+            FrameLease(owned.token) { releaseOwned(owned) }
+        }
     }
 
     private fun releaseOwned(owned: OwnedFrame) {
