@@ -288,10 +288,14 @@ internal class StudioGpuMedia3VideoCompositor(
                 },
                 maxQueuedFramesPerInput = 3
             )
-            return RuntimeBundle(
+            val runtime = RuntimeBundle(
                 display, placeholder, leases, checkNotNull(fences), checkNotNull(renderer),
                 checkNotNull(outputPool), session
             ).also { bundle = it }
+            // A stream may have ended before the first texture caused lazy GL initialization.
+            // Carry that EOS state into the newly-created synchronizer instead of waiting forever.
+            endedInputs.sorted().forEach { inputId -> runtime.session.signalEndOfInput(inputId) }
+            runtime
         } catch (failure: Throwable) {
             runCatching { fences?.finishAndReleaseAll() }
             runCatching { outputPool?.close() }
