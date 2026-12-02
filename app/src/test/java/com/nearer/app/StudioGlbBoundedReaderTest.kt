@@ -23,7 +23,7 @@ class StudioGlbBoundedReaderTest {
             StudioGlbBoundedReader.read(ByteArrayInputStream(byteArrayOf(1, 2, 3, 4, 5)), maxBytes = 4)
         }.exceptionOrNull()
         assertTrue(failure is IllegalArgumentException)
-        assertTrue(failure?.message?.contains("64 MiB") == true)
+        assertTrue(failure?.message?.contains("4 bytes") == true)
     }
 
     @Test fun rejectsEmptyInput() {
