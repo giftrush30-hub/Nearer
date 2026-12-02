@@ -2,6 +2,7 @@ package com.nearer.app
 
 import androidx.media3.common.ColorInfo
 import androidx.media3.common.GlTextureInfo
+import android.opengl.GLES30
 import androidx.media3.effect.GlTextureProducer
 import androidx.media3.common.util.UnstableApi
 import java.util.concurrent.atomic.AtomicLong
@@ -59,6 +60,7 @@ internal class StudioGpuMedia3CompositorSession(
     private val fences: StudioGpuMedia3SessionFenceController,
     private val publisher: StudioGpuMedia3BatchPublisher,
     private val layerConfigsAt: (presentationTimeUs: Long) -> List<StudioGpuMedia3BlendLayerConfig>,
+    private val deleteProducerFence: (Long) -> Unit = { GLES30.glDeleteSync(it) },
     maxQueuedFramesPerInput: Int = 3,
     timestampToleranceUs: Long = StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US
 ) : AutoCloseable {
@@ -98,7 +100,8 @@ internal class StudioGpuMedia3CompositorSession(
             textureInfo = textureInfo,
             colorInfo = colorInfo,
             presentationTimeUs = presentationTimeUs,
-            producerSyncObject = producerSyncObject
+            producerSyncObject = producerSyncObject,
+            deleteProducerFence = deleteProducerFence
         )
         check(leases.retain(token, lease)) { "Studio texture lease token collision: $token." }
 
