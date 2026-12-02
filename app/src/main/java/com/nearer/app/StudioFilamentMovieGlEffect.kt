@@ -189,7 +189,7 @@ private class StudioFilamentMovieGlShaderProgram(
     private fun drawActor(textureId: Int) {
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFuncSeparate(
-            GLES20.GL_SRC_ALPHA,
+            GLES20.GL_ONE,
             GLES20.GL_ONE_MINUS_SRC_ALPHA,
             GLES20.GL_ONE,
             GLES20.GL_ONE_MINUS_SRC_ALPHA
