@@ -245,9 +245,9 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         if (sceneActors.isNotEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("CHARACTERS IN THIS MOVIE · FRONT TO BACK", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("CHARACTERS · LATER LAYERS APPEAR IN FRONT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     sceneActors.forEach { actor ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Button(
                                 onClick = {
                                     selectedActorIndex = actor.index
@@ -264,13 +264,33 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                     contentColor = if (actor.index == selectedActorIndex) Gold else White
                                 )
                             ) {
-                                Text("CHARACTER ${actor.index + 1}${if (actor.index == selectedActorIndex) " · EDITING" else ""}", fontSize = 10.sp)
+                                Text("CHARACTER ${actor.index + 1}${if (actor.index == selectedActorIndex) " · EDITING" else ""}", fontSize = 9.sp)
                             }
+                            Button(
+                                onClick = {
+                                    val selectedUri = selectedModelUri?.toString()
+                                    val updated = StudioFilamentMovieActorStore.move(context, actor.index, -1)
+                                    sceneActors = updated
+                                    selectedActorIndex = updated.indexOfFirst { it.uri == selectedUri }.coerceAtLeast(0)
+                                },
+                                enabled = actor.index > 0,
+                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
+                            ) { Text("↑", fontSize = 10.sp) }
+                            Button(
+                                onClick = {
+                                    val selectedUri = selectedModelUri?.toString()
+                                    val updated = StudioFilamentMovieActorStore.move(context, actor.index, 1)
+                                    sceneActors = updated
+                                    selectedActorIndex = updated.indexOfFirst { it.uri == selectedUri }.coerceAtLeast(0)
+                                },
+                                enabled = actor.index < sceneActors.lastIndex,
+                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
+                            ) { Text("↓", fontSize = 10.sp) }
                             Button(
                                 onClick = {
                                     val remaining = StudioFilamentMovieActorStore.remove(context, actor.index)
                                     sceneActors = remaining
-                                    val nextIndex = (actor.index.coerceAtMost((remaining.size - 1).coerceAtLeast(0)))
+                                    val nextIndex = actor.index.coerceAtMost((remaining.size - 1).coerceAtLeast(0))
                                     selectedActorIndex = nextIndex
                                     val next = remaining.getOrNull(nextIndex)
                                     selectedModelUri = next?.uri?.let(Uri::parse)
@@ -283,7 +303,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                     status = "Character removed from this movie scene."
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
-                            ) { Text("REMOVE", fontSize = 9.sp) }
+                            ) { Text("×", fontSize = 12.sp) }
                         }
                     }
                 }
