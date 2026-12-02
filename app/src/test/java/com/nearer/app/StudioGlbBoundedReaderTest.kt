@@ -79,4 +79,21 @@ class StudioGlbBoundedReaderTest {
         assertEquals("GLB import byte limit must be positive.", failure?.message)
     }
 
+    @Test fun readsKnownSizeIntoExactResult() {
+        val expected = byteArrayOf(3, 4, 5, 6)
+        assertArrayEquals(expected, StudioGlbBoundedReader.read(ByteArrayInputStream(expected), maxBytes = 8, expectedBytes = 4L))
+    }
+
+    @Test fun rejectsKnownSizeStreamThatEndsEarly() {
+        val failure = runCatching { StudioGlbBoundedReader.read(ByteArrayInputStream(byteArrayOf(1, 2)), maxBytes = 8, expectedBytes = 3L) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("ended before its reported size") == true)
+    }
+
+    @Test fun rejectsKnownSizeStreamThatGrowsAfterMetadataCheck() {
+        val failure = runCatching { StudioGlbBoundedReader.read(ByteArrayInputStream(byteArrayOf(1, 2, 3)), maxBytes = 8, expectedBytes = 2L) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("mobile import limit") == true)
+    }
+
 }
