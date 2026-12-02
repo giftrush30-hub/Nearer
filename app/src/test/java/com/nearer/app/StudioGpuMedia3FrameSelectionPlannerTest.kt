@@ -165,6 +165,34 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertTrue(planner.release().isEmpty())
     }
 
+    @Test fun waitsWhenQueuedSecondaryFramesAreAllBeforePrimaryAndNoFutureLookaheadExists() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 300, 1))
+        planner.offer(frame(1, 100, 2))
+        planner.offer(frame(1, 200, 3))
+        assertNull(planner.poll().batch)
+        planner.offer(frame(1, 400, 4))
+        val batch = planner.poll().batch!!
+        assertEquals(3L, batch.framesByInput.getValue(1).textureToken)
+        planner.completeBatch(batch)
+    }
+
+    @Test fun supportsTwentyFourAgainstThirtyFramesPerSecondWithoutOneMillisecondMatching() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        // Primary is approximately 24 fps; overlay is 30 fps.
+        planner.offer(frame(0, 0, 1))
+        planner.offer(frame(0, 41_667, 2))
+        planner.offer(frame(1, 0, 11))
+        planner.offer(frame(1, 33_333, 12))
+        planner.offer(frame(1, 66_667, 13))
+        val first = planner.poll().batch!!
+        assertEquals(11L, first.framesByInput.getValue(1).textureToken)
+        planner.completeBatch(first)
+        val second = planner.poll().batch!!
+        assertEquals(12L, second.framesByInput.getValue(1).textureToken)
+        planner.completeBatch(second)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsDuplicateInputIds() {
         StudioGpuMedia3FrameSelectionPlanner(listOf(0, 0))
