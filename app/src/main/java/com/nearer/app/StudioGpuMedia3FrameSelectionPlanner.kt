@@ -15,6 +15,7 @@ package com.nearer.app
  * be released while a previous output still samples them.
  */
 internal data class StudioGpuMedia3FrameSelectionBatch(
+    val batchId: Long,
     val presentationTimeUs: Long,
     val framesByInput: Map<Int, StudioGpuQueuedFrame>
 )
@@ -44,6 +45,8 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
     private val inFlightUses = mutableMapOf<Long, Int>()
     private val pendingRelease = linkedSetOf<Long>()
     private val ownedTokens = mutableSetOf<Long>()
+    private val inFlightBatchIds = mutableSetOf<Long>()
+    private var nextBatchId = 1L
     private var released = false
 
     init {
@@ -154,13 +157,19 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
             releaseQueuedSecondaryFrames()
         }
 
-        val batch = StudioGpuMedia3FrameSelectionBatch(primary.presentationTimeUs, selected)
+        val batchId = nextBatchId++
+        check(batchId > 0L) { "Compositor batch ID space is exhausted." }
+        check(inFlightBatchIds.add(batchId)) { "Compositor batch ID collision: $batchId." }
+        val batch = StudioGpuMedia3FrameSelectionBatch(batchId, primary.presentationTimeUs, selected)
         return StudioGpuMedia3FrameSelectionPoll(batch, drainSafeReleases())
     }
 
     /** Call after the compositor's consumer fence signals for this output batch. */
     @Synchronized
     fun completeBatch(batch: StudioGpuMedia3FrameSelectionBatch): List<Long> {
+        check(inFlightBatchIds.remove(batch.batchId)) {
+            "Compositor batch ${batch.batchId} is unknown or has already completed."
+        }
         batch.framesByInput.values.forEach { frame ->
             val count = inFlightUses[frame.textureToken]
                 ?: error("Texture token ${frame.textureToken} has no in-flight compositor read.")
