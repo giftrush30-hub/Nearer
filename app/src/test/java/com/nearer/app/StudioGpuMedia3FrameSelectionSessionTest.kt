@@ -171,7 +171,8 @@ class StudioGpuMedia3FrameSelectionSessionTest {
         offer(f, 1, 1_100L, 33)
 
         assertTrue(f.publisher.batches.isEmpty())
-        assertEquals(2, f.leases.size())
+        // The selected pair and the future secondary lookahead frame all remain leased.
+        assertEquals(3, f.leases.size())
 
         f.publisher.backPressure = false
         val result = f.session.drain()
