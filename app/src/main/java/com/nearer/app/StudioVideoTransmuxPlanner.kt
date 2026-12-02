@@ -1,5 +1,20 @@
 package com.nearer.app
 
+internal data class StudioVideoTrackSignature(
+    val mimeType: String,
+    val width: Int,
+    val height: Int,
+    val frameRate: Int,
+    val rotationDegrees: Int,
+    val profile: Int,
+    val level: Int,
+    val colorStandard: Int,
+    val colorTransfer: Int,
+    val colorRange: Int,
+    val codecData0Hash: Int,
+    val codecData1Hash: Int
+)
+
 internal object StudioVideoTransmuxPlanner {
     private val supportedVideoMimeTypes = setOf("video/avc", "video/hevc")
 
