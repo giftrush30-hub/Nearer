@@ -213,9 +213,14 @@ internal class StudioGpuMedia3CompositorSession(
     fun flush(): Int {
         checkThread()
         check(!closed) { "Studio Media3 compositor session is closed." }
-        synchronizer.reset()
+        val unsubmittedTokens = synchronizer.reset() +
+            (pendingBatch?.framesByInput?.values?.map { it.textureToken } ?: emptyList())
         pendingBatch = null
-        val released = fences.finishAndReleaseAll()
+        // Queued and back-pressured batches have not been submitted to the GPU fence tracker.
+        // Return those producer slots directly before finishing any genuinely in-flight reads.
+        val releasedUnsubmitted = unsubmittedTokens.distinct().count(leases::releaseOnGlThread)
+        val releasedInFlight = fences.finishAndReleaseAll()
+        val released = releasedUnsubmitted + releasedInFlight
         synchronizer = StudioGpuFrameSynchronizer(
             inputIds = inputIds,
             maxQueuedFramesPerInput = maxQueuedFramesPerInput,
@@ -228,8 +233,12 @@ internal class StudioGpuMedia3CompositorSession(
     override fun close() {
         if (closed) return
         checkThread()
-        synchronizer.release()
+        val unsubmittedTokens = synchronizer.release() +
+            (pendingBatch?.framesByInput?.values?.map { it.textureToken } ?: emptyList())
         pendingBatch = null
+        // release() drains queued frames; pending batches may be held on output back-pressure.
+        // Neither category has been submitted to the GPU read-fence tracker.
+        unsubmittedTokens.distinct().forEach(leases::releaseOnGlThread)
         fences.finishAndReleaseAll()
         check(leases.size() == 0) { "Studio Media3 compositor session closed with retained input leases." }
         closed = true
