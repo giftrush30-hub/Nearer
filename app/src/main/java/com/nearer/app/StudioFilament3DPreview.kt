@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +38,7 @@ import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private object StudioFilamentInitializer {
@@ -71,23 +74,37 @@ internal fun readLocalGlb(context: android.content.Context, uri: Uri): ByteArray
 internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     val context = LocalContext.current
     val scenePreferences = remember(context) { context.getSharedPreferences("nearer_studio_3d_scene", android.content.Context.MODE_PRIVATE) }
-    var selectedModelUri by remember(context) { mutableStateOf(scenePreferences.getString("model_uri", null)?.let(Uri::parse)) }
+    var sceneActors by remember(context) { mutableStateOf(StudioFilamentMovieActorStore.load(context)) }
+    var selectedActorIndex by remember(context) { mutableStateOf(0) }
+    var selectedModelUri by remember(context) {
+        mutableStateOf(sceneActors.firstOrNull()?.uri?.let(Uri::parse) ?: scenePreferences.getString("model_uri", null)?.let(Uri::parse))
+    }
+    var addActorAfterPicker by remember { mutableStateOf(false) }
     var viewer by remember { mutableStateOf<ModelViewer?>(null) }
-    var status by remember { mutableStateOf("Choose a local GLB model to begin.") }
+    var status by remember { mutableStateOf("Choose a local GLB character to begin.") }
     var animationCount by remember { mutableStateOf(0) }
-    var animationIndex by remember(context) { mutableStateOf(scenePreferences.getInt("animation_index", 0).coerceAtLeast(0)) }
+    var animationIndex by remember(context) {
+        mutableStateOf(sceneActors.firstOrNull()?.animationIndex ?: scenePreferences.getInt("animation_index", 0).coerceAtLeast(0))
+    }
     var animationPlaying by remember { mutableStateOf(true) }
     var normalizedRootTransform by remember { mutableStateOf<FloatArray?>(null) }
-    var modelScale by remember(context) { mutableStateOf(scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
-    var modelRotationY by remember(context) { mutableStateOf(scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
-    var modelHeight by remember(context) { mutableStateOf(scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
+    var modelScale by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.scale ?: scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
+    var modelRotationY by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.rotationYDegrees ?: scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
+    var modelHeight by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
     val transformSettings = StudioFilamentTransformSettings(modelScale, modelRotationY, modelHeight)
-    LaunchedEffect(animationIndex) {
+    LaunchedEffect(animationIndex, selectedActorIndex) {
         scenePreferences.edit().putInt("animation_index", animationIndex).apply()
+        StudioFilamentMovieActorStore.updateAnimation(context, selectedActorIndex, animationIndex)
+        sceneActors = StudioFilamentMovieActorStore.load(context)
     }
-    LaunchedEffect(modelScale, modelRotationY, modelHeight) {
+    LaunchedEffect(modelScale, modelRotationY, modelHeight, selectedActorIndex) {
+        delay(180)
         scenePreferences.edit().putFloat("scale", modelScale)
             .putFloat("rotation_y", modelRotationY).putFloat("height", modelHeight).apply()
+        StudioFilamentMovieActorStore.updateTransform(
+            context, selectedActorIndex, modelScale, modelRotationY, modelHeight
+        )
+        sceneActors = StudioFilamentMovieActorStore.load(context)
     }
     LaunchedEffect(viewer, normalizedRootTransform, modelScale, modelRotationY, modelHeight) {
         val activeViewer = viewer ?: return@LaunchedEffect
@@ -104,14 +121,39 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             val canRemember = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }.isSuccess
-            selectedModelUri = uri
             if (canRemember) {
-                scenePreferences.edit().putString("model_uri", uri.toString()).apply()
-                status = "Model selected. Preparing the offline 3D preview…"
+                runCatching {
+                    sceneActors = if (addActorAfterPicker) {
+                        StudioFilamentMovieActorStore.add(context, uri.toString())
+                    } else if (sceneActors.isEmpty()) {
+                        StudioFilamentMovieActorStore.add(context, uri.toString())
+                    } else {
+                        StudioFilamentMovieActorStore.replace(context, selectedActorIndex, uri.toString())
+                    }
+                }.onSuccess {
+                    sceneActors = StudioFilamentMovieActorStore.load(context)
+                    if (addActorAfterPicker) selectedActorIndex = sceneActors.lastIndex
+                    selectedModelUri = uri
+                    val active = sceneActors.getOrNull(selectedActorIndex)
+                    modelScale = active?.scale ?: 1f
+                    modelRotationY = active?.rotationYDegrees ?: 0f
+                    modelHeight = active?.verticalOffset ?: 0f
+                    animationIndex = active?.animationIndex ?: 0
+                    status = if (addActorAfterPicker) {
+                        "Character added to your offline movie scene. Choose each character below to adjust it."
+                    } else {
+                        "Character selected. Preparing the offline 3D preview…"
+                    }
+                }.onFailure {
+                    status = it.message ?: "Could not add this character to the scene."
+                }
             } else {
-                scenePreferences.edit().remove("model_uri").remove("animation_index").apply()
-                status = "Model selected for this session. This file provider does not allow the model to be remembered."
+                selectedModelUri = uri
+                status = "This file provider does not allow lasting access. The model can be previewed now, but cannot be included in a saved movie scene."
             }
+            addActorAfterPicker = false
+        } else {
+            addActorAfterPicker = false
         }
     }
 
@@ -133,6 +175,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             return@LaunchedEffect
         }
         runCatching {
+            activeViewer.destroyModel()
             activeViewer.loadModelGlb(ByteBuffer.wrap(bytes))
             check(activeViewer.asset != null) { "Filament could not load this GLB model." }
             activeViewer.transformToUnitCube()
@@ -140,7 +183,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             normalizedRootTransform = activeViewer.engine.transformManager.getTransform(rootInstance, FloatArray(16))
             activeViewer.autoPlayAnimations = animationPlaying
             animationCount = activeViewer.animator?.animationCount ?: 0
-            animationIndex = scenePreferences.getInt("animation_index", 0).coerceIn(0, (animationCount - 1).coerceAtLeast(0))
+            animationIndex = (sceneActors.getOrNull(selectedActorIndex)?.animationIndex
+                ?: scenePreferences.getInt("animation_index", 0)).coerceIn(0, (animationCount - 1).coerceAtLeast(0))
             activeViewer.activeAnimationIndex = animationIndex
             status = if (animationCount > 0) {
                 "Model loaded · $animationCount animation(s) available. This model is remembered on this phone."
@@ -190,25 +234,86 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             )
         }
         Text(status, color = Mint, fontSize = 11.sp, lineHeight = 16.sp)
-        Button(onClick = { picker.launch(arrayOf("model/gltf-binary", "application/octet-stream")) },
+        Button(onClick = { addActorAfterPicker = false; picker.launch(arrayOf("model/gltf-binary", "application/octet-stream")) },
             modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
-            Text(if (selectedModelUri == null) "CHOOSE 3D MODEL (.GLB)" else "CHANGE 3D MODEL", fontWeight = FontWeight.ExtraBold)
+            Text(if (selectedModelUri == null) "CHOOSE 3D CHARACTER (.GLB)" else "REPLACE SELECTED CHARACTER", fontWeight = FontWeight.ExtraBold)
         }
-        if (selectedModelUri != null) {
-            Button(onClick = {
-                viewer?.destroyModel()
-                normalizedRootTransform = null
-                selectedModelUri = null
-                scenePreferences.edit().remove("model_uri").apply()
-                animationCount = 0
-                animationIndex = 0
-                modelScale = 1f
-                modelRotationY = 0f
-                modelHeight = 0f
-                status = "3D model cleared from this scene."
-            }, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
-                Text("CLEAR REMEMBERED MODEL")
+        Button(
+            onClick = { addActorAfterPicker = true; picker.launch(arrayOf("model/gltf-binary", "application/octet-stream")) },
+            enabled = sceneActors.size < StudioFilamentMovieActorStore.MAX_ACTORS,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
+        ) {
+            Text("ADD ANOTHER CHARACTER · ${sceneActors.size}/7")
+        }
+        if (sceneActors.isNotEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(10.dp).height(170.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("CHARACTERS · LATER LAYERS APPEAR IN FRONT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    sceneActors.forEach { actor ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Button(
+                                onClick = {
+                                    selectedActorIndex = actor.index
+                                    selectedModelUri = Uri.parse(actor.uri)
+                                    modelScale = actor.scale
+                                    modelRotationY = actor.rotationYDegrees
+                                    modelHeight = actor.verticalOffset
+                                    animationIndex = actor.animationIndex
+                                    normalizedRootTransform = null
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (actor.index == selectedActorIndex) Midnight else Panel,
+                                    contentColor = if (actor.index == selectedActorIndex) Gold else White
+                                )
+                            ) {
+                                Text("CHARACTER ${actor.index + 1}${if (actor.index == selectedActorIndex) " · EDITING" else ""}", fontSize = 9.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    val selectedUri = selectedModelUri?.toString()
+                                    val updated = StudioFilamentMovieActorStore.move(context, actor.index, -1)
+                                    sceneActors = updated
+                                    selectedActorIndex = updated.indexOfFirst { it.uri == selectedUri }.coerceAtLeast(0)
+                                },
+                                enabled = actor.index > 0,
+                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
+                            ) { Text("↑", fontSize = 10.sp) }
+                            Button(
+                                onClick = {
+                                    val selectedUri = selectedModelUri?.toString()
+                                    val updated = StudioFilamentMovieActorStore.move(context, actor.index, 1)
+                                    sceneActors = updated
+                                    selectedActorIndex = updated.indexOfFirst { it.uri == selectedUri }.coerceAtLeast(0)
+                                },
+                                enabled = actor.index < sceneActors.lastIndex,
+                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
+                            ) { Text("↓", fontSize = 10.sp) }
+                            Button(
+                                onClick = {
+                                    val remaining = StudioFilamentMovieActorStore.remove(context, actor.index)
+                                    sceneActors = remaining
+                                    val nextIndex = actor.index.coerceAtMost((remaining.size - 1).coerceAtLeast(0))
+                                    selectedActorIndex = nextIndex
+                                    val next = remaining.getOrNull(nextIndex)
+                                    selectedModelUri = next?.uri?.let(Uri::parse)
+                                    modelScale = next?.scale ?: 1f
+                                    modelRotationY = next?.rotationYDegrees ?: 0f
+                                    modelHeight = next?.verticalOffset ?: 0f
+                                    animationIndex = next?.animationIndex ?: 0
+                                    viewer?.destroyModel()
+                                    normalizedRootTransform = null
+                                    status = "Character removed from this movie scene."
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                            ) { Text("×", fontSize = 12.sp) }
+                        }
+                    }
+                }
             }
         }
         if (selectedModelUri != null && animationCount >= 0) {
