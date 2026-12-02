@@ -84,6 +84,27 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertTrue(planner.completeBatch(second).contains(2L))
     }
 
+    @Test fun sameSecondaryTextureCanServeMultipleOutputsAndReleasesOnlyAfterLastFence() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(0, 120, 2))
+        planner.offer(frame(1, 90, 3))
+        planner.offer(frame(1, 200, 4))
+
+        val first = planner.poll().batch!!
+        val second = planner.poll().batch!!
+        assertEquals(3L, first.framesByInput.getValue(1).textureToken)
+        assertEquals(3L, second.framesByInput.getValue(1).textureToken)
+        assertEquals(2, planner.inFlightUseCount(3))
+
+        assertTrue(planner.completeBatch(first).contains(1L))
+        assertEquals(1, planner.inFlightUseCount(3))
+        assertTrue(planner.signalEndOfInput(0).contains(4L))
+        assertFalse(planner.signalEndOfInput(0).contains(3L))
+
+        assertEquals(listOf(2L, 3L), planner.completeBatch(second).sorted())
+    }
+
     @Test fun outputBackPressureDoesNotConsumeAnyInputFrames() {
         val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
         planner.offer(frame(0, 100, 1))
