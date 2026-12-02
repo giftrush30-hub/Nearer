@@ -160,3 +160,12 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         )
     }
 }
+
+
+/** Matches Media3 DefaultVideoCompositor's rule that the first registered input is on top. */
+internal object StudioGpuMedia3ZOrder {
+    fun defaultSourceOverZIndex(inputId: Int): Int {
+        require(inputId >= 0) { "Input ID must be non-negative." }
+        return -inputId
+    }
+}
