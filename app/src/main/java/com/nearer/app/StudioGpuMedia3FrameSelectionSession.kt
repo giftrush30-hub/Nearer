@@ -85,6 +85,7 @@ internal class StudioGpuMedia3FrameSelectionSession(
     private val nextToken = AtomicLong(1L)
     private val inFlightBatches = linkedMapOf<Long, StudioGpuMedia3FrameSelectionBatch>()
     private var pendingBatch: StudioGpuMedia3FrameSelectionBatch? = null
+    private var pendingBatchNeedsFinish = false
     private var closed = false
 
     init {
@@ -156,6 +157,14 @@ internal class StudioGpuMedia3FrameSelectionSession(
         var released = completeSignaledBatches()
         var published = 0
 
+        if (pendingBatchNeedsFinish) {
+            val failedBatch = checkNotNull(pendingBatch)
+            fences.finishBatch(failedBatch.batchId)
+            released += planner.completeBatch(failedBatch).count(leases::releaseOnGlThread)
+            pendingBatch = null
+            pendingBatchNeedsFinish = false
+        }
+
         while (true) {
             val pending = pendingBatch
             if (pending != null) {
@@ -190,6 +199,7 @@ internal class StudioGpuMedia3FrameSelectionSession(
                     } catch (cleanupFailure: Throwable) {
                         failure.addSuppressed(cleanupFailure)
                         pendingBatch = pending
+                        pendingBatchNeedsFinish = true
                     }
                     throw failure
                 }
@@ -214,6 +224,7 @@ internal class StudioGpuMedia3FrameSelectionSession(
             fences.finishBatch(batch.batchId)
             released += planner.completeBatch(batch).count(leases::releaseOnGlThread)
             pendingBatch = null
+            pendingBatchNeedsFinish = false
         }
         fences.finishAll().forEach { batchId ->
             val batch = inFlightBatches.remove(batchId)
@@ -228,27 +239,23 @@ internal class StudioGpuMedia3FrameSelectionSession(
     override fun close() {
         if (closed) return
         checkThread()
-        var failure: Throwable? = null
-        try {
-            pendingBatch?.let { batch ->
-                fences.finishBatch(batch.batchId)
-                planner.completeBatch(batch).forEach(leases::releaseOnGlThread)
-                pendingBatch = null
-            }
-            fences.finishAll().forEach { batchId ->
-                val batch = inFlightBatches.remove(batchId)
-                    ?: error("Fence tracker completed unknown Studio batch $batchId.")
-                planner.completeBatch(batch).forEach(leases::releaseOnGlThread)
-            }
-            planner.release().forEach(leases::releaseOnGlThread)
-            check(inFlightBatches.isEmpty()) { "Studio close left GPU batches in flight." }
-            check(leases.size() == 0) { "Studio frame-selection session closed with retained producer leases." }
-        } catch (caught: Throwable) {
-            failure = caught
-        } finally {
-            closed = true
+        pendingBatch?.let { batch ->
+            // finishBatch is intentionally called even for an output-back-pressured batch:
+            // it is harmless when no reads were submitted and protects the partial-failure path.
+            fences.finishBatch(batch.batchId)
+            planner.completeBatch(batch).forEach(leases::releaseOnGlThread)
+            pendingBatch = null
+            pendingBatchNeedsFinish = false
         }
-        failure?.let { throw it }
+        fences.finishAll().forEach { batchId ->
+            val batch = inFlightBatches.remove(batchId)
+                ?: error("Fence tracker completed unknown Studio batch $batchId.")
+            planner.completeBatch(batch).forEach(leases::releaseOnGlThread)
+        }
+        planner.release().forEach(leases::releaseOnGlThread)
+        check(inFlightBatches.isEmpty()) { "Studio close left GPU batches in flight." }
+        check(leases.size() == 0) { "Studio frame-selection session closed with retained producer leases." }
+        closed = true
     }
 
     private fun completeSignaledBatches(): Int {
