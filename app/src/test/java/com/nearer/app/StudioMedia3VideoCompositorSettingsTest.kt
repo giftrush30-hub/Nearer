@@ -2,6 +2,7 @@ package com.nearer.app
 
 import androidx.media3.common.util.Size
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioMedia3VideoCompositorSettingsTest {
