@@ -119,6 +119,7 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
 
             var closest: StudioGpuQueuedFrame? = null
             var closestDistance = Long.MAX_VALUE
+            var hasSelectionBoundary = false
             val iterator = secondaryQueue.iterator()
             while (iterator.hasNext()) {
                 val candidate = iterator.next()
@@ -129,10 +130,14 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
                 }
                 if (candidate.presentationTimeUs > primary.presentationTimeUs ||
                     (!iterator.hasNext() && inputId in endedInputs)) {
+                    hasSelectionBoundary = true
                     break
                 }
             }
-            if (closest == null) return StudioGpuMedia3FrameSelectionPoll(null, emptyList())
+            // Without a future frame (or EOS), a later secondary frame could still be closer.
+            if (!hasSelectionBoundary || closest == null) {
+                return StudioGpuMedia3FrameSelectionPoll(null, emptyList())
+            }
             selected[inputId] = closest
         }
 
