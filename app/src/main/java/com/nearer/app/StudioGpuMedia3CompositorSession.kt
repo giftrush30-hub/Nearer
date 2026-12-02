@@ -7,6 +7,7 @@ import androidx.media3.effect.GlTextureProducer
 import androidx.media3.common.util.UnstableApi
 import java.util.concurrent.atomic.AtomicLong
 
+@UnstableApi
 internal interface StudioGpuMedia3SessionLeaseStore {
     fun retain(token: Long, lease: StudioGpuMedia3InputLease): Boolean
     fun releaseOnGlThread(token: Long): Boolean
@@ -15,12 +16,14 @@ internal interface StudioGpuMedia3SessionLeaseStore {
     fun size(): Int
 }
 
+@UnstableApi
 internal interface StudioGpuMedia3SessionFenceController {
     fun pollCompletedReads(): Int
     fun finishAndReleaseTokens(textureTokens: List<Long>): Int
     fun finishAndReleaseAll(): Int
 }
 
+@UnstableApi
 internal fun interface StudioGpuMedia3BatchPublisher {
     fun renderAndPublish(
         batch: StudioGpuFrameBatch,
