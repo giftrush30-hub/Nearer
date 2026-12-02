@@ -519,8 +519,11 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
   private void onCompositionVideoFrameProcessorInputFrameProcessed(int textureId, long syncObject) {
     // CompositionVideoFrameProcessor's input is VideoCompositor's output.
     if (syncObject != 0L) {
-      GLES30.glWaitSync(syncObject, 0, GLES30.GL_TIMEOUT_IGNORED);
-      GLES30.glDeleteSync(syncObject);
+      try {
+        GLES30.glWaitSync(syncObject, 0, GLES30.GL_TIMEOUT_IGNORED);
+      } finally {
+        GLES30.glDeleteSync(syncObject);
+      }
     }
     checkState(contains(compositorOutputTextureReleases, textureId));
     compositorOutputTextureReleases.get(textureId).release();
