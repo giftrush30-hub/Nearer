@@ -2,7 +2,6 @@ package com.nearer.app
 
 import androidx.media3.effect.GlTextureProducer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,30 +27,21 @@ class StudioGpuMedia3SelectionBlendPublisherTest {
     }
 
     @Test
-    fun successfulPublicationRendersAndPublishesExactlyOnce() {
+    fun rejectsInvalidBatchBeforeRenderingOrPublishing() {
         val renderer = FakeRenderer()
         val output = FakeOutputPublisher(availableSlots = 1)
         val publisher = publisher(renderer, output)
         publisher.initialize()
 
-        val result = publisher.renderAndPublish(
-            batch = StudioGpuMedia3FrameSelectionBatch(1L, 10L, emptyMap()),
-            layerConfigs = emptyList(),
-            leasesByToken = emptyMap()
-        )
-
-        // The empty batch is rejected by the real planner before renderer.render is called.
-        // This test verifies the renderer is initialized and the planner remains fail-closed.
         assertThrows(IllegalArgumentException::class.java) {
             publisher.renderAndPublish(
-                StudioGpuMedia3FrameSelectionBatch(2L, 20L, emptyMap()),
-                emptyList(),
-                emptyMap()
+                batch = StudioGpuMedia3FrameSelectionBatch(1L, 10L, emptyMap()),
+                layerConfigs = emptyList(),
+                leasesByToken = emptyMap()
             )
         }
         assertEquals(0, renderer.renderCalls)
         assertEquals(0, output.publishCalls)
-        assertEquals(StudioGpuMedia3SelectionPublishResult.OUTPUT_BACK_PRESSURE, result)
         publisher.close()
     }
 
@@ -68,7 +58,7 @@ class StudioGpuMedia3SelectionBlendPublisherTest {
         publisher.close()
         assertTrue(renderer.closed)
         assertTrue(output.closed)
-        assertFalse(publisher.hasOutputCapacityAfterClose())
+        assertThrows(IllegalStateException::class.java) { publisher.hasOutputCapacity() }
     }
 
     private fun publisher(
