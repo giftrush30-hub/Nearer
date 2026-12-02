@@ -200,25 +200,37 @@ class StudioGpuMedia3FrameSelectionSessionTest {
         offer(f, 0, 3_000L, 51)
         offer(f, 1, 2_900L, 52)
         offer(f, 1, 3_100L, 53)
-        assertEquals(1, f.leases.size())
-        assertEquals(1, f.session.flush())
+        assertEquals(3, f.leases.size())
+        assertEquals(3, f.session.flush())
         assertEquals(0, f.leases.size())
         assertTrue(f.fences.pending.isEmpty())
-        assertEquals(1, f.producers.values.sumOf { it.released.size })
+        assertEquals(3, f.producers.values.sumOf { it.released.size })
         f.session.close()
     }
 
     @Test fun producerFenceIsWaitedBeforePublishingAndReleasedOnce() {
         val f = fixture()
         val producer = RecordingProducer()
-        val result = f.session.offerInputTexture(
+        val deletedFences = mutableListOf<Long>()
+        val leases = RecordingLeases()
+        val fences = RecordingFences()
+        val session = StudioGpuMedia3FrameSelectionSession(
+            inputIds = listOf(0, 1),
+            leases = leases,
+            fences = fences,
+            publisher = RecordingPublisher(),
+            layerConfigsAt = { emptyList() },
+            deleteProducerFence = { deletedFences += it }
+        )
+        val result = session.offerInputTexture(
             0, producer, GlTextureInfo(61, 161, -1, 640, 480),
             ColorInfo.SDR_BT709_LIMITED, 4_000L, producerSyncObject = 777L
         )
         assertEquals(StudioGpuMedia3SelectionOfferResult.ACCEPTED, result)
         // No batch can publish yet, but the producer fence remains with its lease.
         assertTrue(f.fences.producerWaits.isEmpty())
-        f.session.close()
+        session.close()
+        assertEquals(listOf(777L), deletedFences)
         assertEquals(listOf(4_000L), producer.released)
     }
 }
