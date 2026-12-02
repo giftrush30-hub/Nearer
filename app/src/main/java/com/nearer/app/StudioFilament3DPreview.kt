@@ -298,16 +298,14 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                     val selectedUriBeforeRemoval = selectedModelUri?.toString()
                                     val remaining = StudioFilamentMovieActorStore.remove(context, actor.index)
                                     sceneActors = remaining
-                                    val preservedSelection = remaining.indexOfFirst { it.uri == selectedUriBeforeRemoval }
-                                    val selectionChanged = preservedSelection < 0
-                                    val nextIndex = if (selectionChanged) {
-                                        actor.index.coerceAtMost((remaining.size - 1).coerceAtLeast(0))
-                                    } else {
-                                        preservedSelection
-                                    }
-                                    selectedActorIndex = nextIndex
-                                    if (selectionChanged) {
-                                        val next = remaining.getOrNull(nextIndex)
+                                    val selection = StudioFilamentActorSelectionPlanner.afterRemoval(
+                                        remainingActors = remaining,
+                                        removedIndex = actor.index,
+                                        previouslySelectedUri = selectedUriBeforeRemoval
+                                    )
+                                    selectedActorIndex = selection.selectedIndex
+                                    if (selection.selectionChanged) {
+                                        val next = selection.selectedActor
                                         selectedModelUri = next?.uri?.let(Uri::parse)
                                         modelScale = next?.scale ?: 1f
                                         modelRotationY = next?.rotationYDegrees ?: 0f
