@@ -73,7 +73,8 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         configs: List<StudioGpuMedia3BlendLayerConfig>,
         leasesByToken: Map<Long, StudioGpuMedia3InputLease>,
         outputWidth: Int = 1920,
-        outputHeight: Int = 1080
+        outputHeight: Int = 1080,
+        maxFrameTimestampSkewUs: Long = StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US
     ): StudioGpuMedia3BlendBatchPlan {
         val errors = mutableListOf<String>()
         if (batch.framesByInput.size !in 1..StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
@@ -81,6 +82,7 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         }
         if (batch.presentationTimeUs < 0L) errors += "Batch presentation timestamp cannot be negative."
         if (outputWidth <= 0 || outputHeight <= 0) errors += "Output dimensions must be positive."
+        if (maxFrameTimestampSkewUs < 0L) errors += "Maximum frame timestamp skew cannot be negative."
         val batchColorInfos = batch.framesByInput.values.mapNotNull { leasesByToken[it.textureToken]?.colorInfo }.distinct()
         if (batchColorInfos.size > 1) errors += "All GPU blend inputs must use the same ColorInfo."
         if (batchColorInfos.any { ColorInfo.isTransferHdr(it) }) {
@@ -121,16 +123,17 @@ internal object StudioGpuMedia3BlendBatchPlanner {
             if (lease.presentationTimeUs != frame.presentationTimeUs) {
                 errors += "Input ${config.inputId} lease timestamp does not match its synchronized frame."
             }
-            // Both timestamps have already been validated as non-negative. Subtract the
-            // smaller from the larger so Long.MAX_VALUE - 0 stays representable; abs(a - b)
-            // can overflow to a negative value and incorrectly accept a wildly stale frame.
+            // The primary frame defines output cadence; a nearest secondary frame may have
+            // a different source PTS. Keep the legacy 1 ms default, and require callers using
+            // nearest-frame selection to opt into an explicit bounded skew. Both PTS values
+            // are non-negative, so subtracting the smaller from the larger cannot overflow.
             val delta = if (frame.presentationTimeUs >= batch.presentationTimeUs) {
                 frame.presentationTimeUs - batch.presentationTimeUs
             } else {
                 batch.presentationTimeUs - frame.presentationTimeUs
             }
-            if (delta > StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US) {
-                errors += "Input ${config.inputId} is outside the 1 ms batch timestamp tolerance."
+            if (delta > maxFrameTimestampSkewUs) {
+                errors += "Input ${config.inputId} exceeds the configured ${maxFrameTimestampSkewUs} us frame timestamp skew."
             }
             val transformPlan = StudioGpuOverlayTransformPlanner.plan(
                 overlayWidth = lease.width,
