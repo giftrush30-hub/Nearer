@@ -26,7 +26,8 @@ class StudioGpuMedia3FenceLeaseLedgerTest {
         assertEquals(listOf(1L), ledger.complete(listOf(1L, 3L)))
         assertEquals(2, ledger.outstandingUseCount(3L))
         assertEquals(2, ledger.outstandingUseCount(2L))
-        assertEquals(listOf(2L, 3L), ledger.complete(listOf(2L, 3L)))
+        // Token 2 is still referenced by the third batch; token 3 is now safe.
+        assertEquals(listOf(3L), ledger.complete(listOf(2L, 3L)))
         assertEquals(listOf(2L, 4L), ledger.complete(listOf(2L, 4L)))
     }
 
