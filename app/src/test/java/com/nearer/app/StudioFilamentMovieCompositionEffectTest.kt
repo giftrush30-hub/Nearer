@@ -12,6 +12,8 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@androidx.media3.common.util.UnstableApi
+@OptIn(androidx.media3.common.util.ExperimentalApi::class)
 class StudioFilamentMovieCompositionEffectTest {
     private fun scene() = StudioFilamentMovieScene(
         durationMs = 1_000L,
