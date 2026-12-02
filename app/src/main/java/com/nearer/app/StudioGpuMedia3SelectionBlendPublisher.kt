@@ -18,8 +18,8 @@ import androidx.media3.common.util.UnstableApi
 internal class StudioGpuMedia3SelectionBlendPublisher(
     private val outputWidth: Int,
     private val outputHeight: Int,
-    private val renderer: StudioGpuBlendPassRenderer,
-    private val outputPool: StudioGpuMedia3OutputTexturePool,
+    private val renderer: StudioGpuMedia3BlendRenderer,
+    private val outputPool: StudioGpuMedia3OutputTexturePublisher,
     private val maxFrameTimestampSkewUs: Long = StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US
 ) : StudioGpuMedia3SelectionBatchPublisher, AutoCloseable {
     private val ownerThreadId = Thread.currentThread().id
