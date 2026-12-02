@@ -89,6 +89,7 @@ internal class StudioGpuMedia3VideoCompositor(
                     textureProducer.releaseOutputTexture(presentationTimeUs)
                     return@execute
                 }
+                var ownershipTransferred = false
                 try {
                     val ids = synchronized(registeredInputIds) { registeredInputIds.toList() }
                     check(inputIndex in ids) { "Unregistered Studio compositor input $inputIndex." }
@@ -100,12 +101,19 @@ internal class StudioGpuMedia3VideoCompositor(
                             "Studio compositor initialization queue is full for input $inputIndex."
                         }
                         queue.addLast(pending)
+                        ownershipTransferred = true
                         if (inputIndex == ids.first()) initializeFromPrimary(inputTexture)
                     } else {
+                        // Once offered, the session owns release responsibility even if a
+                        // downstream render fails while draining this newly accepted frame.
+                        ownershipTransferred = true
                         offer(pending)
                     }
                 } catch (failure: Throwable) {
-                    textureProducer.releaseOutputTexture(presentationTimeUs)
+                    if (!ownershipTransferred) {
+                        runCatching { textureProducer.releaseOutputTexture(presentationTimeUs) }
+                            .exceptionOrNull()?.let(failure::addSuppressed)
+                    }
                     reportError(failure, presentationTimeUs)
                 }
             }
@@ -125,8 +133,17 @@ internal class StudioGpuMedia3VideoCompositor(
             if (released || inputIndex !in registeredInputIds) return@execute
             if (!endedInputs.add(inputIndex)) return@execute
             if (session == null) {
-                pendingByInput[inputIndex]?.forEach { it.producer.releaseOutputTexture(it.presentationTimeUs) }
-                pendingByInput[inputIndex]?.clear()
+                if (inputIndex == registeredInputIds.firstOrNull()) {
+                    // The primary stream defines output cadence. Without its first frame no
+                    // composition can ever be produced, so release every buffered secondary.
+                    pendingByInput.values.forEach { queue ->
+                        queue.forEach { it.producer.releaseOutputTexture(it.presentationTimeUs) }
+                        queue.clear()
+                    }
+                } else {
+                    pendingByInput[inputIndex]?.forEach { it.producer.releaseOutputTexture(it.presentationTimeUs) }
+                    pendingByInput[inputIndex]?.clear()
+                }
             } else {
                 try {
                     session?.signalEndOfInput(inputIndex)
@@ -194,6 +211,12 @@ internal class StudioGpuMedia3VideoCompositor(
         val width = requestedSize.width.takeIf { it > 0 } ?: primaryTexture.width
         val height = requestedSize.height.takeIf { it > 0 } ?: primaryTexture.height
 
+        require(StudioGpuBlendPassRenderer.validateDimensions(width, height).isEmpty()) {
+            StudioGpuBlendPassRenderer.validateDimensions(width, height).joinToString()
+        }
+        require(StudioGpuMedia3OutputPoolPolicy.validate(width, height, outputCapacity).isEmpty()) {
+            StudioGpuMedia3OutputPoolPolicy.validate(width, height, outputCapacity).joinToString()
+        }
         val registry = StudioGpuMedia3LeaseRegistry()
         val renderer = StudioGpuBlendPassRenderer()
         lateinit var frameSession: StudioGpuMedia3FrameSelectionSession
@@ -254,7 +277,19 @@ internal class StudioGpuMedia3VideoCompositor(
             }
             endedInputs.forEach { id -> frameSession.signalEndOfInput(id) }
         } catch (failure: Throwable) {
+            runCatching { session?.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+            session = null
             runCatching { blendPublisher.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+            outputPool = null
+            publisher = null
+            leases = null
+            pendingByInput.values.forEach { queue ->
+                queue.forEach { pending ->
+                    runCatching { pending.producer.releaseOutputTexture(pending.presentationTimeUs) }
+                        .exceptionOrNull()?.let(failure::addSuppressed)
+                }
+                queue.clear()
+            }
             throw failure
         }
     }
