@@ -77,12 +77,18 @@ internal object StudioCompositorLayoutPlanner {
  * Media3 adapter for per-sequence placement, scale, rotation and alpha.
  * It does not claim to implement non-source-over blend modes or masks.
  */
+/** Optional bridge for per-sequence GPU blend modes in the live Media3 compositor. */
+internal interface StudioGpuMedia3BlendModeSettings {
+    fun blendModeCodeForInput(inputId: Int): Int
+}
+
 @UnstableApi
 internal class StudioMedia3VideoCompositorSettings(
     layouts: List<StudioCompositorLayerLayout>,
     private val fallbackOutputSize: Size = Size(1920, 1080),
-    private val crossfadeTransitions: List<StudioCrossfadeTransitionWindow> = emptyList()
-) : VideoCompositorSettings {
+    private val crossfadeTransitions: List<StudioCrossfadeTransitionWindow> = emptyList(),
+    private val blendModeCodes: Map<Int, Int> = emptyMap()
+) : VideoCompositorSettings, StudioGpuMedia3BlendModeSettings {
     private val compilation = StudioCompositorLayoutPlanner.plan(layouts)
     private val byInputId = compilation.placements.associateBy { it.inputId }
 
@@ -93,6 +99,10 @@ internal class StudioMedia3VideoCompositorSettings(
         require(fallbackOutputSize.width > 0 && fallbackOutputSize.height > 0) {
             "Output dimensions must be positive."
         }
+        require(blendModeCodes.keys.all { it >= 0 }) { "Blend-mode input IDs must be non-negative." }
+        require(blendModeCodes.values.all {
+            it in StudioGpuBlendShaderProgram.MODE_NORMAL..StudioGpuBlendShaderProgram.MODE_LIGHTEN
+        }) { "A composition contains an unsupported GPU blend mode." }
     }
 
     override fun getOutputSize(inputSizes: MutableList<Size>): Size {
@@ -118,6 +128,9 @@ internal class StudioMedia3VideoCompositorSettings(
     }
 
     fun zIndexFor(inputId: Int): Int = byInputId[inputId]?.zIndex ?: inputId
+
+    override fun blendModeCodeForInput(inputId: Int): Int =
+        blendModeCodes[inputId] ?: StudioGpuBlendShaderProgram.MODE_NORMAL
 
     fun validationErrors(): List<String> = compilation.errors
 }
