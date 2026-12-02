@@ -74,6 +74,12 @@ A real Studio graph must implement the public `VideoGraph` contract and own its 
 - Renderer failure, listener failure, and teardown after partial initialization.
 - GLES instrumentation tests on real supported devices for shader output, texture orientation, alpha, color handling, and resource cleanup. JVM/Robolectric tests alone cannot validate actual GPU pixels.
 
+## Additional Media3 lifecycle hazards confirmed from source/API review
+
+- `OnInputFrameProcessedListener.onInputFrameProcessed(textureId, syncObject)` transfers a GL sync object whose ownership must be discharged: delete every non-zero sync object after the callback's synchronization/cleanup work. Do not copy the stock `MultipleInputVideoGraph` callback verbatim; its 1.11.1 implementation releases the compositor texture but does not delete this callback sync object. Upstream issue androidx/media#3519 documents a repeatable descriptor leak on Adreno during long multi-input processing.
+- `VideoGraph.Listener.onOutputFrameAvailableForRendering(timeUs, isRedrawnFrame)` distinguishes normal queued output from a redraw. A redrawn frame is rendered directly and must not be passed to `renderOutputFrame` again. For manual rendering, call `renderOutputFrame` exactly once for each normal available frame; for automatic rendering, preserve the factory's automatic scheduling contract.
+- A valid graph must accept a one-input composition as well as multiple inputs. The current Studio synchronizer/session/batch planner now support 1..8 inputs; retain this behaviour when the graph adapter is added.
+
 ## Required preview/export parity fixtures
 
 Use deterministic generated test media (not user media) containing:
@@ -115,6 +121,9 @@ This avoids reflection and avoids modifying or copying Media3 private classes. T
 - `DefaultVideoFrameProcessor.Factory.Builder.setTextureOutput(...)` enables texture output; without it the processor does not produce compositor input textures.
 - Texture output has a bounded capacity. Capacity exhaustion is back-pressure, not permission to drop producer ownership or recycle a texture early.
 - `GlTextureProducer.Listener.onTextureRendered` includes a GL sync object. The consumer must wait/synchronize correctly before sampling, and call `releaseOutputTexture(presentationTimeUs)` only after sampling is complete.
+- Important API distinction: the public `VideoCompositor.queueInputTexture(inputIndex, producer, texture, colorInfo, presentationTimeUs)` method does **not** accept a producer sync handle. The `DefaultVideoFrameProcessor.Factory.Builder.setTextureOutput` callback does receive `syncObject` as its fourth argument. A custom graph must preserve that callback value in its own internal hand-off (for example, a graph-private `queueInputTextureFromProcessor(..., syncObject)` entry point); it must not pretend the public `VideoCompositor` method carries the fence.
+- Treat `syncObject == 0` as producer-fence creation failure when the callback supplied it. Do not silently convert that failure into `null` and sample anyway. When producer and compositor work are deliberately serialized on the same shared EGL context/executor, the graph may use that shared-context ordering contract instead of a cross-context wait. If contexts differ, require a valid shared sync object and wait before sampling; otherwise perform a safe texture import/copy or reject the configuration.
+- The stock `MultipleInputVideoGraph` demonstrates the shared-context route: its per-input texture-output callback receives the sync handle, but its compositor hand-off uses the shared GL executor/context and the public compositor method (which has no sync parameter). NeaRer's custom graph must make this choice explicit and test it rather than mixing the two synchronization models.
 - The stock multi-input graph creates one pre-processor per input, a compositor, and a final composition processor. Its factory currently requires a `DefaultVideoFrameProcessor.Factory` and constructs `DefaultVideoCompositor` itself; that is why a custom `VideoCompositor` cannot be injected into the stock graph.
 - The stock `DefaultVideoCompositor` documents SDR/same-`ColorInfo` constraints. NeaRer's custom compositor must explicitly define supported color formats and reject or safely fall back for unsupported HDR/mixed-color inputs.
 - The graph's input surfaces are provided by the per-input processors. `registerInput` must create the processor and register its compositor source before accepting queued frames.
