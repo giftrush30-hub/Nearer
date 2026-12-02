@@ -98,6 +98,10 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("androidx.media3:media3-transformer:1.11.1")
     implementation("androidx.media3:media3-effect:1.11.1")
+    // HardwareBuffer/EGLImage bridge used by Media3's shared preview/export FrameProcessor.
+    implementation("androidx.media3:media3-effect-ndk:1.11.1")
+    // Native-fence compatibility on Android 8–12 without per-frame glFinish stalls.
+    implementation("androidx.graphics:graphics-core:1.0.4")
     implementation("com.google.oboe:oboe:1.11.0")
     // API-34-compatible offline glTF 2.0 scene preview and skeletal animation runtime.
     implementation("com.google.android.filament:filament-utils-android:1.75.1")
