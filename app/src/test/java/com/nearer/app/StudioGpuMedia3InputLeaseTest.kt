@@ -33,7 +33,7 @@ class StudioGpuMedia3InputLeaseTest {
         colorInfo = ColorInfo.SDR_BT709_LIMITED,
         presentationTimeUs = timestamp,
         producerSyncObject = producerSyncObject,
-        deleteProducerFence = deletedFences::add
+        deleteProducerFence = { deletedFences.add(it); Unit }
     )
 
     @Test fun retainsTextureAndColorMetadataWithoutTakingTextureOwnership() {
