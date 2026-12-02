@@ -47,7 +47,9 @@ internal data class StudioOfflineMovieExportRequest(
     val videoBitrate: Int? = null,
     val transmuxVideo: Boolean = false,
     val allowTrimOptimization: Boolean = false,
-    val expectedVideoHeight: Int? = null
+    val expectedVideoHeight: Int? = null,
+    /** Optional locally imported 3D scene, composited by Media3 during final video rendering. */
+    val filamentScene: StudioFilamentMovieScene? = null
 )
 
 internal data class StudioOfflineMovieExportResult(
@@ -90,7 +92,7 @@ internal object StudioOfflineMovieExportCoordinator {
         }
 
         // Untouched single MP4 projects can be saved by copying the existing encoded file.
-        request.fastCopySourceUri?.let { sourceUri ->
+        request.fastCopySourceUri?.takeIf { request.filamentScene == null }?.let { sourceUri ->
             progress("Saving original movie without re-encoding", 0)
             val result = withContext(Dispatchers.IO) {
                 val uri = Uri.parse(sourceUri)
@@ -212,17 +214,46 @@ internal object StudioOfflineMovieExportCoordinator {
             }
             aacOnly = encodedAudio.file
 
-            progress(if (request.transmuxVideo) "Joining compatible MP4 clips without re-encoding" else "Rendering video and visual effects", null)
-            val renderComposition = if (request.transmuxVideo) {
-                Composition.Builder(request.composition.sequences).setTransmuxVideo(true).build()
-            } else request.composition
+            val compositionWithScene = request.filamentScene?.let { scene ->
+                StudioFilamentMovieCompositionEffectApplier.apply(request.composition, scene)
+            } ?: request.composition
+
+            // Filament overlays require actual decoded frames; transmux and trim-copy shortcuts
+            // would bypass the effect, so they are deliberately disabled for a 3D scene.
+            val hasVisualEffects = request.composition.effects.videoEffects.isNotEmpty() ||
+                request.composition.sequences.any { sequence ->
+                    sequence.editedMediaItems.any { item -> item.effects.videoEffects.isNotEmpty() }
+                }
+            val useVideoTransmux = request.transmuxVideo &&
+                request.filamentScene == null && !hasVisualEffects
+            progress(if (useVideoTransmux) "Joining compatible MP4 clips without re-encoding" else "Rendering video and visual effects", null)
+            val renderComposition = if (useVideoTransmux) {
+                Composition.Builder(compositionWithScene.sequences)
+                    .setVideoCompositorSettings(compositionWithScene.videoCompositorSettings)
+                    .setEffects(compositionWithScene.effects)
+                    .setTransmuxAudio(compositionWithScene.transmuxAudio)
+                    .setTransmuxVideo(true)
+                    .setHdrMode(compositionWithScene.hdrMode)
+                    .experimentalSetForceAudioTrack(compositionWithScene.forceAudioTrack)
+                    .experimentalSetRetainHdrFromUltraHdrImage(compositionWithScene.retainHdrFromUltraHdrImage)
+                    .build()
+            } else compositionWithScene
+            if (request.filamentScene != null) {
+                progress("Rendering offline 3D characters with the movie", null)
+            }
             try {
-                renderVideoOnly(context, renderComposition, videoOnly, request.allowTrimOptimization, request.videoBitrate)
+                renderVideoOnly(
+                    context,
+                    renderComposition,
+                    videoOnly,
+                    request.allowTrimOptimization && request.filamentScene == null,
+                    request.videoBitrate
+                )
             } catch (failure: Throwable) {
-                if (!request.transmuxVideo || cancelled()) throw failure
+                if (!useVideoTransmux || cancelled()) throw failure
                 videoOnly.delete()
                 progress("Fast join was not supported by this device; switching to normal rendering", null)
-                renderVideoOnly(context, request.composition, videoOnly, false, request.videoBitrate)
+                renderVideoOnly(context, compositionWithScene, videoOnly, false, request.videoBitrate)
             }
 
             check(!cancelled()) { "Movie export was cancelled." }
@@ -274,7 +305,7 @@ internal object StudioOfflineMovieExportCoordinator {
                 videoSamples = muxed.videoSamples,
                 audioSamples = muxed.audioSamples,
                 bytes = muxed.bytes,
-                warnings = cuePlan.warnings
+                warnings = cuePlan.warnings + if (request.transmuxVideo && !useVideoTransmux) listOf("Fast video joining was disabled because the selected visual effects must be rendered into the frames.") else emptyList()
             )
         } finally {
             videoOnly.delete()

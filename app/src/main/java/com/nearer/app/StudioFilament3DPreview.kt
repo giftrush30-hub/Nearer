@@ -48,7 +48,7 @@ private object StudioFilamentInitializer {
     }
 }
 
-private fun readLocalGlb(context: android.content.Context, uri: Uri): ByteArray {
+internal fun readLocalGlb(context: android.content.Context, uri: Uri): ByteArray {
     // Prefer the provider's descriptor so a known-oversized file is rejected before payload reads.
     // Some document providers do not expose an AssetFileDescriptor; retain the bounded stream fallback.
     val descriptor = runCatching {
@@ -75,13 +75,16 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var viewer by remember { mutableStateOf<ModelViewer?>(null) }
     var status by remember { mutableStateOf("Choose a local GLB model to begin.") }
     var animationCount by remember { mutableStateOf(0) }
-    var animationIndex by remember { mutableStateOf(0) }
+    var animationIndex by remember(context) { mutableStateOf(scenePreferences.getInt("animation_index", 0).coerceAtLeast(0)) }
     var animationPlaying by remember { mutableStateOf(true) }
     var normalizedRootTransform by remember { mutableStateOf<FloatArray?>(null) }
     var modelScale by remember(context) { mutableStateOf(scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
     var modelRotationY by remember(context) { mutableStateOf(scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
     var modelHeight by remember(context) { mutableStateOf(scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
     val transformSettings = StudioFilamentTransformSettings(modelScale, modelRotationY, modelHeight)
+    LaunchedEffect(animationIndex) {
+        scenePreferences.edit().putInt("animation_index", animationIndex).apply()
+    }
     LaunchedEffect(modelScale, modelRotationY, modelHeight) {
         scenePreferences.edit().putFloat("scale", modelScale)
             .putFloat("rotation_y", modelRotationY).putFloat("height", modelHeight).apply()
@@ -106,7 +109,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                 scenePreferences.edit().putString("model_uri", uri.toString()).apply()
                 status = "Model selected. Preparing the offline 3D preview…"
             } else {
-                scenePreferences.edit().remove("model_uri").apply()
+                scenePreferences.edit().remove("model_uri").remove("animation_index").apply()
                 status = "Model selected for this session. This file provider does not allow the model to be remembered."
             }
         }
@@ -137,8 +140,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             normalizedRootTransform = activeViewer.engine.transformManager.getTransform(rootInstance, FloatArray(16))
             activeViewer.autoPlayAnimations = animationPlaying
             animationCount = activeViewer.animator?.animationCount ?: 0
-            animationIndex = 0
-            activeViewer.activeAnimationIndex = 0
+            animationIndex = scenePreferences.getInt("animation_index", 0).coerceIn(0, (animationCount - 1).coerceAtLeast(0))
+            activeViewer.activeAnimationIndex = animationIndex
             status = if (animationCount > 0) {
                 "Model loaded · $animationCount animation(s) available. This model is remembered on this phone."
             } else {
@@ -172,7 +175,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             Text("3D SCENE STUDIO", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded skeletal and transform animations can play offline.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded animations work offline; the selected animation is also used when you export your movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
                 factory = { viewContext ->
@@ -237,6 +240,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             Button(onClick = {
                 if (animationCount > 0) {
                     animationIndex = (animationIndex + 1) % animationCount
+                    scenePreferences.edit().putInt("animation_index", animationIndex).apply()
                     viewer?.activeAnimationIndex = animationIndex
                 }
             }, enabled = animationCount > 1, modifier = Modifier.weight(1f),
