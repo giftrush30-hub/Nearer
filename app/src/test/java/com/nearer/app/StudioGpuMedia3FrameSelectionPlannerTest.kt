@@ -293,4 +293,17 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertEquals(listOf(3L), planner.completeBatch(second))
         assertEquals(0, planner.inFlightUseCount(3))
     }
+
+    @Test fun endedSecondaryWithNoFramesReleasesImpossiblePrimaryOutputs() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(0, 200, 2))
+
+        assertTrue(planner.signalEndOfInput(1).isEmpty())
+        val poll = planner.poll()
+        assertNull(poll.batch)
+        assertEquals(listOf(1L, 2L), poll.releasedTextureTokens.sorted())
+        assertEquals(0, planner.queuedFrameCount(0))
+        assertEquals(0, planner.queuedFrameCount(1))
+    }
 }
