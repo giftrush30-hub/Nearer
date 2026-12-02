@@ -29,11 +29,16 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        // Robolectric downloads Android framework jars at test runtime. Use Maven Central's
-        // canonical host because repo1 returned HTTP 429 in repeated CI runs.
+        // Robolectric's instrumented Android framework jars are large. Maven Central
+        // rate-limits parallel CI downloads, so prefer Google's Maven Central mirror.
+        // The mirror is maintained for Maven Central artifacts and is used upstream by
+        // Robolectric itself; it avoids repeatedly failing CI with HTTP 429 responses.
         unitTests.all {
-            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
-            it.systemProperty("robolectric.dependency.repo.id", "central")
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2"
+            )
+            it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
         }
     }
 
