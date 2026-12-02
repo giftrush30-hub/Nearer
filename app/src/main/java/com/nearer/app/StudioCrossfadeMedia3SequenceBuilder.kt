@@ -45,14 +45,14 @@ internal object StudioCrossfadeMedia3SequenceBuilder {
             val foreground = base.first()
             val background = base.last().copy(inputId = items.size, zIndex = 0)
             plan.clips.map { window ->
-                foreground.copy(inputId = window.inputId, zIndex = window.inputId + 1)
+                foreground.copy(inputId = window.inputId, zIndex = items.size - window.inputId)
             } + background
         } else {
             plan.clips.map { window ->
                 StudioCompositorLayerLayout(
                     inputId = window.inputId,
                     left = -1f, bottom = -1f, right = 1f, top = 1f,
-                    zIndex = window.inputId
+                    zIndex = items.size - window.inputId
                 )
             }
         }
