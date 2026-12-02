@@ -199,6 +199,19 @@ class StudioGpuMedia3CompositorSessionTest {
         f.session.close()
     }
 
+    @Test fun negativeProducerFenceRejectsFrameAndReleasesProducerSlot() {
+        val f = fixture()
+        val producer = RecordingProducer()
+        val result = f.session.offerInputTexture(
+            0, producer, GlTextureInfo(32, 132, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 2_600_000L, producerSyncObject = -1L
+        )
+        assertEquals(StudioGpuMedia3OfferResult.INVALID_PRODUCER_FENCE, result)
+        assertEquals(listOf(2_600_000L), producer.released)
+        assertEquals(0, f.leases.size())
+        f.session.close()
+    }
+
     @Test fun unknownInputIsReleasedImmediately() {
         val f = fixture()
         val producer = RecordingProducer()
