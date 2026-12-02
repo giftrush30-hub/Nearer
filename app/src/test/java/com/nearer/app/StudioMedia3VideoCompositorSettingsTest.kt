@@ -22,6 +22,12 @@ class StudioMedia3VideoCompositorSettingsTest {
         assertEquals(720, settings.getOutputSize(mutableListOf()).height)
     }
 
+    @Test fun defaultMedia3SourceOverKeepsFirstRegisteredInputOnTop() {
+        val backToFront = listOf(0, 1, 2)
+            .sortedBy(StudioGpuMedia3ZOrder::defaultSourceOverZIndex)
+        assertEquals(listOf(2, 1, 0), backToFront)
+    }
+
     @Test fun unconfiguredInputsUseStableInputOrder() {
         val settings = StudioMedia3VideoCompositorSettings(emptyList())
         assertEquals(0, settings.zIndexFor(0))
