@@ -51,8 +51,9 @@ class StudioGpuMedia3FrameSelectionSessionTest {
             pending.remove(batchId)
         }
         override fun finishAll(): List<Long> {
-            val result = pending.keys.toList()
+            val result = pending.keys.toMutableList()
             pending.clear()
+            while (completed.isNotEmpty()) result += completed.removeFirst()
             return result
         }
         fun signal(batchId: Long) {
