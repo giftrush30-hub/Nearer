@@ -111,6 +111,31 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertEquals(listOf(2L, 3L), planner.completeBatch(second).sorted())
     }
 
+
+    @Test fun forgedBatchPayloadCannotReleaseAnotherOutputTextureLease() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(0, 120, 2))
+        planner.offer(frame(1, 90, 3))
+        planner.offer(frame(1, 200, 4))
+
+        val first = planner.poll().batch!!
+        val second = planner.poll().batch!!
+        assertEquals(2, planner.inFlightUseCount(3))
+
+        val forged = first.copy(framesByInput = mapOf(0 to first.framesByInput.getValue(0)))
+        try {
+            planner.completeBatch(forged)
+            fail("A batch with a modified frame map must not complete GPU reads.")
+        } catch (expected: IllegalStateException) {
+            assertEquals(2, planner.inFlightUseCount(3))
+        }
+
+        assertTrue(planner.completeBatch(first).contains(1L))
+        assertEquals(1, planner.inFlightUseCount(3))
+        assertEquals(listOf(2L, 3L), planner.completeBatch(second).sorted())
+    }
+
     @Test fun prunesSecondaryFramesAgainstNextPrimaryAndDefersSelectedTextureRelease() {
         val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
         planner.offer(frame(0, 100, 1))
