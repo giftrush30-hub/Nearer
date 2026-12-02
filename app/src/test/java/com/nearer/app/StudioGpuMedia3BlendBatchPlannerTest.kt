@@ -259,4 +259,21 @@ class StudioGpuMedia3BlendBatchPlannerTest {
             StudioGpuMedia3BlendBatchPlanner.plan(duplicateTokens, configs(), leases()).isValid
         )
     }
+    @Test fun rejectsExtremeTimestampDeltaWithoutOverflow() {
+        val extremeBatch = StudioGpuFrameBatch(
+            presentationTimeUs = 0L,
+            framesByInput = linkedMapOf(
+                0 to StudioGpuQueuedFrame(0, Long.MAX_VALUE, 11L),
+                1 to StudioGpuQueuedFrame(1, 0L, 12L)
+            )
+        )
+        val extremeLeases = mapOf(
+            11L to lease(0, 21, Long.MAX_VALUE),
+            12L to lease(1, 22, 0L)
+        )
+        val plan = StudioGpuMedia3BlendBatchPlanner.plan(extremeBatch, configs(), extremeLeases)
+        assertFalse("A frame at Long.MAX_VALUE must not match a batch at zero.", plan.isValid)
+        assertTrue(plan.errors.any { it.contains("timestamp tolerance") })
+    }
+
 }
