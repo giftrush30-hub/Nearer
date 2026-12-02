@@ -58,4 +58,25 @@ class StudioGlbBoundedReaderTest {
         assertTrue(failure is IllegalArgumentException)
         assertEquals("GLB import byte limit must be positive.", failure?.message)
     }
+    @Test fun rejectsKnownOversizedProviderFileBeforeReading() {
+        val failure = runCatching {
+            StudioGlbBoundedReader.rejectKnownSize(5L, maxBytes = 4)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("mobile import limit") == true)
+    }
+
+    @Test fun acceptsUnknownOrExactProviderSize() {
+        StudioGlbBoundedReader.rejectKnownSize(-1L, maxBytes = 4)
+        StudioGlbBoundedReader.rejectKnownSize(4L, maxBytes = 4)
+    }
+
+    @Test fun rejectsNonPositiveMetadataLimit() {
+        val failure = runCatching {
+            StudioGlbBoundedReader.rejectKnownSize(1L, maxBytes = 0)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals("GLB import byte limit must be positive.", failure?.message)
+    }
+
 }
