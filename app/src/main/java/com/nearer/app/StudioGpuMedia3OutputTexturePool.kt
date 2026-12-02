@@ -19,7 +19,8 @@ internal class StudioGpuMedia3OutputTexturePool(
     private val width: Int,
     private val height: Int,
     private val capacity: Int,
-    private val listener: GlTextureProducer.Listener
+    private val listener: GlTextureProducer.Listener,
+    private val onOutputSlotReleased: (() -> Unit)? = null
 ) : GlTextureProducer, AutoCloseable {
     private data class Slot(val texture: GlTextureInfo)
 
@@ -110,12 +111,17 @@ internal class StudioGpuMedia3OutputTexturePool(
 
     /** Media3 calls this when it has finished consuming the output texture. Any thread is allowed. */
     override fun releaseOutputTexture(presentationTimeUs: Long) {
-        synchronized(this) {
+        val released = synchronized(this) {
             val queue = inUseByTimestamp[presentationTimeUs] ?: return
             val slot = queue.pollFirst() ?: return
             if (queue.isEmpty()) inUseByTimestamp.remove(presentationTimeUs)
             freeSlots.addLast(slot)
+            true
         }
+        // The compositor session can now retry a batch held under output back-pressure.
+        // The callback is deliberately outside the pool lock; the owner decides whether to
+        // execute directly or marshal onto its serialized GL executor.
+        if (released) onOutputSlotReleased?.invoke()
     }
 
     /** Propagate flush and reclaim slots after downstream has flushed its queued outputs. */

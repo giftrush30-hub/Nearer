@@ -56,3 +56,18 @@ The Movie Editor-related branch sweep screened 80 candidate branches and compare
 - Older branches were not merged wholesale because doing so would reintroduce stale code or duplicate current modules.
 
 No branch was deleted. The audit was consolidation-only: preserve main's newer implementation and only bring in missing work when it is demonstrably additive and compatible.
+
+## Nearest-frame session groundwork (not yet the active graph compositor)
+
+- `StudioGpuMedia3FrameSelectionSession` now owns the nearest-frame planner's selected batches and Media3 producer leases on one serialized GL thread.
+- The primary input determines output cadence. Secondary inputs select the closest timestamp, earlier frame wins ties, and a selected secondary texture may be reused by multiple output batches.
+- Each successfully published batch is tracked by its own GPU fence. Producer leases are released only after all fences for every batch that reused the texture have completed.
+- The session separates output-capacity checks from rendering. A publisher reporting back-pressure must not sample any input; the selected batch remains pending and retryable.
+- Flush and close finish submitted GPU work before completing in-flight batches and returning producer slots. Unsubmitted pending batches are completed without pretending they were sampled.
+- The session is covered by Robolectric tests for nearest-frame/tie selection, secondary reuse across overlapping GPU reads, back-pressure, output capacity, flush teardown, and producer-fence transfer.
+
+This is a tested orchestration foundation only. It is not yet instantiated by `StudioMultipleInputVideoGraph`, and the graph still uses Media3's stock compositor. The next adapter must provide a real GLES fence tracker and a publisher backed by `StudioGpuBlendPassRenderer` plus `StudioGpuMedia3OutputTexturePool`, then wire output-slot release back into session draining. Do not remove the stock fallback until that adapter passes Android CI and physical-device lifecycle testing.
+
+- `StudioGpuMedia3SelectionGlFenceTracker` now provides one GLES3 completion fence per output batch. It deliberately permits the same secondary texture lease to be referenced by multiple pending batch fences; the selection planner, not the fence tracker, owns the reference count.
+- `StudioGpuMedia3OutputTexturePool` now supports an output-slot-reclaimed callback, invoked outside its internal lock so the future adapter can schedule a retry on the graph executor without lock inversion.
+- The tracker and output-pool callback are integration components, not yet constructed by the live graph. No preview behaviour has changed in this PR.
