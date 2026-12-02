@@ -16,6 +16,8 @@ internal data class StudioVideoTrackSignature(
 )
 
 internal object StudioVideoTransmuxPlanner {
+    private val supportedVideoMimeTypes = setOf("video/avc", "video/hevc")
+
     fun canTransmux(
         signatures: List<StudioVideoTrackSignature?>,
         clipsAreFullLength: Boolean,
@@ -25,7 +27,14 @@ internal object StudioVideoTransmuxPlanner {
     ): Boolean {
         if (signatures.size < 2 || signatures.any { it == null }) return false
         if (!clipsAreFullLength || !effectsAreAbsent || !speedIsNormal || !originalQualitySelected) return false
-        val first = signatures.first() ?: return false
-        return first.mimeType in setOf("video/avc", "video/hevc") && signatures.all { it == first }
+        val tracks = signatures.filterNotNull()
+        val first = tracks.firstOrNull() ?: return false
+        // Keep this gate defensive even when callers normally obtain signatures from the
+        // media probe: malformed metadata must never reach the copy/transmux path.
+        if (first.mimeType !in supportedVideoMimeTypes || first.width <= 0 || first.height <= 0) {
+            return false
+        }
+        if (tracks.any { it.width <= 0 || it.height <= 0 }) return false
+        return tracks.all { it == first }
     }
 }

@@ -33,4 +33,14 @@ class StudioVideoTransmuxPlannerTest {
         assertFalse(StudioVideoTransmuxPlanner.canTransmux(listOf(h264, null), true, true, true, true))
         assertFalse(StudioVideoTransmuxPlanner.canTransmux(listOf(h264), true, true, true, true))
     }
+
+    @Test fun rejectsInvalidDimensionsEvenWhenAllTracksMatch() {
+        assertFalse(StudioVideoTransmuxPlanner.canTransmux(
+            listOf(h264.copy(width = 0), h264.copy(width = 0)), true, true, true, true
+        ))
+        assertFalse(StudioVideoTransmuxPlanner.canTransmux(
+            listOf(h264.copy(height = -1), h264.copy(height = -1)), true, true, true, true
+        ))
+    }
+
 }
