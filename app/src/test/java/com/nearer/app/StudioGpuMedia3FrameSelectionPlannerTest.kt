@@ -18,7 +18,7 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         val first = planner.poll().batch!!
         assertEquals(0L, first.presentationTimeUs)
         assertEquals(20L, first.framesByInput.getValue(1).textureToken)
-        assertTrue(planner.completeBatch(first).contains(10L))
+        assertTrue(planner.completeBatch(first).containsAll(listOf(10L, 20L)))
 
         val second = planner.poll().batch!!
         assertEquals(33_333L, second.presentationTimeUs)
@@ -103,6 +103,25 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
         assertFalse(planner.signalEndOfInput(0).contains(3L))
 
         assertEquals(listOf(2L, 3L), planner.completeBatch(second).sorted())
+    }
+
+    @Test fun prunesSecondaryFramesAgainstNextPrimaryAndDefersSelectedTextureRelease() {
+        val planner = StudioGpuMedia3FrameSelectionPlanner(listOf(0, 1))
+        planner.offer(frame(0, 100, 1))
+        planner.offer(frame(0, 200, 2))
+        planner.offer(frame(1, 90, 3))
+        planner.offer(frame(1, 150, 4))
+        planner.offer(frame(1, 250, 5))
+
+        val first = planner.poll().batch!!
+        assertEquals(3L, first.framesByInput.getValue(1).textureToken)
+        // The next primary is at 200us, so 90us is now obsolete in the queue.
+        assertEquals(2, planner.queuedFrameCount(1))
+        // It is still sampled by the in-flight output and cannot be released yet.
+        assertEquals(1, planner.inFlightUseCount(3))
+        val released = planner.completeBatch(first)
+        assertTrue(released.containsAll(listOf(1L, 3L)))
+        assertEquals(0, planner.inFlightUseCount(3))
     }
 
     @Test fun outputBackPressureDoesNotConsumeAnyInputFrames() {
