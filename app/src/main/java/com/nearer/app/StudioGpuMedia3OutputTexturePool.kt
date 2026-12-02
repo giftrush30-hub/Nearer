@@ -21,7 +21,7 @@ internal class StudioGpuMedia3OutputTexturePool(
     private val capacity: Int,
     private val listener: GlTextureProducer.Listener,
     private val onOutputSlotReleased: (() -> Unit)? = null
-) : GlTextureProducer, AutoCloseable {
+) : GlTextureProducer, StudioGpuMedia3OutputTexturePublisher {
     private data class Slot(val texture: GlTextureInfo)
 
     private val ownerThreadId = Thread.currentThread().id
@@ -31,8 +31,8 @@ internal class StudioGpuMedia3OutputTexturePool(
     private val sourceFramebuffer = IntArray(1)
     private var closed = false
 
-    val configuredWidth: Int get() = width
-    val configuredHeight: Int get() = height
+    override val configuredWidth: Int get() = width
+    override val configuredHeight: Int get() = height
     val configuredCapacity: Int get() = capacity
 
     init {
@@ -48,7 +48,7 @@ internal class StudioGpuMedia3OutputTexturePool(
     }
 
     /** Copies and publishes a frame. False means bounded output back-pressure (no slot free). */
-    fun publish(sourceTextureId: Int, sourceWidth: Int, sourceHeight: Int, presentationTimeUs: Long): Boolean {
+    override fun publish(sourceTextureId: Int, sourceWidth: Int, sourceHeight: Int, presentationTimeUs: Long): Boolean {
         checkThread()
         check(!closed) { "Output texture pool is closed." }
         require(sourceTextureId > 0) { "Source texture ID must be valid." }
@@ -153,7 +153,7 @@ internal class StudioGpuMedia3OutputTexturePool(
     }
 
     @Synchronized
-    fun availableSlotCount(): Int = freeSlots.size
+    override fun availableSlotCount(): Int = freeSlots.size
 
     @Synchronized
     fun inUseSlotCount(): Int = inUseByTimestamp.values.sumOf { it.size }
