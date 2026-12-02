@@ -33,7 +33,8 @@ internal enum class StudioGpuMedia3OfferResult {
     UNKNOWN_INPUT,
     INPUT_ENDED,
     NON_MONOTONIC_TIMESTAMP,
-    BACK_PRESSURE
+    BACK_PRESSURE,
+    INVALID_PRODUCER_FENCE
 }
 
 internal data class StudioGpuMedia3DrainResult(
@@ -92,6 +93,12 @@ internal class StudioGpuMedia3CompositorSession(
     ): StudioGpuMedia3OfferResult {
         checkThread()
         check(!closed) { "Studio Media3 compositor session is closed." }
+        if (producerSyncObject != null && producerSyncObject <= 0L) {
+            // A supplied zero/negative handle is a failed or invalid fence, not "no fence".
+            // Reject the frame without sampling it, but still return the producer's output slot.
+            producer.releaseOutputTexture(presentationTimeUs)
+            return StudioGpuMedia3OfferResult.INVALID_PRODUCER_FENCE
+        }
         val token = nextToken.getAndIncrement()
         check(token > 0L) { "Studio texture lease token space is exhausted." }
         val lease = StudioGpuMedia3InputLease(
