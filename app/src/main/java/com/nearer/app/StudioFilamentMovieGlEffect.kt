@@ -309,3 +309,26 @@ private class StudioFilamentMovieGlShaderProgram(
             position(0)
         }
 }
+
+/** Preserves the original composition while adding the Filament pass after all video layers. */
+internal object StudioFilamentMovieCompositionEffectApplier {
+    fun apply(
+        composition: androidx.media3.transformer.Composition,
+        scene: StudioFilamentMovieScene
+    ): androidx.media3.transformer.Composition {
+        val originalEffects = composition.effects
+        val updatedEffects = androidx.media3.transformer.Effects(
+            originalEffects.audioProcessors,
+            originalEffects.videoEffects + StudioFilamentMovieGlEffect(scene)
+        )
+        return androidx.media3.transformer.Composition.Builder(composition.sequences)
+            .setVideoCompositorSettings(composition.videoCompositorSettings)
+            .setEffects(updatedEffects)
+            .setTransmuxAudio(composition.transmuxAudio)
+            .setTransmuxVideo(false)
+            .setHdrMode(composition.hdrMode)
+            .experimentalSetForceAudioTrack(composition.forceAudioTrack)
+            .experimentalSetRetainHdrFromUltraHdrImage(composition.retainHdrFromUltraHdrImage)
+            .build()
+    }
+}
