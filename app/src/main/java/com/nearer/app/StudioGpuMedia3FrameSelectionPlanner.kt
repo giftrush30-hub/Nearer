@@ -87,10 +87,7 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
         if (released || inputId !in queues || !endedInputs.add(inputId)) return emptyList()
         val primaryQueue = queues.getValue(primaryInputId)
         if (primaryQueue.isEmpty() && inputId == primaryInputId) {
-            orderedInputIds.drop(1).forEach { queue ->
-                queues.getValue(queue).toList().forEach { markForRelease(it.textureToken) }
-                queues.getValue(queue).clear()
-            }
+            releaseQueuedSecondaryFrames()
         }
         return drainSafeReleases()
     }
@@ -147,6 +144,16 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
         }
         primaryQueue.removeFirst()
         markForRelease(primary.textureToken)
+
+        // Re-evaluate secondary retention against the next primary frame immediately.
+        // A selected old frame may be marked for release here, but its in-flight read
+        // reference keeps the producer texture alive until the consumer fence completes.
+        if (primaryQueue.isNotEmpty()) {
+            orderedInputIds.drop(1).forEach { releaseExcessSecondaryFrames(queues.getValue(it)) }
+        } else if (primaryInputId in endedInputs) {
+            releaseQueuedSecondaryFrames()
+        }
+
         val batch = StudioGpuMedia3FrameSelectionBatch(primary.presentationTimeUs, selected)
         return StudioGpuMedia3FrameSelectionPoll(batch, drainSafeReleases())
     }
@@ -194,6 +201,14 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
 
     @Synchronized
     fun inFlightUseCount(textureToken: Long): Int = inFlightUses[textureToken] ?: 0
+
+    private fun releaseQueuedSecondaryFrames() {
+        orderedInputIds.drop(1).forEach { inputId ->
+            val queue = queues.getValue(inputId)
+            queue.forEach { markForRelease(it.textureToken) }
+            queue.clear()
+        }
+    }
 
     private fun releaseExcessSecondaryFrames(queue: ArrayDeque<StudioGpuQueuedFrame>) {
         val primaryQueue = queues.getValue(primaryInputId)
