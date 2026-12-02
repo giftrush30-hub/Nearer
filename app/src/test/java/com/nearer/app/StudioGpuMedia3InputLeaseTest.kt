@@ -21,14 +21,20 @@ class StudioGpuMedia3InputLeaseTest {
         }
     }
 
-    private fun lease(producer: RecordingProducer, timestamp: Long = 42L) =
-        StudioGpuMedia3InputLease(
-            inputId = 2,
-            producer = producer,
-            textureInfo = GlTextureInfo(17, 3, -1, 1280, 720),
-            colorInfo = ColorInfo.SDR_BT709_LIMITED,
-            presentationTimeUs = timestamp
-        )
+    private fun lease(
+        producer: RecordingProducer,
+        timestamp: Long = 42L,
+        producerSyncObject: Long? = null,
+        deletedFences: MutableList<Long> = mutableListOf()
+    ) = StudioGpuMedia3InputLease(
+        inputId = 2,
+        producer = producer,
+        textureInfo = GlTextureInfo(17, 3, -1, 1280, 720),
+        colorInfo = ColorInfo.SDR_BT709_LIMITED,
+        presentationTimeUs = timestamp,
+        producerSyncObject = producerSyncObject,
+        deleteProducerFence = { deletedFences.add(it); Unit }
+    )
 
     @Test fun retainsTextureAndColorMetadataWithoutTakingTextureOwnership() {
         val producer = RecordingProducer()
@@ -50,9 +56,31 @@ class StudioGpuMedia3InputLeaseTest {
         assertEquals(listOf(1234L), producer.releasedTimestamps)
     }
 
-    @Test fun failedProducerReleaseRemainsRetryableInRegistry() {
+    @Test fun releaseDeletesUnconsumedProducerFenceBeforeReturningTextureSlot() {
         val producer = RecordingProducer()
-        val input = lease(producer, 77L)
+        val deletedFences = mutableListOf<Long>()
+        val input = lease(producer, 88L, producerSyncObject = 901L, deletedFences = deletedFences)
+        assertTrue(input.releaseOnGlThread())
+        assertEquals(listOf(901L), deletedFences)
+        assertEquals(listOf(88L), producer.releasedTimestamps)
+        assertNull(input.takeProducerSyncObject())
+        assertFalse(input.releaseOnGlThread())
+    }
+
+    @Test fun transferredProducerFenceIsNotDeletedTwiceByLeaseRelease() {
+        val producer = RecordingProducer()
+        val deletedFences = mutableListOf<Long>()
+        val input = lease(producer, 89L, producerSyncObject = 902L, deletedFences = deletedFences)
+        assertEquals(902L, input.takeProducerSyncObject())
+        assertTrue(input.releaseOnGlThread())
+        assertTrue(deletedFences.isEmpty())
+        assertEquals(listOf(89L), producer.releasedTimestamps)
+    }
+
+    @Test fun failedProducerReleaseKeepsUnconsumedFenceRetryable() {
+        val producer = RecordingProducer()
+        val deletedFences = mutableListOf<Long>()
+        val input = lease(producer, 77L, producerSyncObject = 903L, deletedFences = deletedFences)
         val registry = StudioGpuMedia3LeaseRegistry()
         assertTrue(registry.retain(9L, input))
         producer.failNextRelease = true
@@ -61,7 +89,10 @@ class StudioGpuMedia3InputLeaseTest {
         }
         assertEquals(1, registry.size())
         assertFalse(input.isReleased)
+        // The sync object was deleted before Media3 rejected the texture-slot release.
+        assertEquals(listOf(903L), deletedFences)
         assertTrue(registry.releaseOnGlThread(9L))
+        assertEquals(listOf(903L), deletedFences)
         assertEquals(0, registry.size())
         assertEquals(listOf(77L), producer.releasedTimestamps)
     }

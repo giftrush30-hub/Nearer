@@ -87,21 +87,24 @@ class StudioGpuMedia3CompositorSessionTest {
         val session: StudioGpuMedia3CompositorSession,
         val leases: RecordingLeases,
         val fences: RecordingFences,
-        val publisher: RecordingPublisher
+        val publisher: RecordingPublisher,
+        val deletedProducerFences: MutableList<Long>
     )
 
     private fun fixture(): Fixture {
         val leases = RecordingLeases()
         val fences = RecordingFences(leases)
         val publisher = RecordingPublisher()
+        val deletedProducerFences = mutableListOf<Long>()
         val session = StudioGpuMedia3CompositorSession(
             inputIds = listOf(0, 1),
             leases = leases,
             fences = fences,
             publisher = publisher,
-            layerConfigsAt = { listOf(StudioGpuMedia3BlendLayerConfig(0, 0), StudioGpuMedia3BlendLayerConfig(1, 1)) }
+            layerConfigsAt = { listOf(StudioGpuMedia3BlendLayerConfig(0, 0), StudioGpuMedia3BlendLayerConfig(1, 1)) },
+            deleteProducerFence = { deletedProducerFences.add(it); Unit }
         )
-        return Fixture(session, leases, fences, publisher)
+        return Fixture(session, leases, fences, publisher, deletedProducerFences)
     }
 
     @Test fun singleInputCompositionPublishesWithoutWaitingForSecondaryInput() {
@@ -182,6 +185,33 @@ class StudioGpuMedia3CompositorSessionTest {
         f.session.close()
     }
 
+    @Test fun zeroProducerFenceRejectsFrameAndReleasesProducerSlot() {
+        val f = fixture()
+        val producer = RecordingProducer()
+        val result = f.session.offerInputTexture(
+            0, producer, GlTextureInfo(30, 130, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 2_500_000L, producerSyncObject = 0L
+        )
+        assertEquals(StudioGpuMedia3OfferResult.INVALID_PRODUCER_FENCE, result)
+        assertEquals(listOf(2_500_000L), producer.released)
+        assertEquals(0, f.leases.size())
+        assertTrue(f.deletedProducerFences.isEmpty())
+        f.session.close()
+    }
+
+    @Test fun negativeProducerFenceRejectsFrameAndReleasesProducerSlot() {
+        val f = fixture()
+        val producer = RecordingProducer()
+        val result = f.session.offerInputTexture(
+            0, producer, GlTextureInfo(32, 132, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 2_600_000L, producerSyncObject = -1L
+        )
+        assertEquals(StudioGpuMedia3OfferResult.INVALID_PRODUCER_FENCE, result)
+        assertEquals(listOf(2_600_000L), producer.released)
+        assertEquals(0, f.leases.size())
+        f.session.close()
+    }
+
     @Test fun unknownInputIsReleasedImmediately() {
         val f = fixture()
         val producer = RecordingProducer()
@@ -189,10 +219,11 @@ class StudioGpuMedia3CompositorSessionTest {
             StudioGpuMedia3OfferResult.UNKNOWN_INPUT,
             f.session.offerInputTexture(
                 9, producer, GlTextureInfo(31, 131, -1, 640, 480),
-                ColorInfo.SDR_BT709_LIMITED, 3_000_000L
+                ColorInfo.SDR_BT709_LIMITED, 3_000_000L, producerSyncObject = 777L
             )
         )
         assertEquals(listOf(3_000_000L), producer.released)
+        assertEquals(listOf(777L), f.deletedProducerFences)
         assertEquals(0, f.leases.size())
         f.session.close()
     }
@@ -267,11 +298,16 @@ class StudioGpuMedia3CompositorSessionTest {
         f.session.close()
     }
 
-    @Test fun closeReleasesQueuedUnmatchedFrames() {
+    @Test fun closeReleasesQueuedUnmatchedFramesAndTheirUnconsumedProducerFences() {
         val f = fixture()
-        val queued = offer(f.session, 0, 6_000_000L, 61).second
+        val queued = RecordingProducer()
+        f.session.offerInputTexture(
+            0, queued, GlTextureInfo(61, 161, -1, 640, 480),
+            ColorInfo.SDR_BT709_LIMITED, 6_000_000L, producerSyncObject = 888L
+        )
         f.session.close()
         assertEquals(listOf(6_000_000L), queued.released)
+        assertEquals(listOf(888L), f.deletedProducerFences)
         assertEquals(0, f.leases.size())
     }
 }
