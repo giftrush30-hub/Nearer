@@ -16,8 +16,10 @@ class StudioMedia3VideoCompositorSettingsTest {
 
         assertEquals(9, settings.zIndexFor(4))
         assertEquals(1, settings.zIndexFor(2))
-        assertEquals(1280, settings.getOutputSize(mutableListOf(Size(640, 360))).width)
-        assertEquals(720, settings.getOutputSize(mutableListOf(Size(640, 360))).height)
+        assertEquals(640, settings.getOutputSize(mutableListOf(Size(640, 360))).width)
+        assertEquals(360, settings.getOutputSize(mutableListOf(Size(640, 360))).height)
+        assertEquals(1280, settings.getOutputSize(mutableListOf()).width)
+        assertEquals(720, settings.getOutputSize(mutableListOf()).height)
     }
 
     @Test fun unconfiguredInputsUseStableInputOrder() {
