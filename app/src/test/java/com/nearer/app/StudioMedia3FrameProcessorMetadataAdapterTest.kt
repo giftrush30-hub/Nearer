@@ -6,7 +6,12 @@ import androidx.media3.common.util.Size
 import androidx.media3.effect.StaticOverlaySettings
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class StudioMedia3FrameProcessorMetadataAdapterTest {
     private val sequenceKey = StudioMedia3FrameProcessorMetadataAdapter.KEY_COMPOSITION_SEQUENCE_INDEX
     private val settingsKey = StudioMedia3FrameProcessorMetadataAdapter.KEY_COMPOSITOR_SETTINGS
