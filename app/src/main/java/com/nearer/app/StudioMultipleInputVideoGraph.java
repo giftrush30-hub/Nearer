@@ -53,6 +53,7 @@ import androidx.media3.effect.DefaultGlObjectsProvider;
 import androidx.media3.effect.DefaultVideoFrameProcessor;
 import androidx.media3.effect.GlTextureProducer;
 import androidx.media3.effect.VideoCompositor;
+import androidx.media3.effect.DefaultVideoCompositor;
 import androidx.media3.common.util.GlUtil.GlException;
 import androidx.media3.common.util.Log;
 import androidx.media3.common.util.Size;
@@ -261,7 +262,7 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
 
     // Setting up the compositor.
     videoCompositor =
-        new StudioGpuMedia3VideoCompositor(
+        new DefaultVideoCompositor(
             context,
             glObjectsProvider,
             sharedExecutorService,
@@ -403,9 +404,6 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
 
   @Override
   public void flush() {
-    if (videoCompositor != null) {
-      ((StudioGpuMedia3VideoCompositor) videoCompositor).beginFlush();
-    }
     for (int i = 0; i < preProcessors.size(); i++) {
       preProcessors.get(preProcessors.keyAt(i)).flush();
     }
@@ -425,9 +423,6 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
     compositorOutputSize = Size.UNKNOWN;
     lastRenderedPresentationTimeUs = C.TIME_UNSET;
     hasProducedFrameWithTimestampZero = false;
-    if (videoCompositor != null) {
-      ((StudioGpuMedia3VideoCompositor) videoCompositor).flushOutput();
-    }
   }
 
   @Override
@@ -489,10 +484,22 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
       GlTextureInfo texture,
       long presentationTimeUs,
       long syncObject) {
-    ((StudioGpuMedia3VideoCompositor) checkNotNull(videoCompositor))
-        .queueInputTextureWithSync(
-            videoCompositorInputId, textureProducer, texture, outputColorInfo, presentationTimeUs,
-            syncObject);
+    try {
+      checkNotNull(videoCompositor)
+          .queueInputTexture(
+              videoCompositorInputId,
+              textureProducer,
+              texture,
+              outputColorInfo,
+              presentationTimeUs);
+    } finally {
+      // All processors and the compositor share this graph's EGL context and serialized GL
+      // executor. Their commands are ordered on that context, so the callback fence is not
+      // needed for sampling here, but its GL sync object must still be deleted.
+      if (syncObject != 0L) {
+        GLES30.glDeleteSync(syncObject);
+      }
+    }
   }
 
   // This method is called on the sharedExecutorService.
