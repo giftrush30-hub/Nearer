@@ -185,6 +185,25 @@ class StudioGpuMedia3CompositorSessionTest {
         f.session.close()
     }
 
+    @Test fun flushReleasesQueuedLeasesAndAllowsTheNextStreamToRender() {
+        val f = fixture()
+        val stale = offer(f.session, 0, 1_000_000L, 81)
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, stale.first)
+        assertEquals(1, f.leases.size())
+
+        assertEquals(1, f.session.flush())
+        assertEquals(0, f.leases.size())
+        assertEquals(listOf(1_000_000L), stale.second.released)
+
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, offer(f.session, 0, 2_000_000L, 82).first)
+        assertEquals(StudioGpuMedia3OfferResult.ACCEPTED, offer(f.session, 1, 2_000_000L, 83).first)
+        assertEquals(1, f.publisher.published.size)
+        assertEquals(2_000_000L, f.publisher.published.single().presentationTimeUs)
+
+        f.session.close()
+        assertEquals(0, f.leases.size())
+    }
+
     @Test fun zeroProducerFenceRejectsFrameAndReleasesProducerSlot() {
         val f = fixture()
         val producer = RecordingProducer()
