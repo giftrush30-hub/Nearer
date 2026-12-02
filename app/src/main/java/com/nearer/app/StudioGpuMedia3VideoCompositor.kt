@@ -4,14 +4,12 @@ import android.content.Context
 import android.opengl.GLES30
 import android.opengl.EGLDisplay
 import androidx.media3.common.ColorInfo
-import androidx.media3.common.Format
 import androidx.media3.common.GlObjectsProvider
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.VideoFrameProcessingException
 import androidx.media3.common.util.GlUtil
-import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.DefaultVideoCompositor
 import androidx.media3.effect.GlTextureProducer
@@ -38,7 +36,6 @@ internal class StudioGpuMedia3VideoCompositor(
 ) : VideoCompositor {
     private val registeredInputs = linkedSetOf<Int>()
     private val endedInputs = mutableSetOf<Int>()
-    private val inputSizes = linkedMapOf<Int, Size>()
     private var settings: VideoCompositorSettings = VideoCompositorSettings.DEFAULT
     private var glThreadId: Long? = null
     private var bundle: RuntimeBundle? = null
@@ -51,9 +48,7 @@ internal class StudioGpuMedia3VideoCompositor(
         val display: EGLDisplay,
         val placeholderSurface: android.opengl.EGLSurface,
         val leases: StudioGpuMedia3LeaseRegistry,
-        val fences: StudioGpuMedia3FenceLifecycle,
-        val renderer: StudioGpuBlendPassRenderer,
-        val outputPool: StudioGpuMedia3OutputTexturePool,
+        val publisher: StudioGpuMedia3AdaptiveBatchPublisher,
         val session: StudioGpuMedia3CompositorSession
     )
 
@@ -65,13 +60,6 @@ internal class StudioGpuMedia3VideoCompositor(
             fallback!!.registerInputSource(inputIndex)
         } else if (registeredInputs.size > StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
             ensureFallback()
-        }
-    }
-
-    /** Called by StudioMultipleInputVideoGraph after each input stream format is registered. */
-    fun setInputFormat(inputIndex: Int, format: Format) = onGl {
-        if (format.width > 0 && format.height > 0) {
-            inputSizes[inputIndex] = Size(format.width, format.height)
         }
     }
 
@@ -172,7 +160,7 @@ internal class StudioGpuMedia3VideoCompositor(
         fallback?.releaseOutputTexture(presentationTimeUs)
         val runtime = bundle
         if (runtime != null) {
-            runtime.outputPool.releaseOutputTexture(presentationTimeUs)
+            runtime.publisher.releaseOutputTexture(presentationTimeUs)
             if (!flushing) {
                 runtime.session.drain()
                 maybeNotifyEnded()
@@ -189,10 +177,10 @@ internal class StudioGpuMedia3VideoCompositor(
     fun flushOutput() = onGl {
         bundle?.let { runtime ->
             runtime.session.flush()
-            check(runtime.outputPool.inUseSlotCount() == 0) {
+            check(runtime.publisher.inUseSlotCount() == 0) {
                 "Composition processor still owns output textures after graph flush."
             }
-            runtime.outputPool.flush()
+            runtime.publisher.flush()
         }
         endedInputs.clear()
         endedNotified = false
@@ -207,11 +195,10 @@ internal class StudioGpuMedia3VideoCompositor(
             fallback = null
             bundle?.let { runtime ->
                 runtime.session.close()
-                check(runtime.outputPool.inUseSlotCount() == 0) {
+                check(runtime.publisher.inUseSlotCount() == 0) {
                     "Composition processor still owns NeaRer output textures during compositor release."
                 }
-                runtime.outputPool.close()
-                runtime.renderer.close()
+                runtime.publisher.close()
                 GlUtil.destroyEglSurface(runtime.display, runtime.placeholderSurface)
             }
             bundle = null
@@ -237,47 +224,35 @@ internal class StudioGpuMedia3VideoCompositor(
         bundle?.let { return it }
         check(fallback == null) { "Fallback compositor is active." }
         check(registeredInputs.isNotEmpty()) { "No compositor inputs have been registered." }
-        check(inputSizes.keys.containsAll(registeredInputs)) {
-            "Every video input format must be registered before the first composition frame."
-        }
         check(registeredInputs.size <= StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
             "GPU compositor supports at most eight visual inputs."
         }
 
-        val sizes = registeredInputs.map { inputSizes.getValue(it) }
-        val requested = settings.getOutputSize(sizes.toMutableList())
-        val outputWidth = if (requested.width > 0) requested.width else sizes.maxOf { it.width }
-        val outputHeight = if (requested.height > 0) requested.height else sizes.maxOf { it.height }
-        require(outputWidth > 0 && outputHeight > 0) { "Compositor output dimensions are invalid." }
-
         val display = GlUtil.getDefaultEglDisplay()
-        val context = glObjectsProvider.createEglContext(
+        val eglContext = glObjectsProvider.createEglContext(
             display, 3, GlUtil.EGL_CONFIG_ATTRIBUTES_RGBA_8888
         )
-        val placeholder = glObjectsProvider.createFocusedPlaceholderEglSurface(context, display)
+        val placeholder = glObjectsProvider.createFocusedPlaceholderEglSurface(eglContext, display)
 
         val leases = StudioGpuMedia3LeaseRegistry()
         var fences: StudioGpuMedia3FenceLifecycle? = null
-        var renderer: StudioGpuBlendPassRenderer? = null
-        var outputPool: StudioGpuMedia3OutputTexturePool? = null
+        var publisher: StudioGpuMedia3AdaptiveBatchPublisher? = null
+        var session: StudioGpuMedia3CompositorSession? = null
         try {
             fences = StudioGpuMedia3FenceLifecycle(leases)
-            renderer = StudioGpuBlendPassRenderer().also { it.initialize(outputWidth, outputHeight) }
-            outputPool = StudioGpuMedia3OutputTexturePool(
-                outputWidth, outputHeight, outputCapacity, textureOutputListener
-            )
-            val batchProcessor = StudioGpuMedia3BlendBatchProcessor(
-                leases, checkNotNull(fences), checkNotNull(renderer)
-            )
-            val publisher = StudioGpuMedia3FrameOutputPipeline(
-                batchProcessor, checkNotNull(outputPool), outputWidth, outputHeight
+            publisher = StudioGpuMedia3AdaptiveBatchPublisher(
+                leases = leases,
+                fences = checkNotNull(fences),
+                settingsAt = { settings },
+                textureOutputListener = textureOutputListener,
+                outputCapacity = outputCapacity
             )
             val ids = registeredInputs.sorted()
-            val session = StudioGpuMedia3CompositorSession(
+            session = StudioGpuMedia3CompositorSession(
                 inputIds = ids,
                 leases = leases,
                 fences = checkNotNull(fences),
-                publisher = publisher,
+                publisher = checkNotNull(publisher),
                 layerConfigsAt = { timeUs ->
                     ids.map { id ->
                         val overlay: OverlaySettings = settings.getOverlaySettings(id, timeUs)
@@ -288,19 +263,22 @@ internal class StudioGpuMedia3VideoCompositor(
                 },
                 maxQueuedFramesPerInput = 3
             )
-            val runtime = RuntimeBundle(
-                display, placeholder, leases, checkNotNull(fences), checkNotNull(renderer),
-                checkNotNull(outputPool), session
-            ).also { bundle = it }
             // A stream may have ended before the first texture caused lazy GL initialization.
             // Carry that EOS state into the newly-created synchronizer instead of waiting forever.
-            endedInputs.sorted().forEach { inputId -> runtime.session.signalEndOfInput(inputId) }
-            runtime
+            endedInputs.sorted().forEach { inputId -> checkNotNull(session).signalEndOfInput(inputId) }
+            return RuntimeBundle(
+                display = display,
+                placeholderSurface = placeholder,
+                leases = leases,
+                publisher = checkNotNull(publisher),
+                session = checkNotNull(session)
+            ).also { bundle = it }
         } catch (failure: Throwable) {
-            runCatching { fences?.finishAndReleaseAll() }
-            runCatching { outputPool?.close() }
-            runCatching { renderer?.close() }
-            runCatching { GlUtil.destroyEglSurface(display, placeholder) }
+            runCatching {
+                if (session != null) session.close() else fences?.finishAndReleaseAll()
+            }.onFailure(failure::addSuppressed)
+            runCatching { publisher?.close() }.onFailure(failure::addSuppressed)
+            runCatching { GlUtil.destroyEglSurface(display, placeholder) }.onFailure(failure::addSuppressed)
             throw failure
         }
     }
@@ -314,7 +292,7 @@ internal class StudioGpuMedia3VideoCompositor(
             return
         }
         runtime.session.drain()
-        if (runtime.leases.size() == 0 && runtime.outputPool.inUseSlotCount() == 0) {
+        if (runtime.leases.size() == 0 && runtime.publisher.inUseSlotCount() == 0) {
             endedNotified = true
             listener.onEnded()
         }
