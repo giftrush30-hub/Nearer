@@ -210,7 +210,7 @@ internal class StudioGpuMedia3CompositorSession(
     fun flush(): Int {
         checkThread()
         check(!closed) { "Studio Media3 compositor session is closed." }
-        val discardedQueuedTokens = synchronizer.reset()
+        synchronizer.reset()
         pendingBatch = null
         val released = fences.finishAndReleaseAll()
         synchronizer = StudioGpuFrameSynchronizer(
@@ -218,7 +218,7 @@ internal class StudioGpuMedia3CompositorSession(
             maxQueuedFramesPerInput = maxQueuedFramesPerInput,
             toleranceUs = timestampToleranceUs
         )
-        return released + discardedQueuedTokens.size
+        return released
     }
 
     /** Blocks only during teardown, after stopping acceptance of new frames. */
