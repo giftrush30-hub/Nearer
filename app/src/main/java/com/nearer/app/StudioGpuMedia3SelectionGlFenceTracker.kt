@@ -40,6 +40,7 @@ internal class StudioGpuMedia3SelectionGlFenceTracker : StudioGpuMedia3Selection
         require(batchId > 0L) { "GPU batch ID must be positive." }
         require(textureTokens.isNotEmpty()) { "A GPU batch must read at least one producer texture." }
         require(textureTokens.all { it > 0L }) { "Producer texture tokens must be positive." }
+        require(textureTokens.distinct().size == textureTokens.size) { "A batch cannot read the same producer lease twice." }
         require(batchId !in knownBatchIds) { "GPU batch $batchId is already tracked." }
 
         val syncObject = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
@@ -80,8 +81,14 @@ internal class StudioGpuMedia3SelectionGlFenceTracker : StudioGpuMedia3Selection
     /** Blocking recovery for a batch whose rendering/publication failed partway through. */
     override fun finishBatch(batchId: Long) {
         checkThread()
-        if (batchId !in knownBatchIds) return
+        require(batchId > 0L) { "GPU batch ID must be positive." }
+        // Also finish when no fence was registered: the publisher may have thrown after
+        // issuing some GL reads but before submitBatch() could insert the completion fence.
         GLES20.glFinish()
+        if (batchId !in knownBatchIds) {
+            checkGl("finishing partially submitted Studio GPU batch")
+            return
+        }
         val iterator = pending.iterator()
         while (iterator.hasNext()) {
             val fence = iterator.next()
