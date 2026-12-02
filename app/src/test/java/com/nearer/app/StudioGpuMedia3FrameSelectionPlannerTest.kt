@@ -134,7 +134,7 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
 
         // Mark the still-queued reused secondary for release; it must remain retained
         // until both already-submitted GPU reads have completed.
-        assertTrue(planner.release().isEmpty())
+        assertEquals(listOf(4L), planner.release())
         assertTrue(planner.completeBatch(first).contains(1L))
         assertEquals(1, planner.inFlightUseCount(3))
         assertEquals(listOf(2L, 3L), planner.completeBatch(second).sorted())
