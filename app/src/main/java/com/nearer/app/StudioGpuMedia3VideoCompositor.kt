@@ -138,7 +138,10 @@ internal class StudioGpuMedia3VideoCompositor(
 
     /** Flush the output producer after the graph has flushed all input processors. */
     fun flushOutput() = onGl {
-        bundle?.outputPool?.flush()
+        bundle?.session?.flush()
+    bundle?.outputPool?.flush()
+    endedInputs.clear()
+    endedNotified = false
     }
 
     override fun release() {
