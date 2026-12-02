@@ -106,6 +106,16 @@ internal class StudioGpuMedia3VideoCompositor(
             textureProducer.releaseOutputTexture(presentationTimeUs)
             return@onGl
         }
+        if (inputIndex !in registeredInputs || inputIndex in endedInputs) {
+            producerSyncObject?.takeIf { it > 0L }?.let(GLES30::glDeleteSync)
+            textureProducer.releaseOutputTexture(presentationTimeUs)
+            listener.onError(
+                VideoFrameProcessingException.from(
+                    IllegalStateException("Frame arrived for an unknown or ended compositor input $inputIndex.")
+                )
+            )
+            return@onGl
+        }
         if (producerSyncObject != null && producerSyncObject <= 0L) {
             textureProducer.releaseOutputTexture(presentationTimeUs)
             listener.onError(
@@ -123,7 +133,6 @@ internal class StudioGpuMedia3VideoCompositor(
             }
             return@onGl
         }
-        check(inputIndex in registeredInputs) { "Unknown compositor input $inputIndex." }
         val runtime = try {
             ensureRuntime()
         } catch (initializationFailure: Throwable) {
