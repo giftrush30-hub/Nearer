@@ -178,13 +178,16 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
         check(suppliedTokens == expectedTokens) {
             "Compositor batch ${batch.batchId} payload does not match its registered GPU reads."
         }
-        // Remove only after validating the complete payload, so a forged batch cannot
-        // partially decrement leases or consume the legitimate completion opportunity.
-        inFlightBatchTokens.remove(batch.batchId)
+        // Validate every reference before mutating anything. If an internal invariant
+        // is ever broken, fail atomically rather than partially releasing this batch.
         expectedTokens.values.forEach { token ->
             val count = inFlightUses[token]
                 ?: error("Texture token $token has no in-flight compositor read.")
             check(count > 0) { "Texture token $token has an invalid in-flight count." }
+        }
+        inFlightBatchTokens.remove(batch.batchId)
+        expectedTokens.values.forEach { token ->
+            val count = inFlightUses.getValue(token)
             if (count == 1) inFlightUses.remove(token)
             else inFlightUses[token] = count - 1
         }
