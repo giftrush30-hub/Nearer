@@ -67,3 +67,7 @@ No branch was deleted. The audit was consolidation-only: preserve main's newer i
 - The session is covered by Robolectric tests for nearest-frame/tie selection, secondary reuse across overlapping GPU reads, back-pressure, output capacity, flush teardown, and producer-fence transfer.
 
 This is a tested orchestration foundation only. It is not yet instantiated by `StudioMultipleInputVideoGraph`, and the graph still uses Media3's stock compositor. The next adapter must provide a real GLES fence tracker and a publisher backed by `StudioGpuBlendPassRenderer` plus `StudioGpuMedia3OutputTexturePool`, then wire output-slot release back into session draining. Do not remove the stock fallback until that adapter passes Android CI and physical-device lifecycle testing.
+
+- `StudioGpuMedia3SelectionGlFenceTracker` now provides one GLES3 completion fence per output batch. It deliberately permits the same secondary texture lease to be referenced by multiple pending batch fences; the selection planner, not the fence tracker, owns the reference count.
+- `StudioGpuMedia3OutputTexturePool` now supports an output-slot-reclaimed callback, invoked outside its internal lock so the future adapter can schedule a retry on the graph executor without lock inversion.
+- The tracker and output-pool callback are integration components, not yet constructed by the live graph. No preview behaviour has changed in this PR.
