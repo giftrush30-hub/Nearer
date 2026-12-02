@@ -52,7 +52,9 @@ internal class StudioGpuMedia3VideoCompositor(
     private var leases: StudioGpuMedia3LeaseRegistry? = null
     private var session: StudioGpuMedia3FrameSelectionSession? = null
     private var publisher: StudioGpuMedia3SelectionBlendPublisher? = null
-    private var outputPool: StudioGpuMedia3OutputTexturePool? = null
+    // Media3 may return output textures from a thread other than the graph GL executor.
+    // Publish/clear the pool reference atomically with visibility for that callback.
+    @Volatile private var outputPool: StudioGpuMedia3OutputTexturePool? = null
     private var endedCallbackSent = false
 
     init {
