@@ -262,9 +262,7 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
 
     // Setting up the compositor.
     videoCompositor =
-        new DefaultVideoCompositor(
-            context,
-            glObjectsProvider,
+        new StudioGpuMedia3VideoCompositor(
             sharedExecutorService,
             new VideoCompositor.Listener() {
               // All of this listener's methods are called on the sharedExecutorService.
@@ -278,7 +276,7 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
                 onVideoCompositorEnded();
               }
             },
-            /* textureOutputListener= */ this::processCompositorOutputTexture,
+            /* outputListener= */ this::processCompositorOutputTexture,
             COMPOSITOR_TEXTURE_OUTPUT_CAPACITY);
     videoCompositor.setVideoCompositorSettings(videoCompositorSettings);
   }
