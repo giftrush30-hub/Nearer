@@ -78,6 +78,7 @@ internal class StudioGpuMedia3VideoCompositor(
     override fun setVideoCompositorSettings(videoCompositorSettings: VideoCompositorSettings) = onGl {
         settings = videoCompositorSettings
         fallback?.setVideoCompositorSettings(videoCompositorSettings)
+        Unit
     }
 
     override fun signalEndOfInputSource(inputIndex: Int) = onGl {
