@@ -53,7 +53,7 @@ internal object StudioFilamentMovieFrameClock {
         require(durationMs in 1L..Studio3DAnimationExportPlan.MAX_DURATION_MS)
         require(frameRate in Studio3DAnimationExportPlan.MIN_FRAME_RATE..Studio3DAnimationExportPlan.MAX_FRAME_RATE)
         val frameCount = ((durationMs * frameRate + 999L) / 1_000L).toInt()
-        val requested = (presentationTimeUs * frameRate.toLong() / 1_000_000L).coerceAtLeast(0L)
+        val requested = ((presentationTimeUs * frameRate.toLong() + 500_000L) / 1_000_000L).coerceAtLeast(0L)
         return requested.coerceAtMost((frameCount - 1).toLong()).toInt()
     }
 }
@@ -101,7 +101,10 @@ private class StudioFilamentMovieGlShaderProgram(
 
     override fun configure(inputWidth: Int, inputHeight: Int): Size {
         check(inputWidth > 0 && inputHeight > 0)
-        check(actorRenderer == null) { "Filament movie renderer is already configured." }
+        // Media3 may reconfigure the same effect for a new output size after a stream change.
+        actorRenderer?.close()
+        actorRenderer = null
+        deleteProgram()
         this.inputWidth = inputWidth
         this.inputHeight = inputHeight
         animationPlan = scene.compilePlan()
