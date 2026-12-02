@@ -62,12 +62,13 @@ internal class StudioGpuMedia3CompositorSession(
     private val publisher: StudioGpuMedia3BatchPublisher,
     private val layerConfigsAt: (presentationTimeUs: Long) -> List<StudioGpuMedia3BlendLayerConfig>,
     private val deleteProducerFence: (Long) -> Unit = { GLES30.glDeleteSync(it) },
-    maxQueuedFramesPerInput: Int = 3,
-    timestampToleranceUs: Long = StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US
+    private val maxQueuedFramesPerInput: Int = 3,
+    private val timestampToleranceUs: Long = StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US
 ) : AutoCloseable {
     private val ownerThreadId = Thread.currentThread().id
-    private val synchronizer = StudioGpuFrameSynchronizer(
-        inputIds = inputIds,
+    private val inputIds = inputIds.toList()
+    private var synchronizer = StudioGpuFrameSynchronizer(
+        inputIds = this.inputIds,
         maxQueuedFramesPerInput = maxQueuedFramesPerInput,
         toleranceUs = timestampToleranceUs
     )
@@ -199,6 +200,25 @@ internal class StudioGpuMedia3CompositorSession(
         return StudioGpuMedia3DrainResult(
             published, discardedReleased, completedReleaseCount, outputBackPressure = false
         )
+    }
+
+    /**
+     * Flushes queued and in-flight input textures after upstream processors have stopped
+     * producing. GPU reads are finished before producer slots are returned, and the session
+     * remains reusable for the next seek/stream.
+     */
+    fun flush(): Int {
+        checkThread()
+        check(!closed) { "Studio Media3 compositor session is closed." }
+        val discardedQueuedTokens = synchronizer.reset()
+        pendingBatch = null
+        val released = fences.finishAndReleaseAll()
+        synchronizer = StudioGpuFrameSynchronizer(
+            inputIds = inputIds,
+            maxQueuedFramesPerInput = maxQueuedFramesPerInput,
+            toleranceUs = timestampToleranceUs
+        )
+        return released + discardedQueuedTokens.size
     }
 
     /** Blocks only during teardown, after stopping acceptance of new frames. */
