@@ -53,7 +53,8 @@ internal object StudioFilamentMovieFrameClock {
         require(durationMs in 1L..Studio3DAnimationExportPlan.MAX_DURATION_MS)
         require(frameRate in Studio3DAnimationExportPlan.MIN_FRAME_RATE..Studio3DAnimationExportPlan.MAX_FRAME_RATE)
         val frameCount = ((durationMs * frameRate + 999L) / 1_000L).toInt()
-        val requested = ((presentationTimeUs * frameRate.toLong() + 500_000L) / 1_000_000L).coerceAtLeast(0L)
+        val boundedPtsUs = presentationTimeUs.coerceAtMost(durationMs * 1_000L)
+        val requested = ((boundedPtsUs * frameRate.toLong() + 500_000L) / 1_000_000L).coerceAtLeast(0L)
         return requested.coerceAtMost((frameCount - 1).toLong()).toInt()
     }
 }
@@ -109,15 +110,18 @@ private class StudioFilamentMovieGlShaderProgram(
         deleteProgram()
         this.inputWidth = inputWidth
         this.inputHeight = inputHeight
-        animationPlan = scene.compilePlan()
-        glProgram = createCopyProgram()
         try {
+            animationPlan = scene.compilePlan()
+            glProgram = createCopyProgram()
             actorRenderer = StudioFilamentMultiActorFrameRenderer(
                 width = inputWidth,
                 height = inputHeight,
                 actors = scene.actors
             )
         } catch (failure: Throwable) {
+            runCatching { actorRenderer?.close() }
+                .exceptionOrNull()?.let(failure::addSuppressed)
+            actorRenderer = null
             deleteProgram()
             throw VideoFrameProcessingException("Could not initialize the offline 3D movie renderer.", failure)
         }
@@ -159,6 +163,10 @@ private class StudioFilamentMovieGlShaderProgram(
                     GLES20.glFinish()
                     renderer.releaseFrame(lease)
                 } catch (releaseFailure: Throwable) {
+                    // Multi-actor leases retain only frames whose release failed. Retry once so
+                    // a transient native cleanup error does not strand the renderer's one slot.
+                    val retryFailure = runCatching { renderer.releaseFrame(lease) }.exceptionOrNull()
+                    if (retryFailure != null) releaseFailure.addSuppressed(retryFailure)
                     if (drawFailure == null) drawFailure = releaseFailure
                     else drawFailure?.addSuppressed(releaseFailure)
                 }
