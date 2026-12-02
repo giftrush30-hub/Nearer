@@ -1,6 +1,6 @@
 # Studio custom Media3 VideoGraph contract
 
-Status: implementation design for the next renderer milestone. This document is not evidence that the custom graph or export path has been implemented.
+Status: the first custom multi-input graph/compositor implementation is present on `studio/custom-gpu-multi-input-video-graph` for CI review. It is not merged, has not passed CI yet, and is not evidence of preview/export pixel parity or physical-device GPU validation.
 
 ## Current verified state
 
@@ -130,3 +130,27 @@ This avoids reflection and avoids modifying or copying Media3 private classes. T
 - The graph's input surfaces are provided by the per-input processors. `registerInput` must create the processor and register its compositor source before accepting queued frames.
 
 The blueprint is based on the public Media3 interfaces and the 1.11.1 release-branch implementation. It is a design reference only; NeaRer's custom graph/compositor remains unimplemented until code and CI prove otherwise.
+
+
+## PR #377: first custom graph integration (under validation)
+
+The branch `studio/custom-gpu-multi-input-video-graph` adds a real implementation attempt rather than another API blueprint:
+
+- `StudioMultipleInputVideoGraph` adapts the public Media3 1.11.1 `VideoGraph` lifecycle and retains one `DefaultVideoFrameProcessor` preprocessor per input plus the composition-level processor.
+- `StudioGpuMedia3VideoCompositor` replaces the stock compositor on GLES 3 devices and routes synchronized input textures through the already-integrated lease, fence, blend-batch, output-pool and session classes.
+- The per-input texture-output callback's producer sync handle is preserved into the lease. A zero/invalid fence is rejected rather than sampled.
+- Composition output sync handles are explicitly retired after the shared-context hand-off. The graph releases the composition processor before destroying the compositor output pool.
+- The graph factory falls back to Media3's stock `MultipleInputVideoGraph` on devices reporting less than GLES 3.0. The custom GPU compositor also falls back to the stock source-over compositor for more than eight visual inputs.
+- Layout opacity, transform and z-order are read from `StudioMedia3VideoCompositorSettings`.
+
+### Known limits of this first integration
+
+- The custom shader pipeline is currently SDR/RGBA8 only and requires matching input color information. HDR, mixed-color and greater-than-8-bit input remain unsupported by the custom GPU path; they must not be silently converted or advertised as preserved.
+- The custom graph is wired into Movie Editor preview only. Transformer export still uses its supported stock composition compositor. Current source-over placement and effects should be comparable, but exact frame parity has not been measured.
+- There is not yet a deterministic GPU pixel test suite for two-input overlap, alpha, crop, rotation, output orientation, and transition timestamps.
+- The graph's stream-format changes, EOS under output back-pressure, surface replacement, and partial-initialization teardown still need targeted regression tests.
+- No emulator, physical-device GPU, or APK validation is claimed.
+
+### Alternative Media3 frame-processing API reviewed
+
+Media3 1.11.1 also exposes `FrameProcessor.Factory` for CompositionPlayer and Transformer. CompositionPlayer's builder requires API 28+ for that path, and native HardwareBuffer helpers are required on API 32 and below. Media3's own demo uses `SimpleGlFrameProcessor` with `HardwareBufferJni`; its preview path is API 28+, while the demo gates its export frame-consumer mode to API 33+. This is a separate HardwareBuffer pipeline, not a way to inject a compositor into `MultipleInputVideoGraph`. NeaRer has not added that native helper library, so this branch keeps the existing GL-texture graph for preview and does not silently switch export to an unvalidated HardwareBuffer backend.
