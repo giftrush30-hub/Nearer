@@ -111,7 +111,7 @@ class StudioGpuMedia3CompositorSessionTest {
         assertEquals(1, f.publisher.published.size)
         assertEquals(1_000_000L, f.publisher.published.single().presentationTimeUs)
         assertEquals(2, f.leases.size())
-        assertEquals(1, f.fences.polls)
+        assertEquals(2, f.fences.polls)
         f.session.close()
         assertEquals(0, f.leases.size())
         assertEquals(1, f.fences.teardownCalls)
