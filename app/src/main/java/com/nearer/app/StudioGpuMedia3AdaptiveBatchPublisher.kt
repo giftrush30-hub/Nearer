@@ -75,15 +75,16 @@ internal class StudioGpuMedia3AdaptiveBatchPublisher(
         var nextOutputPool: StudioGpuMedia3OutputTexturePool? = null
         try {
             nextRenderer.initialize(size.width, size.height)
-            nextOutputPool = StudioGpuMedia3OutputTexturePool(
+            val createdOutputPool = StudioGpuMedia3OutputTexturePool(
                 size.width, size.height, outputCapacity, textureOutputListener
             )
+            nextOutputPool = createdOutputPool
             val processor = StudioGpuMedia3BlendBatchProcessor(leases, fences, nextRenderer)
             val nextPipeline = StudioGpuMedia3FrameOutputPipeline(
-                processor, nextOutputPool, size.width, size.height
+                processor, createdOutputPool, size.width, size.height
             )
             renderer = nextRenderer
-            outputPool = nextOutputPool
+            outputPool = createdOutputPool
             pipeline = nextPipeline
             configuredSize = size
             return true
