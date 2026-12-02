@@ -49,7 +49,7 @@ class StudioFilamentMultiActorFramePolicyTest {
     @Test
     fun rejectsOversizedGpuTargetsWithoutSilentlyReducingResolution() {
         val errors = StudioFilamentMultiActorFramePolicy.validate(
-            3840, 2160, listOf(actor("hero"), actor("dragon"))
+            3840, 2160, listOf(actor("hero"), actor("dragon"), actor("third"))
         )
         assertFalse(errors.isEmpty())
         assertTrue(errors.any { it.contains("GPU target budget") })
