@@ -202,22 +202,26 @@ internal class StudioGpuMedia3VideoCompositor(
         val placeholder = glObjectsProvider.createFocusedPlaceholderEglSurface(context, display)
 
         val leases = StudioGpuMedia3LeaseRegistry()
-        val fences = StudioGpuMedia3FenceLifecycle(leases)
-        val renderer = StudioGpuBlendPassRenderer()
+        var fences: StudioGpuMedia3FenceLifecycle? = null
+        var renderer: StudioGpuBlendPassRenderer? = null
+        var outputPool: StudioGpuMedia3OutputTexturePool? = null
         try {
-            renderer.initialize(outputWidth, outputHeight)
-            val outputPool = StudioGpuMedia3OutputTexturePool(
+            fences = StudioGpuMedia3FenceLifecycle(leases)
+            renderer = StudioGpuBlendPassRenderer().also { it.initialize(outputWidth, outputHeight) }
+            outputPool = StudioGpuMedia3OutputTexturePool(
                 outputWidth, outputHeight, outputCapacity, textureOutputListener
             )
-            val batchProcessor = StudioGpuMedia3BlendBatchProcessor(leases, fences, renderer)
+            val batchProcessor = StudioGpuMedia3BlendBatchProcessor(
+                leases, checkNotNull(fences), checkNotNull(renderer)
+            )
             val publisher = StudioGpuMedia3FrameOutputPipeline(
-                batchProcessor, outputPool, outputWidth, outputHeight
+                batchProcessor, checkNotNull(outputPool), outputWidth, outputHeight
             )
             val ids = registeredInputs.sorted()
             val session = StudioGpuMedia3CompositorSession(
                 inputIds = ids,
                 leases = leases,
-                fences = fences,
+                fences = checkNotNull(fences),
                 publisher = publisher,
                 layerConfigsAt = { timeUs ->
                     ids.map { id ->
@@ -229,11 +233,14 @@ internal class StudioGpuMedia3VideoCompositor(
                 },
                 maxQueuedFramesPerInput = 3
             )
-            return RuntimeBundle(display, placeholder, leases, fences, renderer, outputPool, session)
-                .also { bundle = it }
+            return RuntimeBundle(
+                display, placeholder, leases, checkNotNull(fences), checkNotNull(renderer),
+                checkNotNull(outputPool), session
+            ).also { bundle = it }
         } catch (failure: Throwable) {
-            runCatching { fences.finishAndReleaseAll() }
-            runCatching { renderer.close() }
+            runCatching { fences?.finishAndReleaseAll() }
+            runCatching { outputPool?.close() }
+            runCatching { renderer?.close() }
             runCatching { GlUtil.destroyEglSurface(display, placeholder) }
             throw failure
         }
