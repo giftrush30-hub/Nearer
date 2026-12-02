@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StudioMedia3VideoCompositorSettingsTest {
-    @Test fun gpuCompositorReceivesTheConfiguredZOrderAndOutputSize() {
+    @Test fun settingsExposeConfiguredZOrderAndOutputSizeForGpuFoundation() {
         val settings = StudioMedia3VideoCompositorSettings(
             layouts = listOf(
                 StudioCompositorLayerLayout(4, -1f, -1f, 1f, 1f, zIndex = 9),
