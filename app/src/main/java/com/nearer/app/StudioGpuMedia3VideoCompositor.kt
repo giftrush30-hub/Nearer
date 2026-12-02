@@ -264,7 +264,9 @@ internal class StudioGpuMedia3VideoCompositor(
                             inputId = id,
                             zIndex = zIndex,
                             overlaySettings = overlay,
-                            blendModeCode = StudioGpuBlendModeCode.NORMAL
+                            blendModeCode = (settings as? StudioGpuMedia3BlendModeSettings)
+                                ?.blendModeCodeForInput(id)
+                                ?: StudioGpuBlendModeCode.NORMAL
                         )
                     }
                 },
