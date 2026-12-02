@@ -18,10 +18,19 @@ class StudioVideoTransmuxPlannerTest {
         ))
     }
 
-    @Test fun rejectsUnverifiedVideoCodecs() {
+    @Test fun rejectsInvalidDimensionsEvenWhenAllTracksMatch() {
         assertFalse(StudioVideoTransmuxPlanner.canTransmux(
-            listOf(h264.copy(mimeType = "video/x-vnd.on2.vp9"), h264.copy(mimeType = "video/x-vnd.on2.vp9")),
-            true, true, true, true
+            listOf(h264.copy(width = 0), h264.copy(width = 0)), true, true, true, true
+        ))
+        assertFalse(StudioVideoTransmuxPlanner.canTransmux(
+            listOf(h264.copy(height = -1), h264.copy(height = -1)), true, true, true, true
+        ))
+    }
+
+    @Test fun rejectsUnverifiedVideoCodecs() {
+        val unsupported = h264.copy(mimeType = "video/x-vnd.on2.vp9")
+        assertFalse(StudioVideoTransmuxPlanner.canTransmux(
+            listOf(unsupported, unsupported), true, true, true, true
         ))
     }
 
