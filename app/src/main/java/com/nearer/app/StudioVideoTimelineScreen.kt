@@ -66,7 +66,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.HslAdjustment
-import androidx.media3.effect.MultipleInputVideoGraph
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.StaticOverlaySettings
@@ -600,7 +599,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         CompositionPlayer.Builder(context)
             // Foreground video plus replacement image/video are separate visual sequences.
             // The default SingleInputVideoGraph cannot composite both input streams.
-            .setVideoGraphFactory(MultipleInputVideoGraph.Factory())
+            .setVideoGraphFactory(StudioMultipleInputVideoGraph.Factory())
             .build()
     }
     var useCompositionPreview by remember(context, projectId) { mutableStateOf(false) }
