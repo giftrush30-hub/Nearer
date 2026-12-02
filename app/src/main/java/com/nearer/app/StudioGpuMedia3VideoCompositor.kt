@@ -84,7 +84,11 @@ internal class StudioGpuMedia3VideoCompositor(
     override fun signalEndOfInputSource(inputIndex: Int) = onGl {
         check(inputIndex in registeredInputs) { "Unknown compositor input $inputIndex." }
         if (!endedInputs.add(inputIndex)) return@onGl
-        fallback?.signalEndOfInputSource(inputIndex)
+        val activeFallback = fallback
+        if (activeFallback != null) {
+            activeFallback.signalEndOfInputSource(inputIndex)
+            return@onGl
+        }
         bundle?.session?.signalEndOfInput(inputIndex)
         maybeNotifyEnded()
     }
@@ -115,11 +119,32 @@ internal class StudioGpuMedia3VideoCompositor(
             return@onGl
         }
         if (fallback != null) {
-            fallback!!.queueInputTexture(inputIndex, textureProducer, inputTexture, colorInfo, presentationTimeUs)
+            try {
+                fallback!!.queueInputTexture(inputIndex, textureProducer, inputTexture, colorInfo, presentationTimeUs)
+            } finally {
+                producerSyncObject?.takeIf { it > 0L }?.let(GLES30::glDeleteSync)
+            }
             return@onGl
         }
         check(inputIndex in registeredInputs) { "Unknown compositor input $inputIndex." }
-        val runtime = ensureRuntime()
+        val runtime = try {
+            ensureRuntime()
+        } catch (initializationFailure: Throwable) {
+            try {
+                ensureFallback()
+            } catch (fallbackFailure: Throwable) {
+                initializationFailure.addSuppressed(fallbackFailure)
+                producerSyncObject?.takeIf { it > 0L }?.let(GLES30::glDeleteSync)
+                textureProducer.releaseOutputTexture(presentationTimeUs)
+                throw initializationFailure
+            }
+            try {
+                fallback!!.queueInputTexture(inputIndex, textureProducer, inputTexture, colorInfo, presentationTimeUs)
+            } finally {
+                producerSyncObject?.takeIf { it > 0L }?.let(GLES30::glDeleteSync)
+            }
+            return@onGl
+        }
         val result = runtime.session.offerInputTexture(
             inputId = inputIndex,
             producer = textureProducer,
@@ -153,10 +178,16 @@ internal class StudioGpuMedia3VideoCompositor(
 
     /** Flush the output producer after the graph has flushed all input processors. */
     fun flushOutput() = onGl {
-        bundle?.session?.flush()
-    bundle?.outputPool?.flush()
-    endedInputs.clear()
-    endedNotified = false
+        bundle?.let { runtime ->
+            runtime.session.flush()
+            check(runtime.outputPool.inUseSlotCount() == 0) {
+                "Composition processor still owns output textures after graph flush."
+            }
+            runtime.outputPool.flush()
+        }
+        endedInputs.clear()
+        endedNotified = false
+        flushing = false
     }
 
     override fun release() {
@@ -262,7 +293,7 @@ internal class StudioGpuMedia3VideoCompositor(
     }
 
     private fun maybeNotifyEnded() {
-        if (flushing || endedNotified || endedInputs.size != registeredInputs.size) return
+        if (flushing || fallback != null || endedNotified || endedInputs.size != registeredInputs.size) return
         val runtime = bundle
         if (runtime == null) {
             endedNotified = true
