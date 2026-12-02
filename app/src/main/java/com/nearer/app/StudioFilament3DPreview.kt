@@ -175,7 +175,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             Text("3D SCENE STUDIO", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded skeletal and transform animations can play offline.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded animations work offline; the selected animation is also used when you export your movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
                 factory = { viewContext ->
