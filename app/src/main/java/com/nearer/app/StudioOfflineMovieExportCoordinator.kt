@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.transformer.Composition
-import androidx.media3.transformer.Effects
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.VideoEncoderSettings
 import androidx.media3.transformer.ExportException
@@ -222,9 +221,22 @@ internal object StudioOfflineMovieExportCoordinator {
 
             // Filament overlays require actual decoded frames; transmux and trim-copy shortcuts
             // would bypass the effect, so they are deliberately disabled for a 3D scene.
-            val useVideoTransmux = request.transmuxVideo && request.filamentScene == null
+            val hasVisualEffects = request.composition.effects.videoEffects.isNotEmpty() ||
+                request.composition.sequences.any { sequence ->
+                    sequence.editedMediaItems.any { item -> item.effects.videoEffects.isNotEmpty() }
+                }
+            val useVideoTransmux = request.transmuxVideo &&
+                request.filamentScene == null && !hasVisualEffects
             val renderComposition = if (useVideoTransmux) {
-                Composition.Builder(compositionWithScene.sequences).setTransmuxVideo(true).build()
+                Composition.Builder(compositionWithScene.sequences)
+                    .setVideoCompositorSettings(compositionWithScene.videoCompositorSettings)
+                    .setEffects(compositionWithScene.effects)
+                    .setTransmuxAudio(compositionWithScene.transmuxAudio)
+                    .setTransmuxVideo(true)
+                    .setHdrMode(compositionWithScene.hdrMode)
+                    .experimentalSetForceAudioTrack(compositionWithScene.forceAudioTrack)
+                    .experimentalSetRetainHdrFromUltraHdrImage(compositionWithScene.retainHdrFromUltraHdrImage)
+                    .build()
             } else compositionWithScene
             if (request.filamentScene != null) {
                 progress("Rendering offline 3D characters with the movie", null)
@@ -293,7 +305,7 @@ internal object StudioOfflineMovieExportCoordinator {
                 videoSamples = muxed.videoSamples,
                 audioSamples = muxed.audioSamples,
                 bytes = muxed.bytes,
-                warnings = cuePlan.warnings + if (request.filamentScene != null && request.transmuxVideo) listOf("Fast video joining was disabled because 3D characters must be rendered into the frames.") else emptyList()
+                warnings = cuePlan.warnings + if (request.transmuxVideo && !useVideoTransmux) listOf("Fast video joining was disabled because the selected visual effects must be rendered into the frames.") else emptyList()
             )
         } finally {
             videoOnly.delete()
