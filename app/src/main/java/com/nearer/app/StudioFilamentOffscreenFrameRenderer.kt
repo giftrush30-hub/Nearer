@@ -46,6 +46,7 @@ internal class StudioFilamentOffscreenFrameRenderer(
     private var lightEntity = 0
     private var skybox: Skybox? = null
     private var texture: Texture? = null
+    private var depthTexture: Texture? = null
     private var renderTarget: RenderTarget? = null
     private var materialProvider: UbershaderProvider? = null
     private var assetLoader: AssetLoader? = null
@@ -151,6 +152,7 @@ internal class StudioFilamentOffscreenFrameRenderer(
         view?.let { engine?.destroyView(it) }
         renderTarget?.let { engine?.destroyRenderTarget(it) }
         texture?.let { engine?.destroyTexture(it) }
+        depthTexture?.let { engine?.destroyTexture(it) }
         scene?.let { engine?.destroyScene(it) }
         skybox?.let { engine?.destroySkybox(it) }
         renderer?.let { engine?.destroyRenderer(it) }
@@ -214,8 +216,13 @@ internal class StudioFilamentOffscreenFrameRenderer(
                 .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.RGBA8)
                 .usage(Texture.Usage.COLOR_ATTACHMENT or Texture.Usage.SAMPLEABLE)
                 .importTexture(importedTextureId.toLong()).build(e)
+            depthTexture = Texture.Builder().width(width).height(height).levels(1)
+                .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.DEPTH24)
+                .usage(Texture.Usage.DEPTH_ATTACHMENT).build(e)
             renderTarget = RenderTarget.Builder()
-                .texture(RenderTarget.AttachmentPoint.COLOR, checkNotNull(texture)).build(e)
+                .texture(RenderTarget.AttachmentPoint.COLOR, checkNotNull(texture))
+                .texture(RenderTarget.AttachmentPoint.DEPTH, checkNotNull(depthTexture))
+                .build(e)
 
             checkNotNull(view).apply {
                 setScene(checkNotNull(scene))
@@ -299,6 +306,7 @@ internal class StudioFilamentOffscreenFrameRenderer(
         view?.let(e::destroyView)
         renderTarget?.let(e::destroyRenderTarget)
         texture?.let(e::destroyTexture)
+        depthTexture?.let(e::destroyTexture)
         scene?.let(e::destroyScene)
         skybox?.let(e::destroySkybox)
         renderer?.let(e::destroyRenderer)
