@@ -151,14 +151,19 @@ internal class StudioGpuMedia3VideoCompositor(
             }
             return@onGl
         }
-        val result = runtime.session.offerInputTexture(
-            inputId = inputIndex,
-            producer = textureProducer,
-            textureInfo = inputTexture,
-            colorInfo = colorInfo,
-            presentationTimeUs = presentationTimeUs,
-            producerSyncObject = producerSyncObject
-        )
+        val result = try {
+            runtime.session.offerInputTexture(
+                inputId = inputIndex,
+                producer = textureProducer,
+                textureInfo = inputTexture,
+                colorInfo = colorInfo,
+                presentationTimeUs = presentationTimeUs,
+                producerSyncObject = producerSyncObject
+            )
+        } catch (unsupportedSize: StudioGpuMedia3UnsupportedOutputSizeException) {
+            switchToFallback(runtime, unsupportedSize)
+            return@onGl
+        }
         if (result != StudioGpuMedia3OfferResult.ACCEPTED) {
             throw IllegalStateException("NeaRer GPU compositor rejected input $inputIndex: $result")
         }
@@ -211,6 +216,31 @@ internal class StudioGpuMedia3VideoCompositor(
                 GlUtil.destroyEglSurface(runtime.display, runtime.placeholderSurface)
             }
             bundle = null
+        }
+    }
+
+    /**
+     * The GPU path has a deliberate 128 MiB allocation budget. If a real batch exceeds it,
+     * release the custom session and continue with Media3's stock compositor instead of
+     * silently reducing output resolution or crashing the editor.
+     */
+    private fun switchToFallback(
+        runtime: RuntimeBundle,
+        unsupportedSize: StudioGpuMedia3UnsupportedOutputSizeException
+    ) {
+        try {
+            runtime.session.close()
+            check(runtime.publisher.inUseSlotCount() == 0) {
+                "Cannot switch compositor backend while Media3 still owns output textures."
+            }
+            runtime.publisher.close()
+            GlUtil.destroyEglSurface(runtime.display, runtime.placeholderSurface)
+            bundle = null
+            ensureFallback()
+        } catch (cleanupFailure: Throwable) {
+            unsupportedSize.addSuppressed(cleanupFailure)
+            listener.onError(VideoFrameProcessingException.from(unsupportedSize))
+            throw unsupportedSize
         }
     }
 
