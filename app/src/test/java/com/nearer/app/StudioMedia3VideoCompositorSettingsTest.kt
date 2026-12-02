@@ -33,4 +33,28 @@ class StudioMedia3VideoCompositorSettingsTest {
         assertEquals(0, settings.zIndexFor(0))
         assertEquals(7, settings.zIndexFor(7))
     }
+    @Test fun gpuBlendModeIsResolvedPerSequenceAndDefaultsToSourceOver() {
+        val settings = StudioMedia3VideoCompositorSettings(
+            layouts = listOf(
+                StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f),
+                StudioCompositorLayerLayout(1, -1f, -1f, 1f, 1f)
+            ),
+            blendModeCodes = mapOf(1 to StudioGpuBlendShaderProgram.MODE_SCREEN)
+        )
+
+        assertEquals(StudioGpuBlendShaderProgram.MODE_NORMAL, settings.blendModeCodeForInput(0))
+        assertEquals(StudioGpuBlendShaderProgram.MODE_SCREEN, settings.blendModeCodeForInput(1))
+    }
+
+    @Test fun unsupportedGpuBlendModeIsRejectedBeforeRendering() {
+        val failure = runCatching {
+            StudioMedia3VideoCompositorSettings(
+                layouts = listOf(StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f)),
+                blendModeCodes = mapOf(0 to 99)
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+    }
+
 }
