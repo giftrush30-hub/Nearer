@@ -29,10 +29,10 @@ class StudioMedia3VideoCompositorSettingsTest {
         assertEquals(listOf(2, 1, 0), backToFront)
     }
 
-    @Test fun unconfiguredInputsUseStableInputOrder() {
+    @Test fun unconfiguredInputsPreserveMedia3FirstInputOnTopOrder() {
         val settings = StudioMedia3VideoCompositorSettings(emptyList())
         assertEquals(0, settings.zIndexFor(0))
-        assertEquals(7, settings.zIndexFor(7))
+        assertEquals(-7, settings.zIndexFor(7))
     }
     @Test fun gpuBlendModeIsResolvedPerSequenceAndDefaultsToSourceOver() {
         val settings = StudioMedia3VideoCompositorSettings(
