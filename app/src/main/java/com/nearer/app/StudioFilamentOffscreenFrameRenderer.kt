@@ -245,6 +245,7 @@ internal class StudioFilamentOffscreenFrameRenderer(
             runCatching { cleanupPartial() }.exceptionOrNull()?.let(failure::addSuppressed)
             if (engine == null && importedTextureId != 0) {
                 GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
+                importedTextureId = 0
             }
             throw failure
         }
