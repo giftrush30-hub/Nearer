@@ -59,7 +59,9 @@ internal class StudioGpuMedia3VideoCompositor(
         check(!released)
         require(inputIndex >= 0)
         check(registeredInputs.add(inputIndex)) { "Input $inputIndex is already registered." }
-        if (registeredInputs.size > StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
+        if (fallback != null) {
+            fallback!!.registerInputSource(inputIndex)
+        } else if (registeredInputs.size > StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
             ensureFallback()
         }
     }
@@ -262,10 +264,10 @@ internal class StudioGpuMedia3VideoCompositor(
             future.get(10, TimeUnit.SECONDS)
         } catch (failure: java.util.concurrent.ExecutionException) {
             val cause = failure.cause ?: failure
-            listener.onError(VideoFrameProcessingException.from(cause))
+            listener.onError(VideoFrameProcessingException.from(cause as? Exception ?: RuntimeException(cause)))
             throw cause
         } catch (failure: Throwable) {
-            listener.onError(VideoFrameProcessingException.from(failure))
+            listener.onError(VideoFrameProcessingException.from(failure as? Exception ?: RuntimeException(failure)))
             throw failure
         }
     }
