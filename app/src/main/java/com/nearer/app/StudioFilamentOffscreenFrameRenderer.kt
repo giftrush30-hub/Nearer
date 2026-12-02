@@ -114,7 +114,7 @@ internal class StudioFilamentOffscreenFrameRenderer(
         checkNotNull(renderer).renderStandaloneView(checkNotNull(view))
         // Filament owns a separate shared EGL context. Wait for its fence before handing the
         // imported texture to Media3; shared-context visibility alone is not a completion fence.
-        check(checkNotNull(engine).flushAndWait()) { "Filament did not finish the off-screen frame." }
+        checkNotNull(engine).flushAndWait()
 
         val token = nextToken++
         check(token > 0L) { "3D frame token space exhausted." }
