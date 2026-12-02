@@ -295,18 +295,27 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                             ) { Text("↓", fontSize = 10.sp) }
                             Button(
                                 onClick = {
+                                    val selectedUriBeforeRemoval = selectedModelUri?.toString()
                                     val remaining = StudioFilamentMovieActorStore.remove(context, actor.index)
                                     sceneActors = remaining
-                                    val nextIndex = actor.index.coerceAtMost((remaining.size - 1).coerceAtLeast(0))
+                                    val preservedSelection = remaining.indexOfFirst { it.uri == selectedUriBeforeRemoval }
+                                    val selectionChanged = preservedSelection < 0
+                                    val nextIndex = if (selectionChanged) {
+                                        actor.index.coerceAtMost((remaining.size - 1).coerceAtLeast(0))
+                                    } else {
+                                        preservedSelection
+                                    }
                                     selectedActorIndex = nextIndex
-                                    val next = remaining.getOrNull(nextIndex)
-                                    selectedModelUri = next?.uri?.let(Uri::parse)
-                                    modelScale = next?.scale ?: 1f
-                                    modelRotationY = next?.rotationYDegrees ?: 0f
-                                    modelHeight = next?.verticalOffset ?: 0f
-                                    animationIndex = next?.animationIndex ?: 0
-                                    viewer?.destroyModel()
-                                    normalizedRootTransform = null
+                                    if (selectionChanged) {
+                                        val next = remaining.getOrNull(nextIndex)
+                                        selectedModelUri = next?.uri?.let(Uri::parse)
+                                        modelScale = next?.scale ?: 1f
+                                        modelRotationY = next?.rotationYDegrees ?: 0f
+                                        modelHeight = next?.verticalOffset ?: 0f
+                                        animationIndex = next?.animationIndex ?: 0
+                                        viewer?.destroyModel()
+                                        normalizedRootTransform = null
+                                    }
                                     status = "Character removed from this movie scene."
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
