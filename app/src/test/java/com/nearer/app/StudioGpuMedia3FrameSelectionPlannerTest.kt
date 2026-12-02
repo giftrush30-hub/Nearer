@@ -75,9 +75,9 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
 
         val first = planner.poll().batch!!
         assertEquals(3L, first.framesByInput.getValue(1).textureToken)
-        // Complete the first render, but the selected secondary remains queued.
+        // Completing the first render releases its selected 90us secondary, which is pruned
         assertTrue(planner.completeBatch(first).contains(1L))
-        // The next primary is at 200us; both the 150us and 250us frames remain queued.
+        // against the next primary. The 150us and 250us frames remain queued.
         assertEquals(2, planner.queuedFrameCount(1))
 
         val second = planner.poll().batch!!
