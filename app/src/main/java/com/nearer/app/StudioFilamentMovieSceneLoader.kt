@@ -33,6 +33,7 @@ internal object StudioFilamentMovieSceneLoader {
             transform = transform
         )
         val selectedIndex = preferences.getInt("animation_index", 0)
+            .coerceIn(0, (metadata.animations.lastIndex).coerceAtLeast(0))
         val selectedAnimation = metadata.animations.getOrNull(selectedIndex)
         val tracks = selectedAnimation?.let { animation ->
             listOf(
