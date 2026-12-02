@@ -52,6 +52,13 @@ internal data class StudioGpuMedia3PlannedLayer(
     val transformationMatrix: FloatArray
 )
 
+internal enum class StudioGpuMedia3BatchTimestampPolicy {
+    /** Every input frame must be within the existing 1 ms synchronization tolerance. */
+    STRICT_SYNCHRONIZED,
+    /** Secondary frames may be nearest-neighbour samples; primary input defines output cadence. */
+    PRIMARY_CADENCE_NEAREST_SECONDARY
+}
+
 internal data class StudioGpuMedia3BlendBatchPlan(
     val presentationTimeUs: Long,
     val layers: List<StudioGpuMedia3PlannedLayer>,
@@ -73,7 +80,10 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         configs: List<StudioGpuMedia3BlendLayerConfig>,
         leasesByToken: Map<Long, StudioGpuMedia3InputLease>,
         outputWidth: Int = 1920,
-        outputHeight: Int = 1080
+        outputHeight: Int = 1080,
+        timestampPolicy: StudioGpuMedia3BatchTimestampPolicy =
+            StudioGpuMedia3BatchTimestampPolicy.STRICT_SYNCHRONIZED,
+        primaryInputId: Int? = null
     ): StudioGpuMedia3BlendBatchPlan {
         val errors = mutableListOf<String>()
         if (batch.framesByInput.size !in 1..StudioGpuBlendPlanner.MAX_SIMULTANEOUS_LAYERS) {
@@ -81,6 +91,13 @@ internal object StudioGpuMedia3BlendBatchPlanner {
         }
         if (batch.presentationTimeUs < 0L) errors += "Batch presentation timestamp cannot be negative."
         if (outputWidth <= 0 || outputHeight <= 0) errors += "Output dimensions must be positive."
+        if (timestampPolicy == StudioGpuMedia3BatchTimestampPolicy.PRIMARY_CADENCE_NEAREST_SECONDARY) {
+            if (primaryInputId == null || primaryInputId !in batch.framesByInput) {
+                errors += "Nearest-secondary timestamp policy requires the primary input to be present."
+            } else if (batch.framesByInput[primaryInputId]?.presentationTimeUs != batch.presentationTimeUs) {
+                errors += "Primary input timestamp must define the output batch cadence."
+            }
+        }
         val batchColorInfos = batch.framesByInput.values.mapNotNull { leasesByToken[it.textureToken]?.colorInfo }.distinct()
         if (batchColorInfos.size > 1) errors += "All GPU blend inputs must use the same ColorInfo."
         if (batchColorInfos.any { ColorInfo.isTransferHdr(it) }) {
@@ -121,9 +138,16 @@ internal object StudioGpuMedia3BlendBatchPlanner {
             if (lease.presentationTimeUs != frame.presentationTimeUs) {
                 errors += "Input ${config.inputId} lease timestamp does not match its synchronized frame."
             }
-            val delta = kotlin.math.abs(frame.presentationTimeUs - batch.presentationTimeUs)
-            if (delta > StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US) {
-                errors += "Input ${config.inputId} is outside the 1 ms batch timestamp tolerance."
+            if (timestampPolicy == StudioGpuMedia3BatchTimestampPolicy.STRICT_SYNCHRONIZED) {
+                // Subtract larger minus smaller after non-negative validation to avoid Long overflow.
+                val delta = if (frame.presentationTimeUs >= batch.presentationTimeUs) {
+                    frame.presentationTimeUs - batch.presentationTimeUs
+                } else {
+                    batch.presentationTimeUs - frame.presentationTimeUs
+                }
+                if (delta > StudioGpuBlendPlanner.TIMESTAMP_TOLERANCE_US) {
+                    errors += "Input ${config.inputId} is outside the 1 ms batch timestamp tolerance."
+                }
             }
             val transformPlan = StudioGpuOverlayTransformPlanner.plan(
                 overlayWidth = lease.width,
