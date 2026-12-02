@@ -134,9 +134,9 @@ internal class StudioGpuMedia3VideoCompositor(
     }
 
     override fun signalEndOfInputSource(inputIndex: Int) {
-        if (released) return
+        if (released || flushing) return
         glExecutor.execute {
-            if (released || inputIndex !in registeredInputIds) return@execute
+            if (released || flushing || inputIndex !in registeredInputIds) return@execute
             if (!endedInputs.add(inputIndex)) return@execute
             if (session == null) {
                 if (inputIndex == registeredInputIds.firstOrNull()) {
