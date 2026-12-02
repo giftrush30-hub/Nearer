@@ -108,7 +108,10 @@ internal class StudioGpuMedia3CompositorSession(
                 drain()
                 return StudioGpuMedia3OfferResult.ACCEPTED
             }
-            StudioGpuFrameOfferResult.UNKNOWN_INPUT -> {\n                leases.releaseOnGlThread(token)\n                StudioGpuMedia3OfferResult.UNKNOWN_INPUT\n            }
+            StudioGpuFrameOfferResult.UNKNOWN_INPUT -> {
+                leases.releaseOnGlThread(token)
+                StudioGpuMedia3OfferResult.UNKNOWN_INPUT
+            }
             StudioGpuFrameOfferResult.INPUT_ENDED -> {
                 leases.releaseOnGlThread(token)
                 StudioGpuMedia3OfferResult.INPUT_ENDED
