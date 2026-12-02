@@ -3,12 +3,14 @@ package com.nearer.app
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.Size
-import androidx.media3.effect.DefaultGlFrameProcessor
 import androidx.media3.effect.StaticOverlaySettings
 import org.junit.Assert.*
 import org.junit.Test
 
 class StudioMedia3FrameProcessorMetadataAdapterTest {
+    private val sequenceKey = StudioMedia3FrameProcessorMetadataAdapter.KEY_COMPOSITION_SEQUENCE_INDEX
+    private val settingsKey = StudioMedia3FrameProcessorMetadataAdapter.KEY_COMPOSITOR_SETTINGS
+
     @Test fun usesPublicSequenceMetadataAndStudioOverlaySettings() {
         val settings = StudioMedia3VideoCompositorSettings(
             layouts = listOf(
@@ -25,10 +27,7 @@ class StudioMedia3FrameProcessorMetadataAdapterTest {
             )
         )
         val config = StudioMedia3FrameProcessorMetadataAdapter.layerConfig(
-            metadata = mapOf(
-                DefaultGlFrameProcessor.KEY_COMPOSITION_SEQUENCE_INDEX to 3,
-                DefaultGlFrameProcessor.KEY_COMPOSITOR_SETTINGS to settings
-            ),
+            metadata = mapOf(sequenceKey to 3, settingsKey to settings),
             presentationTimeUs = 1_500_000L,
             blendModeCodeForSequence = { StudioGpuBlendModeCode.MULTIPLY }
         )
@@ -46,7 +45,7 @@ class StudioMedia3FrameProcessorMetadataAdapterTest {
 
     @Test fun defaultsToMedia3SequenceOrderWhenNoStudioSettingsArePresent() {
         val config = StudioMedia3FrameProcessorMetadataAdapter.layerConfig(
-            metadata = mapOf(DefaultGlFrameProcessor.KEY_COMPOSITION_SEQUENCE_INDEX to 4),
+            metadata = mapOf(sequenceKey to 4),
             presentationTimeUs = 10L
         )
         assertEquals(4, config.inputId)
@@ -67,10 +66,7 @@ class StudioMedia3FrameProcessorMetadataAdapterTest {
             }
         }
         val config = StudioMedia3FrameProcessorMetadataAdapter.layerConfig(
-            metadata = mapOf(
-                DefaultGlFrameProcessor.KEY_COMPOSITION_SEQUENCE_INDEX to 2,
-                DefaultGlFrameProcessor.KEY_COMPOSITOR_SETTINGS to settings
-            ),
+            metadata = mapOf(sequenceKey to 2, settingsKey to settings),
             presentationTimeUs = 987_654L
         )
 
@@ -84,24 +80,16 @@ class StudioMedia3FrameProcessorMetadataAdapterTest {
             StudioMedia3FrameProcessorMetadataAdapter.layerConfig(emptyMap(), 0L)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            StudioMedia3FrameProcessorMetadataAdapter.layerConfig(
-                mapOf(DefaultGlFrameProcessor.KEY_COMPOSITION_SEQUENCE_INDEX to -1),
-                0L
-            )
+            StudioMedia3FrameProcessorMetadataAdapter.layerConfig(mapOf(sequenceKey to -1), 0L)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            StudioMedia3FrameProcessorMetadataAdapter.layerConfig(
-                mapOf(DefaultGlFrameProcessor.KEY_COMPOSITION_SEQUENCE_INDEX to 0),
-                -1L
-            )
+            StudioMedia3FrameProcessorMetadataAdapter.layerConfig(mapOf(sequenceKey to 0), -1L)
         }
     }
 
     @Test fun rejectsNonIntegerSequenceMetadata() {
         assertThrows(IllegalStateException::class.java) {
-            StudioMedia3FrameProcessorMetadataAdapter.sequenceIndex(
-                mapOf(DefaultGlFrameProcessor.KEY_COMPOSITION_SEQUENCE_INDEX to "2")
-            )
+            StudioMedia3FrameProcessorMetadataAdapter.sequenceIndex(mapOf(sequenceKey to "2"))
         }
     }
 }
