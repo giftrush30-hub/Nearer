@@ -93,6 +93,12 @@ internal class StudioFilamentOffscreenFrameRenderer(
             }
             normalizeRoot(loaded)
         } catch (failure: Throwable) {
+            // addEntities() may already have succeeded before normalization or animation
+            // metadata validation fails. Detach those entities before destroying the asset;
+            // otherwise the Scene can retain references to entities whose native asset has
+            // already been released.
+            runCatching { checkNotNull(scene).removeEntities(loaded.entities) }
+                .exceptionOrNull()?.let(failure::addSuppressed)
             runCatching { checkNotNull(assetLoader).destroyAsset(loaded) }
                 .exceptionOrNull()?.let(failure::addSuppressed)
             throw failure
