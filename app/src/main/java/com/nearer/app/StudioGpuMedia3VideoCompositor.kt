@@ -94,6 +94,9 @@ internal class StudioGpuMedia3VideoCompositor(
                     val ids = synchronized(registeredInputIds) { registeredInputIds.toList() }
                     check(inputIndex in ids) { "Unregistered Studio compositor input $inputIndex." }
                     check(inputIndex !in endedInputs) { "Studio compositor input $inputIndex already ended." }
+                    check(session != null || ids.first() !in endedInputs) {
+                        "The primary Studio compositor input ended before producing a frame."
+                    }
                     val pending = PendingInput(inputIndex, textureProducer, inputTexture, colorInfo, presentationTimeUs)
                     if (session == null) {
                         val queue = checkNotNull(pendingByInput[inputIndex])
