@@ -365,7 +365,6 @@ public final class StudioMultipleInputVideoGraph implements VideoGraph {
       List<Effect> effects,
       long offsetToAddUs) {
     getProcessor(inputIndex).registerInputStream(inputType, format, effects, offsetToAddUs);
-    ((StudioGpuMedia3VideoCompositor) checkNotNull(videoCompositor)).setInputFormat(inputIndex, format);
   }
 
   @Override
