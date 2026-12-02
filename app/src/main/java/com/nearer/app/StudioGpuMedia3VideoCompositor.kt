@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.content.Context
+import android.opengl.GLES30
 import android.opengl.EGLDisplay
 import androidx.media3.common.ColorInfo
 import androidx.media3.common.Format
@@ -44,6 +45,7 @@ internal class StudioGpuMedia3VideoCompositor(
     private var fallback: DefaultVideoCompositor? = null
     private var released = false
     private var endedNotified = false
+    private var flushing = false
 
     private data class RuntimeBundle(
         val display: EGLDisplay,
@@ -106,6 +108,11 @@ internal class StudioGpuMedia3VideoCompositor(
         producerSyncObject: Long?
     ) = onGl {
         check(!released)
+        if (flushing) {
+            producerSyncObject?.takeIf { it > 0L }?.let(GLES30::glDeleteSync)
+            textureProducer.releaseOutputTexture(presentationTimeUs)
+            return@onGl
+        }
         if (fallback != null) {
             fallback!!.queueInputTexture(inputIndex, textureProducer, inputTexture, colorInfo, presentationTimeUs)
             return@onGl
@@ -131,9 +138,16 @@ internal class StudioGpuMedia3VideoCompositor(
         val runtime = bundle
         if (runtime != null) {
             runtime.outputPool.releaseOutputTexture(presentationTimeUs)
-            runtime.session.drain()
-            maybeNotifyEnded()
+            if (!flushing) {
+                runtime.session.drain()
+                maybeNotifyEnded()
+            }
         }
+    }
+
+    /** Stop accepting frames before upstream processors begin a seek/flush. */
+    fun beginFlush() = onGl {
+        flushing = true
     }
 
     /** Flush the output producer after the graph has flushed all input processors. */
@@ -247,7 +261,7 @@ internal class StudioGpuMedia3VideoCompositor(
     }
 
     private fun maybeNotifyEnded() {
-        if (endedNotified || endedInputs.size != registeredInputs.size) return
+        if (flushing || endedNotified || endedInputs.size != registeredInputs.size) return
         val runtime = bundle
         if (runtime == null) {
             endedNotified = true
