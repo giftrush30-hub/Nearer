@@ -104,6 +104,19 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
     @Synchronized
     fun poll(outputSlotAvailable: Boolean = true): StudioGpuMedia3FrameSelectionPoll {
         if (released || !outputSlotAvailable) return StudioGpuMedia3FrameSelectionPoll(null, emptyList())
+        // If any secondary input has ended without a queued frame, no future
+        // composition can be produced. Drain every queued producer lease rather than
+        // leaving primary frames permanently blocked behind an impossible input.
+        val endedSecondaryWithoutFrames = orderedInputIds.drop(1).any { inputId ->
+            inputId in endedInputs && queues.getValue(inputId).isEmpty()
+        }
+        if (endedSecondaryWithoutFrames) {
+            queues.values.forEach { queue ->
+                queue.forEach { markForRelease(it.textureToken) }
+                queue.clear()
+            }
+            return StudioGpuMedia3FrameSelectionPoll(null, drainSafeReleases())
+        }
         if (orderedInputIds.any { queues.getValue(it).isEmpty() }) {
             return StudioGpuMedia3FrameSelectionPoll(null, emptyList())
         }
