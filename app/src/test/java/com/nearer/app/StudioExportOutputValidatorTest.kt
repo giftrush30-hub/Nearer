@@ -40,4 +40,21 @@ class StudioExportOutputValidatorTest {
         )
         assertTrue(errors.isEmpty())
     }
+    @Test fun acceptsExtremeDurationWhenItMeetsTimelineWithoutOverflow() {
+        val errors = StudioExportOutputValidator.validate(
+            StudioExportOutputFacts(true, 1920, 1080, Long.MAX_VALUE),
+            minimumDurationMs = Long.MAX_VALUE,
+            expectedHeight = 1080
+        )
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test fun rejectsExtremeDurationThatMissesTimelineBeyondTolerance() {
+        val errors = StudioExportOutputValidator.validate(
+            StudioExportOutputFacts(true, 1920, 1080, Long.MAX_VALUE - 251L),
+            minimumDurationMs = Long.MAX_VALUE,
+            expectedHeight = 1080
+        )
+        assertEquals(listOf("The finished movie is shorter than the edited timeline."), errors)
+    }
 }
