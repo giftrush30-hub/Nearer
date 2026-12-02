@@ -99,6 +99,12 @@ class StudioGpuMedia3FrameSelectionPlannerTest {
 
         assertTrue(planner.completeBatch(first).contains(1L))
         assertEquals(1, planner.inFlightUseCount(3))
+        try {
+            planner.completeBatch(first)
+            fail("A completed GPU batch must not decrement another batch's texture lease.")
+        } catch (expected: IllegalStateException) {
+            assertEquals(1, planner.inFlightUseCount(3))
+        }
         assertTrue(planner.signalEndOfInput(0).contains(4L))
         assertFalse(planner.signalEndOfInput(0).contains(3L))
 
