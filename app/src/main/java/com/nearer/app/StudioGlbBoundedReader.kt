@@ -30,7 +30,7 @@ internal object StudioGlbBoundedReader {
                 val single = input.read()
                 if (single < 0) break
                 if (total == maxBytes) {
-                    throw IllegalArgumentException("This GLB is larger than the 64 MiB mobile import limit. Choose a smaller model.")
+                    throw tooLarge(maxBytes)
                 }
                 output.write(single)
                 total++
@@ -47,7 +47,14 @@ internal object StudioGlbBoundedReader {
         return output.toByteArray()
     }
 
-    private fun tooLarge(maxBytes: Int) = IllegalArgumentException(
-        "This GLB is larger than the " + (maxBytes / (1024 * 1024)) + " MiB mobile import limit. Choose a smaller model."
-    )
+    private fun tooLarge(maxBytes: Int): IllegalArgumentException {
+        val limit = if (maxBytes % (1024 * 1024) == 0) {
+            (maxBytes / (1024 * 1024)).toString() + " MiB"
+        } else {
+            maxBytes.toString() + " bytes"
+        }
+        return IllegalArgumentException(
+            "This GLB is larger than the " + limit + " mobile import limit. Choose a smaller model."
+        )
+    }
 }
