@@ -45,6 +45,7 @@ internal class StudioGpuMedia3VideoCompositor(
 
     @Volatile private var compositorSettings: VideoCompositorSettings = VideoCompositorSettings.DEFAULT
     @Volatile private var released = false
+    @Volatile private var flushing = false
     @Volatile private var glThreadId: Long? = null
 
     // The following fields are only accessed on glExecutor's serialized GL thread.
@@ -87,7 +88,7 @@ internal class StudioGpuMedia3VideoCompositor(
         try {
             glExecutor.execute {
                 glThreadId = Thread.currentThread().id
-                if (released) {
+                if (released || flushing) {
                     textureProducer.releaseOutputTexture(presentationTimeUs)
                     return@execute
                 }
@@ -168,9 +169,15 @@ internal class StudioGpuMedia3VideoCompositor(
         }
     }
 
+    /** Stop accepting and publishing frames before the graph flushes its downstream processor. */
+    fun beginFlush() {
+        if (!released) flushing = true
+    }
+
     /** Reset queued frames and GPU leases after a Media3 seek/flush, keeping inputs registered. */
     fun flush() {
         if (released) return
+        flushing = true
         runOnGlThreadAndWait {
             var failure: Throwable? = null
             try {
@@ -199,6 +206,7 @@ internal class StudioGpuMedia3VideoCompositor(
             endedInputs.clear()
             endedCallbackSent = false
             failure?.let { throw it }
+            flushing = false
         }
     }
 
@@ -265,7 +273,7 @@ internal class StudioGpuMedia3VideoCompositor(
             capacity = outputCapacity,
             listener = outputListener,
             onOutputSlotReleased = {
-                if (!released) glExecutor.execute {
+                if (!released && !flushing) glExecutor.execute {
                     glThreadId = Thread.currentThread().id
                     try {
                         session?.drain()
