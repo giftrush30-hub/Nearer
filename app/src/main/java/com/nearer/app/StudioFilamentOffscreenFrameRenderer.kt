@@ -158,7 +158,6 @@ internal class StudioFilamentOffscreenFrameRenderer(
         renderTarget?.let { engine?.destroyRenderTarget(it) }
         depthTexture?.let { engine?.destroyTexture(it) }
         texture?.let { engine?.destroyTexture(it) }
-        depthTexture?.let { engine?.destroyTexture(it) }
         scene?.let { engine?.destroyScene(it) }
         skybox?.let { engine?.destroySkybox(it) }
         renderer?.let { engine?.destroyRenderer(it) }
@@ -314,7 +313,6 @@ internal class StudioFilamentOffscreenFrameRenderer(
         renderTarget?.let(e::destroyRenderTarget)
         depthTexture?.let(e::destroyTexture)
         texture?.let(e::destroyTexture)
-        depthTexture?.let(e::destroyTexture)
         scene?.let(e::destroyScene)
         skybox?.let(e::destroySkybox)
         renderer?.let(e::destroyRenderer)
