@@ -45,7 +45,9 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
     private val inFlightUses = mutableMapOf<Long, Int>()
     private val pendingRelease = linkedSetOf<Long>()
     private val ownedTokens = mutableSetOf<Long>()
-    private val inFlightBatchIds = mutableSetOf<Long>()
+    // Keep an immutable token snapshot per batch. A caller must not be able to forge
+    // or mutate a batch payload and release a different set of producer textures.
+    private val inFlightBatchTokens = mutableMapOf<Long, Map<Int, Long>>()
     private var nextBatchId = 1L
     private var released = false
 
@@ -159,23 +161,32 @@ internal class StudioGpuMedia3FrameSelectionPlanner(
 
         val batchId = nextBatchId++
         check(batchId > 0L) { "Compositor batch ID space is exhausted." }
-        check(inFlightBatchIds.add(batchId)) { "Compositor batch ID collision: $batchId." }
-        val batch = StudioGpuMedia3FrameSelectionBatch(batchId, primary.presentationTimeUs, selected)
+        val batchTokens = selected.mapValues { (_, frame) -> frame.textureToken }
+        check(inFlightBatchTokens.put(batchId, batchTokens) == null) {
+            "Compositor batch ID collision: $batchId."
+        }
+        val batch = StudioGpuMedia3FrameSelectionBatch(batchId, primary.presentationTimeUs, selected.toMap())
         return StudioGpuMedia3FrameSelectionPoll(batch, drainSafeReleases())
     }
 
     /** Call after the compositor's consumer fence signals for this output batch. */
     @Synchronized
     fun completeBatch(batch: StudioGpuMedia3FrameSelectionBatch): List<Long> {
-        check(inFlightBatchIds.remove(batch.batchId)) {
-            "Compositor batch ${batch.batchId} is unknown or has already completed."
+        val expectedTokens = inFlightBatchTokens[batch.batchId]
+            ?: error("Compositor batch ${batch.batchId} is unknown or has already completed.")
+        val suppliedTokens = batch.framesByInput.mapValues { (_, frame) -> frame.textureToken }
+        check(suppliedTokens == expectedTokens) {
+            "Compositor batch ${batch.batchId} payload does not match its registered GPU reads."
         }
-        batch.framesByInput.values.forEach { frame ->
-            val count = inFlightUses[frame.textureToken]
-                ?: error("Texture token ${frame.textureToken} has no in-flight compositor read.")
-            check(count > 0) { "Texture token ${frame.textureToken} has an invalid in-flight count." }
-            if (count == 1) inFlightUses.remove(frame.textureToken)
-            else inFlightUses[frame.textureToken] = count - 1
+        // Remove only after validating the complete payload, so a forged batch cannot
+        // partially decrement leases or consume the legitimate completion opportunity.
+        inFlightBatchTokens.remove(batch.batchId)
+        expectedTokens.values.forEach { token ->
+            val count = inFlightUses[token]
+                ?: error("Texture token $token has no in-flight compositor read.")
+            check(count > 0) { "Texture token $token has an invalid in-flight count." }
+            if (count == 1) inFlightUses.remove(token)
+            else inFlightUses[token] = count - 1
         }
         return drainSafeReleases()
     }
