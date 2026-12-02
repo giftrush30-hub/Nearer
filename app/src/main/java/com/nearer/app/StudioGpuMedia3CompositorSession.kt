@@ -124,10 +124,6 @@ internal class StudioGpuMedia3CompositorSession(
                 leases.releaseOnGlThread(token)
                 StudioGpuMedia3OfferResult.BACK_PRESSURE
             }
-        }.also { result ->
-            if (result == StudioGpuMedia3OfferResult.UNKNOWN_INPUT) {
-                leases.releaseOnGlThread(token)
-            }
         }
     }
 
