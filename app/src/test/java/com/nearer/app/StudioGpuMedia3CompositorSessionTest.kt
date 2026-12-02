@@ -102,7 +102,7 @@ class StudioGpuMedia3CompositorSessionTest {
             fences = fences,
             publisher = publisher,
             layerConfigsAt = { listOf(StudioGpuMedia3BlendLayerConfig(0, 0), StudioGpuMedia3BlendLayerConfig(1, 1)) },
-            deleteProducerFence = deletedProducerFences::add
+            deleteProducerFence = { deletedProducerFences.add(it); Unit }
         )
         return Fixture(session, leases, fences, publisher, deletedProducerFences)
     }
