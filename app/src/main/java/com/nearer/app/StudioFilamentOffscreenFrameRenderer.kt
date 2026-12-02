@@ -226,7 +226,7 @@ internal class StudioFilamentOffscreenFrameRenderer(
                 setBlendMode(View.BlendMode.TRANSLUCENT)
             }
             checkNotNull(camera).apply {
-                setProjection(45.0, width.toDouble() / height.toDouble(), 0.1, 100.0)
+                setProjection(45.0, width.toDouble() / height.toDouble(), 0.1, 100.0, Camera.Fov.VERTICAL)
                 lookAt(0.0, 0.0, 3.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
             }
             materialProvider = UbershaderProvider(e)
