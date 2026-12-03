@@ -93,13 +93,12 @@ class WalletPaymentDraftTest {
             )
         }
 
-        assertThrows(IllegalArgumentException::class.java) {
-            WalletDraftTerms(
-                "0123456789",
-                WalletMoney.ofMinorUnits(100L, WalletCurrency.NGN),
-                WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN)
-            )
-        }
+        val numericLeadingId = WalletDraftTerms(
+            "234567",
+            WalletMoney.ofMinorUnits(100L, WalletCurrency.NGN),
+            WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN)
+        )
+        assertEquals("234567", numericLeadingId.recipientReference)
         assertThrows(IllegalArgumentException::class.java) {
             WalletDraftTerms(
                 "recipient reference with spaces",
