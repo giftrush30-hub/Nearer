@@ -16,8 +16,11 @@ class NeaRerNavigationTest {
     }
 
     @Test
-    fun gamesRemainReachableAndSecondaryEcosystemSpacesStayInMore() {
+    fun primaryDestinationsAndSecondaryEcosystemSpacesStayReachable() {
         val destinations = NeaRerNavigation.destinations
+        assertTrue(destinations.any { it.id == "home" })
+        assertTrue(destinations.any { it.id == "chats" })
+        assertTrue(destinations.any { it.id == "share" })
         assertTrue(destinations.any { it.id == "people" })
         assertTrue(destinations.any { it.id == "more" })
         assertFalse(destinations.any { it.id == "studio" || it.id == "academy" || it.id == "movies" })
