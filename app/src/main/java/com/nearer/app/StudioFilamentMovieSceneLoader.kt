@@ -59,7 +59,7 @@ internal object StudioFilamentMovieSceneLoader {
         }
         return StudioFilamentMovieScene(
             durationMs = durationMs,
-            frameRate = 30,
+            // Sample the animation clock at the maximum supported cadence. The old fixed 30 fps\n            // quantized 60 fps exports to every other pose; the Media3 frame PTS still determines\n            // the requested frame, so 24/30 fps exports remain timestamp-driven too.\n            frameRate = Studio3DAnimationExportPlan.MAX_FRAME_RATE,
             actors = actors,
             animationTracks = tracks
         )
