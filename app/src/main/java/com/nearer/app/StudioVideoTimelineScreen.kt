@@ -178,8 +178,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             backgroundAudioName = backgroundName
         )
         val encoded = StudioVideoProjectCodec.encode(project)
+        // Register before dispatching disk work. A cancelled IO save may still finish its
+        // blocking commit, so the generation prevents it from replacing a newer edit.
+        val saveGeneration = StudioVideoProjectAutosave.beginSave(projectId)
         val saveResult = withContext(Dispatchers.IO) {
-            StudioVideoProjectAutosave.save(context, projectId, encoded, System.currentTimeMillis())
+            StudioVideoProjectAutosave.save(
+                context, projectId, encoded, System.currentTimeMillis(), saveGeneration
+            )
         }
         if (saveResult != StudioVideoProjectAutosaveResult.SAVED) {
             message = when (saveResult) {
