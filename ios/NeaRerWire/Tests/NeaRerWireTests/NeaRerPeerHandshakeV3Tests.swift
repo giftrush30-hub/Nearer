@@ -30,8 +30,23 @@ final class NeaRerPeerHandshakeV3Tests: XCTestCase {
         XCTAssertTrue(alice.verify(bobProof, from: bobHello))
         XCTAssertTrue(bob.verify(aliceProof, from: aliceHello))
         XCTAssertFalse(alice.verify(bobProof, from: aliceHello))
-        XCTAssertEqual(try alice.verificationCode(with: bobHello), "129961")
-        XCTAssertEqual(try bob.verificationCode(with: aliceHello), "129961")
+
+        // Verification codes are derived from the canonical shared transcript,
+        // not from a convenience method on the handshake state object.
+        let aliceParticipant = try NeaRerHandshakeParticipantV3(
+            peerID: aliceHello.peerID, nonce: aliceHello.nonce,
+            ephemeralPublicKeyDER: aliceHello.ephemeralPublicKeyDER,
+            recipientEncryptionPublicKeyDER: aliceHello.recipientEncryptionPublicKeyDER
+        )
+        let bobParticipant = try NeaRerHandshakeParticipantV3(
+            peerID: bobHello.peerID, nonce: bobHello.nonce,
+            ephemeralPublicKeyDER: bobHello.ephemeralPublicKeyDER,
+            recipientEncryptionPublicKeyDER: bobHello.recipientEncryptionPublicKeyDER
+        )
+        let aliceTranscript = try PeerHandshakeTranscriptV3.encode(aliceParticipant, bobParticipant)
+        let bobTranscript = try PeerHandshakeTranscriptV3.encode(bobParticipant, aliceParticipant)
+        XCTAssertEqual(try NeaRerPeerVerificationCodeV1.fromTranscript(aliceTranscript), "129961")
+        XCTAssertEqual(try NeaRerPeerVerificationCodeV1.fromTranscript(bobTranscript), "129961")
 
         let aliceKeys = try alice.deriveSessionKeys(with: bobHello)
         let bobKeys = try bob.deriveSessionKeys(with: aliceHello)
