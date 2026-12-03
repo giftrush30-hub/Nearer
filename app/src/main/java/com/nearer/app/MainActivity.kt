@@ -4220,7 +4220,10 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 // Do not let a callback from a destroyed Activity start another transfer.
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (revision == nearbyQueuePersistenceRevision && !saved) {
+                // A newer snapshot is already queued. Its callback owns the next state
+                // transition; an older callback must not roll memory back over it.
+                if (revision != nearbyQueuePersistenceRevision) return@runOnUiThread
+                if (!saved) {
                     chatNotice = "NeaRer could not save the transfer queue. No next file will be sent; keep the source files and try again."
                 }
                 onSaved(NearbyQueuePersistencePolicy.mayProceed(saved, revision, nearbyQueuePersistenceRevision))
