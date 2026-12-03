@@ -46,7 +46,9 @@ internal object StudioFilamentMovieSceneLoader {
                     scale = stored.scale,
                     rotationYDegrees = stored.rotationYDegrees,
                     verticalOffset = stored.verticalOffset
-                )
+                ),
+                opacity = stored.opacity,
+                mask = stored.mask
             )
             actors += actor
             metadata.animations.getOrNull(stored.animationIndex)?.let { animation ->
