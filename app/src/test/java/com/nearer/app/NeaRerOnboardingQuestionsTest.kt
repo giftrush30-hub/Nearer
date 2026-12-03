@@ -28,6 +28,17 @@ class NeaRerOnboardingQuestionsTest {
     }
 
     @Test
+    fun displayNamePreviewMatchesSavedNameNormalization() {
+        assertEquals("A B C", normalizeNeaRerDisplayName("  A|B\nC  "))
+        assertEquals("Friendly Name", normalizeNeaRerDisplayName("Friendly   Name"))
+    }
+
+    @Test
+    fun displayNameIsLimitedToTwentyFourCharacters() {
+        assertEquals(24, normalizeNeaRerDisplayName("abcdefghijklmnopqrstuvwxyz012345").length)
+    }
+
+    @Test
     fun everyQuestionHasAFriendlyPromptAndEmoji() {
         assertTrue(NeaRerOnboardingQuestions.all { it.prompt.isNotBlank() && it.emoji.isNotBlank() })
     }
