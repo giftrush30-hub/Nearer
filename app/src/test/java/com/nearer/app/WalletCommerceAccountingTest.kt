@@ -106,6 +106,45 @@ class WalletCommerceAccountingTest {
     }
 
     @Test
+    fun purchaseMustIncludePlatformShareExactlyOnceAndOnlyAllowedPayees() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.purchase(
+                "purchase-no-platform",
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
+                listOf(account("seller", WalletCommerceAccountRole.SELLER_PAYABLE) to money(1000)),
+                money(1000)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.purchase(
+                "purchase-duplicate-platform",
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
+                listOf(
+                    account("seller", WalletCommerceAccountRole.SELLER_PAYABLE) to money(900),
+                    account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(50),
+                    account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(50)
+                ),
+                money(1000)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.purchase(
+                "purchase-invalid-payee",
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
+                listOf(
+                    account("seller", WalletCommerceAccountRole.SELLER_PAYABLE) to money(900),
+                    account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(50),
+                    account("processing-fee", WalletCommerceAccountRole.PROCESSING_FEE_EXPENSE) to money(50)
+                ),
+                money(1000)
+            )
+        }
+    }
+
+    @Test
     fun creatorEarningsExcludeDepositsAndInternalTransfers() {
         val statement = WalletCreatorEarningsStatement(
             "2026-12",
