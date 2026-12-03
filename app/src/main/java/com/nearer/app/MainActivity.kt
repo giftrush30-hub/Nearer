@@ -1989,7 +1989,7 @@ class MainActivity : ComponentActivity() {
             // Keep any transfers recorded while the disk snapshot was being decoded.
             val merged = StartupRestorePolicy.mergeByKey(
                 restored, nearbyTransferHistory.toList()
-            ) { it }
+            ) { record -> "${record.direction}|${record.fileName}|${record.bytes}|${record.timestamp}" }
             nearbyTransferHistory.clear()
             nearbyTransferHistory.addAll(merged)
         }
@@ -2664,7 +2664,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun restoreCommunityData() {
         lifecycleScope.launch {
-            val restored = try {
+            val restored: Triple<List<CommunityGroup>, List<CommunityChatMessage>, Map<String, CommunityDeliveryRef>> = try {
                 withContext(Dispatchers.IO) {
                     traceStartupSection("NeaRer.readCommunityData") {
                         val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
@@ -2719,7 +2719,7 @@ class MainActivity : ComponentActivity() {
                 throw cancelled
             } catch (_: Exception) {
                 communityNotice = "NeaRer opened, but saved community data could not be restored."
-                Triple(emptyList(), emptyList(), emptyMap())
+                Triple(emptyList<CommunityGroup>(), emptyList<CommunityChatMessage>(), emptyMap<String, CommunityDeliveryRef>())
             }
 
             // Merge on the main thread: live events that arrived during restore take precedence.
@@ -2729,7 +2729,10 @@ class MainActivity : ComponentActivity() {
             val messages = StartupRestorePolicy.mergeByKey(
                 restored.second, communityMessages.toList()
             ) { it.id }
-            val refs = LinkedHashMap(restored.third).apply { putAll(communityDeliveryRefs) }
+            val refs = LinkedHashMap<String, CommunityDeliveryRef>().apply {
+                putAll(restored.third)
+                putAll(communityDeliveryRefs)
+            }
             communityGroups.clear()
             communityGroups.addAll(groups)
             communityMessages.clear()
