@@ -38,8 +38,17 @@ class FastShareController(private val context: Context) {
         private set
     var details by androidx.compose.runtime.mutableStateOf<FastShareDetails?>(null)
         private set
-    var history by androidx.compose.runtime.mutableStateOf(loadHistory())
+    // Fast Share is optional; do not read its persisted history while the user is
+    // opening Messaging. The Share screen explicitly requests history on first entry.
+    var history by androidx.compose.runtime.mutableStateOf<List<FastShareHistoryEntry>>(emptyList())
         private set
+    private var historyLoaded = false
+
+    fun loadHistoryIfNeeded() {
+        if (historyLoaded) return
+        history = loadHistory()
+        historyLoaded = true
+    }
     var activeTransfers by androidx.compose.runtime.mutableStateOf<List<FastShareActiveTransfer>>(emptyList())
         private set
     private val transferLedger = FastShareTransferLedger()
@@ -292,6 +301,7 @@ class FastShareController(private val context: Context) {
 
     fun clearHistory() {
         history = emptyList()
+        historyLoaded = true
         context.getSharedPreferences("nearer_fast_share_history", Context.MODE_PRIVATE)
             .edit().remove("entries").apply()
     }
