@@ -292,7 +292,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                 try {
                     currentPreviewSession?.render(frameTimeNanos, currentAnimationPlaying)
                         ?: currentViewer?.render(frameTimeNanos)
-                } catch (failure: Throwable) {
+                } catch (failure: Exception) {
                     // A native scene attach/render failure must stop this loop instead of
                     // crashing the editor or scheduling the same failing frame forever.
                     frameLoopActive.set(false)
