@@ -9,6 +9,23 @@ class StudioFilamentMultiActorFramePolicyTest {
         StudioFilamentMovieActor(actorId = id, glbBytes = bytes, zIndex = 0)
 
     @Test
+    fun actorIsVisibleOnlyInsideItsInclusiveStartExclusiveEndWindow() {
+        val timedActor = actor("hero").copy(timelineStartMs = 1_000L, timelineEndMs = 2_500L)
+        assertFalse(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(timedActor, 999_999L))
+        assertTrue(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(timedActor, 1_000_000L))
+        assertTrue(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(timedActor, 2_499_999L))
+        assertFalse(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(timedActor, 2_500_000L))
+    }
+
+    @Test
+    fun rejectsInvalidActorTimelineWindows() {
+        val errors = StudioFilamentMultiActorFramePolicy.validate(
+            1280, 720, listOf(actor("hero").copy(timelineStartMs = 2_000L, timelineEndMs = 1_000L))
+        )
+        assertTrue(errors.any { it.contains("valid, positive movie timeline range") })
+    }
+
+    @Test
     fun acceptsSevenActorsWithinTheBoundedHdTargetBudget() {
         val actors = (1..7).map { actor("actor-$it") }
         assertTrue(
