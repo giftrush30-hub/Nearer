@@ -118,7 +118,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var viewer by remember { mutableStateOf<ModelViewer?>(null) }
     var previewSession by remember { mutableStateOf<StudioFilamentMultiActorPreviewSession?>(null) }
     var surfaceAttached by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Choose a local GLB character to begin.") }
+    var status by remember { mutableStateOf("Choose a 3D character file from your phone to begin.") }
     var animationCount by remember { mutableStateOf(0) }
     var animationIndex by remember(context) {
         mutableStateOf(sceneActors.firstOrNull()?.animationIndex ?: scenePreferences.getInt("animation_index", 0).coerceAtLeast(0))
@@ -220,7 +220,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             status = "Choose a local GLB character to begin."
             return@LaunchedEffect
         }
-        status = "Preparing all characters in one offline 3D scene…"
+        status = "Getting your characters ready on this phone…"
         val sources = try {
             withContext(Dispatchers.IO) {
                 val ioContext = currentCoroutineContext()
@@ -264,7 +264,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
-            status = "Could not read the scene characters: ${failure.message ?: "unknown error"}"
+            status = "Could not open the character files: ${failure.message ?: "Please choose another file."}"
             return@LaunchedEffect
         }
         runCatching {
@@ -275,7 +275,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             animationCount = session.animationCount(selectedActorIndex)
             status = "${sceneActors.size} character(s) loaded offline. Timeline visibility is previewed; opacity, masks and blend modes are applied during movie export."
         }.onFailure {
-            status = "Could not load the multi-character scene: ${it.message ?: "unsupported asset"}"
+            status = "Could not load these characters: ${it.message ?: "This file may not be supported."}"
         }
     }
 
@@ -317,10 +317,10 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("‹  BACK", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("3D SCENE STUDIO", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("3D CHARACTER EDITOR", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded animations work offline; the selected animation is also used when you export your movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("Add a character to your movie and make it move", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Choose a 3D character file (.GLB) saved on your phone. Move around the picture with your fingers. Your character and its built-in movements work without internet.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
                 factory = { viewContext ->
@@ -351,7 +351,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         Text(status, color = Mint, fontSize = 11.sp, lineHeight = 16.sp)
         Button(onClick = { addActorAfterPicker = false; picker.launch(arrayOf("model/gltf-binary", "application/octet-stream")) },
             modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
-            Text(if (selectedModelUri == null) "CHOOSE 3D CHARACTER (.GLB)" else "REPLACE SELECTED CHARACTER", fontWeight = FontWeight.ExtraBold)
+            Text(if (selectedModelUri == null) "CHOOSE A 3D CHARACTER FILE" else "REPLACE SELECTED CHARACTER", fontWeight = FontWeight.ExtraBold)
         }
         Button(
             onClick = { addActorAfterPicker = true; picker.launch(arrayOf("model/gltf-binary", "application/octet-stream")) },
@@ -359,7 +359,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
         ) {
-            Text("ADD ANOTHER CHARACTER · ${sceneActors.size}/7")
+            Text("ADD ANOTHER CHARACTER · ${sceneActors.size} OF 7")
         }
         if (sceneActors.isNotEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -367,7 +367,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     Modifier.padding(10.dp).height(170.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("CHARACTER DEPTH ORDER · ↑ ↓ TO REORDER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("WHICH CHARACTER IS IN FRONT? · USE ↑ ↓", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     sceneActors.forEach { actor ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Button(
@@ -446,20 +446,20 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         if (selectedModelUri != null && animationCount >= 0) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("CHARACTER TRANSFORM", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("CHANGE THIS CHARACTER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("SIZE · ${String.format("%.1f", modelScale)}×", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(value = modelScale, onValueChange = { modelScale = it }, valueRange = 0.1f..4f)
-                    Text("TURN · ${modelRotationY.toInt()}°", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("TURN LEFT OR RIGHT · ${modelRotationY.toInt()}°", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(value = modelRotationY, onValueChange = { modelRotationY = it }, valueRange = -360f..360f)
-                    Text("HEIGHT · ${String.format("%.1f", modelHeight)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("MOVE UP OR DOWN · ${String.format("%.1f", modelHeight)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(value = modelHeight, onValueChange = { modelHeight = it }, valueRange = -1f..1f)
                     Button(onClick = { modelScale = 1f; modelRotationY = 0f; modelHeight = 0f },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                         Text("RESET CHARACTER POSITION")
                     }
-                    Text("CHARACTER VISIBILITY · WHEN IT APPEARS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Visibility percentages use the finished movie's actual duration during export.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text("WHEN THIS CHARACTER SHOWS IN THE MOVIE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose where in the finished movie this character should first appear and disappear.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                     Text("START · ${(visibilityStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = visibilityStart,
@@ -475,9 +475,9 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     Button(onClick = { visibilityStart = 0f; visibilityEnd = 1f },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                        Text("SHOW FOR THE WHOLE MOVIE")
+                        Text("SHOW FROM START TO FINISH")
                     }
-                    Text("The preview pauses cleanly and loops this character's selected animation only inside its animation window.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text("Choose when this character should move. Outside this time, it stays still.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                     Text("ANIMATION START · ${animationStartSeconds.toInt()}s", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = animationStartSeconds,
@@ -492,7 +492,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         valueRange = 1f..1800f,
                         steps = 359
                     )
-                    Text("The animation loops only inside this window; the character remains in the scene outside it.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text("The movement repeats only between these times. The character can still be seen before and after.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                 }
             }
         }
@@ -501,7 +501,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                 animationPlaying = !animationPlaying
             }, enabled = animationCount > 0, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
-                Text(if (animationPlaying) "PAUSE ANIMATION" else "PLAY ANIMATION", fontSize = 10.sp)
+                Text(if (animationPlaying) "PAUSE MOVEMENT" else "PLAY MOVEMENT", fontSize = 10.sp)
             }
             Button(onClick = {
                 if (animationCount > 0) {
@@ -510,7 +510,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                 }
             }, enabled = animationCount > 1, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
-                Text("NEXT ANIMATION", fontSize = 10.sp)
+                Text("NEXT MOVEMENT", fontSize = 10.sp)
             }
         }
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth(),
