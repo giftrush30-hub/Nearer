@@ -769,7 +769,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 context,
                                 clips.firstOrNull { !it.isImage }?.uri,
                                 hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
-                            )
+                            ),
+                            projectId = projectId
                         )
                     }
                     if (scene != null) {
@@ -1838,7 +1839,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 context,
                                                 clips.firstOrNull { !it.isImage }?.uri,
                                                 hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
-                                            )
+                                            ),
+                                            projectId = projectId
                                         )
                                     }
                                 ),
