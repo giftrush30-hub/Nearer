@@ -5399,7 +5399,7 @@ private fun NeaRerHome(
             if (selectedTab == "Wallet") {
                 WalletWorkspaceScreen(
                     ownerId = WalletOwnerIdentity.fromPublicId(
-                        getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                        context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
                             .getString("nearer_stable_id", null)
                     ),
                     onBack = { selectedTab = "More" }
