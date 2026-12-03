@@ -86,7 +86,7 @@ internal class StudioFilamentMovieGlEffect(
 
 /**
  * One-frame-at-a-time GPU compositor. BaseGlShaderProgram owns Media3's bounded output texture
- * pool; Filament owns only the per-actor RGBA/depth targets. No Bitmap or CPU pixel readback.
+ * pool; Filament owns one shared RGBA/depth target for the complete 3D scene. No Bitmap or CPU pixel readback.
  */
 @androidx.media3.common.util.UnstableApi
 private class StudioFilamentMovieGlShaderProgram(
@@ -97,7 +97,7 @@ private class StudioFilamentMovieGlShaderProgram(
 ) {
     private var inputWidth = 0
     private var inputHeight = 0
-    private var actorRenderer: StudioFilamentMultiActorFrameRenderer? = null
+    private var sharedSceneRenderer: StudioFilamentSharedSceneRenderer? = null
     private var animationPlan: Studio3DAnimationExportPlan? = null
     private var glProgram = 0
     private var positionLocation = -1
@@ -110,23 +110,23 @@ private class StudioFilamentMovieGlShaderProgram(
     override fun configure(inputWidth: Int, inputHeight: Int): Size {
         check(inputWidth > 0 && inputHeight > 0)
         // Media3 may reconfigure the same effect for a new output size after a stream change.
-        actorRenderer?.close()
-        actorRenderer = null
+        sharedSceneRenderer?.close()
+        sharedSceneRenderer = null
         deleteProgram()
         this.inputWidth = inputWidth
         this.inputHeight = inputHeight
         try {
             animationPlan = scene.compilePlan()
             glProgram = createCopyProgram()
-            actorRenderer = StudioFilamentMultiActorFrameRenderer(
+            sharedSceneRenderer = StudioFilamentSharedSceneRenderer(
                 width = inputWidth,
                 height = inputHeight,
                 actors = scene.actors
             )
         } catch (failure: Throwable) {
-            runCatching { actorRenderer?.close() }
+            runCatching { sharedSceneRenderer?.close() }
                 .exceptionOrNull()?.let(failure::addSuppressed)
-            actorRenderer = null
+            sharedSceneRenderer = null
             deleteProgram()
             throw VideoFrameProcessingException("Could not initialize the offline 3D movie renderer.", failure)
         }
@@ -134,7 +134,7 @@ private class StudioFilamentMovieGlShaderProgram(
     }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
-        val renderer = checkNotNull(actorRenderer) { "3D movie renderer was not configured." }
+        val renderer = checkNotNull(sharedSceneRenderer) { "Shared 3D movie renderer was not configured." }
         val plan = checkNotNull(animationPlan)
         val frameIndex = StudioFilamentMovieFrameClock.frameIndexFor(
             presentationTimeUs, scene.durationMs, scene.frameRate
@@ -150,12 +150,12 @@ private class StudioFilamentMovieGlShaderProgram(
             animations = scheduled.activeAnimations
         )
 
-        var lease: StudioFilamentMultiActorFrameLease? = null
+        var lease: StudioFilamentSharedSceneFrame? = null
         var drawFailure: Throwable? = null
         try {
             lease = renderer.renderFrame(request)
             drawBaseVideo(inputTexId)
-            lease.actors.forEach { actorFrame -> drawActor(actorFrame.textureId) }
+            drawActor(lease.textureId)
             checkGl("compositing the 3D movie frame")
         } catch (failure: Throwable) {
             drawFailure = failure
@@ -228,7 +228,7 @@ private class StudioFilamentMovieGlShaderProgram(
     override fun release() {
         var failure: Throwable? = null
         try {
-            actorRenderer?.close()
+            sharedSceneRenderer?.close()
         } catch (caught: Throwable) {
             failure = caught
         } finally {
