@@ -31,7 +31,7 @@ internal data class StudioFilamentMovieScene(
         require(actorErrors.isEmpty()) { actorErrors.joinToString(" ") }
         val invalidVisibility = actors.any { actor ->
             actor.timelineStartMs < 0L || actor.timelineEndMs <= actor.timelineStartMs ||
-                actor.timelineEndMs > durationMs
+                (actor.timelineEndMs != Long.MAX_VALUE && actor.timelineEndMs > durationMs)
         }
         require(!invalidVisibility) { "Character visibility windows must be positive and fit inside the movie." }
         val unknownTrackActors = animationTracks.map { it.actorId }.toSet() - actors.map { it.actorId }.toSet()
