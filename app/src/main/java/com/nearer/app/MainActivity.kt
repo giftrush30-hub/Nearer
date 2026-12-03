@@ -754,6 +754,10 @@ class MainActivity : ComponentActivity() {
     private val receivedFiles = mutableStateListOf<ReceivedFile>()
     private var receivedFilesRestoreStarted = false
     private val nearbyTransferHistory = mutableStateListOf<NearbyTransferRecord>()
+    // Do not write a partial transfer list over disk before its saved history is restored.
+    private var transferHistoryRestorePending = true
+    private var transferHistoryRestoreReady = false
+    private var transferHistoryDirty = false
     private var activeOutgoingFileName = "shared-file"
     private var activeOutgoingFileBytes = 0L
     private val pendingDirectOutgoing = ConcurrentHashMap<String, DirectOutgoingTransfer>()
@@ -1949,7 +1953,15 @@ class MainActivity : ComponentActivity() {
     private fun recordNearbyTransfer(direction: String, fileName: String, bytes: Long, status: String) {
         nearbyTransferHistory.add(0, NearbyTransferRecord(direction, fileName.take(140), bytes.coerceAtLeast(0L), System.currentTimeMillis(), status))
         while (nearbyTransferHistory.size > 100) nearbyTransferHistory.removeAt(nearbyTransferHistory.lastIndex)
-        try {
+        persistNearbyTransferHistory()
+    }
+
+    private fun persistNearbyTransferHistory(): Boolean {
+        if (transferHistoryRestorePending || !transferHistoryRestoreReady) {
+            transferHistoryDirty = true
+            return false
+        }
+        return try {
             val array = JSONArray()
             nearbyTransferHistory.forEach { item ->
                 array.put(JSONObject().put("direction", item.direction).put("fileName", item.fileName)
@@ -1957,11 +1969,14 @@ class MainActivity : ComponentActivity() {
             }
             getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
                 .putString("nearby_transfer_history", array.toString()).apply()
-        } catch (_: Exception) { }
+            transferHistoryDirty = false
+            true
+        } catch (_: Exception) { false }
     }
 
     private fun restoreNearbyTransferHistory() {
         lifecycleScope.launch {
+            var restoreSucceeded = false
             val restored = try {
                 withContext(Dispatchers.IO) {
                     traceStartupSection("NeaRer.readTransferHistory") {
@@ -1981,7 +1996,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                }
+                }.also { restoreSucceeded = true }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -1994,6 +2009,10 @@ class MainActivity : ComponentActivity() {
             val merged = restored + nearbyTransferHistory.toList()
             nearbyTransferHistory.clear()
             nearbyTransferHistory.addAll(merged)
+            transferHistoryRestorePending = false
+            transferHistoryRestoreReady = restoreSucceeded
+            // Flush new transfers only after the persisted history and live events are reconciled.
+            if (restoreSucceeded && transferHistoryDirty) persistNearbyTransferHistory()
         }
     }
 
