@@ -25,7 +25,8 @@ class StudioVideoProjectPreferencesTest {
             "nearer_studio_manual_subject_mask",
             "nearer_studio_photo_motion",
             "nearer_studio_mesh_warp",
-            "nearer_studio_movie_vocal_style"
+            "nearer_studio_movie_vocal_style",
+            "nearer_studio_3d_scene"
         )))
     }
 
@@ -63,6 +64,31 @@ class StudioVideoProjectPreferencesTest {
 
         assertTrue(context.getSharedPreferences("nearer_studio_photo_motion_$targetId", Context.MODE_PRIVATE)
             .getBoolean("enabled", false))
+    }
+
+    @Test fun duplicatingMovieCopiesItsOwn3DScene() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sourceId = "3d-source-project"
+        val targetId = "3d-duplicate-project"
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb", sourceId)
+        StudioFilamentMovieActorStore.updateTransform(context, 0, 1.6f, 25f, 0.15f, sourceId)
+
+        StudioVideoProjectPreferences.copy(context, sourceId, targetId)
+
+        val copied = StudioFilamentMovieActorStore.load(context, targetId)
+        assertEquals("content://models/hero.glb", copied.single().uri)
+        assertEquals(1.6f, copied.single().scale, 0.001f)
+        assertEquals(25f, copied.single().rotationYDegrees, 0.001f)
+    }
+
+    @Test fun newMovieDoesNotInheritStandaloneWorkspace3DScene() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("nearer_studio_3d_scene", Context.MODE_PRIVATE)
+            .edit().putString("model_uri", "content://models/standalone.glb").commit()
+
+        StudioVideoProjectPreferences.copy(context, null, "fresh-3d-project")
+
+        assertTrue(StudioFilamentMovieActorStore.load(context, "fresh-3d-project").isEmpty())
     }
 
     @Test fun deletingProjectClearsEveryRegisteredPreferenceGroup() {
