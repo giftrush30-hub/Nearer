@@ -50,6 +50,13 @@ internal fun NeaRerHomeScreen(
                 color = NeaRerPalette.TextMuted,
                 style = NeaRerTypography.Body
             )
+            Text(
+                "ONE APP, MANY POSSIBILITIES",
+                color = NeaRerPalette.Gold,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp
+            )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
