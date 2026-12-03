@@ -5804,9 +5804,9 @@ private fun NeaRerHome(
             if (selectedTab == "More") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("YOUR NEARER OVERVIEW", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("One place to stay connected, create and share.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Messaging stays at the heart of NeaRer. These extra spaces will grow around it without changing your chats.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("YOUR NEARER SPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("One place to chat, share and have fun.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Your chats come first. You can find more things to enjoy here whenever you need them.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("Open chats") }
                             Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("Find people") }
@@ -5815,18 +5815,18 @@ private fun NeaRerHome(
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("NEARER SPACES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("More ways to use NeaRer", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
-                            "Fast Share" to "Share with phones using a local Wi-Fi link",
-                            "Games & Communities" to "Connect with groups and play together",
-                            "Wallet" to "Coming soon · payment services are not available yet",
-                            "Studio" to "Ready · offline creative workspace",
-                            "Academy" to "Ready · learn and practise offline",
-                            "Library" to "Ready · your offline knowledge space",
-                            "Business Center" to "Ready · offline business desk",
-                            "Movies" to "Ready · offline video library",
-                            "File Hub" to "Ready · browse and organise files"
+                            "Fast Share" to "Send files to another phone nearby",
+                            "Games & Communities" to "Join a group or play with friends",
+                            "Wallet" to "Coming soon · something helpful is on the way",
+                            "Studio" to "Make videos, photos and sounds",
+                            "Academy" to "Learn new things, one step at a time",
+                            "Library" to "Read books, listen and learn",
+                            "Business Center" to "Tools to help your business grow",
+                            "Movies" to "Watch videos saved on your phone",
+                            "File Hub" to "Find and organise your files"
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable(enabled = space.first != "Wallet") {
                                 when (space.first) {
