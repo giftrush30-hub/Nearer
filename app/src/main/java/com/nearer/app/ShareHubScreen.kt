@@ -80,7 +80,7 @@ fun NeaRerShareHub(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF203858), modifier = Modifier.weight(1f)) {
                         Column(Modifier.padding(12.dp)) {
-                            Text("01  NEARBY", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("01  NEARBY", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text("Send to NeaRer", color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -202,7 +202,7 @@ fun NeaRerShareHub(
                         enabled = selected.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ShareMint, contentColor = ShareMidnight)
+                        colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
                     ) { Text("Send selected apps", fontWeight = FontWeight.Bold) }
                     if (selectedApps.any { it.packageFiles.size > 1 }) {
                         Text("One or more selected apps contain split APKs. They can be sent as complete packages to a NeaRer phone, but a phone without NeaRer can install only single-APK apps through this browser flow.", color = ShareGold, fontSize = 10.sp, lineHeight = 15.sp)

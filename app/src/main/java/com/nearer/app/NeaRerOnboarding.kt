@@ -1,6 +1,8 @@
 package com.nearer.app
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,13 +32,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,11 +52,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -70,6 +81,37 @@ private val NeaRerAvatarChoices = listOf(
     NeaRerAvatarChoice("leaf", "❧", "Leaf", Color(0xFF47745A), Color(0xFF9A664A), Color(0xFF1D2922), Color(0xFF568A64), 2),
     NeaRerAvatarChoice("star", "✴", "Starlight", Color(0xFF6B629D), Color(0xFFD8A17B), Color(0xFF3D2F5B), Color(0xFF8273C7), 3)
 )
+
+
+/**
+ * Lightweight, locally drawn welcome artwork. It reuses the app's avatar illustrations
+ * and Compose text instead of downloading photos, so onboarding works offline and stays small.
+ */
+@Composable
+private fun NeaRerWelcomeArtwork() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NeaRerAvatarBadge("bloom", Modifier.size(58.dp))
+            NeaRerAvatarBadge("orbit", Modifier.size(78.dp))
+            NeaRerAvatarBadge("spark", Modifier.size(58.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = Color(0xFF263D5B), shape = RoundedCornerShape(18.dp)) {
+                Text("Hi there! 👋", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+            Surface(color = Color(0xFF3B3150), shape = RoundedCornerShape(18.dp)) {
+                Text("Let’s connect 💛", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+        }
+    }
+}
 
 @Composable
 internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) {
@@ -101,19 +143,66 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
     }
 }
 
-private data class NeaRerOnboardingQuestion(
+internal data class NeaRerOnboardingQuestion(
     val id: String,
     val prompt: String,
-    val options: List<String>
+    val options: List<String>,
+    val emoji: String
 )
 
-private val NeaRerOnboardingQuestions = listOf(
-    NeaRerOnboardingQuestion("personality", "Which words describe your personality?", listOf("Calm", "Adventurous", "Creative", "Funny", "Thoughtful", "A little of everything")),
-    NeaRerOnboardingQuestion("reason", "What brings you to NeaRer?", listOf("Friendship", "Chatting", "Sharing files", "Communities", "Games", "A bit of everything")),
-    NeaRerOnboardingQuestion("interests", "What are you interested in?", listOf("Music", "Technology", "Sports", "Art", "Learning", "Movies")),
-    NeaRerOnboardingQuestion("values", "What matters most to you here?", listOf("Privacy", "Real connection", "Creativity", "Community", "Freedom", "Simplicity")),
-    NeaRerOnboardingQuestion("free_time", "What do you enjoy in your free time?", listOf("Music", "Reading", "Gaming", "Creating", "Exploring", "Relaxing")),
-    NeaRerOnboardingQuestion("welcome", "How should NeaRer welcome you?", listOf("Warm and friendly", "Simple and quiet", "Fun and lively", "Surprise me"))
+internal data class NeaRerOnboardingPosition(val page: Int, val questionIndex: Int)
+
+internal fun moveNeaRerOnboardingBack(position: NeaRerOnboardingPosition): NeaRerOnboardingPosition =
+    if (position.page == 2 && position.questionIndex > 0) {
+        position.copy(questionIndex = position.questionIndex - 1)
+    } else if (position.page > 0) {
+        position.copy(page = position.page - 1)
+    } else {
+        position
+    }
+
+internal fun moveNeaRerOnboardingNext(
+    position: NeaRerOnboardingPosition,
+    questionCount: Int
+): NeaRerOnboardingPosition = when {
+    position.page == 2 && position.questionIndex < questionCount - 1 ->
+        position.copy(questionIndex = position.questionIndex + 1)
+    position.page < 4 -> position.copy(page = position.page + 1)
+    else -> position
+}
+
+internal fun skipNeaRerOnboardingQuestion(
+    position: NeaRerOnboardingPosition,
+    questionCount: Int
+): NeaRerOnboardingPosition = if (position.questionIndex < questionCount - 1) {
+    position.copy(questionIndex = position.questionIndex + 1)
+} else {
+    position.copy(page = 3)
+}
+
+internal fun skipAllNeaRerOnboardingQuestions(position: NeaRerOnboardingPosition): NeaRerOnboardingPosition =
+    position.copy(page = 3)
+
+internal fun normalizeNeaRerDisplayName(rawName: String): String =
+    rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
+
+internal fun updateNeaRerOnboardingSelection(
+    questionId: String,
+    selectedOptions: Set<String>,
+    option: String
+): Set<String> = if (questionId == "interests") {
+    if (option in selectedOptions) selectedOptions - option else selectedOptions + option
+} else {
+    if (option in selectedOptions) emptySet() else setOf(option)
+}
+
+internal val NeaRerOnboardingQuestions = listOf(
+    NeaRerOnboardingQuestion("personality", "Which words feel like you?", listOf("Calm", "Adventurous", "Creative", "Funny", "Thoughtful", "A little of everything"), "😊"),
+    NeaRerOnboardingQuestion("reason", "What would you love to do here?", listOf("Chat with friends", "Share files", "Meet people", "Join groups", "Play games", "A bit of everything"), "💬"),
+    NeaRerOnboardingQuestion("interests", "What do you enjoy?", listOf("Music", "Technology", "Sports", "Art", "Learning", "Movies"), "🎨"),
+    NeaRerOnboardingQuestion("values", "What matters most to you?", listOf("Privacy", "Real friendship", "Creativity", "Community", "Freedom", "Keeping things simple"), "💛"),
+    NeaRerOnboardingQuestion("free_time", "What do you like doing in your free time?", listOf("Listening to music", "Reading", "Gaming", "Creating things", "Exploring", "Relaxing"), "🌟"),
+    NeaRerOnboardingQuestion("welcome", "How should NeaRer feel when you use it?", listOf("Warm and friendly", "Simple and quiet", "Fun and lively", "Surprise me"), "👋")
 )
 
 @Composable
@@ -124,30 +213,52 @@ internal fun NeaRerOnboarding(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var page by remember { mutableStateOf(0) }
-    BackHandler(enabled = page > 0) { page -= 1 }
+    var questionIndex by remember { mutableStateOf(0) }
+    BackHandler(enabled = page > 0) {
+        val previous = moveNeaRerOnboardingBack(NeaRerOnboardingPosition(page, questionIndex))
+        page = previous.page
+        questionIndex = previous.questionIndex
+    }
     var displayName by remember { mutableStateOf("") }
     var optionalPhoneNumber by remember { mutableStateOf("") }
     var avatarId by remember { mutableStateOf("orbit") }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     val answers = remember { mutableStateMapOf<String, String>() }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) photoUri = uri
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            photoUri = uri
+        }
     }
-    val photoBitmap = remember(photoUri) {
-        photoUri?.let { uri -> runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        }.getOrNull() }
+    val photoBitmap by produceState<Bitmap?>(initialValue = null, photoUri) {
+        value = photoUri?.let { uri ->
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, bounds)
+                    }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+                    var sample = 1
+                    while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
+                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, options)
+                    }
+                }.getOrNull()
+            }
+        }
     }
-    val pages = listOf("Welcome", "Your name", "A little about you", "Choose your look", "Your NeaRer ID")
-    val cleanName = displayName.trim().replace(Regex("\\s+"), " ").take(24)
+    val selectedPhotoBitmap = photoBitmap
+    val pages = listOf("Welcome", "Your name", "A little about you", "Your look", "Your NeaRer ID")
+    val cleanName = normalizeNeaRerDisplayName(displayName)
     val canContinue = page != 1 || cleanName.isNotBlank()
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0C1728)) {
+    Surface(modifier = Modifier.fillMaxSize(), color = NeaRerPalette.Midnight) {
+        // Android's native sans-serif (Roboto on Android) keeps the clean, familiar reading feel.
+        CompositionLocalProvider(LocalTextStyle provides NeaRerTypography.Body) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -157,7 +268,7 @@ internal fun NeaRerOnboarding(
                 Text("R", color = Color(0xFFFFD12D), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Text("er", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.weight(1f))
-                Text("GETTING STARTED", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("LET’S GET TO KNOW YOU", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             }
             Spacer(Modifier.height(28.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
@@ -166,26 +277,26 @@ internal fun NeaRerOnboarding(
                 }
             }
             Spacer(Modifier.height(26.dp))
-            Text("STEP ${page + 1} OF 5", color = Color(0xFFFFD12D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("STEP ${page + 1} OF ${pages.size}", color = Color(0xFFFFD12D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(9.dp))
             Text(
                 when (page) {
-                    0 -> "Closer begins here."
-                    1 -> "What should we call you?"
-                    2 -> "A little about you."
-                    3 -> "Make it yours."
-                    else -> "Your identity is ready."
+                    0 -> "Hey there! 👋 Welcome to NeaRer."
+                    1 -> "What should we call you? 😊"
+                    2 -> "Tell us a little about you 💛"
+                    3 -> "Let’s add your look! 🎨"
+                    else -> "You’re all set! 🎉"
                 },
                 color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 when (page) {
-                    0 -> "A closer way to chat, share and belong — even when mobile data is unavailable."
-                    1 -> "Choose the name people will see around NeaRer."
-                    2 -> "These optional answers help shape a more welcoming experience."
-                    3 -> "Choose an avatar, add a photo, or skip for now."
-                    else -> "This is your permanent public NeaRer ID. Keep it safe."
+                    0 -> "One app, many possibilities. Chat, share, learn and have fun with your people — even offline."
+                    1 -> "This is the name your friends will see. You can change it later."
+                    2 -> "There are no wrong answers. Pick what feels right, or skip this part. 😊"
+                    3 -> "Pick a friendly face or add your photo. You can always do this later."
+                    else -> "Here’s your NeaRer ID! It helps people find you nearby."
                 },
                 color = Color(0xFFAAB9CC), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
             )
@@ -198,10 +309,11 @@ internal fun NeaRerOnboarding(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("✦", color = Color(0xFFFFD12D), fontSize = 56.sp)
-                            Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("No data? We are NeaRer.", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Your people. Your space. Your way to stay connected.", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
+                            Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer logo", modifier = Modifier.size(76.dp).clip(RoundedCornerShape(20.dp)))
+                            Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            NeaRerWelcomeArtwork()
+                            Text("ONE APP, MANY POSSIBILITIES", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Chat 💬  Share 📁  Create 🎬  Play 🎮  Learn 📚", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
                         }
                     }
                 }
@@ -229,39 +341,53 @@ internal fun NeaRerOnboarding(
                     Text("Your phone number is optional and stays private on this device. Your NeaRer ID remains your main identity.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 2 -> {
-                    NeaRerOnboardingQuestions.forEach { question ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 17.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Text(question.prompt, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            question.options.chunked(2).forEach { pair ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    pair.forEach { option ->
-                                        FilterChip(
-                                            selected = answers[question.id] == option,
-                                            onClick = { if (answers[question.id] == option) answers.remove(question.id) else answers[question.id] = option },
-                                            label = { Text(option, fontSize = 12.sp) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                    val question = NeaRerOnboardingQuestions[questionIndex]
+                    val selectedOptions = answers[question.id].orEmpty().split(" | ").filter { it.isNotBlank() }.toSet()
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                            NeaRerOnboardingQuestions.forEachIndexed { index, _ ->
+                                Box(modifier = Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if (index <= questionIndex) Color(0xFFFFD12D) else Color(0xFF30435C)))
+                            }
+                        }
+                        Surface(color = Color(0xFF172A43), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Text("${question.emoji}", fontSize = 34.sp)
+                                Text("QUESTION ${questionIndex + 1} OF ${NeaRerOnboardingQuestions.size}", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text(question.prompt, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (question.id == "interests") "Pick as many as you like." else "Choose the one that feels most like you.", color = Color(0xFFB9CBE1), fontSize = 12.sp)
+                                Text("Take your time. You can skip this if you like. 💛", color = Color(0xFF8195AF), fontSize = 11.sp)
+                                question.options.chunked(2).forEach { optionRow ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                                        optionRow.forEach { option ->
+                                            FilterChip(
+                                                selected = option in selectedOptions,
+                                                onClick = {
+                                                    val updated = updateNeaRerOnboardingSelection(question.id, selectedOptions, option)
+                                                    if (updated.isEmpty()) answers.remove(question.id)
+                                                    else answers[question.id] = updated.joinToString(" | ")
+                                                },
+                                                label = { Text(option, fontSize = 11.sp) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        if (optionRow.size == 1) Spacer(Modifier.weight(1f))
                                     }
-                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
+                        Text("No right or wrong answers. This just helps make NeaRer feel more like your space. 💛", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                     }
-                    Text("Every question is optional. You can skip this whole step.", color = Color(0xFF8195AF), fontSize = 12.sp)
                 }
                 3 -> {
-                    if (photoBitmap != null) {
-                        Image(photoBitmap.asImageBitmap(), contentDescription = "Selected profile photo", modifier = Modifier.size(112.dp).clip(CircleShape))
+                    if (selectedPhotoBitmap != null) {
+                        Image(selectedPhotoBitmap.asImageBitmap(), contentDescription = "Your chosen profile photo", modifier = Modifier.size(112.dp).clip(CircleShape))
                         Spacer(Modifier.height(10.dp))
-                        Text("Photo selected", color = Color(0xFFB9D7FF), fontSize = 13.sp)
+                        Text("Lovely choice! 💛", color = Color(0xFFB9D7FF), fontSize = 13.sp)
                     } else {
                         NeaRerAvatarBadge(avatarId, Modifier.size(112.dp))
                     }
                     Spacer(Modifier.height(18.dp))
-                    Text("CHOOSE AN AVATAR", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("PICK A FRIENDLY FACE 😊", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.height(12.dp))
                     NeaRerAvatarChoices.chunked(4).forEach { rowChoices ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -269,7 +395,8 @@ internal fun NeaRerOnboarding(
                                 Column(
                                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                                         .background(if (avatarId == choice.id && photoUri == null) Color(0xFF263D5B) else Color(0xFF17263A))
-                                        .clickable { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
+                                        .semantics { selected = avatarId == choice.id && photoUri == null }
+                                        .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     NeaRerAvatarBadge(choice.id, Modifier.size(48.dp))
@@ -280,28 +407,28 @@ internal fun NeaRerOnboarding(
                         }
                         Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { photoPicker.launch("image/*") },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)),
-                        shape = RoundedCornerShape(14.dp)
-                    ) { Text(if (photoUri == null) "Upload a profile photo" else "Choose a different photo") }
-                    Text("Or skip this step. Your avatar can be changed later.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)), shape = RoundedCornerShape(14.dp)) { Text(if (photoUri == null) "Choose your photo 📷" else "Choose another photo") }
+                    Text("No photo? No problem. You can change this any time.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
-                else -> {
+                4 -> {
                     Box(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF142A45)).padding(vertical = 28.dp, horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("✦", color = Color(0xFFFFD12D), fontSize = 35.sp)
+                            if (selectedPhotoBitmap != null) {
+                                Image(selectedPhotoBitmap.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(64.dp).clip(CircleShape))
+                            } else {
+                                NeaRerAvatarBadge(avatarId, Modifier.size(64.dp))
+                            }
                             Spacer(Modifier.height(10.dp))
+                            Text("✦ YOUR NEARER ID ✦", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Spacer(Modifier.height(8.dp))
                             Text(cleanName.ifBlank { "NeaRer friend" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text(publicId.ifBlank { "Preparing your ID…" }, color = Color(0xFFFFD12D), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                             Spacer(Modifier.height(8.dp))
-                            Text("YOUR UNIQUE NEARER ID", color = Color(0xFF9FB2CC), fontSize = 10.sp, letterSpacing = 1.5.sp)
+                            Text("KEEP THIS ID SAFE", color = Color(0xFF9FB2CC), fontSize = 10.sp, letterSpacing = 1.5.sp)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
@@ -319,7 +446,11 @@ internal fun NeaRerOnboarding(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (page > 0) {
                     Button(
-                        onClick = { page -= 1 },
+                        onClick = {
+                            val previous = moveNeaRerOnboardingBack(NeaRerOnboardingPosition(page, questionIndex))
+                            page = previous.page
+                            questionIndex = previous.questionIndex
+                        },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF26374D)),
                         shape = RoundedCornerShape(14.dp)
@@ -327,25 +458,46 @@ internal fun NeaRerOnboarding(
                 }
                 Button(
                     onClick = {
-                        if (page < 4) page += 1
-                        else onComplete(cleanName, avatarId, photoUri, answers.toMap(), optionalPhoneNumber.trim().ifBlank { null })
+                        if (page == 4) {
+                            onComplete(cleanName, avatarId, photoUri, answers.toMap(), optionalPhoneNumber.trim().ifBlank { null })
+                        } else {
+                            val next = moveNeaRerOnboardingNext(
+                                NeaRerOnboardingPosition(page, questionIndex),
+                                NeaRerOnboardingQuestions.size
+                            )
+                            page = next.page
+                            questionIndex = next.questionIndex
+                        }
                     },
                     enabled = canContinue,
                     modifier = Modifier.weight(if (page > 0) 1f else 1f).height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Color(0xFF152238)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (page == 4) "Enter NeaRer" else "Continue", fontWeight = FontWeight.Bold)
+                    Text(if (page == 4) "Let’s go! 🎉" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question →" else "Continue", fontWeight = FontWeight.Bold)
                 }
             }
             if (page == 2) {
-                Text("Skip questions", modifier = Modifier.padding(top = 14.dp).clickable { page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip this question", modifier = Modifier.padding(top = 10.dp).clickable(role = Role.Button) {
+                    val next = skipNeaRerOnboardingQuestion(
+                        NeaRerOnboardingPosition(page, questionIndex),
+                        NeaRerOnboardingQuestions.size
+                    )
+                    page = next.page
+                    questionIndex = next.questionIndex
+                }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip all questions", modifier = Modifier.padding(top = 8.dp).clickable(role = Role.Button) {
+                    val next = skipAllNeaRerOnboardingQuestions(NeaRerOnboardingPosition(page, questionIndex))
+                    page = next.page
+                    questionIndex = next.questionIndex
+                }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             if (page == 3) {
-                Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("No data required to create your local identity.", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("No data needed to get started. You’re welcome here! 💛", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
+        }
         }
     }
 }
@@ -367,20 +519,44 @@ internal fun NeaRerProfileEditor(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) { photoUri = uri; removePhoto = false }
     }
-    val preview = remember(photoUri, currentPhotoPath, removePhoto) {
-        runCatching {
-            if (photoUri != null) {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(photoUri!!)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
-                val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                context.contentResolver.openInputStream(photoUri!!)?.use { BitmapFactory.decodeStream(it, null, options) }
-            } else if (!removePhoto && currentPhotoPath != null) {
-                BitmapFactory.decodeFile(currentPhotoPath)
-            } else null
-        }.getOrNull()
+    val preview by produceState<Bitmap?>(initialValue = null, photoUri, currentPhotoPath, removePhoto) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val selectedUri = photoUri
+                val selectedPath = currentPhotoPath
+                if (removePhoto || (selectedUri == null && selectedPath == null)) {
+                    null
+                } else {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    if (selectedUri != null) {
+                        context.contentResolver.openInputStream(selectedUri)?.use {
+                            BitmapFactory.decodeStream(it, null, bounds)
+                        }
+                    } else {
+                        BitmapFactory.decodeFile(selectedPath, bounds)
+                    }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                        null
+                    } else {
+                        var sample = 1
+                        while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
+                        val options = BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                        }
+                        if (selectedUri != null) {
+                            context.contentResolver.openInputStream(selectedUri)?.use {
+                                BitmapFactory.decodeStream(it, null, options)
+                            }
+                        } else {
+                            BitmapFactory.decodeFile(selectedPath, options)
+                        }
+                    }
+                }
+            }.getOrNull()
+        }
     }
+    val loadedPreview = preview
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF17263A),
@@ -391,8 +567,8 @@ internal fun NeaRerProfileEditor(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (preview != null) {
-                    Image(preview.asImageBitmap(), contentDescription = "Profile photo preview", modifier = Modifier.size(92.dp).clip(CircleShape))
+                if (loadedPreview != null) {
+                    Image(loadedPreview.asImageBitmap(), contentDescription = "Profile photo preview", modifier = Modifier.size(92.dp).clip(CircleShape))
                 } else {
                     NeaRerAvatarBadge(avatarId, Modifier.size(92.dp))
                 }
