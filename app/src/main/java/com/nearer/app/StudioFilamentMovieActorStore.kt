@@ -2,6 +2,8 @@ package com.nearer.app
 
 import android.content.Context
 
+internal enum class StudioFilamentActorBlendMode { NORMAL, ADDITIVE, MULTIPLY }
+
 /** Simple feathered ellipse mask applied in GPU texture space to one 3D character. */
 internal data class StudioFilamentActorMask(
     val enabled: Boolean = false,
@@ -24,7 +26,8 @@ internal data class StudioFilamentStoredActor(
     val timelineStartFraction: Float = 0f,
     val timelineEndFraction: Float = 1f,
     val opacity: Float = 1f,
-    val mask: StudioFilamentActorMask = StudioFilamentActorMask()
+    val mask: StudioFilamentActorMask = StudioFilamentActorMask(),
+    val blendMode: StudioFilamentActorBlendMode = StudioFilamentActorBlendMode.NORMAL
 ) {
     val actorId: String get() = "studio-model-$index"
 }
@@ -51,7 +54,8 @@ internal object StudioFilamentMovieActorStore {
                     timelineStartFraction = 0f,
                     timelineEndFraction = 1f,
                     opacity = 1f,
-                    mask = StudioFilamentActorMask()
+                    mask = StudioFilamentActorMask(),
+                    blendMode = StudioFilamentActorBlendMode.NORMAL
                 )
             )
         }
@@ -79,7 +83,10 @@ internal object StudioFilamentMovieActorStore {
                         radiusX = boundedFloat(prefs.getFloat("${prefix}_mask_radius_x", 0.48f), 0.48f, 0.05f, 0.5f),
                         radiusY = boundedFloat(prefs.getFloat("${prefix}_mask_radius_y", 0.48f), 0.48f, 0.05f, 0.5f),
                         feather = boundedFloat(prefs.getFloat("${prefix}_mask_feather", 0.04f), 0.04f, 0f, 0.25f)
-                    )
+                    ),
+                    blendMode = prefs.getString("${prefix}_blend_mode", StudioFilamentActorBlendMode.NORMAL.name)
+                        ?.let { stored -> StudioFilamentActorBlendMode.values().firstOrNull { it.name == stored } }
+                        ?: StudioFilamentActorBlendMode.NORMAL
                 )
             }
         }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
@@ -140,7 +147,7 @@ internal object StudioFilamentMovieActorStore {
         })
     }
 
-    fun updateAppearance(context: Context, index: Int, opacity: Float, mask: StudioFilamentActorMask) {
+    fun updateAppearance(context: Context, index: Int, opacity: Float, mask: StudioFilamentActorMask, blendMode: StudioFilamentActorBlendMode) {
         val current = load(context)
         if (index !in current.indices) return
         val safeOpacity = opacity.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
@@ -152,7 +159,7 @@ internal object StudioFilamentMovieActorStore {
             radiusY = mask.radiusY.takeIf { it.isFinite() }?.coerceIn(0.05f, 0.5f) ?: 0.48f,
             feather = mask.feather.takeIf { it.isFinite() }?.coerceIn(0f, 0.25f) ?: 0.04f
         )
-        persist(context, current.map { actor -> if (actor.index == index) actor.copy(opacity = safeOpacity, mask = safeMask) else actor })
+        persist(context, current.map { actor -> if (actor.index == index) actor.copy(opacity = safeOpacity, mask = safeMask, blendMode = blendMode) else actor })
     }
 
     fun remove(context: Context, index: Int): List<StudioFilamentStoredActor> {
@@ -197,6 +204,7 @@ internal object StudioFilamentMovieActorStore {
                 .remove("${prefix}_mask_radius_x")
                 .remove("${prefix}_mask_radius_y")
                 .remove("${prefix}_mask_feather")
+                .remove("${prefix}_blend_mode")
         }
         val normalized = actors.mapIndexed { index, actor ->
             val start = actor.timelineStartFraction.takeIf { it.isFinite() }?.coerceIn(0f, 0.99f) ?: 0f
@@ -210,7 +218,8 @@ internal object StudioFilamentMovieActorStore {
                 feather = actor.mask.feather.takeIf { it.isFinite() }?.coerceIn(0f, 0.25f) ?: 0.04f
             )
             actor.copy(index = index, timelineStartFraction = start, timelineEndFraction = end,
-                opacity = actor.opacity.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f, mask = safeMask)
+                opacity = actor.opacity.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f, mask = safeMask,
+                blendMode = actor.blendMode)
         }
         normalized.forEach { actor ->
             val prefix = "actor_${actor.index}"
@@ -228,6 +237,7 @@ internal object StudioFilamentMovieActorStore {
                 .putFloat("${prefix}_mask_radius_x", actor.mask.radiusX)
                 .putFloat("${prefix}_mask_radius_y", actor.mask.radiusY)
                 .putFloat("${prefix}_mask_feather", actor.mask.feather)
+                .putString("${prefix}_blend_mode", actor.blendMode.name)
         }
         if (normalized.isEmpty()) {
             editor.remove("model_uri").remove("animation_index")
