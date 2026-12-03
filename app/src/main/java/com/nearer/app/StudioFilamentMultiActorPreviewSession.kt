@@ -169,17 +169,26 @@ internal class StudioFilamentMultiActorPreviewSession(
     override fun close() {
         if (closed) return
         checkThread()
+        var failure: Throwable? = null
+        fun attempt(action: () -> Unit) {
+            try {
+                action()
+            } catch (caught: Throwable) {
+                if (failure == null) failure = caught else failure?.addSuppressed(caught)
+            }
+        }
         loadedActors.asReversed().forEach { loaded ->
-            scene.removeEntities(loaded.asset.entities)
-            scene.removeEntities(loaded.asset.lightEntities)
-            assetLoader.destroyAsset(loaded.asset)
+            attempt { scene.removeEntities(loaded.asset.entities) }
+            attempt { scene.removeEntities(loaded.asset.lightEntities) }
+            attempt { assetLoader.destroyAsset(loaded.asset) }
         }
         loadedActors = emptyList()
-        resourceLoader.destroy()
-        assetLoader.destroy()
-        materialProvider.destroyMaterials()
-        materialProvider.destroy()
+        attempt { resourceLoader.destroy() }
+        attempt { assetLoader.destroy() }
+        attempt { materialProvider.destroyMaterials() }
+        attempt { materialProvider.destroy() }
         closed = true
+        failure?.let { throw it }
     }
 
     private fun normalizedRoot(asset: FilamentAsset): FloatArray {
