@@ -245,3 +245,17 @@ Never leave an endless spinner or a blank screen without an explanation and a ne
 - [ ] Touch targets, contrast, font scaling and screen-reader labels are checked.
 - [ ] CI/build checks pass on the exact proposed commit.
 - [ ] Physical-device validation is reported separately from CI.
+
+
+## Research references
+
+The product-specific decisions above are adapted to NeaRer's offline-first requirements. These primary sources informed the interaction, typography, accessibility and adaptive-layout guidance:
+
+- Meta / WhatsApp Design, “Keeping WhatsApp fresh, simple and approachable” (9 May 2024): https://www.meta.com/design-at-meta/blog/whatsapp-user-interface-update/
+- Android Developers, “Adapt layouts”: https://developer.android.com/design/ui/mobile/guides/layout-and-content/adapt-layout
+- Android Developers, “Design an Adaptive Layout with Material Design”: https://developer.android.com/codelabs/adaptive-material-guidance
+- Android Developers, “Material Design 3 in Compose”: https://developer.android.com/develop/ui/compose/designsystems/material3
+- Android Developers, “Adaptive do's and don'ts”: https://developer.android.com/develop/adaptive-apps/guides/adaptive-dos-and-donts
+- Android Accessibility Help, “Color contrast”: https://support.google.com/accessibility/android/answer/7158390
+
+These references are guidance, not a mandate to copy another product's branded interface. NeaRer must keep its own approved logo, colour identity, plain-language copy and offline behavior.
