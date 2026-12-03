@@ -327,17 +327,17 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
                 Column(horizontalAlignment = Alignment.End) {
                     Row {
                         TextButton(onClick = { shareFile(entry); pendingAction = null }) { Text("SHARE", color = Mint) }
-                        TextButton(onClick = { renameValue = file.name.orEmpty(); pendingAction = HubFileAction(file, "rename") }) { Text("RENAME", color = Gold) }
-                        TextButton(onClick = { pendingAction = HubFileAction(file, "delete-confirm") }) { Text("DELETE", color = Gold) }
+                        TextButton(onClick = { renameValue = entry.name.orEmpty(); pendingAction = HubFileAction(entry, "rename") }) { Text("RENAME", color = Gold) }
+                        TextButton(onClick = { pendingAction = HubFileAction(entry, "delete-confirm") }) { Text("DELETE", color = Gold) }
                     }
                     Row {
                         TextButton(onClick = {
                             if (file.isDirectory) transferStatus = "Folder copy is not enabled yet; choose an individual file."
-                            else { pendingAction = HubFileAction(file, "copy"); destinationPicker.launch(null) }
+                            else { pendingAction = HubFileAction(entry, "copy"); destinationPicker.launch(null) }
                         }) { Text("COPY TO…", color = Mint) }
                         TextButton(onClick = {
                             if (file.isDirectory) transferStatus = "Folder move is not enabled yet; choose an individual file."
-                            else { pendingAction = HubFileAction(file, "move"); destinationPicker.launch(null) }
+                            else { pendingAction = HubFileAction(entry, "move"); destinationPicker.launch(null) }
                         }) { Text("MOVE TO…", color = Gold) }
                     }
                 }
