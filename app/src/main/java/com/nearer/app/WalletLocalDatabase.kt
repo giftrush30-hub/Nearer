@@ -314,12 +314,15 @@ internal data class WalletHistoryRecord(
 ) {
     init {
         require(recordId.isNotBlank() && ownerId.isNotBlank())
-        require(title.isNotBlank() && title.length <= 80)
+        require(title.isNotBlank() && title.length <= 80 && title.none { it.isISOControl() })
         require(amount.isPositive() && fee.minorUnits >= 0L)
         require(amount.currency == fee.currency)
         amount.plus(fee)
         require(createdAtEpochMillis >= 0L && updatedAtEpochMillis >= createdAtEpochMillis)
-        require(providerReference == null || providerReference.isNotBlank())
+        require(
+            providerReference == null ||
+                providerReference.matches(Regex("[A-Za-z][A-Za-z0-9._:-]{0,127}"))
+        ) { "Provider reference must be an opaque token, not account details or free text." }
         require(
             state !in setOf(
                 WalletPaymentState.PENDING_PROVIDER,
