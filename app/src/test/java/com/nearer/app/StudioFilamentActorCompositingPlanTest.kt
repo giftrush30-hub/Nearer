@@ -18,6 +18,21 @@ class StudioFilamentActorCompositingPlanTest {
         assertEquals(listOf(0, 1, 2), plan.passes.map { it.lightChannel })
     }
 
+    @Test fun carriesSavedAppearanceIntoDeterministicActorPasses() {
+        val plan = StudioFilamentActorCompositingPlanner.plan(640, 480, listOf(
+            StudioFilamentActorAppearance("top", 5, opacity = 0.35f, blendMode = StudioVisualBlendMode.MULTIPLY, maskCount = 1),
+            StudioFilamentActorAppearance("bottom", 1, opacity = 1f, blendMode = StudioVisualBlendMode.NORMAL)
+        ))
+        assertTrue(plan.isValid)
+        assertEquals("bottom", plan.passes[0].actorId)
+        assertEquals(1f, plan.passes[0].opacity, 0.0001f)
+        assertEquals(StudioVisualBlendMode.NORMAL, plan.passes[0].blendMode)
+        assertEquals("top", plan.passes[1].actorId)
+        assertEquals(0.35f, plan.passes[1].opacity, 0.0001f)
+        assertEquals(StudioVisualBlendMode.MULTIPLY, plan.passes[1].blendMode)
+        assertEquals(1, plan.passes[1].maskCount)
+    }
+
     @Test fun enforcesActorOpacityMaskAndMemoryBudgets() {
         assertFalse(StudioFilamentActorCompositingPlanner.plan(
             640, 480, listOf(StudioFilamentActorAppearance("bad", 0, opacity = 1.1f))
