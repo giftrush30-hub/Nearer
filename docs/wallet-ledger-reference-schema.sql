@@ -186,17 +186,8 @@ END;
 --    INTERNAL_TRANSFER_EXCLUDED lines;
 -- 5. use compensating journals for refunds/reversals and retain audit history.
 
--- The service must still perform all checks in the same transaction; SQL triggers
--- are a second safety barrier, not a replacement for application authorisation.
--- 1. verify account currency/value_class matches every entry;
--- 2. ensure SUM(DEBIT) = SUM(CREDIT) per journal, currency and value_class;
--- 3. only transition DRAFT -> POSTED after validation;
--- 4. enforce account ownership, KYC/limits/fraud controls and sufficient funds;
--- 5. write idempotency result and journal in the same DB transaction;
--- 6. reconcile deposits and payouts with the licensed partner before success;
--- 7. never derive creator earnings from CUSTOMER_DEPOSIT_EXCLUDED or
---    INTERNAL_TRANSFER_EXCLUDED lines;
--- 8. use compensating journals for refunds/reversals and retain audit history.
+-- SQL triggers are a second safety barrier, not a replacement for service-side
+-- authorisation, ownership checks, KYC/limits/fraud controls or reconciliation.
 
 CREATE TRIGGER IF NOT EXISTS wallet_entries_insert_only_into_draft
 BEFORE INSERT ON wallet_entries
