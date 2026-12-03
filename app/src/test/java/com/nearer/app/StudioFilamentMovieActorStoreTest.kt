@@ -100,6 +100,52 @@ class StudioFilamentMovieActorStoreTest {
     }
 
     @Test
+    fun persistsIndependentOpacityAndFeatheredMaskPerCharacter() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        StudioFilamentMovieActorStore.add(context, "content://models/dragon.glb")
+        val mask = StudioFilamentActorMask(
+            enabled = true,
+            centerX = 0.35f,
+            centerY = 0.6f,
+            radiusX = 0.3f,
+            radiusY = 0.4f,
+            feather = 0.12f
+        )
+        StudioFilamentMovieActorStore.updateAppearance(context, 1, 0.42f, mask)
+
+        val actors = StudioFilamentMovieActorStore.load(context)
+
+        assertEquals(1f, actors[0].opacity, 0.001f)
+        assertEquals(0.42f, actors[1].opacity, 0.001f)
+        assertEquals(mask, actors[1].mask)
+    }
+
+    @Test
+    fun clampsInvalidOpacityAndMaskParametersBeforePersistence() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        StudioFilamentMovieActorStore.updateAppearance(
+            context,
+            0,
+            Float.NaN,
+            StudioFilamentActorMask(
+                enabled = true,
+                centerX = Float.POSITIVE_INFINITY,
+                centerY = -1f,
+                radiusX = 0f,
+                radiusY = 2f,
+                feather = Float.NaN
+            )
+        )
+        val actor = StudioFilamentMovieActorStore.load(context).single()
+        assertEquals(1f, actor.opacity, 0.001f)
+        assertEquals(0.5f, actor.mask.centerX, 0.001f)
+        assertEquals(0f, actor.mask.centerY, 0.001f)
+        assertEquals(0.05f, actor.mask.radiusX, 0.001f)
+        assertEquals(0.5f, actor.mask.radiusY, 0.001f)
+        assertEquals(0.04f, actor.mask.feather, 0.001f)
+    }
+
+    @Test
     fun rejectsDuplicateModelsAndMoreThanSevenActors() {
         StudioFilamentMovieActorStore.add(context, "content://models/one.glb")
         val duplicate = runCatching {
