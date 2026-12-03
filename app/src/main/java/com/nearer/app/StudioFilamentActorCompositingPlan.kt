@@ -1,13 +1,13 @@
 package com.nearer.app
 
 /**
- * Pure contract for the next shared-scene actor compositor.
+ * Pure contract for the shared-scene actor compositor.
  *
- * Each character gets one of Filament's eight visibility bits and one light channel. The 2D
- * editor order is then applied by a reusable actor render target plus two RGBA ping-pong targets.
- * The current shared-scene renderer assigns the visibility bits and light channels, but still
- * draws all visible actors together in one pass. This planner also defines the future isolated
- * render/composite pass order and validates its memory ceiling.
+ * Each character gets one of Filament's eight visibility bits and one light channel. Movie export
+ * renders each visible actor into one reusable transparent Filament target, then composites it
+ * immediately over the current Media3 output before the target is reused. This planner defines
+ * deterministic pass order and validates the estimated render-target memory ceiling. Native
+ * pixel-level GPU validation is still required for final visual correctness.
  */
 internal data class StudioFilamentActorAppearance(
     val actorId: String,
