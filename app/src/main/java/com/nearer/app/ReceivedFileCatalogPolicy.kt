@@ -87,6 +87,32 @@ internal object ReceivedFileCatalogPolicy {
         return entries.values.take(MAX_ENTRIES)
     }
 
+    /**
+     * Reconciles a background folder scan with files already present in memory and the
+     * latest persisted metadata. A matching latest entry wins, then the scan snapshot,
+     * then the current file metadata. Input order is retained and duplicate paths collapse.
+     */
+    fun reconcileRestoreEntries(
+        currentEntries: List<ReceivedFileCatalogEntry>,
+        scannedEntries: List<ReceivedFileCatalogEntry>,
+        latestEntries: List<ReceivedFileCatalogEntry>
+    ): List<ReceivedFileCatalogEntry> {
+        val scannedByPath = scannedEntries.associateBy { it.relativePath }
+        val latestByPath = latestEntries.associateBy { it.relativePath }
+        val reconciled = LinkedHashMap<String, ReceivedFileCatalogEntry>()
+        currentEntries.forEach { current ->
+            val latest = latestByPath[current.relativePath]?.takeIf { it.sizeBytes == current.sizeBytes }
+            val scanned = scannedByPath[current.relativePath]?.takeIf { it.sizeBytes == current.sizeBytes }
+            val selected = latest ?: scanned ?: current
+            val valid = create(
+                selected.displayName, selected.relativePath, selected.sizeBytes,
+                selected.modifiedAt, selected.isAppBundle
+            ) ?: return@forEach
+            reconciled[valid.relativePath] = valid
+        }
+        return reconciled.values.take(MAX_ENTRIES)
+    }
+
     private fun encodeField(value: String): String =
         Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(StandardCharsets.UTF_8))
 

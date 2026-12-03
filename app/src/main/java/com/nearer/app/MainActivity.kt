@@ -55,6 +55,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -744,6 +748,7 @@ class MainActivity : ComponentActivity() {
     private var activeGame by mutableStateOf<LudoNetworkMatch?>(null)
     private val gameChatMessages = mutableStateListOf<String>()
     private val receivedFiles = mutableStateListOf<ReceivedFile>()
+    private var receivedFilesRestoreStarted = false
     private val nearbyTransferHistory = mutableStateListOf<NearbyTransferRecord>()
     private var activeOutgoingFileName = "shared-file"
     private var activeOutgoingFileBytes = 0L
@@ -758,6 +763,8 @@ class MainActivity : ComponentActivity() {
     private val pendingNearbyFileQueue = java.util.ArrayDeque<Uri>()
     // Keep the active item separate so a dropped connection or app restart can retry it.
     private var currentNearbyQueuedFile: Uri? = null
+    // Prevent new sends from racing the asynchronous recovery of a previously saved job.
+    private var nearbyQueueRestorePending by mutableStateOf(false)
     private var nearbyQueueTotal = 0
     private var nearbyQueueCompleted = 0
     private var incomingTransferName by mutableStateOf<String?>(null)
@@ -828,6 +835,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private inline fun <T> traceStartupSection(name: String, block: () -> T): T {
+        android.os.Trace.beginSection(name)
+        return try {
+            block()
+        } finally {
+            android.os.Trace.endSection()
+        }
+    }
+
     // AndroidX lint does not carry Media3 opt-in markers through these nested Compose call sites.
     // Keep this suppression on the entry point rather than broadening it to the whole Activity.
     @android.annotation.SuppressLint("UnsafeOptInUsageError")
@@ -892,12 +908,20 @@ class MainActivity : ComponentActivity() {
         ultraSpeedRestartRequired = false
         nearbyTransport = null
         nearbyTransport?.setMeshTransitEnabled(false)
-        runCatching { restoreLocalData() }.onFailure {
-            statusMessage = "NeaRer opened, but some saved local data could not be restored."
+        traceStartupSection("NeaRer.restoreLocalData") {
+            runCatching { restoreLocalData() }.onFailure {
+                statusMessage = "NeaRer opened, but some saved local data could not be restored."
+            }
         }
-        runCatching { restoreNearbyTransferHistory() }
-        runCatching { restoreNearbyFileQueue() }
-        runCatching { restoreCommunityData() }
+        traceStartupSection("NeaRer.restoreTransferHistory") {
+            runCatching { restoreNearbyTransferHistory() }
+        }
+        traceStartupSection("NeaRer.scheduleFileQueueRestore") {
+            runCatching { restoreNearbyFileQueue() }
+        }
+        traceStartupSection("NeaRer.restoreCommunity") {
+            runCatching { restoreCommunityData() }
+        }
         readReceiptsEnabled = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
             .getBoolean("read_receipts_enabled", true)
         displayName = runCatching {
@@ -1783,35 +1807,90 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreReceivedFiles() {
-        receivedFiles.clear()
-        val folder = File(filesDir, "received")
-        if (!folder.exists()) return
-        val canonicalFolder = runCatching { folder.canonicalFile }.getOrNull() ?: return
-        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-        val savedEntries = ReceivedFileCatalogPolicy.decode(preferences.getString("received_file_catalog_v1", null))
-            .associateBy { it.relativePath }
-        val files = folder.listFiles()
-            ?.filter { file -> file.isFile && !file.name.startsWith(".") }
-            ?.sortedByDescending { it.lastModified() }
-            ?.take(ReceivedFileCatalogPolicy.MAX_ENTRIES)
-            .orEmpty()
-        val repairedEntries = ArrayList<ReceivedFileCatalogEntry>()
-        files.forEach { file ->
-            val canonical = runCatching { file.canonicalFile }.getOrNull() ?: return@forEach
-            if (canonical.parentFile != canonicalFolder || !canonical.isFile) return@forEach
-            val saved = savedEntries[canonical.name]?.takeIf { it.sizeBytes == canonical.length() }
-            val displayName = saved?.displayName ?: ReceivedFileCatalogPolicy.legacyDisplayName(canonical.name)
-            val isBundle = saved?.isAppBundle ?: isNeaRerAppBundle(canonical)
-            val entry = ReceivedFileCatalogPolicy.create(
-                displayName, canonical.name, canonical.length(), canonical.lastModified(), isBundle
-            ) ?: return@forEach
-            repairedEntries.add(entry)
-            receivedFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle))
+        if (receivedFilesRestoreStarted) return
+        receivedFilesRestoreStarted = true
+        lifecycleScope.launch {
+            val snapshot = try {
+                withContext(Dispatchers.IO) {
+                    android.os.Trace.beginSection("NeaRer.scanReceivedFiles")
+                    try {
+                        val folder = File(filesDir, "received")
+                        if (!folder.exists()) {
+                            ReceivedFilesRestoreSnapshot(emptyList(), emptyList())
+                        } else {
+                            val canonicalFolder = runCatching { folder.canonicalFile }.getOrNull()
+                            if (canonicalFolder == null) {
+                                ReceivedFilesRestoreSnapshot(emptyList(), emptyList())
+                            } else {
+                                val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                                val savedEntries = ReceivedFileCatalogPolicy.decode(
+                                    preferences.getString("received_file_catalog_v1", null)
+                                ).associateBy { it.relativePath }
+                                val restoredFiles = ArrayList<ReceivedFile>()
+                                val repairedEntries = ArrayList<ReceivedFileCatalogEntry>()
+                                folder.listFiles()
+                                    ?.asSequence()
+                                    ?.filter { file -> file.isFile && !file.name.startsWith(".") }
+                                    ?.sortedByDescending { it.lastModified() }
+                                    ?.take(ReceivedFileCatalogPolicy.MAX_ENTRIES)
+                                    ?.forEach { file ->
+                                        val canonical = runCatching { file.canonicalFile }.getOrNull()
+                                            ?: return@forEach
+                                        if (canonical.parentFile != canonicalFolder || !canonical.isFile) return@forEach
+                                        val saved = savedEntries[canonical.name]
+                                            ?.takeIf { it.sizeBytes == canonical.length() }
+                                        val displayName = saved?.displayName
+                                            ?: ReceivedFileCatalogPolicy.legacyDisplayName(canonical.name)
+                                        val isBundle = saved?.isAppBundle ?: isNeaRerAppBundle(canonical)
+                                        val entry = ReceivedFileCatalogPolicy.create(
+                                            displayName, canonical.name, canonical.length(),
+                                            canonical.lastModified(), isBundle
+                                        ) ?: return@forEach
+                                        repairedEntries.add(entry)
+                                        restoredFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle))
+                                    }
+                                ReceivedFilesRestoreSnapshot(restoredFiles, repairedEntries)
+                            }
+                        }
+                    } finally {
+                        android.os.Trace.endSection()
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                receivedFilesRestoreStarted = false
+                return@launch
+            }
+
+            // A file may arrive while the folder scan is running. Merge current in-memory
+            // arrivals with the scan rather than replacing them with an older snapshot.
+            val mergedFiles = (receivedFiles.toList() + snapshot.files)
+                .distinctBy { it.file.absolutePath }
+                .sortedByDescending { it.file.lastModified() }
+                .take(ReceivedFileCatalogPolicy.MAX_ENTRIES)
+            receivedFiles.clear()
+            receivedFiles.addAll(mergedFiles)
+
+            // Reconcile against the latest catalog so a newly received file's metadata
+            // cannot be overwritten by the earlier background scan.
+            val latestEntries = ReceivedFileCatalogPolicy.decode(
+                getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                    .getString("received_file_catalog_v1", null)
+            )
+            val currentEntries = mergedFiles.mapNotNull { received ->
+                val file = received.file
+                ReceivedFileCatalogPolicy.create(
+                    received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle
+                )
+            }
+            val repairedEntries = ReceivedFileCatalogPolicy.reconcileRestoreEntries(
+                currentEntries, snapshot.catalogEntries, latestEntries
+            )
+            getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+                .putString("received_file_catalog_v1", ReceivedFileCatalogPolicy.encode(repairedEntries))
+                .apply()
         }
-        // Rebuild from files that really exist; stale catalog entries never create phantom items.
-        preferences.edit()
-            .putString("received_file_catalog_v1", ReceivedFileCatalogPolicy.encode(repairedEntries))
-            .apply()
     }
 
     /**
@@ -3704,6 +3783,10 @@ class MainActivity : ComponentActivity() {
             startNextDirectQueuedFile()
             return
         }
+        if (nearbyQueueRestorePending) {
+            chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
+            return
+        }
         if (outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty()) {
             chatNotice = "Finish or cancel the current transfer job first."
             return
@@ -3747,7 +3830,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startNextNearbyQueuedFile() {
-        if (outgoingTransferId != null) return
+        if (nearbyQueueRestorePending || outgoingTransferId != null) return
         val uri = currentNearbyQueuedFile ?: pendingNearbyFileQueue.pollFirst()?.also { currentNearbyQueuedFile = it }
         if (uri == null) {
             val total = nearbyQueueTotal
@@ -3816,29 +3899,66 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreNearbyFileQueue() {
-        try {
-            val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-            val items = JSONArray(prefs.getString("nearby_file_queue", "[]") ?: "[]")
-            val inaccessible = mutableListOf<String>()
-            for (i in 0 until items.length()) {
-                val raw = items.optString(i)
-                if (raw.isBlank()) continue
-                val uri = Uri.parse(raw)
-                val readable = try {
-                    contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-                } catch (_: Exception) {
-                    false
+        if (nearbyQueueRestorePending) return
+        nearbyQueueRestorePending = true
+        lifecycleScope.launch {
+            val snapshot = try {
+                withContext(Dispatchers.IO) {
+                    android.os.Trace.beginSection("NeaRer.readSavedFileQueue")
+                    try {
+                        val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                        val items = JSONArray(prefs.getString("nearby_file_queue", "[]") ?: "[]")
+                        val readableUris = mutableListOf<Uri>()
+                        val inaccessible = mutableListOf<String>()
+                        for (i in 0 until items.length()) {
+                            val raw = items.optString(i)
+                            if (raw.isBlank()) continue
+                            val uri = Uri.parse(raw)
+                            val readable = try {
+                                contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+                            } catch (_: Exception) {
+                                false
+                            }
+                            if (readable) readableUris.add(uri)
+                            else inaccessible.add(uri.lastPathSegment ?: "selected file")
+                        }
+                        NearbyFileQueueRestoreSnapshot(
+                            readableUris = readableUris,
+                            inaccessibleNames = inaccessible,
+                            completed = prefs.getInt("nearby_file_queue_completed", 0).coerceAtLeast(0),
+                            savedTotal = prefs.getInt("nearby_file_queue_total", readableUris.size),
+                            peerStableId = prefs.getString("nearby_file_queue_peer", null)
+                        )
+                    } finally {
+                        android.os.Trace.endSection()
+                    }
                 }
-                if (readable) pendingNearbyFileQueue.addLast(uri) else inaccessible.add(uri.lastPathSegment ?: "selected file")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                pendingNearbyFileQueue.clear()
+                currentNearbyQueuedFile = null
+                nearbyQueueTotal = 0
+                nearbyQueueCompleted = 0
+                nearbyQueuePeerStableId = null
+                nearbyQueueRestorePending = false
+                chatNotice = "A saved transfer list could not be restored. Please select those files again."
+                return@launch
             }
-            nearbyQueueCompleted = prefs.getInt("nearby_file_queue_completed", 0).coerceAtLeast(0)
-            nearbyQueueTotal = prefs.getInt("nearby_file_queue_total", pendingNearbyFileQueue.size + nearbyQueueCompleted)
-                .coerceAtLeast(nearbyQueueCompleted + pendingNearbyFileQueue.size)
-            nearbyQueuePeerStableId = prefs.getString("nearby_file_queue_peer", null)
-            if (inaccessible.isNotEmpty()) {
+            pendingNearbyFileQueue.clear()
+            snapshot.readableUris.forEach(pendingNearbyFileQueue::addLast)
+            currentNearbyQueuedFile = null
+            nearbyQueueCompleted = snapshot.completed
+            nearbyQueueTotal = snapshot.savedTotal.coerceAtLeast(
+                nearbyQueueCompleted + pendingNearbyFileQueue.size
+            )
+            nearbyQueuePeerStableId = snapshot.peerStableId
+            nearbyQueueRestorePending = false
+
+            if (snapshot.inaccessibleNames.isNotEmpty()) {
                 nearbyQueueTotal = nearbyQueueCompleted + pendingNearbyFileQueue.size
                 persistNearbyFileQueue()
-                chatNotice = inaccessible.size.toString() + " saved file(s) are no longer accessible. " +
+                chatNotice = snapshot.inaccessibleNames.size.toString() + " saved file(s) are no longer accessible. " +
                     pendingNearbyFileQueue.size + " readable file(s) remain in the queue."
             } else if (pendingNearbyFileQueue.isNotEmpty()) {
                 chatNotice = if (nearbyQueuePeerStableId.isNullOrBlank()) {
@@ -3847,13 +3967,6 @@ class MainActivity : ComponentActivity() {
                     "A saved transfer is waiting. Reconnect to the same phone to continue."
                 }
             }
-        } catch (_: Exception) {
-            pendingNearbyFileQueue.clear()
-            currentNearbyQueuedFile = null
-            nearbyQueueTotal = 0
-            nearbyQueueCompleted = 0
-            nearbyQueuePeerStableId = null
-            chatNotice = "A saved transfer list could not be restored. Please select those files again."
         }
     }
 
@@ -4424,6 +4537,9 @@ private fun NeaRerHome(
     var nameDraft by remember(displayName) { mutableStateOf(displayName) }
     var showProfileEditor by remember { mutableStateOf(false) }
     val fastShare = remember(context) { FastShareController(context) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == "Share") fastShare.loadHistoryIfNeeded()
+    }
     val appCatalog = remember(context) { AppShareCatalog(context) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var shareableApps by remember { mutableStateOf<List<ShareableApp>>(emptyList()) }
@@ -5695,6 +5811,19 @@ private data class UnifiedTransferHistoryEntry(
     val result: String,
     val timestamp: Long,
     val source: String
+)
+
+private data class ReceivedFilesRestoreSnapshot(
+    val files: List<ReceivedFile>,
+    val catalogEntries: List<ReceivedFileCatalogEntry>
+)
+
+private data class NearbyFileQueueRestoreSnapshot(
+    val readableUris: List<Uri>,
+    val inaccessibleNames: List<String>,
+    val completed: Int,
+    val savedTotal: Int,
+    val peerStableId: String?
 )
 
 private data class DirectOutgoingTransfer(val fileName: String, val bytes: Long)

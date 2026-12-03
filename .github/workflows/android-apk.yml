@@ -5,6 +5,12 @@ on:
     branches:
       - design/refined-slate-blue-brand
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Explicitly allow an APK build'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,6 +21,7 @@ concurrency:
 
 jobs:
   build-debug-apk:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
     runs-on: ubuntu-latest
     steps:
       - name: Check out NeaRer source
