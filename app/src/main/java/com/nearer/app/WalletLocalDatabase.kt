@@ -334,7 +334,7 @@ internal class WalletLocalDatabase(
             var existingFound = false
             db.rawQuery(
                 "SELECT owner_id, title_cipher, amount_minor, fee_minor, currency_code, currency_scale, " +
-                    "payment_state, authoritative, created_at, updated_at, provider_reference_cipher " +
+                    "payment_state, authoritative, created_at, updated_at, provider_reference_cipher, encryption_version " +
                     "FROM transaction_history WHERE record_id=?",
                 arrayOf(record.recordId)
             ).use { cursor ->
