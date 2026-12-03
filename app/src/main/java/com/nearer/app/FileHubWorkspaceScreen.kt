@@ -43,12 +43,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class HubFileAction(val file: DocumentFile, val action: String)
+private data class HubFileEntry(
+    val document: DocumentFile,
+    val name: String?,
+    val isDirectory: Boolean,
+    val mimeType: String?,
+    val sizeBytes: Long,
+    val lastModifiedAt: Long
+)
 
 @Composable
 internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("nearer_file_hub", Context.MODE_PRIVATE) }
     val stack = remember { mutableStateListOf<DocumentFile>() }
+    val entries = remember { mutableStateListOf<HubFileEntry>() }
+    var listing by remember { mutableStateOf(false) }
+    var listingFailed by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var newFolderName by remember { mutableStateOf("") }
     var pendingAction by remember { mutableStateOf<HubFileAction?>(null) }
@@ -132,10 +143,34 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
     }
 
     val current = stack.lastOrNull()
-    val entries = remember(current, query, refreshKey) {
-        current?.listFiles()?.sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
-            ?.filter { query.isBlank() || it.name.orEmpty().contains(query.trim(), ignoreCase = true) }
-            .orEmpty()
+    // SAF providers can be slow and may represent very large folders. Query and
+    // snapshot row metadata on IO, never while Compose is drawing the screen.
+    LaunchedEffect(current, query, refreshKey) {
+        listing = current != null
+        listingFailed = false
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                current?.listFiles().orEmpty().map { file ->
+                    HubFileEntry(
+                        document = file,
+                        name = file.name,
+                        isDirectory = file.isDirectory,
+                        mimeType = file.type,
+                        sizeBytes = if (file.isDirectory) 0L else file.length(),
+                        lastModifiedAt = file.lastModified()
+                    )
+                }.filter { query.isBlank() || it.name.orEmpty().contains(query.trim(), ignoreCase = true) }
+                    .sortedWith(compareByDescending<HubFileEntry> { it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
+            }
+        }
+        result.onSuccess { loaded ->
+            entries.clear()
+            entries.addAll(loaded)
+        }.onFailure {
+            entries.clear()
+            listingFailed = true
+        }
+        listing = false
     }
 
     fun openFile(file: DocumentFile) {
@@ -177,7 +212,7 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(current.name ?: "Selected folder", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("${entries.size} ITEMS · USER-GRANTED ACCESS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(if (listing) "READING FOLDER…" else "${entries.size} ITEMS · USER-GRANTED ACCESS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("＋ FOLDER", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { newFolderName = ""; showCreateFolder = true }.padding(8.dp))
@@ -194,29 +229,45 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
                         focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
                         focusedIndicatorColor = Mint, unfocusedIndicatorColor = Panel))
             }
-            if (entries.isEmpty()) {
-                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (query.isBlank()) "This folder is empty" else "No matching files", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Choose another folder or create a folder to organise your files.", color = Muted, fontSize = 11.sp)
+            when {
+                listing -> {
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Opening this folder…", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("NeaRer is reading the folder details in the background.", color = Muted, fontSize = 11.sp)
+                    }
                 }
-            } else {
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    items(entries, key = { it.uri.toString() }) { file ->
-                        Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Surface(color = Midnight, shape = RoundedCornerShape(10.dp)) {
-                                    Text(if (file.isDirectory) "▣" else "▤", color = Mint, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                listingFailed -> {
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("This folder could not be read", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Check that Android still allows access, then choose the folder again.", color = Muted, fontSize = 11.sp)
+                    }
+                }
+                entries.isEmpty() -> {
+                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (query.isBlank()) "This folder is empty" else "No matching files", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Choose another folder or create a folder to organise your files.", color = Muted, fontSize = 11.sp)
+                    }
+                }
+                else -> {
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(entries, key = { it.document.uri.toString() }) { item ->
+                            val file = item.document
+                            Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Surface(color = Midnight, shape = RoundedCornerShape(10.dp)) {
+                                        Text(if (item.isDirectory) "▣" else "▤", color = Mint, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                                    }
+                                    Column(Modifier.weight(1f).clickable {
+                                        if (item.isDirectory) { stack.add(file); query = ""; refreshKey++ } else openFile(file)
+                                    }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(item.name ?: "Unnamed item", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                        Text(if (item.isDirectory) "FOLDER" else "${item.mimeType ?: "FILE"} · ${formatHubBytes(item.sizeBytes)}", color = Muted, fontSize = 9.sp)
+                                    }
+                                    Text("↗", color = Mint, fontSize = 16.sp, modifier = Modifier.clickable { if (item.isDirectory) { stack.add(file); query = ""; refreshKey++ } else openFile(file) }.padding(4.dp))
+                                    Text("⋯", color = Gold, fontSize = 19.sp, modifier = Modifier.clickable {
+                                        pendingAction = HubFileAction(file, "menu")
+                                    }.padding(4.dp))
                                 }
-                                Column(Modifier.weight(1f).clickable {
-                                    if (file.isDirectory) { stack.add(file); query = ""; refreshKey++ } else openFile(file)
-                                }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(file.name ?: "Unnamed item", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(if (file.isDirectory) "FOLDER" else "${file.type ?: "FILE"} · ${formatHubBytes(file.length())}", color = Muted, fontSize = 9.sp)
-                                }
-                                Text("↗", color = Mint, fontSize = 16.sp, modifier = Modifier.clickable { if (file.isDirectory) { stack.add(file); query = ""; refreshKey++ } else openFile(file) }.padding(4.dp))
-                                Text("⋯", color = Gold, fontSize = 19.sp, modifier = Modifier.clickable {
-                                    pendingAction = HubFileAction(file, "menu")
-                                }.padding(4.dp))
                             }
                         }
                     }
