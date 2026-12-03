@@ -484,6 +484,13 @@ internal class StudioFilamentSharedSceneRenderer(
             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
             check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Unable to allocate the shared-scene RGBA8 output target." }
             GLES20.glFinish()
+        } catch (failure: Throwable) {
+            if (importedTextureId != 0) {
+                runCatching { GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                importedTextureId = 0
+            }
+            throw failure
         } finally {
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, previousTextureBinding[0])
