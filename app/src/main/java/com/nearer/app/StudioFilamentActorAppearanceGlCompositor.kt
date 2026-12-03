@@ -154,13 +154,19 @@ internal class StudioFilamentActorAppearanceGlCompositor(
                     float feather = max(uMaskFeather, 0.0001);
                     maskCoverage = 1.0 - smoothstep(1.0 - feather, 1.0, distanceFromCenter);
                 }
+                // Filament transparent materials use premultiplied RGB. Convert the
+                // isolated actor target back to straight RGB before applying Studio's
+                // blend-mode equations, otherwise translucent edges can develop dark halos.
+                vec3 sourceStraight = source.a > 0.00001
+                    ? source.rgb / source.a
+                    : vec3(0.0);
                 float sa = clamp(source.a * uOpacity * maskCoverage, 0.0, 1.0);
                 float ba = clamp(backdrop.a, 0.0, 1.0);
                 float oa = sa + ba * (1.0 - sa);
-                vec3 blended = blendRgb(backdrop.rgb, source.rgb);
+                vec3 blended = blendRgb(backdrop.rgb, sourceStraight);
                 vec3 premultiplied =
                     (1.0 - sa) * ba * backdrop.rgb +
-                    (1.0 - ba) * sa * source.rgb +
+                    (1.0 - ba) * sa * sourceStraight +
                     sa * ba * blended;
                 vec3 rgb = oa > 0.00001 ? premultiplied / oa : vec3(0.0);
                 gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), oa);
