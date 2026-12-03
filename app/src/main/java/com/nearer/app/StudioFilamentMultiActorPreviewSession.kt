@@ -92,7 +92,7 @@ internal class StudioFilamentMultiActorPreviewSession(
                         resourceLoader.loadResources(asset)
                         asset.releaseSourceData()
                         val normalized = normalizedRoot(asset)
-                        applyActorTransform(asset, normalized, spec)
+                        applyActorTransform(asset, normalized, spec, sources.size)
                         scene.addEntities(asset.entities)
                         entitiesAttached = true
                         scene.addEntities(asset.lightEntities)
@@ -125,7 +125,7 @@ internal class StudioFilamentMultiActorPreviewSession(
             assetLoader.destroyAsset(loaded.asset)
         }
         loadedActors.forEach { loaded ->
-            applyActorTransform(loaded.asset, loaded.normalizedRoot, loaded.spec)
+            applyActorTransform(loaded.asset, loaded.normalizedRoot, loaded.spec, loadedActors.size)
         }
         if (newlyLoaded.isNotEmpty()) animationEpochNanos = 0L
     }
@@ -137,7 +137,7 @@ internal class StudioFilamentMultiActorPreviewSession(
         val byUri = specs.associateBy { it.uri }
         loadedActors = loadedActors.map { loaded ->
             val updated = byUri[loaded.spec.uri] ?: loaded.spec
-            applyActorTransform(loaded.asset, loaded.normalizedRoot, updated)
+            applyActorTransform(loaded.asset, loaded.normalizedRoot, updated, loadedActors.size)
             loaded.copy(spec = updated)
         }
     }
@@ -207,7 +207,8 @@ internal class StudioFilamentMultiActorPreviewSession(
     private fun applyActorTransform(
         asset: FilamentAsset,
         normalizedRoot: FloatArray,
-        spec: StudioFilamentStoredActor
+        spec: StudioFilamentStoredActor,
+        actorCount: Int
     ) {
         val settings = StudioFilamentTransformSettings(
             scale = spec.scale,
@@ -219,7 +220,8 @@ internal class StudioFilamentMultiActorPreviewSession(
         }
         val user = FloatArray(16)
         Matrix.setIdentityM(user, 0)
-        Matrix.translateM(user, 0, 0f, settings.verticalOffset, 0f)
+        val depthOffset = StudioFilamentActorDepthPlanner.offsetForRank(spec.index, actorCount)
+        Matrix.translateM(user, 0, 0f, settings.verticalOffset, depthOffset)
         Matrix.rotateM(user, 0, settings.rotationYDegrees, 0f, 1f, 0f)
         Matrix.scaleM(user, 0, settings.scale, settings.scale, settings.scale)
         val combined = FloatArray(16)
