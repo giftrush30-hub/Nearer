@@ -148,8 +148,8 @@ internal class StudioFilamentSharedSceneRenderer(
             val visible = spec.actorId in visibleActorIds
             if (visible && !loaded.attached) {
                 checkNotNull(scene).addEntities(loaded.asset.entities)
-                checkNotNull(scene).addEntities(loaded.asset.lightEntities)
                 loaded.attached = true
+                checkNotNull(scene).addEntities(loaded.asset.lightEntities)
             } else if (!visible && loaded.attached) {
                 checkNotNull(scene).removeEntities(loaded.asset.entities)
                 checkNotNull(scene).removeEntities(loaded.asset.lightEntities)
@@ -268,8 +268,8 @@ internal class StudioFilamentSharedSceneRenderer(
             val compositePass = actorPasses.getValue(spec.actorId)
             applyActorIsolation(loaded, compositePass)
             checkNotNull(scene).addEntities(loaded.entities)
-            checkNotNull(scene).addEntities(loaded.lightEntities)
             attached = true
+            checkNotNull(scene).addEntities(loaded.lightEntities)
             val entry = LoadedActor(spec, loaded, names, normalized, compositePass, attached)
             actorsById[spec.actorId] = entry
             applyTransform(entry)
