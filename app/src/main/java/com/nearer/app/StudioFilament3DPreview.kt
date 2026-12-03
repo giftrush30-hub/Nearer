@@ -124,6 +124,14 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
         mutableStateOf(sceneActors.firstOrNull()?.animationIndex ?: scenePreferences.getInt("animation_index", 0).coerceAtLeast(0))
     }
     var animationPlaying by remember { mutableStateOf(true) }
+    var actorOpacity by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.opacity ?: 1f) }
+    var actorMaskEnabled by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.mask?.enabled ?: false) }
+    var maskCenterX by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.mask?.centerX ?: 0.5f) }
+    var maskCenterY by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.mask?.centerY ?: 0.5f) }
+    var maskRadiusX by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.mask?.radiusX ?: 0.48f) }
+    var maskRadiusY by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.mask?.radiusY ?: 0.48f) }
+    var maskFeather by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.mask?.feather ?: 0.04f) }
+    var actorBlendMode by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.blendMode ?: StudioVisualBlendMode.NORMAL) }
     var modelScale by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.scale ?: scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
     var modelRotationY by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.rotationYDegrees ?: scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
     var modelHeight by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
@@ -157,6 +165,15 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
         val startMs = (animationStartSeconds.coerceIn(0f, 1799f) * 1_000f).toLong()
         val endMs = (animationEndSeconds.coerceIn(startMs / 1_000f + 1f, 1800f) * 1_000f).toLong()
         StudioFilamentMovieActorStore.updateAnimationWindow(context, selectedActorIndex, startMs, endMs, projectId)
+        sceneActors = StudioFilamentMovieActorStore.load(context, projectId)
+    }
+    LaunchedEffect(projectId, actorOpacity, actorMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, actorBlendMode, selectedActorIndex) {
+        delay(180)
+        StudioFilamentMovieActorStore.updateAppearance(
+            context, selectedActorIndex, actorOpacity,
+            StudioFilamentActorMask(actorMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather),
+            actorBlendMode, projectId
+        )
         sceneActors = StudioFilamentMovieActorStore.load(context, projectId)
     }
     LaunchedEffect(projectId, previewSession, sceneActors) {
@@ -194,6 +211,14 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
                     animationStartSeconds = (active?.animationStartMs ?: 0L) / 1_000f
                     animationEndSeconds = (active?.animationEndMs ?: 1_800_000L) / 1_000f
                     animationIndex = active?.animationIndex ?: 0
+                    actorOpacity = active?.opacity ?: 1f
+                    actorMaskEnabled = active?.mask?.enabled ?: false
+                    maskCenterX = active?.mask?.centerX ?: 0.5f
+                    maskCenterY = active?.mask?.centerY ?: 0.5f
+                    maskRadiusX = active?.mask?.radiusX ?: 0.48f
+                    maskRadiusY = active?.mask?.radiusY ?: 0.48f
+                    maskFeather = active?.mask?.feather ?: 0.04f
+                    actorBlendMode = active?.blendMode ?: StudioVisualBlendMode.NORMAL
                     status = if (addActorAfterPicker) {
                         "Character added to your offline movie scene. Choose each character below to adjust it."
                     } else {
@@ -392,6 +417,14 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
                                     animationStartSeconds = actor.animationStartMs / 1_000f
                                     animationEndSeconds = actor.animationEndMs / 1_000f
                                     animationIndex = actor.animationIndex
+                                    actorOpacity = actor.opacity
+                                    actorMaskEnabled = actor.mask.enabled
+                                    maskCenterX = actor.mask.centerX
+                                    maskCenterY = actor.mask.centerY
+                                    maskRadiusX = actor.mask.radiusX
+                                    maskRadiusY = actor.mask.radiusY
+                                    maskFeather = actor.mask.feather
+                                    actorBlendMode = actor.blendMode
                                 },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(
@@ -443,6 +476,14 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
                                         animationStartSeconds = (next?.animationStartMs ?: 0L) / 1_000f
                                         animationEndSeconds = (next?.animationEndMs ?: 1_800_000L) / 1_000f
                                         animationIndex = next?.animationIndex ?: 0
+                                        actorOpacity = next?.opacity ?: 1f
+                                        actorMaskEnabled = next?.mask?.enabled ?: false
+                                        maskCenterX = next?.mask?.centerX ?: 0.5f
+                                        maskCenterY = next?.mask?.centerY ?: 0.5f
+                                        maskRadiusX = next?.mask?.radiusX ?: 0.48f
+                                        maskRadiusY = next?.mask?.radiusY ?: 0.48f
+                                        maskFeather = next?.mask?.feather ?: 0.04f
+                                        actorBlendMode = next?.blendMode ?: StudioVisualBlendMode.NORMAL
                                     }
                                     status = "Character removed from this movie scene."
                                 },
@@ -503,6 +544,32 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
                         steps = 359
                     )
                     Text("The animation loops only inside this window; the character remains in the scene outside it.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                }
+            }
+        }
+        if (selectedModelUri != null) {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp).height(210.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("CHARACTER LOOK", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("OPACITY · ${(actorOpacity * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.Slider(value = actorOpacity, onValueChange = { actorOpacity = it }, valueRange = 0f..1f)
+                    Button(onClick = { actorMaskEnabled = !actorMaskEnabled }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (actorMaskEnabled) Gold else Midnight, contentColor = if (actorMaskEnabled) Midnight else Mint)
+                    ) { Text(if (actorMaskEnabled) "OVAL MASK · ON" else "TURN ON OVAL MASK", fontSize = 10.sp) }
+                    if (actorMaskEnabled) {
+                        Text("MASK WIDTH · ${(maskRadiusX * 200).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = maskRadiusX, onValueChange = { maskRadiusX = it }, valueRange = 0.05f..0.5f)
+                        Text("MASK HEIGHT · ${(maskRadiusY * 200).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = maskRadiusY, onValueChange = { maskRadiusY = it }, valueRange = 0.05f..0.5f)
+                        Text("EDGE SOFTNESS · ${(maskFeather * 400).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = maskFeather, onValueChange = { maskFeather = it }, valueRange = 0f..0.25f)
+                    }
+                    Button(onClick = {
+                        val modes = StudioVisualBlendMode.values()
+                        actorBlendMode = modes[(modes.indexOf(actorBlendMode) + 1) % modes.size]
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                    ) { Text("BLEND LOOK · ${actorBlendMode.name.replace('_', ' ')} · CHANGE", fontSize = 10.sp) }
+                    Text("These saved look settings are applied during movie export. The live 3D window does not yet display the same mask and blend result.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                 }
             }
         }
