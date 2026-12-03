@@ -30,7 +30,8 @@ internal data class StudioFilamentMovieScene(
         val actorErrors = StudioFilamentMultiActorFramePolicy.validate(1, 1, actors)
         require(actorErrors.isEmpty()) { actorErrors.joinToString(" ") }
         val invalidActorWindows = actors.filter { actor ->
-            actor.timelineStartMs < 0L || actor.timelineEndMs <= actor.timelineStartMs || actor.timelineEndMs > durationMs
+            actor.timelineStartMs < 0L || actor.timelineEndMs <= actor.timelineStartMs ||
+                (actor.timelineEndMs != Long.MAX_VALUE && actor.timelineEndMs > durationMs)
         }
         require(invalidActorWindows.isEmpty()) {
             "Every 3D actor timeline window must be positive and fit inside the movie."
