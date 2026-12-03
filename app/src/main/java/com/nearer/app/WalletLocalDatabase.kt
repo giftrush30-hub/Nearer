@@ -74,6 +74,7 @@ internal class WalletLocalDatabase(
                 authoritative INTEGER NOT NULL CHECK(authoritative IN (0,1)),
                 created_at INTEGER NOT NULL CHECK(created_at >= 0),
                 updated_at INTEGER NOT NULL CHECK(updated_at >= created_at),
+                value_class TEXT NOT NULL CHECK(value_class IN ('REAL_MONEY','PROMOTIONAL_CREDIT','LOYALTY_POINTS','GAME_REWARD','DEPARTMENT_CREDIT')) DEFAULT 'REAL_MONEY',
                 provider_reference TEXT,
                 title_cipher BLOB NOT NULL,
                 provider_reference_cipher BLOB,
@@ -87,8 +88,9 @@ internal class WalletLocalDatabase(
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 1) {
             onCreate(db)
-        } else if (oldVersion < 2) {
-            migrateVersionOneToTwo(db)
+        } else {
+            if (oldVersion < 2) migrateVersionOneToTwo(db)
+            if (oldVersion < 3) migrateVersionTwoToThree(db)
         }
     }
 
@@ -170,6 +172,14 @@ internal class WalletLocalDatabase(
             }
             db.update("transaction_history", values, "owner_id=? AND record_id=?", arrayOf(ownerId, recordId))
         }
+    }
+
+    /** Existing v2 history rows are conservatively classified as real money. */
+    private fun migrateVersionTwoToThree(db: SQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE transaction_history ADD COLUMN value_class TEXT NOT NULL DEFAULT 'REAL_MONEY' " +
+                "CHECK(value_class IN ('REAL_MONEY','PROMOTIONAL_CREDIT','LOYALTY_POINTS','GAME_REWARD','DEPARTMENT_CREDIT'))"
+        )
     }
 
     private fun aad(ownerId: String, recordId: String, field: String): ByteArray {
@@ -334,7 +344,7 @@ internal class WalletLocalDatabase(
             var existingFound = false
             db.rawQuery(
                 "SELECT owner_id, title_cipher, amount_minor, fee_minor, currency_code, currency_scale, " +
-                    "payment_state, authoritative, created_at, updated_at, provider_reference_cipher, encryption_version " +
+                    "payment_state, authoritative, created_at, updated_at, provider_reference_cipher, encryption_version, value_class " +
                     "FROM transaction_history WHERE record_id=?",
                 arrayOf(record.recordId)
             ).use { cursor ->
@@ -353,7 +363,8 @@ internal class WalletLocalDatabase(
                         (cursor.getInt(7) == 1) == record.authoritative &&
                         cursor.getLong(8) == record.createdAtEpochMillis &&
                         cursor.getLong(9) == record.updatedAtEpochMillis &&
-                        decryptHistoryField(cursor, "provider_reference_cipher", record.ownerId, record.recordId, FIELD_PROVIDER_REFERENCE) == record.providerReference
+                        decryptHistoryField(cursor, "provider_reference_cipher", record.ownerId, record.recordId, FIELD_PROVIDER_REFERENCE) == record.providerReference &&
+                        cursor.getString(12) == record.valueClass.name
                     check(identical) {
                         "Wallet history is append-only; use a new record ID for each event or state change."
                     }
@@ -373,6 +384,7 @@ internal class WalletLocalDatabase(
                     put("currency_code", record.amount.currency.code)
                     put("currency_scale", record.amount.currency.minorUnitScale)
                     put("payment_state", record.state.name)
+                    put("value_class", record.valueClass.name)
                     put("authoritative", if (record.authoritative) 1 else 0)
                     put("created_at", record.createdAtEpochMillis)
                     put("updated_at", record.updatedAtEpochMillis)
@@ -425,6 +437,9 @@ internal class WalletLocalDatabase(
                             ),
                             state = WalletPaymentState.valueOf(
                                 cursor.getString(cursor.getColumnIndexOrThrow("payment_state"))
+                            ),
+                            valueClass = WalletValueClass.valueOf(
+                                cursor.getString(cursor.getColumnIndexOrThrow("value_class"))
                             ),
                             authoritative = cursor.getInt(cursor.getColumnIndexOrThrow("authoritative")) == 1,
                             createdAtEpochMillis = cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
@@ -490,7 +505,7 @@ internal class WalletLocalDatabase(
 
     companion object {
         private const val DATABASE_NAME = "nearer_wallet_local.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         private const val ENCRYPTED_PLACEHOLDER = "[encrypted]"
         private const val FIELD_ENCRYPTION_VERSION = 1
         private const val FIELD_RECIPIENT = "recipient"
@@ -516,7 +531,8 @@ internal data class WalletHistoryRecord(
     val authoritative: Boolean,
     val createdAtEpochMillis: Long,
     val updatedAtEpochMillis: Long,
-    val providerReference: String? = null
+    val providerReference: String? = null,
+    val valueClass: WalletValueClass = WalletValueClass.REAL_MONEY
 ) {
     init {
         require(recordId.isNotBlank() && ownerId.isNotBlank())
