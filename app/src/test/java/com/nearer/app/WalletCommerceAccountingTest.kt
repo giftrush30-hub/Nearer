@@ -93,10 +93,10 @@ class WalletCommerceAccountingTest {
     fun purchaseMustAllocateEveryKoboToSellerRightsHolderOrPlatform() {
         val journal = WalletCommerceJournalFactory.purchase(
             "purchase-1",
-            account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+            account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
             account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
             listOf(
-                account("seller", WalletCommerceAccountRole.SELLER_PAYABLE) to money(97000),
+                account("seller", WalletCommerceAccountRole.SELLER_PAYABLE, "seller-owner") to money(97000),
                 account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(3000)
             ),
             money(100000)
@@ -110,16 +110,16 @@ class WalletCommerceAccountingTest {
         assertThrows(IllegalArgumentException::class.java) {
             WalletCommerceJournalFactory.purchase(
                 "purchase-2",
-                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
                 account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
-                listOf(account("seller", WalletCommerceAccountRole.SELLER_PAYABLE) to money(999)),
+                listOf(account("seller", WalletCommerceAccountRole.SELLER_PAYABLE, "seller-owner") to money(999)),
                 money(1000)
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
             WalletCommerceJournalFactory.purchase(
                 "purchase-3",
-                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
                 account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
                 listOf(account("another-customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY) to money(1000)),
                 money(1000)
@@ -132,19 +132,19 @@ class WalletCommerceAccountingTest {
         assertThrows(IllegalArgumentException::class.java) {
             WalletCommerceJournalFactory.purchase(
                 "purchase-no-platform",
-                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
                 account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
-                listOf(account("seller", WalletCommerceAccountRole.SELLER_PAYABLE) to money(1000)),
+                listOf(account("seller", WalletCommerceAccountRole.SELLER_PAYABLE, "seller-owner") to money(1000)),
                 money(1000)
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
             WalletCommerceJournalFactory.purchase(
                 "purchase-duplicate-platform",
-                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
                 account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
                 listOf(
-                    account("seller", WalletCommerceAccountRole.SELLER_PAYABLE) to money(900),
+                    account("seller", WalletCommerceAccountRole.SELLER_PAYABLE, "seller-owner") to money(900),
                     account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(50),
                     account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(50)
                 ),
@@ -154,12 +154,72 @@ class WalletCommerceAccountingTest {
         assertThrows(IllegalArgumentException::class.java) {
             WalletCommerceJournalFactory.purchase(
                 "purchase-invalid-payee",
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
+                account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
+                listOf(
+                    account("seller", WalletCommerceAccountRole.SELLER_PAYABLE, "seller-owner") to money(900),
+                    account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(50),
+                    account("processing-fee", WalletCommerceAccountRole.PROCESSING_FEE_EXPENSE) to money(50)
+                ),
+                money(1000)
+            )
+        }
+    }
+
+    @Test
+    fun depositRequiresAnIdentifiedCustomerAndDistinctLedgerAccounts() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.deposit(
+                "deposit-missing-owner",
+                account("provider-clearing", WalletCommerceAccountRole.PROVIDER_CLEARING_ASSET),
+                account("customer-wallet", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                money(1000)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.deposit(
+                "deposit-same-account",
+                account("shared-account", WalletCommerceAccountRole.PROVIDER_CLEARING_ASSET),
+                account("shared-account", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
+                money(1000)
+            )
+        }
+    }
+
+    @Test
+    fun purchaseRequiresIdentifiedCustomerAndSellerOrPublisherOwners() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.purchase(
+                "purchase-missing-customer-owner",
                 account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
                 account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
                 listOf(
+                    account("seller", WalletCommerceAccountRole.SELLER_PAYABLE, "seller-owner") to money(900),
+                    account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(100)
+                ),
+                money(1000)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.purchase(
+                "purchase-missing-seller-owner",
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
+                account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE),
+                listOf(
                     account("seller", WalletCommerceAccountRole.SELLER_PAYABLE) to money(900),
-                    account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(50),
-                    account("processing-fee", WalletCommerceAccountRole.PROCESSING_FEE_EXPENSE) to money(50)
+                    account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE) to money(100)
+                ),
+                money(1000)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.purchase(
+                "purchase-owned-platform",
+                account("customer", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "customer-owner"),
+                account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE, "individual-owner"),
+                listOf(
+                    account("seller", WalletCommerceAccountRole.SELLER_PAYABLE, "seller-owner") to money(900),
+                    account("platform", WalletCommerceAccountRole.PLATFORM_REVENUE, "individual-owner") to money(100)
                 ),
                 money(1000)
             )
