@@ -81,10 +81,10 @@ internal data class NeaRerDestination(
 internal object NeaRerNavigation {
     /** Single source of truth for the five destinations actually shown by MainActivity. */
     val destinations = listOf(
+        NeaRerDestination("home", "Home", "⌂"),
         NeaRerDestination("chats", "Chats", "▤"),
-        NeaRerDestination("people", "People", "♙"),
         NeaRerDestination("share", "Share", "⇧"),
-        NeaRerDestination("games", "Games", "♟"),
+        NeaRerDestination("people", "People", "♙"),
         NeaRerDestination("more", "More", "⋯")
     )
 }
