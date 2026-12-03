@@ -4070,8 +4070,18 @@ class MainActivity : ComponentActivity() {
                         "Saving " + nearbyQueueTotal + " files for one transfer job…"
                     }
                     persistNearbyFileQueue { saved ->
-                        if (saved) startNextNearbyQueuedFile()
-                        else chatNotice = "NeaRer could not save this transfer queue. Your selected files have not been sent; select them again after checking storage."
+                        if (saved) {
+                            startNextNearbyQueuedFile()
+                        } else {
+                            // The selection was never made durable. Release only the in-memory
+                            // queue so the user can choose again; the original files are untouched.
+                            pendingNearbyFileQueue.clear()
+                            currentNearbyQueuedFile = null
+                            nearbyQueueTotal = 0
+                            nearbyQueueCompleted = 0
+                            nearbyQueuePeerStableId = null
+                            chatNotice = "NeaRer could not save this transfer queue. Nothing was sent; your original files are untouched. Check storage and select them again."
+                        }
                     }
                 } else {
                     if (!chatReady || !FilePreparationPolicy.sameDirectConnection(expectedDirectSocket, peerSocket) ||
