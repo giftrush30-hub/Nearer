@@ -9,7 +9,9 @@ internal data class StudioFilamentStoredActor(
     val scale: Float = 1f,
     val rotationYDegrees: Float = 0f,
     val verticalOffset: Float = 0f,
-    val animationIndex: Int = 0
+    val animationIndex: Int = 0,
+    val animationStartMs: Long = 0L,
+    val animationEndMs: Long = 1_800_000L
 ) {
     val actorId: String get() = "studio-model-$index"
 }
@@ -45,7 +47,9 @@ internal object StudioFilamentMovieActorStore {
                     scale = prefs.getFloat("${prefix}_scale", 1f).coerceIn(0.1f, 4f),
                     rotationYDegrees = prefs.getFloat("${prefix}_rotation_y", 0f).coerceIn(-360f, 360f),
                     verticalOffset = prefs.getFloat("${prefix}_height", 0f).coerceIn(-1f, 1f),
-                    animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0)
+                    animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0),
+                    animationStartMs = prefs.getLong("${prefix}_animation_start_ms", 0L).coerceIn(0L, 1_800_000L),
+                    animationEndMs = prefs.getLong("${prefix}_animation_end_ms", 1_800_000L).coerceIn(1_000L, 1_800_000L)
                 )
             }
         }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
@@ -93,6 +97,19 @@ internal object StudioFilamentMovieActorStore {
         })
     }
 
+
+    fun updateAnimationWindow(context: Context, index: Int, startMs: Long, endMs: Long) {
+        require(startMs in 0L..1_799_000L) { "Animation start must be within the 30-minute Studio timeline." }
+        require(endMs in 1_000L..1_800_000L && endMs > startMs) {
+            "Animation end must be after its start and within the 30-minute Studio timeline."
+        }
+        val current = load(context)
+        if (index !in current.indices) return
+        persist(context, current.map {
+            if (it.index == index) it.copy(animationStartMs = startMs, animationEndMs = endMs) else it
+        })
+    }
+
     fun remove(context: Context, index: Int): List<StudioFilamentStoredActor> {
         val current = load(context)
         require(index in current.indices)
@@ -126,6 +143,8 @@ internal object StudioFilamentMovieActorStore {
                 .remove("${prefix}_rotation_y")
                 .remove("${prefix}_height")
                 .remove("${prefix}_animation_index")
+                .remove("${prefix}_animation_start_ms")
+                .remove("${prefix}_animation_end_ms")
         }
         val normalized = actors.mapIndexed { index, actor -> actor.copy(index = index) }
         normalized.forEach { actor ->
@@ -135,6 +154,8 @@ internal object StudioFilamentMovieActorStore {
                 .putFloat("${prefix}_rotation_y", actor.rotationYDegrees)
                 .putFloat("${prefix}_height", actor.verticalOffset)
                 .putInt("${prefix}_animation_index", actor.animationIndex)
+                .putLong("${prefix}_animation_start_ms", actor.animationStartMs)
+                .putLong("${prefix}_animation_end_ms", actor.animationEndMs)
         }
         if (normalized.isEmpty()) {
             editor.remove("model_uri").remove("animation_index")
