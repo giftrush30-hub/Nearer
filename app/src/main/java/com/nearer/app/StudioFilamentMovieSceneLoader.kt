@@ -8,12 +8,13 @@ internal object StudioFilamentMovieSceneLoader {
     fun loadRemembered(
         context: Context,
         durationMs: Long,
-        frameRate: Int = StudioMovieFrameRateResolver.DEFAULT_FRAME_RATE
+        frameRate: Int = StudioMovieFrameRateResolver.DEFAULT_FRAME_RATE,
+        projectId: String = "workspace"
     ): StudioFilamentMovieScene? {
         require(durationMs in 1L..Studio3DAnimationExportPlan.MAX_DURATION_MS) {
             "The movie duration is outside the supported 3D animation range."
         }
-        val storedActors = StudioFilamentMovieActorStore.load(context)
+        val storedActors = StudioFilamentMovieActorStore.load(context, projectId)
         if (storedActors.isEmpty()) return null
         require(storedActors.size <= StudioFilamentMovieActorStore.MAX_ACTORS)
 
