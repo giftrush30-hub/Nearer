@@ -197,7 +197,7 @@ Implement only against an approved provider sandbox and server-side boundary. Ve
 
 The current Wallet PR contains the local-first domain, persistence and navigation foundation, plus an initial Wallet workspace UI. The UI can save, list and delete unsent NGN payment drafts under the existing NeaRer profile namespace. It does not submit or schedule a payment, create a balance, or claim settlement.
 
-No real-money ledger posting, provider integration, live account, bank transfer, deposit, payout, savings product or regulatory approval is implemented. The local SQLite workspace is not encrypted and is not approved for sensitive financial data. Treat drafts as development-only metadata; do not enter account numbers, card data, PINs, OTPs, passwords or provider credentials.
+No real-money ledger posting, provider integration, live account, bank transfer, deposit, payout, savings product or regulatory approval is implemented. The local SQLite workspace now uses field-level Android Keystore AES-GCM encryption for selected text fields, but amounts, currencies, state and identifiers remain plaintext. It is not approved for sensitive financial data. Treat drafts as development-only metadata; do not enter account numbers, card data, BVN/NIN, PINs, OTPs, passwords or provider credentials.
 
 Exact-head validation remains a merge gate. No APK build, emulator test or physical-device test is requested or claimed.
 
@@ -227,7 +227,7 @@ The Wallet branch now includes:
 - JVM/Robolectric coverage for persistence across database reopen, owner isolation, expiry/review behaviour, history ordering/limits and authoritative-state validation.
 
 Important security boundary:
-- The current SQLite file is in Android's private app sandbox, but SQLite contents are not encrypted by this implementation. Only opaque local recipient references may be stored; never put full bank account numbers, card data, PINs, OTPs, credentials, provider tokens or secrets in this database.
+- The current SQLite file is in Android's private app sandbox. Wallet v2 encrypts selected text fields with an Android Keystore key, but leaves query metadata (including amount and state) unencrypted. Only opaque local recipient references may be stored; never put full bank account numbers, card data, PINs, OTPs, credentials, provider tokens or secrets in this database.
 - This local schema is a development workspace/read-model foundation, not a production financial ledger or secure beneficiary vault. Before real customer financial data is stored, implement and test an Android Keystore-backed authenticated-encryption design, database/backup exclusion and key-loss/recovery handling. Do not use the deprecated Jetpack Security Crypto EncryptedSharedPreferences/EncryptedFile APIs as a new long-term design.
 - Android's SQLiteOpenHelper provides versioned schema management and migration hooks. The current schema is version 1; no destructive migration is present. Future schema changes must add migration tests before version increments.
 - No provider calls, balance computation, money movement, server sync or background auto-submission is implemented.
@@ -256,15 +256,17 @@ a development-only local store and is not approved for sensitive financial data.
 
 ## 13. Storage security gate before sensitive records
 
-The current SQLite workspace is private to the application sandbox but is not
-encrypted. Its present fields are limited to local draft terms and a history
-projection, and must not be expanded to include credentials, card/bank secrets,
-PINs, OTPs, provider tokens, or other sensitive financial data.
+The current SQLite workspace is private to the application sandbox and uses
+field-level Android Keystore AES-GCM encryption for selected text fields; amounts,
+currencies, states and identifiers remain queryable in plaintext. Its present
+fields are limited to local draft terms and a history projection, and must not be
+expanded to include credentials, card/bank secrets, PINs, OTPs, provider tokens,
+or other sensitive financial data.
 
-Before any sensitive beneficiary or account data is persisted, implement and test
-authenticated encryption with keys generated and protected by Android Keystore,
-prefer hardware-backed protection when available, and define key invalidation,
-recovery, migration and backup behavior. Do not derive keys from the public NeaRer
+Before any sensitive beneficiary or account data is persisted, complete physical
+Android Keystore validation, key invalidation/recovery testing, hardware-backed
+key capability assessment, database/backup leakage review and the remaining
+threat-model acceptance gates. Do not derive keys from the public NeaRer
 ID, device identifiers, or other predictable attributes. Keep the existing
 `allowBackup=false` safeguard and add explicit backup/data-extraction rules if
 the manifest evolves. The Jetpack Security Crypto APIs are deprecated and are not
@@ -289,7 +291,7 @@ Security research reviewed for the storage gate:
 - OWASP MASWE-0001 identifies unencrypted sensitive data in app-private storage as a weakness and recommends minimising local data and using platform keystores for cryptographic keys: https://mas.owasp.org/MASWE/MASVS-STORAGE/MASWE-0001/
 - OWASP MASVS Storage 2 covers accidental leakage, including backups and logs: https://mas.owasp.org/MASVS/controls/MASVS-STORAGE-2/
 
-The Wallet database is still unencrypted. This is an explicit blocker before persisting sensitive beneficiary or customer financial data; it is not a security control that can be waived by the app sandbox or public profile ID.
+The Wallet database is not encrypted as a whole. Selected text fields use Android Keystore AES-GCM field encryption; this is not sufficient to approve sensitive beneficiary or customer financial data. App sandboxing and public profile IDs are not substitutes for the remaining security controls.
 
 
 ## 18. Provider and regulatory capability check (2026-12-03)
@@ -341,8 +343,8 @@ Research sources:
 
 | Threat | Required control / current status |
 | --- | --- |
-| Lost or stolen phone | Keep local data minimal; app-private storage and `allowBackup=false` are present. Keystore encryption is still pending. |
-| Database extraction or device compromise | Do not persist sensitive beneficiary/customer data. Add authenticated encryption and key lifecycle tests before expanding the data scope. |
+| Lost or stolen phone | Keep local data minimal; app-private storage, `allowBackup=false` and selected-field Keystore encryption are present. Whole-database protection and device validation remain open. |
+| Database extraction or device compromise | Selected text fields are AES-GCM encrypted; metadata remains plaintext. Do not persist sensitive beneficiary/customer data until the broader leakage and key-lifecycle review is complete. |
 | Public ID spoofing or reassignment | Public ID is only a local partition key; real account ownership and authorisation must be independently verified server-side. |
 | Recipient substitution | Bind recipient, amount, fee and currency to one reviewed immutable intent; any change invalidates review. |
 | Stale offline draft | Drafts expire; reconnecting requires fresh review and explicit submission. No background auto-submit. |
@@ -359,11 +361,24 @@ Research sources:
 
 ### Acceptance gates before sensitive data or real money
 
-1. Android Keystore-backed AES-GCM authenticated encryption with key invalidation, rotation and recovery tests.
+1. Physical Android Keystore validation, key invalidation/rotation/recovery tests and whole-database/backup leakage review.
 2. Verify no secrets or financial PII appear in logs, crash reports, analytics, clipboard, screenshots, notifications or OS backups.
 3. Threat-model review for account takeover, SIM swap, accessibility overlays, screen capture, deep links, replay and race conditions.
 4. Server-side authorisation, provider webhook signature verification, idempotency enforcement and settlement reconciliation.
 5. Nigerian legal/compliance review of the operating entity, licence perimeter, KYC/AML, safeguarding, complaints and dispute obligations.
 6. Exact-head automated tests and a later owner-led physical-device security/acceptance review.
 
-Current state: the Wallet remains a development-only, local draft workspace. The encryption, production recovery, provider, regulatory and live-money gates above are open.
+Current state: the Wallet remains a development-only, local draft workspace. Field-level encryption and v1-to-v2 migration are implemented with automated coverage awaiting exact-head CI; physical Keystore behavior, production recovery, provider, regulatory and live-money gates remain open.
+
+## 20. Wallet v2 field-encryption implementation (2026-12-03)
+
+- `WalletFieldCipher` uses AES-256-GCM with a fresh 96-bit IV and 128-bit authentication tag for each encrypted value.
+- `AndroidKeystoreWalletFieldCipher` generates the AES key in Android Keystore; no key material is derived from the public NeaRer ID or stored in SQLite.
+- Associated data uses length-prefixed owner ID, record ID and field name plus a fixed versioned domain prefix, preventing ambiguous separator collisions and cross-record/field ciphertext substitution.
+- The encrypted envelope stores a format version, IV and authenticated ciphertext. Unsupported versions, missing keys and authentication failures fail closed.
+- A marker in `noBackupFilesDir` detects a missing key when the marker survives. The app manifest's `allowBackup=false` setting remains required; verify platform/device backup behavior during owner-led physical testing.
+- Schema v2 encrypts draft recipient references, reviewed recipient references, history titles and provider references. Fixed placeholder text remains in legacy text columns so existing schema checks remain satisfied; new reads use ciphertext columns only.
+- The v1-to-v2 migration runs within `SQLiteOpenHelper`'s upgrade transaction and rewrites all existing sensitive text fields before the database version advances. A failure aborts the upgrade rather than discarding the original rows.
+- JVM/Robolectric tests use a deterministic test-only AES-GCM cipher, not Android Keystore. Tests cover ciphertext-at-rest, authenticated tamper/context rejection, v1 migration, reviewed-recipient migration and provider-reference migration.
+- This is **field-level encryption only**. Amounts, fees, currency, owner/record identifiers, state, timestamps and indexes remain plaintext. Do not use this as approval to store full bank/card details, BVN/NIN, credentials, PINs, OTPs or provider secrets.
+- Exact-head Android/JVM and SQLite/Robolectric validation must pass before merge. Android Keystore hardware behavior and key invalidation/recovery remain explicitly unverified until owner-led physical-device testing.
