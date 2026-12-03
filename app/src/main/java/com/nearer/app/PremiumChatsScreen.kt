@@ -161,6 +161,12 @@ internal fun PremiumChatsScreen(
     var showMessageSearch by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     var messageSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
     val context = LocalContext.current
+    val inboxPreferences = remember { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
+    var savedMessageIds by remember { mutableStateOf(inboxPreferences.getStringSet("saved_message_ids", emptySet()).orEmpty().toSet()) }
+    fun toggleSavedMessage(messageId: String) {
+        savedMessageIds = SavedChatMessagePolicy.toggle(savedMessageIds, messageId)
+        inboxPreferences.edit().putStringSet("saved_message_ids", savedMessageIds).apply()
+    }
     pendingForwardMessage?.let { source ->
         AlertDialog(
             onDismissRequest = { pendingForwardMessage = null },
@@ -524,6 +530,7 @@ internal fun PremiumChatsScreen(
                                                         fontSize = 9.sp
                                                     )
                                                     if (message.editVersion > 0) Text("Edited", color = Gold, fontSize = 9.sp)
+                                                    if (message.id in savedMessageIds) Text("Saved ★", color = Gold, fontSize = 9.sp)
                                                 }
                                                 Box {
                                                     Text("More", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
@@ -560,6 +567,13 @@ internal fun PremiumChatsScreen(
                                                         if (!message.deletedForEveryone) DropdownMenuItem(
                                                             text = { Text("Reply") },
                                                             onClick = { replyingTo = message; expandedMessageActions = null }
+                                                        )
+                                                        if (!message.deletedForEveryone) DropdownMenuItem(
+                                                            text = { Text(if (message.id in savedMessageIds) "Remove saved message" else "Save message") },
+                                                            onClick = {
+                                                                toggleSavedMessage(message.id)
+                                                                expandedMessageActions = null
+                                                            }
                                                         )
                                                         if (!message.deletedForEveryone) DropdownMenuItem(
                                                             text = { Text("Copy message") },
@@ -853,6 +867,7 @@ private fun PremiumChatsInboxScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
     var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty()) }
+    val savedMessageIds = remember { preferences.getStringSet("saved_message_ids", emptySet()).orEmpty().toSet() }
     var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty()) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
 
@@ -860,7 +875,7 @@ private fun PremiumChatsInboxScreen(
         messages = messages,
         recipients = meshRecipients,
         query = searchQuery,
-        filter = if (selectedFilter == "Archived" || selectedFilter == "Unread") "All" else selectedFilter,
+        filter = if (selectedFilter == "Archived" || selectedFilter == "Unread" || selectedFilter == "Saved") "All" else selectedFilter,
         pinnedIds = pinnedIds
     ).filter { id ->
         val isArchived = id in archivedIds
@@ -871,6 +886,7 @@ private fun PremiumChatsInboxScreen(
         when (selectedFilter) {
             "Archived" -> isArchived
             "Unread" -> !isArchived && unread > 0
+            "Saved" -> !isArchived && SavedChatMessagePolicy.hasSavedMessage(id, messages, savedMessageIds)
             else -> !isArchived
         }
     }
@@ -926,7 +942,7 @@ private fun PremiumChatsInboxScreen(
         )
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("All", "Unread", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
+            listOf("All", "Unread", "Saved", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
                 val selected = selectedFilter == filter
                 Surface(
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
@@ -957,14 +973,16 @@ private fun PremiumChatsInboxScreen(
                         }
                     }
                     Text(
-                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your conversations start here",
+                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (selectedFilter == "Saved") "No saved messages yet" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your conversations start here",
                         color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold
                     )
                     Text(
                         if (selectedFilter == "Archived")
                             "Chats you archive will be kept here, separate from your main inbox."
                         else if (selectedFilter == "Unread")
-                            "New messages will appear here until you open their conversation."
+                            "New messages will appear here until you open their chat."
+                        else if (selectedFilter == "Saved")
+                            "Save a message from its More menu and it will show here."
                         else if (searchQuery.isNotBlank() || selectedFilter != "All")
                             "Try another name or message, or clear the current search and filter."
                         else
