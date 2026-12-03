@@ -20,7 +20,7 @@ class StudioFilamentSharedScenePolicyTest {
                 .any { it.contains("GPU target budget") }
         )
         val sharedSceneErrors = StudioFilamentSharedScenePolicy.validate(3840, 2160, roster)
-        assertTrue(sharedSceneErrors.any { it.contains("Actor compositing target budget") })
+        assertTrue(sharedSceneErrors.any { it.contains("120 MiB GPU target budget") })
     }
 
     @Test
