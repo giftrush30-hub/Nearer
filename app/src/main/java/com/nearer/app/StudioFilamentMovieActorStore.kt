@@ -2,6 +2,16 @@ package com.nearer.app
 
 import android.content.Context
 
+/** Simple feathered ellipse mask applied in GPU texture space to one 3D character. */
+internal data class StudioFilamentActorMask(
+    val enabled: Boolean = false,
+    val centerX: Float = 0.5f,
+    val centerY: Float = 0.5f,
+    val radiusX: Float = 0.48f,
+    val radiusY: Float = 0.48f,
+    val feather: Float = 0.04f
+)
+
 /** Phone-local actor roster shared by the 3D preview, movie preview and final export. */
 internal data class StudioFilamentStoredActor(
     val index: Int,
@@ -12,7 +22,9 @@ internal data class StudioFilamentStoredActor(
     val animationIndex: Int = 0,
     /** Normalized movie-timeline in/out points; 0..1 maps to the complete movie duration. */
     val timelineStartFraction: Float = 0f,
-    val timelineEndFraction: Float = 1f
+    val timelineEndFraction: Float = 1f,
+    val opacity: Float = 1f,
+    val mask: StudioFilamentActorMask = StudioFilamentActorMask()
 ) {
     val actorId: String get() = "studio-model-$index"
 }
@@ -37,7 +49,9 @@ internal object StudioFilamentMovieActorStore {
                     verticalOffset = prefs.getFloat("height", 0f).coerceIn(-1f, 1f),
                     animationIndex = prefs.getInt("animation_index", 0).coerceAtLeast(0),
                     timelineStartFraction = 0f,
-                    timelineEndFraction = 1f
+                    timelineEndFraction = 1f,
+                    opacity = 1f,
+                    mask = StudioFilamentActorMask()
                 )
             )
         }
@@ -55,7 +69,16 @@ internal object StudioFilamentMovieActorStore {
                     verticalOffset = prefs.getFloat("${prefix}_height", 0f).coerceIn(-1f, 1f),
                     animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0),
                     timelineStartFraction = timelineStart,
-                    timelineEndFraction = timelineEnd
+                    timelineEndFraction = timelineEnd,
+                    opacity = prefs.getFloat("${prefix}_opacity", 1f).coerceIn(0f, 1f),
+                    mask = StudioFilamentActorMask(
+                        enabled = prefs.getBoolean("${prefix}_mask_enabled", false),
+                        centerX = prefs.getFloat("${prefix}_mask_center_x", 0.5f).coerceIn(0f, 1f),
+                        centerY = prefs.getFloat("${prefix}_mask_center_y", 0.5f).coerceIn(0f, 1f),
+                        radiusX = prefs.getFloat("${prefix}_mask_radius_x", 0.48f).coerceIn(0.05f, 0.5f),
+                        radiusY = prefs.getFloat("${prefix}_mask_radius_y", 0.48f).coerceIn(0.05f, 0.5f),
+                        feather = prefs.getFloat("${prefix}_mask_feather", 0.04f).coerceIn(0f, 0.25f)
+                    )
                 )
             }
         }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
@@ -113,6 +136,21 @@ internal object StudioFilamentMovieActorStore {
         })
     }
 
+    fun updateAppearance(context: Context, index: Int, opacity: Float, mask: StudioFilamentActorMask) {
+        val current = load(context)
+        if (index !in current.indices) return
+        val safeOpacity = opacity.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+        val safeMask = StudioFilamentActorMask(
+            enabled = mask.enabled,
+            centerX = mask.centerX.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.5f,
+            centerY = mask.centerY.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.5f,
+            radiusX = mask.radiusX.takeIf { it.isFinite() }?.coerceIn(0.05f, 0.5f) ?: 0.48f,
+            radiusY = mask.radiusY.takeIf { it.isFinite() }?.coerceIn(0.05f, 0.5f) ?: 0.48f,
+            feather = mask.feather.takeIf { it.isFinite() }?.coerceIn(0f, 0.25f) ?: 0.04f
+        )
+        persist(context, current.map { actor -> if (actor.index == index) actor.copy(opacity = safeOpacity, mask = safeMask) else actor })
+    }
+
     fun remove(context: Context, index: Int): List<StudioFilamentStoredActor> {
         val current = load(context)
         require(index in current.indices)
@@ -148,11 +186,27 @@ internal object StudioFilamentMovieActorStore {
                 .remove("${prefix}_animation_index")
                 .remove("${prefix}_timeline_start")
                 .remove("${prefix}_timeline_end")
+                .remove("${prefix}_opacity")
+                .remove("${prefix}_mask_enabled")
+                .remove("${prefix}_mask_center_x")
+                .remove("${prefix}_mask_center_y")
+                .remove("${prefix}_mask_radius_x")
+                .remove("${prefix}_mask_radius_y")
+                .remove("${prefix}_mask_feather")
         }
         val normalized = actors.mapIndexed { index, actor ->
             val start = actor.timelineStartFraction.takeIf { it.isFinite() }?.coerceIn(0f, 0.99f) ?: 0f
             val end = actor.timelineEndFraction.takeIf { it.isFinite() }?.coerceIn(start + 0.01f, 1f) ?: 1f
-            actor.copy(index = index, timelineStartFraction = start, timelineEndFraction = end)
+            val safeMask = StudioFilamentActorMask(
+                enabled = actor.mask.enabled,
+                centerX = actor.mask.centerX.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.5f,
+                centerY = actor.mask.centerY.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.5f,
+                radiusX = actor.mask.radiusX.takeIf { it.isFinite() }?.coerceIn(0.05f, 0.5f) ?: 0.48f,
+                radiusY = actor.mask.radiusY.takeIf { it.isFinite() }?.coerceIn(0.05f, 0.5f) ?: 0.48f,
+                feather = actor.mask.feather.takeIf { it.isFinite() }?.coerceIn(0f, 0.25f) ?: 0.04f
+            )
+            actor.copy(index = index, timelineStartFraction = start, timelineEndFraction = end,
+                opacity = actor.opacity.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f, mask = safeMask)
         }
         normalized.forEach { actor ->
             val prefix = "actor_${actor.index}"
@@ -163,6 +217,13 @@ internal object StudioFilamentMovieActorStore {
                 .putInt("${prefix}_animation_index", actor.animationIndex)
                 .putFloat("${prefix}_timeline_start", actor.timelineStartFraction)
                 .putFloat("${prefix}_timeline_end", actor.timelineEndFraction)
+                .putFloat("${prefix}_opacity", actor.opacity)
+                .putBoolean("${prefix}_mask_enabled", actor.mask.enabled)
+                .putFloat("${prefix}_mask_center_x", actor.mask.centerX)
+                .putFloat("${prefix}_mask_center_y", actor.mask.centerY)
+                .putFloat("${prefix}_mask_radius_x", actor.mask.radiusX)
+                .putFloat("${prefix}_mask_radius_y", actor.mask.radiusY)
+                .putFloat("${prefix}_mask_feather", actor.mask.feather)
         }
         if (normalized.isEmpty()) {
             editor.remove("model_uri").remove("animation_index")
