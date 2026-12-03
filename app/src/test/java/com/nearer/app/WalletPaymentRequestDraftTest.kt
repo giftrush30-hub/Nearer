@@ -83,7 +83,7 @@ class WalletPaymentRequestDraftTest {
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
-            WalletPaymentRequestTerms(requesterPublicId = "bad")
+            WalletPaymentRequestTerms(requesterPublicId = "ab")
         }
         assertThrows(IllegalArgumentException::class.java) {
             terms.copy(targetPublicId = "invalid id")
