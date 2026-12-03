@@ -298,7 +298,9 @@ internal class WalletLocalDatabase(context: Context) :
 
 /**
  * History is a display/read model only. It does not create ledger entries or balances.
- * "authoritative" is reserved for a verified provider/backend confirmation.
+ * "authoritative" is a source assertion, not a cryptographic proof; callers must
+ * construct terminal/provider states only from authenticated backend/provider events
+ * after reconciliation. The Android client cannot establish this trust by itself.
  */
 internal data class WalletHistoryRecord(
     val recordId: String,
