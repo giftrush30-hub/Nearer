@@ -60,6 +60,10 @@ internal class StudioFilamentActorAppearanceGlCompositor(
         checkGl("copying the current composition backdrop")
 
         GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        GLES20.glViewport(0, 0, width, height)
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, actorTextureId)
@@ -119,7 +123,7 @@ internal class StudioFilamentActorAppearanceGlCompositor(
             void main() { gl_Position = aPosition; vTexCoord = aTexCoord; }
         """.trimIndent()
         val fragmentSource = """
-            precision highp float;
+            precision mediump float;
             uniform sampler2D uActor;
             uniform sampler2D uBackdrop;
             uniform float uOpacity;
