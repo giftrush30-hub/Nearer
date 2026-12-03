@@ -5,7 +5,7 @@ Status: implementation contract for the shared-scene migration. This document is
 ## Current architecture
 
 - Movie export now has a shared-scene implementation on the `studio/shared-filament-scene-runtime` branch: one Filament Engine, Scene, View, camera, resource pipeline and colour/depth target for the actor roster.
-- The `studio/shared-filament-scene-runtime` branch now adds a multi-asset interactive preview session hosted by the existing `ModelViewer` SurfaceView, camera manipulator and swap chain. It uses the viewer's Engine and Scene but owns a separate gltfio loader pair for the additional assets; it does not reuse the export renderer's imported texture or Media3 EGL context.
+- The `studio/shared-filament-scene-runtime` branch now adds a multi-asset interactive preview session hosted by the existing `ModelViewer` SurfaceView, camera manipulator and swap chain. It uses the viewer's Engine and Scene but owns a separate gltfio loader pair for the additional assets; it does not reuse the export renderer's imported texture or Media3 EGL context. The preview's GLB normalization explicitly centers at ModelViewer's default orbit target `(0, 0, -4)`, matching its documented `transformToUnitCube()` convention.
 - Movie export retains its dedicated shared Filament Engine/Scene and imports one RGBA8 output texture into Media3's GL context. Preview and export share the actor data, transform policy and bounded depth-plane policy, but still have separate native renderer lifecycles.
 - Actor order is persisted by the actor store, but order metadata alone does not guarantee that a later actor visually covers an earlier actor in a depth-tested 3D scene. The preview label has therefore been changed to describe reordering without promising guaranteed foreground compositing.
 
@@ -15,7 +15,7 @@ Keep the two output backends explicit, and align their scene data and determinis
 
 1. **Shared scene policy** — actor assets, independent animators, transforms, visibility windows and editor order must be deterministic and shared between preview/export.
 2. **Export output** — Media3-compatible imported RGBA8 texture/render target. Keep the one-frame lease contract and release the lease before reconfiguration or teardown.
-3. **Interactive preview output** — the branch uses ModelViewer's SurfaceView, SwapChain, camera manipulator and render loop. Confirm surface destruction/recreation, pause/resume and context lifecycle against the exact Filament utility version in this app; never reuse a Media3 EGL texture ID in the preview.
+3. **Interactive preview output** — the branch uses ModelViewer's SurfaceView, SwapChain, camera manipulator and render loop. ModelViewer's documented contract says a detached SurfaceView invalidates the helper; its detach listener destroys the viewer and Engine. The Compose disposal path must close the multi-actor session before the view is permanently detached, and a fresh ModelViewer must be created for a newly composed preview. Confirm this ordering against the pinned Filament 1.75.1 artifact; never reuse a Media3 EGL texture ID in the preview.
 4. **One frame clock** — export samples from composition PTS. The interactive preview now uses a pause-safe monotonic playback clock and honors each actor's selected animation window. Movie visibility fractions still require the actual composition duration and are therefore evaluated by the export scene loader, not guessed in the standalone character viewport.
 5. **Incremental actor loading** — load new GLBs transactionally; retain existing actors on failure. File reads happen off the render thread; native uploads and Filament calls stay on the owner thread.
 6. **Lifecycle** — stop frame callbacks before closing; wait for outstanding frame work; detach assets from Scene; destroy assets and loaders; destroy view/targets/scene/renderer/swapchain; destroy Engine last. Every teardown path must be idempotent and owner-thread confined.
@@ -34,7 +34,7 @@ A 3D depth buffer represents physical depth, not a 2D editor layer stack. Sortin
 
 - Same local GLB roster, transforms, actor order, animation selection, animation windows and visibility windows produce matching frames at the same PTS.
 - Scrub, play, pause, reorder, add, replace and remove operations update the preview without leaking or recreating the entire Engine unnecessarily. Pause/resume must not advance hidden time; selected animation windows must match the actor's stored movie window.
-- Repeated surface resize/recreation and repeated export setup/release leave no stale texture, swapchain, asset, or native handle.
+- Repeated surface resize/recreation and repeated export setup/release leave no stale texture, swapchain, asset, or native handle. ModelViewer itself owns and destroys its SwapChain and Engine on SurfaceView detachment; the preview session must release its additional assets/loaders first.
 - Verify alpha edges on dark and light backgrounds; test normal/additive/multiply blend behavior and masks once they are wired into the shared-scene path.
 - Capture deterministic pixel comparisons for representative fixtures. Allow only documented tolerances for GPU/driver differences.
 - Verify export audio/video timestamps and actual MP4 playback separately; JVM policy tests do not establish native rendering correctness.
