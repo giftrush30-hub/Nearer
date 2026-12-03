@@ -16,14 +16,15 @@ data class WalletInternalTransferIntent(
 ) {
     init {
         require(transferId.isNotBlank()) { "Transfer reference is required." }
-        require(senderNeaRerId.isNotBlank()) { "Your NeaRer identity is not ready." }
-        require(recipientNeaRerId.isNotBlank()) { "Enter the recipient NeaRer ID." }
+        require(NeaRerIdentity.normalize(senderNeaRerId) != null) { "Your NeaRer ID is not valid." }
+        require(NeaRerIdentity.normalize(recipientNeaRerId) != null) { "Enter a valid recipient NeaRer ID." }
         require(recipientNeaRerId.length <= MAX_RECIPIENT_ID_LENGTH) { "That NeaRer ID is too long." }
         require(amount.currency == WalletCurrency.NGN) { "NeaRer transfers are NGN-only for now." }
         require(amount.isPositive()) { "Enter an amount greater than zero." }
         require(fee.currency == amount.currency) { "Transfer fee currency must match the amount." }
         require(fee.minorUnits >= 0L) { "Transfer fee cannot be negative." }
         require(note == null || note.length <= MAX_NOTE_LENGTH) { "Transfer note is too long." }
+        amount.plus(fee) // Reject kobo overflow before a transfer can be reviewed.
         require(!senderNeaRerId.equals(recipientNeaRerId, ignoreCase = true)) {
             "Choose another NeaRer account. You cannot send money to the same wallet."
         }
