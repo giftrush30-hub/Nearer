@@ -34,7 +34,7 @@ internal fun NeaRerHomeScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
-                "YOUR SPACE",
+                "WELCOME TO YOUR SPACE 💛",
                 color = NeaRerPalette.Gold,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -46,45 +46,45 @@ internal fun NeaRerHomeScreen(
                 style = NeaRerTypography.Display
             )
             Text(
-                "Chat, create and share — all in one place.",
+                "Your people, your ideas and lots to enjoy — all in one place.",
                 color = NeaRerPalette.TextMuted,
                 style = NeaRerTypography.Body
             )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeSectionHeading("Quick access", "The things you may need first")
+            HomeSectionHeading("Start here 👋", "What would you like to do?")
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
-                QuickAccessTile("Chats", "Messages", "01", Modifier.weight(1f)) { onOpen("Chats") }
-                QuickAccessTile("Share", "Send files", "02", Modifier.weight(1f)) { onOpen("Share") }
-                QuickAccessTile("People", "Find people", "03", Modifier.weight(1f)) { onOpen("People") }
+                QuickAccessTile("Chats", "Your chats", "01", Modifier.weight(1f)) { onOpen("Chats") }
+                QuickAccessTile("Share", "Share things", "02", Modifier.weight(1f)) { onOpen("Share") }
+                QuickAccessTile("People", "Meet people", "03", Modifier.weight(1f)) { onOpen("People") }
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeSectionHeading("Connect", "Stay close to your people")
-            DepartmentRow("People", "Find and connect with nearby people", "P") { onOpen("People") }
-            DepartmentRow("Community", "Groups, conversations and shared games", "C") { onOpen("Games") }
+            HomeSectionHeading("Stay close 💬", "Find your people and spend time together")
+            DepartmentRow("People", "Find people around you and say hello", "P") { onOpen("People") }
+            DepartmentRow("Community", "Meet, chat and have fun together", "C") { onOpen("Games") }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeSectionHeading("Create", "Bring your ideas to life")
-            DepartmentRow("Studio", "Edit videos, photos and sound", "S") { onOpen("Studio") }
-            DepartmentRow("Film School", "Learn step by step, at your pace", "F") { onOpen("Academy") }
+            HomeSectionHeading("Make something 🎨", "Try your ideas and learn as you go")
+            DepartmentRow("Studio", "Make lovely videos, photos and sounds", "S") { onOpen("Studio") }
+            DepartmentRow("Film School", "Easy lessons, one step at a time", "F") { onOpen("Academy") }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeSectionHeading("Read and watch", "Enjoy your saved content")
-            DepartmentRow("Library", "Books, Bible, dictionary and audio", "L") { onOpen("Library") }
-            DepartmentRow("Movies", "Your saved videos and movie collection", "M") { onOpen("Movies") }
+            HomeSectionHeading("Read and watch 📚", "Pick up where you left off")
+            DepartmentRow("Library", "Read, listen and learn at your own pace", "L") { onOpen("Library") }
+            DepartmentRow("Movies", "Your videos, ready when you are", "M") { onOpen("Movies") }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            HomeSectionHeading("Tools", "Useful spaces for everyday work")
-            DepartmentRow("Business Center", "Manage your business tools", "B") { onOpen("Business Center") }
-            DepartmentRow("File Hub", "Browse and organise files on your phone", "H") { onOpen("File Hub") }
-            DepartmentRow("Fast Share", "Share with phones using a local Wi-Fi link", "F") { onOpen("Fast Share") }
-            ComingSoonRow("NeaRer Wallet", "A new way to manage payments is coming")
+            HomeSectionHeading("More to explore ✨", "A few more things you can do")
+            DepartmentRow("Business Center", "Simple tools to help your business grow", "B") { onOpen("Business Center") }
+            DepartmentRow("File Hub", "Find your files without the stress", "H") { onOpen("File Hub") }
+            DepartmentRow("Fast Share", "Send files to people nearby", "F") { onOpen("Fast Share") }
+            ComingSoonRow("NeaRer Wallet", "Something helpful is on the way. Stay tuned! 💛")
         }
     }
 }
