@@ -830,6 +830,15 @@ class MainActivity : ComponentActivity() {
 
     // AndroidX lint does not carry Media3 opt-in markers through these nested Compose call sites.
     // Keep this suppression on the entry point rather than broadening it to the whole Activity.
+    private inline fun <T> traceStartupSection(name: String, block: () -> T): T {
+        android.os.Trace.beginSection(name)
+        return try {
+            block()
+        } finally {
+            android.os.Trace.endSection()
+        }
+    }
+
     @android.annotation.SuppressLint("UnsafeOptInUsageError")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -892,12 +901,20 @@ class MainActivity : ComponentActivity() {
         ultraSpeedRestartRequired = false
         nearbyTransport = null
         nearbyTransport?.setMeshTransitEnabled(false)
-        runCatching { restoreLocalData() }.onFailure {
-            statusMessage = "NeaRer opened, but some saved local data could not be restored."
+        traceStartupSection("NeaRer.restoreLocalData") {
+            runCatching { restoreLocalData() }.onFailure {
+                statusMessage = "NeaRer opened, but some saved local data could not be restored."
+            }
         }
-        runCatching { restoreNearbyTransferHistory() }
-        runCatching { restoreNearbyFileQueue() }
-        runCatching { restoreCommunityData() }
+        traceStartupSection("NeaRer.restoreTransferHistory") {
+            runCatching { restoreNearbyTransferHistory() }
+        }
+        traceStartupSection("NeaRer.restoreFileQueue") {
+            runCatching { restoreNearbyFileQueue() }
+        }
+        traceStartupSection("NeaRer.restoreCommunity") {
+            runCatching { restoreCommunityData() }
+        }
         readReceiptsEnabled = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
             .getBoolean("read_receipts_enabled", true)
         displayName = runCatching {
