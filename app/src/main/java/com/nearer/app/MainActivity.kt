@@ -4679,13 +4679,15 @@ private fun NeaRerHome(
     LaunchedEffect(selectedTab, shareSection, context) {
         if (selectedTab == "Share" && shareSection == "Hub" && !folderPreferencesLoaded) {
             val restoredFolder = withContext(Dispatchers.IO) {
-                val savedTreeUri = folderPreferences.value.getString("tree_uri", null)?.let(Uri::parse)
-                val permissionStillValid = savedTreeUri?.let { savedUri ->
-                    context.contentResolver.persistedUriPermissions.any {
-                        it.uri == savedUri && it.isReadPermission
-                    }
-                } == true
-                savedTreeUri to permissionStillValid
+                runCatching {
+                    val savedTreeUri = folderPreferences.value.getString("tree_uri", null)?.let(Uri::parse)
+                    val permissionStillValid = savedTreeUri?.let { savedUri ->
+                        context.contentResolver.persistedUriPermissions.any {
+                            it.uri == savedUri && it.isReadPermission
+                        }
+                    } == true
+                    savedTreeUri to permissionStillValid
+                }.getOrDefault(null to false)
             }
             phoneFolderTreeUri = restoredFolder.first
             hasSavedPhoneFolder = restoredFolder.second
