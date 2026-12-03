@@ -46,7 +46,9 @@ internal object StudioFilamentMovieSceneLoader {
                     scale = stored.scale,
                     rotationYDegrees = stored.rotationYDegrees,
                     verticalOffset = stored.verticalOffset
-                )
+                ),
+                timelineStartMs = visibilityStartMs,
+                timelineEndMs = visibilityEndMs
             )
             actors += actor
             metadata.animations.getOrNull(stored.animationIndex)?.let { animation ->
