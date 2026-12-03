@@ -150,6 +150,39 @@ internal data class NeaRerOnboardingQuestion(
     val emoji: String
 )
 
+internal data class NeaRerOnboardingPosition(val page: Int, val questionIndex: Int)
+
+internal fun moveNeaRerOnboardingBack(position: NeaRerOnboardingPosition): NeaRerOnboardingPosition =
+    if (position.page == 2 && position.questionIndex > 0) {
+        position.copy(questionIndex = position.questionIndex - 1)
+    } else if (position.page > 0) {
+        position.copy(page = position.page - 1)
+    } else {
+        position
+    }
+
+internal fun moveNeaRerOnboardingNext(
+    position: NeaRerOnboardingPosition,
+    questionCount: Int
+): NeaRerOnboardingPosition = when {
+    position.page == 2 && position.questionIndex < questionCount - 1 ->
+        position.copy(questionIndex = position.questionIndex + 1)
+    position.page < 4 -> position.copy(page = position.page + 1)
+    else -> position
+}
+
+internal fun skipNeaRerOnboardingQuestion(
+    position: NeaRerOnboardingPosition,
+    questionCount: Int
+): NeaRerOnboardingPosition = if (position.questionIndex < questionCount - 1) {
+    position.copy(questionIndex = position.questionIndex + 1)
+} else {
+    position.copy(page = 3)
+}
+
+internal fun skipAllNeaRerOnboardingQuestions(position: NeaRerOnboardingPosition): NeaRerOnboardingPosition =
+    position.copy(page = 3)
+
 internal fun normalizeNeaRerDisplayName(rawName: String): String =
     rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
 
@@ -182,7 +215,9 @@ internal fun NeaRerOnboarding(
     var page by remember { mutableStateOf(0) }
     var questionIndex by remember { mutableStateOf(0) }
     BackHandler(enabled = page > 0) {
-        if (page == 2 && questionIndex > 0) questionIndex -= 1 else page -= 1
+        val previous = moveNeaRerOnboardingBack(NeaRerOnboardingPosition(page, questionIndex))
+        page = previous.page
+        questionIndex = previous.questionIndex
     }
     var displayName by remember { mutableStateOf("") }
     var optionalPhoneNumber by remember { mutableStateOf("") }
@@ -411,7 +446,11 @@ internal fun NeaRerOnboarding(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (page > 0) {
                     Button(
-                        onClick = { if (page == 2 && questionIndex > 0) questionIndex -= 1 else page -= 1 },
+                        onClick = {
+                            val previous = moveNeaRerOnboardingBack(NeaRerOnboardingPosition(page, questionIndex))
+                            page = previous.page
+                            questionIndex = previous.questionIndex
+                        },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF26374D)),
                         shape = RoundedCornerShape(14.dp)
@@ -419,9 +458,16 @@ internal fun NeaRerOnboarding(
                 }
                 Button(
                     onClick = {
-                        if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) questionIndex += 1
-                        else if (page < 4) page += 1
-                        else onComplete(cleanName, avatarId, photoUri, answers.toMap(), optionalPhoneNumber.trim().ifBlank { null })
+                        if (page == 4) {
+                            onComplete(cleanName, avatarId, photoUri, answers.toMap(), optionalPhoneNumber.trim().ifBlank { null })
+                        } else {
+                            val next = moveNeaRerOnboardingNext(
+                                NeaRerOnboardingPosition(page, questionIndex),
+                                NeaRerOnboardingQuestions.size
+                            )
+                            page = next.page
+                            questionIndex = next.questionIndex
+                        }
                     },
                     enabled = canContinue,
                     modifier = Modifier.weight(if (page > 0) 1f else 1f).height(52.dp),
@@ -432,8 +478,19 @@ internal fun NeaRerOnboarding(
                 }
             }
             if (page == 2) {
-                Text("Skip this question", modifier = Modifier.padding(top = 10.dp).clickable(role = Role.Button) { if (questionIndex < NeaRerOnboardingQuestions.lastIndex) questionIndex += 1 else page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
-                Text("Skip all questions", modifier = Modifier.padding(top = 8.dp).clickable(role = Role.Button) { page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip this question", modifier = Modifier.padding(top = 10.dp).clickable(role = Role.Button) {
+                    val next = skipNeaRerOnboardingQuestion(
+                        NeaRerOnboardingPosition(page, questionIndex),
+                        NeaRerOnboardingQuestions.size
+                    )
+                    page = next.page
+                    questionIndex = next.questionIndex
+                }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip all questions", modifier = Modifier.padding(top = 8.dp).clickable(role = Role.Button) {
+                    val next = skipAllNeaRerOnboardingQuestions(NeaRerOnboardingPosition(page, questionIndex))
+                    page = next.page
+                    questionIndex = next.questionIndex
+                }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             if (page == 3) {
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
