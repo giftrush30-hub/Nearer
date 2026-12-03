@@ -119,6 +119,11 @@ internal class StudioFilamentMultiActorPreviewSession(
         val retainedUris = nextActors.mapTo(hashSetOf()) { it.spec.uri }
         val removed = loadedActors.filterNot { it.spec.uri in retainedUris }
         loadedActors = nextActors.toList()
+        if (removed.isNotEmpty()) {
+            // A previous viewer.render() may still be executing on the GPU. Wait before releasing
+            // any actor buffers/textures that an in-flight frame could still reference.
+            engine.flushAndWait()
+        }
         removed.asReversed().forEach { loaded ->
             scene.removeEntities(loaded.asset.entities)
             scene.removeEntities(loaded.asset.lightEntities)
@@ -181,6 +186,9 @@ internal class StudioFilamentMultiActorPreviewSession(
                 if (failure == null) failure = caught else failure?.addSuppressed(caught)
             }
         }
+        // ModelViewer.render() submits work asynchronously. Drain it before destroying assets
+        // that may still be referenced by the last submitted frame.
+        attempt { engine.flushAndWait() }
         loadedActors.asReversed().forEach { loaded ->
             attempt { scene.removeEntities(loaded.asset.entities) }
             attempt { scene.removeEntities(loaded.asset.lightEntities) }
