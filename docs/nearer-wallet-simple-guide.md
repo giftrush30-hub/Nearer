@@ -38,3 +38,10 @@ The payment-request code is being tested and is not yet a button in the app.
 ## Design promise
 
 Wallet screens should use everyday words, one clear main action at a time, short explanations, and obvious labels such as **NOT SENT**, **WAITING**, and **PAID** only when a trusted payment service confirms the result. Advanced financial terms should stay out of the normal user flow.
+
+
+## Save a request on this phone
+
+You can now write a simple request with an optional NeaRer ID, amount and note. Leave the amount blank if you are asking for any amount. The request is saved only on this phone and is labelled **NOT SENT**. You can delete it later.
+
+Request sharing through Messaging or Share is not connected yet. Saving a request does not notify anyone, ask anyone to pay, move money, or prove that anyone owes money. Do not tell someone that a request was sent until the app shows a real sharing result.
