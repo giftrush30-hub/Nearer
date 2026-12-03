@@ -92,5 +92,27 @@ class WalletPaymentDraftTest {
                 WalletMoney.ofMinorUnits(1L, WalletCurrency.USD)
             )
         }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletDraftTerms(
+                "0123456789",
+                WalletMoney.ofMinorUnits(100L, WalletCurrency.NGN),
+                WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletDraftTerms(
+                "recipient reference with spaces",
+                WalletMoney.ofMinorUnits(100L, WalletCurrency.NGN),
+                WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletDraftTerms(
+                "r".repeat(129),
+                WalletMoney.ofMinorUnits(100L, WalletCurrency.NGN),
+                WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN)
+            )
+        }
     }
 }
