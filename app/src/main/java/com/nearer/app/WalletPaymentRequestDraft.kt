@@ -15,13 +15,13 @@ data class WalletPaymentRequestTerms(
     val note: String = ""
 ) {
     init {
-        require(requesterPublicId.matches(PUBLIC_ID_PATTERN)) {
+        require(NeaRerIdentity.normalize(requesterPublicId) != null) {
             "A valid NeaRer requester ID is required."
         }
-        require(targetPublicId == null || targetPublicId.matches(PUBLIC_ID_PATTERN)) {
+        require(targetPublicId == null || NeaRerIdentity.normalize(targetPublicId) != null) {
             "Target NeaRer ID is invalid."
         }
-        require(targetPublicId == null || targetPublicId != requesterPublicId) {
+        require(targetPublicId == null || NeaRerIdentity.normalize(targetPublicId) != NeaRerIdentity.normalize(requesterPublicId)) {
             "You cannot request money from your own NeaRer ID."
         }
         require(amount == null || amount.isPositive()) {
@@ -35,7 +35,6 @@ data class WalletPaymentRequestTerms(
     }
 
     companion object {
-        private val PUBLIC_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{2,63}")
         const val MAX_NOTE_LENGTH = 160
     }
 }
@@ -155,11 +154,11 @@ data class WalletPaymentRequestSharePayload(
 ) {
     init {
         require(requestId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{7,127}")))
-        require(requesterPublicId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{2,63}")))
+        require(NeaRerIdentity.normalize(requesterPublicId) != null)
         require(
             targetPublicId == null ||
-                (targetPublicId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{2,63}")) &&
-                    targetPublicId != requesterPublicId)
+                (NeaRerIdentity.normalize(targetPublicId) != null &&
+                    NeaRerIdentity.normalize(targetPublicId) != NeaRerIdentity.normalize(requesterPublicId))
         )
         require(amountMinorUnits == null || amountMinorUnits > 0L)
         require(currencyCode.matches(Regex("[A-Z]{3}")))
