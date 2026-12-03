@@ -61,7 +61,7 @@ class WalletLocalDatabaseTest {
 
         assertEquals(1, db.listDrafts("owner-a").size)
         assertNull(db.getDraft("owner-b", "missing"))
-        assertFalse(db.deleteDraft("owner-b", "draft-1"))
+        assertFalse(db.deleteDraft("owner-c", "draft-1"))
         assertEquals(1, db.listDrafts("owner-a").size)
         assertTrue(db.deleteDraft("owner-a", "draft-1"))
         assertTrue(db.listDrafts("owner-a").isEmpty())
