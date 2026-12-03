@@ -315,7 +315,14 @@ private class StudioFilamentMovieGlShaderProgram(
         positionLocation = GLES20.glGetAttribLocation(program, "aPosition")
         texCoordLocation = GLES20.glGetAttribLocation(program, "aTexCoord")
         samplerLocation = GLES20.glGetUniformLocation(program, "uTexture")
-        check(positionLocation >= 0 && texCoordLocation >= 0 && samplerLocation >= 0) {
+        opacityLocation = GLES20.glGetUniformLocation(program, "uOpacity")
+        maskEnabledLocation = GLES20.glGetUniformLocation(program, "uMaskEnabled")
+        maskCenterLocation = GLES20.glGetUniformLocation(program, "uMaskCenter")
+        maskRadiusLocation = GLES20.glGetUniformLocation(program, "uMaskRadius")
+        maskFeatherLocation = GLES20.glGetUniformLocation(program, "uMaskFeather")
+        check(positionLocation >= 0 && texCoordLocation >= 0 && samplerLocation >= 0 &&
+            opacityLocation >= 0 && maskEnabledLocation >= 0 && maskCenterLocation >= 0 &&
+            maskRadiusLocation >= 0 && maskFeatherLocation >= 0) {
             "The 3D movie compositor shader is missing a required input."
         }
         return program
