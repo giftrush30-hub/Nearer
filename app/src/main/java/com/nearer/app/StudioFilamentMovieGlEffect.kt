@@ -98,6 +98,7 @@ private class StudioFilamentMovieGlShaderProgram(
     private var inputWidth = 0
     private var inputHeight = 0
     private var sharedSceneRenderer: StudioFilamentSharedSceneRenderer? = null
+    private var actorAppearanceCompositor: StudioFilamentActorAppearanceGlCompositor? = null
     private var animationPlan: Studio3DAnimationExportPlan? = null
     private var glProgram = 0
     private var positionLocation = -1
@@ -123,6 +124,7 @@ private class StudioFilamentMovieGlShaderProgram(
                 height = inputHeight,
                 actors = scene.actors
             )
+            actorAppearanceCompositor = StudioFilamentActorAppearanceGlCompositor(inputWidth, inputHeight)
         } catch (failure: Throwable) {
             runCatching { sharedSceneRenderer?.close() }
                 .exceptionOrNull()?.let(failure::addSuppressed)
@@ -150,32 +152,18 @@ private class StudioFilamentMovieGlShaderProgram(
             animations = scheduled.activeAnimations
         )
 
-        var lease: StudioFilamentSharedSceneTextureLease? = null
         var drawFailure: Throwable? = null
         try {
-            lease = renderer.renderFrame(request)
             drawBaseVideo(inputTexId)
-            drawActor(lease.textureId)
+            val compositor = checkNotNull(actorAppearanceCompositor) {
+                "Actor appearance compositor was not configured."
+            }
+            renderer.renderActorPasses(request) { _, actor, textureId ->
+                compositor.composite(textureId, actor)
+            }
             checkGl("compositing the 3D movie frame")
         } catch (failure: Throwable) {
             drawFailure = failure
-        } finally {
-            if (lease != null) {
-                try {
-                    // The shared EGL context orders these reads after Filament's completed render.
-                    // Finish before releasing the single-slot actor textures; this is conservative
-                    // back-pressure, not an unbounded frame queue or a claim of maximum throughput.
-                    GLES20.glFinish()
-                    renderer.releaseFrame(lease)
-                } catch (releaseFailure: Throwable) {
-                    // Multi-actor leases retain only frames whose release failed. Retry once so
-                    // a transient native cleanup error does not strand the renderer's one slot.
-                    val retryFailure = runCatching { renderer.releaseFrame(lease) }.exceptionOrNull()
-                    if (retryFailure != null) releaseFailure.addSuppressed(retryFailure)
-                    if (drawFailure == null) drawFailure = releaseFailure
-                    else drawFailure?.addSuppressed(releaseFailure)
-                }
-            }
         }
         drawFailure?.let { failure ->
             throw VideoFrameProcessingException(
@@ -227,6 +215,13 @@ private class StudioFilamentMovieGlShaderProgram(
 
     override fun release() {
         var failure: Throwable? = null
+        try {
+            actorAppearanceCompositor?.close()
+        } catch (caught: Throwable) {
+            failure = caught
+        } finally {
+            actorAppearanceCompositor = null
+        }
         try {
             sharedSceneRenderer?.close()
         } catch (caught: Throwable) {
