@@ -1398,15 +1398,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     Text("${index + 1}. ${clip.name}", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                     Text("${formatStudioTimelineTime(clip.timelineDurationMs)} selected / ${formatStudioTimelineTime(clip.durationMs)} source", color = Mint, fontSize = 9.sp)
                                 }
-                            if (clip.uri.toString() in unavailableClipUris) {
-                                Text("SOURCE NOT AVAILABLE · Your saved edit is safe. Choose the original video or photo again to reconnect it.",
-                                    color = Gold, fontSize = 9.sp, lineHeight = 13.sp)
-                                Button(
-                                    onClick = { pendingRelinkClipIndex = index; relinkClipPicker.launch(arrayOf(if (clip.isImage) "image/*" else "video/*")) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                                ) { Text("FIND THIS ${if (clip.isImage) "PHOTO" else "VIDEO"} AGAIN", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
-                            }
                                 Text("↑", color = Mint, modifier = Modifier.clickable(enabled = index > 0 && !videoTrackLocked) {
                                     val item = clips.removeAt(index); clips.add(index - 1, item)
                                     val remapped = remapStudioCaptionLayersForClipMove(captionLayers.toList(), index, index - 1)
@@ -1442,6 +1433,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     meshWarpKeyframeClipIndex = when { meshWarpKeyframeClipIndex > index -> meshWarpKeyframeClipIndex - 1; meshWarpKeyframeClipIndex == index -> (index).coerceAtMost((clips.size - 1).coerceAtLeast(0)); else -> meshWarpKeyframeClipIndex }
                                     exported = null
                                 }.padding(5.dp))
+                            }
+                            if (clip.uri.toString() in unavailableClipUris) {
+                                Text("SOURCE NOT AVAILABLE · Your saved edit is safe. Choose the original video or photo again to reconnect it.",
+                                    color = Gold, fontSize = 9.sp, lineHeight = 13.sp)
+                                Button(
+                                    onClick = { pendingRelinkClipIndex = index; relinkClipPicker.launch(arrayOf(if (clip.isImage) "image/*" else "video/*")) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                                ) { Text("FIND THIS ${if (clip.isImage) "PHOTO" else "VIDEO"} AGAIN", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
                             }
                             Text(
                                 "SPLIT CLIP IN HALF",
