@@ -2,7 +2,8 @@ package com.nearer.app
 
 /**
  * One locally imported actor in a multi-character Studio scene.
- * Actors render into independent transparent GPU textures; no CPU readback or movie-frame cache.
+ * Movie export isolates each actor with Filament visibility layers, then applies its saved
+ * opacity, mask, and blend mode before the shared render target is reused.
  */
 internal data class StudioFilamentMovieActor(
     val actorId: String,
@@ -10,7 +11,10 @@ internal data class StudioFilamentMovieActor(
     val zIndex: Int,
     val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings(),
     val timelineStartMs: Long = 0L,
-    val timelineEndMs: Long = Long.MAX_VALUE
+    val timelineEndMs: Long = Long.MAX_VALUE,
+    val opacity: Float = 1f,
+    val mask: StudioFilamentActorMask = StudioFilamentActorMask(),
+    val blendMode: StudioVisualBlendMode = StudioVisualBlendMode.NORMAL
 )
 
 /**
