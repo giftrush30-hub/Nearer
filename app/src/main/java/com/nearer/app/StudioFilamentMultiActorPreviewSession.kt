@@ -172,6 +172,8 @@ internal class StudioFilamentMultiActorPreviewSession(
             animator.applyAnimation(index, localTime)
             animator.updateBoneMatrices()
         }
+        // ModelViewer only collects its own AssetLoader; this session owns a second loader.
+        assetLoader.gc()
         return viewer.render(frameTimeNanos)
     }
 
