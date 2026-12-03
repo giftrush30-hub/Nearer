@@ -402,7 +402,7 @@ Automated tests cover the policy matrix, cross-class mixing rejection, promotion
 
 ## 22. Validation status correction
 
-The earlier v1 schema note in section 16 is superseded: the current SQLite schema is version 2, and the v1-to-v2 migration encrypts selected text fields transactionally. Exact-head Android JVM, manifest and SQLite/Robolectric checks passed at commit 4272c386; later Wallet value-policy commits are newer and must pass their own exact-head checks before merge. Physical Keystore behavior, key invalidation/recovery, production provider integration, regulatory approval and live-money readiness remain open.
+The earlier v1 schema note in section 16 is superseded: the current SQLite schema is version 3. The v1-to-v2 migration encrypts selected text fields transactionally; v2-to-v3 adds an explicit value-class column to history and conservatively classifies legacy rows as REAL_MONEY. Exact-head Android JVM, manifest and SQLite/Robolectric checks passed at commit 4272c386; later Wallet value-policy commits are newer and must pass their own exact-head checks before merge. Physical Keystore behavior, key invalidation/recovery, production provider integration, regulatory approval and live-money readiness remain open.
 
 
 ## 23. Ledger-level value-class isolation
@@ -410,3 +410,10 @@ The earlier v1 schema note in section 16 is superseded: the current SQLite schem
 The double-entry journal now carries a WalletValueClass on every posting (defaulting to REAL_MONEY for existing callers). Journal balancing groups by both currency and value class. A debit in real money can no longer be balanced by a credit in loyalty points, game rewards, promotional credit or department credit, even if the numeric amount and currency match.
 
 This is stronger than a UI label or spending-policy check: it prevents cross-class netting at the core journal validation boundary. Separate value-class legs can coexist in one journal only when each class independently balances. Tests explicitly cover attempted real-money/loyalty-point netting and independent balancing. This remains domain validation; production ledger persistence, server-side authorization, reconciliation and provider settlement are not implemented by this change.
+
+
+## 24. Persisted value-class history
+
+Wallet transaction-history records now carry an explicit WalletValueClass through local persistence and read-back. The SQLite schema is version 3; the v2-to-v3 migration adds a constrained value_class column with REAL_MONEY as the conservative legacy default. New records persist their selected class, reads restore it, and append-only duplicate-ID checks include it so a record cannot be silently reclassified by reusing its ID.
+
+This closes a gap between the domain journal and the local history projection: a points/reward record cannot be displayed later as if it were a cash transaction merely because the numeric amount and currency happen to match. Tests cover persistence/read-back of distinct real-money and loyalty-point records and rejection of same-ID value-class rewriting. The local history remains a display projection, not a trusted balance or production ledger.
