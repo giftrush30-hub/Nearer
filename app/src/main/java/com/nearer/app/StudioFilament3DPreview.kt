@@ -138,10 +138,10 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     LaunchedEffect(previewSession, selectedActorIndex) {
         animationCount = previewSession?.animationCount(selectedActorIndex) ?: 0
     }
-    DisposableEffect(viewer) {
+    DisposableEffect(viewer, previewSession) {
+        val sessionAtThisLifecycle = previewSession
         onDispose {
-            runCatching { previewSession?.close() }
-            previewSession = null
+            runCatching { sessionAtThisLifecycle?.close() }
         }
     }
 
