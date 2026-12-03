@@ -4738,7 +4738,7 @@ private fun NeaRerHome(
             folderPreferencesLoaded = true
         }
     }
-    BackHandler(enabled = selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") { selectedTab = "More" }
+    BackHandler(enabled = selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") { selectedTab = "More" }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
     var showRoyalLudo by remember { mutableStateOf(false) }
     BackHandler(enabled = showRoyalLudo) { showRoyalLudo = false }
@@ -5614,6 +5614,15 @@ private fun NeaRerHome(
             }
             }
 
+            if (selectedTab == "Wallet") {
+                WalletWorkspaceScreen(
+                    ownerId = WalletOwnerIdentity.fromPublicId(
+                        context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                            .getString("nearer_stable_id", null)
+                    ),
+                    onBack = { selectedTab = "More" }
+                )
+            }
             if (selectedTab == "Studio") {
                 StudioWorkspaceEntry(onBack = { selectedTab = "More" })
             }
@@ -5653,6 +5662,7 @@ private fun NeaRerHome(
                         Text("NEARER SPACES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text("More ways to use NeaRer", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
+                            "Wallet" to "Foundation · financial services in development",
                             "Studio" to "Ready · offline creative workspace",
                             "Academy" to "Ready · learn and practise offline",
                             "Library" to "Ready · your offline knowledge space",
@@ -5662,6 +5672,7 @@ private fun NeaRerHome(
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
+                                    "Wallet" -> selectedTab = "Wallet"
                                     "Studio" -> selectedTab = "Studio"
                                     "Academy" -> selectedTab = "Academy"
                                     "Library" -> selectedTab = "Library"
@@ -5674,7 +5685,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                Text(if (space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies" || space.first == "File Hub") "OPEN" else "SOON", color = if (space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies" || space.first == "File Hub") Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(if (space.first == "Wallet" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") "OPEN" else "SOON", color = if (space.first == "Wallet" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
