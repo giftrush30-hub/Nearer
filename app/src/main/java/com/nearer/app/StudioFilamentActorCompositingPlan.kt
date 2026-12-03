@@ -5,8 +5,9 @@ package com.nearer.app
  *
  * Each character gets one of Filament's eight visibility bits and one light channel. The 2D
  * editor order is then applied by a reusable actor render target plus two RGBA ping-pong targets.
- * This planner deliberately does not claim that the current single-scene renderer executes these
- * passes yet; it makes ordering, appearance validation and the memory ceiling testable first.
+ * The current shared-scene renderer assigns the visibility bits and light channels, but still
+ * draws all visible actors together in one pass. This planner also defines the future isolated
+ * render/composite pass order and validates its memory ceiling.
  */
 internal data class StudioFilamentActorAppearance(
     val actorId: String,
