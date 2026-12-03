@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicLong
 
 private data class LibraryEntry(
     val uri: Uri,
@@ -119,7 +120,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     // must not cancel a user's pending metadata save.
     val saveScope = remember(preferences) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     val saveMutex = remember { Mutex() }
-    var saveGeneration by remember { mutableStateOf(0L) }
+    val saveGeneration = remember { AtomicLong(0L) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("ALL") }
     var showFavourites by remember { mutableStateOf(false) }
@@ -137,10 +138,10 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
         // a slower older snapshot cannot overwrite a newer user change.
         if (collectionLoading || collectionLoadFailed) return
         val snapshot = entries.toList()
-        val generation = ++saveGeneration
+        val generation = saveGeneration.incrementAndGet()
         saveScope.launch {
             saveMutex.withLock {
-                if (generation != saveGeneration) return@withLock
+                if (generation != saveGeneration.get()) return@withLock
                 val json = JSONArray()
                 snapshot.forEach { entry ->
                     json.put(JSONObject().put("uri", entry.uri.toString()).put("name", entry.name).put("mime", entry.mime).put("kind", entry.kind).put("size", entry.sizeBytes).put("favourite", entry.favourite).put("added", entry.addedAt).put("lastOpened", entry.lastOpenedAt))
