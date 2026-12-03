@@ -430,3 +430,12 @@ The next local-first domain increment introduces a **payment request**, which is
 - This first increment is pure Kotlin domain logic and tests only. It does not persist requests, connect Messaging, create notifications, or enable any money movement. Those integrations need separate owner-scoped persistence, explicit send/receive receipt semantics, abuse controls, trusted account identity and approved payment rails.
 
 Acceptance tests cover fixed/open amount requests, explicit preparation before payload creation, owner-key exclusion, expiry, cancellation, malformed identifiers, currency mismatch, note bounds and the non-payment-instruction contract.
+
+
+## 19. Local payment-request persistence and first screen (2026-12-03)
+
+The local SQLite schema is now version 4. It adds an owner-scoped `payment_requests` table and a v3-to-v4 create-table migration. Requester ID, optional target ID and note are encrypted with the existing field cipher and record-bound associated data. Amount, currency, timestamps and request state remain queryable metadata; the table contains no bank credentials or payment authority.
+
+The local store supports read-back, owner-scoped listing/deletion, immutable request terms, idempotent identical retries, and only forward state changes (draft to reviewed-for-sharing or cancellation; reviewed to cancellation). A reviewed request remains local and unsent. It is not a transport receipt, payment instruction, debit, credit, or proof of debt.
+
+The Wallet screen now accepts the actual normalized public profile ID separately from its local owner-partition key. A simple request form saves an optional target NeaRer ID, optional NGN amount and optional note. Requests are displayed as NOT SENT and can be deleted. Messaging/Share transport, recipient notification, recipient acceptance and payment execution are deliberately not wired yet.
