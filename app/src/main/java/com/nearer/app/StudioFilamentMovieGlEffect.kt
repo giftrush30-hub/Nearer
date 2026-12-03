@@ -150,7 +150,7 @@ private class StudioFilamentMovieGlShaderProgram(
             animations = scheduled.activeAnimations
         )
 
-        var lease: StudioFilamentSharedSceneFrame? = null
+        var lease: StudioFilamentSharedSceneTextureLease? = null
         var drawFailure: Throwable? = null
         try {
             lease = renderer.renderFrame(request)
