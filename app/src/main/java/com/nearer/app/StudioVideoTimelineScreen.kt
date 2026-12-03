@@ -679,7 +679,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
 
     val remembered3DModelUri = context.getSharedPreferences(
-        if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_project_$projectId",
+        if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId",
         android.content.Context.MODE_PRIVATE
     ).getString("model_uri", null)
 
