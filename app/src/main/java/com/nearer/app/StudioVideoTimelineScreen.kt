@@ -104,6 +104,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         StudioVideoProjectCodec.decodeResult(projectPreferences.getString("project_v1", null))
     }
     val restoredProject = restoredResult.project
+    var message by remember { mutableStateOf("Add video clips, arrange their order, trim each clip and optionally lay music underneath.") }
     if (!restoredResult.canEdit) {
         val explanation = when (restoredResult.status) {
             StudioVideoProjectLoadStatus.UNSUPPORTED_VERSION ->
@@ -177,11 +178,16 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             backgroundAudioName = backgroundName
         )
         val encoded = StudioVideoProjectCodec.encode(project)
-        projectPreferences.edit().putString("project_v1", encoded).apply()
-        withContext(Dispatchers.IO) {
-            val store = StudioProjectLibraryStore(context)
-            store.read().projects.firstOrNull { it.id == projectId }?.let { record ->
-                store.upsert(record.copy(payloadJson = encoded, updatedAtMs = System.currentTimeMillis()))
+        val saveResult = withContext(Dispatchers.IO) {
+            StudioVideoProjectAutosave.save(context, projectId, encoded, System.currentTimeMillis())
+        }
+        if (saveResult != StudioVideoProjectAutosaveResult.SAVED) {
+            message = when (saveResult) {
+                StudioVideoProjectAutosaveResult.PREFERENCES_WRITE_FAILED ->
+                    "NeaRer could not confirm that your latest movie edits were saved. Check phone storage before leaving this project."
+                StudioVideoProjectAutosaveResult.SAVED_LIBRARY_NOT_UPDATED ->
+                    "Your movie edits were saved on this phone, but the movie list could not be updated. Keep the app open and check phone storage."
+                StudioVideoProjectAutosaveResult.SAVED -> message
             }
         }
     }
@@ -354,7 +360,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     var advancedTools by remember(context, projectId) { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("Add video clips, arrange their order, trim each clip and optionally lay music underneath.") }
     var exportProgress by remember { mutableStateOf<Int?>(null) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
     val exportScope = rememberCoroutineScope()
