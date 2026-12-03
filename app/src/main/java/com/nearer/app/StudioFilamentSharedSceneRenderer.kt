@@ -176,6 +176,70 @@ internal class StudioFilamentSharedSceneRenderer(
         return StudioFilamentSharedSceneTextureLease(token, importedTextureId, width, height, request.frameIndex, request.presentationTimeUs)
     }
 
+    /**
+     * Render each active actor into the reusable transparent target and consume it before the
+     * next actor overwrites that target. The callback runs on this renderer's owner GL thread.
+     */
+    fun renderActorPasses(
+        request: Studio3DOffscreenFrameRequest,
+        consume: (StudioFilamentActorCompositePass, StudioFilamentMovieActor, Int) -> Unit
+    ) {
+        checkThread()
+        checkUsable()
+        require(request.width == width && request.height == height)
+        require(request.presentationTimeUs >= 0L && request.frameIndex >= 0)
+        check(outstandingToken == null) { "Release the previous shared-scene frame before rendering another." }
+        val compilation = StudioFilamentSharedSceneFramePlanner.compile(
+            actors = orderedActors,
+            presentationTimeUs = request.presentationTimeUs,
+            animationSamples = request.animations
+        )
+        require(compilation.isValid) { compilation.errors.joinToString(" ") }
+        val frame = checkNotNull(compilation.frame)
+        val activeIds = frame.actorsBackToFront.mapTo(hashSetOf()) { it.actorId }
+
+        orderedActors.forEach { spec ->
+            val loaded = actorsById.getValue(spec.actorId)
+            val visible = spec.actorId in activeIds
+            if (visible && !loaded.attached) {
+                checkNotNull(scene).addEntities(loaded.asset.entities)
+                loaded.attached = true
+                checkNotNull(scene).addEntities(loaded.asset.lightEntities)
+            } else if (!visible && loaded.attached) {
+                checkNotNull(scene).removeEntities(loaded.asset.entities)
+                checkNotNull(scene).removeEntities(loaded.asset.lightEntities)
+                loaded.attached = false
+            }
+            if (visible) {
+                applyAnimation(loaded, frame.animationByActorId[spec.actorId])
+                applyTransform(loaded)
+            }
+        }
+
+        checkNotNull(assetLoader).gc()
+        val sharedView = checkNotNull(view)
+        val sharedRenderer = checkNotNull(renderer)
+        val sharedEngine = checkNotNull(engine)
+        try {
+            frame.actorsBackToFront.forEach { plannedActor ->
+                val loaded = actorsById.getValue(plannedActor.actorId)
+                sharedView.setVisibleLayers(0xFF, loaded.compositePass.visibilityBit)
+                sharedRenderer.renderStandaloneView(sharedView)
+                val fence = sharedEngine.createFence()
+                val status = Fence.waitAndDestroy(fence, Fence.Mode.FLUSH)
+                check(status == Fence.FenceStatus.CONDITION_SATISFIED) {
+                    "Filament did not complete actor ${plannedActor.actorId}'s isolated GPU pass."
+                }
+                // The consumer must finish sampling before the shared target is reused.
+                consume(loaded.compositePass, loaded.spec, importedTextureId)
+                GLES20.glFinish()
+            }
+        } finally {
+            val allLayers = actorPasses.values.fold(0) { mask, pass -> mask or pass.visibilityBit }
+            sharedView.setVisibleLayers(0xFF, allLayers)
+        }
+    }
+
     fun releaseFrame(frame: StudioFilamentSharedSceneTextureLease) {
         checkThread()
         checkUsable()
