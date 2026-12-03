@@ -54,6 +54,28 @@ class WalletLocalDatabaseTest {
     }
 
     @Test
+    fun draftIdIsImmutableAndIdenticalRetryIsIdempotent() {
+        val db = database()
+        val original = draft()
+        db.saveDraft(original)
+        db.saveDraft(original)
+        assertEquals(listOf(original), db.listDrafts("owner-a"))
+
+        val changedTerms = original.copy(
+            terms = WalletDraftTerms(
+                "different-recipient-ref",
+                WalletMoney.ofMinorUnits(30_000L, WalletCurrency.NGN),
+                WalletMoney.ofMinorUnits(100L, WalletCurrency.NGN)
+            )
+        )
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            db.saveDraft(changedTerms)
+        }
+        assertEquals(original, db.getDraft("owner-a", "draft-1"))
+        db.close()
+    }
+
+    @Test
     fun draftsAreOwnerScopedAndDeletionCannotCrossOwners() {
         val db = database()
         db.saveDraft(draft(owner = "owner-a"))
