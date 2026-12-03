@@ -110,6 +110,21 @@ class StudioGlbTextureMemoryEstimatorTest {
         assertTrue(webpEstimate.errors.toString(), webpEstimate.isValid)
         assertEquals(8L * 4L * 4L + (8L * 4L * 4L + 2L) / 3L, webpEstimate.decodedBytes)
 
+        val lossyWebp = ByteArray(30).also {
+            "RIFF".toByteArray(Charsets.US_ASCII).copyInto(it, 0)
+            "WEBP".toByteArray(Charsets.US_ASCII).copyInto(it, 8)
+            "VP8 ".toByteArray(Charsets.US_ASCII).copyInto(it, 12)
+            it[23] = 0x9d.toByte()
+            it[24] = 0x01
+            it[25] = 0x2a
+            it[26] = 10
+            it[28] = 5
+        }
+        val lossyWebpJson = """{"asset":{"version":"2.0"},"buffers":[{"byteLength":${lossyWebp.size}}],"bufferViews":[{"buffer":0,"byteLength":${lossyWebp.size}}],"images":[{"bufferView":0,"mimeType":"image/webp"}]}"""
+        val lossyWebpEstimate = StudioGlbTextureMemoryEstimator.estimate(glb(lossyWebpJson, lossyWebp))
+        assertTrue(lossyWebpEstimate.errors.toString(), lossyWebpEstimate.isValid)
+        assertEquals(10L * 5L * 4L + (10L * 5L * 4L + 2L) / 3L, lossyWebpEstimate.decodedBytes)
+
         val ktx2 = ByteArray(28).also {
             byteArrayOf(0xab.toByte(), 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb.toByte())
                 .copyInto(it)
