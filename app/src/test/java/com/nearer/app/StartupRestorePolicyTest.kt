@@ -22,7 +22,7 @@ class StartupRestorePolicyTest {
     @Test fun duplicateSnapshotKeysAreCollapsedAndLatestValueWins() {
         val merged = StartupRestorePolicy.mergeByKey(
             listOf("a:first", "b:only", "a:last"),
-            emptyList()
+            emptyList<String>()
         ) { it.substringBefore(':') }
         assertEquals(listOf("a:last", "b:only"), merged)
     }
