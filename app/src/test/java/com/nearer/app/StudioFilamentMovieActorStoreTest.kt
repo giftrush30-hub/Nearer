@@ -146,6 +146,30 @@ class StudioFilamentMovieActorStoreTest {
     }
 
     @Test
+    fun recoversFromCorruptPersistedAppearanceAndTimingValues() {
+        context.getSharedPreferences("nearer_studio_3d_scene", Context.MODE_PRIVATE)
+            .edit()
+            .putInt("actor_count", 1)
+            .putString("actor_0_uri", "content://models/hero.glb")
+            .putFloat("actor_0_timeline_start", Float.NaN)
+            .putFloat("actor_0_timeline_end", Float.POSITIVE_INFINITY)
+            .putFloat("actor_0_opacity", Float.NaN)
+            .putFloat("actor_0_mask_center_x", Float.NaN)
+            .putFloat("actor_0_mask_radius_x", Float.POSITIVE_INFINITY)
+            .putFloat("actor_0_mask_feather", Float.NaN)
+            .commit()
+
+        val actor = StudioFilamentMovieActorStore.load(context).single()
+
+        assertEquals(0f, actor.timelineStartFraction, 0.001f)
+        assertEquals(1f, actor.timelineEndFraction, 0.001f)
+        assertEquals(1f, actor.opacity, 0.001f)
+        assertEquals(0.5f, actor.mask.centerX, 0.001f)
+        assertEquals(0.48f, actor.mask.radiusX, 0.001f)
+        assertEquals(0.04f, actor.mask.feather, 0.001f)
+    }
+
+    @Test
     fun rejectsDuplicateModelsAndMoreThanSevenActors() {
         StudioFilamentMovieActorStore.add(context, "content://models/one.glb")
         val duplicate = runCatching {
