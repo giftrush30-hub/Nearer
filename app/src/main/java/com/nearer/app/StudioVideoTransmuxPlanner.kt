@@ -34,7 +34,8 @@ internal object StudioVideoTransmuxPlanner {
         if (first.mimeType !in supportedVideoMimeTypes || first.width <= 0 || first.height <= 0) {
             return false
         }
-        if (tracks.any { it.width <= 0 || it.height <= 0 }) return false
+        // Missing frame cadence/profile metadata is not enough evidence for a stream-copy join.
+        if (tracks.any { it.width <= 0 || it.height <= 0 || it.frameRate <= 0 || it.profile < 0 || it.level < 0 }) return false
         return tracks.all { it == first }
     }
 }
