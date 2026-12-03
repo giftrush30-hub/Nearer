@@ -2,7 +2,8 @@ package com.nearer.app
 
 /**
  * One locally imported actor in a multi-character Studio scene.
- * The shared Filament renderer currently draws the roster together; independent appearance passes are the next compositor stage.
+ * Movie export isolates each actor with Filament visibility layers, then applies its saved
+ * opacity, mask, and blend mode before the shared render target is reused.
  */
 internal data class StudioFilamentMovieActor(
     val actorId: String,
