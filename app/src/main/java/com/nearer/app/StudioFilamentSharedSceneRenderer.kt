@@ -188,6 +188,8 @@ internal class StudioFilamentSharedSceneRenderer(
         checkUsable()
         require(request.width == width && request.height == height)
         require(request.presentationTimeUs >= 0L && request.frameIndex >= 0)
+        require(request.rowStrideBytes == width * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
+        require(request.rgbaByteCount == width * height * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
         check(outstandingToken == null) { "Release the previous shared-scene frame before rendering another." }
         val compilation = StudioFilamentSharedSceneFramePlanner.compile(
             actors = orderedActors,
