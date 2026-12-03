@@ -274,8 +274,8 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     onValueChange = { recipientReference = it.take(129) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Person’s NeaRer code") },
-                    placeholder = { Text("Enter their NeaRer code") }
+                    label = { Text("Person’s reference") },
+                    placeholder = { Text("Enter a reference you recognise") }
                 )
                 OutlinedTextField(
                     value = amountText,
