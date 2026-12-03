@@ -95,13 +95,15 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
         if (isSaving) return
         isSaving = true
         feedback = null
+        val enteredRecipientReference = recipientReference.trim()
+        val enteredAmountText = amountText
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val now = System.currentTimeMillis()
                     val terms = WalletDraftTerms(
-                        recipientReference = recipientReference.trim(),
-                        amount = WalletMoney.parseDecimal(amountText, WalletCurrency.NGN),
+                        recipientReference = enteredRecipientReference,
+                        amount = WalletMoney.parseDecimal(enteredAmountText, WalletCurrency.NGN),
                         fee = WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN)
                     )
                     val draft = WalletPaymentDraft(
