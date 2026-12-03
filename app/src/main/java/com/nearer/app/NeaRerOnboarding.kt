@@ -371,8 +371,8 @@ internal fun NeaRerOnboarding(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (photoBitmap != null) {
-                                Image(photoBitmap.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(64.dp).clip(CircleShape))
+                            if (selectedPhotoBitmap != null) {
+                                Image(selectedPhotoBitmap.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(64.dp).clip(CircleShape))
                             } else {
                                 NeaRerAvatarBadge(avatarId, Modifier.size(64.dp))
                             }
