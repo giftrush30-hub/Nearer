@@ -43,3 +43,7 @@ Composition PTS is the video clock. Audio cue planning uses the same source trim
 Keep one outstanding Filament frame lease, bounded Media3 output pools, and cancellation between long export stages. Measure wall-clock export duration, memory, thermal throttling, dropped preview frames and A/V drift on real low/mid/high devices. No performance numbers are asserted from JVM tests.
 
 No APK, emulator smoke, physical-phone test or actual MP4 playback/visual check is part of this change. Those remain explicit acceptance tasks.
+
+## Media3 GL state ownership
+
+The actor appearance pass now snapshots and restores the Media3 context's current program, active texture unit, 2D texture bindings on units 0 and 1, viewport, blend/depth/cull/scissor enable flags, and the two vertex-attribute enable flags it uses. The compositor does not leave its program or texture bindings active for the next effect. This is state hygiene, not proof of framebuffer orientation, alpha correctness, or visual parity; those still require captured native GPU pixel fixtures and device playback.
