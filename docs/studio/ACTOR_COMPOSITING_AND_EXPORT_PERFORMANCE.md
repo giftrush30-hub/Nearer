@@ -10,13 +10,13 @@ The next compositor contract uses:
 - one Filament visibility bit per actor (layer 0 remains available for shared/global renderables);
 - one light channel per actor, so embedded lights cannot unintentionally affect other actor passes;
 - deterministic back-to-front ordering by z-index then actor ID;
-- one reusable RGBA8 + depth actor target and two reusable RGBA8 ping-pong blend targets;
+- one reusable RGBA8 + depth actor target, one reusable RGBA8 backdrop-copy texture, and Media3's current output target;
 - existing Studio GPU blend equations and mask rasterization as the CPU/GPU reference contract;
 - explicit alpha conversion at the Filament-to-blend boundary and pixel fixtures on dark/light backgrounds.
 
 StudioFilamentActorCompositingPlanner now validates the seven-actor ceiling, opacity, mask count, stable layer bits, light channels, and a conservative 16-byte-per-pixel target estimate. The 120 MiB target ceiling means 4K is rejected for this three-target pipeline; implementation must choose a smaller supported render size or a separately measured lower-memory path. Media3's own texture pool and driver allocations are additional and must be included before device acceptance.
 
-The planner and pixel oracle are implemented and JVM-testable. The shared-scene renderer now assigns each actor its own Filament visibility bit and light channel, and includes embedded actor lights in the scene. Per-character opacity, normalized feathered-ellipse mask settings, and the existing seven blend-mode enum are now persisted in the local actor roster, validated/clamped on load and save, and carried into the movie actor model. This is storage/model plumbing only: the visible controls, isolated render/composite loop, mask upload, actual opacity/blend application, and preview/export parity are still pending. Do not describe these appearance controls as visually working in the 3D actor editor yet.
+The isolated export render/composite loop is now wired: the shared Filament target renders each active actor using its visibility bit and light channel, then the GLES compositor immediately samples that texture before the next actor pass. It composites in deterministic back-to-front order and consumes the stored opacity, feathered ellipse mask and blend mode. The CPU reference has explicit zero-coverage/zero-opacity and seven-mode regression tests. This is an export-side implementation; preview still renders the multi-actor scene as one ModelViewer pass and does not yet share this appearance compositor. Native GPU pixel parity, framebuffer orientation/alpha verification, actual video playback and device performance acceptance remain open.
 
 ## 2. Preview/export parity
 
