@@ -303,3 +303,4 @@ class WalletDomainTest {
 
         assertTrue(journal.validateBalanced())
     }
+}
