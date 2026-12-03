@@ -197,6 +197,7 @@ internal class StudioFilamentMultiActorPreviewSession(
             attempt { assetLoader.destroyAsset(loaded.asset) }
         }
         loadedActors = emptyList()
+        attempt { assetLoader.gc() }
         attempt { resourceLoader.destroy() }
         attempt { assetLoader.destroy() }
         attempt { materialProvider.destroyMaterials() }
