@@ -395,11 +395,48 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.1.sp
             )
-            WalletCapabilityRow("Add money", "Fund a verified wallet through an approved provider.")
-            WalletCapabilityRow("Send and receive", "Move money only after secure account and recipient verification.")
-            WalletCapabilityRow("Airtime and bills", "Pay supported Nigerian services after provider approval.")
-            WalletCapabilityRow("Savings", "Future savings products require a suitable licensed partner.")
-            WalletCapabilityRow("Business payments", "Separate customer payments, seller proceeds and refunds.")
+            WalletCapabilityRow("Add money and deposits", "Fund a verified account only through an approved collection partner.")
+            WalletCapabilityRow("Send money", "Transfers require recipient verification, fresh confirmation and provider settlement.")
+            WalletCapabilityRow("Receive money", "Incoming funds appear only after authenticated provider confirmation and reconciliation.")
+            WalletCapabilityRow("Payment requests", "Create a request for someone to review; a request is never a debit or proof of payment.")
+            WalletCapabilityRow("Airtime and data", "Nigerian mobile top-ups remain disabled until a supported provider is approved.")
+            WalletCapabilityRow("Bills", "Supported billers, fees and settlement status must be verified before enabling payment.")
+            WalletCapabilityRow("Savings", "Savings products require a suitable licensed partner and clear customer-funds protection.")
+            WalletCapabilityRow("Business and merchant payments", "Keep customer collections, seller proceeds, platform fees and refunds distinct.")
+            WalletCapabilityRow("Department purchases", "Purchases across NeaRer services require an order reference and verified payment result.")
+            WalletCapabilityRow("Game entries and prizes", "Any paid entry or cash prize requires separate legal, eligibility and fraud approval; no betting or wagering is enabled.")
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = palette.Panel,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, palette.Border)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(
+                    "ACTIVITY AND HISTORY",
+                    color = palette.Gold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp
+                )
+                Text(
+                    "No provider-confirmed wallet activity yet.",
+                    color = palette.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Only verified provider/backend events will appear here. Offline drafts remain in the drafts section and are never shown as completed transactions.",
+                    color = palette.TextMuted,
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp
+                )
+            }
         }
 
         Surface(
