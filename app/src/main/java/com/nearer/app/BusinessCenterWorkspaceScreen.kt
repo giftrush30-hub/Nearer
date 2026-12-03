@@ -381,12 +381,13 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                         onClick = {
                             val newImage = imageUri?.toString().orEmpty()
                             val existingIndex = editingDraftId?.let { id -> drafts.indexOfFirst { it.id == id } } ?: -1
+                            var replacedImage: String? = null
                             if (existingIndex >= 0) {
                                 val oldImage = drafts[existingIndex].imageUri
+                                replacedImage = oldImage.takeIf { it.isNotBlank() && it != newImage }
                                 drafts[existingIndex] = BusinessDraftCodec.normalize(
                                     BusinessDraft(editingDraftId!!, title, price, category, itemCategory, description, newImage, availability)
                                 )
-                                if (oldImage.isNotBlank() && oldImage != newImage) releaseImageIfUnused(Uri.parse(oldImage))
                                 statusMessage = "Listing updated on this phone."
                             } else if (drafts.size < BusinessDraftCodec.MAX_DRAFTS) {
                                 drafts.add(0, BusinessDraftCodec.normalize(
@@ -396,7 +397,9 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                             } else {
                                 statusMessage = "Your catalogue has reached its listing limit."
                             }
-                            saveDrafts()
+                            saveDrafts {
+                                replacedImage?.let { releaseImageIfUnused(Uri.parse(it)) }
+                            }
                             resetEditor()
                         },
                         enabled = !catalogueLoading && !catalogueReadOnly && title.isNotBlank() && profileSaved && (editingDraftId != null || drafts.size < BusinessDraftCodec.MAX_DRAFTS),
