@@ -33,6 +33,13 @@ class WalletInternalTransferTest {
     }
 
     @Test
+    fun rejectsSelfTransferAfterIdNormalization() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletInternalTransferIntent("t-normalized", " abcdef ", "ABCDEF", amount, fee)
+        }
+    }
+
+    @Test
     fun rejectsNonNgnAndMismatchedFeeCurrency() {
         assertThrows(IllegalArgumentException::class.java) {
             WalletInternalTransferIntent("t1", "234567", "ABCDEFGHJKLM", WalletMoney.ofMinorUnits(100L, WalletCurrency.USD), fee)
