@@ -157,7 +157,7 @@ class WalletLocalDatabaseTest {
         }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             WalletHistoryRecord(
-                "history-3", "owner-a", "Transfer\\naccount 123",
+                "history-3", "owner-a", "Transfer\naccount 123",
                 WalletMoney.ofMinorUnits(1_000L, WalletCurrency.NGN),
                 WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN),
                 WalletPaymentState.SUBMITTED, false, 1_000L, 1_000L
