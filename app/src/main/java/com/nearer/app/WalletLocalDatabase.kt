@@ -543,7 +543,10 @@ internal class WalletLocalDatabase(
         private const val FIELD_RECIPIENT = "recipient"
         private const val FIELD_REVIEWED_RECIPIENT = "reviewed_recipient"
         private const val FIELD_TITLE = "title"
-        private const val FIELD_PROVIDER_REFERENCE = "provider_reference"\n        private const val FIELD_REQUEST_REQUESTER = "request_requester"\n        private const val FIELD_REQUEST_TARGET = "request_target"\n        private const val FIELD_REQUEST_NOTE = "request_note"
+        private const val FIELD_PROVIDER_REFERENCE = "provider_reference"
+        private const val FIELD_REQUEST_REQUESTER = "request_requester"
+        private const val FIELD_REQUEST_TARGET = "request_target"
+        private const val FIELD_REQUEST_NOTE = "request_note"
     }
 }
 
