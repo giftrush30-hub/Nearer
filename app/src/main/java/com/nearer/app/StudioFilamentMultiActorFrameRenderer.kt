@@ -12,7 +12,8 @@ internal data class StudioFilamentMovieActor(
     val timelineStartMs: Long = 0L,
     val timelineEndMs: Long = Long.MAX_VALUE,
     val opacity: Float = 1f,
-    val mask: StudioFilamentActorMask = StudioFilamentActorMask()
+    val mask: StudioFilamentActorMask = StudioFilamentActorMask(),
+    val blendMode: StudioFilamentActorBlendMode = StudioFilamentActorBlendMode.NORMAL
 )
 
 /**
