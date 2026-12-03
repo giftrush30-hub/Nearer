@@ -43,6 +43,26 @@ class StudioFilamentMovieActorStoreTest {
     }
 
     @Test
+    fun storesAppearanceControlsIndependentlyForEachMovie() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb", "movie-a")
+        StudioFilamentMovieActorStore.add(context, "content://models/dragon.glb", "movie-b")
+        val mask = StudioFilamentActorMask(true, 0.35f, 0.6f, 0.3f, 0.4f, 0.12f)
+        StudioFilamentMovieActorStore.updateAppearance(
+            context, 0, 0.4f, mask, StudioVisualBlendMode.SCREEN, "movie-a"
+        )
+
+        val editedMovie = StudioFilamentMovieActorStore.load(context, "movie-a").single()
+        val untouchedMovie = StudioFilamentMovieActorStore.load(context, "movie-b").single()
+
+        assertEquals(0.4f, editedMovie.opacity, 0.001f)
+        assertEquals(mask, editedMovie.mask)
+        assertEquals(StudioVisualBlendMode.SCREEN, editedMovie.blendMode)
+        assertEquals(1f, untouchedMovie.opacity, 0.001f)
+        assertEquals(StudioFilamentActorMask(), untouchedMovie.mask)
+        assertEquals(StudioVisualBlendMode.NORMAL, untouchedMovie.blendMode)
+    }
+
+    @Test
     fun migratesTheOriginalSingleCharacterWithoutLosingItsSettings() {
         context.getSharedPreferences("nearer_studio_3d_scene", Context.MODE_PRIVATE)
             .edit()
