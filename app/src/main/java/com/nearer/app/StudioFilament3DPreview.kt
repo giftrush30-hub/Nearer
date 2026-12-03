@@ -330,6 +330,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         }
         Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
         Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded animations work offline; the selected animation is also used when you export your movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("Preview shows character movement and timing. Movie export also applies saved opacity, masks and blend modes; those appearance effects are not yet mirrored exactly in this preview.", color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
                 factory = { viewContext ->
