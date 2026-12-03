@@ -557,6 +557,10 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
                         colors = ButtonDefaults.buttonColors(containerColor = if (actorMaskEnabled) Gold else Midnight, contentColor = if (actorMaskEnabled) Midnight else Mint)
                     ) { Text(if (actorMaskEnabled) "OVAL MASK · ON" else "TURN ON OVAL MASK", fontSize = 10.sp) }
                     if (actorMaskEnabled) {
+                        Text("MASK LEFT / RIGHT · ${(maskCenterX * 100).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = maskCenterX, onValueChange = { maskCenterX = it }, valueRange = 0f..1f)
+                        Text("MASK TOP / BOTTOM · ${(maskCenterY * 100).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = maskCenterY, onValueChange = { maskCenterY = it }, valueRange = 0f..1f)
                         Text("MASK WIDTH · ${(maskRadiusX * 200).toInt()}%", color = Mint, fontSize = 9.sp)
                         androidx.compose.material3.Slider(value = maskRadiusX, onValueChange = { maskRadiusX = it }, valueRange = 0.05f..0.5f)
                         Text("MASK HEIGHT · ${(maskRadiusY * 200).toInt()}%", color = Mint, fontSize = 9.sp)
