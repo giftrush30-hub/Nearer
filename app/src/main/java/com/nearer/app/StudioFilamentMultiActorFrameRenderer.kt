@@ -162,7 +162,8 @@ internal class StudioFilamentMultiActorFrameRenderer(
 
         val rendered = linkedMapOf<String, Studio3DOffscreenGpuFrame>()
         try {
-            zOrder.forEach { actor ->
+            zOrder.filter { actor -> StudioFilamentMultiActorFramePolicy.isActorVisibleAt(actor, request.presentationTimeUs) }
+                .forEach { actor ->
                 val frame = renderers.getValue(actor.actorId).renderFrame(request)
                 // Record ownership immediately. Even a failed metadata assertion must release
                 // this texture rather than leaking the renderer's single outstanding slot.
