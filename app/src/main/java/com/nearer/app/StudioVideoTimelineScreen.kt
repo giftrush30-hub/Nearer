@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -178,8 +179,16 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             backgroundAudioName = backgroundName
         )
         val encoded = StudioVideoProjectCodec.encode(project)
-        val saveResult = withContext(Dispatchers.IO) {
-            StudioVideoProjectAutosave.save(context, projectId, encoded, System.currentTimeMillis())
+        // Register before dispatching disk work. A cancelled IO save may still finish its
+        // blocking commit, so the generation prevents it from replacing a newer edit.
+        val saveGeneration = StudioVideoProjectAutosave.beginSave(projectId)
+        // Once this edit has been registered, finish its durable write even if the
+        // editor effect is cancelled by navigation or a newer edit. Generations
+        // still ensure only the newest snapshot is allowed to win.
+        val saveResult = withContext(NonCancellable + Dispatchers.IO) {
+            StudioVideoProjectAutosave.save(
+                context, projectId, encoded, System.currentTimeMillis(), saveGeneration
+            )
         }
         if (saveResult != StudioVideoProjectAutosaveResult.SAVED) {
             message = when (saveResult) {
@@ -187,7 +196,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     "NeaRer could not confirm that your latest movie edits were saved. Check phone storage before leaving this project."
                 StudioVideoProjectAutosaveResult.SAVED_LIBRARY_NOT_UPDATED ->
                     "Your movie edits were saved on this phone, but the movie list could not be updated. Keep the app open and check phone storage."
-                StudioVideoProjectAutosaveResult.SAVED -> message
+                StudioVideoProjectAutosaveResult.SAVED,
+                StudioVideoProjectAutosaveResult.SUPERSEDED -> message
             }
         }
     }
