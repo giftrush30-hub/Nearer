@@ -142,6 +142,16 @@ internal data class NeaRerOnboardingQuestion(
     val emoji: String
 )
 
+internal fun updateNeaRerOnboardingSelection(
+    questionId: String,
+    selectedOptions: Set<String>,
+    option: String
+): Set<String> = if (questionId == "interests") {
+    if (option in selectedOptions) selectedOptions - option else selectedOptions + option
+} else {
+    if (option in selectedOptions) emptySet() else setOf(option)
+}
+
 internal val NeaRerOnboardingQuestions = listOf(
     NeaRerOnboardingQuestion("personality", "Which words feel like you?", listOf("Calm", "Adventurous", "Creative", "Funny", "Thoughtful", "A little of everything"), "😊"),
     NeaRerOnboardingQuestion("reason", "What would you love to do here?", listOf("Chat with friends", "Share files", "Meet people", "Join groups", "Play games", "A bit of everything"), "💬"),
@@ -291,11 +301,7 @@ internal fun NeaRerOnboarding(
                                             FilterChip(
                                                 selected = option in selectedOptions,
                                                 onClick = {
-                                                    val updated = if (question.id == "interests") {
-                                                        if (option in selectedOptions) selectedOptions - option else selectedOptions + option
-                                                    } else {
-                                                        if (option in selectedOptions) emptySet() else setOf(option)
-                                                    }
+                                                    val updated = updateNeaRerOnboardingSelection(question.id, selectedOptions, option)
                                                     if (updated.isEmpty()) answers.remove(question.id)
                                                     else answers[question.id] = updated.joinToString(" | ")
                                                 },
