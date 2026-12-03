@@ -1959,21 +1959,40 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreNearbyTransferHistory() {
-        try {
-            val raw = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                .getString("nearby_transfer_history", "[]") ?: "[]"
-            val array = JSONArray(raw)
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val direction = item.optString("direction")
-                if (direction != "Sent" && direction != "Received") continue
-                nearbyTransferHistory.add(NearbyTransferRecord(
-                    direction, item.optString("fileName", "shared-file").take(140),
-                    item.optLong("bytes").coerceAtLeast(0L), item.optLong("timestamp"),
-                    item.optString("status", "Complete")
-                ))
+        lifecycleScope.launch {
+            val restored = try {
+                withContext(Dispatchers.IO) {
+                    traceStartupSection("NeaRer.readTransferHistory") {
+                        val raw = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                            .getString("nearby_transfer_history", "[]") ?: "[]"
+                        val array = JSONArray(raw)
+                        buildList {
+                            for (i in 0 until array.length()) {
+                                val item = array.optJSONObject(i) ?: continue
+                                val direction = item.optString("direction")
+                                if (direction != "Sent" && direction != "Received") continue
+                                add(NearbyTransferRecord(
+                                    direction, item.optString("fileName", "shared-file").take(140),
+                                    item.optLong("bytes").coerceAtLeast(0L), item.optLong("timestamp"),
+                                    item.optString("status", "Complete")
+                                ))
+                            }
+                        }
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                statusMessage = "NeaRer opened, but transfer history could not be restored."
+                emptyList()
             }
-        } catch (_: Exception) { nearbyTransferHistory.clear() }
+            // Keep any transfers recorded while the disk snapshot was being decoded.
+            val merged = StartupRestorePolicy.mergeByKey(
+                restored, nearbyTransferHistory.toList()
+            ) { it }
+            nearbyTransferHistory.clear()
+            nearbyTransferHistory.addAll(merged)
+        }
     }
 
     private fun trimChatMessages() { ChatHistoryPolicy.trim(chatMessages) }
@@ -2644,51 +2663,80 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun restoreCommunityData() {
-        val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-        try {
-            val groups = JSONArray(prefs.getString("community_groups", "[]"))
-            for (i in 0 until groups.length()) {
-                val item = groups.getJSONObject(i)
-                val members = item.optJSONArray("members") ?: JSONArray()
-                val memberPeerIds = item.optJSONArray("memberPeerIds") ?: JSONArray()
-                communityGroups.add(
-                    CommunityGroup(
-                        item.getString("code"),
-                        item.optString("name"),
-                        (0 until members.length()).map { members.optString(it) },
-                        item.optString("ownerPeerId"),
-                        (0 until memberPeerIds.length()).map { memberPeerIds.optString(it) }
-                    )
-                )
-            }
-            val messages = JSONArray(prefs.getString("community_messages", "[]"))
-            for (i in 0 until messages.length()) {
-                val item = messages.getJSONObject(i)
-                val deliveryJson = item.optJSONObject("deliveryByPeerId") ?: JSONObject()
-                val delivery = deliveryJson.keys().asSequence().associateWith { deliveryJson.optString(it) }
-                val readJson = item.optJSONObject("readByPeerId") ?: JSONObject()
-                val readBy = readJson.keys().asSequence().associateWith { readJson.optLong(it) }
-                communityMessages.add(
-                    CommunityChatMessage(
-                        item.getString("id"), item.getString("code"), item.optString("sender"),
-                        item.getString("body"), item.optLong("time"), delivery,
-                        item.optString("senderPeerId"), readBy,
-                        item.optLong("readReceiptSentAt", 0L)
-                    )
-                )
-            }
-            communityDeliveryRefs.clear()
-            val refs = JSONArray(prefs.getString("community_delivery_refs", "[]"))
-            for (i in 0 until refs.length()) {
-                val item = refs.optJSONObject(i) ?: continue
-                val transportId = item.optString("transportId")
-                val messageId = item.optString("communityMessageId")
-                val peerId = item.optString("peerId")
-                if (transportId.isNotBlank() && messageId.isNotBlank() && peerId.isNotBlank()) {
-                    communityDeliveryRefs[transportId] = CommunityDeliveryRef(messageId, peerId)
+        lifecycleScope.launch {
+            val restored = try {
+                withContext(Dispatchers.IO) {
+                    traceStartupSection("NeaRer.readCommunityData") {
+                        val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                        val groups = buildList {
+                            val array = JSONArray(prefs.getString("community_groups", "[]"))
+                            for (i in 0 until array.length()) {
+                                val item = array.getJSONObject(i)
+                                val members = item.optJSONArray("members") ?: JSONArray()
+                                val memberPeerIds = item.optJSONArray("memberPeerIds") ?: JSONArray()
+                                add(CommunityGroup(
+                                    item.getString("code"),
+                                    item.optString("name"),
+                                    (0 until members.length()).map { members.optString(it) },
+                                    item.optString("ownerPeerId"),
+                                    (0 until memberPeerIds.length()).map { memberPeerIds.optString(it) }
+                                ))
+                            }
+                        }
+                        val messages = buildList {
+                            val array = JSONArray(prefs.getString("community_messages", "[]"))
+                            for (i in 0 until array.length()) {
+                                val item = array.getJSONObject(i)
+                                val deliveryJson = item.optJSONObject("deliveryByPeerId") ?: JSONObject()
+                                val delivery = deliveryJson.keys().asSequence()
+                                    .associateWith { deliveryJson.optString(it) }
+                                val readJson = item.optJSONObject("readByPeerId") ?: JSONObject()
+                                val readBy = readJson.keys().asSequence()
+                                    .associateWith { readJson.optLong(it) }
+                                add(CommunityChatMessage(
+                                    item.getString("id"), item.getString("code"), item.optString("sender"),
+                                    item.getString("body"), item.optLong("time"), delivery,
+                                    item.optString("senderPeerId"), readBy,
+                                    item.optLong("readReceiptSentAt", 0L)
+                                ))
+                            }
+                        }
+                        val refs = LinkedHashMap<String, CommunityDeliveryRef>()
+                        val refArray = JSONArray(prefs.getString("community_delivery_refs", "[]"))
+                        for (i in 0 until refArray.length()) {
+                            val item = refArray.optJSONObject(i) ?: continue
+                            val transportId = item.optString("transportId")
+                            val messageId = item.optString("communityMessageId")
+                            val peerId = item.optString("peerId")
+                            if (transportId.isNotBlank() && messageId.isNotBlank() && peerId.isNotBlank()) {
+                                refs[transportId] = CommunityDeliveryRef(messageId, peerId)
+                            }
+                        }
+                        Triple(groups, messages, refs)
+                    }
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                communityNotice = "NeaRer opened, but saved community data could not be restored."
+                Triple(emptyList(), emptyList(), emptyMap())
             }
-        } catch (_: Exception) { communityGroups.clear(); communityMessages.clear(); communityDeliveryRefs.clear() }
+
+            // Merge on the main thread: live events that arrived during restore take precedence.
+            val groups = StartupRestorePolicy.mergeByKey(
+                restored.first, communityGroups.toList()
+            ) { it.code }
+            val messages = StartupRestorePolicy.mergeByKey(
+                restored.second, communityMessages.toList()
+            ) { it.id }
+            val refs = LinkedHashMap(restored.third).apply { putAll(communityDeliveryRefs) }
+            communityGroups.clear()
+            communityGroups.addAll(groups)
+            communityMessages.clear()
+            communityMessages.addAll(messages)
+            communityDeliveryRefs.clear()
+            communityDeliveryRefs.putAll(refs)
+        }
     }
     private fun reconcileCommunityDeliveryReceipts(deliveredTransportIds: Set<String>) {
         if (deliveredTransportIds.isEmpty() || communityDeliveryRefs.isEmpty()) return
