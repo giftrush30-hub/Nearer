@@ -392,6 +392,9 @@ class WalletLocalDatabaseTest {
             assertNull(cursor.getString(2))
             assertFalse(String(cursor.getBlob(3), Charsets.UTF_8).contains("legacy-provider-ref"))
         }
+        val migratedRequest = paymentRequest(id = "request-migrated", owner = "legacy-owner")
+        migrated.savePaymentRequest(migratedRequest)
+        assertEquals(migratedRequest, migrated.getPaymentRequest("legacy-owner", "request-migrated"))
         migrated.close()
     }
 
