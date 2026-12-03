@@ -4022,8 +4022,9 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        // Persist the active item before offering it, then resolve provider metadata off the UI thread.
-        persistNearbyFileQueue()
+        // Persist the active item before offering it. Never start a transfer if its recovery
+        // record could not be committed successfully.
+        if (!persistNearbyFileQueue()) return
         nearbyQueueMetadataLookupPending = true
         io.execute {
             var fileName = "shared-file"
@@ -4068,19 +4069,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun persistNearbyFileQueue() {
-        try {
+    private fun persistNearbyFileQueue(): Boolean {
+        return try {
             val items = JSONArray()
             currentNearbyQueuedFile?.let { items.put(it.toString()) }
             pendingNearbyFileQueue.forEach { items.put(it.toString()) }
-            getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            val saved = getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
                 .putString("nearby_file_queue", items.toString())
                 .putInt("nearby_file_queue_total", nearbyQueueTotal)
                 .putInt("nearby_file_queue_completed", nearbyQueueCompleted)
                 .putString("nearby_file_queue_peer", nearbyQueuePeerStableId)
                 .commit()
+            if (!saved) {
+                chatNotice = "NeaRer could not save the transfer queue. The file was not sent; keep this screen open and try again."
+            }
+            saved
         } catch (_: Exception) {
-            chatNotice = "NeaRer could not save the transfer queue. Keep this screen open until sending finishes."
+            chatNotice = "NeaRer could not save the transfer queue. The file was not sent; keep this screen open and try again."
+            false
         }
     }
 
