@@ -129,7 +129,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
         showEditor = true
     }
 
-    fun saveDrafts() {
+    fun saveDrafts(afterSaved: (() -> Unit)? = null) {
         if (!catalogueReadOnly && !catalogueLoading) {
             val snapshot = drafts.toList()
             val generation = saveGeneration.incrementAndGet()
@@ -143,6 +143,10 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                             withContext(Dispatchers.Main.immediate) {
                                 statusMessage = "Your catalogue could not be saved. Please keep NeaRer open and try again."
                             }
+                        } else if (generation == saveGeneration.get()) {
+                            withContext(Dispatchers.Main.immediate) {
+                                if (generation == saveGeneration.get()) afterSaved?.invoke()
+                            }
                         }
                     }
                 }
@@ -152,7 +156,8 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
 
     fun releaseImageIfUnused(uri: Uri?) {
         if (uri != null && drafts.none { it.imageUri == uri.toString() }) {
-            BusinessPhotoStorage.deleteIfManaged(context, uri)
+            // Private photo deletion may touch disk; never do it during Compose interaction.
+            saveScope.launch { BusinessPhotoStorage.deleteIfManaged(context, uri) }
         }
     }
 
