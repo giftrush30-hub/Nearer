@@ -7,15 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,28 +40,28 @@ internal fun WalletWorkspaceScreen(onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     "NEARER WALLET",
-                    color = palette.Gold,
+                    color = NeaRerPalette.Gold,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.4.sp
                 )
                 Text(
                     "Your money space",
-                    color = palette.TextPrimary,
+                    color = NeaRerPalette.TextPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
             TextButton(onClick = onBack) {
-                Text("Back", color = palette.Mint)
+                Text("Back", color = NeaRerPalette.Mint)
             }
         }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = palette.Panel,
+            color = NeaRerPalette.Panel,
             shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, palette.Border)
+            border = BorderStroke(1.dp, NeaRerPalette.Border)
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
@@ -72,7 +69,7 @@ internal fun WalletWorkspaceScreen(onBack: () -> Unit) {
             ) {
                 Text(
                     "WALLET BALANCE",
-                    color = palette.TextMuted,
+                    color = NeaRerPalette.TextMuted,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp
@@ -90,7 +87,7 @@ internal fun WalletWorkspaceScreen(onBack: () -> Unit) {
                     lineHeight = 18.sp
                 )
                 Surface(
-                    color = palette.RaisedPanel,
+                    color = NeaRerPalette.RaisedPanel,
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
@@ -113,11 +110,11 @@ internal fun WalletWorkspaceScreen(onBack: () -> Unit) {
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.1.sp
             )
-            WalletCapabilityRow("Add money", "Fund a verified wallet through an approved provider.", palette)
-            WalletCapabilityRow("Send and receive", "Move money only after secure account and recipient verification.", palette)
-            WalletCapabilityRow("Airtime and bills", "Pay supported Nigerian services after provider approval.", palette)
-            WalletCapabilityRow("Savings", "Future savings products require a suitable licensed partner.", palette)
-            WalletCapabilityRow("Business payments", "Separate customer payments, seller proceeds and refunds.", palette)
+            WalletCapabilityRow("Add money", "Fund a verified wallet through an approved provider.")
+            WalletCapabilityRow("Send and receive", "Move money only after secure account and recipient verification.")
+            WalletCapabilityRow("Airtime and bills", "Pay supported Nigerian services after provider approval.")
+            WalletCapabilityRow("Savings", "Future savings products require a suitable licensed partner.")
+            WalletCapabilityRow("Business payments", "Separate customer payments, seller proceeds and refunds.")
         }
 
         Surface(
@@ -171,8 +168,7 @@ internal fun WalletWorkspaceScreen(onBack: () -> Unit) {
 @Composable
 private fun WalletCapabilityRow(
     title: String,
-    description: String,
-    palette: NeaRerPalette
+    description: String
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
