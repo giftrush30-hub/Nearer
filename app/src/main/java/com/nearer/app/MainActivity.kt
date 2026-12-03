@@ -220,6 +220,8 @@ class MainActivity : ComponentActivity() {
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
     private var selectedMeshRecipientId by mutableStateOf<String?>(null)
     private val recentlySeenPeers = mutableStateMapOf<String, NearbyPerson>()
+    // Serialize recently-seen read/modify/write operations away from the UI thread.
+    private val recentlySeenPersistenceLock = Any()
     // Endpoint IDs are temporary; the tracker prevents duplicate reconnects
     // without ever treating a transient endpoint as a person's identity.
     private val trustedPeerReconnectTracker = TrustedPeerReconnectTracker()
@@ -1411,29 +1413,65 @@ class MainActivity : ComponentActivity() {
     private fun recordRecentlySeen(id: String, name: String) {
         val person = NearbyPerson(name, System.currentTimeMillis())
         recentlySeenPeers[id] = person
-        val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-        val saved = org.json.JSONArray(prefs.getString("recently_seen", "[]"))
-        val updated = org.json.JSONArray()
-        for (index in 0 until saved.length()) {
-            val item = saved.optJSONObject(index) ?: continue
-            if (item.optString("id") != id) updated.put(item)
+        // Peer-loss callbacks can arrive during normal use. Keep JSON parsing and
+        // SharedPreferences access off the main thread, and serialize updates so
+        // two simultaneous disconnects cannot overwrite one another.
+        runCatching {
+            io.execute {
+                synchronized(recentlySeenPersistenceLock) {
+                    runCatching {
+                        val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                        val saved = org.json.JSONArray(prefs.getString("recently_seen", "[]"))
+                        val updated = org.json.JSONArray()
+                        for (index in 0 until saved.length()) {
+                            val item = saved.optJSONObject(index) ?: continue
+                            if (item.optString("id") != id) updated.put(item)
+                        }
+                        updated.put(org.json.JSONObject().put("id", id).put("name", name).put("time", person.lastSeenAt))
+                        val trimmed = org.json.JSONArray()
+                        for (index in (updated.length() - 30).coerceAtLeast(0) until updated.length()) {
+                            trimmed.put(updated.get(index))
+                        }
+                        prefs.edit().putString("recently_seen", trimmed.toString()).apply()
+                    }
+                }
+            }
         }
-        updated.put(org.json.JSONObject().put("id", id).put("name", name).put("time", person.lastSeenAt))
-        val trimmed = org.json.JSONArray()
-        for (index in (updated.length() - 30).coerceAtLeast(0) until updated.length()) trimmed.put(updated.get(index))
-        prefs.edit().putString("recently_seen", trimmed.toString()).apply()
     }
 
     private fun restoreRecentlySeen() {
-        try {
-            val array = org.json.JSONArray(getSharedPreferences("nearer_local", Context.MODE_PRIVATE).getString("recently_seen", "[]"))
-            val now = System.currentTimeMillis()
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val id = item.optString("id"); val name = item.optString("name"); val time = item.optLong("time")
-                if (id.isNotBlank() && name.isNotBlank() && now - time < 7L * 24L * 60L * 60L * 1000L) recentlySeenPeers[id] = NearbyPerson(name, time)
+        lifecycleScope.launch {
+            val restored: Map<String, NearbyPerson> = try {
+                withContext(Dispatchers.IO) {
+                    synchronized(recentlySeenPersistenceLock) {
+                        val array = org.json.JSONArray(
+                            getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                                .getString("recently_seen", "[]")
+                        )
+                        val now = System.currentTimeMillis()
+                        buildMap<String, NearbyPerson> {
+                            for (index in 0 until array.length()) {
+                                val item = array.optJSONObject(index) ?: continue
+                                val id = item.optString("id")
+                                val name = item.optString("name")
+                                val time = item.optLong("time")
+                                if (id.isNotBlank() && name.isNotBlank() &&
+                                    time > 0L && now - time < 7L * 24L * 60L * 60L * 1000L
+                                ) put(id, NearbyPerson(name, time))
+                            }
+                        }
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyMap()
             }
-        } catch (_: Exception) { }
+            // Live peer events win if they arrived while the persisted snapshot was decoded.
+            val merged = RecentlySeenRestorePolicy.merge(restored, recentlySeenPeers.toMap())
+            recentlySeenPeers.clear()
+            recentlySeenPeers.putAll(merged)
+        }
     }
 
     private fun nearbyPermissionList(): Array<String> =
