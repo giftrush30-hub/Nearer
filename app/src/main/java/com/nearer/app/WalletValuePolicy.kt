@@ -45,6 +45,7 @@ object WalletValuePolicy {
             WalletValueAction.TRANSFER_TO_ANOTHER_USER,
             WalletValueAction.PAY_FOR_DEPARTMENT_FEATURE,
             WalletValueAction.PAY_FOR_PROMOTION_OR_VISIBILITY -> true
+            WalletValueAction.WITHDRAW_TO_BANK,
             WalletValueAction.CONVERT_TO_REAL_MONEY,
             WalletValueAction.ENTER_GAME -> false
         }
