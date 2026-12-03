@@ -273,7 +273,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             session.replaceActors(sources)
             session.updateActors(sceneActors)
             animationCount = session.animationCount(selectedActorIndex)
-            status = "${sceneActors.size} character(s) loaded together in one offline preview scene."
+            status = "${sceneActors.size} character(s) loaded offline. Timeline visibility is previewed; opacity, masks and blend modes are applied during movie export."
         }.onFailure {
             status = "Could not load the multi-character scene: ${it.message ?: "unsupported asset"}"
         }
