@@ -11,7 +11,10 @@ internal data class StudioFilamentStoredActor(
     val verticalOffset: Float = 0f,
     val animationIndex: Int = 0,
     val animationStartMs: Long = 0L,
-    val animationEndMs: Long = 1_800_000L
+    val animationEndMs: Long = 1_800_000L,
+    /** Movie visibility window, separate from the embedded animation playback window. */
+    val visibilityStartFraction: Float = 0f,
+    val visibilityEndFraction: Float = 1f
 ) {
     val actorId: String get() = "studio-model-$index"
 }
@@ -41,6 +44,10 @@ internal object StudioFilamentMovieActorStore {
         return (0 until count).mapNotNull { index ->
             val prefix = "actor_$index"
             prefs.getString("${prefix}_uri", null)?.let { uri ->
+                val visibilityStart = prefs.getFloat("${prefix}_visibility_start", 0f)
+                    .safeFraction(0f, 0f, 0.99f)
+                val visibilityEnd = prefs.getFloat("${prefix}_visibility_end", 1f)
+                    .safeFraction(1f, visibilityStart + 0.01f, 1f)
                 StudioFilamentStoredActor(
                     index = index,
                     uri = uri,
@@ -48,6 +55,8 @@ internal object StudioFilamentMovieActorStore {
                     rotationYDegrees = prefs.getFloat("${prefix}_rotation_y", 0f).coerceIn(-360f, 360f),
                     verticalOffset = prefs.getFloat("${prefix}_height", 0f).coerceIn(-1f, 1f),
                     animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0),
+                    visibilityStartFraction = visibilityStart,
+                    visibilityEndFraction = visibilityEnd,
                     animationStartMs = prefs.getLong("${prefix}_animation_start_ms", 0L).coerceIn(0L, 1_800_000L),
                     animationEndMs = prefs.getLong("${prefix}_animation_end_ms", 1_800_000L).coerceIn(1_000L, 1_800_000L)
                 )
@@ -98,6 +107,24 @@ internal object StudioFilamentMovieActorStore {
     }
 
 
+    fun updateVisibilityWindow(context: Context, index: Int, startFraction: Float, endFraction: Float) {
+        require(startFraction.isFinite() && endFraction.isFinite() &&
+            startFraction in 0f..0.99f && endFraction in 0.01f..1f && endFraction > startFraction) {
+            "Character visibility must be a positive portion of the movie timeline."
+        }
+        val current = load(context)
+        if (index !in current.indices) return
+        persist(context, current.map { actor ->
+            if (actor.index == index) actor.copy(
+                visibilityStartFraction = startFraction,
+                visibilityEndFraction = endFraction
+            ) else actor
+        })
+    }
+
+    private fun Float.safeFraction(fallback: Float, minimum: Float, maximum: Float): Float =
+        if (isFinite()) coerceIn(minimum, maximum) else fallback
+
     fun updateAnimationWindow(context: Context, index: Int, startMs: Long, endMs: Long) {
         require(startMs in 0L..1_799_000L) { "Animation start must be within the 30-minute Studio timeline." }
         require(endMs in 1_000L..1_800_000L && endMs > startMs) {
@@ -145,6 +172,8 @@ internal object StudioFilamentMovieActorStore {
                 .remove("${prefix}_animation_index")
                 .remove("${prefix}_animation_start_ms")
                 .remove("${prefix}_animation_end_ms")
+                .remove("${prefix}_visibility_start")
+                .remove("${prefix}_visibility_end")
         }
         val normalized = actors.mapIndexed { index, actor -> actor.copy(index = index) }
         normalized.forEach { actor ->
@@ -156,6 +185,8 @@ internal object StudioFilamentMovieActorStore {
                 .putInt("${prefix}_animation_index", actor.animationIndex)
                 .putLong("${prefix}_animation_start_ms", actor.animationStartMs)
                 .putLong("${prefix}_animation_end_ms", actor.animationEndMs)
+                .putFloat("${prefix}_visibility_start", actor.visibilityStartFraction.safeFraction(0f, 0f, 0.99f))
+                .putFloat("${prefix}_visibility_end", actor.visibilityEndFraction.safeFraction(1f, 0.01f, 1f))
         }
         if (normalized.isEmpty()) {
             editor.remove("model_uri").remove("animation_index")

@@ -38,6 +38,10 @@ internal object StudioFilamentMovieSceneLoader {
             require(metadata.isValid) {
                 "Character ${stored.index + 1}: ${metadata.errors.joinToString(" ")}"
             }
+            val visibilityStartMs = (durationMs * stored.visibilityStartFraction.toDouble()).toLong()
+                .coerceIn(0L, durationMs - 1L)
+            val visibilityEndMs = (durationMs * stored.visibilityEndFraction.toDouble()).toLong()
+                .coerceIn(visibilityStartMs + 1L, durationMs)
             val actor = StudioFilamentMovieActor(
                 actorId = stored.actorId,
                 glbBytes = bytes,
@@ -46,7 +50,9 @@ internal object StudioFilamentMovieSceneLoader {
                     scale = stored.scale,
                     rotationYDegrees = stored.rotationYDegrees,
                     verticalOffset = stored.verticalOffset
-                )
+                ),
+                timelineStartMs = visibilityStartMs,
+                timelineEndMs = visibilityEndMs
             )
             actors += actor
             metadata.animations.getOrNull(stored.animationIndex)?.let { animation ->
