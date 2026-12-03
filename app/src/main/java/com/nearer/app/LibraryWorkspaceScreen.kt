@@ -35,7 +35,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,7 +46,9 @@ import androidx.compose.ui.unit.sp
 import com.nearer.app.bible.BibleWorkspaceScreen
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -114,7 +115,9 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
         collectionLoadFailed = restored.isFailure
         collectionLoading = false
     }
-    val saveScope = rememberCoroutineScope()
+    // This writer is app-process scoped rather than composition scoped: leaving Library
+    // must not cancel a user's pending metadata save.
+    val saveScope = remember(preferences) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     val saveMutex = remember { Mutex() }
     var saveGeneration by remember { mutableStateOf(0L) }
     var query by remember { mutableStateOf("") }
@@ -138,13 +141,11 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
         saveScope.launch {
             saveMutex.withLock {
                 if (generation != saveGeneration) return@withLock
-                withContext(Dispatchers.IO) {
-                    val json = JSONArray()
-                    snapshot.forEach { entry ->
-                        json.put(JSONObject().put("uri", entry.uri.toString()).put("name", entry.name).put("mime", entry.mime).put("kind", entry.kind).put("size", entry.sizeBytes).put("favourite", entry.favourite).put("added", entry.addedAt).put("lastOpened", entry.lastOpenedAt))
-                    }
-                    preferences.edit().putString("entries", json.toString()).apply()
+                val json = JSONArray()
+                snapshot.forEach { entry ->
+                    json.put(JSONObject().put("uri", entry.uri.toString()).put("name", entry.name).put("mime", entry.mime).put("kind", entry.kind).put("size", entry.sizeBytes).put("favourite", entry.favourite).put("added", entry.addedAt).put("lastOpened", entry.lastOpenedAt))
                 }
+                preferences.edit().putString("entries", json.toString()).commit()
             }
         }
     }
