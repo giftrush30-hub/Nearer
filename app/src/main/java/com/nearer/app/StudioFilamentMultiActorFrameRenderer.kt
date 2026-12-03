@@ -23,9 +23,10 @@ internal object StudioFilamentMultiActorFramePolicy {
     const val MAX_ACTORS = StudioFilamentMovieActorStore.MAX_ACTORS
     const val MAX_TOTAL_GLB_BYTES = 96L * 1024L * 1024L
 
-    fun isActorVisibleAt(actor: StudioFilamentMovieActor, presentationTimeUs: Long): Boolean =
-        presentationTimeUs >= actor.timelineStartMs * 1_000L &&
-            presentationTimeUs < actor.timelineEndMs * 1_000L
+    fun isActorVisibleAt(actor: StudioFilamentMovieActor, presentationTimeUs: Long): Boolean {
+        val endUs = if (actor.timelineEndMs == Long.MAX_VALUE) Long.MAX_VALUE else actor.timelineEndMs * 1_000L
+        return presentationTimeUs >= actor.timelineStartMs * 1_000L && presentationTimeUs < endUs
+    }
 
     fun validateTotalGlbBytes(totalBytes: Long): String? = when {
         totalBytes < 0L -> "Total GLB source-data size cannot be negative."
