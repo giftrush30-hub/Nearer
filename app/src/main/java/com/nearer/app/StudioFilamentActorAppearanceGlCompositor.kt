@@ -136,18 +136,31 @@ internal class StudioFilamentActorAppearanceGlCompositor(
     }
 
     private fun createResources() {
-        val textures = IntArray(1)
-        GLES20.glGenTextures(1, textures, 0)
-        backdropTexture = textures[0]
-        check(backdropTexture != 0) { "Unable to allocate actor compositor backdrop texture." }
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, backdropTexture)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
-        checkGl("allocating actor compositor backdrop")
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        // Resource creation can happen while Media3 has another effect's texture bound.
+        // Restore that binding and active unit instead of leaking initialization state upstream.
+        val previousActiveTexture = IntArray(1).also {
+            GLES20.glGetIntegerv(GLES20.GL_ACTIVE_TEXTURE, it, 0)
+        }[0]
+        val previousTextureBinding = IntArray(1)
+        try {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glGetIntegerv(GLES20.GL_TEXTURE_BINDING_2D, previousTextureBinding, 0)
+            val textures = IntArray(1)
+            GLES20.glGenTextures(1, textures, 0)
+            backdropTexture = textures[0]
+            check(backdropTexture != 0) { "Unable to allocate actor compositor backdrop texture." }
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, backdropTexture)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+            checkGl("allocating actor compositor backdrop")
+        } finally {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, previousTextureBinding[0])
+            GLES20.glActiveTexture(previousActiveTexture)
+        }
 
         val vertexSource = """
             attribute vec4 aPosition;
