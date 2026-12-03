@@ -5391,17 +5391,21 @@ private fun NeaRerHome(
                     folderNotice = phoneFolderNotice,
                     hasSavedFolder = hasSavedPhoneFolder,
                     onForgetSavedFolder = {
-                        phoneFolderTreeUri?.let { uri ->
-                            runCatching {
-                                context.contentResolver.releasePersistableUriPermission(
-                                    uri,
-                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                )
+                        if (!folderPreferencesLoaded) {
+                            phoneFolderNotice = "Loading saved folder access. Please try again in a moment."
+                        } else {
+                            phoneFolderTreeUri?.let { uri ->
+                                runCatching {
+                                    context.contentResolver.releasePersistableUriPermission(
+                                        uri,
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    )
+                                }
                             }
+                            phoneFolderTreeUri = null
+                            folderPreferences.value.edit().remove("tree_uri").apply()
+                            phoneFolderNotice = "Saved folder access forgotten."
                         }
-                        phoneFolderTreeUri = null
-                        folderPreferences.value.edit().remove("tree_uri").apply()
-                        phoneFolderNotice = "Saved folder access forgotten."
                     },
                     onStopOpenSend = {
                         openSendManager?.close()
