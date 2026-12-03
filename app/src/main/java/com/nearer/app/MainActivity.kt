@@ -1441,7 +1441,7 @@ class MainActivity : ComponentActivity() {
 
     private fun restoreRecentlySeen() {
         lifecycleScope.launch {
-            val restored = try {
+            val restored: Map<String, NearbyPerson> = try {
                 withContext(Dispatchers.IO) {
                     synchronized(recentlySeenPersistenceLock) {
                         val array = org.json.JSONArray(
