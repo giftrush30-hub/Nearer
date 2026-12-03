@@ -18,7 +18,7 @@ class StudioFilamentMovieActorStoreTest {
         context.getSharedPreferences("nearer_studio_3d_scene", Context.MODE_PRIVATE)
             .edit().clear().commit()
         listOf("movie-a", "movie-b").forEach { id ->
-            context.getSharedPreferences("nearer_studio_3d_scene_project_$id", Context.MODE_PRIVATE)
+            context.getSharedPreferences("nearer_studio_3d_scene_$id", Context.MODE_PRIVATE)
                 .edit().clear().commit()
         }
     }
