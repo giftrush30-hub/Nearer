@@ -5800,8 +5800,8 @@ private fun NeaRerHome(
                         Text("One place to chat, share and have fun.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text("Your chats come first. You can find more things to enjoy here whenever you need them.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("Open chats") }
-                            Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("Find people") }
+                            Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Open chats") }
+                            Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Find people") }
                         }
                     }
                 }
@@ -5889,13 +5889,13 @@ private fun NeaRerHome(
                             enabled = nameDraft.isNotBlank() && nameDraft.trim() != displayName,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
                         ) { Text("Save profile", fontWeight = FontWeight.Bold) }
                         Button(
                             onClick = { showProfileEditor = true },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
                         ) { Text("Edit name, avatar and photo", fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -5938,7 +5938,7 @@ private fun NeaRerHome(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
                         ) { Text("Share NeaRer link", fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -5967,7 +5967,7 @@ private fun NeaRerHome(
                         Surface(
                             modifier = Modifier.weight(1f).padding(horizontal = 2.dp),
                             shape = RoundedCornerShape(13.dp),
-                            color = if (selected) Mint.copy(alpha = 0.18f) else Panel
+                            color = if (selected) Gold.copy(alpha = 0.12f) else Panel
                         ) {
                             Column(
                                 modifier = Modifier.clickable { selectedTab = item.label }.padding(vertical = 8.dp),
