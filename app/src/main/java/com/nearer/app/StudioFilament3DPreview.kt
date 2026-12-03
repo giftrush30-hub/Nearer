@@ -240,26 +240,26 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                 }
 
                 var remainingBytes = StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
-                buildList {
-                    sceneActors.forEach { actor ->
-                        ioContext.ensureActive()
-                        require(remainingBytes > 0L) {
-                            "The combined character files exceed the 96 MiB scene import limit."
-                        }
-                        val perActorLimit = minOf(
-                            StudioGlbBoundedReader.DEFAULT_MAX_BYTES.toLong(),
-                            remainingBytes
-                        ).toInt()
-                        val bytes = readLocalGlb(
-                            context,
-                            Uri.parse(actor.uri),
-                            maxBytes = perActorLimit,
-                            onChunkRead = { ioContext.ensureActive() }
-                        )
-                        remainingBytes -= bytes.size.toLong()
-                        add(actor to bytes)
+                val loadedSources = mutableListOf<Pair<StudioFilamentStoredActor, ByteArray>>()
+                for (actor in sceneActors) {
+                    ioContext.ensureActive()
+                    require(remainingBytes > 0L) {
+                        "The combined character files exceed the 96 MiB scene import limit."
                     }
+                    val perActorLimit = minOf(
+                        StudioGlbBoundedReader.DEFAULT_MAX_BYTES.toLong(),
+                        remainingBytes
+                    ).toInt()
+                    val bytes = readLocalGlb(
+                        context,
+                        Uri.parse(actor.uri),
+                        maxBytes = perActorLimit,
+                        onChunkRead = { ioContext.ensureActive() }
+                    )
+                    remainingBytes -= bytes.size.toLong()
+                    loadedSources.add(actor to bytes)
                 }
+                loadedSources
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
