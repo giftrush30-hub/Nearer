@@ -29,6 +29,6 @@ class StudioFilamentPreviewVisibilityPolicyTest {
 
     @Test fun invalidAndEmptyWindowsFailClosed() {
         assertFalse(StudioFilamentPreviewVisibilityPolicy.isVisibleAt(actor(0.8f, 0.2f), 900_000L))
-        assertFalse(StudioFilamentPreviewVisibilityPolicy.isVisibleAt(actor(Float.NaN, 1f), -1L))
+        assertFalse(StudioFilamentPreviewVisibilityPolicy.isVisibleAt(actor(Float.NaN, 1f), 900_000L))
     }
 }
