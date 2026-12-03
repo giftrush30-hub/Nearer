@@ -12,10 +12,11 @@ internal class StudioFilamentPreviewClock {
     fun advance(frameTimeNanos: Long, playing: Boolean): Long {
         require(frameTimeNanos >= 0L)
         val previous = previousFrameNanos
+        val monotonicFrameTime = previous?.let { maxOf(it, frameTimeNanos) } ?: frameTimeNanos
         if (previous != null && wasPlaying) {
-            elapsedNanos = Math.addExact(elapsedNanos, (frameTimeNanos - previous).coerceAtLeast(0L))
+            elapsedNanos = Math.addExact(elapsedNanos, monotonicFrameTime - previous)
         }
-        previousFrameNanos = frameTimeNanos
+        previousFrameNanos = monotonicFrameTime
         wasPlaying = playing
         return elapsedNanos
     }
