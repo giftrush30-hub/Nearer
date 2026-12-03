@@ -26,7 +26,7 @@ internal data class StudioFilamentStoredActor(
 
 internal object StudioFilamentMovieActorStore {
     private const val LEGACY_PREFERENCES = "nearer_studio_3d_scene"
-    private fun preferences(context: Context, projectId: String) = context.getSharedPreferences(if (projectId == "workspace") LEGACY_PREFERENCES else "${LEGACY_PREFERENCES}_project_$projectId", Context.MODE_PRIVATE)
+    private fun preferences(context: Context, projectId: String) = context.getSharedPreferences(if (projectId == "workspace") LEGACY_PREFERENCES else "${LEGACY_PREFERENCES}_$projectId", Context.MODE_PRIVATE)
     private const val COUNT = "actor_count"
     const val MAX_ACTORS = 7
 
