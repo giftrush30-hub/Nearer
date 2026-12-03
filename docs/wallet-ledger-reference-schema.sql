@@ -185,3 +185,24 @@ END;
 -- 7. never derive creator earnings from CUSTOMER_DEPOSIT_EXCLUDED or
 --    INTERNAL_TRANSFER_EXCLUDED lines;
 -- 8. use compensating journals for refunds/reversals and retain audit history.
+
+CREATE TRIGGER IF NOT EXISTS wallet_entries_insert_only_into_draft
+BEFORE INSERT ON wallet_entries
+WHEN (SELECT journal_state FROM wallet_journals WHERE journal_id = NEW.journal_id) <> 'DRAFT'
+BEGIN
+    SELECT RAISE(ABORT, 'Entries can only be added while a journal is DRAFT.');
+END;
+
+CREATE TRIGGER IF NOT EXISTS wallet_posted_journals_no_update
+BEFORE UPDATE ON wallet_journals
+WHEN OLD.journal_state IN ('POSTED','REVERSED')
+BEGIN
+    SELECT RAISE(ABORT, 'Posted Wallet journals are immutable; use a compensating journal.');
+END;
+
+CREATE TRIGGER IF NOT EXISTS wallet_posted_journals_no_delete_draft_guard
+BEFORE DELETE ON wallet_journals
+WHEN OLD.journal_state <> 'DRAFT'
+BEGIN
+    SELECT RAISE(ABORT, 'Posted Wallet journals cannot be deleted.');
+END;
