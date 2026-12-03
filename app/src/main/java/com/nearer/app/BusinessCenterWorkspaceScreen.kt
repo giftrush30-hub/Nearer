@@ -419,7 +419,9 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                 }
             }
         }
-        if (catalogueReadOnly) {
+        if (catalogueLoading) {
+            Text("Opening your saved catalogue…", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+        } else if (catalogueReadOnly) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Catalogue protected", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -478,7 +480,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                     }
                                     context.startActivity(Intent.createChooser(shareIntent, "Share business listing"))
                                 }
-                            }, enabled = profileSaved && !catalogueReadOnly, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                            }, enabled = profileSaved && !catalogueLoading && !catalogueReadOnly, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                                 Text("Share listing", fontWeight = FontWeight.Bold)
                             }
                             Text("EDIT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueLoading && !catalogueReadOnly) { editDraft(draft) }.padding(10.dp))
@@ -493,7 +495,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                 }
             }
         }
-        if (catalogueReadOnly) {
+        if (!catalogueLoading && catalogueReadOnly) {
             Text("This catalogue was written by an unsupported or damaged version. NeaRer has preserved its stored data and disabled edits so it is not overwritten.", color = Gold, fontSize = 11.sp, lineHeight = 16.sp)
         }
         if (statusMessage.isNotBlank()) Text(statusMessage, color = Mint, fontSize = 11.sp, lineHeight = 16.sp)
