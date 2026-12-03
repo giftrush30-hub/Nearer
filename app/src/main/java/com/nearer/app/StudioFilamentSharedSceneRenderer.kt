@@ -232,14 +232,20 @@ internal class StudioFilamentSharedSceneRenderer(
                 // compositor callback copies and draws into the intended composition surface.
                 val outputFramebuffer = IntArray(1)
                 GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, outputFramebuffer, 0)
-                sharedView.setVisibleLayers(0xFF, loaded.compositePass.visibilityBit)
-                sharedRenderer.renderStandaloneView(sharedView)
-                val fence = sharedEngine.createFence()
-                val status = Fence.waitAndDestroy(fence, Fence.Mode.FLUSH)
-                check(status == Fence.FenceStatus.CONDITION_SATISFIED) {
-                    "Filament did not complete actor ${plannedActor.actorId}'s isolated GPU pass."
+                try {
+                    sharedView.setVisibleLayers(0xFF, loaded.compositePass.visibilityBit)
+                    sharedRenderer.renderStandaloneView(sharedView)
+                    val fence = sharedEngine.createFence()
+                    val status = Fence.waitAndDestroy(fence, Fence.Mode.FLUSH)
+                    check(status == Fence.FenceStatus.CONDITION_SATISFIED) {
+                        "Filament did not complete actor ${plannedActor.actorId}'s isolated GPU pass."
+                    }
+                } finally {
+                    // Restore Media3's target even if Filament rendering or fence completion
+                    // fails; otherwise the export pipeline may continue drawing into Filament's
+                    // off-screen target after this effect reports the frame failure.
+                    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, outputFramebuffer[0])
                 }
-                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, outputFramebuffer[0])
                 // The consumer must finish sampling before the shared target is reused.
                 consume(loaded.compositePass, loaded.spec, importedTextureId)
                 GLES20.glFinish()
