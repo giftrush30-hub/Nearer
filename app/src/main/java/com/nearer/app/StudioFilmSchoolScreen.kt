@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -290,7 +292,20 @@ private fun StudioFilmSchoolIllustration(lessonId: String, modifier: Modifier = 
     val blue = Color(0xFF4F86E8)
     val pale = Color(0xFFEAF0FF)
     val dark = Color(0xFF17233D)
-    Canvas(modifier = modifier) {
+    val illustrationDescription = when (lessonId) {
+        "trim-video", "split-clip", "join-clips", "first-movie", "continue-later" -> "Illustration of video clips arranged on an editing timeline"
+        "add-sound", "record-voice", "mix-audio" -> "Illustration of a microphone and audio sound waves"
+        "add-words" -> "Illustration of a title placed over a video"
+        "replace-background" -> "Illustration of a subject in front of a replacement landscape"
+        "looks-and-effects" -> "Illustration of a movie effects frame"
+        "export-quality", "save-movie" -> "Illustration of a movie being saved as a finished video"
+        "edit-photo" -> "Illustration of a photo being edited"
+        "3d-character" -> "Illustration of a 3D character"
+        "transitions" -> "Illustration of two video clips blending together"
+        "shape-warp" -> "Illustration of a picture adjustment control"
+        else -> "Film School lesson illustration"
+    }
+    Canvas(modifier = modifier.semantics { contentDescription = illustrationDescription }) {
         val w = size.width
         val h = size.height
         drawRoundRect(dark, size = Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(22f, 22f))
