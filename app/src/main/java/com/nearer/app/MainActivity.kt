@@ -1987,9 +1987,9 @@ class MainActivity : ComponentActivity() {
                 emptyList()
             }
             // Keep any transfers recorded while the disk snapshot was being decoded.
-            val merged = StartupRestorePolicy.mergeByKey(
-                restored, nearbyTransferHistory.toList()
-            ) { record -> "${record.direction}|${record.fileName}|${record.bytes}|${record.timestamp}" }
+            // Transfer records have no stable ID. Append the live snapshot rather than
+            // guessing identity from filename/size/time and accidentally dropping a real transfer.
+            val merged = restored + nearbyTransferHistory.toList()
             nearbyTransferHistory.clear()
             nearbyTransferHistory.addAll(merged)
         }
