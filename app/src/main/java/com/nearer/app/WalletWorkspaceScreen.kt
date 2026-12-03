@@ -580,6 +580,8 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
             }
         }
 
+        WalletCommerceReadinessPanel()
+
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
                 "MORE WALLET SERVICES",
