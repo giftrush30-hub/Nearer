@@ -40,7 +40,7 @@ internal object StudioFilamentActorCompositingPlanner {
     const val MAX_ACTORS = 7
     const val MAX_MASKS_PER_ACTOR = 8
     const val BYTES_PER_PIXEL = 16 // one RGBA8+depth actor target plus two RGBA8 ping-pong targets
-    const val MAX_TARGET_BYTES = 128L * 1024L * 1024L
+    const val MAX_TARGET_BYTES = 120L * 1024L * 1024L
 
     fun plan(width: Int, height: Int, actors: List<StudioFilamentActorAppearance>): StudioFilamentActorCompositingPlan {
         val errors = mutableListOf<String>()
@@ -62,7 +62,7 @@ internal object StudioFilamentActorCompositingPlanner {
         }
         val estimated = if (width > 0 && height > 0) width.toLong() * height.toLong() * BYTES_PER_PIXEL else 0L
         if (estimated > MAX_TARGET_BYTES) {
-            errors += "The reusable actor and blend targets exceed Studio's 128 MiB GPU target budget."
+            errors += "The reusable actor and blend targets exceed Studio's 120 MiB GPU target budget."
         }
         val passes = if (errors.isEmpty()) {
             actors.sortedWith(compareBy<StudioFilamentActorAppearance> { it.zIndex }.thenBy { it.actorId })
