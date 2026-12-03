@@ -364,3 +364,21 @@ Research sources:
 6. Exact-head automated tests and a later owner-led physical-device security/acceptance review.
 
 Current state: the Wallet remains a development-only, local draft workspace. The encryption, production recovery, provider, regulatory and live-money gates above are open.
+
+## Regulatory and provider research refresh — 2026-12-03
+
+This section records current source checks for the Nigeria-first operating model. It is product architecture guidance, not legal advice or a determination that NeaRer is licensed.
+
+- The CBN's current Payment Service Providers register lists Paystack Payment Limited and Flutterwave Technology Solutions Limited in the Switching & Processing category, and separately lists licensed Mobile Money Operators. The CBN's licence-category framework states that only MMOs are permitted to hold customer funds; other payment-service categories are not permitted to do so. NeaRer must not treat a gateway/switching integration as authority to custody customer balances.
+- The CBN circular dated 15 June 2026 on market structure, beneficial ownership and data localisation requires Nigerian payments transaction data generated within Nigeria to be stored and managed in Nigeria, with compliance effective 1 January 2027. Any future server-side Wallet ledger, webhook/event archive, reconciliation store and support/audit trail must be designed with Nigeria data-residency requirements and applicable data-protection rules in mind. Provider hosting and subprocessors must be assessed before go-live.
+- Paystack's official Dedicated Virtual Account documentation describes reusable NGN account numbers linked to a business/customer record, says the feature requires the business to complete go-live, and describes server-side transaction/webhook handling. It is a possible inbound collection rail subject to provider onboarding and legal operating model; it is not itself proof that NeaRer may hold stored value or operate a wallet.
+- Provider pricing, eligibility and API terms can change. Fees must be fetched/configured from an approved server-side quote and shown before confirmation; never hardcode a promotional/current fee as a permanent promise.
+
+Sources checked:
+- CBN Payment Service Providers register: https://www.cbn.gov.ng/PaymentsSystem/PSPs.html
+- CBN 2020 licence categorisation circular and permissible activities: https://www.cbn.gov.ng/out/2020/ccd/categorization%20of%20psps.pdf
+- CBN 15 June 2026 data-localisation / market-structure circular: https://www.cbn.gov.ng/Out/2026/CCD/CIRCULAR%20ON%20INTRODUCTION%20OF%20MARKET%20STRUCTURE%20REQUIREMENTS%2C%20DATA%20LOCALISATION%2C%20ULTIMATE%20BENEFICIAL%20OWNERSHIP%20DISCLOSURE%2C%20AND%20SYSTEMIC%20OVERSIGHT%20MEASURES%20IN%20THE%20NIGERIA%20PAYMENTS%20SYSTEM.pdf
+- Paystack Dedicated Virtual Accounts: https://paystack.com/docs/v2/payments/channels/dedicated-virtual-accounts
+- Paystack support: https://support.paystack.com/en/articles/2124866
+
+Implementation consequence: keep Wallet's current offline/local draft workspace separate from any stored-value ledger. The production ledger must be server-authoritative, double-entry, idempotent, reconciled to provider/bank events, and operated by an appropriately authorised entity/partner. Local-only records are never proof of funds or settlement.
