@@ -25,12 +25,13 @@ internal data class StudioFilamentStoredActor(
 }
 
 internal object StudioFilamentMovieActorStore {
-    private const val PREFERENCES = "nearer_studio_3d_scene"
+    private const val LEGACY_PREFERENCES = "nearer_studio_3d_scene"
+    private fun preferences(context: Context, projectId: String) = context.getSharedPreferences(if (projectId == "workspace") LEGACY_PREFERENCES else "${LEGACY_PREFERENCES}_$projectId", Context.MODE_PRIVATE)
     private const val COUNT = "actor_count"
     const val MAX_ACTORS = 7
 
-    fun load(context: Context): List<StudioFilamentStoredActor> {
-        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    fun load(context: Context, projectId: String = "workspace"): List<StudioFilamentStoredActor> {
+        val prefs = preferences(context, projectId)
         val count = prefs.getInt(COUNT, 0).coerceIn(0, MAX_ACTORS)
         if (count == 0) {
             // Migrate the original single-model preference without losing its transform/animation.
@@ -81,20 +82,20 @@ internal object StudioFilamentMovieActorStore {
         }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
     }
 
-    fun add(context: Context, uri: String): List<StudioFilamentStoredActor> {
+    fun add(context: Context, uri: String, projectId: String = "workspace"): List<StudioFilamentStoredActor> {
         require(uri.isNotBlank()) { "Choose a valid local GLB model." }
-        val current = load(context)
+        val current = load(context, projectId)
         require(current.size < MAX_ACTORS) { "A movie can contain up to seven 3D characters." }
         require(current.none { it.uri == uri }) { "That character is already in this scene." }
-        return persist(context, current + StudioFilamentStoredActor(current.size, uri))
+        return persist(context, current + StudioFilamentStoredActor(current.size, uri), projectId)
     }
 
-    fun replace(context: Context, index: Int, uri: String): List<StudioFilamentStoredActor> {
+    fun replace(context: Context, index: Int, uri: String, projectId: String = "workspace"): List<StudioFilamentStoredActor> {
         require(uri.isNotBlank()) { "Choose a valid local GLB model." }
-        val current = load(context)
+        val current = load(context, projectId)
         require(index in current.indices)
         require(current.none { it.index != index && it.uri == uri }) { "That character is already in this scene." }
-        return persist(context, current.map { if (it.index == index) it.copy(uri = uri, animationIndex = 0) else it })
+        return persist(context, current.map { if (it.index == index) it.copy(uri = uri, animationIndex = 0) else it }, projectId)
     }
 
     fun updateTransform(
@@ -102,9 +103,10 @@ internal object StudioFilamentMovieActorStore {
         index: Int,
         scale: Float,
         rotationYDegrees: Float,
-        verticalOffset: Float
+        verticalOffset: Float,
+        projectId: String = "workspace"
     ) {
-        val current = load(context)
+        val current = load(context, projectId)
         if (index !in current.indices) return
         persist(context, current.map {
             if (it.index == index) it.copy(
@@ -112,83 +114,84 @@ internal object StudioFilamentMovieActorStore {
                 rotationYDegrees = rotationYDegrees.coerceIn(-360f, 360f),
                 verticalOffset = verticalOffset.coerceIn(-1f, 1f)
             ) else it
-        })
+        }, projectId)
     }
 
-    fun updateAnimation(context: Context, index: Int, animationIndex: Int) {
-        val current = load(context)
+    fun updateAnimation(context: Context, index: Int, animationIndex: Int, projectId: String = "workspace") {
+        val current = load(context, projectId)
         if (index !in current.indices) return
         persist(context, current.map {
             if (it.index == index) it.copy(animationIndex = animationIndex.coerceAtLeast(0)) else it
-        })
+        }, projectId)
     }
 
 
-    fun updateVisibilityWindow(context: Context, index: Int, startFraction: Float, endFraction: Float) {
+    fun updateVisibilityWindow(context: Context, index: Int, startFraction: Float, endFraction: Float, projectId: String = "workspace") {
         require(startFraction.isFinite() && endFraction.isFinite() &&
             startFraction in 0f..0.99f && endFraction in 0.01f..1f && endFraction > startFraction) {
             "Character visibility must be a positive portion of the movie timeline."
         }
-        val current = load(context)
+        val current = load(context, projectId)
         if (index !in current.indices) return
         persist(context, current.map { actor ->
             if (actor.index == index) actor.copy(
                 visibilityStartFraction = startFraction,
                 visibilityEndFraction = endFraction
             ) else actor
-        })
+        }, projectId)
     }
 
-    fun updateAppearance(context: Context, index: Int, opacity: Float, mask: StudioFilamentActorMask, blendMode: StudioVisualBlendMode) {
-        val current = load(context)
+    fun updateAppearance(context: Context, index: Int, opacity: Float, mask: StudioFilamentActorMask, blendMode: StudioVisualBlendMode, projectId: String = "workspace") {
+        val current = load(context, projectId)
         if (index !in current.indices) return
         val safeMask = mask.copy(
             centerX = mask.centerX.safeFraction(0.5f, 0f, 1f), centerY = mask.centerY.safeFraction(0.5f, 0f, 1f),
             radiusX = mask.radiusX.safeFraction(0.48f, 0.05f, 0.5f), radiusY = mask.radiusY.safeFraction(0.48f, 0.05f, 0.5f),
             feather = mask.feather.safeFraction(0.04f, 0f, 0.25f)
         )
-        persist(context, current.map { a -> if (a.index == index) a.copy(opacity=opacity.safeFraction(1f,0f,1f), mask=safeMask, blendMode=blendMode) else a })
+        persist(context, current.map { a -> if (a.index == index) a.copy(opacity=opacity.safeFraction(1f,0f,1f), mask=safeMask, blendMode=blendMode) else a }, projectId)
     }
 
     private fun Float.safeFraction(fallback: Float, minimum: Float, maximum: Float): Float =
         if (isFinite()) coerceIn(minimum, maximum) else fallback
 
-    fun updateAnimationWindow(context: Context, index: Int, startMs: Long, endMs: Long) {
+    fun updateAnimationWindow(context: Context, index: Int, startMs: Long, endMs: Long, projectId: String = "workspace") {
         require(startMs in 0L..1_799_000L) { "Animation start must be within the 30-minute Studio timeline." }
         require(endMs in 1_000L..1_800_000L && endMs > startMs) {
             "Animation end must be after its start and within the 30-minute Studio timeline."
         }
-        val current = load(context)
+        val current = load(context, projectId)
         if (index !in current.indices) return
         persist(context, current.map {
             if (it.index == index) it.copy(animationStartMs = startMs, animationEndMs = endMs) else it
-        })
+        }, projectId)
     }
 
-    fun remove(context: Context, index: Int): List<StudioFilamentStoredActor> {
-        val current = load(context)
+    fun remove(context: Context, index: Int, projectId: String = "workspace"): List<StudioFilamentStoredActor> {
+        val current = load(context, projectId)
         require(index in current.indices)
-        return persist(context, current.filterNot { it.index == index })
+        return persist(context, current.filterNot { it.index == index }, projectId)
     }
 
-    fun move(context: Context, index: Int, direction: Int): List<StudioFilamentStoredActor> {
+    fun move(context: Context, index: Int, direction: Int, projectId: String = "workspace"): List<StudioFilamentStoredActor> {
         require(direction == -1 || direction == 1)
-        val current = load(context).toMutableList()
+        val current = load(context, projectId).toMutableList()
         require(index in current.indices)
         val target = index + direction
         if (target !in current.indices) return current
         val selected = current[index]
         current[index] = current[target]
         current[target] = selected
-        return persist(context, current)
+        return persist(context, current, projectId)
     }
 
     private fun persist(
         context: Context,
-        actors: List<StudioFilamentStoredActor>
+        actors: List<StudioFilamentStoredActor>,
+        projectId: String
     ): List<StudioFilamentStoredActor> {
         require(actors.size <= MAX_ACTORS)
-        val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val prefs = preferences(context, projectId)
         val editor = prefs.edit().putInt(COUNT, actors.size)
         val oldCount = prefs.getInt(COUNT, 0).coerceIn(0, MAX_ACTORS)
         repeat(oldCount.coerceAtLeast(actors.size)) { index ->

@@ -100,7 +100,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
     }
 
     if (threeDScene) {
-        StudioFilament3DPreview(onBack = { threeDScene = false })
+        StudioFilament3DPreview(projectId = selectedVideoProjectId ?: "workspace", onBack = { threeDScene = false })
     } else if (filmSchool) {
         StudioFilmSchoolScreen(onBack = { filmSchool = false })
     } else if (videoTimeline && selectedVideoProjectId != null) {
@@ -153,8 +153,9 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                     Text("▤  Make or continue a movie", fontWeight = FontWeight.Bold)
                 }
                 Button(onClick = { threeDScene = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                    Text("◇  Preview a 3D model or its built-in animations", fontWeight = FontWeight.Bold)
+                    Text(if (selectedVideoProjectId != null) "◇  Edit this movie’s 3D characters" else "◇  Preview a 3D model or its built-in animations", fontWeight = FontWeight.Bold)
                 }
+                if (selectedVideoProjectId != null) Text("Your selected movie keeps its own characters, movement and scene settings.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                 Button(onClick = { filmSchool = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                     Text("▶  Teach me how to make movies", fontWeight = FontWeight.Bold)
                 }

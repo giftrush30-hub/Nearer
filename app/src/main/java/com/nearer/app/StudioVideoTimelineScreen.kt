@@ -678,8 +678,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    val remembered3DModelUri = context.getSharedPreferences("nearer_studio_3d_scene", android.content.Context.MODE_PRIVATE)
-        .getString("model_uri", null)
+    val remembered3DModelUri = context.getSharedPreferences(
+        if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId",
+        android.content.Context.MODE_PRIVATE
+    ).getString("model_uri", null)
 
     LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset, remembered3DModelUri) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
@@ -769,7 +771,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 context,
                                 clips.firstOrNull { !it.isImage }?.uri,
                                 hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
-                            )
+                            ),
+                            projectId = projectId
                         )
                     }
                     if (scene != null) {
@@ -1838,7 +1841,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 context,
                                                 clips.firstOrNull { !it.isImage }?.uri,
                                                 hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
-                                            )
+                                            ),
+                                            projectId = projectId
                                         )
                                     }
                                 ),

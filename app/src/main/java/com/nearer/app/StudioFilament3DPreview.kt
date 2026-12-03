@@ -106,12 +106,12 @@ internal fun readLocalGlb(
 }
 
 @Composable
-internal fun StudioFilament3DPreview(onBack: () -> Unit) {
+internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: () -> Unit) {
     val context = LocalContext.current
-    val scenePreferences = remember(context) { context.getSharedPreferences("nearer_studio_3d_scene", android.content.Context.MODE_PRIVATE) }
-    var sceneActors by remember(context) { mutableStateOf(StudioFilamentMovieActorStore.load(context)) }
-    var selectedActorIndex by remember(context) { mutableStateOf(0) }
-    var selectedModelUri by remember(context) {
+    val scenePreferences = remember(context, projectId) { context.getSharedPreferences(if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId", android.content.Context.MODE_PRIVATE) }
+    var sceneActors by remember(context, projectId) { mutableStateOf(StudioFilamentMovieActorStore.load(context, projectId)) }
+    var selectedActorIndex by remember(context, projectId) { mutableStateOf(0) }
+    var selectedModelUri by remember(context, projectId) {
         mutableStateOf(sceneActors.firstOrNull()?.uri?.let(Uri::parse) ?: scenePreferences.getString("model_uri", null)?.let(Uri::parse))
     }
     var addActorAfterPicker by remember { mutableStateOf(false) }
@@ -120,46 +120,46 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var surfaceAttached by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Choose a local GLB character to begin.") }
     var animationCount by remember { mutableStateOf(0) }
-    var animationIndex by remember(context) {
+    var animationIndex by remember(context, projectId) {
         mutableStateOf(sceneActors.firstOrNull()?.animationIndex ?: scenePreferences.getInt("animation_index", 0).coerceAtLeast(0))
     }
     var animationPlaying by remember { mutableStateOf(true) }
-    var modelScale by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.scale ?: scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
-    var modelRotationY by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.rotationYDegrees ?: scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
-    var modelHeight by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
-    var visibilityStart by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.visibilityStartFraction ?: 0f) }
-    var visibilityEnd by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.visibilityEndFraction ?: 1f) }
-    var animationStartSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationStartMs ?: 0L) / 1_000f) }
-    var animationEndSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationEndMs ?: 1_800_000L) / 1_000f) }
-    LaunchedEffect(animationIndex, selectedActorIndex) {
+    var modelScale by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.scale ?: scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
+    var modelRotationY by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.rotationYDegrees ?: scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
+    var modelHeight by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
+    var visibilityStart by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.visibilityStartFraction ?: 0f) }
+    var visibilityEnd by remember(context, projectId) { mutableStateOf(sceneActors.firstOrNull()?.visibilityEndFraction ?: 1f) }
+    var animationStartSeconds by remember(context, projectId) { mutableStateOf((sceneActors.firstOrNull()?.animationStartMs ?: 0L) / 1_000f) }
+    var animationEndSeconds by remember(context, projectId) { mutableStateOf((sceneActors.firstOrNull()?.animationEndMs ?: 1_800_000L) / 1_000f) }
+    LaunchedEffect(projectId, animationIndex, selectedActorIndex) {
         scenePreferences.edit().putInt("animation_index", animationIndex).apply()
-        StudioFilamentMovieActorStore.updateAnimation(context, selectedActorIndex, animationIndex)
-        sceneActors = StudioFilamentMovieActorStore.load(context)
+        StudioFilamentMovieActorStore.updateAnimation(context, selectedActorIndex, animationIndex, projectId)
+        sceneActors = StudioFilamentMovieActorStore.load(context, projectId)
     }
-    LaunchedEffect(modelScale, modelRotationY, modelHeight, selectedActorIndex) {
+    LaunchedEffect(projectId, modelScale, modelRotationY, modelHeight, selectedActorIndex) {
         delay(180)
         scenePreferences.edit().putFloat("scale", modelScale)
             .putFloat("rotation_y", modelRotationY).putFloat("height", modelHeight).apply()
         StudioFilamentMovieActorStore.updateTransform(
-            context, selectedActorIndex, modelScale, modelRotationY, modelHeight
+            context, selectedActorIndex, modelScale, modelRotationY, modelHeight, projectId
         )
-        sceneActors = StudioFilamentMovieActorStore.load(context)
+        sceneActors = StudioFilamentMovieActorStore.load(context, projectId)
     }
-    LaunchedEffect(visibilityStart, visibilityEnd, selectedActorIndex) {
+    LaunchedEffect(projectId, visibilityStart, visibilityEnd, selectedActorIndex) {
         delay(180)
         val start = visibilityStart.coerceIn(0f, 0.99f)
         val end = visibilityEnd.coerceIn(start + 0.01f, 1f)
-        StudioFilamentMovieActorStore.updateVisibilityWindow(context, selectedActorIndex, start, end)
-        sceneActors = StudioFilamentMovieActorStore.load(context)
+        StudioFilamentMovieActorStore.updateVisibilityWindow(context, selectedActorIndex, start, end, projectId)
+        sceneActors = StudioFilamentMovieActorStore.load(context, projectId)
     }
-    LaunchedEffect(animationStartSeconds, animationEndSeconds, selectedActorIndex) {
+    LaunchedEffect(projectId, animationStartSeconds, animationEndSeconds, selectedActorIndex) {
         delay(180)
         val startMs = (animationStartSeconds.coerceIn(0f, 1799f) * 1_000f).toLong()
         val endMs = (animationEndSeconds.coerceIn(startMs / 1_000f + 1f, 1800f) * 1_000f).toLong()
-        StudioFilamentMovieActorStore.updateAnimationWindow(context, selectedActorIndex, startMs, endMs)
-        sceneActors = StudioFilamentMovieActorStore.load(context)
+        StudioFilamentMovieActorStore.updateAnimationWindow(context, selectedActorIndex, startMs, endMs, projectId)
+        sceneActors = StudioFilamentMovieActorStore.load(context, projectId)
     }
-    LaunchedEffect(previewSession, sceneActors) {
+    LaunchedEffect(projectId, previewSession, sceneActors) {
         runCatching { previewSession?.updateActors(sceneActors) }
             .onFailure { status = "Could not update the multi-character preview: ${it.message ?: "invalid settings"}" }
     }
@@ -175,14 +175,14 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             if (canRemember) {
                 runCatching {
                     sceneActors = if (addActorAfterPicker) {
-                        StudioFilamentMovieActorStore.add(context, uri.toString())
+                        StudioFilamentMovieActorStore.add(context, uri.toString(), projectId)
                     } else if (sceneActors.isEmpty()) {
-                        StudioFilamentMovieActorStore.add(context, uri.toString())
+                        StudioFilamentMovieActorStore.add(context, uri.toString(), projectId)
                     } else {
-                        StudioFilamentMovieActorStore.replace(context, selectedActorIndex, uri.toString())
+                        StudioFilamentMovieActorStore.replace(context, selectedActorIndex, uri.toString(), projectId)
                     }
                 }.onSuccess {
-                    sceneActors = StudioFilamentMovieActorStore.load(context)
+                    sceneActors = StudioFilamentMovieActorStore.load(context, projectId)
                     if (addActorAfterPicker) selectedActorIndex = sceneActors.lastIndex
                     selectedModelUri = uri
                     val active = sceneActors.getOrNull(selectedActorIndex)
@@ -212,7 +212,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(viewer, sceneActors.map { it.uri }) {
+    LaunchedEffect(projectId, viewer, sceneActors.map { it.uri }) {
         val activeViewer = viewer ?: return@LaunchedEffect
         if (sceneActors.isEmpty()) {
             runCatching { previewSession?.replaceActors(emptyList()) }
@@ -404,7 +404,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                             Button(
                                 onClick = {
                                     val selectedUri = selectedModelUri?.toString()
-                                    val updated = StudioFilamentMovieActorStore.move(context, actor.index, -1)
+                                    val updated = StudioFilamentMovieActorStore.move(context, actor.index, -1, projectId)
                                     sceneActors = updated
                                     selectedActorIndex = updated.indexOfFirst { it.uri == selectedUri }.coerceAtLeast(0)
                                 },
@@ -414,7 +414,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                             Button(
                                 onClick = {
                                     val selectedUri = selectedModelUri?.toString()
-                                    val updated = StudioFilamentMovieActorStore.move(context, actor.index, 1)
+                                    val updated = StudioFilamentMovieActorStore.move(context, actor.index, 1, projectId)
                                     sceneActors = updated
                                     selectedActorIndex = updated.indexOfFirst { it.uri == selectedUri }.coerceAtLeast(0)
                                 },
@@ -424,7 +424,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                             Button(
                                 onClick = {
                                     val selectedUriBeforeRemoval = selectedModelUri?.toString()
-                                    val remaining = StudioFilamentMovieActorStore.remove(context, actor.index)
+                                    val remaining = StudioFilamentMovieActorStore.remove(context, actor.index, projectId)
                                     sceneActors = remaining
                                     val selection = StudioFilamentActorSelectionPlanner.afterRemoval(
                                         remainingActors = remaining,
