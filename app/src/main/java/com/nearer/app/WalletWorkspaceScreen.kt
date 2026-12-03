@@ -109,6 +109,17 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                         amount = WalletMoney.parseDecimal(enteredAmountText, WalletCurrency.NGN),
                         fee = WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN)
                     )
+                    val senderNeaRerId = currentOwner.removePrefix("nearer-profile:")
+                    require(senderNeaRerId != currentOwner && senderNeaRerId.isNotBlank()) {
+                        "Your NeaRer ID is not ready. Complete your profile first."
+                    }
+                    WalletInternalTransferIntent(
+                        transferId = UUID.randomUUID().toString(),
+                        senderNeaRerId = senderNeaRerId,
+                        recipientNeaRerId = enteredRecipientReference,
+                        amount = terms.amount,
+                        fee = terms.fee
+                    )
                     val draft = WalletPaymentDraft(
                         draftId = UUID.randomUUID().toString(),
                         ownerId = currentOwner,
@@ -271,7 +282,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 )
                 OutlinedTextField(
                     value = recipientReference,
-                    onValueChange = { recipientReference = it.take(129) },
+                    onValueChange = { recipientReference = it.trim().take(WalletInternalTransferIntent.MAX_RECIPIENT_ID_LENGTH) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("Recipient NeaRer ID") },
