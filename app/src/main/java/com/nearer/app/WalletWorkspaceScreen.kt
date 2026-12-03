@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
     val palette = NeaRerPalette
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val latestOwnerId by rememberUpdatedState(ownerId)
     var drafts by remember(ownerId) { mutableStateOf<List<WalletPaymentDraft>>(emptyList()) }
     var isLoading by remember(ownerId) { mutableStateOf(true) }
     var isSaving by remember(ownerId) { mutableStateOf(false) }
@@ -68,6 +70,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     }
                 }
             }
+            if (latestOwnerId != ownerId) return@launch
             result.fold(
                 onSuccess = {
                     drafts = it
@@ -122,6 +125,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     }
                 }
             }
+            if (latestOwnerId != currentOwner) return@launch
             result.fold(
                 onSuccess = {
                     drafts = it
@@ -153,6 +157,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     }
                 }
             }
+            if (latestOwnerId != currentOwner) return@launch
             result.fold(
                 onSuccess = {
                     drafts = it
