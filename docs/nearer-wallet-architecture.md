@@ -211,3 +211,23 @@ The initial audit was performed against the repository's main branch, not inferr
 ### Safe next source changes
 
 Before implementing UI or persistence, inspect the exact bottom-navigation and department routing contracts, current local database/preferences conventions, identity/profile model and Android Keystore helpers. Add Wallet as a lazy department entry only; do not change the Messaging-first initial tab or eager startup path. Keep any points/rewards system as a separate future domain until its ownership and semantics are audited.
+
+
+## 16. Local persistence implementation update (2026-12-03)
+
+The Wallet branch now includes:
+- `WalletPaymentDraft`: immutable terms, explicit online review snapshot, expiry and decision policy. A saved offline draft is never treated as submitted; any recipient, amount or fee change invalidates its previous review.
+- `WalletLocalDatabase`: version-1 app-private SQLite schema for owner-scoped drafts and a minimal transaction-history read model. Draft CRUD and owner-scoped history reads are exposed; history ordering and result limits are deterministic.
+- `WalletHistoryRecord`: display projection only. Provider-dependent terminal/pending states are rejected unless marked authoritative. It does not create balances or ledger postings.
+- JVM/Robolectric coverage for persistence across database reopen, owner isolation, expiry/review behaviour, history ordering/limits and authoritative-state validation.
+
+Important security boundary:
+- The current SQLite file is in Android's private app sandbox, but SQLite contents are not encrypted by this implementation. Only opaque local recipient references may be stored; never put full bank account numbers, card data, PINs, OTPs, credentials, provider tokens or secrets in this database.
+- This local schema is a development workspace/read-model foundation, not a production financial ledger or secure beneficiary vault. Before real customer financial data is stored, implement and test an Android Keystore-backed authenticated-encryption design, database/backup exclusion and key-loss/recovery handling. Do not use the deprecated Jetpack Security Crypto EncryptedSharedPreferences/EncryptedFile APIs as a new long-term design.
+- Android's SQLiteOpenHelper provides versioned schema management and migration hooks. The current schema is version 1; no destructive migration is present. Future schema changes must add migration tests before version increments.
+- No provider calls, balance computation, money movement, server sync or background auto-submission is implemented.
+
+Research reviewed for this update:
+- Android SQLiteOpenHelper API: https://developer.android.com/reference/android/database/sqlite/SQLiteOpenHelper
+- Android Security Crypto API deprecation notices: https://developer.android.com/reference/kotlin/androidx/security/crypto/package-summary
+- OWASP mobile storage guidance: https://mas.owasp.org/MASTG-BEST-0050/
