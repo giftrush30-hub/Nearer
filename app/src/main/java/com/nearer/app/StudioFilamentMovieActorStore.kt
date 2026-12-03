@@ -58,9 +58,10 @@ internal object StudioFilamentMovieActorStore {
         return (0 until count).mapNotNull { index ->
             val prefix = "actor_$index"
             prefs.getString("${prefix}_uri", null)?.let { uri ->
-                val timelineStart = prefs.getFloat("${prefix}_timeline_start", 0f).coerceIn(0f, 0.99f)
-                val timelineEnd = prefs.getFloat("${prefix}_timeline_end", 1f)
-                    .coerceIn(timelineStart + 0.01f, 1f)
+                val timelineStart = boundedFloat(prefs.getFloat("${prefix}_timeline_start", 0f), 0f, 0f, 0.99f)
+                val timelineEnd = boundedFloat(
+                    prefs.getFloat("${prefix}_timeline_end", 1f), 1f, timelineStart + 0.01f, 1f
+                )
                 StudioFilamentStoredActor(
                     index = index,
                     uri = uri,
@@ -70,19 +71,22 @@ internal object StudioFilamentMovieActorStore {
                     animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0),
                     timelineStartFraction = timelineStart,
                     timelineEndFraction = timelineEnd,
-                    opacity = prefs.getFloat("${prefix}_opacity", 1f).coerceIn(0f, 1f),
+                    opacity = boundedFloat(prefs.getFloat("${prefix}_opacity", 1f), 1f, 0f, 1f),
                     mask = StudioFilamentActorMask(
                         enabled = prefs.getBoolean("${prefix}_mask_enabled", false),
-                        centerX = prefs.getFloat("${prefix}_mask_center_x", 0.5f).coerceIn(0f, 1f),
-                        centerY = prefs.getFloat("${prefix}_mask_center_y", 0.5f).coerceIn(0f, 1f),
-                        radiusX = prefs.getFloat("${prefix}_mask_radius_x", 0.48f).coerceIn(0.05f, 0.5f),
-                        radiusY = prefs.getFloat("${prefix}_mask_radius_y", 0.48f).coerceIn(0.05f, 0.5f),
-                        feather = prefs.getFloat("${prefix}_mask_feather", 0.04f).coerceIn(0f, 0.25f)
+                        centerX = boundedFloat(prefs.getFloat("${prefix}_mask_center_x", 0.5f), 0.5f, 0f, 1f),
+                        centerY = boundedFloat(prefs.getFloat("${prefix}_mask_center_y", 0.5f), 0.5f, 0f, 1f),
+                        radiusX = boundedFloat(prefs.getFloat("${prefix}_mask_radius_x", 0.48f), 0.48f, 0.05f, 0.5f),
+                        radiusY = boundedFloat(prefs.getFloat("${prefix}_mask_radius_y", 0.48f), 0.48f, 0.05f, 0.5f),
+                        feather = boundedFloat(prefs.getFloat("${prefix}_mask_feather", 0.04f), 0.04f, 0f, 0.25f)
                     )
                 )
             }
         }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
     }
+
+    private fun boundedFloat(value: Float, fallback: Float, minimum: Float, maximum: Float): Float =
+        if (value.isFinite()) value.coerceIn(minimum, maximum) else fallback
 
     fun add(context: Context, uri: String): List<StudioFilamentStoredActor> {
         require(uri.isNotBlank()) { "Choose a valid local GLB model." }
