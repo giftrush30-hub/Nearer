@@ -1760,6 +1760,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreLocalData() {
+        // The received-file scan is independent; let it start while chat history is decoded.
+        restoreReceivedFiles()
         lifecycleScope.launch {
             val restored = try {
                 withContext(Dispatchers.IO) {
@@ -1821,7 +1823,6 @@ class MainActivity : ComponentActivity() {
             merged.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
             chatHistoryRestorePending = false
             trimChatMessages()
-            restoreReceivedFiles()
         }
     }
 
