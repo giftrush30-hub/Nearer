@@ -1355,7 +1355,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clickable(enabled = !videoTrackLocked && clips.size < 12) {
                                         clips.add(index + 1, clip.copy())
-                                        val remapped = remapStudioCaptionLayersForClipMove(captionLayers.toList(), index, index + 1)
+                                        val remapped = duplicateStudioCaptionLayersForClip(captionLayers.toList(), index)
                                         captionLayers.clear(); captionLayers.addAll(remapped)
                                         val currentKeyframes = meshWarpKeyframes.value
                                         meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.duplicate(currentKeyframes, index)
