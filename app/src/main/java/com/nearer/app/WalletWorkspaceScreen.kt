@@ -34,8 +34,8 @@ import java.util.UUID
 /**
  * Offline-first Wallet workspace.
  *
- * The only locally actionable money-related operation is creating or deleting an
- * unsent draft. This screen cannot submit payments, create balances, or mark a
+ * This screen can save/delete local payment drafts and payment requests only.
+ * It cannot submit payments, create balances, notify another person, or mark a
  * transaction as settled. Recipient references are opaque local tokens, never
  * account numbers, card details, PINs, OTPs, or provider credentials.
  */
