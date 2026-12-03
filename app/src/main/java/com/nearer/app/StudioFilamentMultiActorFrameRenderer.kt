@@ -137,19 +137,21 @@ internal class StudioFilamentMultiActorFrameRenderer(
             "Release the previous multi-actor frame after GPU composition before rendering another."
         }
 
-        val activeSamples = request.animations.groupBy { it.actorId }
-        require(activeSamples.values.all { it.size == 1 }) {
-            "An actor cannot have overlapping animation samples in one frame."
-        }
-        val unknownActors = activeSamples.keys - renderers.keys
-        require(unknownActors.isEmpty()) {
-            "The timeline references unloaded 3D actors: " + unknownActors.sorted().joinToString()
-        }
+        val framePlan = StudioFilamentSharedSceneFramePlanner.compile(
+            actors = zOrder,
+            presentationTimeUs = request.presentationTimeUs,
+            animationSamples = request.animations
+        )
+        require(framePlan.isValid) { framePlan.errors.joinToString(" ") }
+        val plannedFrame = checkNotNull(framePlan.frame)
 
         val rendered = linkedMapOf<String, Studio3DOffscreenGpuFrame>()
         try {
-            zOrder.filter { StudioFilamentMultiActorFramePolicy.isActorVisibleAt(it, request.presentationTimeUs) }.forEach { actor ->
-                val frame = renderers.getValue(actor.actorId).renderFrame(request)
+            plannedFrame.actorsBackToFront.forEach { actor ->
+                val actorRequest = request.copy(
+                    animations = listOfNotNull(plannedFrame.animationByActorId[actor.actorId])
+                )
+                val frame = renderers.getValue(actor.actorId).renderFrame(actorRequest)
                 // Record ownership immediately. Even a failed metadata assertion must release
                 // this texture rather than leaking the renderer's single outstanding slot.
                 rendered[actor.actorId] = frame
