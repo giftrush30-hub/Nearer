@@ -594,7 +594,6 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
             WalletCapabilityRow("Request money", "Ask another NeaRer to pay you. Request sharing is not connected yet.")
             WalletCapabilityRow("Airtime and data", "Coming later.")
             WalletCapabilityRow("Pay bills", "Coming later.")
-            WalletCapabilityRow("Save money", "Coming later.")
             WalletCapabilityRow("Business payments", "Coming later.")
             WalletCapabilityRow("Pay in NeaRer", "Use your balance for eligible NeaRer services.")
             WalletCapabilityRow("Withdraw to bank", "Not available. Your balance is for use inside NeaRer.")
