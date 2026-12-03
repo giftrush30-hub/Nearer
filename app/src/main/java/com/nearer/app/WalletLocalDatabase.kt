@@ -124,12 +124,12 @@ internal class WalletLocalDatabase(context: Context) :
                         cursor.getInt(cursor.getColumnIndexOrThrow("currency_scale")) == draft.terms.amount.currency.minorUnitScale &&
                         cursor.getLong(cursor.getColumnIndexOrThrow("created_at")) == draft.createdAtEpochMillis &&
                         cursor.getLong(cursor.getColumnIndexOrThrow("expires_at")) == draft.expiresAtEpochMillis &&
-                        nullableStringEquals(cursor, "reviewed_recipient_ref", draft.reviewedTerms?.recipientReference) &&
-                        nullableLongEquals(cursor, "reviewed_at", draft.reviewedAtEpochMillis) &&
-                        nullableLongEquals(cursor, "reviewed_amount_minor", draft.reviewedTerms?.amount?.minorUnits) &&
-                        nullableLongEquals(cursor, "reviewed_fee_minor", draft.reviewedTerms?.fee?.minorUnits) &&
-                        nullableStringEquals(cursor, "reviewed_currency_code", draft.reviewedTerms?.amount?.currency?.code) &&
-                        nullableLongEquals(cursor, "reviewed_currency_scale", draft.reviewedTerms?.amount?.currency?.minorUnitScale?.toLong())
+                        cursor.nullableStringEquals("reviewed_recipient_ref", draft.reviewedTerms?.recipientReference) &&
+                        cursor.nullableLongEquals("reviewed_at", draft.reviewedAtEpochMillis) &&
+                        cursor.nullableLongEquals("reviewed_amount_minor", draft.reviewedTerms?.amount?.minorUnits) &&
+                        cursor.nullableLongEquals("reviewed_fee_minor", draft.reviewedTerms?.fee?.minorUnits) &&
+                        cursor.nullableStringEquals("reviewed_currency_code", draft.reviewedTerms?.amount?.currency?.code) &&
+                        cursor.nullableLongEquals("reviewed_currency_scale", draft.reviewedTerms?.amount?.currency?.minorUnitScale?.toLong())
                     check(identical) {
                         "Wallet draft IDs are immutable; create a new draft ID when payment terms change."
                     }
