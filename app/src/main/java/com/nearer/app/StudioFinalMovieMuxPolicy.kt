@@ -18,3 +18,15 @@ internal object StudioFinalMovieMuxPolicy {
     fun isSafeSampleSize(sizeBytes: Long): Boolean =
         sizeBytes in 1L..MAX_SAMPLE_BYTES.toLong()
 }
+
+
+/** Keeps per-sample remux callbacks from flooding the UI dispatcher on high-frame-rate movies. */
+internal object StudioFinalMovieMuxProgress {
+    const val MIN_INTERVAL_NANOS = 250_000_000L
+
+    fun shouldReport(nowNanos: Long, lastReportNanos: Long, presentationTimeUs: Long, durationUs: Long): Boolean {
+        if (lastReportNanos == Long.MIN_VALUE) return true
+        if (durationUs > 0L && presentationTimeUs >= durationUs) return true
+        return nowNanos >= lastReportNanos && nowNanos - lastReportNanos >= MIN_INTERVAL_NANOS
+    }
+}

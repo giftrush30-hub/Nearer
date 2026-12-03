@@ -61,7 +61,10 @@ internal object StudioFilamentMovieSceneLoader {
                     verticalOffset = stored.verticalOffset
                 ),
                 timelineStartMs = visibilityStartMs,
-                timelineEndMs = visibilityEndMs
+                timelineEndMs = visibilityEndMs,
+                opacity = stored.opacity,
+                mask = stored.mask,
+                blendMode = stored.blendMode
             )
             actors += actor
             metadata.animations.getOrNull(stored.animationIndex)?.let { animation ->

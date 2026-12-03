@@ -60,6 +60,7 @@ internal object StudioFinalMovieMuxer {
         var videoState: TrackState? = null
         var audioState: TrackState? = null
         var success = false
+        var lastProgressNanos = Long.MIN_VALUE
 
         try {
             videoExtractor.setDataSource(videoOnlyMp4.absolutePath)
@@ -127,9 +128,14 @@ internal object StudioFinalMovieMuxer {
                 next.lastPresentationTimeUs = pts
                 next.samplesWritten++
                 next.extractor.advance()
-                onProgress(pts, durationUs)
+                val nowNanos = System.nanoTime()
+                if (StudioFinalMovieMuxProgress.shouldReport(nowNanos, lastProgressNanos, pts, durationUs)) {
+                    onProgress(pts, durationUs)
+                    lastProgressNanos = nowNanos
+                }
             }
 
+            if (durationUs > 0L) onProgress(durationUs, durationUs)
             require(videoState.samplesWritten > 0L) { "The rendered video contains no samples." }
             require(audioState.samplesWritten > 0L) { "The AAC track contains no samples." }
             require(durationUs > 0L) { "The source tracks do not report a usable movie duration." }
