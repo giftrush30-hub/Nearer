@@ -105,10 +105,14 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
                 // Keep all of that work, not just the byte copy, away from the UI thread.
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        context.contentResolver.takePersistableUriPermission(
-                            uri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                        )
+                        // A temporary picker grant still permits this copy/move even if
+                        // the provider refuses to persist the grant for future launches.
+                        runCatching {
+                            context.contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            )
+                        }
                         val destination = DocumentFile.fromTreeUri(context, uri)
                             ?: error("That destination folder could not be opened.")
                         require(destination.isDirectory) { "That destination is not a folder." }
