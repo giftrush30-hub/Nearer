@@ -15,7 +15,7 @@ class ChatConversationSearchPolicyTest {
     }
 
     @Test fun searchAlsoFindsQuotedReplyText() {
-        assertEquals(listOf("2"), ChatConversationSearchPolicy.filter(messages, "library").map { it.id }.filter { it == "2" })
+        assertEquals(listOf("2"), ChatConversationSearchPolicy.filter(listOf(messages[1]), "library").map { it.id })
     }
 
     @Test fun blankSearchKeepsOriginalOrderAndAllMessages() {
