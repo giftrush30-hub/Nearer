@@ -10,7 +10,7 @@ data class WalletDraftTerms(
     val fee: WalletMoney
 ) {
     init {
-        require(recipientReference.matches(Regex("[A-Za-z][A-Za-z0-9._:-]{0,127}"))) {
+        require(recipientReference.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"))) {
             "Recipient must be an opaque reference token, not raw account details."
         }
         require(amount.isPositive()) { "Payment amount must be positive." }

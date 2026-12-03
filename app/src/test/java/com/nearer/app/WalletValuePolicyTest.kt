@@ -11,6 +11,7 @@ class WalletValuePolicyTest {
         assertTrue(WalletValuePolicy.isAllowed(WalletValueClass.REAL_MONEY, WalletValueAction.PURCHASE_GOODS_OR_SERVICES))
         assertTrue(WalletValuePolicy.isAllowed(WalletValueClass.REAL_MONEY, WalletValueAction.PAY_FOR_PROMOTION_OR_VISIBILITY))
         assertTrue(WalletValuePolicy.isAllowed(WalletValueClass.REAL_MONEY, WalletValueAction.TRANSFER_TO_ANOTHER_USER))
+        assertFalse(WalletValuePolicy.isAllowed(WalletValueClass.REAL_MONEY, WalletValueAction.WITHDRAW_TO_BANK))
         assertFalse(WalletValuePolicy.isAllowed(WalletValueClass.REAL_MONEY, WalletValueAction.ENTER_GAME))
     }
 

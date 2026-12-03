@@ -8,7 +8,7 @@ Base: main
 
 ## 1. Product boundary
 
-NeaRer Wallet is the shared financial-services department for the NeaRer ecosystem. The long-term scope may include wallet funding, person-to-person transfers, bank payouts, bill payments, savings products, merchant payments, eligible game prizes and departmental purchases. These are separate capabilities with separate legal, provider and risk gates. A local balance or screen is never proof that a money service is authorised or operational.
+NeaRer Wallet is the shared NeaRer-only spending balance for the NeaRer ecosystem. The agreed product model supports funding from a bank/card, spending on eligible NeaRer services and, subject to explicit regulatory/provider approval, transfers between verified NeaRer Wallet users. It does not offer withdrawal to an external bank account, cash-out, savings, bill settlement or cash prizes. A local balance or screen is never proof that a money service is authorised or operational.
 
 The first delivery is a secure, local-first wallet shell and domain foundation. Live deposits, custody, stored value, transfers, savings, bill settlement and prize payouts remain disabled until NeaRer has an approved operating model, required Nigerian regulatory permissions or licensed-partner coverage, signed provider agreements, production credentials, operational controls and legal review.
 
@@ -119,7 +119,7 @@ Create a provider-neutral domain boundary, not an abstraction that hides provide
 - Flutterwave documents NGN virtual accounts and payouts; access and payout enablement depend on merchant/account configuration and approval.
 - The CBN public Payment Service Providers register is a discovery/verification source, not a substitute for legal due diligence or a provider contract.
 
-Initial decision: do not select or hard-code one provider as the Wallet's permanent bank. Complete a weighted provider assessment covering licence/contracting model, wallet-funding suitability, payouts, settlement, webhooks, idempotency, reconciliation exports, dispute support, fees, uptime, API stability, data residency, support escalation and sandbox quality. Keep provider credentials server-side.
+Initial decision: do not select or hard-code one provider as the Wallet's permanent bank. Complete a weighted provider assessment covering licence/contracting model, wallet-funding suitability, internal stored-value support, settlement, webhooks, idempotency, reconciliation exports, dispute/refund support, fees, uptime, API stability, data residency, support escalation and sandbox quality. Do not enable bank payouts or withdrawals in this product model. Keep provider credentials server-side.
 
 ## 9. Security and privacy baseline
 
