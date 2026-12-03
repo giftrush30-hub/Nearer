@@ -6,6 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioFilmSchoolLessonsTest {
+    @Test fun everyFilmSchoolLessonHasAUniqueId() {
+        val ids = StudioFilmSchoolLessons.all.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+    }
+
     @Test fun lessonsHaveUniqueIdsAndUsefulSteps() {
         val lessons = StudioFilmSchoolLessons.all
         assertTrue(lessons.isNotEmpty())
