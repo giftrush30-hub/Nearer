@@ -88,13 +88,14 @@ class WalletLocalDatabaseTest {
         )
         db.saveHistory(older)
         db.saveHistory(confirmed)
+        db.saveHistory(older.copy(ownerId = "owner-b", title = "Separate owner record"))
 
         val history = db.listHistory("owner-a")
         assertEquals(listOf("history-2", "history-1"), history.map { it.recordId })
         assertEquals(WalletPaymentState.SUCCEEDED, history.first().state)
         assertTrue(history.first().authoritative)
         assertEquals(1_000L, history.last().amount.minorUnits)
-        assertTrue(db.listHistory("owner-b").isEmpty())
+        assertEquals("Separate owner record", db.listHistory("owner-b").single().title)
         assertEquals(1, db.listHistory("owner-a", limit = 1).size)
         db.close()
     }
