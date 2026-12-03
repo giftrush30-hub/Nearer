@@ -88,7 +88,7 @@ internal class StudioFilamentSharedSceneRenderer(
     private val ownerThreadId = Thread.currentThread().id
     private val orderedActors = actors.sortedWith(compareBy<StudioFilamentMovieActor> { it.zIndex }.thenBy { it.actorId })
     private val actorPasses = StudioFilamentActorCompositingPlanner.passesFor(
-        orderedActors.map { StudioFilamentActorAppearance(it.actorId, it.zIndex) }
+        orderedActors.map { StudioFilamentActorAppearance(it.actorId, it.zIndex, it.opacity, it.blendMode, if (it.mask.enabled) 1 else 0) }
     ).associateBy { it.actorId }
     private val actorsById = linkedMapOf<String, LoadedActor>()
     private var engine: Engine? = null
