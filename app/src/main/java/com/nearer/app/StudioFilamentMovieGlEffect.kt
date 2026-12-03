@@ -164,7 +164,7 @@ private class StudioFilamentMovieGlShaderProgram(
             drawBaseVideo(inputTexId)
             lease.actors.forEach { actorFrame ->
                 val actor = scene.actors.first { it.actorId == actorFrame.actorId }
-                drawActor(actorFrame.textureId, actor.opacity, actor.mask)
+                drawActor(actorFrame.textureId, actor.opacity, actor.mask, actor.blendMode)
             }
             checkGl("compositing the 3D movie frame")
         } catch (failure: Throwable) {
@@ -201,15 +201,16 @@ private class StudioFilamentMovieGlShaderProgram(
         drawTexture(textureId)
     }
 
-    private fun drawActor(textureId: Int, opacity: Float, mask: StudioFilamentActorMask) {
+    private fun drawActor(textureId: Int, opacity: Float, mask: StudioFilamentActorMask, blendMode: StudioFilamentActorBlendMode) {
         GLES20.glEnable(GLES20.GL_BLEND)
-        // Filament output is premultiplied; scaling all RGBA channels preserves alpha correctness.
-        GLES20.glBlendFuncSeparate(
-            GLES20.GL_ONE,
-            GLES20.GL_ONE_MINUS_SRC_ALPHA,
-            GLES20.GL_ONE,
-            GLES20.GL_ONE_MINUS_SRC_ALPHA
-        )
+        // All modes retain premultiplied source alpha. The base video is opaque, so multiply
+        // computes src*dst + dst*(1-srcAlpha) without a framebuffer readback.
+        val (sourceRgb, destinationRgb) = when (blendMode) {
+            StudioFilamentActorBlendMode.NORMAL -> GLES20.GL_ONE to GLES20.GL_ONE_MINUS_SRC_ALPHA
+            StudioFilamentActorBlendMode.ADDITIVE -> GLES20.GL_ONE to GLES20.GL_ONE
+            StudioFilamentActorBlendMode.MULTIPLY -> GLES20.GL_DST_COLOR to GLES20.GL_ONE_MINUS_SRC_ALPHA
+        }
+        GLES20.glBlendFuncSeparate(sourceRgb, destinationRgb, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         drawTexture(textureId, opacity, mask)
         GLES20.glDisable(GLES20.GL_BLEND)
     }
