@@ -462,19 +462,42 @@ internal fun NeaRerProfileEditor(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) { photoUri = uri; removePhoto = false }
     }
-    val preview = remember(photoUri, currentPhotoPath, removePhoto) {
-        runCatching {
-            if (photoUri != null) {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(photoUri!!)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
-                val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                context.contentResolver.openInputStream(photoUri!!)?.use { BitmapFactory.decodeStream(it, null, options) }
-            } else if (!removePhoto && currentPhotoPath != null) {
-                BitmapFactory.decodeFile(currentPhotoPath)
-            } else null
-        }.getOrNull()
+    val preview by produceState<Bitmap?>(initialValue = null, photoUri, currentPhotoPath, removePhoto) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val selectedUri = photoUri
+                val selectedPath = currentPhotoPath
+                if (removePhoto || (selectedUri == null && selectedPath == null)) {
+                    null
+                } else {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    if (selectedUri != null) {
+                        context.contentResolver.openInputStream(selectedUri)?.use {
+                            BitmapFactory.decodeStream(it, null, bounds)
+                        }
+                    } else {
+                        BitmapFactory.decodeFile(selectedPath, bounds)
+                    }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                        null
+                    } else {
+                        var sample = 1
+                        while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
+                        val options = BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                        }
+                        if (selectedUri != null) {
+                            context.contentResolver.openInputStream(selectedUri)?.use {
+                                BitmapFactory.decodeStream(it, null, options)
+                            }
+                        } else {
+                            BitmapFactory.decodeFile(selectedPath, options)
+                        }
+                    }
+                }
+            }.getOrNull()
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
