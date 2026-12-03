@@ -232,7 +232,7 @@ private class StudioFilamentMovieGlShaderProgram(
         } catch (caught: Throwable) {
             failure = caught
         } finally {
-            actorRenderer = null
+            sharedSceneRenderer = null
         }
         try {
             deleteProgram()
