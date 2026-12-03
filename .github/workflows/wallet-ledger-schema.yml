@@ -1,0 +1,31 @@
+name: Wallet ledger schema validation
+
+on:
+  pull_request:
+    paths:
+      - "docs/wallet-ledger-reference-schema.sql"
+      - "tools/wallet/**"
+      - ".github/workflows/wallet-ledger-schema.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/wallet-ledger-reference-schema.sql"
+      - "tools/wallet/**"
+      - ".github/workflows/wallet-ledger-schema.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-ledger-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Run Wallet ledger SQLite tests
+        run: python tools/wallet/test_ledger_schema.py
