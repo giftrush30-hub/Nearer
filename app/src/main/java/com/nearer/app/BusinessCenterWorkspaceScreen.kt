@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,9 +46,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 @Composable
 internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
@@ -74,11 +80,28 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     var availability by remember { mutableStateOf("AVAILABLE") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var profileSaved by remember { mutableStateOf(businessName.isNotBlank()) }
+    // Catalogue JSON is bounded, but decoding it during composition still blocks first entry.
+    // Keep the catalogue read-only until its saved data has been safely restored off the UI thread.
     val rawDrafts = remember(context) { prefs.getString("drafts", "[]") }
-    var catalogueReadOnly by remember(context) { mutableStateOf(!BusinessDraftCodec.canDecode(rawDrafts)) }
-    val drafts = remember(context) {
-        mutableStateListOf<BusinessDraft>().apply {
-            addAll(BusinessDraftCodec.decode(rawDrafts))
+    var catalogueLoading by remember(context) { mutableStateOf(true) }
+    var catalogueReadOnly by remember(context) { mutableStateOf(true) }
+    val drafts = remember(context) { mutableStateListOf<BusinessDraft>() }
+    val saveScope = remember(context) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    val saveMutex = remember(context) { Mutex() }
+    val saveGeneration = remember(context) { AtomicLong(0L) }
+
+    LaunchedEffect(rawDrafts) {
+        catalogueLoading = true
+        val restored = withContext(Dispatchers.IO) {
+            val valid = BusinessDraftCodec.canDecode(rawDrafts)
+            valid to if (valid) BusinessDraftCodec.decode(rawDrafts) else emptyList()
+        }
+        drafts.clear()
+        drafts.addAll(restored.second)
+        catalogueReadOnly = !restored.first
+        catalogueLoading = false
+        if (!restored.first) {
+            statusMessage = "This catalogue could not be read safely. Your saved data has been preserved and editing is disabled."
         }
     }
 
@@ -107,8 +130,23 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     }
 
     fun saveDrafts() {
-        if (!catalogueReadOnly) {
-            prefs.edit().putString("drafts", BusinessDraftCodec.encode(drafts)).apply()
+        if (!catalogueReadOnly && !catalogueLoading) {
+            val snapshot = drafts.toList()
+            val generation = saveGeneration.incrementAndGet()
+            saveScope.launch {
+                saveMutex.withLock {
+                    // Drop stale queued snapshots so an older edit cannot overwrite a newer one.
+                    if (generation == saveGeneration.get()) {
+                        val encoded = BusinessDraftCodec.encode(snapshot)
+                        val saved = runCatching { prefs.edit().putString("drafts", encoded).commit() }.getOrDefault(false)
+                        if (!saved) {
+                            withContext(Dispatchers.Main.immediate) {
+                                statusMessage = "Your catalogue could not be saved. Please keep NeaRer open and try again."
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -272,7 +310,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                     photoImportToken += 1
                     showEditor = true
                 }
-            }, enabled = !catalogueReadOnly && (showEditor || drafts.size < BusinessDraftCodec.MAX_DRAFTS), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+            }, enabled = !catalogueLoading && !catalogueReadOnly && (showEditor || drafts.size < BusinessDraftCodec.MAX_DRAFTS), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                 Text(if (showEditor) "Close" else "+ Add listing", fontWeight = FontWeight.Bold)
             }
         }
@@ -298,7 +336,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                 runCatching {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, catalogueText), "Share business catalogue"))
                 }.onFailure { statusMessage = "Could not share catalogue: ${it.message ?: "unknown error"}" }
-            }, enabled = profileSaved && !catalogueReadOnly, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+            }, enabled = profileSaved && !catalogueLoading && !catalogueReadOnly, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
                 Text("Share catalogue summary")
             }
         }
@@ -356,7 +394,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                             saveDrafts()
                             resetEditor()
                         },
-                        enabled = !catalogueReadOnly && title.isNotBlank() && profileSaved && (editingDraftId != null || drafts.size < BusinessDraftCodec.MAX_DRAFTS),
+                        enabled = !catalogueLoading && !catalogueReadOnly && title.isNotBlank() && profileSaved && (editingDraftId != null || drafts.size < BusinessDraftCodec.MAX_DRAFTS),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
@@ -443,8 +481,8 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                             }, enabled = profileSaved && !catalogueReadOnly, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                                 Text("Share listing", fontWeight = FontWeight.Bold)
                             }
-                            Text("EDIT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueReadOnly) { editDraft(draft) }.padding(10.dp))
-                            Text("DELETE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueReadOnly) {
+                            Text("EDIT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueLoading && !catalogueReadOnly) { editDraft(draft) }.padding(10.dp))
+                            Text("DELETE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueLoading && !catalogueReadOnly) {
                                 drafts.remove(draft)
                                 saveDrafts()
                                 if (draft.imageUri.isNotBlank()) releaseImageIfUnused(Uri.parse(draft.imageUri))
