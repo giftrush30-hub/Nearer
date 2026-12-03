@@ -5697,11 +5697,13 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Wallet") {
+                val walletPublicId = NeaRerIdentity.normalize(
+                    context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                        .getString("nearer_stable_id", null)
+                )
                 WalletWorkspaceScreen(
-                    ownerId = WalletOwnerIdentity.fromPublicId(
-                        context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                            .getString("nearer_stable_id", null)
-                    ),
+                    ownerId = WalletOwnerIdentity.fromPublicId(walletPublicId),
+                    requesterPublicId = walletPublicId,
                     onBack = { selectedTab = "More" }
                 )
             }
