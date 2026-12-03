@@ -24,6 +24,14 @@ class StudioFilmSchoolSearchTest {
     }
 
     @Test
+    fun searchCoversNewRecordingMixingPhotoAndThreeDLessons() {
+        assertTrue(StudioFilmSchoolLessons.search("USB microphone").any { it.id == "record-voice" })
+        assertTrue(StudioFilmSchoolLessons.search("ROOM REVERB").any { it.id == "mix-audio" })
+        assertTrue(StudioFilmSchoolLessons.search("Rotate 90°").any { it.id == "edit-photo" })
+        assertTrue(StudioFilmSchoolLessons.search("GLB").any { it.id == "3d-character" })
+    }
+
+    @Test
     fun unknownSearchReturnsNoResults() {
         assertTrue(StudioFilmSchoolLessons.search("spaceship unicorn").isEmpty())
     }
