@@ -68,6 +68,8 @@ internal object StudioMultiTrackEditor {
         val track = project.tracks.firstOrNull { it.id == trackId } ?: return null
         if (track.locked || sourceInMs < 0L || sourceOutMs <= sourceInMs || sourceOutMs > 86_400_000L) return null
         val trimming = track.items.firstOrNull { it.id == itemId } ?: return null
+        // A trim may shorten the selected source range, but cannot expose media outside it.
+        if (sourceInMs < trimming.sourceInMs || sourceOutMs > trimming.sourceOutMs) return null
         val trimmedDurationMs = ((sourceOutMs - sourceInMs) / trimming.playbackSpeed.coerceIn(0.25f, 4f)).toLong()
         if (trimming.timelineStartMs > 86_400_000L - trimmedDurationMs) return null
         val updated = project.tracks.map { lane ->

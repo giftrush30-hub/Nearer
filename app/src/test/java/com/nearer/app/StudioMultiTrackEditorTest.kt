@@ -41,6 +41,18 @@ class StudioMultiTrackEditorTest {
         assertEquals(1_000L, trimmed.tracks[0].items[1].sourceInMs)
     }
 
+    @Test fun trimmingCannotExpandBeyondTheSelectedSourceRange() {
+        val source = project()
+        assertNull(StudioMultiTrackEditor.trimItem(source, "video-main", "clip-a", 0L, 5_001L))
+        assertNull(StudioMultiTrackEditor.trimItem(source, "video-main", "clip-a", 1_000L, 6_000L))
+        assertNull(StudioMultiTrackEditor.trimItem(source, "video-main", "clip-a", -1L, 2_000L))
+        val valid = StudioMultiTrackEditor.trimItem(source, "video-main", "clip-a", 1_000L, 4_000L)!!
+        val clip = valid.tracks.first { it.id == "video-main" }.items.first()
+        assertEquals(1_000L, clip.sourceInMs)
+        assertEquals(4_000L, clip.sourceOutMs)
+        assertEquals(3_000L, clip.durationMs)
+    }
+
     @Test fun lockedTracksRejectDestructiveEditsButCanBeUnlocked() {
         val locked = StudioMultiTrackEditor.setLocked(project(), "video-main", true)!!
         assertNull(StudioMultiTrackEditor.moveItem(locked, "video-main", "clip-a", 1_000L))
