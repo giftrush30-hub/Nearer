@@ -65,6 +65,33 @@ class StudioFilamentActorCompositingPlanTest {
         assertEquals(7, outputs.distinct().size)
     }
 
+    @Test fun transparentBackdropKeepsPremultipliedActorCoverageWithoutDarkeningRgb() {
+        val output = StudioFilamentActorCompositeReference.composite(
+            backdrop = StudioRgba(0f, 0f, 0f, 0f),
+            actor = StudioRgba(0.8f, 0.4f, 0.2f, 0.5f),
+            opacity = 0.5f,
+            maskAlpha = 0.5f,
+            blendMode = StudioVisualBlendMode.NORMAL
+        )
+        assertEquals(0.8f, output.red, 0.0001f)
+        assertEquals(0.4f, output.green, 0.0001f)
+        assertEquals(0.2f, output.blue, 0.0001f)
+        assertEquals(0.125f, output.alpha, 0.0001f)
+    }
+
+    @Test fun semiTransparentBackdropUsesCorrectSourceOverAlpha() {
+        val output = StudioFilamentActorCompositeReference.composite(
+            backdrop = StudioRgba(0.2f, 0.4f, 0.6f, 0.4f),
+            actor = StudioRgba(0.8f, 0.2f, 0.1f, 0.5f),
+            opacity = 0.5f,
+            maskAlpha = 1f,
+            blendMode = StudioVisualBlendMode.NORMAL
+        )
+        assertEquals(0.55f, output.alpha, 0.0001f)
+        assertEquals((0.25f * 0.4f * 0.2f + 0.75f * 0.5f * 0.8f + 0.5f * 0.4f * 0.8f) / 0.55f,
+            output.red, 0.0001f)
+    }
+
     @Test fun enforcesActorOpacityMaskAndMemoryBudgets() {
         assertFalse(StudioFilamentActorCompositingPlanner.plan(
             640, 480, listOf(StudioFilamentActorAppearance("bad", 0, opacity = 1.1f))
