@@ -1763,7 +1763,7 @@ class MainActivity : ComponentActivity() {
         // The received-file scan is independent; let it start while chat history is decoded.
         restoreReceivedFiles()
         lifecycleScope.launch {
-            val restored: List<NearbyTransferRecord> = try {
+            val restored: List<ChatMessage> = try {
                 withContext(Dispatchers.IO) {
                     traceStartupSection("NeaRer.readChatHistory") {
                         val stored = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
