@@ -11,7 +11,7 @@ internal data class StudioFilamentStoredActor(
     val verticalOffset: Float = 0f,
     val animationIndex: Int = 0,
     val animationStartMs: Long = 0L,
-    val animationEndMs: Long = 300_000L
+    val animationEndMs: Long = 1_800_000L
 ) {
     val actorId: String get() = "studio-model-$index"
 }
@@ -48,8 +48,8 @@ internal object StudioFilamentMovieActorStore {
                     rotationYDegrees = prefs.getFloat("${prefix}_rotation_y", 0f).coerceIn(-360f, 360f),
                     verticalOffset = prefs.getFloat("${prefix}_height", 0f).coerceIn(-1f, 1f),
                     animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0),
-                    animationStartMs = prefs.getLong("${prefix}_animation_start_ms", 0L).coerceIn(0L, 300_000L),
-                    animationEndMs = prefs.getLong("${prefix}_animation_end_ms", 300_000L).coerceIn(1_000L, 300_000L)
+                    animationStartMs = prefs.getLong("${prefix}_animation_start_ms", 0L).coerceIn(0L, 1_800_000L),
+                    animationEndMs = prefs.getLong("${prefix}_animation_end_ms", 1_800_000L).coerceIn(1_000L, 1_800_000L)
                 )
             }
         }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
@@ -99,9 +99,9 @@ internal object StudioFilamentMovieActorStore {
 
 
     fun updateAnimationWindow(context: Context, index: Int, startMs: Long, endMs: Long) {
-        require(startMs in 0L..299_000L) { "Animation start must be within the five-minute Studio timeline." }
-        require(endMs in 1_000L..300_000L && endMs > startMs) {
-            "Animation end must be after its start and within the five-minute Studio timeline."
+        require(startMs in 0L..1_799_000L) { "Animation start must be within the 30-minute Studio timeline." }
+        require(endMs in 1_000L..1_800_000L && endMs > startMs) {
+            "Animation end must be after its start and within the 30-minute Studio timeline."
         }
         val current = load(context)
         if (index !in current.indices) return
