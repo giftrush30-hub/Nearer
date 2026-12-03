@@ -460,7 +460,7 @@ internal class StudioFilamentSharedSceneRenderer(
                 // path on custom render targets; transparent GLB materials still blend within
                 // the view using their material blend mode, and depth remains attached.
                 val clearOptions = com.google.android.filament.Renderer.ClearOptions().apply {
-                    setClearColor(0.0, 0.0, 0.0, 0.0)
+                    clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
                     clear = true
                     discard = true
                 }
