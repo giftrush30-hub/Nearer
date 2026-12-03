@@ -984,6 +984,9 @@ class MainActivity : ComponentActivity() {
             profilePhotoPath = initial.profilePhotoPath
             runCatching { nearbyTransport?.setDisplayName(displayName) }
             startupPreferencesLoaded = true
+            // onResume may have run while the settings snapshot was still loading.
+            // Start automatic discovery only after the saved transfer mode is known.
+            if (activityResumed) startAlwaysReadyDiscovery()
         }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -1295,6 +1298,7 @@ class MainActivity : ComponentActivity() {
      * Wi-Fi Direct peer scan. The SDK selects the available nearby transports.
      */
     private fun startAlwaysReadyDiscovery() {
+        if (!startupPreferencesLoaded) return
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
