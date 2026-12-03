@@ -118,7 +118,11 @@ class WalletDomainTest {
         )
         assertEquals(
             WalletPaymentState.PENDING_PROVIDER,
-            WalletPaymentStateMachine.transition(WalletPaymentState.SUBMITTED, WalletPaymentEvent.PROVIDER_PENDING)
+            WalletPaymentStateMachine.transition(
+                WalletPaymentState.SUBMITTED,
+                WalletPaymentEvent.PROVIDER_PENDING,
+                authoritativeConfirmation = true
+            )
         )
     }
 
@@ -152,7 +156,11 @@ class WalletDomainTest {
         }
         assertEquals(
             WalletPaymentState.PENDING_PROVIDER,
-            WalletPaymentStateMachine.transition(review, WalletPaymentEvent.RESOLVE_AS_PENDING)
+            WalletPaymentStateMachine.transition(
+                review,
+                WalletPaymentEvent.RESOLVE_AS_PENDING,
+                authoritativeConfirmation = true
+            )
         )
     }
 
@@ -165,7 +173,11 @@ class WalletDomainTest {
         )
         assertEquals(
             WalletPaymentState.REVERSED,
-            WalletPaymentStateMachine.transition(succeeded, WalletPaymentEvent.REVERSE)
+            WalletPaymentStateMachine.transition(
+                succeeded,
+                WalletPaymentEvent.REVERSE,
+                authoritativeConfirmation = true
+            )
         )
         assertThrows(IllegalStateException::class.java) {
             WalletPaymentStateMachine.transition(WalletPaymentState.FAILED, WalletPaymentEvent.SUBMIT)
