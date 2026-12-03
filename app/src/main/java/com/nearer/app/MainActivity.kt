@@ -945,14 +945,13 @@ class MainActivity : ComponentActivity() {
         runCatching { restoreRecentlySeen() }
         // Multi-hop relay is paused until recipient routing and end-to-end encryption are ready.
         meshRelayEnabled = false
-        runCatching {
-            getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
-                .putBoolean("mesh_relay_enabled", false).apply()
-        }
+        // Persist the relay-off safety default in the same IO task as the initial
+        // settings snapshot; getSharedPreferences() itself may synchronously load disk.
         lifecycleScope.launch {
             val initial = try {
                 withContext(Dispatchers.IO) {
                     val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                    preferences.edit().putBoolean("mesh_relay_enabled", false).apply()
                     InitialPreferences(
                         ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                         readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
