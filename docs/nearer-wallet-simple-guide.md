@@ -45,3 +45,10 @@ Wallet screens should use everyday words, one clear main action at a time, short
 You can now write a simple request with an optional NeaRer ID, amount and note. Leave the amount blank if you are asking for any amount. The request is saved only on this phone and is labelled **NOT SENT**. You can delete it later.
 
 Request sharing through Messaging or Share is not connected yet. Saving a request does not notify anyone, ask anyone to pay, move money, or prove that anyone owes money. Do not tell someone that a request was sent until the app shows a real sharing result.
+
+
+## Request message safety
+
+NeaRer now has a tested message format for a future request-sharing step. It checks that the person sending the message is the same NeaRer ID written inside the request, and that a request addressed to one person is not shown as intended for someone else. Old, damaged or unsupported messages are rejected.
+
+This format is not connected to the chat screen yet. Saving a request still does not send it or notify anyone.
