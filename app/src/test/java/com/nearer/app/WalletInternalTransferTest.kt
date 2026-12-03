@@ -10,35 +10,35 @@ class WalletInternalTransferTest {
 
     @Test
     fun validTransferCalculatesTotalDebitInKobo() {
-        val intent = WalletInternalTransferIntent("transfer-001", "account-sender", "NR123456", amount, fee, "For lunch")
+        val intent = WalletInternalTransferIntent("transfer-001", "NR000001", "NR123456", amount, fee, "For lunch")
         assertEquals(126050L, intent.totalDebit().minorUnits)
         assertEquals(WalletCurrency.NGN, intent.totalDebit().currency)
     }
 
     @Test
     fun rejectsMissingRecipientZeroAmountAndNegativeFee() {
-        assertThrows(IllegalArgumentException::class.java) { WalletInternalTransferIntent("t1", "sender", " ", amount, fee) }
+        assertThrows(IllegalArgumentException::class.java) { WalletInternalTransferIntent("t1", "NR000001", " ", amount, fee) }
         assertThrows(IllegalArgumentException::class.java) {
-            WalletInternalTransferIntent("t2", "sender", "NR123456", WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN), fee)
+            WalletInternalTransferIntent("t2", "NR000001", "NR123456", WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN), fee)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            WalletInternalTransferIntent("t3", "sender", "NR123456", amount, WalletMoney.ofMinorUnits(-1L, WalletCurrency.NGN))
+            WalletInternalTransferIntent("t3", "NR000001", "NR123456", amount, WalletMoney.ofMinorUnits(-1L, WalletCurrency.NGN))
         }
     }
 
     @Test
     fun rejectsSelfTransferAndOversizedNote() {
         assertThrows(IllegalArgumentException::class.java) { WalletInternalTransferIntent("t1", "NR123456", "nr123456", amount, fee) }
-        assertThrows(IllegalArgumentException::class.java) { WalletInternalTransferIntent("t2", "sender", "NR123456", amount, fee, "x".repeat(121)) }
+        assertThrows(IllegalArgumentException::class.java) { WalletInternalTransferIntent("t2", "NR000001", "NR123456", amount, fee, "x".repeat(121)) }
     }
 
     @Test
     fun rejectsNonNgnAndMismatchedFeeCurrency() {
         assertThrows(IllegalArgumentException::class.java) {
-            WalletInternalTransferIntent("t1", "sender", "NR123456", WalletMoney.ofMinorUnits(100L, WalletCurrency.USD), fee)
+            WalletInternalTransferIntent("t1", "NR000001", "NR123456", WalletMoney.ofMinorUnits(100L, WalletCurrency.USD), fee)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            WalletInternalTransferIntent("t2", "sender", "NR123456", amount, WalletMoney.ofMinorUnits(10L, WalletCurrency.USD))
+            WalletInternalTransferIntent("t2", "NR000001", "NR123456", amount, WalletMoney.ofMinorUnits(10L, WalletCurrency.USD))
         }
     }
 
