@@ -40,7 +40,7 @@ import java.util.UUID
  * account numbers, card details, PINs, OTPs, or provider credentials.
  */
 @Composable
-internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
+internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?, onBack: () -> Unit) {
     val palette = NeaRerPalette
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -52,6 +52,11 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
     var amountText by remember(ownerId) { mutableStateOf("") }
     var feedback by remember(ownerId) { mutableStateOf<String?>(null) }
     var feedbackIsError by remember(ownerId) { mutableStateOf(false) }
+    var requestTargetId by remember(ownerId) { mutableStateOf("") }
+    var requestAmountText by remember(ownerId) { mutableStateOf("") }
+    var requestNote by remember(ownerId) { mutableStateOf("") }
+    var paymentRequests by remember(ownerId) { mutableStateOf<List<WalletPaymentRequestDraft>>(emptyList()) }
+    var isSavingRequest by remember(ownerId) { mutableStateOf(false) }
 
     fun refreshDrafts() {
         scope.launch {
@@ -63,6 +68,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     runCatching {
                         val database = WalletLocalDatabase(context)
                         try {
+                            paymentRequests = database.listPaymentRequests(ownerId)
                             database.listDrafts(ownerId)
                         } finally {
                             database.close()
@@ -87,6 +93,92 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
 
     LaunchedEffect(ownerId) {
         refreshDrafts()
+    }
+
+
+    fun savePaymentRequest() {
+        val currentOwner = ownerId ?: return
+        val requesterId = NeaRerIdentity.normalize(requesterPublicId) ?: run {
+            feedback = "Your NeaRer ID is not ready yet."
+            feedbackIsError = true
+            return
+        }
+        if (isSavingRequest) return
+        val targetId = requestTargetId.trim().takeIf { it.isNotEmpty() }?.let(NeaRerIdentity::normalize)
+        if (requestTargetId.isNotBlank() && targetId == null) {
+            feedback = "Enter a valid NeaRer ID, or leave this blank."
+            feedbackIsError = true
+            return
+        }
+        isSavingRequest = true
+        feedback = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val now = System.currentTimeMillis()
+                    val request = WalletPaymentRequestDraft(
+                        requestId = "request-" + UUID.randomUUID().toString(),
+                        ownerId = currentOwner,
+                        terms = WalletPaymentRequestTerms(
+                            requesterPublicId = requesterId,
+                            targetPublicId = targetId,
+                            amount = requestAmountText.trim().takeIf { it.isNotEmpty() }?.let {
+                                WalletMoney.parseDecimal(it, WalletCurrency.NGN)
+                            },
+                            currency = WalletCurrency.NGN,
+                            note = requestNote.trim()
+                        ),
+                        createdAtEpochMillis = now,
+                        expiresAtEpochMillis = Math.addExact(now, 7L * 24L * 60L * 60L * 1000L)
+                    )
+                    val database = WalletLocalDatabase(context)
+                    try {
+                        database.savePaymentRequest(request)
+                        database.listPaymentRequests(currentOwner)
+                    } finally { database.close() }
+                }
+            }
+            if (latestOwnerId != currentOwner) return@launch
+            result.fold(
+                onSuccess = {
+                    paymentRequests = it
+                    requestTargetId = ""
+                    requestAmountText = ""
+                    requestNote = ""
+                    feedback = "Request saved on this phone. It has NOT been sent. No money has moved."
+                    feedbackIsError = false
+                },
+                onFailure = {
+                    feedback = it.message ?: "The request could not be saved. Check the details."
+                    feedbackIsError = true
+                }
+            )
+            isSavingRequest = false
+        }
+    }
+
+    fun deletePaymentRequest(requestId: String) {
+        val currentOwner = ownerId ?: return
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val database = WalletLocalDatabase(context)
+                    try {
+                        database.deletePaymentRequest(currentOwner, requestId)
+                        database.listPaymentRequests(currentOwner)
+                    } finally { database.close() }
+                }
+            }
+            if (latestOwnerId != currentOwner) return@launch
+            result.onSuccess {
+                paymentRequests = it
+                feedback = "Saved request deleted. Nothing was sent."
+                feedbackIsError = false
+            }.onFailure {
+                feedback = "We could not delete this request."
+                feedbackIsError = true
+            }
+        }
     }
 
     fun saveOfflineDraft() {
@@ -318,6 +410,79 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = palette.RaisedPanel,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, palette.Border)
+        ) {
+            Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("REQUEST MONEY", color = palette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Ask someone to pay you. This only saves a request on this phone.", color = palette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                OutlinedTextField(
+                    value = requestTargetId,
+                    onValueChange = { requestTargetId = it.take(20) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Their NeaRer ID (optional)") },
+                    placeholder = { Text("Leave blank if anyone can respond") }
+                )
+                OutlinedTextField(
+                    value = requestAmountText,
+                    onValueChange = { requestAmountText = it.take(24) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Amount in naira (optional)") },
+                    placeholder = { Text("Leave blank for any amount") }
+                )
+                OutlinedTextField(
+                    value = requestNote,
+                    onValueChange = { requestNote = it.take(WalletPaymentRequestTerms.MAX_NOTE_LENGTH) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("What is it for? (optional)") },
+                    minLines = 2
+                )
+                Button(
+                    onClick = { savePaymentRequest() },
+                    enabled = ownerId != null && requesterPublicId != null && !isSavingRequest &&
+                        (requestTargetId.isBlank() || NeaRerIdentity.normalize(requestTargetId.trim()) != null),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (isSavingRequest) "Saving…" else "Save request") }
+                Text("Saved requests are NOT SENT. Request sharing is not connected yet.", color = palette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = palette.Panel,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, palette.Border)
+        ) {
+            Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("YOUR REQUESTS · NOT SENT", color = palette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(paymentRequests.size.toString(), color = palette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                if (paymentRequests.isEmpty()) {
+                    Text("No saved requests yet.", color = palette.TextMuted, fontSize = 11.sp)
+                } else {
+                    paymentRequests.take(20).forEach { request ->
+                        Surface(modifier = Modifier.fillMaxWidth(), color = palette.RaisedPanel, shape = RoundedCornerShape(12.dp)) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(request.terms.amount?.let { "₦" + it.toDecimalString() } ?: "Any amount", color = palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(request.terms.targetPublicId?.let { "For NeaRer ID: " + it } ?: "No person chosen yet", color = palette.TextMuted, fontSize = 10.sp)
+                                if (request.terms.note.isNotBlank()) Text(request.terms.note, color = palette.TextMuted, fontSize = 11.sp)
+                                Text(if (request.evaluate(System.currentTimeMillis()) == WalletPaymentRequestDecision.EXPIRED) "EXPIRED · NOT SENT" else "NOT SENT", color = palette.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { deletePaymentRequest(request.requestId) }, modifier = Modifier.align(Alignment.End)) {
+                                    Text("Delete request", color = palette.Mint)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
