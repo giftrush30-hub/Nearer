@@ -111,13 +111,14 @@ class StudioFilamentMovieActorStoreTest {
             radiusY = 0.4f,
             feather = 0.12f
         )
-        StudioFilamentMovieActorStore.updateAppearance(context, 1, 0.42f, mask)
+        StudioFilamentMovieActorStore.updateAppearance(context, 1, 0.42f, mask, StudioFilamentActorBlendMode.MULTIPLY)
 
         val actors = StudioFilamentMovieActorStore.load(context)
 
         assertEquals(1f, actors[0].opacity, 0.001f)
         assertEquals(0.42f, actors[1].opacity, 0.001f)
         assertEquals(mask, actors[1].mask)
+        assertEquals(StudioFilamentActorBlendMode.MULTIPLY, actors[1].blendMode)
     }
 
     @Test
@@ -134,7 +135,8 @@ class StudioFilamentMovieActorStoreTest {
                 radiusX = 0f,
                 radiusY = 2f,
                 feather = Float.NaN
-            )
+            ),
+            StudioFilamentActorBlendMode.ADDITIVE
         )
         val actor = StudioFilamentMovieActorStore.load(context).single()
         assertEquals(1f, actor.opacity, 0.001f)
