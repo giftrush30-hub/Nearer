@@ -192,7 +192,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     "NeaRer could not confirm that your latest movie edits were saved. Check phone storage before leaving this project."
                 StudioVideoProjectAutosaveResult.SAVED_LIBRARY_NOT_UPDATED ->
                     "Your movie edits were saved on this phone, but the movie list could not be updated. Keep the app open and check phone storage."
-                StudioVideoProjectAutosaveResult.SAVED -> message
+                StudioVideoProjectAutosaveResult.SAVED,
+                StudioVideoProjectAutosaveResult.SUPERSEDED -> message
             }
         }
     }
