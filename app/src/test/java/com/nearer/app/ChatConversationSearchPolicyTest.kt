@@ -11,7 +11,7 @@ class ChatConversationSearchPolicyTest {
     )
 
     @Test fun searchFindsMessageTextWithoutCaseRules() {
-        assertEquals(listOf("1"), ChatConversationSearchPolicy.filter(messages, "LIBRARY").map { it.id })
+        assertEquals(listOf("2"), ChatConversationSearchPolicy.filter(messages, "THERE").map { it.id })
     }
 
     @Test fun searchAlsoFindsQuotedReplyText() {
