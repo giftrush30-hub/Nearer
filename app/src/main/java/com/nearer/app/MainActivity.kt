@@ -807,6 +807,7 @@ class MainActivity : ComponentActivity() {
     private var nearbyConnectionEpoch by mutableStateOf(0)
     private var readReceiptsEnabled by mutableStateOf(true)
     private var startupPreferencesLoaded by mutableStateOf(false)
+    private var startupPreferencesFailed by mutableStateOf(false)
     private var typingPeerId by mutableStateOf<String?>(null)
     private var typingExpiresAt by mutableStateOf(0L)
     private var statusMessage by mutableStateOf("Ready to find nearby Android phones.")
@@ -965,7 +966,10 @@ class MainActivity : ComponentActivity() {
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                statusMessage = "NeaRer opened with default startup settings because saved preferences could not be read."
+                // Never fall through to first-run onboarding on a preference read failure:
+                // that could let an existing user overwrite their saved profile.
+                startupPreferencesFailed = true
+                statusMessage = "NeaRer could not read your saved startup settings. Your profile has not been changed."
                 InitialPreferences(
                     ultraSpeedMode = false,
                     readReceiptsEnabled = true,
@@ -982,7 +986,7 @@ class MainActivity : ComponentActivity() {
             profileAvatarId = initial.profileAvatarId
             profilePhotoPath = initial.profilePhotoPath
             runCatching { nearbyTransport?.setDisplayName(displayName) }
-            startupPreferencesLoaded = true
+            startupPreferencesLoaded = !startupPreferencesFailed
             // onResume may have run while the settings snapshot was still loading.
             // Start automatic discovery only after the saved transfer mode is known.
             if (activityResumed) startAlwaysReadyDiscovery()
@@ -1001,7 +1005,21 @@ class MainActivity : ComponentActivity() {
                 onSurface = White,
                 onSurfaceVariant = Muted
             )) {
-                if (!startupPreferencesLoaded) {
+                if (startupPreferencesFailed) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(28.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("NEARER", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                            Text(
+                                "NeaRer could not read your saved settings. Your existing profile and messages have not been changed. Please close and reopen the app.",
+                                color = White, fontSize = 14.sp
+                            )
+                        }
+                    }
+                } else if (!startupPreferencesLoaded) {
                     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
                         Column(
                             modifier = Modifier.fillMaxSize().padding(28.dp),
