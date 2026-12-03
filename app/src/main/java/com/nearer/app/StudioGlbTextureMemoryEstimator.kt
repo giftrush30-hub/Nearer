@@ -43,7 +43,7 @@ internal object StudioGlbTextureMemoryEstimator {
                 errors += "GLB image ${index + 1} has invalid metadata."
                 continue
             }
-            val payload = runCatching {
+            val payloadResult = runCatching {
                 val uri = image.optString("uri", "")
                 when {
                     uri.startsWith("data:", ignoreCase = true) -> decodeDataUri(uri)
@@ -63,8 +63,10 @@ internal object StudioGlbTextureMemoryEstimator {
                     }
                     else -> error("image has no embedded data")
                 }
-            }.getOrElse {
-                errors += "GLB image ${index + 1}: ${it.message ?: "cannot inspect embedded image"}."
+            }
+            val payload = payloadResult.getOrNull()
+            if (payload == null) {
+                errors += "GLB image ${index + 1}: ${payloadResult.exceptionOrNull()?.message ?: "cannot inspect embedded image"}."
                 continue
             }
             val dimensions = readDimensions(payload)
