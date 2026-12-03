@@ -9,7 +9,7 @@ internal object ChatForwardPolicy {
     fun create(source: ChatMessage?, targetConversationId: String,
         includeAttribution: Boolean = false, senderDisplayLabel: String? = null, now: Long): Draft? {
         if (source == null || targetConversationId.isBlank() || source.conversationId.isBlank() ||
-            source.body.isBlank() || source.body.length > MAX_BODY_LENGTH || now <= 0L) return null
+            source.body.isBlank() || source.body.length > MAX_BODY_LENGTH || source.deletedForEveryone || now <= 0L) return null
         val attribution = if (includeAttribution) {
             sanitizeLabel(senderDisplayLabel).takeIf { it.isNotBlank() } ?: return null
         } else null

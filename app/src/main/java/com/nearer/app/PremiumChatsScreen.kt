@@ -84,6 +84,7 @@ internal fun PremiumChatsScreen(
     onDeleteMessage: (String) -> Boolean,
     onEditMessage: (String, String) -> Boolean,
     onReactToMessage: (String, String) -> Unit,
+    onForwardMessage: (ChatMessage, String) -> Unit,
     onFindNearby: () -> Unit,
     onBackToInbox: () -> Unit,
     onChooseFiles: () -> Unit,
@@ -155,7 +156,40 @@ internal fun PremiumChatsScreen(
     var reactingToMessageId by remember { mutableStateOf<String?>(null) }
     var pendingDeleteMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var pendingDeleteForEveryone by remember { mutableStateOf<ChatMessage?>(null) }
+    var pendingForwardMessage by remember { mutableStateOf<ChatMessage?>(null) }
     val context = LocalContext.current
+    pendingForwardMessage?.let { source ->
+        AlertDialog(
+            onDismissRequest = { pendingForwardMessage = null },
+            title = { Text("Forward message") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Choose who should get this message.", color = Muted, fontSize = 12.sp)
+                    if (meshRecipients.isEmpty()) {
+                        Text("No linked people are nearby yet. Find someone first, then try again.", color = Muted, fontSize = 12.sp)
+                    } else {
+                        meshRecipients.take(8).forEach { recipient ->
+                            TextButton(onClick = {
+                                onForwardMessage(source, recipient.peerId)
+                                pendingForwardMessage = null
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(recipient.displayName, color = White, fontWeight = FontWeight.SemiBold)
+                                    Text(if (recipient.isDirect) "Nearby now" else "Through ${recipient.hopCount} nearby phone(s)", color = Muted, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingForwardMessage = null; if (meshRecipients.isEmpty()) onFindNearby() }) {
+                    Text(if (meshRecipients.isEmpty()) "Find people" else "Cancel")
+                }
+            }
+        )
+    }
+
     pendingDeleteForEveryone?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteForEveryone = null },
@@ -213,7 +247,7 @@ internal fun PremiumChatsScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("‹  All chats", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable(onClick = onBackToInbox).padding(vertical = 3.dp))
-            Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("YOUR CHATS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -233,9 +267,9 @@ internal fun PremiumChatsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-            ) { Text("Enable private message alerts", fontSize = 11.sp) }
+            ) { Text("Turn on message alerts", fontSize = 11.sp) }
             Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Private conversations, closer than ever.", color = Muted, fontSize = 13.sp)
+            Text("Stay close to your people.", color = Muted, fontSize = 13.sp)
         }
 
         Surface(
@@ -279,9 +313,9 @@ internal fun PremiumChatsScreen(
                         ) {}
                         Text(
                             when {
-                                selectedRecipientUnavailable -> "Selected recipient is currently unreachable"
-                                selectedRecipient?.isDirect == false -> "Reaching them through ${selectedRecipient.hopCount} nearby helper(s)"
-                                chatAvailable -> "Direct nearby · Private chat ready"
+                                selectedRecipientUnavailable -> "This person is not nearby right now"
+                                selectedRecipient?.isDirect == false -> "Sending through ${selectedRecipient.hopCount} nearby phone(s)"
+                                chatAvailable -> "Nearby link ready"
                                 else -> "Not connected yet"
                             },
                             color = if (chatAvailable) NeaRerPalette.Mint else Muted,
@@ -320,9 +354,9 @@ internal fun PremiumChatsScreen(
                     }
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
                         Text(
-                            if (selectedRecipientUnavailable) "ROUTE LOST"
-                            else if (selectedRecipient?.isDirect == false) "VIA OTHERS"
-                            else if (chatAvailable) "SECURE LINK" else "OFFLINE",
+                            if (selectedRecipientUnavailable) "LINK LOST"
+                            else if (selectedRecipient?.isDirect == false) "THROUGH OTHERS"
+                            else if (chatAvailable) "PRIVATE LINK" else "OFFLINE",
                             color = if (chatAvailable) NeaRerPalette.Mint else Gold,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
@@ -333,7 +367,7 @@ internal fun PremiumChatsScreen(
 
                 if (meshRecipients.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("SEND TO A TRUSTED RECIPIENT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("SEND TO A TRUSTED PERSON", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Surface(
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
                                 recipientMenuExpanded = true
@@ -351,7 +385,7 @@ internal fun PremiumChatsScreen(
                                     Text(
                                         when {
                                             selectedRecipientUnavailable -> "Route unavailable · waiting for a path"
-                                            selectedRecipient == null -> "Select someone you have securely paired with"
+                                            selectedRecipient == null -> "Choose someone you have safely linked with"
                                             selectedRecipient.isDirect -> "Direct nearby connection"
                                             else -> "Through ${selectedRecipient.hopCount} trusted nearby helper(s)"
                                         },
@@ -363,7 +397,7 @@ internal fun PremiumChatsScreen(
                             }
                         }
                         Text(
-                            "Messages can travel through nearby helpers only for people you have already securely paired with.",
+                            "Your messages can pass through nearby phones only for people you have linked with.",
                             color = Muted,
                             fontSize = 9.sp,
                             lineHeight = 13.sp
@@ -488,6 +522,13 @@ internal fun PremiumChatsScreen(
                                                                 }
                                                             )
                                                         }
+                                                        if (!message.deletedForEveryone) DropdownMenuItem(
+                                                            text = { Text("Forward") },
+                                                            onClick = {
+                                                                pendingForwardMessage = message
+                                                                expandedMessageActions = null
+                                                            }
+                                                        )
                                                         if (!message.deletedForEveryone) DropdownMenuItem(
                                                             text = { Text("Reply") },
                                                             onClick = { replyingTo = message; expandedMessageActions = null }
@@ -659,7 +700,7 @@ internal fun PremiumChatsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         } else {
-                            Text("Voice notes and file sharing need a direct nearby connection.", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            Text("Voice notes and files need a direct nearby link.", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         }
                         Text(
                             if (selectedRecipient?.isDirect == false) "Via nearby helpers" else if (usingNearbyConnections) "Nearby link" else "Wi-Fi Direct link",
@@ -832,9 +873,9 @@ private fun PremiumChatsInboxScreen(
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("YOUR CHATS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Your messages and trusted nearby people, together.", color = Muted, fontSize = 13.sp)
+            Text("Your chats and linked people, together.", color = Muted, fontSize = 13.sp)
         }
 
         Button(
@@ -957,7 +998,7 @@ private fun PremiumChatsInboxScreen(
                             Text(
                                 when {
                                     recipient?.isDirect == true -> "ONLINE"
-                                    recipient != null -> "VIA OTHERS"
+                                    recipient != null -> "THROUGH OTHERS"
                                     else -> "OFFLINE"
                                 },
                                 color = if (recipient != null) NeaRerPalette.Mint else Muted,

@@ -32,6 +32,10 @@ class ChatForwardPolicyTest {
         assertNull(ChatForwardPolicy.create(source("x".repeat(3500)), "peer-new", now = 100L))
     }
 
+    @Test fun refusesDeletedMessages() {
+        assertNull(ChatForwardPolicy.create(source().copy(deletedForEveryone = true), "peer-new", now = 100L))
+    }
+
     @Test fun rejectsInvalidSourceDestinationAndTime() {
         assertNull(ChatForwardPolicy.create(null, "peer-new", now = 100L))
         assertNull(ChatForwardPolicy.create(source(conversationId = ""), "peer-new", now = 100L))

@@ -1070,6 +1070,7 @@ class MainActivity : ComponentActivity() {
                     receivedFiles = receivedFiles,
                     transferHistory = nearbyTransferHistory.toList(),
                     onSendMessage = ::sendChatMessage,
+                    onForwardMessage = ::forwardChatMessage,
                     activityResumed = activityResumed,
                     connectionEpoch = nearbyConnectionEpoch,
                     onMarkConversationRead = { peerId -> markConversationRead(peerId ?: hybridConnectedStableId) },
@@ -2688,7 +2689,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun sendChatMessage(rawText: String, replyTarget: ChatMessage? = null) {
+    private fun forwardChatMessage(source: ChatMessage, targetPeerId: String) {
+        val recipient = meshRecipients[targetPeerId]
+        if (recipient == null) {
+            chatNotice = "That person is no longer nearby. No message was sent."
+            return
+        }
+        val forwarded = ChatForwardPolicy.create(
+            source = source,
+            targetConversationId = targetPeerId,
+            now = System.currentTimeMillis()
+        )
+        if (forwarded == null) {
+            chatNotice = "This message cannot be forwarded."
+            return
+        }
+        sendChatMessage(forwarded.body, targetPeerIdOverride = targetPeerId)
+    }
+
+    private fun sendChatMessage(
+        rawText: String,
+        replyTarget: ChatMessage? = null,
+        targetPeerIdOverride: String? = null
+    ) {
         if (chatHistoryRestorePending) {
             chatNotice = "Restoring your messages. Please try sending again in a moment."
             return
@@ -2700,7 +2723,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         val id = UUID.randomUUID().toString()
-        val targetPeerId = selectedMeshRecipientId ?: hybridConnectedStableId
+        val selectedTargetPeerId = targetPeerIdOverride ?: selectedMeshRecipientId
+        val targetPeerId = selectedTargetPeerId ?: hybridConnectedStableId
         val conversationIdForReply = targetPeerId ?: connectedDeviceName?.let { "direct:$it" }.orEmpty()
         val replyQuote = if (replyTarget != null) ChatReplyPolicy.createQuote(
             replyTarget, conversationIdForReply, if (replyTarget.outgoing) displayName else replyTarget.conversationName
@@ -2747,7 +2771,7 @@ class MainActivity : ComponentActivity() {
         }
         // Never fall back to a different connected phone when the user selected
         // a remote mesh recipient whose route has disappeared.
-        if (selectedMeshRecipientId != null && selectedMeshRecipientId != hybridConnectedStableId) {
+        if (selectedTargetPeerId != null && selectedTargetPeerId != hybridConnectedStableId) {
             chatNotice = "That recipient is no longer reachable. NeaRer has not sent the message to someone else."
             return
         }
@@ -4769,6 +4793,7 @@ private fun NeaRerHome(
     onExternalShareConsumed: () -> Unit,
     transferHistory: List<NearbyTransferRecord>,
     onSendMessage: (String, ChatMessage?) -> Unit,
+    onForwardMessage: (ChatMessage, String) -> Unit,
     activityResumed: Boolean,
     connectionEpoch: Int,
     onMarkConversationRead: (String?) -> Unit,
@@ -5603,6 +5628,7 @@ private fun NeaRerHome(
                     draft = draft,
                     onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
                     onSendMessage = { text, reply -> onSendMessage(text, reply); draft = "" },
+                    onForwardMessage = onForwardMessage,
                     isChatVisible = activityResumed && selectedTab == "Chats",
                     onMarkConversationRead = onMarkConversationRead,
                     readReceiptsEnabled = readReceiptsEnabled,
