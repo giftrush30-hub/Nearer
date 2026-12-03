@@ -1,0 +1,365 @@
+package com.nearer.app
+
+import android.opengl.EGL14
+import android.opengl.GLES20
+import android.opengl.Matrix
+import com.google.android.filament.Camera
+import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.Fence
+import com.google.android.filament.LightManager
+import com.google.android.filament.RenderTarget
+import com.google.android.filament.Scene
+import com.google.android.filament.Skybox
+import com.google.android.filament.Texture
+import com.google.android.filament.View
+import com.google.android.filament.Viewport
+import com.google.android.filament.gltfio.AssetLoader
+import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.Gltfio
+import com.google.android.filament.gltfio.ResourceLoader
+import com.google.android.filament.gltfio.UbershaderProvider
+import com.google.android.filament.utils.Utils
+import java.nio.ByteBuffer
+
+/**
+ * A single Filament engine/scene/target for a complete multi-character movie frame.
+ *
+ * All native operations are confined to the creating Media3 GL thread. Assets retain their own
+ * FilamentInstance/Animator while sharing the same Scene, camera, light, render target and GPU
+ * output texture. The returned lease is valid until releaseFrame() is called.
+ */
+internal class StudioFilamentSharedSceneRenderer(
+    private val width: Int,
+    private val height: Int,
+    actors: List<StudioFilamentMovieActor>
+) : AutoCloseable {
+    private data class LoadedActor(
+        val spec: StudioFilamentMovieActor,
+        val asset: FilamentAsset,
+        val animationIndices: Map<String, Int>,
+        val normalizedRoot: FloatArray,
+        var attached: Boolean
+    )
+
+    private val ownerThreadId = Thread.currentThread().id
+    private val orderedActors = actors.sortedWith(compareBy<StudioFilamentMovieActor> { it.zIndex }.thenBy { it.actorId })
+    private val actorsById = linkedMapOf<String, LoadedActor>()
+    private var engine: Engine? = null
+    private var renderer: com.google.android.filament.Renderer? = null
+    private var scene: Scene? = null
+    private var view: View? = null
+    private var camera: Camera? = null
+    private var cameraEntity = 0
+    private var lightEntity = 0
+    private var skybox: Skybox? = null
+    private var colorTexture: Texture? = null
+    private var depthTexture: Texture? = null
+    private var renderTarget: RenderTarget? = null
+    private var materialProvider: UbershaderProvider? = null
+    private var assetLoader: AssetLoader? = null
+    private var resourceLoader: ResourceLoader? = null
+    private var importedTextureId = 0
+    private var outstandingToken: Long? = null
+    private var nextToken = 1L
+    private var closed = false
+
+    init {
+        val errors = StudioFilamentMultiActorFramePolicy.validate(width, height, actors)
+        require(errors.isEmpty()) { errors.joinToString(" ") }
+        initialize()
+        try {
+            orderedActors.forEach(::loadActorTransactionally)
+        } catch (failure: Throwable) {
+            runCatching { close() }.exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
+        }
+    }
+
+    /** Render all visible actors at one PTS into the same transparent RGBA8 target. */
+    fun renderFrame(request: Studio3DOffscreenFrameRequest): StudioFilamentSharedSceneFrame {
+        checkThread()
+        checkUsable()
+        require(request.width == width && request.height == height)
+        require(request.presentationTimeUs >= 0L && request.frameIndex >= 0)
+        require(request.rowStrideBytes == width * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
+        require(request.rgbaByteCount == width * height * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
+        check(outstandingToken == null) { "Release the previous shared-scene frame before rendering another." }
+
+        val samples = request.animations.groupBy { it.actorId }
+        require(samples.values.all { it.size == 1 }) { "An actor cannot have overlapping animation samples in one frame." }
+        val unknown = samples.keys - actorsById.keys
+        require(unknown.isEmpty()) { "Animation samples reference unknown actors: ${unknown.sorted().joinToString()}" }
+
+        orderedActors.forEach { spec ->
+            val loaded = actorsById.getValue(spec.actorId)
+            val visible = StudioFilamentMultiActorFramePolicy.isActorVisibleAt(spec, request.presentationTimeUs)
+            if (visible && !loaded.attached) {
+                checkNotNull(scene).addEntities(loaded.asset.entities)
+                loaded.attached = true
+            } else if (!visible && loaded.attached) {
+                checkNotNull(scene).removeEntities(loaded.asset.entities)
+                loaded.attached = false
+            }
+            if (visible) {
+                applyAnimation(loaded, samples[spec.actorId]?.singleOrNull())
+                applyTransform(loaded)
+            }
+        }
+
+        checkNotNull(renderer).renderStandaloneView(checkNotNull(view))
+        val fence = checkNotNull(engine).createFence()
+        val fenceStatus = Fence.waitAndDestroy(fence, Fence.Mode.FLUSH)
+        check(fenceStatus == Fence.FenceStatus.CONDITION_SATISFIED) {
+            "Filament did not complete the shared-scene GPU frame."
+        }
+
+        val token = nextToken++
+        check(token > 0L) { "Shared-scene frame lease token space exhausted." }
+        outstandingToken = token
+        return StudioFilamentSharedSceneFrame(token, importedTextureId, width, height, request.frameIndex, request.presentationTimeUs)
+    }
+
+    fun releaseFrame(frame: StudioFilamentSharedSceneFrame) {
+        checkThread()
+        checkUsable()
+        check(frame.textureId == importedTextureId && frame.width == width && frame.height == height)
+        check(outstandingToken == frame.token) { "Stale or duplicate shared-scene frame release." }
+        outstandingToken = null
+    }
+
+    override fun close() {
+        if (closed) return
+        checkThread()
+        check(outstandingToken == null) { "Release the shared-scene GPU frame before closing Filament." }
+        var failure: Throwable? = null
+        fun attempt(action: () -> Unit) {
+            try { action() } catch (caught: Throwable) {
+                if (failure == null) failure = caught else failure?.addSuppressed(caught)
+            }
+        }
+
+        attempt { engine?.flushAndWait() }
+        actorsById.values.toList().asReversed().forEach { loaded ->
+            attempt {
+                if (loaded.attached) scene?.removeEntities(loaded.asset.entities)
+                assetLoader?.destroyAsset(loaded.asset)
+                loaded.attached = false
+            }
+        }
+        actorsById.clear()
+        attempt { resourceLoader?.destroy(); resourceLoader = null }
+        attempt { assetLoader?.destroy(); assetLoader = null }
+        attempt { materialProvider?.destroy(); materialProvider = null }
+        attempt { view?.let { engine?.destroyView(it) }; view = null }
+        attempt { renderTarget?.let { engine?.destroyRenderTarget(it) }; renderTarget = null }
+        attempt { depthTexture?.let { engine?.destroyTexture(it) }; depthTexture = null }
+        attempt { colorTexture?.let { engine?.destroyTexture(it) }; colorTexture = null }
+        attempt { scene?.let { engine?.destroyScene(it) }; scene = null }
+        attempt { skybox?.let { engine?.destroySkybox(it) }; skybox = null }
+        attempt { renderer?.let { engine?.destroyRenderer(it) }; renderer = null }
+        attempt {
+            if (cameraEntity != 0) {
+                engine?.destroyCameraComponent(cameraEntity)
+                EntityManager.get().destroy(cameraEntity)
+                cameraEntity = 0
+                camera = null
+            }
+        }
+        attempt {
+            if (lightEntity != 0) {
+                engine?.lightManager?.destroy(lightEntity)
+                EntityManager.get().destroy(lightEntity)
+                lightEntity = 0
+            }
+        }
+        attempt { engine?.destroy(); engine = null }
+        if (engine == null && importedTextureId != 0) {
+            attempt { GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0); importedTextureId = 0 }
+        }
+        closed = true
+        failure?.let { throw it }
+    }
+
+    private fun loadActorTransactionally(spec: StudioFilamentMovieActor) {
+        val bytes = spec.glbBytes
+        require(bytes.isNotEmpty()) { "Actor ${spec.actorId} has an empty GLB." }
+        val validation = StudioGlbValidator.validate(bytes)
+        require(validation.isValid) { validation.errors.joinToString(" ") }
+        val loaded = checkNotNull(assetLoader).createAsset(ByteBuffer.wrap(bytes))
+            ?: error("Filament could not parse actor ${spec.actorId}.")
+        var attached = false
+        try {
+            checkNotNull(resourceLoader).loadResources(loaded)
+            loaded.releaseSourceData()
+            val center = loaded.boundingBox.center
+            val half = loaded.boundingBox.halfExtent
+            val extent = 2f * maxOf(half[0], half[1], half[2])
+            require(extent.isFinite() && extent > 0f) { "Actor ${spec.actorId} has invalid model bounds." }
+            val normalized = FloatArray(16)
+            Matrix.setIdentityM(normalized, 0)
+            val normalizationScale = 2f / extent
+            Matrix.scaleM(normalized, 0, normalizationScale, normalizationScale, normalizationScale)
+            Matrix.translateM(normalized, 0, -center[0], -center[1], -center[2])
+            val animator = loaded.instance.animator
+            val names = (0 until animator.animationCount).associate { index ->
+                animator.getAnimationName(index).ifBlank { "Animation ${index + 1}" } to index
+            }
+            checkNotNull(scene).addEntities(loaded.entities)
+            attached = true
+            val entry = LoadedActor(spec, loaded, names, normalized, attached)
+            actorsById[spec.actorId] = entry
+            applyTransform(entry)
+        } catch (failure: Throwable) {
+            if (attached) runCatching { checkNotNull(scene).removeEntities(loaded.entities) }
+                .exceptionOrNull()?.let(failure::addSuppressed)
+            runCatching { checkNotNull(assetLoader).destroyAsset(loaded) }
+                .exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
+        }
+    }
+
+    private fun applyAnimation(loaded: LoadedActor, sample: Studio3DAnimationExportSample?) {
+        val animator = loaded.asset.instance.animator
+        if (animator.animationCount == 0) {
+            require(sample == null) { "Actor ${loaded.spec.actorId} has no embedded animation ${sample?.animationName}." }
+            return
+        }
+        if (sample == null) animator.applyAnimation(0, 0f) else {
+            val index = loaded.animationIndices[sample.animationName]
+                ?: error("Actor ${loaded.spec.actorId} has no embedded animation named ${sample.animationName}.")
+            require(sample.animationTimeUs >= 0L)
+            animator.applyAnimation(index, sample.animationTimeUs / 1_000_000f)
+        }
+        animator.updateBoneMatrices()
+    }
+
+    private fun applyTransform(loaded: LoadedActor) {
+        val settings = loaded.spec.transform
+        val user = FloatArray(16)
+        Matrix.setIdentityM(user, 0)
+        Matrix.translateM(user, 0, 0f, settings.verticalOffset, 0f)
+        Matrix.rotateM(user, 0, settings.rotationYDegrees, 0f, 1f, 0f)
+        Matrix.scaleM(user, 0, settings.scale, settings.scale, settings.scale)
+        val combined = FloatArray(16)
+        Matrix.multiplyMM(combined, 0, user, 0, loaded.normalizedRoot, 0)
+        val instance = checkNotNull(engine).transformManager.getInstance(loaded.asset.root)
+        check(instance != 0) { "Actor ${loaded.spec.actorId} has no transform root." }
+        checkNotNull(engine).transformManager.setTransform(instance, combined)
+    }
+
+    private fun initialize() {
+        Utils.init()
+        Gltfio.init()
+        val sharedContext = EGL14.eglGetCurrentContext()
+        check(sharedContext != EGL14.EGL_NO_CONTEXT) { "A current Media3 GLES context is required for zero-readback 3D export." }
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        importedTextureId = ids[0]
+        check(importedTextureId != 0) { "Unable to allocate the shared-scene output texture." }
+        try {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, importedTextureId)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+            check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Unable to allocate the shared-scene RGBA8 output target." }
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+            GLES20.glFinish()
+
+            val e = Engine.Builder().backend(Engine.Backend.OPENGL).sharedContext(sharedContext).build()
+            engine = e
+            renderer = e.createRenderer()
+            scene = e.createScene()
+            view = e.createView()
+            cameraEntity = EntityManager.get().create()
+            camera = e.createCamera(cameraEntity)
+            lightEntity = EntityManager.get().create()
+            LightManager.Builder(LightManager.Type.DIRECTIONAL)
+                .direction(-0.35f, -1f, -0.45f).color(1f, 1f, 1f)
+                .intensity(80_000f).castShadows(false).build(e, lightEntity)
+            checkNotNull(scene).addEntity(lightEntity)
+            skybox = Skybox.Builder().color(0f, 0f, 0f, 0f).build(e)
+            checkNotNull(scene).setSkybox(checkNotNull(skybox))
+            colorTexture = Texture.Builder().width(width).height(height).levels(1)
+                .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.RGBA8)
+                .usage(Texture.Usage.COLOR_ATTACHMENT or Texture.Usage.SAMPLEABLE)
+                .importTexture(importedTextureId.toLong()).build(e)
+            depthTexture = Texture.Builder().width(width).height(height).levels(1)
+                .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.DEPTH24)
+                .usage(Texture.Usage.DEPTH_ATTACHMENT).build(e)
+            renderTarget = RenderTarget.Builder()
+                .texture(RenderTarget.AttachmentPoint.COLOR, checkNotNull(colorTexture))
+                .texture(RenderTarget.AttachmentPoint.DEPTH, checkNotNull(depthTexture)).build(e)
+            checkNotNull(view).apply {
+                setScene(checkNotNull(scene))
+                setCamera(checkNotNull(camera))
+                setRenderTarget(checkNotNull(renderTarget))
+                setViewport(Viewport(0, 0, width, height))
+                setPostProcessingEnabled(false)
+                setBlendMode(View.BlendMode.TRANSLUCENT)
+            }
+            checkNotNull(camera).apply {
+                setProjection(45.0, width.toDouble() / height.toDouble(), 0.1, 100.0, Camera.Fov.VERTICAL)
+                lookAt(0.0, 0.0, 3.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+            }
+            materialProvider = UbershaderProvider(e)
+            assetLoader = AssetLoader(e, checkNotNull(materialProvider), EntityManager.get())
+            resourceLoader = ResourceLoader(e)
+        } catch (failure: Throwable) {
+            runCatching { cleanupPartial() }.exceptionOrNull()?.let(failure::addSuppressed)
+            if (engine == null && importedTextureId != 0) {
+                GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
+                importedTextureId = 0
+            }
+            throw failure
+        }
+    }
+
+    private fun cleanupPartial() {
+        val e = engine ?: return
+        actorsById.values.toList().asReversed().forEach { loaded ->
+            runCatching {
+                if (loaded.attached) scene?.removeEntities(loaded.asset.entities)
+                assetLoader?.destroyAsset(loaded.asset)
+            }
+        }
+        actorsById.clear()
+        runCatching { resourceLoader?.destroy() }
+        runCatching { assetLoader?.destroy() }
+        runCatching { materialProvider?.destroy() }
+        view?.let { runCatching { e.destroyView(it) } }
+        renderTarget?.let { runCatching { e.destroyRenderTarget(it) } }
+        depthTexture?.let { runCatching { e.destroyTexture(it) } }
+        colorTexture?.let { runCatching { e.destroyTexture(it) } }
+        scene?.let { runCatching { e.destroyScene(it) } }
+        skybox?.let { runCatching { e.destroySkybox(it) } }
+        renderer?.let { runCatching { e.destroyRenderer(it) } }
+        if (cameraEntity != 0) { runCatching { e.destroyCameraComponent(cameraEntity) }; EntityManager.get().destroy(cameraEntity) }
+        if (lightEntity != 0) { runCatching { e.lightManager.destroy(lightEntity) }; EntityManager.get().destroy(lightEntity) }
+        runCatching { e.destroy() }
+        engine = null
+        if (importedTextureId != 0) {
+            GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0)
+            importedTextureId = 0
+        }
+    }
+
+    private fun checkUsable() {
+        check(!closed && engine != null && scene != null && renderTarget != null) { "Shared Filament scene is not available." }
+    }
+
+    private fun checkThread() {
+        check(Thread.currentThread().id == ownerThreadId) { "Shared Filament scene operations must run on the initializing GL thread." }
+    }
+}
+
+internal data class StudioFilamentSharedSceneFrame(
+    val token: Long,
+    val textureId: Int,
+    val width: Int,
+    val height: Int,
+    val frameIndex: Int,
+    val presentationTimeUs: Long
+)
