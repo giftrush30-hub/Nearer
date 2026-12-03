@@ -62,6 +62,12 @@ internal class StudioFilamentActorAppearanceGlCompositor(
         val previousDepth = GLES20.glIsEnabled(GLES20.GL_DEPTH_TEST)
         val previousCull = GLES20.glIsEnabled(GLES20.GL_CULL_FACE)
         val previousScissor = GLES20.glIsEnabled(GLES20.GL_SCISSOR_TEST)
+        val previousPositionArray = IntArray(1).also {
+            GLES20.glGetVertexAttribiv(position, GLES20.GL_VERTEX_ATTRIB_ARRAY_ENABLED, it, 0)
+        }[0] != 0
+        val previousTexCoordArray = IntArray(1).also {
+            GLES20.glGetVertexAttribiv(texCoord, GLES20.GL_VERTEX_ATTRIB_ARRAY_ENABLED, it, 0)
+        }[0] != 0
         val previousTexture0 = IntArray(1)
         val previousTexture1 = IntArray(1)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -102,8 +108,10 @@ internal class StudioFilamentActorAppearanceGlCompositor(
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             checkGl("compositing actor ${appearance.actorId}")
         } finally {
-            GLES20.glDisableVertexAttribArray(position)
-            GLES20.glDisableVertexAttribArray(texCoord)
+            if (previousPositionArray) GLES20.glEnableVertexAttribArray(position)
+            else GLES20.glDisableVertexAttribArray(position)
+            if (previousTexCoordArray) GLES20.glEnableVertexAttribArray(texCoord)
+            else GLES20.glDisableVertexAttribArray(texCoord)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, previousTexture0[0])
             GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
