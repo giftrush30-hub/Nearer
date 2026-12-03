@@ -59,10 +59,16 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import android.widget.ImageView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 @androidx.media3.common.util.UnstableApi
 @Composable
@@ -126,9 +132,34 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
         }
     }
 
+    // Keep encoding and durable preference writes off the UI thread. This scope is
+    // intentionally independent of the screen composition so a quick exit cannot cancel a save.
+    val librarySaveScope = remember(context) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    val librarySaveMutex = remember(context) { Mutex() }
+    val librarySaveGeneration = remember(context) { AtomicLong(0L) }
+
     fun saveMovies() {
         if (!libraryLoading && !libraryReadOnly) {
-            prefs.edit().putString("movies", MoviesLibraryCodec.encode(movies)).apply()
+            val snapshot = movies.toList()
+            val generation = librarySaveGeneration.incrementAndGet()
+            librarySaveScope.launch {
+                librarySaveMutex.withLock {
+                    // Skip obsolete queued snapshots; only the newest catalogue may reach disk.
+                    if (generation == librarySaveGeneration.get()) {
+                        val encoded = MoviesLibraryCodec.encode(snapshot)
+                        val saved = runCatching {
+                            prefs.edit().putString("movies", encoded).commit()
+                        }.getOrDefault(false)
+                        if (!saved && generation == librarySaveGeneration.get()) {
+                            withContext(Dispatchers.Main.immediate) {
+                                if (generation == librarySaveGeneration.get()) {
+                                    statusMessage = "Your movie library could not be saved. Please try again."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
