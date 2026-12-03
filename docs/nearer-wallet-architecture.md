@@ -439,3 +439,12 @@ The local SQLite schema is now version 4. It adds an owner-scoped `payment_reque
 The local store supports read-back, owner-scoped listing/deletion, immutable request terms, idempotent identical retries, and only forward state changes (draft to reviewed-for-sharing or cancellation; reviewed to cancellation). A reviewed request remains local and unsent. It is not a transport receipt, payment instruction, debit, credit, or proof of debt.
 
 The Wallet screen now accepts the actual normalized public profile ID separately from its local owner-partition key. A simple request form saves an optional target NeaRer ID, optional NGN amount and optional note. Requests are displayed as NOT SENT and can be deleted. Messaging/Share transport, recipient notification, recipient acceptance and payment execution are deliberately not wired yet.
+
+
+## 20. Authenticated nearby message envelope (2026-12-03)
+
+A versioned `NR_WALLET_REQUEST:` envelope now serializes the typed request payload for a future nearby-chat handoff. The decoder requires the sender ID supplied by the authenticated transport to match the requester ID inside the message. If a target ID is present, it must match the receiving device's local public ID. Unsupported versions, expired requests, malformed IDs, oversized messages and envelopes that claim to be payment instructions are rejected.
+
+The envelope carries only the request ID, public requester/optional target IDs, optional minor-unit amount, currency, note and expiry. It never carries the local owner partition key or payment credentials. Its flags explicitly require recipient review and a separate payer action.
+
+This is a tested message-format boundary only. The Wallet screen is not yet wired to call the chat transport, no incoming request card or notification is shown, and no payment is created or settled. The caller must pass the transport-authenticated peer identity; the codec must never be treated as a replacement for transport authentication.
