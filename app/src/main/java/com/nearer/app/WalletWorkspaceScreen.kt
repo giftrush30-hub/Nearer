@@ -11,11 +11,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -37,20 +35,21 @@ import androidx.compose.ui.unit.sp
 internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
     val palette = NeaRerPalette
     val context = LocalContext.current
-    val localDatabase = remember(ownerId) {
-        if (ownerId == null) null else WalletLocalDatabase(context)
-    }
-    var savedDraftCount by remember(ownerId) { mutableIntStateOf(0) }
+    var savedDraftCount by androidx.compose.runtime.remember(ownerId) { mutableIntStateOf(0) }
 
-    LaunchedEffect(localDatabase, ownerId) {
-        savedDraftCount = if (localDatabase == null || ownerId == null) {
+    LaunchedEffect(ownerId) {
+        savedDraftCount = if (ownerId == null) {
             0
         } else {
-            withContext(Dispatchers.IO) { localDatabase.listDrafts(ownerId).size }
+            withContext(Dispatchers.IO) {
+                val database = WalletLocalDatabase(context)
+                try {
+                    database.listDrafts(ownerId).size
+                } finally {
+                    database.close()
+                }
+            }
         }
-    }
-    DisposableEffect(localDatabase) {
-        onDispose { localDatabase?.close() }
     }
 
     Column(
