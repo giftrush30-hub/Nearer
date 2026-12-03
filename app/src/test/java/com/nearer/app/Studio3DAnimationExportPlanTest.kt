@@ -97,4 +97,24 @@ class Studio3DAnimationExportPlanTest {
         assertEquals(1, plan.frameAt(3).activeAnimations.size)
         assertEquals(50_000L, plan.frameAt(3).activeAnimations.single().animationTimeUs)
     }
+
+    @Test fun mapsMediaPresentationTimesToNearestSixtyFpsAnimationSample() {
+        assertEquals(0, StudioFilamentMovieFrameClock.frameIndexFor(0L, 1_000L, 60))
+        assertEquals(1, StudioFilamentMovieFrameClock.frameIndexFor(16_667L, 1_000L, 60))
+        assertEquals(2, StudioFilamentMovieFrameClock.frameIndexFor(33_333L, 1_000L, 60))
+        assertEquals(3, StudioFilamentMovieFrameClock.frameIndexFor(50_000L, 1_000L, 60))
+    }
+
+    @Test fun keepsTwentyFourAndThirtyFpsMediaTimestampsOnTheSharedSixtyFpsClock() {
+        assertEquals(0, StudioFilamentMovieFrameClock.frameIndexFor(0L, 1_000L, 60))
+        assertEquals(2, StudioFilamentMovieFrameClock.frameIndexFor(33_333L, 1_000L, 60))
+        assertEquals(4, StudioFilamentMovieFrameClock.frameIndexFor(66_667L, 1_000L, 60))
+        assertEquals(3, StudioFilamentMovieFrameClock.frameIndexFor(41_667L, 1_000L, 60))
+        assertEquals(5, StudioFilamentMovieFrameClock.frameIndexFor(83_333L, 1_000L, 60))
+    }
+
+    @Test fun clampsPresentationTimesAtTheLastAvailableAnimationFrame() {
+        assertEquals(59, StudioFilamentMovieFrameClock.frameIndexFor(5_000_000L, 1_000L, 60))
+    }
+
 }
