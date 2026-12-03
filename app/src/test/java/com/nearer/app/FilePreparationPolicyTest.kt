@@ -20,4 +20,11 @@ class FilePreparationPolicyTest {
         assertFalse(FilePreparationPolicy.sameConnection(true, null, true, null))
         assertFalse(FilePreparationPolicy.sameConnection(true, "", true, "peer-a"))
     }
+
+    @Test fun directModeRequiresTheOriginalSocketInstance() {
+        val original = Any()
+        assertTrue(FilePreparationPolicy.sameDirectConnection(original, original))
+        assertFalse(FilePreparationPolicy.sameDirectConnection(original, Any()))
+        assertFalse(FilePreparationPolicy.sameDirectConnection(null, null))
+    }
 }
