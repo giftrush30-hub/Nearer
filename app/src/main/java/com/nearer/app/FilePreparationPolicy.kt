@@ -15,4 +15,8 @@ internal object FilePreparationPolicy {
         if (!selectedForNearby) return true
         return !expectedPeerId.isNullOrBlank() && expectedPeerId == currentPeerId
     }
+
+    /** Direct socket identity must not change while a provider is being checked. */
+    fun sameDirectConnection(expectedSocket: Any?, currentSocket: Any?): Boolean =
+        expectedSocket != null && expectedSocket === currentSocket
 }
