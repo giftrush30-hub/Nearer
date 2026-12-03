@@ -18,7 +18,7 @@ class WalletLocalDatabaseTest {
 
     private fun database(): WalletLocalDatabase {
         context.deleteDatabase("nearer_wallet_local.db")
-        return WalletLocalDatabase(context)
+        return WalletLocalDatabase(context, TestWalletFieldCipher())
     }
 
     private fun draft(id: String = "draft-1", owner: String = "owner-a"): WalletPaymentDraft =
@@ -41,7 +41,7 @@ class WalletLocalDatabaseTest {
         db.saveDraft(reviewed)
         db.close()
 
-        val reopened = WalletLocalDatabase(context)
+        val reopened = WalletLocalDatabase(context, TestWalletFieldCipher())
         val restored = reopened.getDraft("owner-a", "draft-1")
         assertEquals(reviewed, restored)
         assertEquals(
@@ -247,6 +247,135 @@ class WalletLocalDatabaseTest {
         db.saveHistory(record)
         assertEquals(listOf(record), db.listHistory("owner-a"))
         db.close()
+    }
+
+
+    @Test
+    fun sensitiveDraftAndHistoryFieldsAreEncryptedAtRestAndRoundTrip() {
+        val db = database()
+        val localDraft = draft()
+        db.saveDraft(localDraft)
+        val history = WalletHistoryRecord(
+            "history-encrypted", "owner-a", "Private transfer label",
+            WalletMoney.ofMinorUnits(2_000L, WalletCurrency.NGN),
+            WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN),
+            WalletPaymentState.SUBMITTED, false, 1_000L, 1_100L, "provider-ref-private"
+        )
+        db.saveHistory(history)
+
+        db.readableDatabase.rawQuery(
+            "SELECT recipient_ref, recipient_ref_cipher FROM payment_drafts WHERE draft_id=?",
+            arrayOf(localDraft.draftId)
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("[encrypted]", cursor.getString(0))
+            assertFalse(String(cursor.getBlob(1), Charsets.UTF_8).contains("local-recipient-ref"))
+        }
+        db.readableDatabase.rawQuery(
+            "SELECT title, title_cipher, provider_reference, provider_reference_cipher " +
+                "FROM transaction_history WHERE record_id=?",
+            arrayOf(history.recordId)
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("[encrypted]", cursor.getString(0))
+            assertFalse(String(cursor.getBlob(1), Charsets.UTF_8).contains("Private transfer label"))
+            assertNull(cursor.getString(2))
+            assertFalse(String(cursor.getBlob(3), Charsets.UTF_8).contains("provider-ref-private"))
+        }
+
+        assertEquals(localDraft, db.getDraft("owner-a", localDraft.draftId))
+        assertEquals(history, db.listHistory("owner-a").single())
+        db.close()
+    }
+
+    @Test
+    fun walletFieldCipherAuthenticatesCiphertextAndRecordContext() {
+        val cipher = TestWalletFieldCipher()
+        val aad = "owner-a|draft-1|recipient".toByteArray()
+        val encrypted = cipher.encrypt("bank-beneficiary-reference", aad)
+        assertEquals("bank-beneficiary-reference", cipher.decrypt(encrypted, aad))
+        assertFalse(String(encrypted, Charsets.UTF_8).contains("bank-beneficiary-reference"))
+
+        val changed = encrypted.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() }
+        org.junit.Assert.assertThrows(javax.crypto.AEADBadTagException::class.java) {
+            cipher.decrypt(changed, aad)
+        }
+        org.junit.Assert.assertThrows(javax.crypto.AEADBadTagException::class.java) {
+            cipher.decrypt(encrypted, "owner-b|draft-1|recipient".toByteArray())
+        }
+    }
+
+    @Test
+    fun versionOnePlaintextDraftsAndHistoryAreEncryptedDuringMigration() {
+        context.deleteDatabase("nearer_wallet_local.db")
+        val path = context.getDatabasePath("nearer_wallet_local.db")
+        path.parentFile?.mkdirs()
+        val legacy = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null)
+        legacy.execSQL(
+            """CREATE TABLE payment_drafts (
+                draft_id TEXT NOT NULL, owner_id TEXT NOT NULL,
+                recipient_ref TEXT NOT NULL CHECK(length(recipient_ref) BETWEEN 1 AND 128),
+                amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+                fee_minor INTEGER NOT NULL CHECK(fee_minor >= 0),
+                currency_code TEXT NOT NULL CHECK(length(currency_code) = 3),
+                currency_scale INTEGER NOT NULL CHECK(currency_scale BETWEEN 0 AND 4),
+                created_at INTEGER NOT NULL CHECK(created_at >= 0),
+                expires_at INTEGER NOT NULL CHECK(expires_at > created_at),
+                reviewed_at INTEGER, reviewed_recipient_ref TEXT, reviewed_amount_minor INTEGER,
+                reviewed_fee_minor INTEGER, reviewed_currency_code TEXT, reviewed_currency_scale INTEGER,
+                CHECK(
+                    (reviewed_at IS NULL AND reviewed_recipient_ref IS NULL AND reviewed_amount_minor IS NULL
+                     AND reviewed_fee_minor IS NULL AND reviewed_currency_code IS NULL AND reviewed_currency_scale IS NULL)
+                    OR
+                    (reviewed_at IS NOT NULL AND reviewed_recipient_ref IS NOT NULL AND reviewed_amount_minor IS NOT NULL
+                     AND reviewed_fee_minor IS NOT NULL AND reviewed_currency_code IS NOT NULL AND reviewed_currency_scale IS NOT NULL)
+                ), PRIMARY KEY(owner_id, draft_id)
+            )"""
+        )
+        legacy.execSQL(
+            """CREATE TABLE transaction_history (
+                record_id TEXT NOT NULL, owner_id TEXT NOT NULL,
+                title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 80),
+                amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+                fee_minor INTEGER NOT NULL CHECK(fee_minor >= 0),
+                currency_code TEXT NOT NULL CHECK(length(currency_code) = 3),
+                currency_scale INTEGER NOT NULL CHECK(currency_scale BETWEEN 0 AND 4),
+                payment_state TEXT NOT NULL CHECK(payment_state IN (
+                    'DRAFT','REQUIRES_USER_CONFIRMATION','READY_TO_SUBMIT','SUBMITTED',
+                    'PENDING_PROVIDER','SUCCEEDED','FAILED','REVIEW_REQUIRED',
+                    'EXPIRED','CANCELLED','REVERSED','REFUNDED'
+                )),
+                authoritative INTEGER NOT NULL CHECK(authoritative IN (0,1)),
+                created_at INTEGER NOT NULL CHECK(created_at >= 0),
+                updated_at INTEGER NOT NULL CHECK(updated_at >= created_at),
+                provider_reference TEXT, PRIMARY KEY(owner_id, record_id)
+            )"""
+        )
+        legacy.execSQL(
+            "INSERT INTO payment_drafts (draft_id,owner_id,recipient_ref,amount_minor,fee_minor,currency_code,currency_scale,created_at,expires_at) " +
+                "VALUES ('legacy-draft','owner-a','legacy-recipient',25000,100,'NGN',2,1000,10000)"
+        )
+        legacy.execSQL(
+            "INSERT INTO transaction_history (record_id,owner_id,title,amount_minor,fee_minor,currency_code,currency_scale,payment_state,authoritative,created_at,updated_at,provider_reference) " +
+                "VALUES ('legacy-history','owner-a','Legacy transfer',25000,100,'NGN',2,'SUBMITTED',0,1000,1100,'legacy-provider-ref')"
+        )
+        legacy.version = 1
+        legacy.close()
+
+        val migrated = WalletLocalDatabase(context, TestWalletFieldCipher())
+        assertEquals("legacy-recipient", migrated.getDraft("owner-a", "legacy-draft")?.terms?.recipientReference)
+        val restoredHistory = migrated.listHistory("owner-a").single()
+        assertEquals("Legacy transfer", restoredHistory.title)
+        assertEquals("legacy-provider-ref", restoredHistory.providerReference)
+        migrated.readableDatabase.rawQuery(
+            "SELECT recipient_ref, recipient_ref_cipher FROM payment_drafts WHERE draft_id='legacy-draft'",
+            null
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("[encrypted]", cursor.getString(0))
+            assertFalse(String(cursor.getBlob(1), Charsets.UTF_8).contains("legacy-recipient"))
+        }
+        migrated.close()
     }
 
 }
