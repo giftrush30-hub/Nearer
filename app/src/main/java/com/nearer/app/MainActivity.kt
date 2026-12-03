@@ -1877,16 +1877,16 @@ class MainActivity : ComponentActivity() {
             val latestEntries = ReceivedFileCatalogPolicy.decode(
                 getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
                     .getString("received_file_catalog_v1", null)
-            ).associateBy { it.relativePath }
-            val scannedEntries = snapshot.catalogEntries.associateBy { it.relativePath }
-            val repairedEntries = mergedFiles.mapNotNull { received ->
+            )
+            val currentEntries = mergedFiles.mapNotNull { received ->
                 val file = received.file
-                val latest = latestEntries[file.name]?.takeIf { it.sizeBytes == file.length() }
-                val scanned = scannedEntries[file.name]?.takeIf { it.sizeBytes == file.length() }
-                latest ?: scanned ?: ReceivedFileCatalogPolicy.create(
+                ReceivedFileCatalogPolicy.create(
                     received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle
                 )
             }
+            val repairedEntries = ReceivedFileCatalogPolicy.reconcileRestoreEntries(
+                currentEntries, snapshot.catalogEntries, latestEntries
+            )
             getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
                 .putString("received_file_catalog_v1", ReceivedFileCatalogPolicy.encode(repairedEntries))
                 .apply()
