@@ -265,12 +265,12 @@ internal object StudioFilmSchoolLessons {
             title = "Close your movie and continue later",
             summary = "Understand the difference between your saved project and the finished video.",
             steps = listOf(
-                "Your movie project saves its editing work on this phone as you make changes. You do not need to export just to keep editing work.",
+                "NeaRer automatically saves the main movie project on this phone as you make changes. You do not need to export just to keep the saved clip edit.",
                 "When you want to stop, use the Studio back button to leave the editor.",
                 "Open Your Movies in Studio. Find the project you were working on.",
-                "Choose that project to continue editing. Its saved clips and supported edit settings are loaded again.",
+                "Choose that project to continue editing. Its clip list, clip order, trim points and background sound are saved with the project. Some other tools keep their settings separately for this project.",
                 "Export only when you want to create a separate finished video file to watch or share.",
-                "Keep the original videos, photos and music on your phone. NeaRer saves the project settings; it does not make a second copy of all your source files."
+                "Keep the original videos, photos and music on your phone. The project remembers where they are and how the clips are arranged; it does not make a second copy of all your source files. If you delete or move an original file, NeaRer may not be able to find it."
             ),
             practice = "Create a short project, leave the editor, open it again from Your Movies and check that your clips are still there."
         )
