@@ -9,6 +9,23 @@ class StudioFilamentMultiActorFramePolicyTest {
         StudioFilamentMovieActor(actorId = id, glbBytes = bytes, zIndex = 0)
 
     @Test
+    fun actorIsVisibleAtInclusiveStartAndExclusiveEnd() {
+        val actor = actor("hero").copy(timelineStartMs = 1_000L, timelineEndMs = 2_500L)
+        assertFalse(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(actor, 999_999L))
+        assertTrue(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(actor, 1_000_000L))
+        assertTrue(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(actor, 2_499_999L))
+        assertFalse(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(actor, 2_500_000L))
+    }
+
+    @Test
+    fun rejectsInvalidVisibilityWindows() {
+        val errors = StudioFilamentMultiActorFramePolicy.validate(
+            1280, 720, listOf(actor("hero").copy(timelineStartMs = 2_000L, timelineEndMs = 1_000L))
+        )
+        assertTrue(errors.any { it.contains("visibility window") })
+    }
+
+    @Test
     fun acceptsSevenActorsWithinTheBoundedHdTargetBudget() {
         val actors = (1..7).map { actor("actor-$it") }
         assertTrue(
