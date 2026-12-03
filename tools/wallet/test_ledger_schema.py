@@ -104,12 +104,12 @@ class WalletLedgerSchemaTest(unittest.TestCase):
             self.add_entry("blocked", "frozen-journal", "frozen", "DEBIT", 100)
 
     def test_currency_and_value_class_must_match_account_and_journal(self):
-        self.add_account("usd", currency="USD")
+        self.add_account("ngn")
         self.add_account("points", value_class="LOYALTY_POINTS")
         self.add_journal("ngn-journal")
 
         with self.assertRaises(sqlite3.IntegrityError):
-            self.add_entry("wrong-currency", "ngn-journal", "usd", "DEBIT", 100,
+            self.add_entry("wrong-currency", "ngn-journal", "ngn", "DEBIT", 100,
                            currency="USD")
         with self.assertRaises(sqlite3.IntegrityError):
             self.add_entry("wrong-class", "ngn-journal", "points", "DEBIT", 100,
