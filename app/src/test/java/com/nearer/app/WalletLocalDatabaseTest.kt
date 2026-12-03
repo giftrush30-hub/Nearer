@@ -352,8 +352,8 @@ class WalletLocalDatabaseTest {
             )"""
         )
         legacy.execSQL(
-            "INSERT INTO payment_drafts (draft_id,owner_id,recipient_ref,amount_minor,fee_minor,currency_code,currency_scale,created_at,expires_at) " +
-                "VALUES ('legacy-draft','owner-a','legacy-recipient',25000,100,'NGN',2,1000,10000)"
+            "INSERT INTO payment_drafts (draft_id,owner_id,recipient_ref,amount_minor,fee_minor,currency_code,currency_scale,created_at,expires_at,reviewed_at,reviewed_recipient_ref,reviewed_amount_minor,reviewed_fee_minor,reviewed_currency_code,reviewed_currency_scale) " +
+                "VALUES ('legacy-draft','owner-a','legacy-recipient',25000,100,'NGN',2,1000,10000,1500,'reviewed-recipient',24000,200,'NGN',2)"
         )
         legacy.execSQL(
             "INSERT INTO transaction_history (record_id,owner_id,title,amount_minor,fee_minor,currency_code,currency_scale,payment_state,authoritative,created_at,updated_at,provider_reference) " +
@@ -363,17 +363,33 @@ class WalletLocalDatabaseTest {
         legacy.close()
 
         val migrated = WalletLocalDatabase(context, TestWalletFieldCipher())
-        assertEquals("legacy-recipient", migrated.getDraft("owner-a", "legacy-draft")?.terms?.recipientReference)
+        val restoredDraft = requireNotNull(migrated.getDraft("owner-a", "legacy-draft"))
+        assertEquals("legacy-recipient", restoredDraft.terms.recipientReference)
+        assertEquals("reviewed-recipient", restoredDraft.reviewedTerms?.recipientReference)
         val restoredHistory = migrated.listHistory("owner-a").single()
         assertEquals("Legacy transfer", restoredHistory.title)
         assertEquals("legacy-provider-ref", restoredHistory.providerReference)
         migrated.readableDatabase.rawQuery(
-            "SELECT recipient_ref, recipient_ref_cipher FROM payment_drafts WHERE draft_id='legacy-draft'",
+            "SELECT recipient_ref, recipient_ref_cipher, reviewed_recipient_ref, reviewed_recipient_ref_cipher " +
+                "FROM payment_drafts WHERE draft_id='legacy-draft'",
             null
         ).use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals("[encrypted]", cursor.getString(0))
             assertFalse(String(cursor.getBlob(1), Charsets.UTF_8).contains("legacy-recipient"))
+            assertEquals("[encrypted]", cursor.getString(2))
+            assertFalse(String(cursor.getBlob(3), Charsets.UTF_8).contains("reviewed-recipient"))
+        }
+        migrated.readableDatabase.rawQuery(
+            "SELECT title, title_cipher, provider_reference, provider_reference_cipher " +
+                "FROM transaction_history WHERE record_id='legacy-history'",
+            null
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("[encrypted]", cursor.getString(0))
+            assertFalse(String(cursor.getBlob(1), Charsets.UTF_8).contains("Legacy transfer"))
+            assertNull(cursor.getString(2))
+            assertFalse(String(cursor.getBlob(3), Charsets.UTF_8).contains("legacy-provider-ref"))
         }
         migrated.close()
     }
