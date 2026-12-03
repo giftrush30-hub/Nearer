@@ -119,6 +119,9 @@ internal class WifiDirectTcpTransferEngine(
             if (String(id, Charsets.UTF_8) != expectedTransferId) throw IOException("Transfer ID mismatch")
             val size = input.readLong()
             if (size < 0L) throw IOException("Invalid negative payload size")
+            if (expectedSizeBytes != null && size != expectedSizeBytes) {
+                throw IOException("Encrypted transfer size did not match the approved HyperTransfer offer")
+            }
             if (size > parent.usableSpace) throw IOException("Not enough free storage")
             if (!part.createNewFile()) throw IOException("Could not create temporary transfer file")
             val digest = MessageDigest.getInstance("SHA-256")
@@ -230,11 +233,15 @@ internal class WifiDirectTcpTransferEngine(
         channel: HyperTransferSecureChannel,
         cancellation: Cancellation = Cancellation(),
         listener: ProgressListener = ProgressListener { },
-        expectedSha256: String? = null
+        expectedSha256: String? = null,
+        expectedSizeBytes: Long? = null
     ): ReceiveResult {
         require(expectedTransferId.matches(Regex("^[a-fA-F0-9]{64}$"))) { "Invalid expected transfer ID" }
         require(expectedSha256 == null || expectedSha256.matches(Regex("^[a-fA-F0-9]{64}$"))) {
             "Invalid expected SHA-256"
+        }
+        require(expectedSizeBytes == null || expectedSizeBytes >= 0L) {
+            "Invalid expected transfer size"
         }
         val parent = destination.absoluteFile.parentFile ?: throw IOException("Destination must have a parent directory")
         if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create destination directory")
