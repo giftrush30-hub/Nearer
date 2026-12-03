@@ -403,3 +403,10 @@ Automated tests cover the policy matrix, cross-class mixing rejection, promotion
 ## 22. Validation status correction
 
 The earlier v1 schema note in section 16 is superseded: the current SQLite schema is version 2, and the v1-to-v2 migration encrypts selected text fields transactionally. Exact-head Android JVM, manifest and SQLite/Robolectric checks passed at commit 4272c386; later Wallet value-policy commits are newer and must pass their own exact-head checks before merge. Physical Keystore behavior, key invalidation/recovery, production provider integration, regulatory approval and live-money readiness remain open.
+
+
+## 23. Ledger-level value-class isolation
+
+The double-entry journal now carries a WalletValueClass on every posting (defaulting to REAL_MONEY for existing callers). Journal balancing groups by both currency and value class. A debit in real money can no longer be balanced by a credit in loyalty points, game rewards, promotional credit or department credit, even if the numeric amount and currency match.
+
+This is stronger than a UI label or spending-policy check: it prevents cross-class netting at the core journal validation boundary. Separate value-class legs can coexist in one journal only when each class independently balances. Tests explicitly cover attempted real-money/loyalty-point netting and independent balancing. This remains domain validation; production ledger persistence, server-side authorization, reconciliation and provider settlement are not implemented by this change.
