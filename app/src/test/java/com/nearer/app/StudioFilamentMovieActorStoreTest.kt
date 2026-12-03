@@ -100,7 +100,7 @@ class StudioFilamentMovieActorStoreTest {
         assertEquals(12_000L, reordered.first().animationStartMs)
         assertEquals(48_000L, reordered.first().animationEndMs)
         assertEquals(0L, reordered.last().animationStartMs)
-        assertEquals(300_000L, reordered.last().animationEndMs)
+        assertEquals(1_800_000L, reordered.last().animationEndMs)
         assertEquals(reordered, StudioFilamentMovieActorStore.load(context))
     }
 
@@ -111,7 +111,7 @@ class StudioFilamentMovieActorStoreTest {
             StudioFilamentMovieActorStore.updateAnimationWindow(context, 0, 5_000L, 5_000L)
         }.isFailure)
         assertTrue(runCatching {
-            StudioFilamentMovieActorStore.updateAnimationWindow(context, 0, 299_001L, 300_000L)
+            StudioFilamentMovieActorStore.updateAnimationWindow(context, 0, 1_799_001L, 1_800_000L)
         }.isFailure)
         assertTrue(runCatching {
             StudioFilamentMovieActorStore.updateAnimationWindow(context, 0, 0L, 0L)
