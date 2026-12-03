@@ -1,0 +1,292 @@
+# NeaRer Wallet — Architecture and Delivery Foundation
+
+Status: architecture baseline; no live-money capability is enabled.
+Date: 2026-12-03
+Target branch: wallet/mainline-foundation
+Base branch: main
+Base: main
+
+## 1. Product boundary
+
+NeaRer Wallet is the shared financial-services department for the NeaRer ecosystem. The long-term scope may include wallet funding, person-to-person transfers, bank payouts, bill payments, savings products, merchant payments, eligible game prizes and departmental purchases. These are separate capabilities with separate legal, provider and risk gates. A local balance or screen is never proof that a money service is authorised or operational.
+
+The first delivery is a secure, local-first wallet shell and domain foundation. Live deposits, custody, stored value, transfers, savings, bill settlement and prize payouts remain disabled until NeaRer has an approved operating model, required Nigerian regulatory permissions or licensed-partner coverage, signed provider agreements, production credentials, operational controls and legal review.
+
+## 2. Non-negotiable constraints
+
+- Preserve NeaRer's single-install, offline-capable Android architecture.
+- Do not introduce Supabase, Firebase, Vercel, a cloud database or a cloud-required startup path into the offline MVP.
+- Wallet must not delay Messaging startup. Wallet UI/domain components are initialized only when Wallet is opened.
+- No APK build, APK artifact, APK download or physical-device test is part of this workstream.
+- No live financial transaction may be simulated as completed. Demo/sample data must be visibly labelled.
+- Offline operations cannot create, debit, credit, settle or promise spendable real-money value.
+- Preserve existing departments and user data; do not refactor unrelated modules.
+- Keep real money, promotional credits, loyalty points, game points and rewards as distinct asset types and ledgers. Points cannot be converted to cash or transferred as money by default.
+- Never put provider secret keys, signing secrets, privileged credentials or authoritative balances in the Android app.
+- Do not store card PAN/CVV or raw bank credentials in NeaRer. Use provider-hosted/tokenised collection where available.
+- All implementation batches must be substantial, reviewed, tested and integrated only after exact-head checks pass.
+
+## 3. Nigerian regulatory and operating model
+
+The architecture is partner-led until Nigerian counsel and the Central Bank of Nigeria confirm the appropriate licence perimeter for NeaRer. A payment gateway or processor integration does not automatically authorise NeaRer to issue stored value, hold customer funds, operate a wallet, perform remittance, provide savings or run a payment service.
+
+Before enabling any money feature, document:
+1. The legal entity contracting with customers and providers.
+2. The exact licensed entity responsible for each regulated activity.
+3. Whether NeaRer acts only as a technology/distribution interface or performs a regulated function itself.
+4. Customer-funds safeguarding/settlement arrangements, reconciliation ownership and insolvency treatment.
+5. KYC/KYB, AML/CFT, sanctions screening, transaction monitoring, complaints, disputes, refunds and record-retention responsibilities.
+6. Data-protection roles, lawful basis, retention, access, breach response and cross-border processing.
+7. Provider approval, transaction limits, supported customer categories and permitted use cases.
+
+Do not infer licensing from a provider's presence on a CBN list. Verify the exact legal entity, licence category, current status, permitted scope and contractual product availability. Obtain Nigerian legal/compliance review before production.
+
+## 4. Delivery phases
+
+### Phase A — local-first foundation (safe to build now)
+- Wallet landing screen and explanatory states.
+- Explicit separation of real-money wallet, rewards/points and departmental credits.
+- Local transaction-history presentation model with clearly marked demo/sample records only.
+- Currency-safe amount formatting and integer minor-unit representation (NGN kobo; never floating-point money).
+- Offline state that is read-only and labels the last confirmed sync time when an authoritative source exists.
+- Pending-action UX model that never displays a pending payment as settled.
+- Privacy/security settings entry points and accessibility.
+- Domain contracts, validation rules, state machine and exhaustive unit tests without real provider calls.
+
+### Phase B — partner sandbox integration (only after approval)
+- Server-side provider adapter and secret management in an approved backend controlled by the contracted operating entity.
+- Hosted/tokenised funding initiation, provider webhook verification, idempotency and reconciliation.
+- Sandbox-only end-to-end tests; production remains disabled.
+- Provider-specific capabilities are feature-gated and never assumed interchangeable.
+
+### Phase C — controlled production (separate release approval)
+- KYC/KYB and risk controls, limits, monitoring, dispute/refund operations and customer support procedures.
+- Double-entry posting, immutable audit trail, settlement reconciliation and incident response.
+- Gradual rollout only after compliance, security, operational and provider sign-off.
+
+## 5. Domain model
+
+Use integer minor units and explicit currency on every amount. Never use Double or Float for money.
+
+Core concepts:
+- WalletProfile: NeaRer identity reference, lifecycle state and display preferences; no secret credentials.
+- MoneyAccount: opaque account ID, owner reference, currency, account purpose and status.
+- LedgerTransaction: immutable business event with stable internal ID, external reference, idempotency key, status and timestamps.
+- LedgerEntry: immutable debit/credit posting to a ledger account; each journal balances per currency.
+- PaymentIntent: request to fund/pay/transfer; not a posted ledger movement.
+- ProviderOperation: provider, provider reference, operation type, status and sanitised metadata.
+- Beneficiary: encrypted/minimised bank destination details or provider token; re-verify when material fields change.
+- ReconciliationRecord: provider statement/event matched to internal operation and ledger journal.
+- AuditEvent: append-only security and administrative event.
+- RewardPointAccount: separate non-cash ledger; never share a money account or conversion path by default.
+
+A client-supplied balance is never authoritative. A displayed available balance is a projection of posted ledger entries confirmed by the authorised financial operator. Pending funds, holds, reversals and available funds are represented separately.
+
+## 6. Ledger invariants
+
+1. Every posted journal has at least two entries and debits equal credits for each currency.
+2. Posted entries are immutable; corrections use linked compensating/reversal journals.
+3. Every financial command has a stable idempotency key scoped to customer and operation.
+4. A provider timeout is an unknown/pending outcome, not proof of failure; query/reconcile before retrying a potentially non-idempotent payout.
+5. Provider webhooks are authenticated using the provider's documented signature procedure, raw-body verification where required and replay controls where supported.
+6. Webhook delivery is at-least-once: deduplicate by provider event/reference and make handlers idempotent.
+7. Redirect/deep-link success screens are not proof of payment. Confirm server-to-server provider status and reconcile.
+8. Amount, currency, beneficiary, fee, limits and user confirmation are bound to the same immutable operation before submission.
+9. Reversals/refunds are distinct events; never silently rewrite a successful transaction.
+10. Every status transition is validated against an explicit state machine and retained for audit.
+
+## 7. Transaction lifecycle
+
+Represent lifecycle states explicitly:
+- DRAFT
+- REQUIRES_USER_CONFIRMATION
+- READY_TO_SUBMIT
+- SUBMITTED
+- PENDING_PROVIDER
+- SUCCEEDED (only after authoritative confirmation and posting)
+- FAILED (authoritative terminal failure)
+- REVERSED / REFUNDED (separate compensating event)
+- REVIEW_REQUIRED (ambiguous, disputed, risk or reconciliation mismatch)
+- EXPIRED / CANCELLED (only when safe and provider state is known)
+
+The Android client may cache a read model and queue a user-authored payment intent while offline, but must label it "Not sent — offline". It must not automatically submit a stale payment intent after reconnection without renewed user review of amount, beneficiary, fees and expiry. No offline spending, transfer or balance mutation.
+
+## 8. Provider strategy and research findings
+
+Create a provider-neutral domain boundary, not an abstraction that hides provider-specific constraints.
+
+- Paystack documentation says Nigerian dedicated virtual accounts are available to registered businesses that have completed go-live. Transfers are a separately enabled business capability and have provider-specific recipient, balance and OTP states.
+- Flutterwave documents NGN virtual accounts and payouts; access and payout enablement depend on merchant/account configuration and approval.
+- The CBN public Payment Service Providers register is a discovery/verification source, not a substitute for legal due diligence or a provider contract.
+
+Initial decision: do not select or hard-code one provider as the Wallet's permanent bank. Complete a weighted provider assessment covering licence/contracting model, wallet-funding suitability, payouts, settlement, webhooks, idempotency, reconciliation exports, dispute support, fees, uptime, API stability, data residency, support escalation and sandbox quality. Keep provider credentials server-side.
+
+## 9. Security and privacy baseline
+
+Use OWASP MASVS as the mobile verification baseline, especially storage, cryptography, authentication, network, platform, resilience and privacy controls.
+
+- Use Android Keystore-backed keys for local cryptographic material; do not invent custom cryptography.
+- Minimise local financial data; encrypt sensitive cached records and redact logs/analytics.
+- Require fresh authentication for sensitive actions; biometrics are an unlock factor, not a replacement for server-side authorisation.
+- Use transaction-specific confirmation showing recipient, amount, currency, fees and total.
+- Apply device/session binding and risk-based step-up controls on the authorised backend.
+- Protect against replay, duplicate submission, tampering, insecure deep links and notification leakage.
+- Keep secrets out of source, build artifacts, Android resources and client configuration.
+- Establish account recovery, lost-device, SIM-swap/social-engineering, beneficiary-change and dispute procedures before production.
+- Threat-model account takeover, malicious accessibility overlays, clipboard attacks, local backup leakage, webhook forgery, race conditions, duplicate payouts and reconciliation gaps.
+
+## 10. Offline behaviour
+
+Offline-first applies to app availability and local presentation, not finality of external money movement:
+- Wallet screen may open offline.
+- Show only cached, timestamped, explicitly stale balances/history from the authorised source.
+- Allow local browsing of previously confirmed records.
+- Allow creation of an unsent payment draft, but no submission or spending.
+- Never claim a deposit, transfer, bill payment, savings deposit or prize payout succeeded while offline.
+- On reconnect, refresh authoritative state; require fresh confirmation before submitting an expired or changed intent.
+- Messaging, Share, Studio, Library and other departments remain usable if financial infrastructure is unavailable.
+
+## 11. Games, rewards and departmental commerce
+
+- Game points/rewards remain non-cash and separate from real-money accounts.
+- No betting, wagering, stake pooling or chance-based cash-prize mechanics are enabled by this foundation.
+- Any future cash prize, contest entry fee, paid game or withdrawal requires separate legal, age/eligibility, fraud, tax and provider approval.
+- Departmental purchases use an explicit order/payment-intent contract. A department cannot directly mutate wallet balance.
+- Business seller proceeds, refunds, platform fees and chargebacks require separate ledger accounts and settlement rules.
+
+## 12. Implementation work packages and acceptance gates
+
+### WP1 — source and dependency audit
+Inspect app architecture, navigation, persistence, identity/profile, security utilities and existing points/reward models. Confirm no conflicting balance model exists. Identify safe insertion points without touching Messaging startup. Deliver a source map, dependency map, threat model and change plan.
+
+### WP2 — domain foundation
+Add pure Kotlin money/currency types, validation, ledger journal invariants, payment state machine and provider-neutral interfaces. Unit-test boundary values, idempotency identity, balanced/unbalanced journals, duplicate events and illegal state transitions.
+
+### WP3 — local persistence and read model
+Add a versioned local schema/migration only after inspecting existing persistence conventions. Store minimal cached snapshots and unmistakably labelled sample data. Ensure additive, rollback-safe migration and never delete other department data. Test process recreation, corruption, stale state and migration compatibility.
+
+### WP4 — Wallet UI and navigation
+Compose a lightweight Wallet landing surface with balance visibility toggle, activity list, offline/stale state, pending state and clearly disabled/not-yet-enabled actions. Lazy-create Wallet resources only when opened. Preserve existing bottom navigation and department routing; no startup regression.
+
+### WP5 — security and operational readiness
+Create MASVS control mapping, threat model, audit event schema, logging redaction, transaction confirmation and recovery UX, plus provider/compliance due-diligence matrix. No live keys or production transactions.
+
+### WP6 — sandbox adapter (blocked on operating-model approval)
+Implement only against an approved provider sandbox and server-side boundary. Verify signatures, idempotency, timeouts, duplicate/reordered webhooks, settlement reconciliation and refunds. Never put secret keys in Android.
+
+### Merge gates
+- No unrelated file churn.
+- Exact-head Android/JVM source validation and relevant unit tests must pass; do not request or download an APK artifact.
+- Inspect diff and test reports before merge.
+- Merge only validated Wallet-specific work; never merge unrelated Studio/Library/other chat branches.
+- Report source changes, tests, exact commit, branch/PR status and what remains unverified.
+- Physical-phone acceptance remains with the project owner.
+
+## 13. Research references
+
+- Central Bank of Nigeria, Payment Service Providers register: https://www.cbn.gov.ng/PaymentsSystem/PSPs.html
+- Central Bank of Nigeria, Payments System Supervision: https://www.cbn.gov.ng/PaymentsSystem/index.html
+- Paystack Dedicated Virtual Accounts: https://paystack.com/docs/payments/dedicated-virtual-accounts/
+- Paystack Transfers: https://paystack.com/docs/transfers/
+- Paystack Transfer API: https://paystack.com/docs/api/transfer/
+- Flutterwave NGN Virtual Accounts: https://developer.flutterwave.com/docs/virtual-accounts/ngn
+- Flutterwave Payouts: https://developer.flutterwave.com/docs/payout-outflow/introduction
+- OWASP Mobile Application Security Verification Standard: https://mas.owasp.org/MASVS/
+
+## 14. Current implementation status
+
+The current Wallet PR contains the local-first domain, persistence and navigation foundation, plus an initial Wallet workspace UI. The UI can save, list and delete unsent NGN payment drafts under the existing NeaRer profile namespace. It does not submit or schedule a payment, create a balance, or claim settlement.
+
+No real-money ledger posting, provider integration, live account, bank transfer, deposit, payout, savings product or regulatory approval is implemented. The local SQLite workspace is not encrypted and is not approved for sensitive financial data. Treat drafts as development-only metadata; do not enter account numbers, card data, PINs, OTPs, passwords or provider credentials.
+
+Exact-head validation remains a merge gate. No APK build, emulator test or physical-device test is requested or claimed.
+
+
+## 15. Initial repository source audit (2026-12-03)
+
+The initial audit was performed against the repository's main branch, not inferred from roadmap text.
+
+- The repository README describes a native Kotlin/Jetpack Compose Android application and its current integrated departments. It does not document a Wallet or financial transaction capability.
+- The main application source at app/src/main/java/com/nearer/app/MainActivity.kt (blob SHA 24c521e86bfc4f24eddbe00980822ee63d3115f2) contains no Wallet implementation or points/rewards balance implementation in the fetched source.
+- The recursive main-branch source tree contains game/Ludo engines and screens, but no wallet, ledger, money-account, rewards-wallet or points-ledger source file.
+- The app remains a single Android module. app/build.gradle.kts currently declares minSdk 26 (Android 8.0), compileSdk 36 and versionName 0.5.5.
+- The current main-branch PR/issue search returned no Wallet-specific implementation branch or Wallet pull request. This new architecture PR is therefore the first Wallet-specific tracked work found in this audit.
+- Existing NeaRer development work is active in parallel (including Studio PR #418 and the LiteCore issue #421). Wallet work must stay isolated from those branches and must not rewrite or merge their changes.
+
+### Safe next source changes
+
+Before implementing UI or persistence, inspect the exact bottom-navigation and department routing contracts, current local database/preferences conventions, identity/profile model and Android Keystore helpers. Add Wallet as a lazy department entry only; do not change the Messaging-first initial tab or eager startup path. Keep any points/rewards system as a separate future domain until its ownership and semantics are audited.
+
+
+## 16. Local persistence implementation update (2026-12-03)
+
+The Wallet branch now includes:
+- `WalletPaymentDraft`: immutable terms, explicit online review snapshot, expiry and decision policy. A saved offline draft is never treated as submitted; any recipient, amount or fee change invalidates its previous review.
+- `WalletLocalDatabase`: version-1 app-private SQLite schema for owner-scoped drafts and a minimal transaction-history read model. Draft CRUD and owner-scoped history reads are exposed; history ordering and result limits are deterministic.
+- `WalletHistoryRecord`: display projection only. Provider-dependent terminal/pending states are rejected unless marked authoritative. It does not create balances or ledger postings.
+- JVM/Robolectric coverage for persistence across database reopen, owner isolation, expiry/review behaviour, history ordering/limits and authoritative-state validation.
+
+Important security boundary:
+- The current SQLite file is in Android's private app sandbox, but SQLite contents are not encrypted by this implementation. Only opaque local recipient references may be stored; never put full bank account numbers, card data, PINs, OTPs, credentials, provider tokens or secrets in this database.
+- This local schema is a development workspace/read-model foundation, not a production financial ledger or secure beneficiary vault. Before real customer financial data is stored, implement and test an Android Keystore-backed authenticated-encryption design, database/backup exclusion and key-loss/recovery handling. Do not use the deprecated Jetpack Security Crypto EncryptedSharedPreferences/EncryptedFile APIs as a new long-term design.
+- Android's SQLiteOpenHelper provides versioned schema management and migration hooks. The current schema is version 1; no destructive migration is present. Future schema changes must add migration tests before version increments.
+- No provider calls, balance computation, money movement, server sync or background auto-submission is implemented.
+
+Research reviewed for this update:
+- Android SQLiteOpenHelper API: https://developer.android.com/reference/android/database/sqlite/SQLiteOpenHelper
+- Android Security Crypto API deprecation notices: https://developer.android.com/reference/kotlin/androidx/security/crypto/package-summary
+- OWASP mobile storage guidance: https://mas.owasp.org/MASTG-BEST-0050/
+
+## 12. Current local profile integration
+
+The Android Wallet workspace now derives its local owner namespace from the existing
+`nearer_stable_id` stored by NeaRer's nearby transport identity model. The ID is
+normalized using the existing compatibility rules (including six-character legacy
+IDs) and namespaced as a Wallet-local owner key. This avoids introducing a second
+profile identifier or requiring a phone number.
+
+This owner key is a local partitioning aid only. A public NeaRer ID is not a
+credential, account-authentication factor, proof of profile ownership, or authority
+to submit a payment. Any future real-money operation must use the separately
+approved account-authentication and server-side authorisation design.
+
+The Wallet screen reads the count of locally saved, unsent drafts for that profile.
+It does not turn those drafts into transactions or balances. The database remains
+a development-only local store and is not approved for sensitive financial data.
+
+## 13. Storage security gate before sensitive records
+
+The current SQLite workspace is private to the application sandbox but is not
+encrypted. Its present fields are limited to local draft terms and a history
+projection, and must not be expanded to include credentials, card/bank secrets,
+PINs, OTPs, provider tokens, or other sensitive financial data.
+
+Before any sensitive beneficiary or account data is persisted, implement and test
+authenticated encryption with keys generated and protected by Android Keystore,
+prefer hardware-backed protection when available, and define key invalidation,
+recovery, migration and backup behavior. Do not derive keys from the public NeaRer
+ID, device identifiers, or other predictable attributes. Keep the existing
+`allowBackup=false` safeguard and add explicit backup/data-extraction rules if
+the manifest evolves. The Jetpack Security Crypto APIs are deprecated and are not
+the selected long-term foundation.
+
+
+## 17. Wallet workspace UI update (2026-12-03)
+
+The Wallet workspace now includes a safe local draft workflow:
+
+- User can enter an opaque recipient reference and NGN amount, then save an unsent draft locally.
+- Drafts are owner-scoped to the existing NeaRer stable-ID namespace; this is local partitioning only, not account authentication.
+- Drafts expire after 24 hours and are listed with their amount, reference and expiry.
+- A user can delete a local draft; deleting a draft does not initiate or reverse a payment.
+- Database reads/writes run on the IO dispatcher, and the Wallet remains lazily opened from the department route.
+- The UI explicitly states that no money has moved and that a draft has not been sent.
+
+The current UI intentionally does not provide an online submit action, a fabricated balance, real transfer recipients, or fake transaction history. Funding, transfers, bill payment, savings, merchant settlement, game prizes and departmental checkout remain gated on the operating model, licensed partner/provider contracts, server-side authorisation, secure storage, reconciliation and compliance approval.
+
+Security research reviewed for the storage gate:
+- OWASP MASVS Storage requires protection of sensitive local data and prevention of leakage through backups, logs and platform surfaces: https://mas.owasp.org/MASVS/05-MASVS-STORAGE/
+- OWASP MASWE-0001 identifies unencrypted sensitive data in app-private storage as a weakness and recommends minimising local data and using platform keystores for cryptographic keys: https://mas.owasp.org/MASWE/MASVS-STORAGE/MASWE-0001/
+- OWASP MASVS Storage 2 covers accidental leakage, including backups and logs: https://mas.owasp.org/MASVS/controls/MASVS-STORAGE-2/
+
+The Wallet database is still unencrypted. This is an explicit blocker before persisting sensitive beneficiary or customer financial data; it is not a security control that can be waived by the app sandbox or public profile ID.
