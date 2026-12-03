@@ -8,9 +8,7 @@ internal data class StudioFilamentMovieActor(
     val actorId: String,
     val glbBytes: ByteArray,
     val zIndex: Int,
-    val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings(),
-    val timelineStartMs: Long = 0L,
-    val timelineEndMs: Long = Long.MAX_VALUE
+    val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings()
 )
 
 /**
@@ -20,6 +18,10 @@ internal data class StudioFilamentMovieActor(
 internal object StudioFilamentMultiActorFramePolicy {
     const val MAX_ACTORS = StudioFilamentMovieActorStore.MAX_ACTORS
     const val MAX_TOTAL_GLB_BYTES = 96L * 1024L * 1024L
+
+    fun isActorVisibleAt(actor: StudioFilamentMovieActor, presentationTimeUs: Long): Boolean =
+        presentationTimeUs >= actor.timelineStartMs * 1_000L &&
+            presentationTimeUs < actor.timelineEndMs * 1_000L
 
     fun validateTotalGlbBytes(totalBytes: Long): String? = when {
         totalBytes < 0L -> "Total GLB source-data size cannot be negative."
@@ -46,9 +48,6 @@ internal object StudioFilamentMultiActorFramePolicy {
         }
         if (actors.any { it.actorId.isBlank() || it.actorId.length > 128 }) {
             errors += "3D actor IDs must contain 1–128 characters."
-        }
-        if (actors.any { it.timelineStartMs < 0L || it.timelineEndMs <= it.timelineStartMs }) {
-            errors += "Every 3D actor needs a valid, positive movie timeline range."
         }
         if (actors.any { it.glbBytes.isEmpty() }) {
             errors += "Every 3D actor needs a locally available GLB model."
@@ -142,10 +141,7 @@ internal class StudioFilamentMultiActorFrameRenderer(
 
         val rendered = linkedMapOf<String, Studio3DOffscreenGpuFrame>()
         try {
-            zOrder.filter { actor ->
-                request.presentationTimeUs >= actor.timelineStartMs * 1_000L &&
-                    request.presentationTimeUs < actor.timelineEndMs * 1_000L
-            }.forEach { actor ->
+            zOrder.forEach { actor ->
                 val frame = renderers.getValue(actor.actorId).renderFrame(request)
                 // Record ownership immediately. Even a failed metadata assertion must release
                 // this texture rather than leaking the renderer's single outstanding slot.
