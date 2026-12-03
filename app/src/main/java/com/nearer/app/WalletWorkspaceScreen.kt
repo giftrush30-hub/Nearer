@@ -54,7 +54,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
     fun refreshDrafts() {
         scope.launch {
             isLoading = true
-            val result = if (ownerId == null) {
+            val result: Result<List<WalletPaymentDraft>> = if (ownerId == null) {
                 Result.success(emptyList())
             } else {
                 withContext(Dispatchers.IO) {
