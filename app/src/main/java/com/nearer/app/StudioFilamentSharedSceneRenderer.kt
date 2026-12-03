@@ -119,7 +119,7 @@ internal class StudioFilamentSharedSceneRenderer(
     }
 
     /** Render all visible actors at one PTS into the same transparent RGBA8 target. */
-    fun renderFrame(request: Studio3DOffscreenFrameRequest): StudioFilamentSharedSceneFrame {
+    fun renderFrame(request: Studio3DOffscreenFrameRequest): StudioFilamentSharedSceneTextureLease {
         checkThread()
         checkUsable()
         require(request.width == width && request.height == height)
@@ -159,10 +159,10 @@ internal class StudioFilamentSharedSceneRenderer(
         val token = nextToken++
         check(token > 0L) { "Shared-scene frame lease token space exhausted." }
         outstandingToken = token
-        return StudioFilamentSharedSceneFrame(token, importedTextureId, width, height, request.frameIndex, request.presentationTimeUs)
+        return StudioFilamentSharedSceneTextureLease(token, importedTextureId, width, height, request.frameIndex, request.presentationTimeUs)
     }
 
-    fun releaseFrame(frame: StudioFilamentSharedSceneFrame) {
+    fun releaseFrame(frame: StudioFilamentSharedSceneTextureLease) {
         checkThread()
         checkUsable()
         check(frame.textureId == importedTextureId && frame.width == width && frame.height == height)
@@ -397,7 +397,7 @@ internal class StudioFilamentSharedSceneRenderer(
     }
 }
 
-internal data class StudioFilamentSharedSceneFrame(
+internal data class StudioFilamentSharedSceneTextureLease(
     val token: Long,
     val textureId: Int,
     val width: Int,
