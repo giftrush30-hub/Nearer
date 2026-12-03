@@ -72,22 +72,41 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     val prefs = remember(context) {
         context.getSharedPreferences("nearer_movies_local_library", Context.MODE_PRIVATE)
     }
-    val rawMovies = remember(context) { prefs.getString("movies", "[]") }
-    var libraryReadOnly by remember(context) { mutableStateOf(!MoviesLibraryCodec.canDecode(rawMovies)) }
-    val restoredMovies = remember(context) { MoviesLibraryCodec.decode(rawMovies) }
-    val persistedUris = remember(context) {
-        context.contentResolver.persistedUriPermissions
-            .filter { it.isReadPermission }
-            .map { it.uri.toString() }
-            .toSet()
-    }
-    val unavailableCount = remember(context) { restoredMovies.count { it.uri !in persistedUris } }
-    val movies = remember(context) {
-        mutableStateListOf<NearerMovie>().apply {
-            addAll(restoredMovies.filter { it.uri in persistedUris }.map { movie ->
+    // Restore saved catalogue data and document grants only after Movies is opened.
+    // Permission enumeration and JSON decoding can touch disk/provider state, so keep them
+    // off the Compose/UI thread and show a small loading state until the snapshot is ready.
+    var libraryLoading by remember(context) { mutableStateOf(true) }
+    var libraryReadOnly by remember(context) { mutableStateOf(true) }
+    var unavailableCount by remember(context) { mutableStateOf(0) }
+    val movies = remember(context) { mutableStateListOf<NearerMovie>() }
+
+    LaunchedEffect(context) {
+        val restored = withContext(Dispatchers.IO) {
+            val raw = prefs.getString("movies", "[]")
+            val valid = MoviesLibraryCodec.canDecode(raw)
+            val decoded = if (valid) MoviesLibraryCodec.decode(raw) else emptyList()
+            val persistedUris = runCatching {
+                context.contentResolver.persistedUriPermissions
+                    .filter { it.isReadPermission }
+                    .map { it.uri.toString() }
+                    .toSet()
+            }.getOrDefault(emptySet())
+            val availableMovies = decoded.filter { it.uri in persistedUris }.map { movie ->
                 val legacyResume = runCatching { prefs.getLong("resume_${movie.uri}", 0L) }.getOrDefault(0L)
-                movie.copy(resumePositionMs = maxOf(movie.resumePositionMs, legacyResume).coerceIn(0L, MoviesLibraryCodec.MAX_RESUME_POSITION_MS))
-            })
+                movie.copy(
+                    resumePositionMs = maxOf(movie.resumePositionMs, legacyResume)
+                        .coerceIn(0L, MoviesLibraryCodec.MAX_RESUME_POSITION_MS)
+                )
+            }
+            Triple(valid, availableMovies, decoded.size - availableMovies.size)
+        }
+        movies.clear()
+        movies.addAll(restored.second)
+        libraryReadOnly = !restored.first
+        unavailableCount = restored.third
+        libraryLoading = false
+        if (!restored.first) {
+            statusMessage = "This movie library was saved by an unsupported version. Your saved data is protected from edits."
         }
     }
     var query by remember { mutableStateOf("") }
@@ -95,14 +114,16 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     var selected by remember { mutableStateOf<NearerMovie?>(null) }
     var playbackSpeed by remember { mutableStateOf(1f) }
     var playerIsPlaying by remember { mutableStateOf(false) }
-    var statusMessage by remember {
-        mutableStateOf(
-            when {
+    var statusMessage by remember { mutableStateOf("") }
+
+    LaunchedEffect(libraryLoading, libraryReadOnly, unavailableCount) {
+        if (!libraryLoading && statusMessage.isBlank()) {
+            statusMessage = when {
                 libraryReadOnly -> "This movie library was saved by an unsupported version. It is protected from edits."
                 unavailableCount > 0 -> "$unavailableCount saved video(s) no longer have an available document permission. Re-add the original files to restore them."
                 else -> ""
             }
-        )
+        }
     }
 
     fun saveMovies() {
@@ -128,7 +149,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     var player by remember(context) { mutableStateOf<ExoPlayer?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (!libraryReadOnly) {
+        if (!libraryLoading && !libraryReadOnly) {
             var added = 0
             var rejected = 0
             uris.forEach { uri ->
@@ -340,6 +361,13 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                 fontSize = 11.sp
             )
             if (statusMessage.isNotBlank()) Text(statusMessage, color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
+        } else if (libraryLoading) {
+            Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("OPENING YOUR LIBRARY", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Checking saved videos and file access…", color = Muted, fontSize = 12.sp)
+                }
+            }
         } else {
             Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(19.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
