@@ -499,6 +499,7 @@ internal fun NeaRerProfileEditor(
             }.getOrNull()
         }
     }
+    val loadedPreview = preview
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF17263A),
@@ -509,8 +510,8 @@ internal fun NeaRerProfileEditor(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (preview != null) {
-                    Image(preview.asImageBitmap(), contentDescription = "Profile photo preview", modifier = Modifier.size(92.dp).clip(CircleShape))
+                if (loadedPreview != null) {
+                    Image(loadedPreview.asImageBitmap(), contentDescription = "Profile photo preview", modifier = Modifier.size(92.dp).clip(CircleShape))
                 } else {
                     NeaRerAvatarBadge(avatarId, Modifier.size(92.dp))
                 }
