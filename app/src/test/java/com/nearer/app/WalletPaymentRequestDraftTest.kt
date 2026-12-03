@@ -109,6 +109,22 @@ class WalletPaymentRequestDraftTest {
     }
 
     @Test
+    fun futureReviewTimeCannotMakeARequestReadyEarly() {
+        val notYetReviewed = draft().copy(
+            state = WalletPaymentRequestState.READY_TO_SHARE,
+            preparedAtEpochMillis = 5_000L
+        )
+
+        assertEquals(
+            WalletPaymentRequestDecision.EDIT_OR_REVIEW,
+            notYetReviewed.evaluate(4_000L)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            notYetReviewed.createSharePayload(4_000L)
+        }
+    }
+
+    @Test
     fun cancellationIsTerminalAndCannotProducePayload() {
         val cancelled = draft().prepareForSharing(2_000L).cancel()
         assertEquals(WalletPaymentRequestState.CANCELLED, cancelled.state)
