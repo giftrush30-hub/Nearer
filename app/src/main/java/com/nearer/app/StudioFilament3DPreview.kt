@@ -108,7 +108,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         scenePreferences.edit().putInt("animation_index", animationIndex).apply()
         StudioFilamentMovieActorStore.updateAnimation(context, selectedActorIndex, animationIndex)
         sceneActors = StudioFilamentMovieActorStore.load(context)
-    }    LaunchedEffect(modelScale, modelRotationY, modelHeight, selectedActorIndex) {
+    }
+    LaunchedEffect(modelScale, modelRotationY, modelHeight, selectedActorIndex) {
         delay(180)
         scenePreferences.edit().putFloat("scale", modelScale)
             .putFloat("rotation_y", modelRotationY).putFloat("height", modelHeight).apply()
@@ -374,7 +375,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         Text("RESET CHARACTER POSITION")
                     }
                     Text("CHARACTER VISIBILITY · WHEN IT APPEARS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Visibility percentages use the finished movie's actual duration during export.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)                    Text("START · ${(visibilityStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("Visibility percentages use the finished movie's actual duration during export.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text("START · ${(visibilityStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = visibilityStart,
                         onValueChange = { visibilityStart = it.coerceAtMost(visibilityEnd - 0.01f) },
