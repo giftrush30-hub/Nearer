@@ -102,12 +102,21 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var modelHeight by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
     var actorTimelineStart by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.timelineStartFraction ?: 0f) }
     var actorTimelineEnd by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.timelineEndFraction ?: 1f) }
+    var actorOpacity by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.opacity ?: 1f) }
+    var actorMask by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.mask ?: StudioFilamentActorMask()) }
     val transformSettings = StudioFilamentTransformSettings(modelScale, modelRotationY, modelHeight)
     LaunchedEffect(selectedActorIndex) {
         sceneActors.getOrNull(selectedActorIndex)?.let { actor ->
             actorTimelineStart = actor.timelineStartFraction
             actorTimelineEnd = actor.timelineEndFraction
+            actorOpacity = actor.opacity
+            actorMask = actor.mask
         }
+    }
+    LaunchedEffect(actorOpacity, actorMask, selectedActorIndex) {
+        delay(180)
+        StudioFilamentMovieActorStore.updateAppearance(context, selectedActorIndex, actorOpacity, actorMask)
+        sceneActors = StudioFilamentMovieActorStore.load(context)
     }
     LaunchedEffect(actorTimelineStart, actorTimelineEnd, selectedActorIndex) {
         delay(180)
@@ -289,6 +298,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                     animationIndex = actor.animationIndex
                                     actorTimelineStart = actor.timelineStartFraction
                                     actorTimelineEnd = actor.timelineEndFraction
+                                    actorOpacity = actor.opacity
+                                    actorMask = actor.mask
                                     normalizedRootTransform = null
                                 },
                                 modifier = Modifier.weight(1f),
@@ -339,6 +350,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                         animationIndex = next?.animationIndex ?: 0
                                         actorTimelineStart = next?.timelineStartFraction ?: 0f
                                         actorTimelineEnd = next?.timelineEndFraction ?: 1f
+                                        actorOpacity = next?.opacity ?: 1f
+                                        actorMask = next?.mask ?: StudioFilamentActorMask()
                                         viewer?.destroyModel()
                                         normalizedRootTransform = null
                                     }
@@ -378,6 +391,30 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                         Text("SHOW FOR THE WHOLE MOVIE")
+                    }
+                    Text("APPEARANCE · OPACITY AND SHAPE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("OPACITY · ${(actorOpacity * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.Slider(value = actorOpacity, onValueChange = { actorOpacity = it }, valueRange = 0f..1f)
+                    Button(onClick = { actorMask = actorMask.copy(enabled = !actorMask.enabled) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = if (actorMask.enabled) Gold else Mint)) {
+                        Text(if (actorMask.enabled) "ELLIPSE MASK · ON" else "TURN ON ELLIPSE MASK")
+                    }
+                    if (actorMask.enabled) {
+                        Text("MASK POSITION · ${(actorMask.centerX * 100).toInt()}%, ${(actorMask.centerY * 100).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = actorMask.centerX, onValueChange = { actorMask = actorMask.copy(centerX = it) }, valueRange = 0f..1f)
+                        androidx.compose.material3.Slider(value = actorMask.centerY, onValueChange = { actorMask = actorMask.copy(centerY = it) }, valueRange = 0f..1f)
+                        Text("MASK WIDTH · ${(actorMask.radiusX * 200).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = actorMask.radiusX, onValueChange = { actorMask = actorMask.copy(radiusX = it) }, valueRange = 0.05f..0.5f)
+                        Text("MASK HEIGHT · ${(actorMask.radiusY * 200).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = actorMask.radiusY, onValueChange = { actorMask = actorMask.copy(radiusY = it) }, valueRange = 0.05f..0.5f)
+                        Text("EDGE SOFTNESS · ${(actorMask.feather * 100).toInt()}%", color = Mint, fontSize = 9.sp)
+                        androidx.compose.material3.Slider(value = actorMask.feather, onValueChange = { actorMask = actorMask.copy(feather = it) }, valueRange = 0f..0.25f)
+                    }
+                    Button(onClick = { actorOpacity = 1f; actorMask = StudioFilamentActorMask() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                        Text("RESET APPEARANCE")
                     }
                     Button(onClick = { modelScale = 1f; modelRotationY = 0f; modelHeight = 0f },
                         modifier = Modifier.fillMaxWidth(),
