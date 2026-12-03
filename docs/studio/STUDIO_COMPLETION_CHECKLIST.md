@@ -79,7 +79,8 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Short lessons for trimming, transitions, titles, colour, background removal and audio.
 - [ ] 3D character lessons that explain choosing a file, moving a character and setting when it appears.
 - [ ] Explain every advanced term in ordinary language and provide safe reset/undo.
-- [ ] Offline help and searchable lessons.
+- [x] Offline help and searchable lessons.
+- [x] Illustrated Film School lessons, including a save/resume lesson that explains why original source files must remain available.
 - [ ] Starter templates and reusable project/asset presets that remain editable.
 
 ## G. Additional Studio workspace ideas from the broader brainstorm
@@ -95,7 +96,9 @@ These are separate capabilities and must not be represented as delivered by the 
 
 The current main branch already contains foundational Filament multi-character work, including the GPU compositor foundation, multi-actor storage/export, actor selection, import-size and decoded-texture preflight protections, frame-rate handling, animation windows and character visibility windows. These are foundations, not proof that the full editor or all final visuals are complete.
 
-PR #444 is still an open draft and is not merged. It stages an isolated actor compositor for export, opacity/mask/blend processing, a safer export/transmux contract, and a limited preview visibility improvement. Preview and export do not yet share the same appearance compositor. The standalone character preview still uses a 30-minute guide clock because it is not owned by a specific movie project's duration.
+PR #468 is the current Studio integration draft; the older PR #444 and preview-only PR #466 were superseded. PR #468 stages an isolated actor compositor for export, opacity/mask/blend processing, a safer export/transmux contract, and live character-visibility preview handling. The branch is synchronized with current main. Preview and export still do not share the same appearance compositor: preview does not yet display actor opacity, masks or blend modes exactly as export does. The standalone character preview still uses a 30-minute guide clock because it is not owned by a specific movie project's duration.
+
+Film School's searchable offline lessons and illustrated lesson content are already on main (PRs #453 and #465). The lessons include recording voice, mixing audio, improving a photo, adding a 3D character, and safe project save/resume guidance. This does not mean the complete guided first-project course or all requested editing lessons are finished.
 
 ## Required release gates
 
