@@ -9,8 +9,8 @@ import org.junit.Test
 
 class WalletPaymentRequestDraftTest {
     private val terms = WalletPaymentRequestTerms(
-        requesterPublicId = "nearer-user-42",
-        targetPublicId = "nearer-user-77",
+        requesterPublicId = "234567ABCDEF",
+        targetPublicId = "789ABC234DEF",
         amount = WalletMoney.ofMinorUnits(125_000L, WalletCurrency.NGN),
         note = "School fees contribution"
     )
@@ -40,7 +40,7 @@ class WalletPaymentRequestDraftTest {
         val payload = prepared.createSharePayload(2_001L)
 
         assertEquals("NEARER_PAYMENT_REQUEST", payload.kind)
-        assertEquals("nearer-user-42", payload.requesterPublicId)
+        assertEquals("234567ABCDEF", payload.requesterPublicId)
         assertEquals(125_000L, payload.amountMinorUnits)
         assertEquals("NGN", payload.currencyCode)
         assertFalse(payload.isPaymentInstruction)
@@ -61,7 +61,7 @@ class WalletPaymentRequestDraftTest {
     @Test
     fun openAmountRequestsAreSupportedWithAnExplicitCurrency() {
         val openRequest = WalletPaymentRequestTerms(
-            requesterPublicId = "nearer-user-42",
+            requesterPublicId = "234567ABCDEF",
             amount = null,
             currency = WalletCurrency.NGN,
             note = "Contribute what you can"
@@ -77,7 +77,7 @@ class WalletPaymentRequestDraftTest {
     fun changedAmountCurrencyAndTargetAreValidated() {
         assertThrows(IllegalArgumentException::class.java) {
             WalletPaymentRequestTerms(
-                requesterPublicId = "nearer-user-42",
+                requesterPublicId = "234567ABCDEF",
                 amount = WalletMoney.ofMinorUnits(100L, WalletCurrency.USD),
                 currency = WalletCurrency.NGN
             )
@@ -97,8 +97,8 @@ class WalletPaymentRequestDraftTest {
     fun userCannotRequestMoneyFromTheirOwnId() {
         assertThrows(IllegalArgumentException::class.java) {
             WalletPaymentRequestTerms(
-                requesterPublicId = "nearer-user-42",
-                targetPublicId = "nearer-user-42"
+                requesterPublicId = "234567ABCDEF",
+                targetPublicId = "234567ABCDEF"
             )
         }
     }
