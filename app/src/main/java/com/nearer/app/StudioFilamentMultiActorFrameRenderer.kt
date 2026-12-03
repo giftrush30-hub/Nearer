@@ -8,7 +8,11 @@ internal data class StudioFilamentMovieActor(
     val actorId: String,
     val glbBytes: ByteArray,
     val zIndex: Int,
-    val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings()
+    val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings(),
+    val timelineStartMs: Long = 0L,
+    val timelineEndMs: Long = Long.MAX_VALUE,
+    val opacity: Float = 1f,
+    val mask: StudioFilamentActorMask = StudioFilamentActorMask()
 )
 
 /**
@@ -48,6 +52,22 @@ internal object StudioFilamentMultiActorFramePolicy {
         }
         if (actors.any { it.actorId.isBlank() || it.actorId.length > 128 }) {
             errors += "3D actor IDs must contain 1–128 characters."
+        }
+        if (actors.any { it.timelineStartMs < 0L || it.timelineEndMs <= it.timelineStartMs }) {
+            errors += "Every 3D actor needs a valid, positive movie timeline range."
+        }
+        if (actors.any { !it.opacity.isFinite() || it.opacity !in 0f..1f }) {
+            errors += "Every 3D actor opacity must be between 0 and 1."
+        }
+        if (actors.any { actor ->
+                val mask = actor.mask
+                !mask.centerX.isFinite() || mask.centerX !in 0f..1f ||
+                    !mask.centerY.isFinite() || mask.centerY !in 0f..1f ||
+                    !mask.radiusX.isFinite() || mask.radiusX !in 0.05f..0.5f ||
+                    !mask.radiusY.isFinite() || mask.radiusY !in 0.05f..0.5f ||
+                    !mask.feather.isFinite() || mask.feather !in 0f..0.25f
+            }) {
+            errors += "Every 3D actor mask must use bounded normalized coordinates and feather."
         }
         if (actors.any { it.glbBytes.isEmpty() }) {
             errors += "Every 3D actor needs a locally available GLB model."
