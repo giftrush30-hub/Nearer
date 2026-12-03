@@ -1203,7 +1203,11 @@ class MainActivity : ComponentActivity() {
                 profilePhotoPath = photoPath
                 runCatching { nearbyTransport?.setDisplayName(cleanName) }
                 onboardingComplete = true
-                statusMessage = "Welcome to NeaRer, $cleanName."
+                statusMessage = if (photoUri != null && photoPath == null) {
+                    "Welcome to NeaRer, $cleanName. Your profile photo couldn't be saved, but you can add it later."
+                } else {
+                    "Welcome to NeaRer, $cleanName."
+                }
                 // Request nearby permissions as part of first-run setup. Android retains
                 // control of each permission and the user still controls wireless radios.
                 if (!hasNearbyPermissions()) {
@@ -1438,31 +1442,48 @@ class MainActivity : ComponentActivity() {
         statusMessage = "Community relay is paused. This phone will not store or forward other people's mesh messages."
     }
 
-    private fun storeProfilePhotoOnDisk(uri: Uri): String? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+    private fun storeProfilePhotoOnDisk(uri: Uri): String? {
+        var decoded: android.graphics.Bitmap? = null
+        var outputBitmap: android.graphics.Bitmap? = null
+        var destination: File? = null
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            decoded = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                ?: return null
+            val source = decoded ?: return null
+            val scale = minOf(1f, 512f / maxOf(source.width, source.height).toFloat())
+            outputBitmap = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
+                source, (source.width * scale).toInt().coerceAtLeast(1),
+                (source.height * scale).toInt().coerceAtLeast(1), true
+            ) else source
+            val profileDirectory = File(filesDir, "profile")
+            if (!profileDirectory.exists() && !profileDirectory.mkdirs()) {
+                throw java.io.IOException("Unable to create profile photo directory")
+            }
+            destination = File(profileDirectory, "profile-photo-${System.currentTimeMillis()}.jpg")
+            FileOutputStream(destination).use { output ->
+                if (!outputBitmap!!.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, output)) {
+                    throw java.io.IOException("Unable to encode profile photo")
+                }
+            }
+            destination!!.absolutePath.takeIf { destination!!.exists() && destination!!.length() > 0L }
+                ?: throw java.io.IOException("Profile photo was not written")
+        } catch (_: Exception) {
+            destination?.delete()
+            null
+        } finally {
+            outputBitmap?.takeIf { it !== decoded }?.recycle()
+            decoded?.recycle()
         }
-        val decoded = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
-        val scale = minOf(1f, 512f / maxOf(decoded.width, decoded.height).toFloat())
-        val outputBitmap = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
-            decoded, (decoded.width * scale).toInt().coerceAtLeast(1),
-            (decoded.height * scale).toInt().coerceAtLeast(1), true
-        ) else decoded
-        val profileDirectory = File(filesDir, "profile").apply { mkdirs() }
-        val destination = File(profileDirectory, "profile-photo-${System.currentTimeMillis()}.jpg")
-        FileOutputStream(destination).use { output ->
-            outputBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, output)
-        }
-        if (outputBitmap !== decoded) outputBitmap.recycle()
-        decoded.recycle()
-        destination.absolutePath.takeIf { destination.exists() && destination.length() > 0L }
-    }.getOrNull()
+    }
 
     private fun saveProfileEdits(rawName: String, avatarId: String, photoUri: Uri?, removePhoto: Boolean) {
         val cleanName = rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
@@ -1491,7 +1512,11 @@ class MainActivity : ComponentActivity() {
                 profileAvatarId = avatarId
                 profilePhotoPath = newPhotoPath
                 runCatching { nearbyTransport?.setDisplayName(cleanName) }
-                statusMessage = "Your NeaRer profile has been updated."
+                statusMessage = if (photoUri != null && newPhotoPath == oldPhotoPath) {
+                    "Your profile details were updated, but the new photo couldn't be saved. You can try again."
+                } else {
+                    "Your NeaRer profile has been updated."
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
