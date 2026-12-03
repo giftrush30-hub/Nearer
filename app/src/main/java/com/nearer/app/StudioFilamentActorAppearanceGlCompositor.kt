@@ -136,6 +136,7 @@ internal class StudioFilamentActorAppearanceGlCompositor(
     }
 
     private fun createResources() {
+        try {
         // Resource creation can happen while Media3 has another effect's texture bound.
         // Restore that binding and active unit instead of leaking initialization state upstream.
         val previousActiveTexture = IntArray(1).also {
@@ -249,6 +250,16 @@ internal class StudioFilamentActorAppearanceGlCompositor(
         }
         initialized = true
         checkGl("initializing actor compositor")
+        } catch (failure: Throwable) {
+            // configure() cannot call close() when this constructor fails. Release every
+            // partially-created GL object here so repeated export attempts do not leak GPU memory.
+            if (program != 0) GLES20.glDeleteProgram(program)
+            if (backdropTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(backdropTexture), 0)
+            program = 0
+            backdropTexture = 0
+            initialized = false
+            throw failure
+        }
     }
 
     private fun compile(type: Int, source: String): Int {
