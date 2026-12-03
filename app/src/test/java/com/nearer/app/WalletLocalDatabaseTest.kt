@@ -369,6 +369,7 @@ class WalletLocalDatabaseTest {
         val restoredHistory = migrated.listHistory("owner-a").single()
         assertEquals("Legacy transfer", restoredHistory.title)
         assertEquals("legacy-provider-ref", restoredHistory.providerReference)
+        assertEquals(WalletValueClass.REAL_MONEY, restoredHistory.valueClass)
         migrated.readableDatabase.rawQuery(
             "SELECT recipient_ref, recipient_ref_cipher, reviewed_recipient_ref, reviewed_recipient_ref_cipher " +
                 "FROM payment_drafts WHERE draft_id='legacy-draft'",
