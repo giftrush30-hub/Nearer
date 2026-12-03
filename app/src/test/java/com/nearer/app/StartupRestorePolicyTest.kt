@@ -29,7 +29,7 @@ class StartupRestorePolicyTest {
 
     @Test fun emptyLiveAndRestoredSnapshotsRemainEmpty() {
         assertEquals(emptyList<String>(), StartupRestorePolicy.mergeByKey(
-            emptyList(), emptyList()
+            emptyList<String>(), emptyList<String>()
         ) { it })
     }
 }
