@@ -126,6 +126,7 @@ internal fun NeaRerOnboarding(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var page by remember { mutableStateOf(0) }
+    var questionIndex by remember { mutableStateOf(0) }
     BackHandler(enabled = page > 0) { page -= 1 }
     var displayName by remember { mutableStateOf("") }
     var optionalPhoneNumber by remember { mutableStateOf("") }
@@ -231,27 +232,45 @@ internal fun NeaRerOnboarding(
                     Text("Your phone number is optional and stays private on this device. Your NeaRer ID remains your main identity.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 2 -> {
+                    val question = NeaRerOnboardingQuestions[questionIndex]
+                    val selectedOptions = answers[question.id].orEmpty().split(" | ").filter { it.isNotBlank() }.toSet()
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
-                        NeaRerOnboardingQuestions.forEach { question ->
-                            Surface(color = Color(0xFF172A43), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text("${question.emoji}  ${question.prompt}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                    question.options.chunked(2).forEach { optionRow ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                                            optionRow.forEach { option ->
-                                                FilterChip(
-                                                    selected = answers[question.id] == option,
-                                                    onClick = { if (answers[question.id] == option) answers.remove(question.id) else answers[question.id] = option },
-                                                    label = { Text(option, fontSize = 11.sp) }, modifier = Modifier.weight(1f)
-                                                )
-                                            }
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                            NeaRerOnboardingQuestions.forEachIndexed { index, _ ->
+                                Box(modifier = Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if (index <= questionIndex) Color(0xFFFFD12D) else Color(0xFF30435C)))
+                            }
+                        }
+                        Surface(color = Color(0xFF172A43), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Text("${question.emoji}", fontSize = 34.sp)
+                                Text("QUESTION ${questionIndex + 1} OF ${NeaRerOnboardingQuestions.size}", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text(question.prompt, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (question.id == "interests") "Pick as many as you like." else "Choose the one that feels most like you.", color = Color(0xFFB9CBE1), fontSize = 12.sp)
+                                question.options.chunked(2).forEach { optionRow ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                                        optionRow.forEach { option ->
+                                            FilterChip(
+                                                selected = option in selectedOptions,
+                                                onClick = {
+                                                    val updated = if (question.id == "interests") {
+                                                        if (option in selectedOptions) selectedOptions - option else selectedOptions + option
+                                                    } else {
+                                                        if (option in selectedOptions) emptySet() else setOf(option)
+                                                    }
+                                                    if (updated.isEmpty()) answers.remove(question.id)
+                                                    else answers[question.id] = updated.joinToString(" | ")
+                                                },
+                                                label = { Text(option, fontSize = 11.sp) },
+                                                modifier = Modifier.weight(1f)
+                                            )
                                         }
+                                        if (optionRow.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }
                         }
+                        Text("No right or wrong answers. This just helps make NeaRer feel more like your space. 💛", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                     }
-                    Text("Your answers help us make NeaRer feel more like your space. You can skip all of this.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 3 -> {
                     if (photoBitmap != null) {
@@ -314,7 +333,7 @@ internal fun NeaRerOnboarding(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (page > 0) {
                     Button(
-                        onClick = { page -= 1 },
+                        onClick = { if (page == 2 && questionIndex > 0) questionIndex -= 1 else page -= 1 },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF26374D)),
                         shape = RoundedCornerShape(14.dp)
@@ -322,7 +341,8 @@ internal fun NeaRerOnboarding(
                 }
                 Button(
                     onClick = {
-                        if (page < 4) page += 1
+                        if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) questionIndex += 1
+                        else if (page < 4) page += 1
                         else onComplete(cleanName, avatarId, photoUri, answers.toMap(), optionalPhoneNumber.trim().ifBlank { null })
                     },
                     enabled = canContinue,
@@ -330,11 +350,12 @@ internal fun NeaRerOnboarding(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Color(0xFF152238)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (page == 4) "Let’s go! 🎉" else "Continue", fontWeight = FontWeight.Bold)
+                    Text(if (page == 4) "Let’s go! 🎉" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question →" else "Continue", fontWeight = FontWeight.Bold)
                 }
             }
             if (page == 2) {
-                Text("Skip questions", modifier = Modifier.padding(top = 14.dp).clickable { page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip this question", modifier = Modifier.padding(top = 10.dp).clickable { if (questionIndex < NeaRerOnboardingQuestions.lastIndex) questionIndex += 1 else page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip all questions", modifier = Modifier.padding(top = 8.dp).clickable { page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             if (page == 3) {
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
