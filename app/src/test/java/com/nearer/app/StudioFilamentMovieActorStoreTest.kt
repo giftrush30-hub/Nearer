@@ -105,6 +105,27 @@ class StudioFilamentMovieActorStoreTest {
     }
 
     @Test
+    fun persistsIndependentVisibilityWindowsAcrossActorReordering() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        StudioFilamentMovieActorStore.add(context, "content://models/dragon.glb")
+        StudioFilamentMovieActorStore.updateVisibilityWindow(context, 1, 0.2f, 0.8f)
+        val reordered = StudioFilamentMovieActorStore.move(context, 1, -1)
+        assertEquals(0.2f, reordered.first().visibilityStartFraction, 0.001f)
+        assertEquals(0.8f, reordered.first().visibilityEndFraction, 0.001f)
+        assertEquals(0f, reordered.last().visibilityStartFraction, 0.001f)
+        assertEquals(1f, reordered.last().visibilityEndFraction, 0.001f)
+        assertEquals(reordered, StudioFilamentMovieActorStore.load(context))
+    }
+
+    @Test
+    fun rejectsInvalidVisibilityWindows() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        assertTrue(runCatching { StudioFilamentMovieActorStore.updateVisibilityWindow(context, 0, 0.5f, 0.5f) }.isFailure)
+        assertTrue(runCatching { StudioFilamentMovieActorStore.updateVisibilityWindow(context, 0, -0.1f, 0.8f) }.isFailure)
+        assertTrue(runCatching { StudioFilamentMovieActorStore.updateVisibilityWindow(context, 0, 0.2f, 1.1f) }.isFailure)
+    }
+
+    @Test
     fun rejectsEmptyOrOutOfRangeAnimationWindows() {
         StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
         assertTrue(runCatching {
