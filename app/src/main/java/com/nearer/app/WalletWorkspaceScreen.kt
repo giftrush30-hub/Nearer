@@ -172,9 +172,9 @@ private fun WalletCapabilityRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = palette.Panel,
+        color = NeaRerPalette.Panel,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, palette.Border)
+        border = BorderStroke(1.dp, NeaRerPalette.Border)
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -185,12 +185,12 @@ private fun WalletCapabilityRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(title, color = palette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(description, color = palette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text(title, color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(description, color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             Text(
                 "SOON",
-                color = palette.Gold,
+                color = NeaRerPalette.Gold,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.ExtraBold
             )
