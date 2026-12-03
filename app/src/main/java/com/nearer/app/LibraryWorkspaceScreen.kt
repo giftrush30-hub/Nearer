@@ -31,9 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +47,11 @@ import androidx.compose.ui.unit.sp
 import com.nearer.app.bible.BibleWorkspaceScreen
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private data class LibraryEntry(
     val uri: Uri,
@@ -84,18 +91,32 @@ private fun librarySizeLabel(bytes: Long): String = when {
 internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("nearer_library_collection", Context.MODE_PRIVATE) }
-    val entries = remember(context) {
-        mutableStateListOf<LibraryEntry>().apply {
-            val saved = runCatching { JSONArray(preferences.getString("entries", "[]")) }.getOrNull()
-            if (saved != null) for (index in 0 until saved.length()) {
-                val item = saved.optJSONObject(index) ?: continue
-                val uri = runCatching { Uri.parse(item.optString("uri")) }.getOrNull() ?: continue
-                // Keep the collection record even when Android has revoked the URI grant.
-                // Dropping it here would silently erase the user's saved Library metadata.
-                add(LibraryEntry(uri, item.optString("name", "Untitled"), item.optString("mime", "*/*"), item.optString("kind", "FILE"), item.optLong("size", 0L), item.optBoolean("favourite"), item.optLong("added"), item.optLong("lastOpened", 0L)))
+    // The Library is opened on demand. Restore its saved index on IO so a large
+    // collection never makes the first Library frame wait on disk or JSON parsing.
+    val entries = remember(preferences) { mutableStateListOf<LibraryEntry>() }
+    var collectionLoading by remember { mutableStateOf(true) }
+    var collectionLoadFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(preferences) {
+        val restored = withContext(Dispatchers.IO) {
+            runCatching {
+                val saved = JSONArray(preferences.getString("entries", "[]"))
+                buildList {
+                    for (index in 0 until saved.length()) {
+                        val item = saved.optJSONObject(index) ?: continue
+                        val uri = runCatching { Uri.parse(item.optString("uri")) }.getOrNull() ?: continue
+                        // Keep records even when Android revoked a URI grant; never erase metadata.
+                        add(LibraryEntry(uri, item.optString("name", "Untitled"), item.optString("mime", "*/*"), item.optString("kind", "FILE"), item.optLong("size", 0L), item.optBoolean("favourite"), item.optLong("added"), item.optLong("lastOpened", 0L)))
+                    }
+                }
             }
         }
+        restored.onSuccess { entries.addAll(it) }
+        collectionLoadFailed = restored.isFailure
+        collectionLoading = false
     }
+    val saveScope = rememberCoroutineScope()
+    val saveMutex = remember { Mutex() }
+    var saveGeneration by remember { mutableStateOf(0L) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("ALL") }
     var showFavourites by remember { mutableStateOf(false) }
@@ -109,11 +130,23 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     BackHandler(enabled = audioEntry != null) { audioEntry = null }
 
     fun saveCollection() {
-        val json = JSONArray()
-        entries.forEach { entry ->
-            json.put(JSONObject().put("uri", entry.uri.toString()).put("name", entry.name).put("mime", entry.mime).put("kind", entry.kind).put("size", entry.sizeBytes).put("favourite", entry.favourite).put("added", entry.addedAt).put("lastOpened", entry.lastOpenedAt))
+        // Never replace a saved collection after a failed restore. Serialize writes so
+        // a slower older snapshot cannot overwrite a newer user change.
+        if (collectionLoading || collectionLoadFailed) return
+        val snapshot = entries.toList()
+        val generation = ++saveGeneration
+        saveScope.launch {
+            saveMutex.withLock {
+                if (generation != saveGeneration) return@withLock
+                withContext(Dispatchers.IO) {
+                    val json = JSONArray()
+                    snapshot.forEach { entry ->
+                        json.put(JSONObject().put("uri", entry.uri.toString()).put("name", entry.name).put("mime", entry.mime).put("kind", entry.kind).put("size", entry.sizeBytes).put("favourite", entry.favourite).put("added", entry.addedAt).put("lastOpened", entry.lastOpenedAt))
+                    }
+                    preferences.edit().putString("entries", json.toString()).apply()
+                }
+            }
         }
-        preferences.edit().putString("entries", json.toString()).apply()
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selected ->
@@ -278,6 +311,11 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                 Text("NEARER LIBRARY", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Everything worth keeping. All in one place.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text("Books, PDFs, documents and media you choose. NeaRer keeps your collection list and reading state on this phone. Local files work offline; cloud-backed files may still depend on their provider.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                if (collectionLoading) {
+                    Text("Opening your saved collection…", color = Muted, fontSize = 11.sp)
+                } else if (collectionLoadFailed) {
+                    Text("Your saved collection could not be read. NeaRer has left it untouched; try closing and reopening Library.", color = Gold, fontSize = 11.sp, lineHeight = 16.sp)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -292,7 +330,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                         }
                     }
                 }
-                Button(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !collectionLoading && !collectionLoadFailed, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                     Text("＋  Add books & files", fontWeight = FontWeight.Bold)
                 }
             }
@@ -381,8 +419,24 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
         if (filtered.isEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (entries.isEmpty()) "Your library starts here" else "Nothing found", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(if (entries.isEmpty()) "Bring in a book, PDF, document or any file you want close at hand." else "Try another search or choose a different collection filter.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text(
+                        when {
+                            collectionLoading -> "Opening your collection…"
+                            collectionLoadFailed -> "Your saved collection is safe"
+                            entries.isEmpty() -> "Your library starts here"
+                            else -> "Nothing found"
+                        },
+                        color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        when {
+                            collectionLoading -> "Your saved list is being restored in the background."
+                            collectionLoadFailed -> "NeaRer did not overwrite your saved collection. Close Library and try again."
+                            entries.isEmpty() -> "Bring in a book, PDF, document or any file you want close at hand."
+                            else -> "Try another search or choose a different collection filter."
+                        },
+                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                    )
                 }
             }
         } else {
