@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -202,6 +203,17 @@ internal object StudioFilmSchoolLessons {
             practice = "Export a short test movie first. Check that it plays before making a longer one."
         )
     )
+
+    /** Search every lesson without internet, including the actual instructions and practice task. */
+    fun search(query: String): List<StudioLesson> {
+        val needle = query.trim().lowercase(java.util.Locale.ROOT)
+        if (needle.isEmpty()) return all
+        return all.filter { lesson ->
+            sequenceOf(lesson.title, lesson.summary, lesson.practice)
+                .plus(lesson.steps.asSequence())
+                .any { needle in it.lowercase(java.util.Locale.ROOT) }
+        }
+    }
 }
 
 @Composable
@@ -214,6 +226,8 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
         mutableStateOf(preferences.getStringSet("completed_lessons", emptySet()).orEmpty().toSet())
     }
     var selectedLessonId by remember { mutableStateOf<String?>(null) }
+    var searchText by remember { mutableStateOf("") }
+    val visibleLessons = remember(searchText) { StudioFilmSchoolLessons.search(searchText) }
     var stepIndex by remember { mutableStateOf(0) }
     val selectedLesson = StudioFilmSchoolLessons.all.firstOrNull { it.id == selectedLessonId }
 
@@ -256,11 +270,23 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
             )
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("${completed.value.size} of ${StudioFilmSchoolLessons.all.size} lessons completed", color = Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("${completed.value.intersect(StudioFilmSchoolLessons.all.map { it.id }.toSet()).size} of ${StudioFilmSchoolLessons.all.size} lessons completed", color = Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("Start anywhere. You can repeat a lesson whenever you need it.", color = Muted, fontSize = 12.sp)
                 }
             }
-            StudioFilmSchoolLessons.all.forEachIndexed { index, lesson ->
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search lessons") },
+                placeholder = { Text("Try: sound, background, export…") }
+            )
+            if (visibleLessons.isEmpty()) {
+                Text("No lesson found. Try a different word, such as music, colour or save.", color = Muted, fontSize = 13.sp)
+            }
+            visibleLessons.forEach { lesson ->
+                val index = StudioFilmSchoolLessons.all.indexOf(lesson)
                 val isDone = lesson.id in completed.value
                 Surface(
                     color = Panel,
