@@ -200,23 +200,29 @@ private class StudioFilamentMovieGlShaderProgram(
         drawTexture(textureId)
     }
 
-    private fun drawActor(textureId: Int) {
+    private fun drawActor(textureId: Int, opacity: Float, mask: StudioFilamentActorMask) {
         GLES20.glEnable(GLES20.GL_BLEND)
+        // Filament output is premultiplied; scaling all RGBA channels preserves alpha correctness.
         GLES20.glBlendFuncSeparate(
             GLES20.GL_ONE,
             GLES20.GL_ONE_MINUS_SRC_ALPHA,
             GLES20.GL_ONE,
             GLES20.GL_ONE_MINUS_SRC_ALPHA
         )
-        drawTexture(textureId)
+        drawTexture(textureId, opacity, mask)
         GLES20.glDisable(GLES20.GL_BLEND)
     }
 
-    private fun drawTexture(textureId: Int) {
+    private fun drawTexture(textureId: Int, opacity: Float = 1f, mask: StudioFilamentActorMask = StudioFilamentActorMask()) {
         GLES20.glUseProgram(glProgram)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
         GLES20.glUniform1i(samplerLocation, 0)
+        GLES20.glUniform1f(opacityLocation, opacity.coerceIn(0f, 1f))
+        GLES20.glUniform1f(maskEnabledLocation, if (mask.enabled) 1f else 0f)
+        GLES20.glUniform2f(maskCenterLocation, mask.centerX, mask.centerY)
+        GLES20.glUniform2f(maskRadiusLocation, mask.radiusX, mask.radiusY)
+        GLES20.glUniform1f(maskFeatherLocation, mask.feather)
         vertices.position(0)
         textureCoordinates.position(0)
         GLES20.glEnableVertexAttribArray(positionLocation)
