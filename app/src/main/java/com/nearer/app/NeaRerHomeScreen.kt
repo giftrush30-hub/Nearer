@@ -87,6 +87,7 @@ internal fun NeaRerHomeScreen(
             HomeSectionHeading("Tools", "Useful spaces for everyday work")
             DepartmentRow("Business Center", "Manage your business tools", "B") { onOpen("Business Center") }
             DepartmentRow("File Hub", "Browse and organise files on your phone", "H") { onOpen("File Hub") }
+            DepartmentRow("Fast Share", "Share with phones using a local Wi-Fi link", "F") { onOpen("Fast Share") }
             ComingSoonRow("NeaRer Wallet", "A new way to manage payments is coming")
         }
     }
