@@ -1347,6 +1347,22 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     captionLayers.clear(); captionLayers.addAll(remapped)
                                     exported = null
                                 }.padding(5.dp))
+                                Text("COPY", color = if (!videoTrackLocked && clips.size < 12) Mint else Muted,
+                                    fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable(enabled = !videoTrackLocked && clips.size < 12) {
+                                        clips.add(index + 1, clip.copy())
+                                        val remapped = duplicateStudioCaptionLayersForClip(captionLayers.toList(), index)
+                                        captionLayers.clear(); captionLayers.addAll(remapped)
+                                        val currentKeyframes = meshWarpKeyframes.value
+                                        meshWarpKeyframes.value = buildMap {
+                                            currentKeyframes.forEach { (clipIndex, frames) ->
+                                                val shiftedIndex = if (clipIndex > index) clipIndex + 1 else clipIndex
+                                                put(shiftedIndex, frames)
+                                                if (clipIndex == index) put(index + 1, frames)
+                                            }
+                                        }
+                                        exported = null
+                                    }.padding(5.dp))
                                 Text("×", color = if (videoTrackLocked) Muted else Gold, modifier = Modifier.clickable(enabled = !videoTrackLocked) {
                                     clips.removeAt(index)
                                     val remapped = removeStudioCaptionLayersForClip(captionLayers.toList(), index)
