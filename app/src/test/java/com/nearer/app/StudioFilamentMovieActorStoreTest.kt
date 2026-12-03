@@ -87,4 +87,35 @@ class StudioFilamentMovieActorStoreTest {
         assertTrue(overflow is IllegalArgumentException)
         assertEquals(7, StudioFilamentMovieActorStore.load(context).size)
     }
+
+    @Test
+    fun storesIndependentAnimationWindowsAndKeepsThemWhenLayersMove() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        StudioFilamentMovieActorStore.add(context, "content://models/dragon.glb")
+        StudioFilamentMovieActorStore.updateAnimationWindow(context, 1, 12_000L, 48_000L)
+
+        val reordered = StudioFilamentMovieActorStore.move(context, 1, -1)
+
+        assertEquals("content://models/dragon.glb", reordered.first().uri)
+        assertEquals(12_000L, reordered.first().animationStartMs)
+        assertEquals(48_000L, reordered.first().animationEndMs)
+        assertEquals(0L, reordered.last().animationStartMs)
+        assertEquals(300_000L, reordered.last().animationEndMs)
+        assertEquals(reordered, StudioFilamentMovieActorStore.load(context))
+    }
+
+    @Test
+    fun rejectsEmptyOrOutOfRangeAnimationWindows() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        assertTrue(runCatching {
+            StudioFilamentMovieActorStore.updateAnimationWindow(context, 0, 5_000L, 5_000L)
+        }.isFailure)
+        assertTrue(runCatching {
+            StudioFilamentMovieActorStore.updateAnimationWindow(context, 0, 299_001L, 300_000L)
+        }.isFailure)
+        assertTrue(runCatching {
+            StudioFilamentMovieActorStore.updateAnimationWindow(context, 0, 0L, 0L)
+        }.isFailure)
+    }
+
 }
