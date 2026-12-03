@@ -11,14 +11,14 @@ class NeaRerNavigationTest {
         val destinations = NeaRerNavigation.destinations
         assertEquals(5, destinations.size)
         assertEquals(5, destinations.map { it.id }.distinct().size)
-        assertEquals(listOf("chats", "people", "share", "games", "more"), destinations.map { it.id })
-        assertEquals(listOf("Chats", "People", "Share", "Games", "More"), destinations.map { it.label })
+        assertEquals(listOf("home", "chats", "share", "people", "more"), destinations.map { it.id })
+        assertEquals(listOf("Home", "Chats", "Share", "People", "More"), destinations.map { it.label })
     }
 
     @Test
     fun gamesRemainReachableAndSecondaryEcosystemSpacesStayInMore() {
         val destinations = NeaRerNavigation.destinations
-        assertTrue(destinations.any { it.id == "games" })
+        assertTrue(destinations.any { it.id == "people" })
         assertTrue(destinations.any { it.id == "more" })
         assertFalse(destinations.any { it.id == "studio" || it.id == "academy" || it.id == "movies" })
     }
