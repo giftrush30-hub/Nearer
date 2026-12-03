@@ -13,7 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -35,20 +35,22 @@ import androidx.compose.ui.unit.sp
 internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
     val palette = NeaRerPalette
     val context = LocalContext.current
-    var savedDraftCount by androidx.compose.runtime.remember(ownerId) { mutableIntStateOf(0) }
+    var savedDraftCount by androidx.compose.runtime.remember(ownerId) { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(ownerId) {
         savedDraftCount = if (ownerId == null) {
-            0
+            null
         } else {
-            withContext(Dispatchers.IO) {
-                val database = WalletLocalDatabase(context)
-                try {
-                    database.listDrafts(ownerId).size
-                } finally {
-                    database.close()
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val database = WalletLocalDatabase(context)
+                    try {
+                        database.listDrafts(ownerId).size
+                    } finally {
+                        database.close()
+                    }
                 }
-            }
+            }.getOrNull()
         }
     }
 
@@ -146,6 +148,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 Text(
                     when {
                         ownerId == null -> "NeaRer profile identity is not ready on this device."
+                        savedDraftCount == null -> "Local Wallet drafts could not be read right now."
                         savedDraftCount == 0 -> "This Wallet workspace is linked to your saved NeaRer profile. No local payment drafts are saved."
                         else -> "$savedDraftCount unsent payment draft(s) saved on this device."
                     },
