@@ -38,6 +38,10 @@ internal object StudioFilamentMovieSceneLoader {
             require(metadata.isValid) {
                 "Character ${stored.index + 1}: ${metadata.errors.joinToString(" ")}"
             }
+            val actorStartMs = (durationMs * stored.timelineStartFraction.toDouble()).toLong()
+                .coerceIn(0L, durationMs - 1L)
+            val actorEndMs = (durationMs * stored.timelineEndFraction.toDouble()).toLong()
+                .coerceIn(actorStartMs + 1L, durationMs)
             val actor = StudioFilamentMovieActor(
                 actorId = stored.actorId,
                 glbBytes = bytes,
@@ -47,6 +51,8 @@ internal object StudioFilamentMovieSceneLoader {
                     rotationYDegrees = stored.rotationYDegrees,
                     verticalOffset = stored.verticalOffset
                 ),
+                timelineStartMs = actorStartMs,
+                timelineEndMs = actorEndMs,
                 opacity = stored.opacity,
                 mask = stored.mask
             )
@@ -55,8 +61,8 @@ internal object StudioFilamentMovieSceneLoader {
                 tracks += Studio3DAnimationExportTrack(
                     actorId = stored.actorId,
                     animationName = animation.name,
-                    timelineStartMs = 0L,
-                    timelineEndMs = durationMs,
+                    timelineStartMs = actorStartMs,
+                    timelineEndMs = actorEndMs,
                     animationDurationMs = animation.durationMs,
                     playbackRate = 1f,
                     loop = true
