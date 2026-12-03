@@ -51,8 +51,8 @@ internal object StudioFilamentMovieSceneLoader {
                 if (animationEndMs > animationStartMs) tracks += Studio3DAnimationExportTrack(
                     actorId = stored.actorId,
                     animationName = animation.name,
-                    timelineStartMs = stored.animationStartMs.coerceAtMost(durationMs - 1L),
-                    timelineEndMs = stored.animationEndMs.coerceAtLeast(1L).coerceAtMost(durationMs),
+                    timelineStartMs = animationStartMs,
+                    timelineEndMs = animationEndMs,
                     animationDurationMs = animation.durationMs,
                     playbackRate = 1f,
                     loop = true
