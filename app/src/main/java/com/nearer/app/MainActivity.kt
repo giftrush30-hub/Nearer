@@ -743,6 +743,8 @@ class MainActivity : ComponentActivity() {
     // Maps durable transport copies back to their group bubble and stable recipient.
     // This survives process restart so late ACKs update the correct group message.
     private val communityDeliveryRefs = ConcurrentHashMap<String, CommunityDeliveryRef>()
+    // Prevent community writes from replacing the persisted snapshot before async restore finishes.
+    private var communityRestorePending = true
     private var communityDataDirty = false
     private var selectedCommunityCode by mutableStateOf<String?>(null)
     private var communityNotice by mutableStateOf("Create or join a nearby group.")
@@ -2611,6 +2613,10 @@ class MainActivity : ComponentActivity() {
 
 
     private fun persistCommunityData(): Boolean {
+        if (communityRestorePending) {
+            communityDataDirty = true
+            return false
+        }
         return try {
             val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
             val groups = JSONArray()
@@ -2664,6 +2670,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun restoreCommunityData() {
         lifecycleScope.launch {
+            var restoreSucceeded = false
             val restored: Triple<List<CommunityGroup>, List<CommunityChatMessage>, Map<String, CommunityDeliveryRef>> = try {
                 withContext(Dispatchers.IO) {
                     traceStartupSection("NeaRer.readCommunityData") {
@@ -2714,7 +2721,7 @@ class MainActivity : ComponentActivity() {
                         }
                         Triple(groups, messages, refs)
                     }
-                }
+                }.also { restoreSucceeded = true }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -2739,6 +2746,11 @@ class MainActivity : ComponentActivity() {
             communityMessages.addAll(messages)
             communityDeliveryRefs.clear()
             communityDeliveryRefs.putAll(refs)
+            communityRestorePending = false
+            // Persist events that arrived during restore only after the saved snapshot is merged.
+            if (restoreSucceeded && communityDataDirty && !persistCommunityData()) {
+                communityNotice = "Some community changes are waiting to be saved on this phone."
+            }
         }
     }
     private fun reconcileCommunityDeliveryReceipts(deliveredTransportIds: Set<String>) {
