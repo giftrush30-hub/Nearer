@@ -198,6 +198,7 @@ internal class StudioFilamentSharedSceneRenderer(
             }
         }
         actorsById.clear()
+        attempt { assetLoader?.gc() }
         attempt { resourceLoader?.destroy(); resourceLoader = null }
         attempt { assetLoader?.destroy(); assetLoader = null }
         attempt { materialProvider?.destroy(); materialProvider = null }
@@ -379,6 +380,7 @@ internal class StudioFilamentSharedSceneRenderer(
             }
         }
         actorsById.clear()
+        runCatching { assetLoader?.gc() }
         runCatching { resourceLoader?.destroy() }
         runCatching { assetLoader?.destroy() }
         runCatching { materialProvider?.destroy() }
