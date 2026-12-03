@@ -871,13 +871,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
                     } finally { runCatching { retriever.release() } }
                 }
-                require(replacementDuration > 500L) { "The selected file is too short or cannot be read." }
+                val trim = StudioMediaRelinkPolicy.trimWindow(oldClip.inMs, oldClip.outMs, replacementDuration)
+                    ?: error("The selected file is too short or cannot be read.")
                 val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 } ?: oldClip.name
-                val safeIn = oldClip.inMs.coerceIn(0L, replacementDuration - 500L)
-                val safeOut = oldClip.outMs.coerceIn(safeIn + 500L, replacementDuration)
-                clips[index] = oldClip.copy(uri = uri, name = name, durationMs = replacementDuration, inMs = safeIn, outMs = safeOut)
+                clips[index] = oldClip.copy(uri = uri, name = name, durationMs = replacementDuration, inMs = trim.inMs, outMs = trim.outMs)
                 exported = null
                 message = "Source restored for ${oldClip.name}. Check the trim because the replacement may have a different length."
             }.onFailure { message = "Could not restore this source: ${it.message ?: "unsupported file"}" }
