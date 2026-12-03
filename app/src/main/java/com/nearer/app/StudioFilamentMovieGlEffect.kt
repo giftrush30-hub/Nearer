@@ -275,9 +275,26 @@ private class StudioFilamentMovieGlShaderProgram(
         val fragment = """
             precision mediump float;
             uniform sampler2D uTexture;
+            uniform float uOpacity;
+            uniform float uMaskEnabled;
+            uniform vec2 uMaskCenter;
+            uniform vec2 uMaskRadius;
+            uniform float uMaskFeather;
             varying vec2 vTexCoord;
             void main() {
-                gl_FragColor = texture2D(uTexture, vTexCoord);
+                vec4 color = texture2D(uTexture, vTexCoord);
+                if (uMaskEnabled > 0.5) {
+                    vec2 normalizedPosition = (vTexCoord - uMaskCenter) / max(uMaskRadius, vec2(0.001));
+                    float distanceFromCenter = length(normalizedPosition);
+                    float coverage = 1.0;
+                    if (uMaskFeather > 0.0001) {
+                        coverage = 1.0 - smoothstep(1.0 - uMaskFeather, 1.0, distanceFromCenter);
+                    } else {
+                        coverage = distanceFromCenter <= 1.0 ? 1.0 : 0.0;
+                    }
+                    color *= coverage;
+                }
+                gl_FragColor = color * uOpacity;
             }
         """.trimIndent()
         val vertexShader = compileShader(GLES20.GL_VERTEX_SHADER, vertex)
