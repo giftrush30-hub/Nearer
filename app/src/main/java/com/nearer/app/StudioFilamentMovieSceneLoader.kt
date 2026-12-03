@@ -20,6 +20,7 @@ internal object StudioFilamentMovieSceneLoader {
         val actors = mutableListOf<StudioFilamentMovieActor>()
         val tracks = mutableListOf<Studio3DAnimationExportTrack>()
         var remainingGlbBytes = StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
+        var remainingDecodedTextureBytes = StudioGlbTextureMemoryEstimator.MAX_TOTAL_DECODED_BYTES
         storedActors.forEach { stored ->
             val uri = Uri.parse(stored.uri)
             require(remainingGlbBytes > 0L) {
@@ -33,6 +34,14 @@ internal object StudioFilamentMovieSceneLoader {
             val validation = StudioGlbValidator.validate(bytes)
             require(validation.isValid) {
                 "Character ${stored.index + 1}: ${validation.errors.joinToString(" ")}"
+            }
+            val textureEstimate = StudioGlbTextureMemoryEstimator.estimate(bytes)
+            require(textureEstimate.isValid) {
+                "Character ${stored.index + 1}: ${textureEstimate.errors.joinToString(" ")}"
+            }
+            remainingDecodedTextureBytes -= textureEstimate.decodedBytes
+            require(remainingDecodedTextureBytes >= 0L) {
+                "The combined 3D characters exceed Studio's 192 MiB decoded-texture budget. Use smaller textures or fewer characters."
             }
             val metadata = StudioGlbAnimationMetadataReader.read(validation.jsonChunk)
             require(metadata.isValid) {
