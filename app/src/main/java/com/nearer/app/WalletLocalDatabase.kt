@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 /**
  * Device-local Wallet workspace storage.
  *
- * This database stores only user-authored drafts and a minimal history projection.
+ * This database stores user-authored payment/request drafts and a minimal history projection.
  * It must never contain bank/card credentials, PINs, OTPs, full account numbers,
  * access tokens, or claim that a locally saved item is a settled payment.
  *
@@ -176,7 +176,7 @@ internal class WalletLocalDatabase(
         }
     }
 
-    /** Existing v2 history rows are conservatively classified as real money. */
+    /** Creates the owner-scoped, encrypted local request store for schema v4. */
     private fun createPaymentRequestTable(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE payment_requests (
@@ -206,6 +206,7 @@ internal class WalletLocalDatabase(
         db.execSQL("CREATE INDEX wallet_requests_owner_time_idx ON payment_requests(owner_id, created_at DESC)")
     }
 
+    /** Existing v2 history rows are conservatively classified as real money. */
     private fun migrateVersionTwoToThree(db: SQLiteDatabase) {
         db.execSQL(
             "ALTER TABLE transaction_history ADD COLUMN value_class TEXT NOT NULL DEFAULT 'REAL_MONEY' " +
