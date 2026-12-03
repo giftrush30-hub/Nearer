@@ -53,6 +53,42 @@ class StudioVideoCaptionCodecTest {
         assertEquals(listOf(0, 1), remaining.map { it.clipIndex })
     }
 
+    @Test fun movingClipsMovesTheirMeshWarpKeyframesWithThem() {
+        val first = listOf(StudioMeshWarpKeyframe(100L, emptyList()))
+        val second = listOf(StudioMeshWarpKeyframe(250L, emptyList()))
+        val third = listOf(StudioMeshWarpKeyframe(400L, emptyList()))
+        val movedDown = StudioTimelineKeyframeRemapper.move(mapOf(0 to first, 1 to second, 2 to third), 0, 2)
+        assertEquals(mapOf(0 to second, 1 to third, 2 to first), movedDown)
+        val movedUp = StudioTimelineKeyframeRemapper.move(movedDown, 2, 0)
+        assertEquals(mapOf(0 to first, 1 to second, 2 to third), movedUp)
+    }
+
+    @Test fun deletingClipRemovesItsWarpKeyframesAndShiftsLaterClips() {
+        val frames = (0..2).associateWith { listOf(StudioMeshWarpKeyframe(it * 100L, emptyList())) }
+        val result = StudioTimelineKeyframeRemapper.remove(frames, 1)
+        assertEquals(mapOf(0 to frames.getValue(0), 1 to frames.getValue(2)), result)
+    }
+
+    @Test fun splittingClipKeepsKeyframesOnTheCorrectHalfAndResetsSecondHalfTime() {
+        val first = StudioMeshWarpKeyframe(500L, emptyList())
+        val boundary = StudioMeshWarpKeyframe(1_000L, emptyList())
+        val second = StudioMeshWarpKeyframe(1_500L, emptyList())
+        val later = listOf(StudioMeshWarpKeyframe(200L, emptyList()))
+        val result = StudioTimelineKeyframeRemapper.split(mapOf(0 to listOf(first, boundary, second), 1 to later), 0, 1_000L)
+        assertEquals(listOf(first, boundary), result[0])
+        assertEquals(listOf(second.copy(timeMs = 500L)), result[1])
+        assertEquals(later, result[2])
+    }
+
+    @Test fun duplicatingClipCopiesItsWarpKeyframesAndShiftsLaterClips() {
+        val first = listOf(StudioMeshWarpKeyframe(100L, emptyList()))
+        val second = listOf(StudioMeshWarpKeyframe(200L, emptyList()))
+        val result = StudioTimelineKeyframeRemapper.duplicate(mapOf(0 to first, 1 to second), 0)
+        assertEquals(first, result[0])
+        assertEquals(first, result[1])
+        assertEquals(second, result[2])
+    }
+
     @Test fun malformedAndUnknownVersionsDecodeEmpty() {
         assertTrue(StudioVideoCaptionCodec.decode("{broken").isEmpty())
         assertTrue(StudioVideoCaptionCodec.decode("{\"version\":99}").isEmpty())
