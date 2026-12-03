@@ -158,14 +158,16 @@ CREATE TABLE IF NOT EXISTS wallet_creator_payouts (
 -- Append-only protection. Corrections must be compensating journals, never edits.
 CREATE TRIGGER IF NOT EXISTS wallet_entries_no_update
 BEFORE UPDATE ON wallet_entries
+WHEN (SELECT journal_state FROM wallet_journals WHERE journal_id = OLD.journal_id) IN ('POSTED','REVERSED')
 BEGIN
-    SELECT RAISE(ABORT, 'Wallet ledger entries are immutable; post a correcting journal.');
+    SELECT RAISE(ABORT, 'Posted Wallet ledger entries are immutable; post a correcting journal.');
 END;
 
 CREATE TRIGGER IF NOT EXISTS wallet_entries_no_delete
 BEFORE DELETE ON wallet_entries
+WHEN (SELECT journal_state FROM wallet_journals WHERE journal_id = OLD.journal_id) IN ('POSTED','REVERSED')
 BEGIN
-    SELECT RAISE(ABORT, 'Wallet ledger entries are immutable; post a correcting journal.');
+    SELECT RAISE(ABORT, 'Posted Wallet ledger entries are immutable; post a correcting journal.');
 END;
 
 CREATE TRIGGER IF NOT EXISTS wallet_posted_journals_no_delete
@@ -175,7 +177,17 @@ BEGIN
     SELECT RAISE(ABORT, 'Posted Wallet journals cannot be deleted.');
 END;
 
--- Application/service transaction must additionally:
+-- Database guards below enforce account/journal compatibility and balanced posting.
+-- The application/service must additionally:
+-- 1. enforce account ownership, KYC/limits/fraud controls and sufficient funds;
+-- 2. write idempotency result and journal in the same DB transaction;
+-- 3. reconcile deposits and payouts with the licensed partner before success;
+-- 4. never derive creator earnings from CUSTOMER_DEPOSIT_EXCLUDED or
+--    INTERNAL_TRANSFER_EXCLUDED lines;
+-- 5. use compensating journals for refunds/reversals and retain audit history.
+
+-- The service must still perform all checks in the same transaction; SQL triggers
+-- are a second safety barrier, not a replacement for application authorisation.
 -- 1. verify account currency/value_class matches every entry;
 -- 2. ensure SUM(DEBIT) = SUM(CREDIT) per journal, currency and value_class;
 -- 3. only transition DRAFT -> POSTED after validation;
@@ -205,4 +217,44 @@ BEFORE DELETE ON wallet_journals
 WHEN OLD.journal_state <> 'DRAFT'
 BEGIN
     SELECT RAISE(ABORT, 'Posted Wallet journals cannot be deleted.');
+END;
+
+
+-- Reject entries whose account is frozen or whose currency/value class differs
+-- from the journal. This also prevents a balanced journal from mixing value types.
+CREATE TRIGGER IF NOT EXISTS wallet_entries_match_open_account_and_journal
+BEFORE INSERT ON wallet_entries
+WHEN NOT EXISTS (
+    SELECT 1
+    FROM wallet_accounts AS a
+    JOIN wallet_journals AS j ON j.journal_id = NEW.journal_id
+    WHERE a.account_id = NEW.account_id
+      AND a.account_status = 'OPEN'
+      AND a.currency_code = NEW.currency_code
+      AND a.value_class = NEW.value_class
+      AND j.currency_code = NEW.currency_code
+      AND j.value_class = NEW.value_class
+)
+BEGIN
+    SELECT RAISE(ABORT, 'Wallet entry account must be OPEN and match the journal currency and value class.');
+END;
+
+-- A DRAFT journal can only become POSTED when it has at least two entries and
+-- total debits exactly equal total credits. All entries are already constrained
+-- to the journal's currency and value class by the trigger above.
+CREATE TRIGGER IF NOT EXISTS wallet_journal_post_requires_balanced_entries
+BEFORE UPDATE OF journal_state ON wallet_journals
+WHEN OLD.journal_state = 'DRAFT'
+ AND NEW.journal_state = 'POSTED'
+ AND (
+    (SELECT COUNT(*) FROM wallet_entries WHERE journal_id = OLD.journal_id) < 2
+    OR
+    (SELECT COALESCE(SUM(CASE WHEN direction = 'DEBIT' THEN amount_minor ELSE 0 END), 0)
+       FROM wallet_entries WHERE journal_id = OLD.journal_id)
+    <>
+    (SELECT COALESCE(SUM(CASE WHEN direction = 'CREDIT' THEN amount_minor ELSE 0 END), 0)
+       FROM wallet_entries WHERE journal_id = OLD.journal_id)
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'Wallet journal cannot be posted until it has at least two balanced entries.');
 END;
