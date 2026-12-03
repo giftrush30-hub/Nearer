@@ -17,6 +17,29 @@ class StudioFilamentMovieActorStoreTest {
     fun clearScenePreferences() {
         context.getSharedPreferences("nearer_studio_3d_scene", Context.MODE_PRIVATE)
             .edit().clear().commit()
+        listOf("movie-a", "movie-b").forEach { id ->
+            context.getSharedPreferences("nearer_studio_3d_scene_project_$id", Context.MODE_PRIVATE)
+                .edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun keepsEachMovieCharacterRosterAndEditsIndependent() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb", "movie-a")
+        StudioFilamentMovieActorStore.add(context, "content://models/dragon.glb", "movie-b")
+        StudioFilamentMovieActorStore.updateTransform(context, 0, 1.7f, 35f, 0.2f, "movie-a")
+        StudioFilamentMovieActorStore.updateAnimation(context, 0, 2, "movie-a")
+
+        val firstMovie = StudioFilamentMovieActorStore.load(context, "movie-a")
+        val secondMovie = StudioFilamentMovieActorStore.load(context, "movie-b")
+
+        assertEquals(listOf("content://models/hero.glb"), firstMovie.map { it.uri })
+        assertEquals(1.7f, firstMovie.single().scale, 0.001f)
+        assertEquals(2, firstMovie.single().animationIndex)
+        assertEquals(listOf("content://models/dragon.glb"), secondMovie.map { it.uri })
+        assertEquals(1f, secondMovie.single().scale, 0.001f)
+        assertEquals(0, secondMovie.single().animationIndex)
+        assertTrue(StudioFilamentMovieActorStore.load(context).isEmpty())
     }
 
     @Test
