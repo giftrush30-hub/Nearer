@@ -1208,11 +1208,6 @@ class MainActivity : ComponentActivity() {
                 } else {
                     "Welcome to NeaRer, $cleanName."
                 }
-                // Request nearby permissions as part of first-run setup. Android retains
-                // control of each permission and the user still controls wireless radios.
-                if (!hasNearbyPermissions()) {
-                    ActivityCompat.requestPermissions(this@MainActivity, nearbyPermissionList(), REQUEST_DISCOVERY_PERMISSION)
-                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
