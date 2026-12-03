@@ -327,6 +327,7 @@ private class StudioFilamentMovieGlShaderProgram(
 
 /** Preserves the original composition while adding the Filament pass after all video layers. */
 @androidx.media3.common.util.UnstableApi
+@androidx.media3.common.util.ExperimentalApi
 @OptIn(androidx.media3.common.util.ExperimentalApi::class)
 internal object StudioFilamentMovieCompositionEffectApplier {
     fun apply(
