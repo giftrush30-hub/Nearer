@@ -71,6 +71,35 @@ class StudioFilamentMovieActorStoreTest {
     }
 
     @Test
+    fun persistsIndependentCharacterMovieInAndOutPointsAcrossReordering() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        StudioFilamentMovieActorStore.add(context, "content://models/dragon.glb")
+        StudioFilamentMovieActorStore.updateTimelineWindow(context, 1, 0.25f, 0.75f)
+
+        val reordered = StudioFilamentMovieActorStore.move(context, 1, -1)
+
+        assertEquals(0.25f, reordered.first().timelineStartFraction, 0.001f)
+        assertEquals(0.75f, reordered.first().timelineEndFraction, 0.001f)
+        assertEquals(0f, reordered.last().timelineStartFraction, 0.001f)
+        assertEquals(1f, reordered.last().timelineEndFraction, 0.001f)
+        assertEquals(reordered, StudioFilamentMovieActorStore.load(context))
+    }
+
+    @Test
+    fun clampsInvalidTimelineValuesToAValidPositiveWindow() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        StudioFilamentMovieActorStore.updateTimelineWindow(context, 0, Float.NaN, Float.POSITIVE_INFINITY)
+        val actor = StudioFilamentMovieActorStore.load(context).single()
+        assertEquals(0f, actor.timelineStartFraction, 0.001f)
+        assertEquals(1f, actor.timelineEndFraction, 0.001f)
+
+        StudioFilamentMovieActorStore.updateTimelineWindow(context, 0, 0.95f, 0.2f)
+        val adjusted = StudioFilamentMovieActorStore.load(context).single()
+        assertEquals(0.95f, adjusted.timelineStartFraction, 0.001f)
+        assertEquals(0.96f, adjusted.timelineEndFraction, 0.001f)
+    }
+
+    @Test
     fun rejectsDuplicateModelsAndMoreThanSevenActors() {
         StudioFilamentMovieActorStore.add(context, "content://models/one.glb")
         val duplicate = runCatching {
