@@ -63,27 +63,27 @@ internal fun NeaRerHomeScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeSectionHeading("Stay close 💬", "Find your people and spend time together")
-            DepartmentRow("People", "Find people around you and say hello", "P") { onOpen("People") }
-            DepartmentRow("Community", "Meet, chat and have fun together", "C") { onOpen("Games") }
+            DepartmentRow("People", "Find people around you and say hello", "👋") { onOpen("People") }
+            DepartmentRow("Community", "Meet, chat and have fun together", "💬") { onOpen("Games") }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeSectionHeading("Make something 🎨", "Try your ideas and learn as you go")
-            DepartmentRow("Studio", "Make lovely videos, photos and sounds", "S") { onOpen("Studio") }
-            DepartmentRow("Film School", "Easy lessons, one step at a time", "F") { onOpen("Academy") }
+            DepartmentRow("Studio", "Make lovely videos, photos and sounds", "🎬") { onOpen("Studio") }
+            DepartmentRow("Film School", "Easy lessons, one step at a time", "🎓") { onOpen("Academy") }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeSectionHeading("Read and watch 📚", "Pick up where you left off")
-            DepartmentRow("Library", "Read, listen and learn at your own pace", "L") { onOpen("Library") }
-            DepartmentRow("Movies", "Your videos, ready when you are", "M") { onOpen("Movies") }
+            DepartmentRow("Library", "Read, listen and learn at your own pace", "📚") { onOpen("Library") }
+            DepartmentRow("Movies", "Your videos, ready when you are", "🎥") { onOpen("Movies") }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeSectionHeading("More to explore ✨", "A few more things you can do")
-            DepartmentRow("Business Center", "Simple tools to help your business grow", "B") { onOpen("Business Center") }
-            DepartmentRow("File Hub", "Find your files without the stress", "H") { onOpen("File Hub") }
-            DepartmentRow("Fast Share", "Send files to people nearby", "F") { onOpen("Fast Share") }
+            DepartmentRow("Business Center", "Simple tools to help your business grow", "💼") { onOpen("Business Center") }
+            DepartmentRow("File Hub", "Find your files without the stress", "📁") { onOpen("File Hub") }
+            DepartmentRow("Fast Share", "Send files to people nearby", "⚡") { onOpen("Fast Share") }
             ComingSoonRow("NeaRer Wallet", "Something helpful is on the way. Stay tuned! 💛")
         }
     }
@@ -148,7 +148,7 @@ private fun DepartmentRow(
                 shape = RoundedCornerShape(13.dp)
             ) {
                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                    Text(monogram, color = NeaRerPalette.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(monogram, color = NeaRerPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
