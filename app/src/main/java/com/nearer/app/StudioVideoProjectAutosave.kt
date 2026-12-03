@@ -26,9 +26,10 @@ internal object StudioVideoProjectAutosave {
     /** Register on the editor coroutine before switching to Dispatchers.IO. */
     fun beginSave(projectId: String): Long {
         require(projectId.isNotBlank()) { "Project ID cannot be blank." }
-        return nextGeneration.incrementAndGet().also { generation ->
-            latestGenerationByProject[projectId] = generation
-        }
+        // compute() makes generation assignment atomic for simultaneous edits to one project.
+        return latestGenerationByProject.compute(projectId) { _, _ ->
+            nextGeneration.incrementAndGet()
+        }!!
     }
 
     fun save(
