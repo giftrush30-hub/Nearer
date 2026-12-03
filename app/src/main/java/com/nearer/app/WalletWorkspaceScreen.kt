@@ -77,7 +77,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     if (ownerId != null) feedback = null
                 },
                 onFailure = {
-                    feedback = "Your local drafts could not be opened. Your saved records have not been changed."
+                    feedback = "We could not open your saved items. Nothing was changed."
                     feedbackIsError = true
                 }
             )
@@ -91,7 +91,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
 
     fun saveOfflineDraft() {
         val currentOwner = ownerId ?: run {
-            feedback = "Your NeaRer profile is not ready. Set up your profile before saving a Wallet draft."
+            feedback = "Set up your NeaRer profile before saving."
             feedbackIsError = true
             return
         }
@@ -165,7 +165,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     feedbackIsError = false
                 },
                 onFailure = {
-                    feedback = "The draft could not be deleted. Your other Wallet records were left untouched."
+                    feedback = "We could not delete this item. Your other items are safe."
                     feedbackIsError = true
                 }
             )
@@ -274,8 +274,8 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     onValueChange = { recipientReference = it.take(129) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Recipient code") },
-                    placeholder = { Text("Enter recipient code") }
+                    label = { Text("Person’s NeaRer code") },
+                    placeholder = { Text("Enter their NeaRer code") }
                 )
                 OutlinedTextField(
                     value = amountText,
@@ -294,13 +294,13 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     Text(if (isSaving) "Saving draft…" else "Save on this phone")
                 }
                 Text(
-                    "This draft form is NGN-only. USD, GBP and EUR are domain groundwork, not enabled payment rails.",
+                    "Enter the amount in Nigerian naira (₦).",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
                 )
                 Text(
-                    "Selected draft fields are encrypted with an Android Keystore key. This is not whole-database encryption. Use only an opaque reference; never enter bank/card details, PINs, OTPs, passwords or sensitive identity data.",
+                    "For your safety, never enter bank details, card details, PINs, passwords, OTPs, BVN or NIN here.",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
@@ -347,7 +347,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 }
                 when {
                     ownerId == null -> Text(
-                        "Your NeaRer profile identity is not ready on this device.",
+                        "Finish setting up your NeaRer profile first.",
                         color = palette.TextMuted,
                         fontSize = 11.sp
                     )
@@ -375,7 +375,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    "Recipient reference: ${draft.terms.recipientReference}",
+                                    "For: ${draft.terms.recipientReference}",
                                     color = palette.TextMuted,
                                     fontSize = 10.sp
                                 )
