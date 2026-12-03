@@ -68,8 +68,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                     runCatching {
                         val database = WalletLocalDatabase(context)
                         try {
-                            paymentRequests = database.listPaymentRequests(ownerId)
-                            database.listDrafts(ownerId)
+                            database.listPaymentRequests(ownerId) to database.listDrafts(ownerId)
                         } finally {
                             database.close()
                         }
@@ -79,7 +78,8 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
             if (latestOwnerId != ownerId) return@launch
             result.fold(
                 onSuccess = {
-                    drafts = it
+                    paymentRequests = it.first
+                    drafts = it.second
                     if (ownerId != null) feedback = null
                 },
                 onFailure = {
