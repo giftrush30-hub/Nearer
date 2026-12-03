@@ -190,7 +190,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     letterSpacing = 1.4.sp
                 )
                 Text(
-                    "Your money space",
+                    "Your NeaRer spending wallet",
                     color = NeaRerPalette.TextPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
@@ -257,14 +257,14 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "SAVE A PAYMENT DRAFT",
+                    "PREPARE A NEARER TRANSFER",
                     color = palette.Gold,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp
                 )
                 Text(
-                    "Prepare the details while offline. This saves a local draft in this app; it does not send money.",
+                    "Enter another person’s NeaRer ID and amount. You can save the details now, but the transfer is not sent yet.",
                     color = palette.TextMuted,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -274,8 +274,8 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     onValueChange = { recipientReference = it.take(129) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Recipient reference") },
-                    placeholder = { Text("Example: nearer-recipient-01") }
+                    label = { Text("Recipient NeaRer ID") },
+                    placeholder = { Text("Example: NR123456") }
                 )
                 OutlinedTextField(
                     value = amountText,
@@ -291,7 +291,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                         recipientReference.isNotBlank() && amountText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isSaving) "Saving draft…" else "Save offline draft")
+                    Text(if (isSaving) "Saving…" else "Save transfer details")
                 }
                 Text(
                     "This draft form is NGN-only. USD, GBP and EUR are domain groundwork, not enabled payment rails.",
@@ -332,7 +332,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "UNSENT PAYMENT DRAFTS",
+                        "TRANSFERS NOT SENT",
                         color = palette.Gold,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -353,7 +353,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     )
                     isLoading -> Text("Loading local drafts…", color = palette.TextMuted, fontSize = 11.sp)
                     drafts.isEmpty() -> Text(
-                        "No payment drafts saved. Drafts created here remain unsent until a future approved payment flow is available.",
+                        "No transfer details saved. Saving details does not move money. Sending will become available only after NeaRer’s secure Wallet service is approved and connected.",
                         color = palette.TextMuted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
