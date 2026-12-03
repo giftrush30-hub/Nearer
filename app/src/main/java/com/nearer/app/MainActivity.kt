@@ -4611,6 +4611,7 @@ private fun NeaRerHome(
         }
     }
     var phoneFolderTreeUri by remember(context) { mutableStateOf<Uri?>(null) }
+    var hasSavedPhoneFolder by remember(context) { mutableStateOf(false) }
     var folderPreferencesLoaded by remember(context) { mutableStateOf(false) }
     var showPhoneFolderBrowser by remember { mutableStateOf(false) }
     var phoneFolderNotice by remember { mutableStateOf("") }
@@ -4637,6 +4638,7 @@ private fun NeaRerHome(
                     }
                 }
                 phoneFolderTreeUri = uri
+                hasSavedPhoneFolder = true
                 folderPreferences.value.edit().putString("tree_uri", uri.toString()).apply()
                 phoneFolderNotice = "Folder access saved. Choose the files you want to send."
                 showPhoneFolderBrowser = true
@@ -4645,11 +4647,6 @@ private fun NeaRerHome(
             }
         }
     }
-    val hasSavedPhoneFolder = phoneFolderTreeUri?.let { savedUri ->
-        context.contentResolver.persistedUriPermissions.any {
-            it.uri == savedUri && it.isReadPermission
-        }
-    } == true
     val openPhoneFolderBrowser = {
         if (!folderPreferencesLoaded) {
             phoneFolderNotice = "Loading saved folder access. Please try again in a moment."
@@ -4657,6 +4654,7 @@ private fun NeaRerHome(
             showPhoneFolderBrowser = true
         } else {
             phoneFolderTreeUri = null
+            hasSavedPhoneFolder = false
             folderPreferences.value.edit().remove("tree_uri").apply()
             phoneFolderPicker.launch(null)
         }
@@ -4680,10 +4678,17 @@ private fun NeaRerHome(
     var shareSection by remember { mutableStateOf("Files") }
     LaunchedEffect(selectedTab, shareSection, context) {
         if (selectedTab == "Share" && shareSection == "Hub" && !folderPreferencesLoaded) {
-            val savedTreeUri = withContext(Dispatchers.IO) {
-                folderPreferences.value.getString("tree_uri", null)?.let(Uri::parse)
+            val restoredFolder = withContext(Dispatchers.IO) {
+                val savedTreeUri = folderPreferences.value.getString("tree_uri", null)?.let(Uri::parse)
+                val permissionStillValid = savedTreeUri?.let { savedUri ->
+                    context.contentResolver.persistedUriPermissions.any {
+                        it.uri == savedUri && it.isReadPermission
+                    }
+                } == true
+                savedTreeUri to permissionStillValid
             }
-            phoneFolderTreeUri = savedTreeUri
+            phoneFolderTreeUri = restoredFolder.first
+            hasSavedPhoneFolder = restoredFolder.second
             folderPreferencesLoaded = true
         }
     }
@@ -5403,6 +5408,7 @@ private fun NeaRerHome(
                                 }
                             }
                             phoneFolderTreeUri = null
+                            hasSavedPhoneFolder = false
                             folderPreferences.value.edit().remove("tree_uri").apply()
                             phoneFolderNotice = "Saved folder access forgotten."
                         }
