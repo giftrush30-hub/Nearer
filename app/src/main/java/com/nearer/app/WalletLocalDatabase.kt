@@ -172,8 +172,22 @@ internal class WalletLocalDatabase(
         }
     }
 
-    private fun aad(ownerId: String, recordId: String, field: String): ByteArray =
-        "$ownerId\\u0000$recordId\\u0000$field".toByteArray(Charsets.UTF_8)
+    private fun aad(ownerId: String, recordId: String, field: String): ByteArray {
+        // Length-prefix each component so identifiers containing separators cannot
+        // collide. Include a fixed domain/version prefix to prevent cross-purpose reuse.
+        val prefix = "nearer-wallet-field-v1".toByteArray(Charsets.UTF_8)
+        val owner = ownerId.toByteArray(Charsets.UTF_8)
+        val record = recordId.toByteArray(Charsets.UTF_8)
+        val fieldName = field.toByteArray(Charsets.UTF_8)
+        return java.nio.ByteBuffer.allocate(
+            16 + prefix.size + owner.size + record.size + fieldName.size
+        )
+            .putInt(prefix.size).put(prefix)
+            .putInt(owner.size).put(owner)
+            .putInt(record.size).put(record)
+            .putInt(fieldName.size).put(fieldName)
+            .array()
+    }
 
     private fun decryptDraftField(cursor: android.database.Cursor, column: String, ownerId: String, draftId: String, field: String): String? {
         check(cursor.getInt(cursor.getColumnIndexOrThrow("encryption_version")) == FIELD_ENCRYPTION_VERSION) {
