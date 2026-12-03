@@ -213,15 +213,7 @@ internal class StudioFilamentSharedSceneRenderer(
         orderedActors.forEach { spec ->
             val loaded = actorsById.getValue(spec.actorId)
             val visible = spec.actorId in activeIds
-            if (visible && !loaded.attached) {
-                checkNotNull(scene).addEntities(loaded.asset.entities)
-                loaded.attached = true
-                checkNotNull(scene).addEntities(loaded.asset.lightEntities)
-            } else if (!visible && loaded.attached) {
-                checkNotNull(scene).removeEntities(loaded.asset.entities)
-                checkNotNull(scene).removeEntities(loaded.asset.lightEntities)
-                loaded.attached = false
-            }
+            setActorAttached(loaded, visible)
             if (visible) {
                 applyAnimation(loaded, frame.animationByActorId[spec.actorId])
                 applyTransform(loaded)
