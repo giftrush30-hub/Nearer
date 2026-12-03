@@ -30,5 +30,6 @@ class StudioFilamentPreviewClockTest {
         val clock = StudioFilamentPreviewClock()
         clock.advance(100L, true)
         assertEquals(0L, clock.advance(50L, true))
+        assertEquals(50L, clock.advance(150L, true))
     }
 }
