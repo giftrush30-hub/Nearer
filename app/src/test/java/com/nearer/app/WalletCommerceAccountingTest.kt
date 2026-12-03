@@ -39,6 +39,28 @@ class WalletCommerceAccountingTest {
     }
 
     @Test
+    fun internalTransferRejectsSameOwnerOrUnownedWalletAccounts() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.internalTransfer(
+                "self-transfer",
+                account("wallet-a", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "Owner-A"),
+                account("wallet-b", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "owner-a"),
+                null,
+                money(1000)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletCommerceJournalFactory.internalTransfer(
+                "missing-owner",
+                account("wallet-a", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY, "owner-a"),
+                account("wallet-b", WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY),
+                null,
+                money(1000)
+            )
+        }
+    }
+
+    @Test
     fun transferFeeIsExplicitAndSeparatelyCredited() {
         val journal = WalletCommerceJournalFactory.internalTransfer(
             "transfer-2",
