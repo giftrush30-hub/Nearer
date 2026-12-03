@@ -5,7 +5,11 @@ import android.net.Uri
 
 /** Loads every remembered local actor and its own transform/animation for preview and export. */
 internal object StudioFilamentMovieSceneLoader {
-    fun loadRemembered(context: Context, durationMs: Long): StudioFilamentMovieScene? {
+    fun loadRemembered(
+        context: Context,
+        durationMs: Long,
+        frameRate: Int = StudioMovieFrameRateResolver.DEFAULT_FRAME_RATE
+    ): StudioFilamentMovieScene? {
         require(durationMs in 1L..Studio3DAnimationExportPlan.MAX_DURATION_MS) {
             "The movie duration is outside the supported 3D animation range."
         }
@@ -64,7 +68,7 @@ internal object StudioFilamentMovieSceneLoader {
             // Sample the animation clock at the maximum supported cadence. The old fixed 30 fps
             // quantized 60 fps exports to every other pose; the Media3 frame PTS still determines
             // the requested frame, so 24/30 fps exports remain timestamp-driven too.
-            frameRate = Studio3DAnimationExportPlan.MAX_FRAME_RATE,
+            frameRate = frameRate,
             actors = actors,
             animationTracks = tracks
         )
