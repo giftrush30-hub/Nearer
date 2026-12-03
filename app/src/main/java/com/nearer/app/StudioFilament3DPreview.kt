@@ -289,8 +289,17 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 if (!frameLoopActive.get()) return
-                currentPreviewSession?.render(frameTimeNanos, currentAnimationPlaying)
-                    ?: currentViewer?.render(frameTimeNanos)
+                try {
+                    currentPreviewSession?.render(frameTimeNanos, currentAnimationPlaying)
+                        ?: currentViewer?.render(frameTimeNanos)
+                } catch (failure: Exception) {
+                    // A native scene attach/render failure must stop this loop instead of
+                    // crashing the editor or scheduling the same failing frame forever.
+                    frameLoopActive.set(false)
+                    status = "3D preview stopped safely: ${failure.message ?: "the scene could not be rendered"}. You can reopen the preview and try again."
+                    Choreographer.getInstance().removeFrameCallback(this)
+                    return
+                }
                 if (frameLoopActive.get()) Choreographer.getInstance().postFrameCallback(this)
             }
         }
@@ -321,6 +330,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         }
         Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
         Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded animations work offline; the selected animation is also used when you export your movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("Preview shows character movement and timing. Movie export also applies saved opacity, masks and blend modes; those appearance effects are not yet mirrored exactly in this preview.", color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
                 factory = { viewContext ->

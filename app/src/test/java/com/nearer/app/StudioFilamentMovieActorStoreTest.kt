@@ -139,4 +139,36 @@ class StudioFilamentMovieActorStoreTest {
         }.isFailure)
     }
 
+    @Test
+    fun persistsIndependentActorAppearanceAcrossReordering() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        StudioFilamentMovieActorStore.add(context, "content://models/dragon.glb")
+        val mask = StudioFilamentActorMask(true, 0.3f, 0.6f, 0.25f, 0.4f, 0.1f)
+        StudioFilamentMovieActorStore.updateAppearance(context, 1, 0.42f, mask, StudioVisualBlendMode.MULTIPLY)
+        val moved = StudioFilamentMovieActorStore.move(context, 1, -1)
+        assertEquals(0.42f, moved.first().opacity, 0.001f)
+        assertEquals(mask, moved.first().mask)
+        assertEquals(StudioVisualBlendMode.MULTIPLY, moved.first().blendMode)
+        assertEquals(1f, moved.last().opacity, 0.001f)
+        assertEquals(moved, StudioFilamentMovieActorStore.load(context))
+    }
+
+    @Test
+    fun clampsCorruptAppearanceValuesAndUsesSafeDefaults() {
+        StudioFilamentMovieActorStore.add(context, "content://models/hero.glb")
+        StudioFilamentMovieActorStore.updateAppearance(
+            context, 0, Float.NaN,
+            StudioFilamentActorMask(true, Float.NaN, -1f, 0f, 2f, Float.POSITIVE_INFINITY),
+            StudioVisualBlendMode.ADD
+        )
+        val actor = StudioFilamentMovieActorStore.load(context).single()
+        assertEquals(1f, actor.opacity, 0.001f)
+        assertEquals(0.5f, actor.mask.centerX, 0.001f)
+        assertEquals(0f, actor.mask.centerY, 0.001f)
+        assertEquals(0.05f, actor.mask.radiusX, 0.001f)
+        assertEquals(0.5f, actor.mask.radiusY, 0.001f)
+        assertEquals(0.04f, actor.mask.feather, 0.001f)
+        assertEquals(StudioVisualBlendMode.ADD, actor.blendMode)
+    }
+
 }

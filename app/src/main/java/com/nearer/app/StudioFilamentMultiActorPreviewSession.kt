@@ -26,7 +26,8 @@ internal class StudioFilamentMultiActorPreviewSession(
     private data class LoadedActor(
         val spec: StudioFilamentStoredActor,
         val asset: FilamentAsset,
-        val normalizedRoot: FloatArray
+        val normalizedRoot: FloatArray,
+        var attached: Boolean
     )
 
     private val ownerThreadId = Thread.currentThread().id
@@ -88,20 +89,25 @@ internal class StudioFilamentMultiActorPreviewSession(
                     val asset = assetLoader.createAsset(ByteBuffer.wrap(bytes))
                         ?: error("Filament could not open character ${spec.index + 1}.")
                     var entitiesAttached = false
+                    var lightsAttached = false
                     try {
                         resourceLoader.loadResources(asset)
                         asset.releaseSourceData()
                         val normalized = normalizedRoot(asset)
                         applyActorTransform(asset, normalized, spec, sources.size)
-                        scene.addEntities(asset.entities)
-                        entitiesAttached = true
-                        scene.addEntities(asset.lightEntities)
-                        val loaded = LoadedActor(spec, asset, normalized)
+                        val visibleAtStart = StudioFilamentPreviewVisibilityPolicy.isVisibleAt(spec, 0L)
+                        if (visibleAtStart) {
+                            scene.addEntities(asset.entities)
+                            entitiesAttached = true
+                            scene.addEntities(asset.lightEntities)
+                            lightsAttached = true
+                        }
+                        val loaded = LoadedActor(spec, asset, normalized, visibleAtStart)
                         newlyLoaded += loaded
                         nextActors += loaded
                     } catch (failure: Throwable) {
+                        if (lightsAttached) runCatching { scene.removeEntities(asset.lightEntities) }
                         if (entitiesAttached) runCatching { scene.removeEntities(asset.entities) }
-                        runCatching { scene.removeEntities(asset.lightEntities) }
                         runCatching { assetLoader.destroyAsset(asset) }
                         throw failure
                     }
@@ -109,8 +115,10 @@ internal class StudioFilamentMultiActorPreviewSession(
             }
         } catch (failure: Throwable) {
             newlyLoaded.asReversed().forEach { loaded ->
-                runCatching { scene.removeEntities(loaded.asset.entities) }
-                runCatching { scene.removeEntities(loaded.asset.lightEntities) }
+                if (loaded.attached) {
+                    runCatching { scene.removeEntities(loaded.asset.lightEntities) }
+                    runCatching { scene.removeEntities(loaded.asset.entities) }
+                }
                 runCatching { assetLoader.destroyAsset(loaded.asset) }
             }
             throw failure
@@ -125,14 +133,17 @@ internal class StudioFilamentMultiActorPreviewSession(
             engine.flushAndWait()
         }
         removed.asReversed().forEach { loaded ->
-            scene.removeEntities(loaded.asset.entities)
-            scene.removeEntities(loaded.asset.lightEntities)
+            if (loaded.attached) {
+                scene.removeEntities(loaded.asset.entities)
+                scene.removeEntities(loaded.asset.lightEntities)
+            }
             assetLoader.destroyAsset(loaded.asset)
         }
         loadedActors.forEach { loaded ->
             applyActorTransform(loaded.asset, loaded.normalizedRoot, loaded.spec, loadedActors.size)
         }
-        if (newlyLoaded.isNotEmpty()) playbackClock.reset()
+        // Loading or adding a character must not restart the movie clock. Otherwise an actor
+        // added halfway through playback makes every existing actor jump back to its start.
     }
 
     /** Apply live editor changes without reloading model geometry or textures. */
@@ -156,6 +167,7 @@ internal class StudioFilamentMultiActorPreviewSession(
         checkUsable()
         val elapsedMs = playbackClock.advance(frameTimeNanos, playing) / 1_000_000L
         loadedActors.forEach { loaded ->
+            setActorAttached(loaded, StudioFilamentPreviewVisibilityPolicy.isVisibleAt(loaded.spec, elapsedMs))
             val animator = loaded.asset.instance.animator
             if (animator.animationCount == 0) return@forEach
             val selectedIndex = loaded.spec.animationIndex.coerceIn(0, animator.animationCount - 1)
@@ -192,8 +204,10 @@ internal class StudioFilamentMultiActorPreviewSession(
         // that may still be referenced by the last submitted frame.
         attempt { engine.flushAndWait() }
         loadedActors.asReversed().forEach { loaded ->
-            attempt { scene.removeEntities(loaded.asset.entities) }
-            attempt { scene.removeEntities(loaded.asset.lightEntities) }
+            if (loaded.attached) {
+                attempt { scene.removeEntities(loaded.asset.entities) }
+                attempt { scene.removeEntities(loaded.asset.lightEntities) }
+            }
             attempt { assetLoader.destroyAsset(loaded.asset) }
         }
         loadedActors = emptyList()
@@ -204,6 +218,36 @@ internal class StudioFilamentMultiActorPreviewSession(
         attempt { materialProvider.destroy() }
         closed = true
         failure?.let { throw it }
+    }
+
+    /** Keep character geometry and its embedded lights in sync with its movie visibility. */
+    private fun setActorAttached(loaded: LoadedActor, shouldAttach: Boolean) {
+        if (loaded.attached == shouldAttach) return
+        if (shouldAttach) {
+            scene.addEntities(loaded.asset.entities)
+            try {
+                scene.addEntities(loaded.asset.lightEntities)
+                loaded.attached = true
+            } catch (failure: Throwable) {
+                runCatching { scene.removeEntities(loaded.asset.lightEntities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { scene.removeEntities(loaded.asset.entities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
+            }
+        } else {
+            scene.removeEntities(loaded.asset.lightEntities)
+            try {
+                scene.removeEntities(loaded.asset.entities)
+                loaded.attached = false
+            } catch (failure: Throwable) {
+                runCatching { scene.addEntities(loaded.asset.entities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { scene.addEntities(loaded.asset.lightEntities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
+            }
+        }
     }
 
     private fun normalizedRoot(asset: FilamentAsset): FloatArray {

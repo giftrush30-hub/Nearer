@@ -61,6 +61,24 @@ internal object StudioFilamentSharedScenePolicy {
         actors.forEach { actor ->
             StudioFilamentTransformPlanner.validate(actor.transform).forEach { errors += "${actor.actorId}: $it" }
         }
+        // Enforce the complete actor-compositing target budget before Filament allocates any
+        // colour/depth or compositor textures. The older shared-scene-only estimate omitted the
+        // reusable backdrop and Media3 output targets and could admit resolutions the compositor
+        // cannot safely sustain.
+        val actorAppearancePlan = StudioFilamentActorCompositingPlanner.plan(
+            width = width,
+            height = height,
+            actors = actors.map { actor ->
+                StudioFilamentActorAppearance(
+                    actorId = actor.actorId,
+                    zIndex = actor.zIndex,
+                    opacity = actor.opacity,
+                    blendMode = actor.blendMode,
+                    maskCount = if (actor.mask.enabled) 1 else 0
+                )
+            }
+        )
+        errors += actorAppearancePlan.errors
         if (width > 0 && height > 0) {
             val targetBytes = width.toLong() * height.toLong() * BYTES_PER_PIXEL_WITH_DEPTH
             if (targetBytes > MAX_TARGET_BYTES) {
@@ -81,11 +99,15 @@ internal class StudioFilamentSharedSceneRenderer(
         val asset: FilamentAsset,
         val animationIndices: Map<String, Int>,
         val normalizedRoot: FloatArray,
+        val compositePass: StudioFilamentActorCompositePass,
         var attached: Boolean
     )
 
     private val ownerThreadId = Thread.currentThread().id
     private val orderedActors = actors.sortedWith(compareBy<StudioFilamentMovieActor> { it.zIndex }.thenBy { it.actorId })
+    private val actorPasses = StudioFilamentActorCompositingPlanner.passesFor(
+        orderedActors.map { StudioFilamentActorAppearance(it.actorId, it.zIndex, it.opacity, it.blendMode, if (it.mask.enabled) 1 else 0) }
+    ).associateBy { it.actorId }
     private val actorsById = linkedMapOf<String, LoadedActor>()
     private var engine: Engine? = null
     private var renderer: com.google.android.filament.Renderer? = null
@@ -142,13 +164,7 @@ internal class StudioFilamentSharedSceneRenderer(
         orderedActors.forEach { spec ->
             val loaded = actorsById.getValue(spec.actorId)
             val visible = spec.actorId in visibleActorIds
-            if (visible && !loaded.attached) {
-                checkNotNull(scene).addEntities(loaded.asset.entities)
-                loaded.attached = true
-            } else if (!visible && loaded.attached) {
-                checkNotNull(scene).removeEntities(loaded.asset.entities)
-                loaded.attached = false
-            }
+            setActorAttached(loaded, visible)
             if (visible) {
                 applyAnimation(loaded, plannedFrame.animationByActorId[spec.actorId])
                 applyTransform(loaded)
@@ -168,6 +184,76 @@ internal class StudioFilamentSharedSceneRenderer(
         check(token > 0L) { "Shared-scene frame lease token space exhausted." }
         outstandingToken = token
         return StudioFilamentSharedSceneTextureLease(token, importedTextureId, width, height, request.frameIndex, request.presentationTimeUs)
+    }
+
+    /**
+     * Render each active actor into the reusable transparent target and consume it before the
+     * next actor overwrites that target. The callback runs on this renderer's owner GL thread.
+     */
+    fun renderActorPasses(
+        request: Studio3DOffscreenFrameRequest,
+        consume: (StudioFilamentActorCompositePass, StudioFilamentMovieActor, Int) -> Unit
+    ) {
+        checkThread()
+        checkUsable()
+        require(request.width == width && request.height == height)
+        require(request.presentationTimeUs >= 0L && request.frameIndex >= 0)
+        require(request.rowStrideBytes == width * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
+        require(request.rgbaByteCount == width * height * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
+        check(outstandingToken == null) { "Release the previous shared-scene frame before rendering another." }
+        val compilation = StudioFilamentSharedSceneFramePlanner.compile(
+            actors = orderedActors,
+            presentationTimeUs = request.presentationTimeUs,
+            animationSamples = request.animations
+        )
+        require(compilation.isValid) { compilation.errors.joinToString(" ") }
+        val frame = checkNotNull(compilation.frame)
+        val activeIds = frame.actorsBackToFront.mapTo(hashSetOf()) { it.actorId }
+
+        orderedActors.forEach { spec ->
+            val loaded = actorsById.getValue(spec.actorId)
+            val visible = spec.actorId in activeIds
+            setActorAttached(loaded, visible)
+            if (visible) {
+                applyAnimation(loaded, frame.animationByActorId[spec.actorId])
+                applyTransform(loaded)
+            }
+        }
+
+        checkNotNull(assetLoader).gc()
+        val sharedView = checkNotNull(view)
+        val sharedRenderer = checkNotNull(renderer)
+        val sharedEngine = checkNotNull(engine)
+        try {
+            frame.actorsBackToFront.forEach { plannedActor ->
+                val loaded = actorsById.getValue(plannedActor.actorId)
+                // Filament renders through a shared EGL context and may change framebuffer
+                // bindings. Preserve Media3's currently-bound output target so the following
+                // compositor callback copies and draws into the intended composition surface.
+                val outputFramebuffer = IntArray(1)
+                GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, outputFramebuffer, 0)
+                try {
+                    sharedView.setVisibleLayers(0xFF, loaded.compositePass.visibilityBit)
+                    sharedRenderer.renderStandaloneView(sharedView)
+                    val fence = sharedEngine.createFence()
+                    val status = Fence.waitAndDestroy(fence, Fence.Mode.FLUSH)
+                    check(status == Fence.FenceStatus.CONDITION_SATISFIED) {
+                        "Filament did not complete actor ${plannedActor.actorId}'s isolated GPU pass."
+                    }
+                } finally {
+                    // Restore Media3's target even if Filament rendering or fence completion
+                    // fails; otherwise the export pipeline may continue drawing into Filament's
+                    // off-screen target after this effect reports the frame failure.
+                    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, outputFramebuffer[0])
+                }
+                // The consumer must finish sampling before the shared target is reused.
+                consume(loaded.compositePass, loaded.spec, importedTextureId)
+                GLES20.glFinish()
+            }
+        } finally {
+            val allLayers = actorPasses.values.fold(0) { mask, pass -> mask or pass.visibilityBit }
+            sharedView.setVisibleLayers(0xFF, allLayers)
+        }
     }
 
     fun releaseFrame(frame: StudioFilamentSharedSceneTextureLease) {
@@ -192,7 +278,10 @@ internal class StudioFilamentSharedSceneRenderer(
         attempt { engine?.flushAndWait() }
         actorsById.values.toList().asReversed().forEach { loaded ->
             attempt {
-                if (loaded.attached) scene?.removeEntities(loaded.asset.entities)
+                if (loaded.attached) {
+                    scene?.removeEntities(loaded.asset.entities)
+                    scene?.removeEntities(loaded.asset.lightEntities)
+                }
                 assetLoader?.destroyAsset(loaded.asset)
                 loaded.attached = false
             }
@@ -256,17 +345,83 @@ internal class StudioFilamentSharedSceneRenderer(
             val names = (0 until animator.animationCount).associate { index ->
                 animator.getAnimationName(index).ifBlank { "Animation ${index + 1}" } to index
             }
+            val compositePass = actorPasses.getValue(spec.actorId)
+            applyActorIsolation(loaded, compositePass)
             checkNotNull(scene).addEntities(loaded.entities)
             attached = true
-            val entry = LoadedActor(spec, loaded, names, normalized, attached)
+            checkNotNull(scene).addEntities(loaded.lightEntities)
+            val entry = LoadedActor(spec, loaded, names, normalized, compositePass, attached)
             actorsById[spec.actorId] = entry
             applyTransform(entry)
         } catch (failure: Throwable) {
-            if (attached) runCatching { checkNotNull(scene).removeEntities(loaded.entities) }
-                .exceptionOrNull()?.let(failure::addSuppressed)
+            if (attached) {
+                runCatching { checkNotNull(scene).removeEntities(loaded.entities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { checkNotNull(scene).removeEntities(loaded.lightEntities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+            }
             runCatching { checkNotNull(assetLoader).destroyAsset(loaded) }
                 .exceptionOrNull()?.let(failure::addSuppressed)
             throw failure
+        }
+    }
+
+
+    /**
+     * Change Scene membership as one logical operation. Filament entity and light membership
+     * are separate calls; never mark an actor attached until both succeed, and roll back a
+     * partial change so the next frame cannot mistake a half-attached actor for a complete one.
+     */
+    private fun setActorAttached(loaded: LoadedActor, shouldAttach: Boolean) {
+        if (loaded.attached == shouldAttach) return
+        val currentScene = checkNotNull(scene)
+        if (shouldAttach) {
+            currentScene.addEntities(loaded.asset.entities)
+            try {
+                currentScene.addEntities(loaded.asset.lightEntities)
+                loaded.attached = true
+            } catch (failure: Throwable) {
+                runCatching { currentScene.removeEntities(loaded.asset.lightEntities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { currentScene.removeEntities(loaded.asset.entities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
+            }
+        } else {
+            currentScene.removeEntities(loaded.asset.lightEntities)
+            try {
+                currentScene.removeEntities(loaded.asset.entities)
+                loaded.attached = false
+            } catch (failure: Throwable) {
+                runCatching { currentScene.addEntities(loaded.asset.entities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { currentScene.addEntities(loaded.asset.lightEntities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
+            }
+        }
+    }
+
+    /** Isolate each imported actor's renderables and embedded lights for future per-actor passes. */
+    private fun applyActorIsolation(asset: FilamentAsset, pass: StudioFilamentActorCompositePass) {
+        val renderableManager = checkNotNull(engine).renderableManager
+        asset.entities.forEach { entity ->
+            val instance = renderableManager.getInstance(entity)
+            if (instance != 0) {
+                renderableManager.setLayerMask(instance, 0xFF, pass.visibilityBit)
+                (0..7).forEach { channel ->
+                    renderableManager.setLightChannel(instance, channel, channel == pass.lightChannel)
+                }
+            }
+        }
+        val lightManager = checkNotNull(engine).lightManager
+        asset.lightEntities.forEach { entity ->
+            val instance = lightManager.getInstance(entity)
+            if (instance != 0) {
+                (0..7).forEach { channel ->
+                    lightManager.setLightChannel(instance, channel, channel == pass.lightChannel)
+                }
+            }
         }
     }
 
@@ -307,11 +462,20 @@ internal class StudioFilamentSharedSceneRenderer(
         Gltfio.init()
         val sharedContext = EGL14.eglGetCurrentContext()
         check(sharedContext != EGL14.EGL_NO_CONTEXT) { "A current Media3 GLES context is required for zero-readback 3D export." }
-        val ids = IntArray(1)
-        GLES20.glGenTextures(1, ids, 0)
-        importedTextureId = ids[0]
-        check(importedTextureId != 0) { "Unable to allocate the shared-scene output texture." }
+        // Media3 may enter configure() with a non-zero active texture unit and an input
+        // texture already bound. Allocate the imported target on unit 0, then restore the exact
+        // binding and active unit so Filament setup does not steal Media3's texture state.
+        val previousActiveTexture = IntArray(1).also {
+            GLES20.glGetIntegerv(GLES20.GL_ACTIVE_TEXTURE, it, 0)
+        }[0]
+        val previousTextureBinding = IntArray(1)
         try {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glGetIntegerv(GLES20.GL_TEXTURE_BINDING_2D, previousTextureBinding, 0)
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            importedTextureId = ids[0]
+            check(importedTextureId != 0) { "Unable to allocate the shared-scene output texture." }
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, importedTextureId)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
@@ -319,12 +483,35 @@ internal class StudioFilamentSharedSceneRenderer(
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
             check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Unable to allocate the shared-scene RGBA8 output target." }
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
             GLES20.glFinish()
+        } catch (failure: Throwable) {
+            if (importedTextureId != 0) {
+                runCatching { GLES20.glDeleteTextures(1, intArrayOf(importedTextureId), 0) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                importedTextureId = 0
+            }
+            throw failure
+        } finally {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, previousTextureBinding[0])
+            GLES20.glActiveTexture(previousActiveTexture)
+        }
 
+        try {
             val e = Engine.Builder().backend(Engine.Backend.OPENGL).sharedContext(sharedContext).build()
             engine = e
-            renderer = e.createRenderer()
+            renderer = e.createRenderer().also { filamentRenderer ->
+                // Every isolated actor pass must start from a known transparent colour target.
+                // OPAQUE view composition avoids Filament's extra translucent-view intermediate
+                // path on custom render targets; transparent GLB materials still blend within
+                // the view using their material blend mode, and depth remains attached.
+                val clearOptions = com.google.android.filament.Renderer.ClearOptions().apply {
+                    clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
+                    clear = true
+                    discard = true
+                }
+                filamentRenderer.setClearOptions(clearOptions)
+            }
             scene = e.createScene()
             view = e.createView()
             cameraEntity = EntityManager.get().create()
@@ -333,6 +520,8 @@ internal class StudioFilamentSharedSceneRenderer(
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .direction(-0.35f, -1f, -0.45f).color(1f, 1f, 1f)
                 .intensity(80_000f).castShadows(false).build(e, lightEntity)
+            val sharedLight = e.lightManager.getInstance(lightEntity)
+            (0..7).forEach { channel -> e.lightManager.setLightChannel(sharedLight, channel, true) }
             checkNotNull(scene).addEntity(lightEntity)
             skybox = Skybox.Builder().color(0f, 0f, 0f, 0f).build(e)
             checkNotNull(scene).setSkybox(checkNotNull(skybox))
@@ -350,9 +539,11 @@ internal class StudioFilamentSharedSceneRenderer(
                 setScene(checkNotNull(scene))
                 setCamera(checkNotNull(camera))
                 setRenderTarget(checkNotNull(renderTarget))
+                val allActorLayers = actorPasses.values.fold(0) { mask, pass -> mask or pass.visibilityBit }
+                setVisibleLayers(0xFF, allActorLayers)
                 setViewport(Viewport(0, 0, width, height))
                 setPostProcessingEnabled(false)
-                setBlendMode(View.BlendMode.TRANSLUCENT)
+                setBlendMode(View.BlendMode.OPAQUE)
             }
             checkNotNull(camera).apply {
                 setProjection(45.0, width.toDouble() / height.toDouble(), 0.1, 100.0, Camera.Fov.VERTICAL)
@@ -375,7 +566,10 @@ internal class StudioFilamentSharedSceneRenderer(
         val e = engine ?: return
         actorsById.values.toList().asReversed().forEach { loaded ->
             runCatching {
-                if (loaded.attached) scene?.removeEntities(loaded.asset.entities)
+                if (loaded.attached) {
+                    scene?.removeEntities(loaded.asset.entities)
+                    scene?.removeEntities(loaded.asset.lightEntities)
+                }
                 assetLoader?.destroyAsset(loaded.asset)
             }
         }

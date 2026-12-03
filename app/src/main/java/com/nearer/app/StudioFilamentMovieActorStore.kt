@@ -2,6 +2,8 @@ package com.nearer.app
 
 import android.content.Context
 
+internal data class StudioFilamentActorMask(val enabled:Boolean=false, val centerX:Float=0.5f, val centerY:Float=0.5f, val radiusX:Float=0.48f, val radiusY:Float=0.48f, val feather:Float=0.04f)
+
 /** Phone-local actor roster shared by the 3D preview, movie preview and final export. */
 internal data class StudioFilamentStoredActor(
     val index: Int,
@@ -14,7 +16,10 @@ internal data class StudioFilamentStoredActor(
     val animationEndMs: Long = 1_800_000L,
     /** Movie visibility window, separate from the embedded animation playback window. */
     val visibilityStartFraction: Float = 0f,
-    val visibilityEndFraction: Float = 1f
+    val visibilityEndFraction: Float = 1f,
+    val opacity: Float = 1f,
+    val mask: StudioFilamentActorMask = StudioFilamentActorMask(),
+    val blendMode: StudioVisualBlendMode = StudioVisualBlendMode.NORMAL
 ) {
     val actorId: String get() = "studio-model-$index"
 }
@@ -37,7 +42,8 @@ internal object StudioFilamentMovieActorStore {
                     scale = prefs.getFloat("scale", 1f).coerceIn(0.1f, 4f),
                     rotationYDegrees = prefs.getFloat("rotation_y", 0f).coerceIn(-360f, 360f),
                     verticalOffset = prefs.getFloat("height", 0f).coerceIn(-1f, 1f),
-                    animationIndex = prefs.getInt("animation_index", 0).coerceAtLeast(0)
+                    animationIndex = prefs.getInt("animation_index", 0).coerceAtLeast(0),
+                    opacity = 1f, mask = StudioFilamentActorMask(), blendMode = StudioVisualBlendMode.NORMAL
                 )
             )
         }
@@ -58,7 +64,18 @@ internal object StudioFilamentMovieActorStore {
                     visibilityStartFraction = visibilityStart,
                     visibilityEndFraction = visibilityEnd,
                     animationStartMs = prefs.getLong("${prefix}_animation_start_ms", 0L).coerceIn(0L, 1_800_000L),
-                    animationEndMs = prefs.getLong("${prefix}_animation_end_ms", 1_800_000L).coerceIn(1_000L, 1_800_000L)
+                    animationEndMs = prefs.getLong("${prefix}_animation_end_ms", 1_800_000L).coerceIn(1_000L, 1_800_000L),
+                    opacity = prefs.getFloat(prefix + "_opacity", 1f).safeFraction(1f, 0f, 1f),
+                    mask = StudioFilamentActorMask(
+                        enabled = prefs.getBoolean(prefix + "_mask_enabled", false),
+                        centerX = prefs.getFloat(prefix + "_mask_center_x", 0.5f).safeFraction(0.5f, 0f, 1f),
+                        centerY = prefs.getFloat(prefix + "_mask_center_y", 0.5f).safeFraction(0.5f, 0f, 1f),
+                        radiusX = prefs.getFloat(prefix + "_mask_radius_x", 0.48f).safeFraction(0.48f, 0.05f, 0.5f),
+                        radiusY = prefs.getFloat(prefix + "_mask_radius_y", 0.48f).safeFraction(0.48f, 0.05f, 0.5f),
+                        feather = prefs.getFloat(prefix + "_mask_feather", 0.04f).safeFraction(0.04f, 0f, 0.25f)
+                    ),
+                    blendMode = prefs.getString(prefix + "_blend_mode", StudioVisualBlendMode.NORMAL.name)
+                        ?.let { saved -> StudioVisualBlendMode.values().firstOrNull { it.name == saved } } ?: StudioVisualBlendMode.NORMAL
                 )
             }
         }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
@@ -122,6 +139,17 @@ internal object StudioFilamentMovieActorStore {
         })
     }
 
+    fun updateAppearance(context: Context, index: Int, opacity: Float, mask: StudioFilamentActorMask, blendMode: StudioVisualBlendMode) {
+        val current = load(context)
+        if (index !in current.indices) return
+        val safeMask = mask.copy(
+            centerX = mask.centerX.safeFraction(0.5f, 0f, 1f), centerY = mask.centerY.safeFraction(0.5f, 0f, 1f),
+            radiusX = mask.radiusX.safeFraction(0.48f, 0.05f, 0.5f), radiusY = mask.radiusY.safeFraction(0.48f, 0.05f, 0.5f),
+            feather = mask.feather.safeFraction(0.04f, 0f, 0.25f)
+        )
+        persist(context, current.map { a -> if (a.index == index) a.copy(opacity=opacity.safeFraction(1f,0f,1f), mask=safeMask, blendMode=blendMode) else a })
+    }
+
     private fun Float.safeFraction(fallback: Float, minimum: Float, maximum: Float): Float =
         if (isFinite()) coerceIn(minimum, maximum) else fallback
 
@@ -174,6 +202,10 @@ internal object StudioFilamentMovieActorStore {
                 .remove("${prefix}_animation_end_ms")
                 .remove("${prefix}_visibility_start")
                 .remove("${prefix}_visibility_end")
+                .remove(prefix + "_opacity").remove(prefix + "_mask_enabled")
+                .remove(prefix + "_mask_center_x").remove(prefix + "_mask_center_y")
+                .remove(prefix + "_mask_radius_x").remove(prefix + "_mask_radius_y")
+                .remove(prefix + "_mask_feather").remove(prefix + "_blend_mode")
         }
         val normalized = actors.mapIndexed { index, actor -> actor.copy(index = index) }
         normalized.forEach { actor ->
@@ -187,6 +219,14 @@ internal object StudioFilamentMovieActorStore {
                 .putLong("${prefix}_animation_end_ms", actor.animationEndMs)
                 .putFloat("${prefix}_visibility_start", actor.visibilityStartFraction.safeFraction(0f, 0f, 0.99f))
                 .putFloat("${prefix}_visibility_end", actor.visibilityEndFraction.safeFraction(1f, 0.01f, 1f))
+                .putFloat(prefix + "_opacity", actor.opacity.safeFraction(1f,0f,1f))
+                .putBoolean(prefix + "_mask_enabled", actor.mask.enabled)
+                .putFloat(prefix + "_mask_center_x", actor.mask.centerX.safeFraction(0.5f,0f,1f))
+                .putFloat(prefix + "_mask_center_y", actor.mask.centerY.safeFraction(0.5f,0f,1f))
+                .putFloat(prefix + "_mask_radius_x", actor.mask.radiusX.safeFraction(0.48f,0.05f,0.5f))
+                .putFloat(prefix + "_mask_radius_y", actor.mask.radiusY.safeFraction(0.48f,0.05f,0.5f))
+                .putFloat(prefix + "_mask_feather", actor.mask.feather.safeFraction(0.04f,0f,0.25f))
+                .putString(prefix + "_blend_mode", actor.blendMode.name)
         }
         if (normalized.isEmpty()) {
             editor.remove("model_uri").remove("animation_index")

@@ -225,7 +225,8 @@ internal object StudioOfflineMovieExportCoordinator {
                     sequence.editedMediaItems.any { item -> item.effects.videoEffects.isNotEmpty() }
                 }
             val useVideoTransmux = request.transmuxVideo &&
-                request.filamentScene == null && !hasVisualEffects
+                request.filamentScene == null && !hasVisualEffects &&
+                withContext(Dispatchers.IO) { canSafelyTransmux(context, request.clips) }
             progress(if (useVideoTransmux) "Joining compatible MP4 clips without re-encoding" else "Rendering video and visual effects", null)
             val renderComposition = if (useVideoTransmux) {
                 Composition.Builder(compositionWithScene.sequences)
@@ -314,6 +315,23 @@ internal object StudioOfflineMovieExportCoordinator {
             stagedFinal?.delete()
             // Failed or cancelled renders must leave any previous destination untouched.
         }
+    }
+
+
+    /** Metadata-only gate: fast joining is allowed only for contiguous, untouched, codec-identical full clips. */
+    private fun canSafelyTransmux(context: Context, clips: List<StudioMovieExportClip>): Boolean {
+        if (!StudioMovieTransmuxEligibility.areFullLengthContiguous(clips)) return false
+        val ordered = clips.sortedWith(compareBy<StudioMovieExportClip> { it.timelineStartMs }.thenBy { it.id })
+        val signatures = ordered.map { clip ->
+            StudioVideoTransmuxProbe.inspect(context, Uri.parse(clip.sourceUri))
+        }
+        return StudioVideoTransmuxPlanner.canTransmux(
+            signatures = signatures,
+            clipsAreFullLength = true,
+            effectsAreAbsent = true,
+            speedIsNormal = true,
+            originalQualitySelected = true
+        )
     }
 
     private fun hasMp4FileTypeBox(file: File): Boolean = runCatching {
