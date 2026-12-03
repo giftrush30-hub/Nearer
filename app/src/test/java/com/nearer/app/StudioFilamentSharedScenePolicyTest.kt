@@ -46,14 +46,10 @@ class StudioFilamentSharedScenePolicyTest {
         assertTrue(StudioFilamentSharedScenePolicy.validate(640, 480, tooMany)
             .any { it.contains("at most") })
 
-        val tooLarge = listOf(
-            StudioFilamentMovieActor(
-                actorId = "large",
-                glbBytes = ByteArray((StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES + 1L).toInt()),
-                zIndex = 0
-            )
+        assertTrue(
+            StudioFilamentSharedScenePolicy.validateAggregateSourceBytes(
+                StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES + 1L
+            )?.contains("96 MiB") == true
         )
-        assertTrue(StudioFilamentSharedScenePolicy.validate(640, 480, tooLarge)
-            .any { it.contains("96 MiB") })
     }
 }
