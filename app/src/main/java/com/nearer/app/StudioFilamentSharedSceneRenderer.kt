@@ -35,6 +35,9 @@ internal object StudioFilamentSharedScenePolicy {
     const val BYTES_PER_PIXEL_WITH_DEPTH = 8
     const val MAX_TARGET_BYTES = 128L * 1024L * 1024L
 
+    fun validateAggregateSourceBytes(totalBytes: Long): String? =
+        StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(totalBytes)
+
     fun validate(width: Int, height: Int, actors: List<StudioFilamentMovieActor>): List<String> {
         val errors = mutableListOf<String>()
         if (width !in 1..Studio3DOffscreenFramePlan.MAX_WIDTH ||
@@ -54,8 +57,7 @@ internal object StudioFilamentSharedScenePolicy {
             errors += "Every character needs a valid positive movie visibility window."
         }
         if (actors.any { it.glbBytes.isEmpty() }) errors += "Every 3D actor needs a locally available GLB model."
-        StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(actors.sumOf { it.glbBytes.size.toLong() })
-            ?.let(errors::add)
+        validateAggregateSourceBytes(actors.sumOf { it.glbBytes.size.toLong() })?.let(errors::add)
         actors.forEach { actor ->
             StudioFilamentTransformPlanner.validate(actor.transform).forEach { errors += "${actor.actorId}: $it" }
         }
