@@ -25,9 +25,7 @@ class WalletDomainTest {
         assertThrows(IllegalArgumentException::class.java) {
             WalletMoney.parseDecimal("1,000.00", WalletCurrency.NGN)
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            WalletMoney.parseDecimal("1.00 ", WalletCurrency.NGN).also { /* trimmed intentionally */ }
-        }
+        assertEquals(100L, WalletMoney.parseDecimal(" 1.00 ", WalletCurrency.NGN).minorUnits)
     }
 
     @Test
