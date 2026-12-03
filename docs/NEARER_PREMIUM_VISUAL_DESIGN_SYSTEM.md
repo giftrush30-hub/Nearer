@@ -4,7 +4,7 @@ Status: first implementation foundation, subject to product-owner review and dev
 
 ## Product design promise
 
-NeaRer should look premium, feel familiar, remain extremely easy to understand, and work well on affordable Android phones. The interface must express the existing NeaRer identity rather than imitate another app. WhatsApp is a reference for readable conversation design and familiar interaction patterns only.
+NeaRer should look premium, feel familiar, remain extremely easy to understand, and work well on affordable Android phones. The interface must express the existing NeaRer identity rather than imitate another app. Deep navy is the foundation; royal blue supports selected brand surfaces; gold is the primary brand accent for calls to action and emphasis. Mint is reserved for semantic feedback such as connected, successful or ready states, not used as a competing brand accent. WhatsApp is a reference for readable conversation design and familiar interaction patterns only.
 
 ## Non-negotiable product constraints
 
@@ -276,3 +276,13 @@ The product-specific decisions above are adapted to NeaRer's offline-first requi
 - Android Accessibility Help, “Color contrast”: https://support.google.com/accessibility/android/answer/7158390
 
 These references are guidance, not a mandate to copy another product's branded interface. NeaRer must keep its own approved logo, colour identity, plain-language copy and offline behavior.
+
+
+## Cross-section accent consistency pass
+
+- Primary actions and navigation emphasis use NeaRer gold on navy surfaces.
+- Mint remains available for semantic success, connection and ready states so users can distinguish an action from a result.
+- The People screen now uses gold for its main nearby-discovery action and interactive links.
+- Share Hub uses gold for its nearby-sharing identity and primary app-sharing action; mint remains for status and confirmation text.
+- The More hub uses gold consistently for both featured entry points.
+- These changes are presentation-only: contact permissions, ID storage, peer discovery, app inventory, transfer flows and local-only behavior are unchanged.
