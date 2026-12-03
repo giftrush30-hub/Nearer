@@ -241,7 +241,7 @@ internal fun NeaRerOnboarding(
                                             optionRow.forEach { option ->
                                                 FilterChip(
                                                     selected = answers[question.id] == option,
-                                                    onClick = { answers[question.id] = option },
+                                                    onClick = { if (answers[question.id] == option) answers.remove(question.id) else answers[question.id] = option },
                                                     label = { Text(option, fontSize = 12.sp) }
                                                 )
                                             }
@@ -252,6 +252,37 @@ internal fun NeaRerOnboarding(
                         }
                     }
                     Text("Your answers help us make NeaRer feel more like your space. You can skip all of this.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
+                }
+                3 -> {
+                    if (photoBitmap != null) {
+                        Image(photoBitmap.asImageBitmap(), contentDescription = "Your chosen profile photo", modifier = Modifier.size(112.dp).clip(CircleShape))
+                        Spacer(Modifier.height(10.dp))
+                        Text("Lovely choice! 💛", color = Color(0xFFB9D7FF), fontSize = 13.sp)
+                    } else {
+                        NeaRerAvatarBadge(avatarId, Modifier.size(112.dp))
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text("PICK A FRIENDLY FACE 😊", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.height(12.dp))
+                    NeaRerAvatarChoices.chunked(4).forEach { rowChoices ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            rowChoices.forEach { choice ->
+                                Column(
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                        .background(if (avatarId == choice.id && photoUri == null) Color(0xFF263D5B) else Color(0xFF17263A))
+                                        .clickable { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    NeaRerAvatarBadge(choice.id, Modifier.size(48.dp))
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(choice.label, color = Color(0xFFDCE7F5), fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Button(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)), shape = RoundedCornerShape(14.dp)) { Text(if (photoUri == null) "Choose your photo 📷" else "Choose another photo") }
+                    Text("No photo? No problem. You can change this any time.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 4 -> {
                     Box(
