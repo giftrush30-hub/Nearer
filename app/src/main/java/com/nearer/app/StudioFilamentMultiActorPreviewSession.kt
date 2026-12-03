@@ -89,6 +89,7 @@ internal class StudioFilamentMultiActorPreviewSession(
                     val asset = assetLoader.createAsset(ByteBuffer.wrap(bytes))
                         ?: error("Filament could not open character ${spec.index + 1}.")
                     var entitiesAttached = false
+                    var lightsAttached = false
                     try {
                         resourceLoader.loadResources(asset)
                         asset.releaseSourceData()
@@ -99,13 +100,14 @@ internal class StudioFilamentMultiActorPreviewSession(
                             scene.addEntities(asset.entities)
                             entitiesAttached = true
                             scene.addEntities(asset.lightEntities)
+                            lightsAttached = true
                         }
                         val loaded = LoadedActor(spec, asset, normalized, visibleAtStart)
                         newlyLoaded += loaded
                         nextActors += loaded
                     } catch (failure: Throwable) {
+                        if (lightsAttached) runCatching { scene.removeEntities(asset.lightEntities) }
                         if (entitiesAttached) runCatching { scene.removeEntities(asset.entities) }
-                        runCatching { scene.removeEntities(asset.lightEntities) }
                         runCatching { assetLoader.destroyAsset(asset) }
                         throw failure
                     }
@@ -113,8 +115,10 @@ internal class StudioFilamentMultiActorPreviewSession(
             }
         } catch (failure: Throwable) {
             newlyLoaded.asReversed().forEach { loaded ->
-                runCatching { scene.removeEntities(loaded.asset.entities) }
-                runCatching { scene.removeEntities(loaded.asset.lightEntities) }
+                if (loaded.attached) {
+                    runCatching { scene.removeEntities(loaded.asset.lightEntities) }
+                    runCatching { scene.removeEntities(loaded.asset.entities) }
+                }
                 runCatching { assetLoader.destroyAsset(loaded.asset) }
             }
             throw failure
@@ -138,7 +142,8 @@ internal class StudioFilamentMultiActorPreviewSession(
         loadedActors.forEach { loaded ->
             applyActorTransform(loaded.asset, loaded.normalizedRoot, loaded.spec, loadedActors.size)
         }
-        if (newlyLoaded.isNotEmpty()) playbackClock.reset()
+        // Loading or adding a character must not restart the movie clock. Otherwise an actor
+        // added halfway through playback makes every existing actor jump back to its start.
     }
 
     /** Apply live editor changes without reloading model geometry or textures. */
