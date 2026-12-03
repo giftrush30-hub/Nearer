@@ -736,6 +736,8 @@ class MainActivity : ComponentActivity() {
     private val io = Executors.newCachedThreadPool()
     private val approvalDecision = LinkedBlockingQueue<Boolean>()
     private val chatMessages = mutableStateListOf<ChatMessage>()
+    // Prevent writes from replacing the persisted snapshot until its background restore is reconciled.
+    private var chatHistoryRestorePending = true
     private val communityGroups = mutableStateListOf<CommunityGroup>()
     private val communityMessages = mutableStateListOf<CommunityChatMessage>()
     // Maps durable transport copies back to their group bubble and stable recipient.
@@ -1758,52 +1760,70 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreLocalData() {
-        val stored = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-            .getString("messages", null)
-        if (!stored.isNullOrBlank()) {
-            try {
-                val array = JSONArray(stored)
-                for (i in 0 until array.length()) {
-                    val item = array.getJSONObject(i)
-                    val message = ChatMessage(
-                        id = item.getString("id"),
-                        body = item.getString("body"),
-                        outgoing = item.getBoolean("outgoing"),
-                        delivery = ChatMessageRecoveryPolicy.deliveryAfterProcessRestart(
-                            item.getBoolean("outgoing"), item.optString("delivery", "Sent")
-                        ),
-                        timestamp = item.optLong("timestamp", System.currentTimeMillis()),
-                        conversationId = item.optString("conversationId", ""),
-                        conversationName = item.optString("conversationName", ""),
-                        replyToMessageId = item.optString("replyToMessageId").takeIf { it.isNotBlank() },
-                        replyToPreview = item.optString("replyToPreview").takeIf { it.isNotBlank() },
-                        replyToSender = item.optString("replyToSender").takeIf { it.isNotBlank() },
-                        editVersion = item.optInt("editVersion", 0).coerceIn(0, ChatEditPolicy.MAX_REVISION),
-                        editedAt = item.optLong("editedAt", 0L).coerceAtLeast(0L),
-                        readAt = item.optLong("readAt", 0L).coerceAtLeast(0L),
-                        readReceiptSentAt = item.optLong("readReceiptSentAt", 0L).coerceAtLeast(0L),
-                        deletedForEveryone = item.optBoolean("deletedForEveryone", false),
-                        deletedAt = item.optLong("deletedAt", 0L).coerceAtLeast(0L),
-                        reactions = item.optJSONObject("reactions")?.let { reactionObject ->
-                            buildMap {
-                                val keys = reactionObject.keys()
-                                while (keys.hasNext()) {
-                                    val key = keys.next()
-                                    val emoji = reactionObject.optString(key)
-                                    if (ChatReactionPolicy.isValidActor(key) && ChatReactionPolicy.isValidEmoji(emoji)) put(key, emoji)
-                                }
-                            }
-                        }.orEmpty()
-                    )
-                    chatMessages.add(message)
-                    if (!message.outgoing) receivedMessageIds.add(message.id)
-                }
-            } catch (_: Exception) {
-                chatMessages.clear()
-            }
-        }
-        trimChatMessages()
+        // The received-file scan is independent; let it start while chat history is decoded.
         restoreReceivedFiles()
+        lifecycleScope.launch {
+            val restored = try {
+                withContext(Dispatchers.IO) {
+                    traceStartupSection("NeaRer.readChatHistory") {
+                        val stored = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                            .getString("messages", null)
+                        val messages = ArrayList<ChatMessage>()
+                        if (!stored.isNullOrBlank()) {
+                            val array = JSONArray(stored)
+                            for (i in 0 until array.length()) {
+                                val item = array.getJSONObject(i)
+                                val outgoing = item.getBoolean("outgoing")
+                                messages.add(ChatMessage(
+                                    id = item.getString("id"),
+                                    body = item.getString("body"),
+                                    outgoing = outgoing,
+                                    delivery = ChatMessageRecoveryPolicy.deliveryAfterProcessRestart(
+                                        outgoing, item.optString("delivery", "Sent")
+                                    ),
+                                    timestamp = item.optLong("timestamp", System.currentTimeMillis()),
+                                    conversationId = item.optString("conversationId", ""),
+                                    conversationName = item.optString("conversationName", ""),
+                                    replyToMessageId = item.optString("replyToMessageId").takeIf { it.isNotBlank() },
+                                    replyToPreview = item.optString("replyToPreview").takeIf { it.isNotBlank() },
+                                    replyToSender = item.optString("replyToSender").takeIf { it.isNotBlank() },
+                                    editVersion = item.optInt("editVersion", 0).coerceIn(0, ChatEditPolicy.MAX_REVISION),
+                                    editedAt = item.optLong("editedAt", 0L).coerceAtLeast(0L),
+                                    readAt = item.optLong("readAt", 0L).coerceAtLeast(0L),
+                                    readReceiptSentAt = item.optLong("readReceiptSentAt", 0L).coerceAtLeast(0L),
+                                    deletedForEveryone = item.optBoolean("deletedForEveryone", false),
+                                    deletedAt = item.optLong("deletedAt", 0L).coerceAtLeast(0L),
+                                    reactions = item.optJSONObject("reactions")?.let { reactionObject ->
+                                        buildMap {
+                                            val keys = reactionObject.keys()
+                                            while (keys.hasNext()) {
+                                                val key = keys.next()
+                                                val emoji = reactionObject.optString(key)
+                                                if (ChatReactionPolicy.isValidActor(key) && ChatReactionPolicy.isValidEmoji(emoji)) put(key, emoji)
+                                            }
+                                        }
+                                    }.orEmpty()
+                                ))
+                            }
+                        }
+                        messages
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                chatNotice = "NeaRer opened, but saved chat history could not be restored."
+                emptyList()
+            }
+
+            // Apply the snapshot on the main thread. Any live entries win for matching IDs.
+            val merged = ChatHistoryRestorePolicy.merge(restored, chatMessages.toList())
+            chatMessages.clear()
+            chatMessages.addAll(merged)
+            merged.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
+            chatHistoryRestorePending = false
+            trimChatMessages()
+        }
     }
 
     private fun restoreReceivedFiles() {
@@ -2415,6 +2435,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun persistMessages(): Boolean {
+        // Never replace durable history with a partial in-memory list during restore.
+        if (chatHistoryRestorePending) return false
         return try {
             val array = JSONArray()
             chatMessages.takeLast(500).forEach { message ->
@@ -2466,6 +2488,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendChatMessage(rawText: String, replyTarget: ChatMessage? = null) {
+        if (chatHistoryRestorePending) {
+            chatNotice = "Restoring your messages. Please try sending again in a moment."
+            return
+        }
         val body = rawText.trim()
         if (body.isEmpty()) return
         if (replyTarget?.deletedForEveryone == true) {
