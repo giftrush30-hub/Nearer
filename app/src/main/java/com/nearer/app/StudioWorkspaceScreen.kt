@@ -100,7 +100,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
     }
 
     if (threeDScene) {
-        StudioFilament3DPreview(onBack = { threeDScene = false })
+        StudioFilament3DPreview(projectId = selectedVideoProjectId ?: "workspace", onBack = { threeDScene = false })
     } else if (filmSchool) {
         StudioFilmSchoolScreen(onBack = { filmSchool = false })
     } else if (videoTimeline && selectedVideoProjectId != null) {
