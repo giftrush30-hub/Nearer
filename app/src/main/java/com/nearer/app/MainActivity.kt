@@ -136,6 +136,15 @@ private data class PendingHyperTransferOfferUi(
     val offer: HyperTransferTcpOfferCodec.Offer
 )
 
+private data class InitialPreferences(
+    val ultraSpeedMode: Boolean,
+    val readReceiptsEnabled: Boolean,
+    val displayName: String,
+    val onboardingComplete: Boolean,
+    val profileAvatarId: String,
+    val profilePhotoPath: String?
+)
+
 @androidx.media3.common.util.UnstableApi
 @androidx.media3.common.util.ExperimentalApi
 @Composable
@@ -797,6 +806,7 @@ class MainActivity : ComponentActivity() {
     private var activityResumed by mutableStateOf(false)
     private var nearbyConnectionEpoch by mutableStateOf(0)
     private var readReceiptsEnabled by mutableStateOf(true)
+    private var startupPreferencesLoaded by mutableStateOf(false)
     private var typingPeerId by mutableStateOf<String?>(null)
     private var typingExpiresAt by mutableStateOf(0L)
     private var statusMessage by mutableStateOf("Ready to find nearby Android phones.")
@@ -913,11 +923,8 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.navigationBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.decorView.systemUiVisibility = 0
-        // Respect the user's saved transfer strategy. Ultra Speed uses Nearby's
-        // one-to-one P2P strategy and must match on both phones; resetting this
-        // preference here silently disabled the mode after every app restart.
-        ultraSpeedMode = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-            .getBoolean("ultra_speed_mode", false)
+        // The first screen must not wait for synchronous SharedPreferences reads.
+        // Load the small startup settings snapshot on IO, then reveal onboarding/home.
         ultraSpeedRestartRequired = false
         nearbyTransport = null
         nearbyTransport?.setMeshTransitEnabled(false)
@@ -935,23 +942,48 @@ class MainActivity : ComponentActivity() {
         traceStartupSection("NeaRer.restoreCommunity") {
             runCatching { restoreCommunityData() }
         }
-        readReceiptsEnabled = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-            .getBoolean("read_receipts_enabled", true)
-        displayName = runCatching {
-            getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                .getString("display_name", "NeaRer User")?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User"
-        }.getOrDefault("NeaRer User")
-        val profilePrefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-        onboardingComplete = profilePrefs.getBoolean("onboarding_complete", false)
-        profileAvatarId = profilePrefs.getString("profile_avatar_id", "orbit") ?: "orbit"
-        profilePhotoPath = profilePrefs.getString("profile_photo_path", null)
-        runCatching { nearbyTransport?.setDisplayName(displayName) }
         runCatching { restoreRecentlySeen() }
         // Multi-hop relay is paused until recipient routing and end-to-end encryption are ready.
         meshRelayEnabled = false
         runCatching {
             getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
                 .putBoolean("mesh_relay_enabled", false).apply()
+        }
+        lifecycleScope.launch {
+            val initial = try {
+                withContext(Dispatchers.IO) {
+                    val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                    InitialPreferences(
+                        ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
+                        readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
+                        displayName = preferences.getString("display_name", "NeaRer User")
+                            ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
+                        onboardingComplete = preferences.getBoolean("onboarding_complete", false),
+                        profileAvatarId = preferences.getString("profile_avatar_id", "orbit") ?: "orbit",
+                        profilePhotoPath = preferences.getString("profile_photo_path", null)
+                    )
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                statusMessage = "NeaRer opened with default startup settings because saved preferences could not be read."
+                InitialPreferences(
+                    ultraSpeedMode = false,
+                    readReceiptsEnabled = true,
+                    displayName = "NeaRer User",
+                    onboardingComplete = false,
+                    profileAvatarId = "orbit",
+                    profilePhotoPath = null
+                )
+            }
+            ultraSpeedMode = initial.ultraSpeedMode
+            readReceiptsEnabled = initial.readReceiptsEnabled
+            displayName = initial.displayName
+            onboardingComplete = initial.onboardingComplete
+            profileAvatarId = initial.profileAvatarId
+            profilePhotoPath = initial.profilePhotoPath
+            runCatching { nearbyTransport?.setDisplayName(displayName) }
+            startupPreferencesLoaded = true
         }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -967,7 +999,18 @@ class MainActivity : ComponentActivity() {
                 onSurface = White,
                 onSurfaceVariant = Muted
             )) {
-                if (onboardingComplete) {
+                if (!startupPreferencesLoaded) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(28.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("NEARER", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                            Text("Getting your phone ready…", color = Muted, fontSize = 14.sp)
+                        }
+                    }
+                } else if (onboardingComplete) {
                 NeaRerHome(
                     status = statusMessage,
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
