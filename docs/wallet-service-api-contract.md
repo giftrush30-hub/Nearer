@@ -16,6 +16,8 @@ If the service cannot be reached, the app says "Not connected — nothing has be
 - Authenticated user session; NeaRer ID is an address/identifier, never a password.
 - Require fresh transaction authentication for deposits, transfers, purchases and payout administration.
 - Every money-changing request has an idempotency key. Retrying the same action uses the same key and returns the original result.
+- The server scopes the key to authenticated owner + operation type, calculates a canonical request fingerprint itself, and rejects reuse with a different financial payload using `IDEMPOTENCY_KEY_REUSED` (HTTP 409). Same-key/same-payload concurrent retries return the one original operation; they never create a second journal.
+- Claiming the idempotency key, posting the journal and persisting the canonical operation outcome must be concurrency-safe and atomic. For asynchronous work, commit a durable outbox item with the claim; workers must also be idempotent.
 - Server obtains the owner ID from the authenticated session; never trust an owner ID supplied by the Android client.
 - Server looks up price, product availability, limits, fees, recipient and account status itself.
 - Reject client-supplied balance, fee, currency conversion, entitlement status or creator-earnings totals as authoritative inputs.
@@ -110,6 +112,7 @@ Disabled until an approved payout partner, legal entity, beneficiary verificatio
 | `QUOTE_EXPIRED` | The transfer details expired. Review them again. | Request a new quote |
 | `LIMIT_REACHED` | This amount is above your current limit. | Explain allowed amount without revealing fraud rules |
 | `DUPLICATE_REQUEST` | We're checking your earlier request. | Return original operation; do not post again |
+| `IDEMPOTENCY_KEY_REUSED` | This request changed. Review it and try again. | HTTP 409; different payload under an existing scoped key; never change or repeat the original operation |
 | `SERVICE_UNAVAILABLE` | Wallet is temporarily unavailable. Your money has not been confirmed as sent. | Keep operation reference; retry/query safely |
 | `PENDING_RECONCILIATION` | We're checking this payment. Don't pay again yet. | Keep pending and reconcile |
 | `REVIEW_REQUIRED` | We need to check this transaction. | Support case; no blind retry |
@@ -123,6 +126,7 @@ Disabled until an approved payout partner, legal entity, beneficiary verificatio
 - Use risk-based limits and KYC/KYB/AML controls required by the approved programme.
 - Provider webhook signature verification and event deduplication happen server-side.
 - Database transaction must include journal, idempotency outcome, purchase allocation and entitlement grant as appropriate.
+- Idempotency keys must have a database-enforced unique scope `(owner_id, operation_type, idempotency_key)` and server-calculated canonical request fingerprint. A same-key/different-fingerprint request is a conflict, not a duplicate retry. See `docs/wallet-idempotency-implementation.md` for concurrency, crash-recovery and test requirements.
 - Journal balance must be checked per currency and value class before posting.
 - Posted journals and entries are immutable. Refunds/reversals create compensating journals.
 - Reconciliation compares internal ledger, provider events, settlement statements and payout references.
