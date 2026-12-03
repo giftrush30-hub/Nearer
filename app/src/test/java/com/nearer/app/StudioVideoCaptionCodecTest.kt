@@ -89,6 +89,25 @@ class StudioVideoCaptionCodecTest {
         assertEquals(second, result[2])
     }
 
+    @Test fun duplicatingClipCopiesItsCaptionsWithoutMovingOriginalAssignments() {
+        val layers = listOf(
+            StudioVideoCaptionLayer("first", "First clip", 0, 100L, 900L),
+            StudioVideoCaptionLayer("second", "Second clip", 1, 200L, 800L),
+            StudioVideoCaptionLayer("third", "Third clip", 2, 300L, 700L)
+        )
+        val duplicated = duplicateStudioCaptionLayersForClip(layers, 0)
+        assertEquals(listOf(0, 2, 3, 1), duplicated.map { it.clipIndex })
+        assertEquals("First clip", duplicated.last().text)
+        assertEquals(100L, duplicated.last().startMs)
+        assertTrue(duplicated.last().id != "first")
+        assertEquals(listOf("first", "second", "third"), duplicated.take(3).map { it.id })
+    }
+
+    @Test fun duplicatingClipDoesNotExceedFourCaptionLayers() {
+        val layers = (0 until 4).map { StudioVideoCaptionLayer("c$it", "Caption $it", 0, 0L, 1_000L) }
+        assertEquals(layers, duplicateStudioCaptionLayersForClip(layers, 0))
+    }
+
     @Test fun malformedAndUnknownVersionsDecodeEmpty() {
         assertTrue(StudioVideoCaptionCodec.decode("{broken").isEmpty())
         assertTrue(StudioVideoCaptionCodec.decode("{\"version\":99}").isEmpty())
