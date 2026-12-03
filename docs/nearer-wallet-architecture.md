@@ -195,3 +195,19 @@ Implement only against an approved provider sandbox and server-side boundary. Ve
 ## 14. Current status
 
 This document establishes architecture and safety gates only. No Wallet UI, money ledger, provider integration, live account, bank transfer, deposit, payout, savings product or regulatory approval is claimed as implemented.
+
+
+## 15. Initial repository source audit (2026-12-03)
+
+The initial audit was performed against the repository's main branch, not inferred from roadmap text.
+
+- The repository README describes a native Kotlin/Jetpack Compose Android application and its current integrated departments. It does not document a Wallet or financial transaction capability.
+- The main application source at app/src/main/java/com/nearer/app/MainActivity.kt (blob SHA 24c521e86bfc4f24eddbe00980822ee63d3115f2) contains no Wallet implementation or points/rewards balance implementation in the fetched source.
+- The recursive main-branch source tree contains game/Ludo engines and screens, but no wallet, ledger, money-account, rewards-wallet or points-ledger source file.
+- The app remains a single Android module. app/build.gradle.kts currently declares minSdk 26 (Android 8.0), compileSdk 36 and versionName 0.5.5.
+- The current main-branch PR/issue search returned no Wallet-specific implementation branch or Wallet pull request. This new architecture PR is therefore the first Wallet-specific tracked work found in this audit.
+- Existing NeaRer development work is active in parallel (including Studio PR #418 and the LiteCore issue #421). Wallet work must stay isolated from those branches and must not rewrite or merge their changes.
+
+### Safe next source changes
+
+Before implementing UI or persistence, inspect the exact bottom-navigation and department routing contracts, current local database/preferences conventions, identity/profile model and Android Keystore helpers. Add Wallet as a lazy department entry only; do not change the Messaging-first initial tab or eager startup path. Keep any points/rewards system as a separate future domain until its ownership and semantics are audited.
