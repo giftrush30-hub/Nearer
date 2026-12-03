@@ -52,7 +52,7 @@ internal class WalletLocalDatabase(context: Context) :
         db.execSQL("CREATE INDEX wallet_drafts_owner_time_idx ON payment_drafts(owner_id, created_at DESC)")
         db.execSQL(
             """CREATE TABLE transaction_history (
-                record_id TEXT PRIMARY KEY NOT NULL,
+                record_id TEXT NOT NULL,
                 owner_id TEXT NOT NULL,
                 title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 80),
                 amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
@@ -67,7 +67,8 @@ internal class WalletLocalDatabase(context: Context) :
                 authoritative INTEGER NOT NULL CHECK(authoritative IN (0,1)),
                 created_at INTEGER NOT NULL CHECK(created_at >= 0),
                 updated_at INTEGER NOT NULL CHECK(updated_at >= created_at),
-                provider_reference TEXT
+                provider_reference TEXT,
+                PRIMARY KEY(owner_id, record_id)
             )"""
         )
         db.execSQL("CREATE INDEX wallet_history_owner_time_idx ON transaction_history(owner_id, updated_at DESC)")
