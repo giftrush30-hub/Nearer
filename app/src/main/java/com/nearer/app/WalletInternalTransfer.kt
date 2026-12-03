@@ -8,7 +8,7 @@ package com.nearer.app
  */
 data class WalletInternalTransferIntent(
     val transferId: String,
-    val senderAccountReference: String,
+    val senderNeaRerId: String,
     val recipientNeaRerId: String,
     val amount: WalletMoney,
     val fee: WalletMoney,
@@ -16,7 +16,7 @@ data class WalletInternalTransferIntent(
 ) {
     init {
         require(transferId.isNotBlank()) { "Transfer reference is required." }
-        require(senderAccountReference.isNotBlank()) { "Your wallet account is not ready." }
+        require(senderNeaRerId.isNotBlank()) { "Your NeaRer identity is not ready." }
         require(recipientNeaRerId.isNotBlank()) { "Enter the recipient NeaRer ID." }
         require(recipientNeaRerId.length <= MAX_RECIPIENT_ID_LENGTH) { "That NeaRer ID is too long." }
         require(amount.currency == WalletCurrency.NGN) { "NeaRer transfers are NGN-only for now." }
@@ -24,7 +24,7 @@ data class WalletInternalTransferIntent(
         require(fee.currency == amount.currency) { "Transfer fee currency must match the amount." }
         require(fee.minorUnits >= 0L) { "Transfer fee cannot be negative." }
         require(note == null || note.length <= MAX_NOTE_LENGTH) { "Transfer note is too long." }
-        require(!senderAccountReference.equals(recipientNeaRerId, ignoreCase = true)) {
+        require(!senderNeaRerId.equals(recipientNeaRerId, ignoreCase = true)) {
             "Choose another NeaRer account. You cannot send money to the same wallet."
         }
     }
