@@ -163,6 +163,11 @@ internal fun PremiumChatsScreen(
     val context = LocalContext.current
     val inboxPreferences = remember { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var savedMessageIds by remember { mutableStateOf(inboxPreferences.getStringSet("saved_message_ids", emptySet()).orEmpty().toSet()) }
+    var mutedPeerIds by remember { mutableStateOf(inboxPreferences.getStringSet("muted_peer_ids", emptySet()).orEmpty().toSet()) }
+    fun toggleMutedPeer(peerId: String) {
+        mutedPeerIds = ChatMutePolicy.toggle(mutedPeerIds, peerId)
+        inboxPreferences.edit().putStringSet("muted_peer_ids", HashSet(mutedPeerIds)).apply()
+    }
     fun toggleSavedMessage(messageId: String) {
         savedMessageIds = SavedChatMessagePolicy.toggle(savedMessageIds, messageId)
         inboxPreferences.edit().putStringSet("saved_message_ids", savedMessageIds).apply()
@@ -361,6 +366,9 @@ internal fun PremiumChatsScreen(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         Text(activeName ?: "Choose a nearby person", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (selectedMeshRecipientId != null) TextButton(onClick = { toggleMutedPeer(selectedMeshRecipientId) }) {
+                        Text(if (selectedMeshRecipientId in mutedPeerIds) "Unmute" else "Mute alerts")
                     }
                     TextButton(onClick = {
                         showMessageSearch = !showMessageSearch

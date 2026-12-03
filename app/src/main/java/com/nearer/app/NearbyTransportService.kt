@@ -287,7 +287,7 @@ class NearbyTransportService : Service() {
             }
             // Notify only after durable inbox commit. The text remains generic for lock-screen privacy.
             if (ChatNotificationPolicy.isUserVisibleMessageBody(body)) {
-                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true)
+                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, peerId = peerId)
             }
             // The encrypted inbox is the durable delivery boundary; acknowledge only after it commits.
             val dedupeCommitted = runCatching { acknowledge() }.getOrDefault(false)
@@ -339,7 +339,7 @@ class NearbyTransportService : Service() {
             }
             // Mesh control packets are durable protocol events, not user-visible alerts.
             if (ChatNotificationPolicy.isUserVisibleMessageBody(body)) {
-                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true)
+                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, peerId = originPeerId)
             }
             // The encrypted inbox is the durable delivery boundary; acknowledge only after it commits.
             val dedupeCommitted = runCatching { acknowledge() }.getOrDefault(false)
