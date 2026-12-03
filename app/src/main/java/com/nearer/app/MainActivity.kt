@@ -769,6 +769,9 @@ class MainActivity : ComponentActivity() {
     private val cancelledOutgoingTransfers = ConcurrentHashMap.newKeySet<String>()
     private var outgoingTransferId by mutableStateOf<String?>(null)
     private var outgoingProgress by mutableStateOf(0f)
+    // ContentResolver calls can block on remote/document providers; keep selection checks off the UI thread.
+    private var fileSelectionCheckPending by mutableStateOf(false)
+    private var nearbyQueueMetadataLookupPending by mutableStateOf(false)
     // Nearby multi-file jobs are sent one file at a time to protect slower phones.
     private val pendingNearbyFileQueue = java.util.ArrayDeque<Uri>()
     // Keep the active item separate so a dropped connection or app restart can retry it.
@@ -3898,7 +3901,29 @@ class MainActivity : ComponentActivity() {
     private fun sendFiles(uris: List<Uri>) {
         val selected = uris.distinct()
         if (selected.isEmpty()) return
-        if (!hybridConnected) {
+        if (fileSelectionCheckPending) {
+            chatNotice = "NeaRer is still checking the previous file selection."
+            return
+        }
+        val selectedForNearby = hybridConnected
+        val expectedPeerId = if (selectedForNearby) hybridConnectedStableId else null
+        val expectedDirectSocket = if (selectedForNearby) null else peerSocket
+        if (selectedForNearby) {
+            if (nearbyQueueRestorePending) {
+                chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
+                return
+            }
+            if (outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty() ||
+                currentNearbyQueuedFile != null || nearbyQueueMetadataLookupPending
+            ) {
+                chatNotice = "Finish or cancel the current transfer job first."
+                return
+            }
+            if (expectedPeerId.isNullOrBlank()) {
+                chatNotice = "This phone's nearby identity is unavailable. Reconnect and try again before sending files."
+                return
+            }
+        } else {
             if (!chatReady) {
                 chatNotice = "Connect to the other phone before sending files."
                 return
@@ -3907,78 +3932,79 @@ class MainActivity : ComponentActivity() {
                 chatNotice = "Finish or cancel the current transfer job first."
                 return
             }
-            val readable = selected.filter { uri ->
+        }
+
+        fileSelectionCheckPending = true
+        chatNotice = "Checking access to " + selected.size + " selected file(s)…"
+        io.execute {
+            val readable = mutableListOf<Uri>()
+            selected.forEach { uri ->
                 try {
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 } catch (_: Exception) {
-                    // Temporary picker grants remain valid for this foreground session.
+                    // Some providers grant temporary access only; the current session may still read them.
                 }
-                try {
+                val canRead = try {
                     contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
                 } catch (_: Exception) {
                     false
                 }
+                if (canRead) readable.add(uri)
             }
-            if (readable.isEmpty()) {
-                chatNotice = "NeaRer could not access the selected files. Choose them again from a shareable location."
-                return
+            val unavailableCount = selected.size - readable.size
+            runOnUiThread {
+                fileSelectionCheckPending = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (!FilePreparationPolicy.sameConnection(
+                        selectedForNearby, expectedPeerId, hybridConnected, hybridConnectedStableId
+                    )
+                ) {
+                    chatNotice = "Your nearby connection changed while checking the files. Please select them again."
+                    return@runOnUiThread
+                }
+                if (readable.isEmpty()) {
+                    chatNotice = "NeaRer could not access the selected files. Choose them again from a shareable location."
+                    return@runOnUiThread
+                }
+                if (selectedForNearby) {
+                    if (nearbyQueueRestorePending || outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty() ||
+                        currentNearbyQueuedFile != null || nearbyQueueMetadataLookupPending
+                    ) {
+                        chatNotice = "The transfer queue changed while checking your files. Finish or cancel the current job first."
+                        return@runOnUiThread
+                    }
+                    readable.forEach { pendingNearbyFileQueue.addLast(it) }
+                    currentNearbyQueuedFile = null
+                    nearbyQueuePeerStableId = expectedPeerId
+                    nearbyQueueTotal = pendingNearbyFileQueue.size
+                    nearbyQueueCompleted = 0
+                    persistNearbyFileQueue()
+                    chatNotice = if (unavailableCount > 0) {
+                        "Preparing " + nearbyQueueTotal + " readable files. " + unavailableCount + " unavailable file(s) were skipped."
+                    } else {
+                        "Preparing " + nearbyQueueTotal + " files for one transfer job…"
+                    }
+                    startNextNearbyQueuedFile()
+                } else {
+                    if (!chatReady || !FilePreparationPolicy.sameDirectConnection(expectedDirectSocket, peerSocket) ||
+                        outgoingTransferId != null || directFileQueue.hasPending
+                    ) {
+                        chatNotice = "The direct connection changed while checking your files. Reconnect and select them again."
+                        return@runOnUiThread
+                    }
+                    directFileQueue.enqueue(readable)
+                    chatNotice = readable.size.toString() + " files queued for direct Wi-Fi sharing."
+                    if (unavailableCount > 0) {
+                        chatNotice += " " + unavailableCount + " unavailable file(s) were skipped."
+                    }
+                    startNextDirectQueuedFile()
+                }
             }
-            directFileQueue.enqueue(readable)
-            chatNotice = readable.size.toString() + " files queued for direct Wi-Fi sharing."
-            if (readable.size != selected.size) {
-                chatNotice += " " + (selected.size - readable.size) + " unavailable file(s) were skipped."
-            }
-            startNextDirectQueuedFile()
-            return
         }
-        if (nearbyQueueRestorePending) {
-            chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
-            return
-        }
-        if (outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty()) {
-            chatNotice = "Finish or cancel the current transfer job first."
-            return
-        }
-        val peerStableId = hybridConnectedStableId
-        if (peerStableId.isNullOrBlank()) {
-            chatNotice = "This phone's nearby identity is unavailable. Reconnect and try again before sending files."
-            return
-        }
-        val readable = mutableListOf<Uri>()
-        var unavailableCount = 0
-        selected.forEach { uri ->
-            try {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {
-                // Some providers grant temporary access only; the current session may still read them.
-            }
-            val canRead = try {
-                contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-            } catch (_: Exception) {
-                false
-            }
-            if (canRead) readable.add(uri) else unavailableCount += 1
-        }
-        if (readable.isEmpty()) {
-            chatNotice = "NeaRer could not access the selected file(s). Choose them again from a location that allows sharing."
-            return
-        }
-        readable.forEach { pendingNearbyFileQueue.addLast(it) }
-        currentNearbyQueuedFile = null
-        nearbyQueuePeerStableId = peerStableId
-        nearbyQueueTotal = pendingNearbyFileQueue.size
-        nearbyQueueCompleted = 0
-        persistNearbyFileQueue()
-        chatNotice = if (unavailableCount > 0) {
-            "Preparing " + nearbyQueueTotal + " readable files. " + unavailableCount + " unavailable file(s) were skipped."
-        } else {
-            "Preparing " + nearbyQueueTotal + " files for one transfer job…"
-        }
-        startNextNearbyQueuedFile()
     }
 
     private fun startNextNearbyQueuedFile() {
-        if (nearbyQueueRestorePending || outgoingTransferId != null) return
+        if (nearbyQueueRestorePending || outgoingTransferId != null || nearbyQueueMetadataLookupPending) return
         val uri = currentNearbyQueuedFile ?: pendingNearbyFileQueue.pollFirst()?.also { currentNearbyQueuedFile = it }
         if (uri == null) {
             val total = nearbyQueueTotal
@@ -3991,58 +4017,83 @@ class MainActivity : ComponentActivity() {
             if (total > 0) chatNotice = "Transfer job finished: " + completed + " of " + total + " files sent."
             return
         }
+        val expectedPeer = nearbyQueuePeerStableId
         val endpoint = hybridConnectedEndpoint
         if (!hybridConnected || endpoint == null) {
             persistNearbyFileQueue()
             chatNotice = "Connection lost. Your transfer is saved. Reconnect to continue."
             return
         }
-        val expectedPeer = nearbyQueuePeerStableId
         if (expectedPeer.isNullOrBlank() || hybridConnectedStableId != expectedPeer) {
             chatNotice = "Your saved files are reserved for the phone you originally selected. Reconnect to that same phone to send them."
             return
         }
-        persistNearbyFileQueue()
-        var fileName = "shared-file"
-        try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) fileName = cursor.getString(index) ?: fileName
+
+        // Persist the active item before offering it. Never start a transfer if its recovery
+        // record could not be committed successfully.
+        if (!persistNearbyFileQueue()) return
+        nearbyQueueMetadataLookupPending = true
+        io.execute {
+            var fileName = "shared-file"
+            try {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (index >= 0) fileName = cursor.getString(index) ?: fileName
+                    }
+                }
+            } catch (_: Exception) { }
+            runOnUiThread {
+                nearbyQueueMetadataLookupPending = false
+                if (isFinishing || isDestroyed || currentNearbyQueuedFile != uri || outgoingTransferId != null) return@runOnUiThread
+                val currentEndpoint = hybridConnectedEndpoint
+                if (!hybridConnected || currentEndpoint == null) {
+                    persistNearbyFileQueue()
+                    chatNotice = "Connection lost. Your transfer is saved. Reconnect to continue."
+                    return@runOnUiThread
+                }
+                if (nearbyQueuePeerStableId.isNullOrBlank() || hybridConnectedStableId != nearbyQueuePeerStableId) {
+                    chatNotice = "Your saved files are reserved for the phone you originally selected. Reconnect to that same phone to send them."
+                    return@runOnUiThread
+                }
+                val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(currentEndpoint, uri, fileName)
+                if (hyperPayloadId != null) {
+                    outgoingTransferId = "hyper:" + hyperPayloadId
+                    outgoingProgress = 0f
+                    chatNotice = "Preparing secure file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
+                    return@runOnUiThread
+                }
+                val payloadId = nearbyTransport?.sendFile(currentEndpoint, uri, fileName)
+                if (payloadId != null) {
+                    outgoingTransferId = "nearby:" + payloadId
+                    outgoingProgress = 0f
+                    chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
+                } else {
+                    persistNearbyFileQueue()
+                    chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
                 }
             }
-        } catch (_: Exception) { }
-        val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(endpoint, uri, fileName)
-        if (hyperPayloadId != null) {
-            outgoingTransferId = "hyper:" + hyperPayloadId
-            outgoingProgress = 0f
-            chatNotice = "Preparing secure file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
-            return
-        }
-        val payloadId = nearbyTransport?.sendFile(endpoint, uri, fileName)
-        if (payloadId != null) {
-            outgoingTransferId = "nearby:" + payloadId
-            outgoingProgress = 0f
-            chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
-        } else {
-            persistNearbyFileQueue()
-            chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
         }
     }
 
-    private fun persistNearbyFileQueue() {
-        try {
+    private fun persistNearbyFileQueue(): Boolean {
+        return try {
             val items = JSONArray()
             currentNearbyQueuedFile?.let { items.put(it.toString()) }
             pendingNearbyFileQueue.forEach { items.put(it.toString()) }
-            getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            val saved = getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
                 .putString("nearby_file_queue", items.toString())
                 .putInt("nearby_file_queue_total", nearbyQueueTotal)
                 .putInt("nearby_file_queue_completed", nearbyQueueCompleted)
                 .putString("nearby_file_queue_peer", nearbyQueuePeerStableId)
                 .commit()
+            if (!saved) {
+                chatNotice = "NeaRer could not save the transfer queue. The file was not sent; keep this screen open and try again."
+            }
+            saved
         } catch (_: Exception) {
-            chatNotice = "NeaRer could not save the transfer queue. Keep this screen open until sending finishes."
+            chatNotice = "NeaRer could not save the transfer queue. The file was not sent; keep this screen open and try again."
+            false
         }
     }
 
@@ -4129,16 +4180,9 @@ class MainActivity : ComponentActivity() {
             if (total > 0) chatNotice = "Transfer job finished: " + completed + " of " + total + " files delivered and verified."
             return
         }
-        var fileName = "shared-file"
-        runCatching {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) fileName = cursor.getString(index) ?: fileName
-                }
-            }
-        }
-        chatNotice = "Sending file " + (directFileQueue.completed + 1) + " of " + directFileQueue.total + ": " + fileName + "…"
+        // sendFile() resolves the display name and streams the file on the IO executor.
+        // Avoid a duplicate ContentResolver query here on the main thread.
+        chatNotice = "Sending file " + (directFileQueue.completed + 1) + " of " + directFileQueue.total + "…"
         sendFile(uri)
     }
 
