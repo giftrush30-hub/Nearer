@@ -161,6 +161,12 @@ internal object StudioGlbTextureMemoryEstimator {
                     return (1 + b1 + ((b2 and 0x3f) shl 8)) to
                         (1 + ((b2 ushr 6) or (b3 shl 2) or ((b4 and 0x0f) shl 10)))
                 }
+                "VP8 " -> if (data.size >= 30 &&
+                    data[23] == 0x9d.toByte() && data[24] == 0x01.toByte() && data[25] == 0x2a.toByte()) {
+                    val width = ((data[27].toInt() and 0x3f) shl 8) or (data[26].toInt() and 0xff)
+                    val height = ((data[29].toInt() and 0x3f) shl 8) or (data[28].toInt() and 0xff)
+                    return width to height
+                }
             }
         }
         if (data.size >= 4 && data[0] == 0xff.toByte() && data[1] == 0xd8.toByte()) {
