@@ -4097,6 +4097,7 @@ class MainActivity : ComponentActivity() {
         if (uri == null) {
             val total = nearbyQueueTotal
             val completed = nearbyQueueCompleted
+            val peer = nearbyQueuePeerStableId
             nearbyQueueTotal = 0
             nearbyQueueCompleted = 0
             currentNearbyQueuedFile = null
@@ -4107,6 +4108,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     nearbyQueueTotal = total
                     nearbyQueueCompleted = completed
+                    nearbyQueuePeerStableId = peer
                     chatNotice = "NeaRer could not save the finished queue state. Keep the app open and retry; no source files were deleted."
                 }
             }
@@ -4219,7 +4221,7 @@ class MainActivity : ComponentActivity() {
                 if (revision == nearbyQueuePersistenceRevision && !saved) {
                     chatNotice = "NeaRer could not save the transfer queue. No next file will be sent; keep the source files and try again."
                 }
-                onSaved(saved)
+                onSaved(NearbyQueuePersistencePolicy.mayProceed(saved, revision, nearbyQueuePersistenceRevision))
             }
         }
     }
