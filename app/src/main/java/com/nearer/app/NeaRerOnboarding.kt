@@ -142,6 +142,9 @@ internal data class NeaRerOnboardingQuestion(
     val emoji: String
 )
 
+internal fun normalizeNeaRerDisplayName(rawName: String): String =
+    rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
+
 internal fun updateNeaRerOnboardingSelection(
     questionId: String,
     selectedOptions: Set<String>,
@@ -192,7 +195,7 @@ internal fun NeaRerOnboarding(
         }.getOrNull() }
     }
     val pages = listOf("Welcome", "Your name", "A little about you", "Your look", "Your NeaRer ID")
-    val cleanName = displayName.trim().replace(Regex("\\s+"), " ").take(24)
+    val cleanName = normalizeNeaRerDisplayName(displayName)
     val canContinue = page != 1 || cleanName.isNotBlank()
 
     Surface(modifier = Modifier.fillMaxSize(), color = NeaRerPalette.Midnight) {
