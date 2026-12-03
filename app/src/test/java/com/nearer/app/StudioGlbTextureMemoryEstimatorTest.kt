@@ -76,6 +76,51 @@ class StudioGlbTextureMemoryEstimatorTest {
         assertFalse(StudioGlbTextureMemoryEstimator.estimate(embeddedPng(16_385, 1)).isValid)
     }
 
+
+    @Test
+    fun estimatesBase64PngAndRecognizesJpegWebpAndKtx2Dimensions() {
+        val png = pngHeader(8, 4)
+        val dataUri = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(png)
+        val dataUriGlb = glb(
+            """{"asset":{"version":"2.0"},"images":[{"uri":"$dataUri"}]}"""
+        )
+        val dataUriEstimate = StudioGlbTextureMemoryEstimator.estimate(dataUriGlb)
+        assertTrue(dataUriEstimate.errors.toString(), dataUriEstimate.isValid)
+        assertEquals(8L * 4L * 4L + (8L * 4L * 4L + 2L) / 3L, dataUriEstimate.decodedBytes)
+
+        val jpeg = byteArrayOf(
+            0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0xc0.toByte(),
+            0x00, 0x11, 0x08, 0x00, 0x02, 0x00, 0x03,
+            0x01, 0x01, 0x11, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01
+        )
+        val jpegJson = """{"asset":{"version":"2.0"},"buffers":[{"byteLength":${jpeg.size}}],"bufferViews":[{"buffer":0,"byteLength":${jpeg.size}}],"images":[{"bufferView":0,"mimeType":"image/jpeg"}]}"""
+        val jpegEstimate = StudioGlbTextureMemoryEstimator.estimate(glb(jpegJson, jpeg))
+        assertTrue(jpegEstimate.errors.toString(), jpegEstimate.isValid)
+        assertEquals(3L * 2L * 4L + (3L * 2L * 4L + 2L) / 3L, jpegEstimate.decodedBytes)
+
+        val webp = ByteArray(30).also {
+            "RIFF".toByteArray(Charsets.US_ASCII).copyInto(it, 0)
+            "WEBP".toByteArray(Charsets.US_ASCII).copyInto(it, 8)
+            "VP8X".toByteArray(Charsets.US_ASCII).copyInto(it, 12)
+            it[24] = 7
+            it[27] = 3
+        }
+        val webpJson = """{"asset":{"version":"2.0"},"buffers":[{"byteLength":${webp.size}}],"bufferViews":[{"buffer":0,"byteLength":${webp.size}}],"images":[{"bufferView":0,"mimeType":"image/webp"}]}"""
+        val webpEstimate = StudioGlbTextureMemoryEstimator.estimate(glb(webpJson, webp))
+        assertTrue(webpEstimate.errors.toString(), webpEstimate.isValid)
+        assertEquals(8L * 4L * 4L + (8L * 4L * 4L + 2L) / 3L, webpEstimate.decodedBytes)
+
+        val ktx2 = ByteArray(28).also {
+            byteArrayOf(0xab.toByte(), 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb.toByte())
+                .copyInto(it)
+            ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(20, 16).putInt(24, 8)
+        }
+        val ktxJson = """{"asset":{"version":"2.0"},"buffers":[{"byteLength":${ktx2.size}}],"bufferViews":[{"buffer":0,"byteLength":${ktx2.size}}],"images":[{"bufferView":0,"mimeType":"image/ktx2"}]}"""
+        val ktxEstimate = StudioGlbTextureMemoryEstimator.estimate(glb(ktxJson, ktx2))
+        assertTrue(ktxEstimate.errors.toString(), ktxEstimate.isValid)
+        assertEquals(16L * 8L * 4L + (16L * 8L * 4L + 2L) / 3L, ktxEstimate.decodedBytes)
+    }
+
     @Test
     fun enforcesAggregateDecodedTextureBudget() {
         assertEquals(null, StudioGlbTextureMemoryEstimator.validateAggregate(
