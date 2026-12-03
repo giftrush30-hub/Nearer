@@ -220,14 +220,22 @@ internal class StudioFilamentActorAppearanceGlCompositor(
             }
         """.trimIndent()
         val vs = compile(GLES20.GL_VERTEX_SHADER, vertexSource)
-        val fs = compile(GLES20.GL_FRAGMENT_SHADER, fragmentSource)
-        program = GLES20.glCreateProgram()
-        check(program != 0) { "Unable to allocate actor compositor program." }
-        GLES20.glAttachShader(program, vs)
-        GLES20.glAttachShader(program, fs)
-        GLES20.glLinkProgram(program)
-        GLES20.glDeleteShader(vs)
-        GLES20.glDeleteShader(fs)
+        val fs = try {
+            compile(GLES20.GL_FRAGMENT_SHADER, fragmentSource)
+        } catch (failure: Throwable) {
+            GLES20.glDeleteShader(vs)
+            throw failure
+        }
+        try {
+            program = GLES20.glCreateProgram()
+            check(program != 0) { "Unable to allocate actor compositor program." }
+            GLES20.glAttachShader(program, vs)
+            GLES20.glAttachShader(program, fs)
+            GLES20.glLinkProgram(program)
+        } finally {
+            GLES20.glDeleteShader(vs)
+            GLES20.glDeleteShader(fs)
+        }
         val status = IntArray(1)
         GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0)
         check(status[0] == GLES20.GL_TRUE) {
