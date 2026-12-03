@@ -283,7 +283,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     Modifier.padding(10.dp).height(170.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("CHARACTERS · LATER LAYERS APPEAR IN FRONT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("CHARACTER ORDER · ↑ ↓ TO REORDER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     sceneActors.forEach { actor ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Button(
