@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -189,6 +190,64 @@ internal object StudioFilmSchoolLessons {
             practice = "Export a short test at 720p, then check the saved file's dimensions and playback."
         ),
         StudioLesson(
+            id = "record-voice",
+            title = "Record your voice or a sound",
+            summary = "Record narration, a song idea or a sound effect directly on this phone.",
+            steps = listOf(
+                "Open Studio and choose “Record a voice or sound”.",
+                "Allow microphone access when Android asks. NeaRer needs it to hear your recording.",
+                "Use Phone Default, or connect a compatible USB microphone before recording if you want to use one.",
+                "Choose Start Recording and speak or perform clearly. Keep the phone steady.",
+                "Choose Stop & Save Take when you finish. Your recording is saved as a new audio file on this phone.",
+                "Add the saved recording to a movie or open it in Audio Edit. Your original take is kept safe."
+            ),
+            practice = "Record a short introduction, listen to it, then trim a separate copy."
+        ),
+        StudioLesson(
+            id = "mix-audio",
+            title = "Mix music, voice and sound effects",
+            summary = "Balance several sound layers and save one finished mix.",
+            steps = listOf(
+                "Open Studio and choose “Mix music and sound”.",
+                "Choose Add Audio Layer and select a sound file already on your phone. You can build a mix with up to eight layers.",
+                "Use the track arrows to move a layer up or down. Use the clip controls to choose its IN and OUT points.",
+                "Move the track start position to decide when that sound begins. Use the volume slider or Mute layer to balance it.",
+                "Use Stereo Pan to move a sound left or right. Fade In and Fade Out make a sound enter or leave gently.",
+                "Open the low, mid and high EQ controls or Room Reverb only if you need them. These treatments are applied when the final mix is exported.",
+                "Choose Render Final Mix, then play the finished mix and check that every sound is clear."
+            ),
+            practice = "Put a voice recording over quiet music. Lower the music so every spoken word is easy to hear."
+        ),
+        StudioLesson(
+            id = "edit-photo",
+            title = "Improve a photo",
+            summary = "Adjust light and colour, turn the picture and save a separate edited copy.",
+            steps = listOf(
+                "Open Studio and choose a photo from Your Files.",
+                "Use Brightness to make the picture lighter or darker.",
+                "Use Contrast to change the difference between light and dark areas.",
+                "Use Saturation to make colours stronger or softer. Use Warmth to make the picture look warmer or cooler.",
+                "Choose Rotate 90° to turn the picture. Choose Reset if you want to return to the starting settings.",
+                "Choose Export Edited Photo. NeaRer saves a new copy; your original photo is not overwritten."
+            ),
+            practice = "Make a slightly brighter copy of one photo. Compare it with the original before sharing."
+        ),
+        StudioLesson(
+            id = "3d-character",
+            title = "Add a 3D character to your movie",
+            summary = "Bring a supported 3D character file into Studio and choose how it moves.",
+            steps = listOf(
+                "Open Studio and choose “Preview a 3D model or its built-in animations”.",
+                "Choose a supported 3D character file ending in .GLB from your phone. The file is read locally.",
+                "Move your fingers on the preview to look around the character. Pinch to zoom where supported by the preview.",
+                "Use Add Another Character to add more characters. Studio currently allows up to seven in one scene.",
+                "Select a character and use Size, Turn and Height to change its position and appearance. Use the reset button if you get lost.",
+                "Choose when the character first appears and disappears in the movie. Select a built-in movement and set when it should play.",
+                "Return to Studio when you finish. Unsupported files or files that exceed the safety limits will show an explanation instead of being forced to load."
+            ),
+            practice = "Add one small GLB character, change its size and turn, then choose when it appears in the movie."
+        ),
+        StudioLesson(
             id = "save-movie",
             title = "Save and share your movie",
             summary = "Create a finished video while keeping your original clips safe.",
@@ -202,6 +261,17 @@ internal object StudioFilmSchoolLessons {
             practice = "Export a short test movie first. Check that it plays before making a longer one."
         )
     )
+
+    /** Search every lesson without internet, including the actual instructions and practice task. */
+    fun search(query: String): List<StudioLesson> {
+        val needle = query.trim().lowercase(java.util.Locale.ROOT)
+        if (needle.isEmpty()) return all
+        return all.filter { lesson ->
+            sequenceOf(lesson.title, lesson.summary, lesson.practice)
+                .plus(lesson.steps.asSequence())
+                .any { needle in it.lowercase(java.util.Locale.ROOT) }
+        }
+    }
 }
 
 @Composable
@@ -214,6 +284,8 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
         mutableStateOf(preferences.getStringSet("completed_lessons", emptySet()).orEmpty().toSet())
     }
     var selectedLessonId by remember { mutableStateOf<String?>(null) }
+    var searchText by remember { mutableStateOf("") }
+    val visibleLessons = remember(searchText) { StudioFilmSchoolLessons.search(searchText) }
     var stepIndex by remember { mutableStateOf(0) }
     val selectedLesson = StudioFilmSchoolLessons.all.firstOrNull { it.id == selectedLessonId }
 
@@ -256,11 +328,23 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
             )
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("${completed.value.size} of ${StudioFilmSchoolLessons.all.size} lessons completed", color = Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("${completed.value.intersect(StudioFilmSchoolLessons.all.map { it.id }.toSet()).size} of ${StudioFilmSchoolLessons.all.size} lessons completed", color = Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("Start anywhere. You can repeat a lesson whenever you need it.", color = Muted, fontSize = 12.sp)
                 }
             }
-            StudioFilmSchoolLessons.all.forEachIndexed { index, lesson ->
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search lessons") },
+                placeholder = { Text("Try: sound, background, export…") }
+            )
+            if (visibleLessons.isEmpty()) {
+                Text("No lesson found. Try a different word, such as music, colour or save.", color = Muted, fontSize = 13.sp)
+            }
+            visibleLessons.forEach { lesson ->
+                val index = StudioFilmSchoolLessons.all.indexOf(lesson)
                 val isDone = lesson.id in completed.value
                 Surface(
                     color = Panel,
