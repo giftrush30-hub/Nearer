@@ -72,41 +72,52 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     val prefs = remember(context) {
         context.getSharedPreferences("nearer_movies_local_library", Context.MODE_PRIVATE)
     }
-    val rawMovies = remember(context) { prefs.getString("movies", "[]") }
-    var libraryReadOnly by remember(context) { mutableStateOf(!MoviesLibraryCodec.canDecode(rawMovies)) }
-    val restoredMovies = remember(context) { MoviesLibraryCodec.decode(rawMovies) }
-    val persistedUris = remember(context) {
-        context.contentResolver.persistedUriPermissions
-            .filter { it.isReadPermission }
-            .map { it.uri.toString() }
-            .toSet()
-    }
-    val unavailableCount = remember(context) { restoredMovies.count { it.uri !in persistedUris } }
-    val movies = remember(context) {
-        mutableStateListOf<NearerMovie>().apply {
-            addAll(restoredMovies.filter { it.uri in persistedUris }.map { movie ->
+    var libraryLoading by remember(context) { mutableStateOf(true) }
+    var libraryReadOnly by remember(context) { mutableStateOf(false) }
+    var unavailableCount by remember(context) { mutableStateOf(0) }
+    val movies = remember(context) { mutableStateListOf<NearerMovie>() }
+
+    // The Movies shelf is opened on demand. Keep preference decoding, permission
+    // inspection and legacy resume-position reads off the Compose/UI thread.
+    LaunchedEffect(context, prefs) {
+        libraryLoading = true
+        val restored = withContext(Dispatchers.IO) {
+            val raw = prefs.getString("movies", "[]")
+            val canDecode = MoviesLibraryCodec.canDecode(raw)
+            val decoded = MoviesLibraryCodec.decode(raw)
+            val persistedUris = context.contentResolver.persistedUriPermissions
+                .filter { it.isReadPermission }
+                .map { it.uri.toString() }
+                .toSet()
+            val available = decoded.filter { it.uri in persistedUris }.map { movie ->
                 val legacyResume = runCatching { prefs.getLong("resume_${movie.uri}", 0L) }.getOrDefault(0L)
-                movie.copy(resumePositionMs = maxOf(movie.resumePositionMs, legacyResume).coerceIn(0L, MoviesLibraryCodec.MAX_RESUME_POSITION_MS))
-            })
+                movie.copy(
+                    resumePositionMs = maxOf(movie.resumePositionMs, legacyResume)
+                        .coerceIn(0L, MoviesLibraryCodec.MAX_RESUME_POSITION_MS)
+                )
+            }
+            Triple(canDecode, decoded.size - available.size, available)
         }
+        libraryReadOnly = !restored.first
+        unavailableCount = restored.second
+        movies.clear()
+        movies.addAll(restored.third)
+        statusMessage = when {
+            libraryReadOnly -> "This movie library was saved by an unsupported version. It is protected from edits."
+            unavailableCount > 0 -> "$unavailableCount saved video(s) no longer have an available document permission. Re-add the original files to restore them."
+            else -> ""
+        }
+        libraryLoading = false
     }
     var query by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf("ALL") }
     var selected by remember { mutableStateOf<NearerMovie?>(null) }
     var playbackSpeed by remember { mutableStateOf(1f) }
     var playerIsPlaying by remember { mutableStateOf(false) }
-    var statusMessage by remember {
-        mutableStateOf(
-            when {
-                libraryReadOnly -> "This movie library was saved by an unsupported version. It is protected from edits."
-                unavailableCount > 0 -> "$unavailableCount saved video(s) no longer have an available document permission. Re-add the original files to restore them."
-                else -> ""
-            }
-        )
-    }
+    var statusMessage by remember { mutableStateOf("") }
 
     fun saveMovies() {
-        if (!libraryReadOnly) {
+        if (!libraryLoading && !libraryReadOnly) {
             prefs.edit().putString("movies", MoviesLibraryCodec.encode(movies)).apply()
         }
     }
@@ -128,7 +139,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     var player by remember(context) { mutableStateOf<ExoPlayer?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (!libraryReadOnly) {
+        if (!libraryLoading && !libraryReadOnly) {
             var added = 0
             var rejected = 0
             uris.forEach { uri ->
@@ -373,14 +384,14 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                     }
                     Button(
                         onClick = { picker.launch(arrayOf("video/*")) },
-                        enabled = !libraryReadOnly && movies.size < MoviesLibraryCodec.MAX_MOVIES,
+                        enabled = !libraryLoading && !libraryReadOnly && movies.size < MoviesLibraryCodec.MAX_MOVIES,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
                     ) {
                         Text("＋  Add videos from phone", fontWeight = FontWeight.Bold)
                     }
-                    Text("${movies.size}/${MoviesLibraryCodec.MAX_MOVIES} local video references", color = Muted, fontSize = 9.sp)
+                    Text(if (libraryLoading) "Restoring your saved movie shelf…" else "${movies.size}/${MoviesLibraryCodec.MAX_MOVIES} local video references", color = Muted, fontSize = 9.sp)
                 }
             }
             TextField(
@@ -425,6 +436,10 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                         Text("Library protected", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text("Update NeaRer to a compatible version before changing these saved video entries.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                     }
+                }
+            } else if (libraryLoading) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text("Getting your movie shelf ready…", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             } else if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
