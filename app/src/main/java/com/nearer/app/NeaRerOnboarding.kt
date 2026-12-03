@@ -59,6 +59,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
@@ -358,6 +360,7 @@ internal fun NeaRerOnboarding(
                                 Column(
                                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                                         .background(if (avatarId == choice.id && photoUri == null) Color(0xFF263D5B) else Color(0xFF17263A))
+                                        .semantics { selected = avatarId == choice.id && photoUri == null }
                                         .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
