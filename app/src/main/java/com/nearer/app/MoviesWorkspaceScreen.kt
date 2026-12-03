@@ -79,6 +79,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     var libraryReadOnly by remember(context) { mutableStateOf(true) }
     var unavailableCount by remember(context) { mutableStateOf(0) }
     val movies = remember(context) { mutableStateListOf<NearerMovie>() }
+    var statusMessage by remember { mutableStateOf("") }
 
     LaunchedEffect(context) {
         val restored = withContext(Dispatchers.IO) {
@@ -114,7 +115,6 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     var selected by remember { mutableStateOf<NearerMovie?>(null) }
     var playbackSpeed by remember { mutableStateOf(1f) }
     var playerIsPlaying by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf("") }
 
     LaunchedEffect(libraryLoading, libraryReadOnly, unavailableCount) {
         if (!libraryLoading && statusMessage.isBlank()) {
@@ -127,7 +127,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     }
 
     fun saveMovies() {
-        if (!libraryReadOnly) {
+        if (!libraryLoading && !libraryReadOnly) {
             prefs.edit().putString("movies", MoviesLibraryCodec.encode(movies)).apply()
         }
     }
