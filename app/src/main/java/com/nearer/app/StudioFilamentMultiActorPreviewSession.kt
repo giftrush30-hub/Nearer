@@ -88,18 +88,17 @@ internal class StudioFilamentMultiActorPreviewSession(
                     require(validation.isValid) { validation.errors.joinToString(" ") }
                     val asset = assetLoader.createAsset(ByteBuffer.wrap(bytes))
                         ?: error("Filament could not open character ${spec.index + 1}.")
-                    var entitiesAttached = false
                     try {
                         resourceLoader.loadResources(asset)
                         asset.releaseSourceData()
                         val normalized = normalizedRoot(asset)
                         applyActorTransform(asset, normalized, spec, sources.size)
+                        // Keep new actors detached until the preview clock enters their saved
+                        // movie visibility window. This prevents a one-frame flash at timeline 0.
                         val loaded = LoadedActor(spec, asset, normalized, attached = false)
                         newlyLoaded += loaded
                         nextActors += loaded
                     } catch (failure: Throwable) {
-                        if (entitiesAttached) runCatching { scene.removeEntities(asset.entities) }
-                        runCatching { scene.removeEntities(asset.lightEntities) }
                         runCatching { assetLoader.destroyAsset(asset) }
                         throw failure
                     }
