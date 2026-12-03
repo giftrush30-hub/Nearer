@@ -16,8 +16,13 @@ data class WalletInternalTransferIntent(
 ) {
     init {
         require(transferId.isNotBlank()) { "Transfer reference is required." }
-        require(NeaRerIdentity.normalize(senderNeaRerId) != null) { "Your NeaRer ID is not valid." }
-        require(NeaRerIdentity.normalize(recipientNeaRerId) != null) { "Enter a valid recipient NeaRer ID." }
+        val normalizedSenderId = NeaRerIdentity.normalize(senderNeaRerId)
+            ?: throw IllegalArgumentException("Your NeaRer ID is not valid.")
+        val normalizedRecipientId = NeaRerIdentity.normalize(recipientNeaRerId)
+            ?: throw IllegalArgumentException("Enter a valid recipient NeaRer ID.")
+        require(!normalizedSenderId.equals(normalizedRecipientId, ignoreCase = true)) {
+            "Choose another NeaRer account. You cannot send money to the same wallet."
+        }
         require(recipientNeaRerId.length <= MAX_RECIPIENT_ID_LENGTH) { "That NeaRer ID is too long." }
         require(amount.currency == WalletCurrency.NGN) { "NeaRer transfers are NGN-only for now." }
         require(amount.isPositive()) { "Enter an amount greater than zero." }
@@ -25,9 +30,6 @@ data class WalletInternalTransferIntent(
         require(fee.minorUnits >= 0L) { "Transfer fee cannot be negative." }
         require(note == null || note.length <= MAX_NOTE_LENGTH) { "Transfer note is too long." }
         amount.plus(fee) // Reject kobo overflow before a transfer can be reviewed.
-        require(!senderNeaRerId.equals(recipientNeaRerId, ignoreCase = true)) {
-            "Choose another NeaRer account. You cannot send money to the same wallet."
-        }
     }
 
     fun totalDebit(): WalletMoney = amount.plus(fee)
