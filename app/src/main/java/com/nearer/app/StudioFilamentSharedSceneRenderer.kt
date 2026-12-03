@@ -243,6 +243,11 @@ internal class StudioFilamentSharedSceneRenderer(
         try {
             frame.actorsBackToFront.forEach { plannedActor ->
                 val loaded = actorsById.getValue(plannedActor.actorId)
+                // Filament renders through a shared EGL context and may change framebuffer
+                // bindings. Preserve Media3's currently-bound output target so the following
+                // compositor callback copies and draws into the intended composition surface.
+                val outputFramebuffer = IntArray(1)
+                GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, outputFramebuffer, 0)
                 sharedView.setVisibleLayers(0xFF, loaded.compositePass.visibilityBit)
                 sharedRenderer.renderStandaloneView(sharedView)
                 val fence = sharedEngine.createFence()
@@ -250,6 +255,7 @@ internal class StudioFilamentSharedSceneRenderer(
                 check(status == Fence.FenceStatus.CONDITION_SATISFIED) {
                     "Filament did not complete actor ${plannedActor.actorId}'s isolated GPU pass."
                 }
+                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, outputFramebuffer[0])
                 // The consumer must finish sampling before the shared target is reused.
                 consume(loaded.compositePass, loaded.spec, importedTextureId)
                 GLES20.glFinish()
