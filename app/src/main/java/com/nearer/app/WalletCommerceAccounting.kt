@@ -140,6 +140,9 @@ object WalletCommerceJournalFactory {
         require(allocations.count { it.first.accountId == platformRevenueAccount.accountId } == 1) {
             "The platform revenue allocation must appear exactly once."
         }
+        require(allocations.single { it.first.accountId == platformRevenueAccount.accountId }.first == platformRevenueAccount) {
+            "The platform revenue allocation must use the designated platform account."
+        }
         require(allocations.map { it.first.accountId }.distinct().size == allocations.size) {
             "Each purchase proceeds account can appear only once."
         }
