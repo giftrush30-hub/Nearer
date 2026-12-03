@@ -108,7 +108,17 @@ Keep first-run setup short and skippable wherever data is optional.
 
 Keep friendly personality, interests and welcome-style questions in onboarding. They must be optional, easy to skip, and must never block account creation. Do not ask for contacts, camera, microphone or nearby permissions before the related feature needs them. Explain each permission in plain language immediately before the Android permission prompt. Never imply that an optional phone number is needed for the local identity.
 
-## Friendly words, pictures and tone\n\n- Write like a kind, helpful person. Use short sentences and everyday words that a child or first-time smartphone user can understand.\n- Prefer “Find people” over “Discover contacts”, “Choose a photo” over “Upload an image”, “Try again” over “Retry operation”, and “Your files” over “File repository”.\n- Explain what will happen before asking someone to tap a button or allow access. Never blame the user.\n- Use a little warmth and a few fitting emojis in welcome, empty, help and success messages. Do not put emojis on every line or make serious privacy/security messages unclear.\n- Use friendly illustrations, real feature screenshots or small local artwork where a picture helps explain a feature. Every main department should have a clear visual identity; images must be compressed to sensible display sizes, loaded only when needed and supplied with text labels/content descriptions.\n- Do not use random stock images just to fill space, remote images that break offline use, or large images that slow the app. Use local vector/illustrated assets for common empty states and tutorials.\n- Show “ONE APP, MANY POSSIBILITIES” in selected brand moments such as welcome, Home and the More/department introduction, not as repeated clutter.\n\n## Screen-by-screen design requirements
+## Friendly words, pictures and tone
+
+- Write like a kind, helpful person. Use short sentences and everyday words that a child or first-time smartphone user can understand.
+- Prefer “Find people” over “Discover contacts”, “Choose a photo” over “Upload an image”, “Try again” over “Retry operation”, and “Your files” over “File repository”.
+- Explain what will happen before asking someone to tap a button or allow access. Never blame the user.
+- Use a little warmth and a few fitting emojis in welcome, empty, help and success messages. Do not put emojis on every line or make serious privacy/security messages unclear.
+- Use friendly illustrations, real feature screenshots or small local artwork where a picture helps explain a feature. Every main department should have a clear visual identity; images must be compressed to sensible display sizes, loaded only when needed and supplied with text labels/content descriptions.
+- Do not use random stock images just to fill space, remote images that break offline use, or large images that slow the app. Use local vector/illustrated assets for common empty states and tutorials.
+- Show “ONE APP, MANY POSSIBILITIES” in selected brand moments such as welcome, Home and the More/department introduction, not as repeated clutter.
+
+## Screen-by-screen design requirements
 
 ### Home
 - One restrained welcome line, not a large promotional hero.
