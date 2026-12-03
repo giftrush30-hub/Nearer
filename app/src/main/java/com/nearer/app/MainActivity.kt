@@ -4441,6 +4441,9 @@ private fun NeaRerHome(
     var nameDraft by remember(displayName) { mutableStateOf(displayName) }
     var showProfileEditor by remember { mutableStateOf(false) }
     val fastShare = remember(context) { FastShareController(context) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == "Share") fastShare.loadHistoryIfNeeded()
+    }
     val appCatalog = remember(context) { AppShareCatalog(context) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var shareableApps by remember { mutableStateOf<List<ShareableApp>>(emptyList()) }
