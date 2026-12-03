@@ -156,6 +156,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     modelScale = active?.scale ?: 1f
                     modelRotationY = active?.rotationYDegrees ?: 0f
                     modelHeight = active?.verticalOffset ?: 0f
+                    animationStartSeconds = (active?.animationStartMs ?: 0L) / 1_000f
+                    animationEndSeconds = (active?.animationEndMs ?: 300_000L) / 1_000f
                     animationIndex = active?.animationIndex ?: 0
                     status = if (addActorAfterPicker) {
                         "Character added to your offline movie scene. Choose each character below to adjust it."
