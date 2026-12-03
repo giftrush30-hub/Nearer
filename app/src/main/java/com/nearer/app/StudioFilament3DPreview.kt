@@ -289,8 +289,17 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 if (!frameLoopActive.get()) return
-                currentPreviewSession?.render(frameTimeNanos, currentAnimationPlaying)
-                    ?: currentViewer?.render(frameTimeNanos)
+                try {
+                    currentPreviewSession?.render(frameTimeNanos, currentAnimationPlaying)
+                        ?: currentViewer?.render(frameTimeNanos)
+                } catch (failure: Exception) {
+                    // A native scene attach/render failure must stop this loop instead of
+                    // crashing the editor or scheduling the same failing frame forever.
+                    frameLoopActive.set(false)
+                    status = "3D preview stopped safely: ${failure.message ?: "the scene could not be rendered"}. You can reopen the preview and try again."
+                    Choreographer.getInstance().removeFrameCallback(this)
+                    return
+                }
                 if (frameLoopActive.get()) Choreographer.getInstance().postFrameCallback(this)
             }
         }
