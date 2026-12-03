@@ -44,6 +44,10 @@ internal object StudioFilamentMovieActorStore {
         return (0 until count).mapNotNull { index ->
             val prefix = "actor_$index"
             prefs.getString("${prefix}_uri", null)?.let { uri ->
+                val visibilityStart = prefs.getFloat("${prefix}_visibility_start", 0f)
+                    .safeFraction(0f, 0f, 0.99f)
+                val visibilityEnd = prefs.getFloat("${prefix}_visibility_end", 1f)
+                    .safeFraction(1f, visibilityStart + 0.01f, 1f)
                 StudioFilamentStoredActor(
                     index = index,
                     uri = uri,
@@ -51,8 +55,8 @@ internal object StudioFilamentMovieActorStore {
                     rotationYDegrees = prefs.getFloat("${prefix}_rotation_y", 0f).coerceIn(-360f, 360f),
                     verticalOffset = prefs.getFloat("${prefix}_height", 0f).coerceIn(-1f, 1f),
                     animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0),
-                    visibilityStartFraction = prefs.getFloat("${prefix}_visibility_start", 0f).safeFraction(0f, 0f, 0.99f),
-                    visibilityEndFraction = prefs.getFloat("${prefix}_visibility_end", 1f).safeFraction(1f, 0.01f, 1f),
+                    visibilityStartFraction = visibilityStart,
+                    visibilityEndFraction = visibilityEnd,
                     animationStartMs = prefs.getLong("${prefix}_animation_start_ms", 0L).coerceIn(0L, 1_800_000L),
                     animationEndMs = prefs.getLong("${prefix}_animation_end_ms", 1_800_000L).coerceIn(1_000L, 1_800_000L)
                 )
