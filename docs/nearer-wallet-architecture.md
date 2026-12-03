@@ -2,7 +2,8 @@
 
 Status: architecture baseline; no live-money capability is enabled.
 Date: 2026-12-03
-Target branch: feat/nearer-wallet-foundation
+Target branch: wallet/mainline-foundation
+Base branch: main
 Base: main
 
 ## 1. Product boundary
@@ -192,9 +193,13 @@ Implement only against an approved provider sandbox and server-side boundary. Ve
 - Flutterwave Payouts: https://developer.flutterwave.com/docs/payout-outflow/introduction
 - OWASP Mobile Application Security Verification Standard: https://mas.owasp.org/MASVS/
 
-## 14. Current status
+## 14. Current implementation status
 
-This document establishes architecture and safety gates only. No Wallet UI, money ledger, provider integration, live account, bank transfer, deposit, payout, savings product or regulatory approval is claimed as implemented.
+The current Wallet PR contains the local-first domain, persistence and navigation foundation, plus an initial Wallet workspace UI. The UI can save, list and delete unsent NGN payment drafts under the existing NeaRer profile namespace. It does not submit or schedule a payment, create a balance, or claim settlement.
+
+No real-money ledger posting, provider integration, live account, bank transfer, deposit, payout, savings product or regulatory approval is implemented. The local SQLite workspace is not encrypted and is not approved for sensitive financial data. Treat drafts as development-only metadata; do not enter account numbers, card data, PINs, OTPs, passwords or provider credentials.
+
+Exact-head validation remains a merge gate. No APK build, emulator test or physical-device test is requested or claimed.
 
 
 ## 15. Initial repository source audit (2026-12-03)
@@ -264,3 +269,24 @@ ID, device identifiers, or other predictable attributes. Keep the existing
 `allowBackup=false` safeguard and add explicit backup/data-extraction rules if
 the manifest evolves. The Jetpack Security Crypto APIs are deprecated and are not
 the selected long-term foundation.
+
+
+## 17. Wallet workspace UI update (2026-12-03)
+
+The Wallet workspace now includes a safe local draft workflow:
+
+- User can enter an opaque recipient reference and NGN amount, then save an unsent draft locally.
+- Drafts are owner-scoped to the existing NeaRer stable-ID namespace; this is local partitioning only, not account authentication.
+- Drafts expire after 24 hours and are listed with their amount, reference and expiry.
+- A user can delete a local draft; deleting a draft does not initiate or reverse a payment.
+- Database reads/writes run on the IO dispatcher, and the Wallet remains lazily opened from the department route.
+- The UI explicitly states that no money has moved and that a draft has not been sent.
+
+The current UI intentionally does not provide an online submit action, a fabricated balance, real transfer recipients, or fake transaction history. Funding, transfers, bill payment, savings, merchant settlement, game prizes and departmental checkout remain gated on the operating model, licensed partner/provider contracts, server-side authorisation, secure storage, reconciliation and compliance approval.
+
+Security research reviewed for the storage gate:
+- OWASP MASVS Storage requires protection of sensitive local data and prevention of leakage through backups, logs and platform surfaces: https://mas.owasp.org/MASVS/05-MASVS-STORAGE/
+- OWASP MASWE-0001 identifies unencrypted sensitive data in app-private storage as a weakness and recommends minimising local data and using platform keystores for cryptographic keys: https://mas.owasp.org/MASWE/MASVS-STORAGE/MASWE-0001/
+- OWASP MASVS Storage 2 covers accidental leakage, including backups and logs: https://mas.owasp.org/MASVS/controls/MASVS-STORAGE-2/
+
+The Wallet database is still unencrypted. This is an explicit blocker before persisting sensitive beneficiary or customer financial data; it is not a security control that can be waived by the app sandbox or public profile ID.
