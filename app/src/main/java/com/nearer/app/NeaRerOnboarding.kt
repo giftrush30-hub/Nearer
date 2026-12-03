@@ -72,6 +72,37 @@ private val NeaRerAvatarChoices = listOf(
     NeaRerAvatarChoice("star", "✴", "Starlight", Color(0xFF6B629D), Color(0xFFD8A17B), Color(0xFF3D2F5B), Color(0xFF8273C7), 3)
 )
 
+
+/**
+ * Lightweight, locally drawn welcome artwork. It reuses the app's avatar illustrations
+ * and Compose text instead of downloading photos, so onboarding works offline and stays small.
+ */
+@Composable
+private fun NeaRerWelcomeArtwork() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NeaRerAvatarBadge("bloom", Modifier.size(58.dp))
+            NeaRerAvatarBadge("orbit", Modifier.size(78.dp))
+            NeaRerAvatarBadge("spark", Modifier.size(58.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = Color(0xFF263D5B), shape = RoundedCornerShape(18.dp)) {
+                Text("Hi there! 👋", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+            Surface(color = Color(0xFF3B3150), shape = RoundedCornerShape(18.dp)) {
+                Text("Let’s connect 💛", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+        }
+    }
+}
+
 @Composable
 internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) {
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
@@ -204,7 +235,8 @@ internal fun NeaRerOnboarding(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer logo", modifier = Modifier.size(76.dp).clip(RoundedCornerShape(20.dp)))
-                            Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            NeaRerWelcomeArtwork()
                             Text("ONE APP, MANY POSSIBILITIES", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text("Chat 💬  Share 📁  Create 🎬  Play 🎮  Learn 📚", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
                         }
@@ -248,6 +280,7 @@ internal fun NeaRerOnboarding(
                                 Text("QUESTION ${questionIndex + 1} OF ${NeaRerOnboardingQuestions.size}", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                 Text(question.prompt, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                                 Text(if (question.id == "interests") "Pick as many as you like." else "Choose the one that feels most like you.", color = Color(0xFFB9CBE1), fontSize = 12.sp)
+                                Text("Take your time. You can skip this if you like. 💛", color = Color(0xFF8195AF), fontSize = 11.sp)
                                 question.options.chunked(2).forEach { optionRow ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                                         optionRow.forEach { option ->
@@ -311,8 +344,14 @@ internal fun NeaRerOnboarding(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("✦", color = Color(0xFFFFD12D), fontSize = 35.sp)
+                            if (photoBitmap != null) {
+                                Image(photoBitmap.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(64.dp).clip(CircleShape))
+                            } else {
+                                NeaRerAvatarBadge(avatarId, Modifier.size(64.dp))
+                            }
                             Spacer(Modifier.height(10.dp))
+                            Text("✦ YOUR NEARER ID ✦", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Spacer(Modifier.height(8.dp))
                             Text(cleanName.ifBlank { "NeaRer friend" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text(publicId.ifBlank { "Preparing your ID…" }, color = Color(0xFFFFD12D), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
