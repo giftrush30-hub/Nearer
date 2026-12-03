@@ -289,6 +289,12 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     Text(if (isSaving) "Saving draft…" else "Save offline draft")
                 }
                 Text(
+                    "This draft form is NGN-only. USD, GBP and EUR are domain groundwork, not enabled payment rails.",
+                    color = palette.TextMuted,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp
+                )
+                Text(
                     "Storage is not encrypted yet. Use an opaque recipient reference only; never enter bank/card details, PINs, OTPs, passwords or other sensitive personal data.",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
