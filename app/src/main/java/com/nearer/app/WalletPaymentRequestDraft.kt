@@ -95,6 +95,9 @@ data class WalletPaymentRequestDraft(
         require(nowEpochMillis >= createdAtEpochMillis && nowEpochMillis < expiresAtEpochMillis) {
             "Expired requests cannot be shared."
         }
+        require(preparedAtEpochMillis != null && preparedAtEpochMillis <= nowEpochMillis) {
+            "A request cannot be shared before its review time."
+        }
         return WalletPaymentRequestSharePayload(
             requestId = requestId,
             requesterPublicId = terms.requesterPublicId,
@@ -117,7 +120,11 @@ data class WalletPaymentRequestDraft(
         if (state == WalletPaymentRequestState.CANCELLED) return WalletPaymentRequestDecision.CANCELLED
         if (nowEpochMillis >= expiresAtEpochMillis) return WalletPaymentRequestDecision.EXPIRED
         if (nowEpochMillis < createdAtEpochMillis) return WalletPaymentRequestDecision.EDIT_OR_REVIEW
-        return if (state == WalletPaymentRequestState.READY_TO_SHARE) {
+        return if (
+            state == WalletPaymentRequestState.READY_TO_SHARE &&
+            preparedAtEpochMillis != null &&
+            preparedAtEpochMillis <= nowEpochMillis
+        ) {
             WalletPaymentRequestDecision.READY_FOR_USER_INITIATED_SHARE
         } else {
             WalletPaymentRequestDecision.EDIT_OR_REVIEW
