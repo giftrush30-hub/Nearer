@@ -101,9 +101,10 @@ Keep first-run setup short and skippable wherever data is optional.
 
 1. Welcome: approved emblem, wordmark, tagline and one “Get started” action.
 2. Your name: one required display-name field; phone number remains optional and clearly explained.
-3. Your look: choose a simple avatar or photo; make skipping obvious.
-4. Your NeaRer ID: show the locally generated ID, explain that it helps people recognise/find the user nearby, and provide copy/share actions. Clearly say it is not a password or recovery key.
-5. Enter NeaRer: finish setup and land directly in Chats.
+3. A little about you: six friendly questions, one at a time; answers are optional, saved on the device and can be skipped or changed later. Interests allow more than one choice.
+4. Your look: choose a simple avatar or photo; make skipping obvious.
+5. Your NeaRer ID: show the locally generated ID, explain that it helps people recognise/find the user nearby, and provide copy/share actions. Clearly say it is not a password or recovery key.
+6. Enter NeaRer: finish setup and land directly in Chats.
 
 Keep friendly personality, interests and welcome-style questions in onboarding. They must be optional, easy to skip, and must never block account creation. Do not ask for contacts, camera, microphone or nearby permissions before the related feature needs them. Explain each permission in plain language immediately before the Android permission prompt. Never imply that an optional phone number is needed for the local identity.
 
@@ -219,7 +220,7 @@ Never leave an endless spinner or a blank screen without an explanation and a ne
 
 1. Audit existing screens, navigation, brand assets, routes, open pull requests and off-main branches. Record what is already implemented before changing it.
 2. Lock the shared tokens, type scale, spacing, shapes, icon rules and copy rules.
-3. Simplify onboarding without losing the existing local identity, profile photo, avatar, optional phone number or persistence behavior.
+3. Make onboarding warm and simple while keeping all six optional questions, local identity, profile photo, avatar, optional phone number and saved answers.
 4. Design Home as a separate lightweight destination while retaining Chats as the first-run destination.
 5. Refine the main navigation without breaking People, Share, Games/Communities, More or secondary workspaces.
 6. Apply shared components to Chats, People and Share first.
