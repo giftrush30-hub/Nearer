@@ -35,4 +35,16 @@ class StudioFilmSchoolLessonsTest {
         assertTrue(lesson.steps.first().contains("Open"))
         assertTrue(lesson.practice.contains("two or three videos"))
     }
+    @Test fun beginnerLessonExplainsWhatIsSavedAndHowToContinueLater() {
+        val lesson = StudioFilmSchoolLessons.all.first { it.id == "continue-later" }
+        assertTrue(lesson.summary.contains("finished video"))
+        assertTrue(lesson.steps.any { it.contains("automatically saves the main movie project", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("Your Movies") })
+        assertTrue(lesson.steps.any { it.contains("clip order, trim points and background sound", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("settings separately", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("delete or move an original file", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("separate finished video", ignoreCase = true) })
+        assertTrue(lesson.practice.contains("open it again"))
+    }
+
 }
