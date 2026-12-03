@@ -37,7 +37,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -54,7 +57,8 @@ private object StudioFilamentInitializer {
 internal fun readLocalGlb(
     context: android.content.Context,
     uri: Uri,
-    maxBytes: Int = StudioGlbBoundedReader.DEFAULT_MAX_BYTES
+    maxBytes: Int = StudioGlbBoundedReader.DEFAULT_MAX_BYTES,
+    onChunkRead: () -> Unit = {}
 ): ByteArray {
     val effectiveMaxBytes = minOf(maxBytes, StudioGlbBoundedReader.DEFAULT_MAX_BYTES)
     // Prefer the provider's descriptor so a known-oversized file is rejected before payload reads.
@@ -69,13 +73,14 @@ internal fun readLocalGlb(
                 StudioGlbBoundedReader.read(
                     input,
                     maxBytes = effectiveMaxBytes,
-                    expectedBytes = asset.length.takeIf { it >= 0L }
+                    expectedBytes = asset.length.takeIf { it >= 0L },
+                    onChunkRead = onChunkRead
                 )
             }
         }
     }
     return context.contentResolver.openInputStream(uri)?.use { input ->
-        StudioGlbBoundedReader.read(input, maxBytes = effectiveMaxBytes)
+        StudioGlbBoundedReader.read(input, maxBytes = effectiveMaxBytes, onChunkRead = onChunkRead)
     } ?: throw IllegalStateException("Could not open the selected file.")
 }
 
@@ -194,12 +199,47 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             return@LaunchedEffect
         }
         status = "Preparing all characters in one offline 3D scene…"
-        val sources = runCatching {
+        val sources = try {
             withContext(Dispatchers.IO) {
-                sceneActors.map { actor -> actor to readLocalGlb(context, Uri.parse(actor.uri)) }
+                val ioContext = currentCoroutineContext()
+                val knownSizes = sceneActors.map { actor ->
+                    ioContext.ensureActive()
+                    runCatching {
+                        context.contentResolver.openAssetFileDescriptor(Uri.parse(actor.uri), "r")
+                            ?.use { it.length.takeIf { size -> size >= 0L } }
+                    }.getOrNull()
+                }
+                val knownTotal = knownSizes.filterNotNull().sum()
+                require(knownTotal <= StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES) {
+                    "The combined character files exceed the 96 MiB scene import limit."
+                }
+
+                var remainingBytes = StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
+                buildList {
+                    sceneActors.forEach { actor ->
+                        ioContext.ensureActive()
+                        require(remainingBytes > 0L) {
+                            "The combined character files exceed the 96 MiB scene import limit."
+                        }
+                        val perActorLimit = minOf(
+                            StudioGlbBoundedReader.DEFAULT_MAX_BYTES.toLong(),
+                            remainingBytes
+                        ).toInt()
+                        val bytes = readLocalGlb(
+                            context,
+                            Uri.parse(actor.uri),
+                            maxBytes = perActorLimit,
+                            onChunkRead = { ioContext.ensureActive() }
+                        )
+                        remainingBytes -= bytes.size.toLong()
+                        add(actor to bytes)
+                    }
+                }
             }
-        }.getOrElse {
-            status = "Could not read the scene characters: ${it.message ?: "unknown error"}"
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            status = "Could not read the scene characters: ${failure.message ?: "unknown error"}"
             return@LaunchedEffect
         }
         runCatching {
