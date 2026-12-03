@@ -47,3 +47,9 @@ No APK, emulator smoke, physical-phone test or actual MP4 playback/visual check 
 ## Media3 GL state ownership
 
 The actor appearance pass now snapshots and restores the Media3 context's current program, active texture unit, 2D texture bindings on units 0 and 1, viewport, blend/depth/cull/scissor enable flags, and the two vertex-attribute enable flags it uses. Resource initialization also restores the active texture unit and unit-0 2D binding it temporarily changes. GLES2 does not provide a portable way here to restore the previous vertex-attribute pointer/client-buffer descriptors, so only their enable flags are restored; correctness depends on the following Media3 effect rebinding its own attributes before drawing. This is a remaining integration risk, not complete GL-state isolation. State hygiene is not proof of framebuffer orientation, alpha correctness, or visual parity; those still require captured native GPU pixel fixtures and device playback.
+
+## Failed-initialization cleanup
+
+The actor appearance compositor now treats GL setup as a transaction. If backdrop texture allocation, shader compilation, program linking, required attribute/uniform lookup, or the final GL error check fails, it deletes any program and backdrop texture created so far and resets its handles before rethrowing. Vertex and fragment shader objects are also deleted on both successful linking and fragment-stage compilation failure. This matters because a constructor that throws cannot be reached by the caller's normal `close()` cleanup path.
+
+This is resource-lifecycle hardening, not proof that the shader renders correctly. Native GLES pixel fixtures and on-device export inspection are still required.
