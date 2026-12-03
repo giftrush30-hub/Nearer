@@ -147,7 +147,29 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     var backgroundAudio by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioUri?.let { Uri.parse(it) }) }
     var backgroundName by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioName) }
+    var unavailableClipUris by remember(context, projectId) { mutableStateOf(emptySet<String>()) }
+    var backgroundAudioUnavailable by remember(context, projectId) { mutableStateOf(false) }
+    var pendingRelinkClipIndex by remember { mutableStateOf<Int?>(null) }
     var exported by remember { mutableStateOf<File?>(null) }
+
+    // Check persisted document permissions away from the UI thread. Missing media stays in
+    // the project; it is never silently removed or replaced during recovery.
+    LaunchedEffect(projectId, clips.map { it.uri.toString() }, backgroundAudio?.toString()) {
+        val clipUris = clips.map { it.uri.toString() }
+        val audioUri = backgroundAudio?.toString()
+        val unavailable = withContext(Dispatchers.IO) {
+            clipUris.filterNot { raw ->
+                runCatching { context.contentResolver.openFileDescriptor(Uri.parse(raw), "r")?.use { true } ?: false }
+                    .getOrDefault(false)
+            }.toSet()
+        }
+        val audioMissing = audioUri != null && !withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openFileDescriptor(Uri.parse(audioUri), "r")?.use { true } ?: false }
+                .getOrDefault(false)
+        }
+        unavailableClipUris = unavailable
+        backgroundAudioUnavailable = audioMissing
+    }
     LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed) }, backgroundAudio?.toString(), backgroundName) {
         val project = StudioVideoProjectState(
             clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed) },
@@ -835,7 +857,48 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }.onFailure { message = "Could not access replacement background: ${it.message}" }
     }
 
+    val relinkClipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val index = pendingRelinkClipIndex
+        pendingRelinkClipIndex = null
+        if (uri != null && index != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val oldClip = clips.getOrNull(index) ?: return@runCatching
+                val replacementDuration = if (oldClip.isImage) oldClip.durationMs else {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(context, uri)
+                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    } finally { runCatching { retriever.release() } }
+                }
+                require(replacementDuration > 500L) { "The selected file is too short or cannot be read." }
+                val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: oldClip.name
+                val safeIn = oldClip.inMs.coerceIn(0L, replacementDuration - 500L)
+                val safeOut = oldClip.outMs.coerceIn(safeIn + 500L, replacementDuration)
+                clips[index] = oldClip.copy(uri = uri, name = name, durationMs = replacementDuration, inMs = safeIn, outMs = safeOut)
+                exported = null
+                message = "Source restored for ${oldClip.name}. Check the trim because the replacement may have a different length."
+            }.onFailure { message = "Could not restore this source: ${it.message ?: "unsupported file"}" }
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (backgroundAudioUnavailable) {
+            Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("MUSIC SOURCE NOT AVAILABLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Your movie and edits are still saved. Choose the music file again to reconnect it.", color = Muted, fontSize = 9.sp)
+                    }
+                    Button(onClick = { audioPicker.launch(arrayOf("audio/*")) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
+                        Text("FIND MUSIC", fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("VIDEO TIMELINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -1335,6 +1398,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     Text("${index + 1}. ${clip.name}", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                     Text("${formatStudioTimelineTime(clip.timelineDurationMs)} selected / ${formatStudioTimelineTime(clip.durationMs)} source", color = Mint, fontSize = 9.sp)
                                 }
+                            if (clip.uri.toString() in unavailableClipUris) {
+                                Text("SOURCE NOT AVAILABLE · Your saved edit is safe. Choose the original video or photo again to reconnect it.",
+                                    color = Gold, fontSize = 9.sp, lineHeight = 13.sp)
+                                Button(
+                                    onClick = { pendingRelinkClipIndex = index; relinkClipPicker.launch(arrayOf(if (clip.isImage) "image/*" else "video/*")) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                                ) { Text("FIND THIS ${if (clip.isImage) "PHOTO" else "VIDEO"} AGAIN", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                            }
                                 Text("↑", color = Mint, modifier = Modifier.clickable(enabled = index > 0 && !videoTrackLocked) {
                                     val item = clips.removeAt(index); clips.add(index - 1, item)
                                     val remapped = remapStudioCaptionLayersForClipMove(captionLayers.toList(), index, index - 1)
