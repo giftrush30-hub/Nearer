@@ -130,7 +130,19 @@ object WalletCommerceJournalFactory {
         require(allocations.isNotEmpty()) { "A purchase needs at least one proceeds allocation." }
         require(allocations.none { it.first.accountId == customerWallet.accountId })
         require(allocations.none { it.first.role == WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY })
-        val all = allocations + (platformRevenueAccount to WalletMoney.ofMinorUnits(0L, total.currency))
+        require(allocations.all {
+            it.first.role in setOf(
+                WalletCommerceAccountRole.SELLER_PAYABLE,
+                WalletCommerceAccountRole.PUBLISHER_PAYABLE,
+                WalletCommerceAccountRole.PLATFORM_REVENUE
+            )
+        }) { "Purchase proceeds can only go to the platform, seller or publisher accounts." }
+        require(allocations.count { it.first.accountId == platformRevenueAccount.accountId } == 1) {
+            "The platform revenue allocation must appear exactly once."
+        }
+        require(allocations.map { it.first.accountId }.distinct().size == allocations.size) {
+            "Each purchase proceeds account can appear only once."
+        }
         val allocated = allocations.fold(0L) { sum, item ->
             require(item.second.isPositive()) { "Every proceeds allocation must be positive." }
             require(item.second.currency == total.currency) { "Purchase allocation currency mismatch." }
