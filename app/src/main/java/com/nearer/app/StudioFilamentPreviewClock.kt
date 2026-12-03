@@ -13,7 +13,9 @@ internal class StudioFilamentPreviewClock {
         require(frameTimeNanos >= 0L)
         val previous = previousFrameNanos
         val monotonicFrameTime = previous?.let { maxOf(it, frameTimeNanos) } ?: frameTimeNanos
-        if (previous != null && wasPlaying) {
+        // Count a frame interval only when playback is active at both ends. If the user pauses
+        // between callbacks, the first paused callback must not charge the paused interval.
+        if (previous != null && wasPlaying && playing) {
             elapsedNanos = Math.addExact(elapsedNanos, monotonicFrameTime - previous)
         }
         previousFrameNanos = monotonicFrameTime
