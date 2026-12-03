@@ -61,35 +61,44 @@ internal class StudioFilamentMultiActorPreviewSession(
             "The combined character files exceed the 96 MiB scene import limit."
         }
 
-        val staged = mutableListOf<LoadedActor>()
+        // Keep already-loaded assets when the roster is reordered or one character is added.
+        // This avoids re-decoding every GLB and briefly doubling the whole scene's GPU residency.
+        val existingByUri = loadedActors.associateBy { it.spec.uri }
+        val nextActors = mutableListOf<LoadedActor>()
+        val newlyLoaded = mutableListOf<LoadedActor>()
         try {
             sources.forEach { (spec, bytes) ->
-                require(bytes.isNotEmpty()) { "Character ${spec.index + 1} is empty." }
-                val validation = StudioGlbValidator.validate(bytes)
-                require(validation.isValid) { validation.errors.joinToString(" ") }
-                val asset = assetLoader.createAsset(ByteBuffer.wrap(bytes))
-                    ?: error("Filament could not open character ${spec.index + 1}.")
-                var attached = false
-                try {
-                    resourceLoader.loadResources(asset)
-                    asset.releaseSourceData()
-                    val normalized = normalizedRoot(asset)
-                    applyActorTransform(asset, normalized, spec)
-                    scene.addEntities(asset.entities)
-                    scene.addEntities(asset.lightEntities)
-                    attached = true
-                    staged += LoadedActor(spec, asset, normalized)
-                } catch (failure: Throwable) {
-                    if (attached) {
-                        runCatching { scene.removeEntities(asset.entities) }
+                val existing = existingByUri[spec.uri]
+                if (existing != null) {
+                    nextActors += existing.copy(spec = spec)
+                } else {
+                    require(bytes.isNotEmpty()) { "Character ${spec.index + 1} is empty." }
+                    val validation = StudioGlbValidator.validate(bytes)
+                    require(validation.isValid) { validation.errors.joinToString(" ") }
+                    val asset = assetLoader.createAsset(ByteBuffer.wrap(bytes))
+                        ?: error("Filament could not open character ${spec.index + 1}.")
+                    var entitiesAttached = false
+                    try {
+                        resourceLoader.loadResources(asset)
+                        asset.releaseSourceData()
+                        val normalized = normalizedRoot(asset)
+                        applyActorTransform(asset, normalized, spec)
+                        scene.addEntities(asset.entities)
+                        entitiesAttached = true
+                        scene.addEntities(asset.lightEntities)
+                        val loaded = LoadedActor(spec, asset, normalized)
+                        newlyLoaded += loaded
+                        nextActors += loaded
+                    } catch (failure: Throwable) {
+                        if (entitiesAttached) runCatching { scene.removeEntities(asset.entities) }
                         runCatching { scene.removeEntities(asset.lightEntities) }
+                        runCatching { assetLoader.destroyAsset(asset) }
+                        throw failure
                     }
-                    runCatching { assetLoader.destroyAsset(asset) }
-                    throw failure
                 }
             }
         } catch (failure: Throwable) {
-            staged.asReversed().forEach { loaded ->
+            newlyLoaded.asReversed().forEach { loaded ->
                 runCatching { scene.removeEntities(loaded.asset.entities) }
                 runCatching { scene.removeEntities(loaded.asset.lightEntities) }
                 runCatching { assetLoader.destroyAsset(loaded.asset) }
@@ -97,14 +106,18 @@ internal class StudioFilamentMultiActorPreviewSession(
             throw failure
         }
 
-        val previous = loadedActors
-        loadedActors = staged.toList()
-        previous.asReversed().forEach { loaded ->
+        val retainedUris = nextActors.mapTo(hashSetOf()) { it.spec.uri }
+        val removed = loadedActors.filterNot { it.spec.uri in retainedUris }
+        loadedActors = nextActors.toList()
+        removed.asReversed().forEach { loaded ->
             scene.removeEntities(loaded.asset.entities)
             scene.removeEntities(loaded.asset.lightEntities)
             assetLoader.destroyAsset(loaded.asset)
         }
-        animationEpochNanos = 0L
+        loadedActors.forEach { loaded ->
+            applyActorTransform(loaded.asset, loaded.normalizedRoot, loaded.spec)
+        }
+        if (newlyLoaded.isNotEmpty()) animationEpochNanos = 0L
     }
 
     /** Apply live editor changes without reloading model geometry or textures. */
