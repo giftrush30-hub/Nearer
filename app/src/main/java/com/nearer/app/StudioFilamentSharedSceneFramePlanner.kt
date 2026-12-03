@@ -41,6 +41,13 @@ internal object StudioFilamentSharedSceneFramePlanner {
         if (actors.any { it.timelineStartMs < 0L || it.timelineEndMs <= it.timelineStartMs }) {
             errors += "Every shared-scene actor needs a valid positive visibility window."
         }
+        val maxSafeTimelineMs = Long.MAX_VALUE / 1_000L
+        if (actors.any {
+                it.timelineStartMs > maxSafeTimelineMs ||
+                    (it.timelineEndMs != Long.MAX_VALUE && it.timelineEndMs > maxSafeTimelineMs)
+            }) {
+            errors += "Shared-scene visibility timestamps exceed the supported microsecond range."
+        }
 
         val actorIds = actors.map { it.actorId }.toSet()
         val unknownSamples = animationSamples.map { it.actorId }.toSet() - actorIds
