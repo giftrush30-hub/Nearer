@@ -62,9 +62,9 @@ internal fun NeaRerHomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             HomeSectionHeading("Start here 👋", "What would you like to do?")
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
-                QuickAccessTile("Chats", "Your chats", "01", Modifier.weight(1f)) { onOpen("Chats") }
-                QuickAccessTile("Share", "Share things", "02", Modifier.weight(1f)) { onOpen("Share") }
-                QuickAccessTile("People", "Meet people", "03", Modifier.weight(1f)) { onOpen("People") }
+                QuickAccessTile("Chats", "Your chats", "💬", Modifier.weight(1f)) { onOpen("Chats") }
+                QuickAccessTile("Share", "Share things", "📁", Modifier.weight(1f)) { onOpen("Share") }
+                QuickAccessTile("People", "Meet people", "👋", Modifier.weight(1f)) { onOpen("People") }
             }
         }
 
@@ -122,7 +122,7 @@ private fun QuickAccessTile(
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 13.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(number, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(number, fontSize = 22.sp)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, color = NeaRerPalette.TextMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -186,7 +186,7 @@ private fun ComingSoonRow(title: String, description: String) {
                 shape = RoundedCornerShape(13.dp)
             ) {
                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                    Text("W", color = NeaRerPalette.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("👛", fontSize = 20.sp)
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
