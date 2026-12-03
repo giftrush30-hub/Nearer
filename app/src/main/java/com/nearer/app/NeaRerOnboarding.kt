@@ -2,6 +2,7 @@ package com.nearer.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -186,8 +187,13 @@ internal fun NeaRerOnboarding(
     var avatarId by remember { mutableStateOf("orbit") }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     val answers = remember { mutableStateMapOf<String, String>() }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) photoUri = uri
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            photoUri = uri
+        }
     }
     val photoBitmap by produceState<Bitmap?>(initialValue = null, photoUri) {
         value = photoUri?.let { uri ->
@@ -363,7 +369,7 @@ internal fun NeaRerOnboarding(
                         }
                         Spacer(Modifier.height(8.dp))
                     }
-                    Button(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)), shape = RoundedCornerShape(14.dp)) { Text(if (photoUri == null) "Choose your photo 📷" else "Choose another photo") }
+                    Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)), shape = RoundedCornerShape(14.dp)) { Text(if (photoUri == null) "Choose your photo 📷" else "Choose another photo") }
                     Text("No photo? No problem. You can change this any time.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 4 -> {
