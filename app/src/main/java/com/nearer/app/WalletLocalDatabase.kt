@@ -44,12 +44,14 @@ internal class WalletLocalDatabase(
                 encryption_version INTEGER NOT NULL CHECK(encryption_version = 1),
                 CHECK(
                     (reviewed_at IS NULL AND reviewed_recipient_ref IS NULL
-                     AND reviewed_amount_minor IS NULL AND reviewed_fee_minor IS NULL
-                     AND reviewed_currency_code IS NULL AND reviewed_currency_scale IS NULL)
+                     AND reviewed_recipient_ref_cipher IS NULL AND reviewed_amount_minor IS NULL
+                     AND reviewed_fee_minor IS NULL AND reviewed_currency_code IS NULL
+                     AND reviewed_currency_scale IS NULL)
                     OR
                     (reviewed_at IS NOT NULL AND reviewed_recipient_ref IS NOT NULL
-                     AND reviewed_amount_minor IS NOT NULL AND reviewed_fee_minor IS NOT NULL
-                     AND reviewed_currency_code IS NOT NULL AND reviewed_currency_scale IS NOT NULL)
+                     AND reviewed_recipient_ref_cipher IS NOT NULL AND reviewed_amount_minor IS NOT NULL
+                     AND reviewed_fee_minor IS NOT NULL AND reviewed_currency_code IS NOT NULL
+                     AND reviewed_currency_scale IS NOT NULL)
                 ),
                 PRIMARY KEY(owner_id, draft_id)
             )"""
@@ -174,12 +176,18 @@ internal class WalletLocalDatabase(
         "$ownerId\\u0000$recordId\\u0000$field".toByteArray(Charsets.UTF_8)
 
     private fun decryptDraftField(cursor: android.database.Cursor, column: String, ownerId: String, draftId: String, field: String): String? {
+        check(cursor.getInt(cursor.getColumnIndexOrThrow("encryption_version")) == FIELD_ENCRYPTION_VERSION) {
+            "Wallet draft encryption version is unsupported; data was not reset."
+        }
         val index = cursor.getColumnIndexOrThrow(column)
         if (cursor.isNull(index)) return null
         return fieldCipher.decrypt(cursor.getBlob(index), aad(ownerId, draftId, field))
     }
 
     private fun decryptHistoryField(cursor: android.database.Cursor, column: String, ownerId: String, recordId: String, field: String): String? {
+        check(cursor.getInt(cursor.getColumnIndexOrThrow("encryption_version")) == FIELD_ENCRYPTION_VERSION) {
+            "Wallet history encryption version is unsupported; data was not reset."
+        }
         val index = cursor.getColumnIndexOrThrow(column)
         if (cursor.isNull(index)) return null
         return fieldCipher.decrypt(cursor.getBlob(index), aad(ownerId, recordId, field))
