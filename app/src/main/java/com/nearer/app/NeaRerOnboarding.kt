@@ -207,6 +207,7 @@ internal fun NeaRerOnboarding(
             }
         }
     }
+    val selectedPhotoBitmap = photoBitmap
     val pages = listOf("Welcome", "Your name", "A little about you", "Your look", "Your NeaRer ID")
     val cleanName = normalizeNeaRerDisplayName(displayName)
     val canContinue = page != 1 || cleanName.isNotBlank()
@@ -334,8 +335,8 @@ internal fun NeaRerOnboarding(
                     }
                 }
                 3 -> {
-                    if (photoBitmap != null) {
-                        Image(photoBitmap.asImageBitmap(), contentDescription = "Your chosen profile photo", modifier = Modifier.size(112.dp).clip(CircleShape))
+                    if (selectedPhotoBitmap != null) {
+                        Image(selectedPhotoBitmap.asImageBitmap(), contentDescription = "Your chosen profile photo", modifier = Modifier.size(112.dp).clip(CircleShape))
                         Spacer(Modifier.height(10.dp))
                         Text("Lovely choice! 💛", color = Color(0xFFB9D7FF), fontSize = 13.sp)
                     } else {
