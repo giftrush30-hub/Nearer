@@ -119,9 +119,6 @@ internal class WifiDirectTcpTransferEngine(
             if (String(id, Charsets.UTF_8) != expectedTransferId) throw IOException("Transfer ID mismatch")
             val size = input.readLong()
             if (size < 0L) throw IOException("Invalid negative payload size")
-            if (expectedSizeBytes != null && size != expectedSizeBytes) {
-                throw IOException("Encrypted transfer size did not match the approved HyperTransfer offer")
-            }
             if (size > parent.usableSpace) throw IOException("Not enough free storage")
             if (!part.createNewFile()) throw IOException("Could not create temporary transfer file")
             val digest = MessageDigest.getInstance("SHA-256")
@@ -262,6 +259,9 @@ internal class WifiDirectTcpTransferEngine(
             val meta = java.nio.ByteBuffer.wrap(metadata)
             val size = meta.long
             if (size < 0L) throw IOException("Invalid negative payload size")
+            if (expectedSizeBytes != null && size != expectedSizeBytes) {
+                throw IOException("Encrypted transfer size did not match the approved HyperTransfer offer")
+            }
             val transferBytes = ByteArray(32).also(meta::get)
             val expectedBytes = expectedTransferId.lowercase().chunked(2).map { it.toInt(16).toByte() }.toByteArray()
             if (!MessageDigest.isEqual(transferBytes, expectedBytes)) throw IOException("Authenticated transfer ID mismatch")
