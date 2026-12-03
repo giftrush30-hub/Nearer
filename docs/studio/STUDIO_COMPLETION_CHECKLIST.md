@@ -1,0 +1,113 @@
+# NeaRer Studio completion checklist
+
+This is the acceptance checklist for the complete offline-first Studio vision. It is intentionally broader than the current 3D-character/export pull request. A checklist item is not complete merely because a screen, button, placeholder, or JVM policy test exists: the feature must work end-to-end and pass its relevant acceptance checks.
+
+## Product rules (apply to every Studio department)
+
+- [ ] Works offline after the app and any optional asset packs are installed.
+- [ ] No AI is used in the core movie editor or its rendering pipeline.
+- [ ] No cloud rendering, mandatory account, or remote service is required.
+- [ ] Beginner-first language: everyday labels, visible explanations, undo, safe defaults, and short lessons.
+- [ ] Advanced controls are optional and do not block a first-time user.
+- [ ] Preserve source media; never silently lower resolution, frame rate, bitrate, or quality to make export succeed.
+- [ ] Save projects safely and recover after interruption, low storage, or app closure.
+- [ ] Bound memory, storage, battery and thermal use; explain unsupported media clearly.
+- [ ] Keep Android 8+ compatibility as the target where the required platform APIs and libraries permit it.
+- [ ] Validate on representative low-, mid- and high-range physical Android devices before claiming device acceptance.
+
+## A. Everyday movie editing
+
+- [ ] Import video, photos, music, voice recordings and supported sound effects from the phone.
+- [ ] Arrange multiple clips and tracks on a clear timeline.
+- [ ] Trim, split, join, duplicate, delete, reorder, crop, rotate and resize clips.
+- [ ] Undo/redo, copy/paste, snapping, precise seeking and frame/time navigation.
+- [ ] Add titles, captions, subtitles, stickers, shapes and picture-in-picture.
+- [ ] Add transitions, fades, speed changes, freeze frames and keyframe animation.
+- [ ] Support complete project save, reopen, autosave and interruption recovery.
+- [x] Detect missing local video, photo and music sources and let the user reconnect them without silently discarding edits (PR #473, merged to main).
+- [ ] Provide a simple first-project walkthrough and explain each timeline action.
+
+## B. Visual design, colour and effects
+
+- [ ] Exposure, brightness, contrast, saturation, temperature, tint and colour balance.
+- [ ] Curves/LUT-style looks and a useful set of editable cinematic presets.
+- [ ] Blur, sharpen, glow, vignette, grain, shadows and light effects.
+- [ ] Blend modes, opacity, masks, feathering, layering and compositing.
+- [ ] Green-screen/chroma-key and manual background replacement.
+- [ ] Manual object isolation, tracking and keyframed masks where technically supported.
+- [ ] Ready-made practical effects (for example smoke, sparks, rain, fire and lightning) with adjustable placement and timing.
+- [ ] Validate alpha, orientation, edges, colour space and effects on light and dark backgrounds.
+
+## C. 3D characters and scene tools
+
+- [x] Local GLB character import foundations and bounded import validation.
+- [x] Multi-character storage and scene/export foundations, up to the current seven-actor limit.
+- [x] Character transforms, animation selection and per-character movie visibility windows.
+- [ ] Beginner-friendly character placement, rotation, scale, depth and movement controls.
+- [ ] Shared scene preview with the same transforms, animation, timing and appearance as final export.
+- [ ] Per-character opacity, masks and blend modes in both preview and export.
+- [ ] Multiple characters visible together with predictable depth, lighting and shadow behaviour.
+- [ ] Simple camera, background, lighting and environment controls.
+- [ ] Prepared character/prop/scene assets and a clear offline asset-pack management experience.
+- [ ] Explain unsupported GLB content and memory limits before a long render begins.
+
+## D. Voice, music and sound
+
+- [ ] Record voice-over locally and select an external microphone when supported.
+- [ ] Import, trim, split, move and mix multiple audio tracks.
+- [ ] Volume, fades, pan, noise reduction and practical EQ/compression controls.
+- [ ] Pitch/key monitor and manual pitch correction with natural-sounding defaults.
+- [ ] Voice polish and effects remain adjustable and do not overwrite source recordings.
+- [ ] Sound-effect and music placement with clear licensing/source information.
+- [ ] Timeline audio follows clip trims and speed changes correctly.
+- [ ] Check A/V sync, drift, clipping, sample-rate conversion and export playback.
+
+## E. Export, saving and performance
+
+- [x] Safe untouched-file copy path and guarded fast-transmux eligibility foundations.
+- [x] Export progress updates are throttled.
+- [ ] Export the supported MP4 profiles reliably, with audio/video timestamps preserved.
+- [ ] Fast paths are selected only when source tracks are demonstrably compatible.
+- [ ] Edited projects render effects at the intended quality; no silent quality reduction.
+- [ ] Cancel safely, recover or clean temporary files, and report storage failures in plain language.
+- [ ] Benchmark export time, peak memory, thermal behaviour and battery impact.
+- [ ] Verify real output files by decoding and playing them, not only by checking that export returned success.
+- [ ] Verify orientation, frame rate, audio sync, alpha/composite appearance and clip boundaries on physical devices.
+
+## F. Beginner Film School and creative workspace
+
+- [ ] First-time guided project: import, arrange, edit, add sound, save and export.
+- [ ] Short lessons for trimming, transitions, titles, colour, background removal and audio.
+- [ ] 3D character lessons that explain choosing a file, moving a character and setting when it appears.
+- [ ] Explain every advanced term in ordinary language and provide safe reset/undo.
+- [x] Offline help and searchable lessons.
+- [x] Illustrated Film School lessons, including save/resume guidance that explains why original source files must remain available.
+- [ ] Starter templates and reusable project/asset presets that remain editable.
+
+## G. Additional Studio workspace ideas from the broader brainstorm
+
+These are separate capabilities and must not be represented as delivered by the movie editor itself:
+
+- [ ] Graphics/design workspace with beginner-friendly creation and export tools.
+- [ ] PDF and book reader integration with clear hand-off to NeaRer Library.
+- [ ] Movie centre for organising locally stored finished videos.
+- [ ] Clear sharing hand-off to NeaRer Share without duplicating its transfer engine.
+
+## Current verified implementation snapshot
+
+The current main branch already contains foundational Filament multi-character work, including the GPU compositor foundation, multi-actor storage/export, actor selection, import-size and decoded-texture preflight protections, frame-rate handling, animation windows and character visibility windows. These are foundations, not proof that the full editor or all final visuals are complete.
+
+PR #468 is the current Studio integration draft; the older PR #444 and preview-only PR #466 were closed as superseded. PR #468 stages an isolated actor compositor for export, opacity/mask/blend processing, safer export/transmux handling, and live character-visibility preview. Its branch is synchronized with current main. Preview and export still do not share the same appearance compositor: the live preview does not yet show actor opacity, masks or blend modes exactly as export does. The standalone character preview still uses a 30-minute guide clock because it is not owned by a specific movie project's duration.
+
+PR #473's missing-media recovery is merged into main as `10a09cb4aa342c1120c3e30d682770b23eebb2cf`. The timeline checks saved video, photo and music document access, explains when a source is unavailable, and offers user-driven relinking. The selected replacement is not assumed to be identical to the original; the user is asked to review the resulting trim.
+
+## Required release gates
+
+1. **Automated correctness:** relevant JVM tests, Android manifest/build validation and database/offline regression checks pass on the exact final commit.
+2. **Native rendering correctness:** pixel fixtures validate orientation, alpha, blend modes, masks, ordering and transparent edges on real GLES output.
+3. **Actual movie correctness:** exported MP4s are decoded and played; clip boundaries, frame cadence and A/V sync are inspected.
+4. **Performance:** export duration, peak memory, thermal throttling and cancellation are measured on representative devices.
+5. **Device acceptance:** physical Android 8+ devices are tested, including a lower-memory device. Emulator checks alone do not satisfy this gate.
+6. **Integration:** sync with main, review all changed files and merge only after the above applicable gates pass.
+
+Do not claim the whole Studio is complete while any required release gate or core feature remains open. Do not claim a physical-device test, APK build, visual inspection or measured performance unless it actually happened.

@@ -32,4 +32,13 @@ class StudioFilamentPreviewClockTest {
         assertEquals(0L, clock.advance(50L, true))
         assertEquals(50L, clock.advance(150L, true))
     }
+    @Test
+    fun addingAnotherCharacterDoesNotRestartTheMovieClock() {
+        val clock = StudioFilamentPreviewClock()
+        assertEquals(0L, clock.advance(1_000_000_000L, true))
+        assertEquals(2_000_000_000L, clock.advance(3_000_000_000L, true))
+        // Roster changes retain this clock instance; a new actor joins the current timeline.
+        assertEquals(2_500_000_000L, clock.advance(3_500_000_000L, true))
+    }
+
 }
