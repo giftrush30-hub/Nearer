@@ -27,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -107,8 +108,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         scenePreferences.edit().putInt("animation_index", animationIndex).apply()
         StudioFilamentMovieActorStore.updateAnimation(context, selectedActorIndex, animationIndex)
         sceneActors = StudioFilamentMovieActorStore.load(context)
-    }
-    LaunchedEffect(modelScale, modelRotationY, modelHeight, selectedActorIndex) {
+    }    LaunchedEffect(modelScale, modelRotationY, modelHeight, selectedActorIndex) {
         delay(180)
         scenePreferences.edit().putFloat("scale", modelScale)
             .putFloat("rotation_y", modelRotationY).putFloat("height", modelHeight).apply()
@@ -137,12 +137,6 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     }
     LaunchedEffect(previewSession, selectedActorIndex) {
         animationCount = previewSession?.animationCount(selectedActorIndex) ?: 0
-    }
-    DisposableEffect(viewer, previewSession) {
-        val sessionAtThisLifecycle = previewSession
-        onDispose {
-            runCatching { sessionAtThisLifecycle?.close() }
-        }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -219,17 +213,31 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         }
     }
 
+    // A remembered Choreographer callback outlives recompositions. Read the latest
+    // viewer/session/play state instead of capturing the initial null/playing values.
+    val currentViewer by rememberUpdatedState(viewer)
+    val currentPreviewSession by rememberUpdatedState(previewSession)
+    val currentAnimationPlaying by rememberUpdatedState(animationPlaying)
+    val frameLoopActive = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val frameCallback = remember {
         object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
-                previewSession?.render(frameTimeNanos, animationPlaying) ?: viewer?.render(frameTimeNanos)
-                Choreographer.getInstance().postFrameCallback(this)
+                if (!frameLoopActive.get()) return
+                currentPreviewSession?.render(frameTimeNanos, currentAnimationPlaying)
+                    ?: currentViewer?.render(frameTimeNanos)
+                if (frameLoopActive.get()) Choreographer.getInstance().postFrameCallback(this)
             }
         }
     }
     DisposableEffect(frameCallback) {
+        frameLoopActive.set(true)
         Choreographer.getInstance().postFrameCallback(frameCallback)
-        onDispose { Choreographer.getInstance().removeFrameCallback(frameCallback) }
+        onDispose {
+            // Stop callbacks before releasing the extra gltfio assets and their shared Engine.
+            frameLoopActive.set(false)
+            Choreographer.getInstance().removeFrameCallback(frameCallback)
+            runCatching { currentPreviewSession?.close() }
+        }
     }
 
     Column(
@@ -237,8 +245,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("‹  BACK", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("‹  BACK", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("3D SCENE STUDIO", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
@@ -367,8 +374,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         Text("RESET CHARACTER POSITION")
                     }
                     Text("CHARACTER VISIBILITY · WHEN IT APPEARS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("Visibility percentages use the finished movie's actual duration during export.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
-                    Text("START · ${(visibilityStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("Visibility percentages use the finished movie's actual duration during export.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)                    Text("START · ${(visibilityStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = visibilityStart,
                         onValueChange = { visibilityStart = it.coerceAtMost(visibilityEnd - 0.01f) },
