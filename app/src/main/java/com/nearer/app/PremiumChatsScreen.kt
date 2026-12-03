@@ -158,6 +158,8 @@ internal fun PremiumChatsScreen(
     var pendingDeleteMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var pendingDeleteForEveryone by remember { mutableStateOf<ChatMessage?>(null) }
     var pendingForwardMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var showMessageSearch by remember(selectedMeshRecipientId) { mutableStateOf(false) }
+    var messageSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
     val context = LocalContext.current
     pendingForwardMessage?.let { source ->
         AlertDialog(
@@ -232,9 +234,10 @@ internal fun PremiumChatsScreen(
     val activeName = selectedRecipient?.displayName
         ?: selectedMeshRecipientId?.let { "NeaRer ${it.takeLast(4)}" }
         ?: connectedDeviceName
-    val visibleMessages = selectedMeshRecipientId?.let { conversationId ->
+    val conversationMessages = selectedMeshRecipientId?.let { conversationId ->
         messages.filter { it.conversationId == conversationId }
     } ?: messages
+    val visibleMessages = ChatConversationSearchPolicy.filter(conversationMessages, messageSearchQuery)
     // File transfer still uses the single active direct endpoint. Never offer it
     // when another direct peer is selected or when the selected peer is remote.
     val directConversation = chatReady && (
@@ -353,6 +356,10 @@ internal fun PremiumChatsScreen(
                         Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         Text(activeName ?: "Choose a nearby person", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
+                    TextButton(onClick = {
+                        showMessageSearch = !showMessageSearch
+                        messageSearchQuery = ""
+                    }) { Text(if (showMessageSearch) "Close" else "Search") }
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
                         Text(
                             if (selectedRecipientUnavailable) "LINK LOST"
@@ -364,6 +371,18 @@ internal fun PremiumChatsScreen(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                         )
                     }
+                }
+
+                if (showMessageSearch) {
+                    OutlinedTextField(
+                        value = messageSearchQuery,
+                        onValueChange = { messageSearchQuery = it.take(80) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Find a message") },
+                        placeholder = { Text("Type a word or phrase") },
+                        shape = RoundedCornerShape(14.dp)
+                    )
                 }
 
                 if (meshRecipients.isNotEmpty()) {
@@ -430,7 +449,7 @@ internal fun PremiumChatsScreen(
                 }
 
                 if (chatAvailable || selectedRecipientUnavailable) {
-                    if (visibleMessages.isEmpty()) {
+                    if (conversationMessages.isEmpty()) {
                         Surface(shape = RoundedCornerShape(18.dp), color = NeaRerPalette.Midnight) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -449,9 +468,17 @@ internal fun PremiumChatsScreen(
                                 )
                             }
                         }
+                    } else if (visibleMessages.isEmpty()) {
+                        Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(14.dp)) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("No messages found", color = White, fontWeight = FontWeight.Bold)
+                                Text("Try another word or clear your search.", color = Muted, fontSize = 11.sp)
+                                TextButton(onClick = { messageSearchQuery = "" }) { Text("Clear search") }
+                            }
+                        }
                     } else {
                         Column(
-                            modifier = Modifier.fillMaxWidth().height(230.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 230.dp, max = 400.dp).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             visibleMessages.forEach { message ->
@@ -998,7 +1025,7 @@ private fun PremiumChatsInboxScreen(
                             )
                             Text(
                                 when {
-                                    recipient?.isDirect == true -> "ONLINE"
+                                    recipient?.isDirect == true -> "NEARBY"
                                     recipient != null -> "THROUGH OTHERS"
                                     else -> "OFFLINE"
                                 },
