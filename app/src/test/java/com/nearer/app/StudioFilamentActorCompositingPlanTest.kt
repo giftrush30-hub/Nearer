@@ -88,8 +88,9 @@ class StudioFilamentActorCompositingPlanTest {
             blendMode = StudioVisualBlendMode.NORMAL
         )
         assertEquals(0.55f, output.alpha, 0.0001f)
-        assertEquals((0.25f * 0.4f * 0.2f + 0.75f * 0.5f * 0.8f + 0.5f * 0.4f * 0.8f) / 0.55f,
-            output.red, 0.0001f)
+        assertEquals(((1f - 0.25f) * 0.4f * 0.2f +
+            (1f - 0.4f) * 0.25f * 0.8f +
+            0.25f * 0.4f * 0.8f) / 0.55f, output.red, 0.0001f)
     }
 
     @Test fun enforcesActorOpacityMaskAndMemoryBudgets() {
