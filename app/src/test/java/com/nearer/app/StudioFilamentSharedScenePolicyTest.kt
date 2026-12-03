@@ -19,9 +19,8 @@ class StudioFilamentSharedScenePolicyTest {
             StudioFilamentMultiActorFramePolicy.validate(3840, 2160, roster)
                 .any { it.contains("GPU target budget") }
         )
-        assertTrue(
-            StudioFilamentSharedScenePolicy.validate(3840, 2160, roster).isEmpty()
-        )
+        val sharedSceneErrors = StudioFilamentSharedScenePolicy.validate(3840, 2160, roster)
+        assertTrue(sharedSceneErrors.any { it.contains("Actor compositing target budget") })
     }
 
     @Test
