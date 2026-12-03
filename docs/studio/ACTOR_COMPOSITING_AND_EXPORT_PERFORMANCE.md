@@ -14,7 +14,7 @@ The next compositor contract uses:
 - existing Studio GPU blend equations and mask rasterization as the CPU/GPU reference contract;
 - explicit alpha conversion at the Filament-to-blend boundary and pixel fixtures on dark/light backgrounds.
 
-StudioFilamentActorCompositingPlanner now validates the seven-actor ceiling, opacity, mask count, stable layer bits, light channels, and a conservative 16-byte-per-pixel target estimate. The 128 MiB target ceiling means 4K is rejected for this three-target pipeline; implementation must choose a smaller supported render size or a separately measured lower-memory path. Media3's own texture pool and driver allocations are additional and must be included before device acceptance.
+StudioFilamentActorCompositingPlanner now validates the seven-actor ceiling, opacity, mask count, stable layer bits, light channels, and a conservative 16-byte-per-pixel target estimate. The 120 MiB target ceiling means 4K is rejected for this three-target pipeline; implementation must choose a smaller supported render size or a separately measured lower-memory path. Media3's own texture pool and driver allocations are additional and must be included before device acceptance.
 
 The planner and pixel oracle are implemented and JVM-testable. The native multi-pass renderer, actor visibility assignment, actor light-channel assignment, mask upload, and preview/export integration are still pending; do not describe opacity/masks/blend modes as working in the 3D actor editor yet.
 
