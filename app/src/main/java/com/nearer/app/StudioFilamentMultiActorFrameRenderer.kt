@@ -2,7 +2,7 @@ package com.nearer.app
 
 /**
  * One locally imported actor in a multi-character Studio scene.
- * Actors render into independent transparent GPU textures; no CPU readback or movie-frame cache.
+ * The shared Filament renderer currently draws the roster together; independent appearance passes are the next compositor stage.
  */
 internal data class StudioFilamentMovieActor(
     val actorId: String,
