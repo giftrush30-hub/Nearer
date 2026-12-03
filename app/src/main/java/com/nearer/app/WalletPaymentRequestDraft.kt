@@ -21,6 +21,9 @@ data class WalletPaymentRequestTerms(
         require(targetPublicId == null || targetPublicId.matches(PUBLIC_ID_PATTERN)) {
             "Target NeaRer ID is invalid."
         }
+        require(targetPublicId == null || targetPublicId != requesterPublicId) {
+            "You cannot request money from your own NeaRer ID."
+        }
         require(amount == null || amount.isPositive()) {
             "A fixed request amount must be positive."
         }
@@ -151,13 +154,18 @@ data class WalletPaymentRequestSharePayload(
     val expiresAtEpochMillis: Long
 ) {
     init {
-        require(requestId.isNotBlank())
-        require(requesterPublicId.isNotBlank())
-        require(targetPublicId == null || targetPublicId.isNotBlank())
+        require(requestId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{7,127}")))
+        require(requesterPublicId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{2,63}")))
+        require(
+            targetPublicId == null ||
+                (targetPublicId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._:-]{2,63}")) &&
+                    targetPublicId != requesterPublicId)
+        )
         require(amountMinorUnits == null || amountMinorUnits > 0L)
         require(currencyCode.matches(Regex("[A-Z]{3}")))
         require(currencyScale in 0..4)
         require(note.length <= WalletPaymentRequestTerms.MAX_NOTE_LENGTH)
+        require(note.none { it.isISOControl() })
         require(expiresAtEpochMillis > 0L)
     }
 
