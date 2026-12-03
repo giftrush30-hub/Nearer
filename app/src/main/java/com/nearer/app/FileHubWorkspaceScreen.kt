@@ -145,7 +145,7 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
     val current = stack.lastOrNull()
     // SAF providers can be slow and may represent very large folders. Query and
     // snapshot row metadata on IO, never while Compose is drawing the screen.
-    LaunchedEffect(current, query, refreshKey) {
+    LaunchedEffect(current, refreshKey) {
         listing = current != null
         listingFailed = false
         val result = withContext(Dispatchers.IO) {
@@ -159,8 +159,7 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
                         sizeBytes = if (file.isDirectory) 0L else file.length(),
                         lastModifiedAt = file.lastModified()
                     )
-                }.filter { query.isBlank() || it.name.orEmpty().contains(query.trim(), ignoreCase = true) }
-                    .sortedWith(compareByDescending<HubFileEntry> { it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
+                }.sortedWith(compareByDescending<HubFileEntry> { it.isDirectory }.thenBy { it.name?.lowercase().orEmpty() })
             }
         }
         result.onSuccess { loaded ->
@@ -172,6 +171,8 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
         }
         listing = false
     }
+    // Search cached names in memory; typing never triggers another storage-provider scan.
+    val visibleEntries = entries.filter { query.isBlank() || it.name.orEmpty().contains(query.trim(), ignoreCase = true) }
 
     fun openFile(file: DocumentFile) {
         runCatching {
@@ -242,7 +243,7 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
                         Text("Check that Android still allows access, then choose the folder again.", color = Muted, fontSize = 11.sp)
                     }
                 }
-                entries.isEmpty() -> {
+                visibleEntries.isEmpty() -> {
                     Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (query.isBlank()) "This folder is empty" else "No matching files", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text("Choose another folder or create a folder to organise your files.", color = Muted, fontSize = 11.sp)
@@ -250,7 +251,7 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
                 }
                 else -> {
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        items(entries, key = { it.document.uri.toString() }) { item ->
+                        items(visibleEntries, key = { it.document.uri.toString() }) { item ->
                             val file = item.document
                             Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                                 Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
