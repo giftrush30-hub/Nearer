@@ -286,7 +286,10 @@ internal class StudioFilamentSharedSceneRenderer(
         val settings = loaded.spec.transform
         val user = FloatArray(16)
         Matrix.setIdentityM(user, 0)
-        Matrix.translateM(user, 0, 0f, settings.verticalOffset, 0f)
+        val rank = orderedActors.indexOfFirst { it.actorId == loaded.spec.actorId }
+        check(rank >= 0) { "Actor ${loaded.spec.actorId} is missing from the shared render order." }
+        val depthOffset = StudioFilamentActorDepthPlanner.offsetForRank(rank, orderedActors.size)
+        Matrix.translateM(user, 0, 0f, settings.verticalOffset, depthOffset)
         Matrix.rotateM(user, 0, settings.rotationYDegrees, 0f, 1f, 0f)
         Matrix.scaleM(user, 0, settings.scale, settings.scale, settings.scale)
         val combined = FloatArray(16)
