@@ -196,10 +196,21 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val now = System.currentTimeMillis()
+                    val senderId = NeaRerIdentity.normalize(requesterPublicId)
+                        ?: throw IllegalArgumentException("Your NeaRer ID is not ready yet.")
+                    val recipientId = NeaRerIdentity.normalize(enteredRecipientReference)
+                        ?: throw IllegalArgumentException("Enter a valid NeaRer ID.")
                     val terms = WalletDraftTerms(
-                        recipientReference = enteredRecipientReference,
+                        recipientReference = recipientId,
                         amount = WalletMoney.parseDecimal(enteredAmountText, WalletCurrency.NGN),
                         fee = WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN)
+                    )
+                    WalletInternalTransferIntent(
+                        transferId = UUID.randomUUID().toString(),
+                        senderNeaRerId = senderId,
+                        recipientNeaRerId = recipientId,
+                        amount = terms.amount,
+                        fee = terms.fee
                     )
                     val draft = WalletPaymentDraft(
                         draftId = UUID.randomUUID().toString(),
@@ -223,7 +234,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                     drafts = it
                     recipientReference = ""
                     amountText = ""
-                    feedback = "Draft saved on this device. It has NOT been sent and no money has moved."
+                    feedback = "Transfer details saved on this phone. They have NOT been sent; no money has moved."
                     feedbackIsError = false
                 },
                 onFailure = {
@@ -349,28 +360,28 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "SAVE FOR LATER",
+                    "SEND TO A NEARER",
                     color = palette.Gold,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp
                 )
                 Text(
-                    "Save these details on this phone. Nothing is sent and no money moves.",
+                    "Enter the other person’s NeaRer ID and amount. You can save the details now; sending is not connected yet.",
                     color = palette.TextMuted,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
                 )
                 OutlinedTextField(
                     value = recipientReference,
-                    onValueChange = { recipientReference = it.take(129) },
+                    onValueChange = { recipientReference = it.take(20) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Person’s reference") },
-                    placeholder = { Text("Enter a reference you recognise") }
+                    label = { Text("Recipient NeaRer ID") },
+                    placeholder = { Text("Enter their NeaRer ID") }
                 )
                 Text(
-                    "This is only a reminder label. It does not verify who the person is.",
+                    "Check the ID carefully. A saved draft does not find or verify the person.",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
@@ -385,11 +396,11 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                 )
                 Button(
                     onClick = { saveOfflineDraft() },
-                    enabled = ownerId != null && !isSaving &&
-                        recipientReference.isNotBlank() && amountText.isNotBlank(),
+                    enabled = ownerId != null && requesterPublicId != null && !isSaving &&
+                        NeaRerIdentity.normalize(recipientReference) != null && amountText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isSaving) "Saving draft…" else "Save on this phone")
+                    Text(if (isSaving) "Saving…" else "Save transfer details")
                 }
                 Text(
                     "Enter the amount in Nigerian naira (₦).",
