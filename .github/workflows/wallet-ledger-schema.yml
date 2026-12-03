@@ -1,4 +1,4 @@
-name: Wallet ledger schema validation
+name: Wallet ledger and idempotency validation
 
 on:
   pull_request:
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 jobs:
-  sqlite-ledger-integrity:
+  sqlite-wallet-integrity:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -27,5 +27,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - name: Run Wallet ledger SQLite tests
+      - name: Test ledger schema constraints
         run: python tools/wallet/test_ledger_schema.py
+      - name: Test idempotent retries and concurrency
+        run: python tools/wallet/test_idempotency_reference.py
