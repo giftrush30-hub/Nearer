@@ -156,11 +156,12 @@ internal class StudioFilamentMultiActorPreviewSession(
         loadedActors.forEach { loaded ->
             val visible = StudioFilamentPreviewVisibilityPolicy.isVisibleAt(loaded.spec, elapsedMs)
             if (visible && !loaded.attached) {
-                scene.addEntities(loaded.asset.entities)
                 try {
+                    scene.addEntities(loaded.asset.entities)
                     scene.addEntities(loaded.asset.lightEntities)
                     loaded.attached = true
                 } catch (failure: Throwable) {
+                    runCatching { scene.removeEntities(loaded.asset.lightEntities) }
                     runCatching { scene.removeEntities(loaded.asset.entities) }
                     throw failure
                 }
