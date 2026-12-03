@@ -110,12 +110,21 @@ internal class AndroidKeystoreWalletFieldCipher(
     }
 
     private fun ensureMarkerExists() {
-        if (!markerFile.exists()) {
-            try {
-                markerFile.writeText(MARKER_CONTENT)
+        if (markerFile.exists()) {
+            val marker = try {
+                markerFile.readText()
             } catch (failure: Exception) {
-                throw GeneralSecurityException("Wallet key state could not be verified.", failure)
+                throw GeneralSecurityException("Wallet key state could not be read safely.", failure)
             }
+            if (marker != MARKER_CONTENT) {
+                throw GeneralSecurityException("Wallet key-state marker is damaged. Existing encrypted data was preserved.")
+            }
+            return
+        }
+        try {
+            markerFile.writeText(MARKER_CONTENT)
+        } catch (failure: Exception) {
+            throw GeneralSecurityException("Wallet key state could not be verified.", failure)
         }
     }
 
