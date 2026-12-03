@@ -42,7 +42,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class HubFileAction(val file: DocumentFile, val action: String)
+private data class HubFileAction(val entry: HubFileEntry, val action: String) {
+    val file: DocumentFile get() = entry.document
+}
 private data class HubFileEntry(
     val document: DocumentFile,
     val name: String?,
@@ -174,16 +176,16 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
     // Search cached names in memory; typing never triggers another storage-provider scan.
     val visibleEntries = entries.filter { query.isBlank() || it.name.orEmpty().contains(query.trim(), ignoreCase = true) }
 
-    fun openFile(file: DocumentFile) {
+    fun openFile(entry: HubFileEntry) {
         runCatching {
-            val mime = file.type ?: "*/*"
-            context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(file.uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            val mime = entry.mimeType ?: "*/*"
+            context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(entry.document.uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         }
     }
 
-    fun shareFile(file: DocumentFile) {
+    fun shareFile(entry: HubFileEntry) {
         runCatching {
-            val send = Intent(Intent.ACTION_SEND).setType(file.type ?: "*/*").putExtra(Intent.EXTRA_STREAM, file.uri)
+            val send = Intent(Intent.ACTION_SEND).setType(entry.mimeType ?: "*/*").putExtra(Intent.EXTRA_STREAM, entry.document.uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             context.startActivity(Intent.createChooser(send, "Share with NeaRer"))
         }
@@ -259,14 +261,14 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
                                         Text(if (item.isDirectory) "▣" else "▤", color = Mint, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                                     }
                                     Column(Modifier.weight(1f).clickable {
-                                        if (item.isDirectory) { stack.add(file); query = ""; refreshKey++ } else openFile(file)
+                                        if (item.isDirectory) { stack.add(file); query = ""; refreshKey++ } else openFile(item)
                                     }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(item.name ?: "Unnamed item", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                         Text(if (item.isDirectory) "FOLDER" else "${item.mimeType ?: "FILE"} · ${formatHubBytes(item.sizeBytes)}", color = Muted, fontSize = 9.sp)
                                     }
-                                    Text("↗", color = Mint, fontSize = 16.sp, modifier = Modifier.clickable { if (item.isDirectory) { stack.add(file); query = ""; refreshKey++ } else openFile(file) }.padding(4.dp))
+                                    Text("↗", color = Mint, fontSize = 16.sp, modifier = Modifier.clickable { if (item.isDirectory) { stack.add(file); query = ""; refreshKey++ } else openFile(item) }.padding(4.dp))
                                     Text("⋯", color = Gold, fontSize = 19.sp, modifier = Modifier.clickable {
-                                        pendingAction = HubFileAction(file, "menu")
+                                        pendingAction = HubFileAction(item, "menu")
                                     }.padding(4.dp))
                                 }
                             }
@@ -290,8 +292,24 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
             text = { TextField(value = newFolderName, onValueChange = { newFolderName = it }, singleLine = true, placeholder = { Text("Folder name") }) },
             confirmButton = { TextButton(onClick = {
                 val name = newFolderName.trim()
-                if (name.isNotEmpty()) current?.createDirectory(name)
-                showCreateFolder = false; refreshKey++
+                if (name.isNotEmpty()) {
+                    val parent = current
+                    showCreateFolder = false
+                    transferStatus = "Creating folder…"
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { parent?.createDirectory(name) ?: error("Android could not create that folder.") }
+                        }
+                        result.onSuccess {
+                            transferStatus = "Folder created."
+                            refreshKey++
+                        }.onFailure {
+                            transferStatus = it.message ?: "Folder could not be created."
+                        }
+                    }
+                } else {
+                    showCreateFolder = false
+                }
             }) { Text("CREATE", color = Mint) } },
             dismissButton = { TextButton(onClick = { showCreateFolder = false }) { Text("CANCEL", color = Muted) } },
             containerColor = Panel
@@ -299,14 +317,16 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
     }
 
     if (pendingAction?.action == "menu") {
-        val file = pendingAction!!.file
+        val action = pendingAction!!
+        val entry = action.entry
+        val file = entry.document
         AlertDialog(onDismissRequest = { pendingAction = null },
-            title = { Text(file.name ?: "File options", color = White) },
-            text = { Text(if (file.isDirectory) "Folder · last changed ${file.lastModified()}" else "${file.type ?: "File"} · ${formatHubBytes(file.length())} · modified ${file.lastModified()}", color = Muted) },
+            title = { Text(entry.name ?: "File options", color = White) },
+            text = { Text(if (entry.isDirectory) "Folder · last changed ${entry.lastModifiedAt}" else "${entry.mimeType ?: "File"} · ${formatHubBytes(entry.sizeBytes)} · modified ${entry.lastModifiedAt}", color = Muted) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
                     Row {
-                        TextButton(onClick = { shareFile(file); pendingAction = null }) { Text("SHARE", color = Mint) }
+                        TextButton(onClick = { shareFile(entry); pendingAction = null }) { Text("SHARE", color = Mint) }
                         TextButton(onClick = { renameValue = file.name.orEmpty(); pendingAction = HubFileAction(file, "rename") }) { Text("RENAME", color = Gold) }
                         TextButton(onClick = { pendingAction = HubFileAction(file, "delete-confirm") }) { Text("DELETE", color = Gold) }
                     }
@@ -332,7 +352,15 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
         AlertDialog(onDismissRequest = { pendingAction = null },
             title = { Text("Delete this item?", color = White) },
             text = { Text("This removes the selected item from the folder. This action may not be reversible.", color = Muted) },
-            confirmButton = { TextButton(onClick = { file.delete(); pendingAction = null; refreshKey++ }) { Text("DELETE", color = Gold) } },
+            confirmButton = { TextButton(onClick = {
+                pendingAction = null
+                transferStatus = "Deleting item…"
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { runCatching { file.delete().also { deleted -> if (!deleted) error("Android could not delete this item.") } } }
+                    result.onSuccess { transferStatus = "Item deleted."; refreshKey++ }
+                        .onFailure { transferStatus = it.message ?: "Item could not be deleted." }
+                }
+            }) { Text("DELETE", color = Gold) } },
             dismissButton = { TextButton(onClick = { pendingAction = null }) { Text("CANCEL", color = Muted) } },
             containerColor = Panel
         )
@@ -345,8 +373,19 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
             text = { TextField(value = renameValue, onValueChange = { renameValue = it }, singleLine = true) },
             confirmButton = { TextButton(onClick = {
                 val name = renameValue.trim()
-                if (name.isNotEmpty()) file.renameTo(name)
-                pendingAction = null; refreshKey++
+                if (name.isNotEmpty()) {
+                    pendingAction = null
+                    transferStatus = "Renaming item…"
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { file.renameTo(name).also { renamed -> if (!renamed) error("Android could not rename this item.") } }
+                        }
+                        result.onSuccess { transferStatus = "Item renamed."; refreshKey++ }
+                            .onFailure { transferStatus = it.message ?: "Item could not be renamed." }
+                    }
+                } else {
+                    pendingAction = null
+                }
             }) { Text("SAVE", color = Mint) } },
             dismissButton = { TextButton(onClick = { pendingAction = null }) { Text("CANCEL", color = Muted) } },
             containerColor = Panel
