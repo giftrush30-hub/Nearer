@@ -80,4 +80,21 @@ class Studio3DAnimationExportPlanTest {
         assertEquals(31, plan.frameCount)
         assertEquals(1_000_000L, plan.frameAt(30).presentationTimeUs)
     }
+
+    @Test fun samplesAnimationClockAtSixtyFramesPerSecondWithoutThirtyFpsQuantization() {
+        val track = Studio3DAnimationExportTrack("hero", "Walk", 0L, 1_000L, 2_000L)
+        val plan = requireNotNull(
+            Studio3DAnimationExportPlan.compile(
+                1_000L,
+                Studio3DAnimationExportPlan.MAX_FRAME_RATE,
+                listOf(track)
+            ).plan
+        )
+        assertEquals(60, plan.frameCount)
+        assertEquals(16_666L, plan.frameAt(1).presentationTimeUs)
+        assertEquals(33_333L, plan.frameAt(2).presentationTimeUs)
+        assertEquals(50_000L, plan.frameAt(3).presentationTimeUs)
+        assertEquals(1, plan.frameAt(3).activeAnimations.size)
+        assertEquals(50_000L, plan.frameAt(3).activeAnimations.single().animationTimeUs)
+    }
 }
