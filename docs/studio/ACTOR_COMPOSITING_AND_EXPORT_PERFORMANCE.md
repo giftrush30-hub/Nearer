@@ -53,3 +53,8 @@ The actor appearance pass now snapshots and restores the Media3 context's curren
 The actor appearance compositor now treats GL setup as a transaction. If backdrop texture allocation, shader compilation, program linking, required attribute/uniform lookup, or the final GL error check fails, it deletes any program and backdrop texture created so far and resets its handles before rethrowing. Vertex and fragment shader objects are also deleted on both successful linking and fragment-stage compilation failure. This matters because a constructor that throws cannot be reached by the caller's normal `close()` cleanup path.
 
 This is resource-lifecycle hardening, not proof that the shader renders correctly. Native GLES pixel fixtures and on-device export inspection are still required.
+
+
+## Shared Filament setup and framebuffer failure paths
+
+The shared-scene renderer now saves the active texture unit and that unit's 2D binding before allocating its imported RGBA8 output texture. It performs allocation on texture unit 0, restores the prior unit-0 binding, and restores the previously active unit. If allocation fails after creating the GL texture, it deletes that partial texture before propagating the error. Per-actor rendering also restores Media3's bound framebuffer in a `finally` block, including render/fence failures. These changes reduce cross-effect GL state leakage and partial-resource leaks; they do not replace native GL-state/pixel tests.
