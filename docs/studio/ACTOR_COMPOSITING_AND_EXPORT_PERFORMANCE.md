@@ -16,7 +16,7 @@ The next compositor contract uses:
 
 StudioFilamentActorCompositingPlanner now validates the seven-actor ceiling, opacity, mask count, stable layer bits, light channels, and a conservative 16-byte-per-pixel target estimate. The 120 MiB target ceiling means 4K is rejected for this three-target pipeline; implementation must choose a smaller supported render size or a separately measured lower-memory path. Media3's own texture pool and driver allocations are additional and must be included before device acceptance.
 
-The planner and pixel oracle are implemented and JVM-testable. The shared-scene renderer now assigns each actor its own Filament visibility bit and light channel, and includes embedded actor lights in the scene. The actual isolated render/composite loop, actor opacity application, mask upload, and preview/export integration are still pending; do not describe opacity/masks/blend modes as working in the 3D actor editor yet.
+The planner and pixel oracle are implemented and JVM-testable. The shared-scene renderer now assigns each actor its own Filament visibility bit and light channel, and includes embedded actor lights in the scene. Per-character opacity, normalized feathered-ellipse mask settings, and the existing seven blend-mode enum are now persisted in the local actor roster, validated/clamped on load and save, and carried into the movie actor model. This is storage/model plumbing only: the visible controls, isolated render/composite loop, mask upload, actual opacity/blend application, and preview/export parity are still pending. Do not describe these appearance controls as visually working in the 3D actor editor yet.
 
 ## 2. Preview/export parity
 
