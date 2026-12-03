@@ -10,7 +10,10 @@ internal data class StudioFilamentMovieActor(
     val zIndex: Int,
     val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings(),
     val timelineStartMs: Long = 0L,
-    val timelineEndMs: Long = Long.MAX_VALUE
+    val timelineEndMs: Long = Long.MAX_VALUE,
+    val opacity: Float = 1f,
+    val mask: StudioFilamentActorMask = StudioFilamentActorMask(),
+    val blendMode: StudioVisualBlendMode = StudioVisualBlendMode.NORMAL
 )
 
 /**
