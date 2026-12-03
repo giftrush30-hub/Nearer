@@ -4865,7 +4865,7 @@ private fun NeaRerHome(
         )
     }
     var draft by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableStateOf("Chats") }
+    var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     var shareSection by remember { mutableStateOf("Files") }
     LaunchedEffect(selectedTab, shareSection, context) {
         if (selectedTab == "Share" && shareSection == "Hub" && !folderPreferencesLoaded) {
