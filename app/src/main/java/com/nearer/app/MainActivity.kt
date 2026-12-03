@@ -748,6 +748,7 @@ class MainActivity : ComponentActivity() {
     private var activeGame by mutableStateOf<LudoNetworkMatch?>(null)
     private val gameChatMessages = mutableStateListOf<String>()
     private val receivedFiles = mutableStateListOf<ReceivedFile>()
+    private var receivedFilesRestoreStarted = false
     private val nearbyTransferHistory = mutableStateListOf<NearbyTransferRecord>()
     private var activeOutgoingFileName = "shared-file"
     private var activeOutgoingFileBytes = 0L
@@ -1806,35 +1807,90 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreReceivedFiles() {
-        receivedFiles.clear()
-        val folder = File(filesDir, "received")
-        if (!folder.exists()) return
-        val canonicalFolder = runCatching { folder.canonicalFile }.getOrNull() ?: return
-        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-        val savedEntries = ReceivedFileCatalogPolicy.decode(preferences.getString("received_file_catalog_v1", null))
-            .associateBy { it.relativePath }
-        val files = folder.listFiles()
-            ?.filter { file -> file.isFile && !file.name.startsWith(".") }
-            ?.sortedByDescending { it.lastModified() }
-            ?.take(ReceivedFileCatalogPolicy.MAX_ENTRIES)
-            .orEmpty()
-        val repairedEntries = ArrayList<ReceivedFileCatalogEntry>()
-        files.forEach { file ->
-            val canonical = runCatching { file.canonicalFile }.getOrNull() ?: return@forEach
-            if (canonical.parentFile != canonicalFolder || !canonical.isFile) return@forEach
-            val saved = savedEntries[canonical.name]?.takeIf { it.sizeBytes == canonical.length() }
-            val displayName = saved?.displayName ?: ReceivedFileCatalogPolicy.legacyDisplayName(canonical.name)
-            val isBundle = saved?.isAppBundle ?: isNeaRerAppBundle(canonical)
-            val entry = ReceivedFileCatalogPolicy.create(
-                displayName, canonical.name, canonical.length(), canonical.lastModified(), isBundle
-            ) ?: return@forEach
-            repairedEntries.add(entry)
-            receivedFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle))
+        if (receivedFilesRestoreStarted) return
+        receivedFilesRestoreStarted = true
+        lifecycleScope.launch {
+            val snapshot = try {
+                withContext(Dispatchers.IO) {
+                    android.os.Trace.beginSection("NeaRer.scanReceivedFiles")
+                    try {
+                        val folder = File(filesDir, "received")
+                        if (!folder.exists()) {
+                            ReceivedFilesRestoreSnapshot(emptyList(), emptyList())
+                        } else {
+                            val canonicalFolder = runCatching { folder.canonicalFile }.getOrNull()
+                            if (canonicalFolder == null) {
+                                ReceivedFilesRestoreSnapshot(emptyList(), emptyList())
+                            } else {
+                                val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                                val savedEntries = ReceivedFileCatalogPolicy.decode(
+                                    preferences.getString("received_file_catalog_v1", null)
+                                ).associateBy { it.relativePath }
+                                val restoredFiles = ArrayList<ReceivedFile>()
+                                val repairedEntries = ArrayList<ReceivedFileCatalogEntry>()
+                                folder.listFiles()
+                                    ?.asSequence()
+                                    ?.filter { file -> file.isFile && !file.name.startsWith(".") }
+                                    ?.sortedByDescending { it.lastModified() }
+                                    ?.take(ReceivedFileCatalogPolicy.MAX_ENTRIES)
+                                    ?.forEach { file ->
+                                        val canonical = runCatching { file.canonicalFile }.getOrNull()
+                                            ?: return@forEach
+                                        if (canonical.parentFile != canonicalFolder || !canonical.isFile) return@forEach
+                                        val saved = savedEntries[canonical.name]
+                                            ?.takeIf { it.sizeBytes == canonical.length() }
+                                        val displayName = saved?.displayName
+                                            ?: ReceivedFileCatalogPolicy.legacyDisplayName(canonical.name)
+                                        val isBundle = saved?.isAppBundle ?: isNeaRerAppBundle(canonical)
+                                        val entry = ReceivedFileCatalogPolicy.create(
+                                            displayName, canonical.name, canonical.length(),
+                                            canonical.lastModified(), isBundle
+                                        ) ?: return@forEach
+                                        repairedEntries.add(entry)
+                                        restoredFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle))
+                                    }
+                                ReceivedFilesRestoreSnapshot(restoredFiles, repairedEntries)
+                            }
+                        }
+                    } finally {
+                        android.os.Trace.endSection()
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                receivedFilesRestoreStarted = false
+                return@launch
+            }
+
+            // A file may arrive while the folder scan is running. Merge current in-memory
+            // arrivals with the scan rather than replacing them with an older snapshot.
+            val mergedFiles = (receivedFiles.toList() + snapshot.files)
+                .distinctBy { it.file.absolutePath }
+                .sortedByDescending { it.file.lastModified() }
+                .take(ReceivedFileCatalogPolicy.MAX_ENTRIES)
+            receivedFiles.clear()
+            receivedFiles.addAll(mergedFiles)
+
+            // Reconcile against the latest catalog so a newly received file's metadata
+            // cannot be overwritten by the earlier background scan.
+            val latestEntries = ReceivedFileCatalogPolicy.decode(
+                getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                    .getString("received_file_catalog_v1", null)
+            ).associateBy { it.relativePath }
+            val scannedEntries = snapshot.catalogEntries.associateBy { it.relativePath }
+            val repairedEntries = mergedFiles.mapNotNull { received ->
+                val file = received.file
+                val latest = latestEntries[file.name]?.takeIf { it.sizeBytes == file.length() }
+                val scanned = scannedEntries[file.name]?.takeIf { it.sizeBytes == file.length() }
+                latest ?: scanned ?: ReceivedFileCatalogPolicy.create(
+                    received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle
+                )
+            }
+            getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+                .putString("received_file_catalog_v1", ReceivedFileCatalogPolicy.encode(repairedEntries))
+                .apply()
         }
-        // Rebuild from files that really exist; stale catalog entries never create phantom items.
-        preferences.edit()
-            .putString("received_file_catalog_v1", ReceivedFileCatalogPolicy.encode(repairedEntries))
-            .apply()
     }
 
     /**
@@ -5755,6 +5811,11 @@ private data class UnifiedTransferHistoryEntry(
     val result: String,
     val timestamp: Long,
     val source: String
+)
+
+private data class ReceivedFilesRestoreSnapshot(
+    val files: List<ReceivedFile>,
+    val catalogEntries: List<ReceivedFileCatalogEntry>
 )
 
 private data class NearbyFileQueueRestoreSnapshot(
