@@ -20,12 +20,15 @@ internal object StudioVideoProjectPreferences {
         "nearer_studio_manual_subject_mask" to "",
         "nearer_studio_photo_motion" to "",
         "nearer_studio_mesh_warp" to "",
-        "nearer_studio_movie_vocal_style" to "profile"
+        "nearer_studio_movie_vocal_style" to "profile",
+        "nearer_studio_3d_scene" to ""
     )
 
     fun copy(context: Context, fromId: String?, toId: String) {
         require(toId.isNotBlank())
         groups.forEach { (baseName, _) ->
+            // A new movie must not inherit the standalone workspace 3D scene.
+            if (baseName == "nearer_studio_3d_scene" && fromId == null) return@forEach
             val sourceName = if (fromId == null) baseName else "${baseName}_${fromId}"
             val targetName = "${baseName}_${toId}"
             val values = context.getSharedPreferences(sourceName, Context.MODE_PRIVATE).all
