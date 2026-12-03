@@ -4218,6 +4218,8 @@ class MainActivity : ComponentActivity() {
                 false
             }
             runOnUiThread {
+                // Do not let a callback from a destroyed Activity start another transfer.
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 if (revision == nearbyQueuePersistenceRevision && !saved) {
                     chatNotice = "NeaRer could not save the transfer queue. No next file will be sent; keep the source files and try again."
                 }
