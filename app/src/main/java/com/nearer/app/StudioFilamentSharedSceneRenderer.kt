@@ -155,6 +155,8 @@ internal class StudioFilamentSharedSceneRenderer(
             }
         }
 
+        // Sweep gltfio's internal component managers for assets destroyed in earlier frames.
+        checkNotNull(assetLoader).gc()
         checkNotNull(renderer).renderStandaloneView(checkNotNull(view))
         val fence = checkNotNull(engine).createFence()
         val fenceStatus = Fence.waitAndDestroy(fence, Fence.Mode.FLUSH)
