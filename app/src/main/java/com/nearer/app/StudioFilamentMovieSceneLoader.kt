@@ -5,7 +5,11 @@ import android.net.Uri
 
 /** Loads every remembered local actor and its own transform/animation for preview and export. */
 internal object StudioFilamentMovieSceneLoader {
-    fun loadRemembered(context: Context, durationMs: Long): StudioFilamentMovieScene? {
+    fun loadRemembered(
+        context: Context,
+        durationMs: Long,
+        frameRate: Int = StudioMovieFrameRateResolver.DEFAULT_FRAME_RATE
+    ): StudioFilamentMovieScene? {
         require(durationMs in 1L..Studio3DAnimationExportPlan.MAX_DURATION_MS) {
             "The movie duration is outside the supported 3D animation range."
         }
@@ -34,14 +38,10 @@ internal object StudioFilamentMovieSceneLoader {
             require(metadata.isValid) {
                 "Character ${stored.index + 1}: ${metadata.errors.joinToString(" ")}"
             }
-            val actorStartMs = (durationMs * stored.timelineStartFraction.toDouble()).toLong().coerceIn(0L, durationMs - 1L)
-            val actorEndMs = (durationMs * stored.timelineEndFraction.toDouble()).toLong().coerceIn(actorStartMs + 1L, durationMs)
             val actor = StudioFilamentMovieActor(
                 actorId = stored.actorId,
                 glbBytes = bytes,
                 zIndex = stored.index * 10,
-                timelineStartMs = actorStartMs,
-                timelineEndMs = actorEndMs,
                 transform = StudioFilamentTransformSettings(
                     scale = stored.scale,
                     rotationYDegrees = stored.rotationYDegrees,
@@ -53,8 +53,8 @@ internal object StudioFilamentMovieSceneLoader {
                 tracks += Studio3DAnimationExportTrack(
                     actorId = stored.actorId,
                     animationName = animation.name,
-                    timelineStartMs = actorStartMs,
-                    timelineEndMs = actorEndMs,
+                    timelineStartMs = 0L,
+                    timelineEndMs = durationMs,
                     animationDurationMs = animation.durationMs,
                     playbackRate = 1f,
                     loop = true
@@ -63,7 +63,7 @@ internal object StudioFilamentMovieSceneLoader {
         }
         return StudioFilamentMovieScene(
             durationMs = durationMs,
-            frameRate = 30,
+            frameRate = frameRate,
             actors = actors,
             animationTracks = tracks
         )
