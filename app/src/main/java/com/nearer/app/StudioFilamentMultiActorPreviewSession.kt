@@ -60,6 +60,16 @@ internal class StudioFilamentMultiActorPreviewSession(
         require(totalBytes <= StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES) {
             "The combined character files exceed the 96 MiB scene import limit."
         }
+        val textureEstimates = sources.map { (_, bytes) -> StudioGlbTextureMemoryEstimator.estimate(bytes) }
+        val textureErrors = textureEstimates.flatMap { it.errors }
+        require(textureErrors.isEmpty()) {
+            "The preview scene cannot safely estimate every embedded texture: ${textureErrors.joinToString(" ")}"
+        }
+        val estimatedTextureBytes = textureEstimates.sumOf { it.decodedBytes }
+        require(StudioGlbTextureMemoryEstimator.validateAggregate(estimatedTextureBytes) == null) {
+            StudioGlbTextureMemoryEstimator.validateAggregate(estimatedTextureBytes)
+                ?: "The combined preview textures exceed Studio's memory budget."
+        }
 
         // Keep already-loaded assets when the roster is reordered or one character is added.
         // This avoids re-decoding every GLB and briefly doubling the whole scene's GPU residency.
