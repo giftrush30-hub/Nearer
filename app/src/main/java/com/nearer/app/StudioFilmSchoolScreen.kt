@@ -259,6 +259,20 @@ internal object StudioFilmSchoolLessons {
                 "When it finishes, open or share the new video. Your original clips stay as they were."
             ),
             practice = "Export a short test movie first. Check that it plays before making a longer one."
+        ),
+        StudioLesson(
+            id = "continue-later",
+            title = "Close your movie and continue later",
+            summary = "Understand the difference between your saved project and the finished video.",
+            steps = listOf(
+                "Your movie project saves its editing work on this phone as you make changes. You do not need to export just to keep editing work.",
+                "When you want to stop, use the Studio back button to leave the editor.",
+                "Open Your Movies in Studio. Find the project you were working on.",
+                "Choose that project to continue editing. Its saved clips and supported edit settings are loaded again.",
+                "Export only when you want to create a separate finished video file to watch or share.",
+                "Keep the original videos, photos and music on your phone. NeaRer saves the project settings; it does not make a second copy of all your source files."
+            ),
+            practice = "Create a short project, leave the editor, open it again from Your Movies and check that your clips are still there."
         )
     )
 
