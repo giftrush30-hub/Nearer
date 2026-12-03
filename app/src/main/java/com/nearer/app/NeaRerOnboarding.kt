@@ -242,7 +242,7 @@ internal fun NeaRerOnboarding(
                                                 FilterChip(
                                                     selected = answers[question.id] == option,
                                                     onClick = { if (answers[question.id] == option) answers.remove(question.id) else answers[question.id] = option },
-                                                    label = { Text(option, fontSize = 12.sp) }
+                                                    label = { Text(option, fontSize = 11.sp) }, modifier = Modifier.weight(1f)
                                                 )
                                             }
                                         }
