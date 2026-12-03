@@ -29,6 +29,12 @@ internal data class StudioFilamentMovieScene(
         }
         val actorErrors = StudioFilamentMultiActorFramePolicy.validate(1, 1, actors)
         require(actorErrors.isEmpty()) { actorErrors.joinToString(" ") }
+        val invalidActorWindows = actors.filter { actor ->
+            actor.timelineStartMs < 0L || actor.timelineEndMs <= actor.timelineStartMs || actor.timelineEndMs > durationMs
+        }
+        require(invalidActorWindows.isEmpty()) {
+            "Every 3D actor timeline window must be positive and fit inside the movie."
+        }
         val unknownTrackActors = animationTracks.map { it.actorId }.toSet() - actors.map { it.actorId }.toSet()
         require(unknownTrackActors.isEmpty()) {
             "Animation tracks reference actors that are not loaded: ${unknownTrackActors.sorted().joinToString()}"
