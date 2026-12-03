@@ -27,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,8 +37,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
-import java.nio.ByteBuffer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -51,10 +54,32 @@ private object StudioFilamentInitializer {
     }
 }
 
+/**
+ * ModelViewer registers its own detach listener and destroys its Engine from that listener.
+ * Android dispatches View.onDetachedFromWindow() before attach-state listeners, so release
+ * the additional shared-scene assets here, before ModelViewer tears down the Engine.
+ */
+internal class StudioFilamentPreviewSurfaceView(
+    context: android.content.Context,
+    private val onSurfaceAttached: (SurfaceView) -> Unit,
+    private val onBeforeSurfaceDetached: () -> Unit
+) : SurfaceView(context) {
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        onSurfaceAttached(this)
+    }
+
+    override fun onDetachedFromWindow() {
+        onBeforeSurfaceDetached()
+        super.onDetachedFromWindow()
+    }
+}
+
 internal fun readLocalGlb(
     context: android.content.Context,
     uri: Uri,
-    maxBytes: Int = StudioGlbBoundedReader.DEFAULT_MAX_BYTES
+    maxBytes: Int = StudioGlbBoundedReader.DEFAULT_MAX_BYTES,
+    onChunkRead: () -> Unit = {}
 ): ByteArray {
     val effectiveMaxBytes = minOf(maxBytes, StudioGlbBoundedReader.DEFAULT_MAX_BYTES)
     // Prefer the provider's descriptor so a known-oversized file is rejected before payload reads.
@@ -69,13 +94,14 @@ internal fun readLocalGlb(
                 StudioGlbBoundedReader.read(
                     input,
                     maxBytes = effectiveMaxBytes,
-                    expectedBytes = asset.length.takeIf { it >= 0L }
+                    expectedBytes = asset.length.takeIf { it >= 0L },
+                    onChunkRead = onChunkRead
                 )
             }
         }
     }
     return context.contentResolver.openInputStream(uri)?.use { input ->
-        StudioGlbBoundedReader.read(input, maxBytes = effectiveMaxBytes)
+        StudioGlbBoundedReader.read(input, maxBytes = effectiveMaxBytes, onChunkRead = onChunkRead)
     } ?: throw IllegalStateException("Could not open the selected file.")
 }
 
@@ -90,13 +116,14 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     }
     var addActorAfterPicker by remember { mutableStateOf(false) }
     var viewer by remember { mutableStateOf<ModelViewer?>(null) }
+    var previewSession by remember { mutableStateOf<StudioFilamentMultiActorPreviewSession?>(null) }
+    var surfaceAttached by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Choose a local GLB character to begin.") }
     var animationCount by remember { mutableStateOf(0) }
     var animationIndex by remember(context) {
         mutableStateOf(sceneActors.firstOrNull()?.animationIndex ?: scenePreferences.getInt("animation_index", 0).coerceAtLeast(0))
     }
     var animationPlaying by remember { mutableStateOf(true) }
-    var normalizedRootTransform by remember { mutableStateOf<FloatArray?>(null) }
     var modelScale by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.scale ?: scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
     var modelRotationY by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.rotationYDegrees ?: scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
     var modelHeight by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
@@ -104,7 +131,6 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var visibilityEnd by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.visibilityEndFraction ?: 1f) }
     var animationStartSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationStartMs ?: 0L) / 1_000f) }
     var animationEndSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationEndMs ?: 1_800_000L) / 1_000f) }
-    val transformSettings = StudioFilamentTransformSettings(modelScale, modelRotationY, modelHeight)
     LaunchedEffect(animationIndex, selectedActorIndex) {
         scenePreferences.edit().putInt("animation_index", animationIndex).apply()
         StudioFilamentMovieActorStore.updateAnimation(context, selectedActorIndex, animationIndex)
@@ -133,14 +159,12 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         StudioFilamentMovieActorStore.updateAnimationWindow(context, selectedActorIndex, startMs, endMs)
         sceneActors = StudioFilamentMovieActorStore.load(context)
     }
-    LaunchedEffect(viewer, normalizedRootTransform, modelScale, modelRotationY, modelHeight) {
-        val activeViewer = viewer ?: return@LaunchedEffect
-        val baseTransform = normalizedRootTransform ?: return@LaunchedEffect
-        runCatching {
-            StudioFilamentRootTransform.apply(activeViewer, baseTransform, transformSettings)
-        }.onFailure {
-            status = "Could not apply the 3D model transform: ${it.message ?: "invalid transform"}"
-        }
+    LaunchedEffect(previewSession, sceneActors) {
+        runCatching { previewSession?.updateActors(sceneActors) }
+            .onFailure { status = "Could not update the multi-character preview: ${it.message ?: "invalid settings"}" }
+    }
+    LaunchedEffect(previewSession, selectedActorIndex) {
+        animationCount = previewSession?.animationCount(selectedActorIndex) ?: 0
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -188,56 +212,103 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(viewer, selectedModelUri) {
+    LaunchedEffect(viewer, sceneActors.map { it.uri }) {
         val activeViewer = viewer ?: return@LaunchedEffect
-        val uri = selectedModelUri ?: return@LaunchedEffect
-        status = "Checking your 3D model…"
-        val bytes = runCatching {
-            withContext(Dispatchers.IO) {
-                readLocalGlb(context, uri)
-            }
-        }.getOrElse {
-            status = "Could not read this model: ${it.message ?: "unknown error"}"
+        if (sceneActors.isEmpty()) {
+            runCatching { previewSession?.replaceActors(emptyList()) }
+            animationCount = 0
+            status = "Choose a local GLB character to begin."
             return@LaunchedEffect
         }
-        val validation = StudioGlbValidator.validate(bytes)
-        if (!validation.isValid) {
-            status = validation.errors.joinToString(" ")
+        status = "Preparing all characters in one offline 3D scene…"
+        val sources = try {
+            withContext(Dispatchers.IO) {
+                val ioContext = currentCoroutineContext()
+                val knownSizes = sceneActors.map { actor ->
+                    ioContext.ensureActive()
+                    runCatching {
+                        context.contentResolver.openAssetFileDescriptor(Uri.parse(actor.uri), "r")
+                            ?.use { it.length.takeIf { size -> size >= 0L } }
+                    }.getOrNull()
+                }
+                val aggregateLimit = StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
+                val knownTotal = knownSizes.filterNotNull().fold(0L) { total, size ->
+                    if (size > aggregateLimit - total) aggregateLimit + 1L else total + size
+                }
+                require(knownTotal <= aggregateLimit) {
+                    "The combined character files exceed the 96 MiB scene import limit."
+                }
+
+                var remainingBytes = StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
+                val loadedSources = mutableListOf<Pair<StudioFilamentStoredActor, ByteArray>>()
+                for (actor in sceneActors) {
+                    ioContext.ensureActive()
+                    require(remainingBytes > 0L) {
+                        "The combined character files exceed the 96 MiB scene import limit."
+                    }
+                    val perActorLimit = minOf(
+                        StudioGlbBoundedReader.DEFAULT_MAX_BYTES.toLong(),
+                        remainingBytes
+                    ).toInt()
+                    val bytes = readLocalGlb(
+                        context,
+                        Uri.parse(actor.uri),
+                        maxBytes = perActorLimit,
+                        onChunkRead = { ioContext.ensureActive() }
+                    )
+                    remainingBytes -= bytes.size.toLong()
+                    loadedSources.add(actor to bytes)
+                }
+                loadedSources
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            status = "Could not read the scene characters: ${failure.message ?: "unknown error"}"
             return@LaunchedEffect
         }
         runCatching {
-            activeViewer.destroyModel()
-            activeViewer.loadModelGlb(ByteBuffer.wrap(bytes))
-            check(activeViewer.asset != null) { "Filament could not load this GLB model." }
-            activeViewer.transformToUnitCube()
-            val rootInstance = activeViewer.engine.transformManager.getInstance(activeViewer.asset!!.root)
-            normalizedRootTransform = activeViewer.engine.transformManager.getTransform(rootInstance, FloatArray(16))
-            activeViewer.autoPlayAnimations = animationPlaying
-            animationCount = activeViewer.animator?.animationCount ?: 0
-            animationIndex = (sceneActors.getOrNull(selectedActorIndex)?.animationIndex
-                ?: scenePreferences.getInt("animation_index", 0)).coerceIn(0, (animationCount - 1).coerceAtLeast(0))
-            activeViewer.activeAnimationIndex = animationIndex
-            status = if (animationCount > 0) {
-                "Model loaded · $animationCount animation(s) available. This model is remembered on this phone."
-            } else {
-                "Model loaded · no embedded animation found. This model is remembered on this phone."
-            }
+            val session = previewSession ?: StudioFilamentMultiActorPreviewSession(activeViewer)
+                .also { previewSession = it }
+            session.replaceActors(sources)
+            session.updateActors(sceneActors)
+            animationCount = session.animationCount(selectedActorIndex)
+            status = "${sceneActors.size} character(s) loaded together in one offline preview scene."
         }.onFailure {
-            status = "Could not load this 3D model: ${it.message ?: "unsupported asset"}"
+            status = "Could not load the multi-character scene: ${it.message ?: "unsupported asset"}"
         }
     }
 
+    // A remembered Choreographer callback outlives recompositions. Read the latest
+    // viewer/session/play state instead of capturing the initial null/playing values.
+    val currentViewer by rememberUpdatedState(viewer)
+    val currentPreviewSession by rememberUpdatedState(previewSession)
+    val currentAnimationPlaying by rememberUpdatedState(animationPlaying)
+    val frameLoopActive = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val frameCallback = remember {
         object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
-                viewer?.render(frameTimeNanos)
-                Choreographer.getInstance().postFrameCallback(this)
+                if (!frameLoopActive.get()) return
+                currentPreviewSession?.render(frameTimeNanos, currentAnimationPlaying)
+                    ?: currentViewer?.render(frameTimeNanos)
+                if (frameLoopActive.get()) Choreographer.getInstance().postFrameCallback(this)
             }
         }
     }
-    DisposableEffect(frameCallback) {
-        Choreographer.getInstance().postFrameCallback(frameCallback)
-        onDispose { Choreographer.getInstance().removeFrameCallback(frameCallback) }
+    DisposableEffect(frameCallback, surfaceAttached) {
+        if (surfaceAttached) {
+            frameLoopActive.set(true)
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        } else {
+            frameLoopActive.set(false)
+            Choreographer.getInstance().removeFrameCallback(frameCallback)
+        }
+        onDispose {
+            // Stop callbacks before releasing the extra gltfio assets and their shared Engine.
+            frameLoopActive.set(false)
+            Choreographer.getInstance().removeFrameCallback(frameCallback)
+            runCatching { currentPreviewSession?.close() }
+        }
     }
 
     Column(
@@ -245,8 +316,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("‹  BACK", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("‹  BACK", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("3D SCENE STUDIO", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
@@ -254,12 +324,26 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
                 factory = { viewContext ->
-                    SurfaceView(viewContext).also { surface ->
-                        StudioFilamentInitializer.ensureInitialized()
-                        val modelViewer = ModelViewer(surface)
-                        surface.setOnTouchListener(modelViewer)
-                        viewer = modelViewer
-                    }
+                    StudioFilamentPreviewSurfaceView(
+                        context = viewContext,
+                        onSurfaceAttached = { surface ->
+                            StudioFilamentInitializer.ensureInitialized()
+                            val modelViewer = ModelViewer(surface)
+                            surface.setOnTouchListener(modelViewer)
+                            viewer = modelViewer
+                            surfaceAttached = true
+                        },
+                        onBeforeSurfaceDetached = {
+                            // This runs from SurfaceView.onDetachedFromWindow(), before
+                            // ModelViewer's later OnAttachStateChangeListener destroys Engine.
+                            frameLoopActive.set(false)
+                            Choreographer.getInstance().removeFrameCallback(frameCallback)
+                            runCatching { currentPreviewSession?.close() }
+                            previewSession = null
+                            viewer = null
+                            surfaceAttached = false
+                        }
+                    )
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -283,7 +367,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     Modifier.padding(10.dp).height(170.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("CHARACTERS · LATER LAYERS APPEAR IN FRONT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("CHARACTER DEPTH ORDER · ↑ ↓ TO REORDER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     sceneActors.forEach { actor ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Button(
@@ -298,7 +382,6 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                     animationStartSeconds = actor.animationStartMs / 1_000f
                                     animationEndSeconds = actor.animationEndMs / 1_000f
                                     animationIndex = actor.animationIndex
-                                    normalizedRootTransform = null
                                 },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(
@@ -350,8 +433,6 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                         animationStartSeconds = (next?.animationStartMs ?: 0L) / 1_000f
                                         animationEndSeconds = (next?.animationEndMs ?: 1_800_000L) / 1_000f
                                         animationIndex = next?.animationIndex ?: 0
-                                        viewer?.destroyModel()
-                                        normalizedRootTransform = null
                                     }
                                     status = "Character removed from this movie scene."
                                 },
@@ -378,6 +459,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         Text("RESET CHARACTER POSITION")
                     }
                     Text("CHARACTER VISIBILITY · WHEN IT APPEARS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Visibility percentages use the finished movie's actual duration during export.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                     Text("START · ${(visibilityStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = visibilityStart,
@@ -395,6 +477,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                         Text("SHOW FOR THE WHOLE MOVIE")
                     }
+                    Text("The preview pauses cleanly and loops this character's selected animation only inside its animation window.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                     Text("ANIMATION START · ${animationStartSeconds.toInt()}s", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = animationStartSeconds,
@@ -416,7 +499,6 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 animationPlaying = !animationPlaying
-                viewer?.autoPlayAnimations = animationPlaying
             }, enabled = animationCount > 0, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
                 Text(if (animationPlaying) "PAUSE ANIMATION" else "PLAY ANIMATION", fontSize = 10.sp)
@@ -425,7 +507,6 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                 if (animationCount > 0) {
                     animationIndex = (animationIndex + 1) % animationCount
                     scenePreferences.edit().putInt("animation_index", animationIndex).apply()
-                    viewer?.activeAnimationIndex = animationIndex
                 }
             }, enabled = animationCount > 1, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
