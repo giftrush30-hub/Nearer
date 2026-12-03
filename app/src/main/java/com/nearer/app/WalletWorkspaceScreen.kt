@@ -597,7 +597,8 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
             WalletCapabilityRow("Save money", "Coming later.")
             WalletCapabilityRow("Business payments", "Coming later.")
             WalletCapabilityRow("Pay in NeaRer", "Use your balance for eligible NeaRer services.")
-            WalletCapabilityRow("Withdraw to bank", "Not available. Your balance is for use inside NeaRer.")\n            WalletCapabilityRow("Game rewards", "Your game rewards will be shown separately from cash.")
+            WalletCapabilityRow("Withdraw to bank", "Not available. Your balance is for use inside NeaRer.")
+            WalletCapabilityRow("Game rewards", "Your game rewards will be shown separately from cash.")
         }
 
         Surface(
