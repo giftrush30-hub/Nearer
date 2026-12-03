@@ -35,4 +35,13 @@ class StudioFilmSchoolLessonsTest {
         assertTrue(lesson.steps.first().contains("Open"))
         assertTrue(lesson.practice.contains("two or three videos"))
     }
+    @Test fun beginnerLessonExplainsHowToContinueAnAutosavedProject() {
+        val lesson = StudioFilmSchoolLessons.all.first { it.id == "continue-later" }
+        assertTrue(lesson.summary.contains("finished video"))
+        assertTrue(lesson.steps.any { it.contains("saves its editing work on this phone", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("Your Movies") })
+        assertTrue(lesson.steps.any { it.contains("separate finished video", ignoreCase = true) })
+        assertTrue(lesson.practice.contains("open it again"))
+    }
+
 }
