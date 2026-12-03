@@ -3,12 +3,14 @@ package com.nearer.app
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +26,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -248,6 +258,20 @@ internal object StudioFilmSchoolLessons {
             practice = "Add one small GLB character, change its size and turn, then choose when it appears in the movie."
         ),
         StudioLesson(
+            id = "continue-later",
+            title = "Close your movie and continue later",
+            summary = "Understand the difference between your saved project and the finished video.",
+            steps = listOf(
+                "NeaRer automatically saves the main movie project on this phone as you make changes. You do not need to export just to keep the saved clip edit.",
+                "When you want to stop, use the Studio back button to leave the editor.",
+                "Open Your Movies in Studio. Find the project you were working on.",
+                "Choose that project to continue editing. Its clip list, clip order, trim points and background sound are saved with the project. Some other tools keep their settings separately for this project.",
+                "Export only when you want to create a separate finished video file to watch or share.",
+                "Keep the original videos, photos and music on your phone. The project remembers where they are and how the clips are arranged; it does not make a second copy of all your source files. If you delete or move an original file, NeaRer may not be able to find it."
+            ),
+            practice = "Create a short project, leave the editor, open it again from Your Movies and check that your clips are still there."
+        ),
+        StudioLesson(
             id = "save-movie",
             title = "Save and share your movie",
             summary = "Create a finished video while keeping your original clips safe.",
@@ -270,6 +294,107 @@ internal object StudioFilmSchoolLessons {
             sequenceOf(lesson.title, lesson.summary, lesson.practice)
                 .plus(lesson.steps.asSequence())
                 .any { needle in it.lowercase(java.util.Locale.ROOT) }
+        }
+    }
+}
+
+/** Offline vector lesson artwork; drawn locally, with no downloads or network access. */
+@Composable
+private fun StudioFilmSchoolIllustration(lessonId: String, modifier: Modifier = Modifier) {
+    val gold = Color(0xFFFFC857)
+    val mint = Color(0xFF62E6C2)
+    val blue = Color(0xFF4F86E8)
+    val pale = Color(0xFFEAF0FF)
+    val dark = Color(0xFF17233D)
+    val illustrationDescription = when (lessonId) {
+        "trim-video", "split-clip", "join-clips", "first-movie", "continue-later" -> "Illustration of video clips arranged on an editing timeline"
+        "add-sound", "record-voice", "mix-audio" -> "Illustration of a microphone and audio sound waves"
+        "add-words" -> "Illustration of a title placed over a video"
+        "replace-background" -> "Illustration of a subject in front of a replacement landscape"
+        "looks-and-effects" -> "Illustration of a movie effects frame"
+        "export-quality", "save-movie" -> "Illustration of a movie being saved as a finished video"
+        "edit-photo" -> "Illustration of a photo being edited"
+        "3d-character" -> "Illustration of a 3D character"
+        "transitions" -> "Illustration of two video clips blending together"
+        "shape-warp" -> "Illustration of a picture adjustment control"
+        else -> "Film School lesson illustration"
+    }
+    Canvas(modifier = modifier.semantics { contentDescription = illustrationDescription }) {
+        val w = size.width
+        val h = size.height
+        drawRoundRect(dark, size = Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(22f, 22f))
+        drawRoundRect(Color(0xFF344568), topLeft = Offset(w * .04f, h * .12f), size = Size(w * .92f, h * .76f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f, 14f), style = Stroke(width = 2f))
+        for (i in 0..5) {
+            val x = w * (.12f + i * .145f)
+            drawRoundRect(gold.copy(alpha = .75f), topLeft = Offset(x, h * .18f), size = Size(w * .045f, h * .055f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f, 3f))
+            drawRoundRect(gold.copy(alpha = .75f), topLeft = Offset(x, h * .77f), size = Size(w * .045f, h * .055f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f, 3f))
+        }
+        when (lessonId) {
+            "trim-video", "split-clip", "join-clips", "first-movie", "continue-later" -> {
+                val y = h * .43f
+                drawRoundRect(blue, topLeft = Offset(w * .18f, y), size = Size(w * .27f, h * .20f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(7f, 7f))
+                drawRoundRect(mint, topLeft = Offset(w * .48f, y), size = Size(w * .30f, h * .20f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(7f, 7f))
+                drawLine(gold, Offset(w * .45f, h * .34f), Offset(w * .45f, h * .68f), 4f, cap = StrokeCap.Round)
+                drawCircle(gold, w * .025f, Offset(w * .45f, h * .34f))
+            }
+            "add-sound", "record-voice", "mix-audio" -> {
+                drawRoundRect(blue, topLeft = Offset(w * .20f, h * .37f), size = Size(w * .12f, h * .27f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f))
+                for (i in 0..12) {
+                    val barH = h * (.10f + ((i * 7) % 5) * .035f)
+                    val x = w * (.38f + i * .035f)
+                    drawLine(if (i % 2 == 0) mint else gold, Offset(x, h * .51f - barH / 2), Offset(x, h * .51f + barH / 2), w * .014f, cap = StrokeCap.Round)
+                }
+            }
+            "add-words" -> {
+                drawRoundRect(blue, topLeft = Offset(w * .22f, h * .31f), size = Size(w * .56f, h * .40f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f))
+                drawRoundRect(pale, topLeft = Offset(w * .32f, h * .43f), size = Size(w * .36f, h * .055f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5f, 5f))
+                drawRoundRect(gold, topLeft = Offset(w * .39f, h * .54f), size = Size(w * .22f, h * .035f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f))
+            }
+            "replace-background" -> {
+                drawCircle(gold, h * .105f, Offset(w * .68f, h * .39f))
+                val hill = Path().apply { moveTo(w * .20f, h * .69f); lineTo(w * .42f, h * .43f); lineTo(w * .58f, h * .62f); lineTo(w * .72f, h * .49f); lineTo(w * .83f, h * .69f); close() }
+                drawPath(hill, mint)
+                drawCircle(pale, h * .055f, Offset(w * .43f, h * .40f))
+                drawLine(blue, Offset(w * .43f, h * .47f), Offset(w * .43f, h * .64f), 7f, cap = StrokeCap.Round)
+            }
+            "looks-and-effects", "export-quality", "save-movie" -> {
+                drawRoundRect(blue, topLeft = Offset(w * .29f, h * .29f), size = Size(w * .42f, h * .43f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f))
+                drawCircle(gold, h * .07f, Offset(w * .50f, h * .43f))
+                drawLine(mint, Offset(w * .50f, h * .55f), Offset(w * .50f, h * .68f), 5f, cap = StrokeCap.Round)
+                drawLine(mint, Offset(w * .43f, h * .61f), Offset(w * .50f, h * .68f), 5f, cap = StrokeCap.Round)
+                drawLine(mint, Offset(w * .57f, h * .61f), Offset(w * .50f, h * .68f), 5f, cap = StrokeCap.Round)
+            }
+            "edit-photo" -> {
+                drawRoundRect(blue, topLeft = Offset(w * .23f, h * .29f), size = Size(w * .54f, h * .43f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f))
+                drawCircle(gold, h * .07f, Offset(w * .64f, h * .40f))
+                val hill = Path().apply { moveTo(w * .29f, h * .67f); lineTo(w * .44f, h * .49f); lineTo(w * .55f, h * .61f); lineTo(w * .65f, h * .51f); lineTo(w * .72f, h * .67f); close() }
+                drawPath(hill, mint)
+            }
+            "3d-character" -> {
+                val cx = w * .50f
+                drawCircle(gold, h * .075f, Offset(cx, h * .34f))
+                drawLine(mint, Offset(cx, h * .43f), Offset(cx, h * .64f), 8f, cap = StrokeCap.Round)
+                drawLine(blue, Offset(cx, h * .49f), Offset(cx - w * .12f, h * .59f), 7f, cap = StrokeCap.Round)
+                drawLine(blue, Offset(cx, h * .49f), Offset(cx + w * .12f, h * .59f), 7f, cap = StrokeCap.Round)
+                drawLine(mint, Offset(cx, h * .64f), Offset(cx - w * .08f, h * .73f), 7f, cap = StrokeCap.Round)
+                drawLine(mint, Offset(cx, h * .64f), Offset(cx + w * .08f, h * .73f), 7f, cap = StrokeCap.Round)
+            }
+            "transitions" -> {
+                drawRoundRect(blue, topLeft = Offset(w * .19f, h * .38f), size = Size(w * .25f, h * .24f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
+                drawRoundRect(mint.copy(alpha = .75f), topLeft = Offset(w * .55f, h * .38f), size = Size(w * .25f, h * .24f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
+                drawLine(gold, Offset(w * .43f, h * .50f), Offset(w * .57f, h * .50f), 5f, cap = StrokeCap.Round)
+                drawCircle(gold, h * .045f, Offset(w * .50f, h * .50f))
+            }
+            "shape-warp" -> {
+                drawCircle(blue, h * .18f, Offset(w * .50f, h * .50f), style = Stroke(width = 5f))
+                drawCircle(mint, h * .07f, Offset(w * .50f, h * .50f))
+                drawLine(gold, Offset(w * .30f, h * .50f), Offset(w * .70f, h * .50f), 3f, cap = StrokeCap.Round)
+                drawLine(gold, Offset(w * .50f, h * .30f), Offset(w * .50f, h * .70f), 3f, cap = StrokeCap.Round)
+            }
+            else -> {
+                drawRoundRect(blue, topLeft = Offset(w * .30f, h * .32f), size = Size(w * .40f, h * .36f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f))
+                drawCircle(gold, h * .07f, Offset(w * .50f, h * .50f))
+            }
         }
     }
 }
@@ -361,6 +486,7 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
                     ) {
                         Text(if (isDone) "✓" else "${index + 1}", color = if (isDone) Mint else Gold, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            StudioFilmSchoolIllustration(lesson.id, Modifier.fillMaxWidth().height(92.dp))
                             Text(lesson.title, color = White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text(lesson.summary, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                         }
@@ -371,6 +497,7 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
         } else {
             Text(selectedLesson.title, color = White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
             Text(selectedLesson.summary, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            StudioFilmSchoolIllustration(selectedLesson.id, Modifier.fillMaxWidth().height(176.dp))
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("STEP ${stepIndex + 1} OF ${selectedLesson.steps.size}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
