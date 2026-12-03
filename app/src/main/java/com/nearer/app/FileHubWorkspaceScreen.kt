@@ -96,50 +96,56 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
     val destinationPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val action = pendingAction
         if (uri != null && action != null && action.action in listOf("copy", "move")) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-            val destination = DocumentFile.fromTreeUri(context, uri)
-            if (destination == null || !destination.isDirectory) {
-                transferStatus = "That destination folder could not be opened."
-            } else if (destination.uri == action.file.uri) {
-                transferStatus = "Choose a different folder."
-            } else {
-                val move = action.action == "move"
-                val source = action.file
-                pendingAction = null
-                transferStatus = if (move) "Moving ${source.name}…" else "Copying ${source.name}…"
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) {
+            val move = action.action == "move"
+            val source = action.file
+            pendingAction = null
+            transferStatus = if (move) "Preparing to move ${source.name}…" else "Preparing to copy ${source.name}…"
+            scope.launch {
+                // SAF permission grants and DocumentFile metadata can involve provider IPC.
+                // Keep all of that work, not just the byte copy, away from the UI thread.
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        // A temporary picker grant still permits this copy/move even if
+                        // the provider refuses to persist the grant for future launches.
                         runCatching {
-                            require(!source.isDirectory) { "Folder copy/move is not enabled yet. Choose an individual file." }
-                            val sourceName = source.name ?: "File"
-                            var targetName = sourceName
-                            var suffix = 1
-                            while (destination.findFile(targetName)?.exists() == true) {
-                                val dot = sourceName.lastIndexOf('.').takeIf { it > 0 } ?: sourceName.length
-                                targetName = sourceName.substring(0, dot) + " ($suffix)" + sourceName.substring(dot)
-                                suffix++
-                            }
-                            val output = destination.createFile(source.type ?: "application/octet-stream", targetName)
-                                ?: error("The destination provider could not create the file.")
-                            try {
-                                val inputStream = context.contentResolver.openInputStream(source.uri)
-                                    ?: error("The source file could not be read.")
-                                val outputStream = context.contentResolver.openOutputStream(output.uri, "w")
-                                    ?: error("The destination file could not be written.")
-                                inputStream.use { input -> outputStream.use { target -> input.copyTo(target) } }
-                            } catch (failure: Throwable) {
-                                output.delete()
-                                throw failure
-                            }
-                            if (move && !source.delete()) error("The copy succeeded, but Android could not remove the original. Both files are kept.")
-                            targetName
+                            context.contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            )
                         }
+                        val destination = DocumentFile.fromTreeUri(context, uri)
+                            ?: error("That destination folder could not be opened.")
+                        require(destination.isDirectory) { "That destination is not a folder." }
+                        require(destination.uri != source.uri) { "Choose a different folder." }
+                        require(!source.isDirectory) { "Folder copy/move is not enabled yet. Choose an individual file." }
+                        val sourceName = source.name ?: "File"
+                        var targetName = sourceName
+                        var suffix = 1
+                        while (destination.findFile(targetName)?.exists() == true) {
+                            val dot = sourceName.lastIndexOf('.').takeIf { it > 0 } ?: sourceName.length
+                            targetName = sourceName.substring(0, dot) + " ($suffix)" + sourceName.substring(dot)
+                            suffix++
+                        }
+                        val output = destination.createFile(source.type ?: "application/octet-stream", targetName)
+                            ?: error("The destination provider could not create the file.")
+                        try {
+                            val inputStream = context.contentResolver.openInputStream(source.uri)
+                                ?: error("The source file could not be read.")
+                            val outputStream = context.contentResolver.openOutputStream(output.uri, "w")
+                                ?: error("The destination file could not be written.")
+                            inputStream.use { input -> outputStream.use { target -> input.copyTo(target) } }
+                        } catch (failure: Throwable) {
+                            output.delete()
+                            throw failure
+                        }
+                        if (move && !source.delete()) error("The copy succeeded, but Android could not remove the original. Both files are kept.")
+                        targetName
                     }
-                    result.onSuccess { name ->
-                        transferStatus = if (move) "Moved $name successfully." else "Copied $name successfully."
-                        refreshKey++
-                    }.onFailure { transferStatus = it.message ?: "File operation failed." }
                 }
+                result.onSuccess { name ->
+                    transferStatus = if (move) "Moved $name successfully." else "Copied $name successfully."
+                    refreshKey++
+                }.onFailure { transferStatus = it.message ?: "File operation failed." }
             }
         }
     }
