@@ -198,4 +198,58 @@ class WalletDomainTest {
             WalletIdempotencyIdentity("", "transfer", "wallet.transfer:123456789")
         }
     }
+    @Test
+    fun decimalBoundariesRejectMinorUnitOverflowAndFormatLongMinimumSafely() {
+        assertEquals(
+            Long.MAX_VALUE,
+            WalletMoney.parseDecimal("92233720368547758.07", WalletCurrency.NGN).minorUnits
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletMoney.parseDecimal("92233720368547758.08", WalletCurrency.NGN)
+        }
+        assertEquals(
+            "-92233720368547758.08",
+            WalletMoney.ofMinorUnits(Long.MIN_VALUE, WalletCurrency.NGN).toDecimalString()
+        )
+    }
+
+    @Test
+    fun journalCannotBalanceOneCurrencyAgainstAnother() {
+        val crossCurrency = WalletJournal(
+            "cross-currency-netting",
+            listOf(
+                WalletLedgerEntry("ngn-account", WalletEntryDirection.DEBIT,
+                    WalletMoney.ofMinorUnits(100L, WalletCurrency.NGN)),
+                WalletLedgerEntry("usd-account", WalletEntryDirection.CREDIT,
+                    WalletMoney.ofMinorUnits(100L, WalletCurrency.USD))
+            )
+        )
+        assertFalse(crossCurrency.validateBalanced())
+    }
+
+    @Test
+    fun everyProviderDependentTransitionRequiresAuthoritativeEvidence() {
+        val transitions = listOf(
+            Triple(WalletPaymentState.SUBMITTED, WalletPaymentEvent.PROVIDER_PENDING, WalletPaymentState.PENDING_PROVIDER),
+            Triple(WalletPaymentState.SUBMITTED, WalletPaymentEvent.PROVIDER_SUCCEEDED, WalletPaymentState.SUCCEEDED),
+            Triple(WalletPaymentState.PENDING_PROVIDER, WalletPaymentEvent.PROVIDER_SUCCEEDED, WalletPaymentState.SUCCEEDED),
+            Triple(WalletPaymentState.SUBMITTED, WalletPaymentEvent.PROVIDER_FAILED, WalletPaymentState.FAILED),
+            Triple(WalletPaymentState.PENDING_PROVIDER, WalletPaymentEvent.PROVIDER_FAILED, WalletPaymentState.FAILED),
+            Triple(WalletPaymentState.REVIEW_REQUIRED, WalletPaymentEvent.RESOLVE_AS_PENDING, WalletPaymentState.PENDING_PROVIDER),
+            Triple(WalletPaymentState.REVIEW_REQUIRED, WalletPaymentEvent.RESOLVE_AS_SUCCEEDED, WalletPaymentState.SUCCEEDED),
+            Triple(WalletPaymentState.REVIEW_REQUIRED, WalletPaymentEvent.RESOLVE_AS_FAILED, WalletPaymentState.FAILED),
+            Triple(WalletPaymentState.SUCCEEDED, WalletPaymentEvent.REVERSE, WalletPaymentState.REVERSED),
+            Triple(WalletPaymentState.SUCCEEDED, WalletPaymentEvent.REFUND, WalletPaymentState.REFUNDED)
+        )
+        transitions.forEach { (current, event, expected) ->
+            assertThrows(IllegalArgumentException::class.java) {
+                WalletPaymentStateMachine.transition(current, event, authoritativeConfirmation = false)
+            }
+            assertEquals(
+                expected,
+                WalletPaymentStateMachine.transition(current, event, authoritativeConfirmation = true)
+            )
+        }
+    }
+
 }
