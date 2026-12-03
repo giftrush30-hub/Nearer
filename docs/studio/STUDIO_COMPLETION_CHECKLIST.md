@@ -24,6 +24,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Add titles, captions, subtitles, stickers, shapes and picture-in-picture.
 - [ ] Add transitions, fades, speed changes, freeze frames and keyframe animation.
 - [ ] Support complete project save, reopen, autosave and interruption recovery.
+- [x] Flush the primary local timeline autosave before reporting it saved, and warn separately if the movie-list snapshot cannot be refreshed (PR #484, merged to main).
 - [x] Detect missing local video, photo and music sources and let the user reconnect them without silently discarding edits (PR #473, merged to main).
 - [ ] Provide a simple first-project walkthrough and explain each timeline action.
 
@@ -111,3 +112,6 @@ PR #473's missing-media recovery is merged into main as `10a09cb4aa342c1120c3e30
 6. **Integration:** sync with main, review all changed files and merge only after the above applicable gates pass.
 
 Do not claim the whole Studio is complete while any required release gate or core feature remains open. Do not claim a physical-device test, APK build, visual inspection or measured performance unless it actually happened.
+
+
+PR #484's durable autosave change is merged into main as `ae005db7ffc20f5f9709736caabf40a866570cb5`. Timeline autosaves now use a confirmed local preferences write on the IO dispatcher before refreshing the movie-list snapshot. If the catalogue cannot be read or updated, the saved timeline is retained and the editor warns the user. This closes the durability gap in the primary autosave write, but does **not** complete the broader reopen/interruption-recovery acceptance item or physical-device validation.
