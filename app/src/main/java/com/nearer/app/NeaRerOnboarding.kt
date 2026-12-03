@@ -236,16 +236,15 @@ internal fun NeaRerOnboarding(
                             Surface(color = Color(0xFF172A43), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text("${question.emoji}  ${question.prompt}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                    androidx.compose.foundation.layout.FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        question.options.forEach { option ->
-                                            FilterChip(
-                                                selected = answers[question.id] == option,
-                                                onClick = { answers[question.id] = option },
-                                                label = { Text(option, fontSize = 12.sp) }
-                                            )
+                                    question.options.chunked(2).forEach { optionRow ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                                            optionRow.forEach { option ->
+                                                FilterChip(
+                                                    selected = answers[question.id] == option,
+                                                    onClick = { answers[question.id] = option },
+                                                    label = { Text(option, fontSize = 12.sp) }
+                                                )
+                                            }
                                         }
                                     }
                                 }
