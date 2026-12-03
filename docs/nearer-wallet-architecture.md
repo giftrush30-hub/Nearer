@@ -290,3 +290,36 @@ Security research reviewed for the storage gate:
 - OWASP MASVS Storage 2 covers accidental leakage, including backups and logs: https://mas.owasp.org/MASVS/controls/MASVS-STORAGE-2/
 
 The Wallet database is still unencrypted. This is an explicit blocker before persisting sensitive beneficiary or customer financial data; it is not a security control that can be waived by the app sandbox or public profile ID.
+
+
+## 18. Provider and regulatory capability check (2026-12-03)
+
+This is a product-capability review, not legal advice or a provider selection.
+
+### Nigeria-first collection options
+
+| Provider capability | Public documentation finding | Wallet implication |
+| --- | --- | --- |
+| Paystack Dedicated Virtual Accounts | Paystack documents this for registered businesses in Nigeria and Ghana that have completed its go-live process. Customer creation/validation and a provider-owned account assignment flow are required. | Potential NGN collection/top-up rail only after the NeaRer contracting entity is approved and live. It is not a client-side wallet balance or a licence to hold customer funds. |
+| Flutterwave NGN Virtual Accounts | Flutterwave documents NGN virtual accounts for Nigerian merchants. Dynamic accounts are temporary and emit payment-status webhooks; static accounts require customer identity details such as BVN. | Potential NGN collection rail after merchant approval, KYC and backend webhook/reconciliation setup. Never collect or persist BVN in this Android local workspace. |
+| Flutterwave payout subaccounts | Public documentation describes NGN customer subaccounts/wallets and requires the merchant account to be live for production API calls. | Requires specific written provider approval and legal review of who holds/controls funds. Do not assume that a processor feature authorises NeaRer to issue e-money or operate stored value. |
+
+### Licensing distinction
+
+The CBN's public Payment Service Providers page separates Mobile Money Operator licence category from Switching & Processing. It lists Paystack Payment Limited and Flutterwave Technology Solutions Limited in Switching & Processing, while listing Mobile Money Operators separately. This is a reason not to infer wallet issuance/custody authority from a processor's presence on the PSP register. Verify the exact contracting legal entity, current licence category, scope and permitted activity with Nigerian counsel and the CBN/provider before offering customer balances or transfers.
+
+### Product decisions retained
+
+1. Keep provider choice open; do not hard-code Paystack or Flutterwave as the permanent Wallet provider.
+2. Start any approved Nigeria collection flow with NGN only. USD/GBP/EUR support in the domain layer is not evidence that a provider or FX capability is available.
+3. Provider API keys, webhook signing secrets, BVN/NIN and bank details must never be embedded in or collected by the Android Wallet UI.
+4. A successful redirect, virtual-account creation response or local draft is not proof of settled funds. Confirm through authenticated server-side provider events and reconciliation.
+5. Do not start production integration until the operating model, contracting entity, KYC/AML responsibility, customer-funds safeguarding, dispute/refund operations and provider contract are approved.
+
+Research sources:
+- CBN Payment Service Providers register and licence categories: https://www.cbn.gov.ng/PaymentsSystem/PSPs.html
+- CBN Payments System Supervision: https://www.cbn.gov.ng/PaymentsSystem/
+- Paystack Dedicated Virtual Accounts availability and go-live requirements: https://paystack.com/docs/payments/dedicated-virtual-accounts/
+- Flutterwave NGN Virtual Accounts, dynamic/static account requirements and webhook flow: https://developer.flutterwave.com/docs/virtual-accounts/ngn
+- Flutterwave Payout Subaccounts and production-live prerequisite: https://developer.flutterwave.com/docs/payout-subaccount
+- OWASP MASVS storage controls: https://mas.owasp.org/MASVS/05-MASVS-STORAGE/
