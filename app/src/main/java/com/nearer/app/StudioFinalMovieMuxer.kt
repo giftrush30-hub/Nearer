@@ -135,6 +135,7 @@ internal object StudioFinalMovieMuxer {
                 }
             }
 
+            if (durationUs > 0L) onProgress(durationUs, durationUs)
             require(videoState.samplesWritten > 0L) { "The rendered video contains no samples." }
             require(audioState.samplesWritten > 0L) { "The AAC track contains no samples." }
             require(durationUs > 0L) { "The source tracks do not report a usable movie duration." }
