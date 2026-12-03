@@ -253,3 +253,55 @@ class WalletDomainTest {
     }
 
 }
+
+
+    @Test
+    fun journalCannotBalanceRealMoneyAgainstLoyaltyPoints() {
+        val amount = WalletMoney.ofMinorUnits(500L, WalletCurrency.NGN)
+        val mixedClassJournal = WalletJournal(
+            "mixed-value-class",
+            listOf(
+                WalletLedgerEntry(
+                    "real-money-liability",
+                    WalletEntryDirection.DEBIT,
+                    amount,
+                    valueClass = WalletValueClass.REAL_MONEY
+                ),
+                WalletLedgerEntry(
+                    "loyalty-points-liability",
+                    WalletEntryDirection.CREDIT,
+                    amount,
+                    valueClass = WalletValueClass.LOYALTY_POINTS
+                )
+            )
+        )
+
+        assertFalse(mixedClassJournal.validateBalanced())
+        assertThrows(IllegalArgumentException::class.java) { mixedClassJournal.requireBalanced() }
+    }
+
+    @Test
+    fun journalBalancesEachValueClassIndependently() {
+        val amount = WalletMoney.ofMinorUnits(500L, WalletCurrency.NGN)
+        val journal = WalletJournal(
+            "separate-value-class-legs",
+            listOf(
+                WalletLedgerEntry("money-debit", WalletEntryDirection.DEBIT, amount),
+                WalletLedgerEntry("money-credit", WalletEntryDirection.CREDIT, amount),
+                WalletLedgerEntry(
+                    "points-debit",
+                    WalletEntryDirection.DEBIT,
+                    amount,
+                    valueClass = WalletValueClass.LOYALTY_POINTS
+                ),
+                WalletLedgerEntry(
+                    "points-credit",
+                    WalletEntryDirection.CREDIT,
+                    amount,
+                    valueClass = WalletValueClass.LOYALTY_POINTS
+                )
+            )
+        )
+
+        assertTrue(journal.validateBalanced())
+    }
