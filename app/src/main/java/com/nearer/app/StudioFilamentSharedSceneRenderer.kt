@@ -128,14 +128,20 @@ internal class StudioFilamentSharedSceneRenderer(
         require(request.rgbaByteCount == width * height * Studio3DOffscreenFramePlan.BYTES_PER_PIXEL)
         check(outstandingToken == null) { "Release the previous shared-scene frame before rendering another." }
 
-        val samples = request.animations.groupBy { it.actorId }
-        require(samples.values.all { it.size == 1 }) { "An actor cannot have overlapping animation samples in one frame." }
-        val unknown = samples.keys - actorsById.keys
-        require(unknown.isEmpty()) { "Animation samples reference unknown actors: ${unknown.sorted().joinToString()}" }
+        val framePlan = StudioFilamentSharedSceneFramePlanner.compile(
+            actors = orderedActors,
+            presentationTimeUs = request.presentationTimeUs,
+            animationSamples = request.animations
+        )
+        require(framePlan.isValid) { framePlan.errors.joinToString(" ") }
+        val plannedFrame = checkNotNull(framePlan.frame)
+        val visibleActorIds = plannedFrame.actorsBackToFront.mapTo(hashSetOf()) { it.actorId }
 
+        // Visit every actor so actors leaving their timeline window are detached from the Scene.
+        // Animation samples come from the same deterministic planner used by the legacy adapter.
         orderedActors.forEach { spec ->
             val loaded = actorsById.getValue(spec.actorId)
-            val visible = StudioFilamentMultiActorFramePolicy.isActorVisibleAt(spec, request.presentationTimeUs)
+            val visible = spec.actorId in visibleActorIds
             if (visible && !loaded.attached) {
                 checkNotNull(scene).addEntities(loaded.asset.entities)
                 loaded.attached = true
@@ -144,7 +150,7 @@ internal class StudioFilamentSharedSceneRenderer(
                 loaded.attached = false
             }
             if (visible) {
-                applyAnimation(loaded, samples[spec.actorId]?.singleOrNull())
+                applyAnimation(loaded, plannedFrame.animationByActorId[spec.actorId])
                 applyTransform(loaded)
             }
         }
