@@ -98,6 +98,15 @@ object WalletCommerceJournalFactory {
         require(senderWallet.accountId != recipientWallet.accountId) {
             "Sender and recipient must be different wallet accounts."
         }
+        val senderOwner = requireNotNull(senderWallet.ownerId) {
+            "The sender wallet must belong to a verified customer."
+        }
+        val recipientOwner = requireNotNull(recipientWallet.ownerId) {
+            "The recipient wallet must belong to a verified customer."
+        }
+        require(!senderOwner.equals(recipientOwner, ignoreCase = true)) {
+            "A customer cannot transfer money between their own wallet accounts."
+        }
         require(senderWallet.valueClass == recipientWallet.valueClass)
         require(amount.currency == fee.currency && fee.minorUnits >= 0L)
         val total = amount.plus(fee)
