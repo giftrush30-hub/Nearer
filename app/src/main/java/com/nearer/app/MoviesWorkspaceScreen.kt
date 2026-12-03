@@ -123,12 +123,9 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
         saveMovies()
     }
 
-    val player = remember(context) {
-        ExoPlayer.Builder(context)
-            .setAudioAttributes(AudioAttributes.DEFAULT, true)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
-    }
+    // Do not allocate the decoder/audio pipeline just because someone opened the library.
+    // The player is created only after the user chooses a video and released when playback closes.
+    var player by remember(context) { mutableStateOf<ExoPlayer?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (!libraryReadOnly) {
@@ -181,70 +178,90 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     }
 
     DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                val movie = selected ?: return
-                if (playbackState == Player.STATE_ENDED) {
-                    persistPosition(movie.uri, 0L)
-                } else if (playbackState == Player.STATE_READY && player.duration > 0L && player.currentPosition >= player.duration) {
-                    player.seekTo(0L)
-                    persistPosition(movie.uri, 0L)
+        val activePlayer = player
+        if (activePlayer == null) {
+            onDispose { }
+        } else {
+            val listener = object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    val movie = selected ?: return
+                    if (playbackState == Player.STATE_ENDED) {
+                        persistPosition(movie.uri, 0L)
+                    } else if (playbackState == Player.STATE_READY && activePlayer.duration > 0L && activePlayer.currentPosition >= activePlayer.duration) {
+                        activePlayer.seekTo(0L)
+                        persistPosition(movie.uri, 0L)
+                    }
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    playerIsPlaying = isPlaying
+                    if (!isPlaying && activePlayer.playbackState == Player.STATE_READY) {
+                        selected?.let { persistPosition(it.uri, activePlayer.currentPosition) }
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    statusMessage = "This video could not be played. The file may have moved, its permission may have expired, or its format may not be supported."
                 }
             }
-
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playerIsPlaying = isPlaying
-                if (!isPlaying && player.playbackState == Player.STATE_READY) {
-                    selected?.let { persistPosition(it.uri, player.currentPosition) }
-                }
+            activePlayer.addListener(listener)
+            onDispose {
+                selected?.let { persistPosition(it.uri, activePlayer.currentPosition) }
+                playerIsPlaying = false
+                activePlayer.removeListener(listener)
+                activePlayer.release()
             }
-
-            override fun onPlayerError(error: PlaybackException) {
-                statusMessage = "This video could not be played. The file may have moved, its permission may have expired, or its format may not be supported."
-            }
-        }
-        player.addListener(listener)
-        onDispose {
-            selected?.let { persistPosition(it.uri, player.currentPosition) }
-            playerIsPlaying = false
-            player.removeListener(listener)
-            player.release()
         }
     }
 
     DisposableEffect(lifecycleOwner, player) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                selected?.let { persistPosition(it.uri, player.currentPosition) }
-                player.pause()
+        val activePlayer = player
+        if (activePlayer == null) {
+            onDispose { }
+        } else {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) {
+                    selected?.let { persistPosition(it.uri, activePlayer.currentPosition) }
+                    activePlayer.pause()
+                }
             }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(selected?.uri) {
         val movie = selected
         if (movie == null) {
-            player.pause()
-            player.stop()
-            player.clearMediaItems()
+            player?.let { activePlayer ->
+                activePlayer.pause()
+                activePlayer.stop()
+                activePlayer.clearMediaItems()
+            }
+            // Changing this to null disposes and releases the decoder/audio resources.
+            player = null
+            playerIsPlaying = false
             return@LaunchedEffect
         }
         statusMessage = ""
+        val activePlayer = player ?: ExoPlayer.Builder(context)
+            .setAudioAttributes(AudioAttributes.DEFAULT, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .also { player = it }
         val legacyResume = runCatching { prefs.getLong("resume_${movie.uri}", 0L) }.getOrDefault(0L)
         val resumeAt = maxOf(movie.resumePositionMs, legacyResume).coerceIn(0L, MoviesLibraryCodec.MAX_RESUME_POSITION_MS)
-        player.setMediaItem(MediaItem.fromUri(Uri.parse(movie.uri)), resumeAt)
-        player.setPlaybackSpeed(playbackSpeed)
-        player.prepare()
-        player.playWhenReady = true
+        activePlayer.setMediaItem(MediaItem.fromUri(Uri.parse(movie.uri)), resumeAt)
+        activePlayer.setPlaybackSpeed(playbackSpeed)
+        activePlayer.prepare()
+        activePlayer.playWhenReady = true
         try {
             while (isActive) {
                 delay(5_000)
-                if (player.isPlaying) persistPosition(movie.uri, player.currentPosition)
+                if (activePlayer.isPlaying) persistPosition(movie.uri, activePlayer.currentPosition)
             }
         } finally {
-            persistPosition(movie.uri, player.currentPosition)
+            persistPosition(movie.uri, activePlayer.currentPosition)
         }
     }
 
@@ -268,8 +285,8 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable {
                     if (selected != null) {
-                        selected?.let { persistPosition(it.uri, player.currentPosition) }
-                        player.pause()
+                        selected?.let { persistPosition(it.uri, player?.currentPosition ?: it.resumePositionMs) }
+                        player?.pause()
                         selected = null
                     } else onBack()
                 }.padding(vertical = 8.dp)
@@ -304,7 +321,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                         shape = RoundedCornerShape(9.dp),
                         modifier = Modifier.clickable {
                             playbackSpeed = speed
-                            player.setPlaybackSpeed(speed)
+                            player?.setPlaybackSpeed(speed)
                         }
                     ) {
                         Text(
@@ -461,10 +478,10 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                                     fontSize = 18.sp,
                                     modifier = Modifier.clickable(enabled = !libraryReadOnly) {
                                         if (selected?.uri == movie.uri) {
-                                            persistPosition(movie.uri, player.currentPosition)
-                                            player.pause()
-                                            player.stop()
-                                            player.clearMediaItems()
+                                            persistPosition(movie.uri, player?.currentPosition ?: movie.resumePositionMs)
+                                            player?.pause()
+                                            player?.stop()
+                                            player?.clearMediaItems()
                                             selected = null
                                         }
                                         movies.remove(movie)
