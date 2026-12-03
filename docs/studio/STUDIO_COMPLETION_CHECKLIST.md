@@ -23,7 +23,8 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Undo/redo, copy/paste, snapping, precise seeking and frame/time navigation.
 - [ ] Add titles, captions, subtitles, stickers, shapes and picture-in-picture.
 - [ ] Add transitions, fades, speed changes, freeze frames and keyframe animation.
-- [ ] Support project save, reopen, autosave, recovery and safe media relinking.
+- [ ] Support complete project save, reopen, autosave and interruption recovery.
+- [x] Detect missing local video, photo and music sources and let the user reconnect them without silently discarding edits (PR #473, merged to main).
 - [ ] Provide a simple first-project walkthrough and explain each timeline action.
 
 ## B. Visual design, colour and effects
@@ -98,7 +99,7 @@ The current main branch already contains foundational Filament multi-character w
 
 PR #468 is the current Studio integration draft; the older PR #444 and preview-only PR #466 were closed as superseded. PR #468 stages an isolated actor compositor for export, opacity/mask/blend processing, safer export/transmux handling, and live character-visibility preview. Its branch is synchronized with current main. Preview and export still do not share the same appearance compositor: the live preview does not yet show actor opacity, masks or blend modes exactly as export does. The standalone character preview still uses a 30-minute guide clock because it is not owned by a specific movie project's duration.
 
-PR #473 adds recovery for missing video, photo and music sources in the movie timeline, preserving saved edits and providing a user-driven relink flow. It is a separate draft and is not yet merged.
+PR #473's missing-media recovery is merged into main as `10a09cb4aa342c1120c3e30d682770b23eebb2cf`. The timeline checks saved video, photo and music document access, explains when a source is unavailable, and offers user-driven relinking. The selected replacement is not assumed to be identical to the original; the user is asked to review the resulting trim.
 
 ## Required release gates
 
