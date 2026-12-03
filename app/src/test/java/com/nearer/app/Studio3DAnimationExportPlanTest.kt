@@ -117,4 +117,28 @@ class Studio3DAnimationExportPlanTest {
         assertEquals(59, StudioFilamentMovieFrameClock.frameIndexFor(5_000_000L, 1_000L, 60))
     }
 
+
+    @Test fun appliesPerCharacterAnimationWindowsAtSixtyFpsBoundaries() {
+        val track = Studio3DAnimationExportTrack("hero", "Walk", 125L, 375L, 2_000L)
+        val plan = requireNotNull(Studio3DAnimationExportPlan.compile(1_000L, 60, listOf(track)).plan)
+
+        assertTrue(plan.frameAt(7).activeAnimations.isEmpty())
+        assertEquals(1, plan.frameAt(8).activeAnimations.size)
+        assertEquals(1, plan.frameAt(22).activeAnimations.size)
+        assertTrue(plan.frameAt(23).activeAnimations.isEmpty())
+        assertEquals(8_333L, plan.frameAt(8).activeAnimations.single().animationTimeUs)
+    }
+
+    @Test fun allowsDifferentCharactersToUseIndependentAnimationWindows() {
+        val tracks = listOf(
+            Studio3DAnimationExportTrack("hero", "Walk", 0L, 400L, 2_000L),
+            Studio3DAnimationExportTrack("dragon", "Fly", 600L, 1_000L, 3_000L)
+        )
+        val plan = requireNotNull(Studio3DAnimationExportPlan.compile(1_000L, 60, tracks).plan)
+
+        assertEquals(setOf("hero"), plan.frameAt(12).activeAnimations.map { it.actorId }.toSet())
+        assertTrue(plan.frameAt(24).activeAnimations.isEmpty())
+        assertEquals(setOf("dragon"), plan.frameAt(36).activeAnimations.map { it.actorId }.toSet())
+    }
+
 }
