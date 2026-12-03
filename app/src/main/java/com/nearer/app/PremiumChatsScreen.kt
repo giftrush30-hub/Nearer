@@ -876,6 +876,7 @@ private fun PremiumChatsInboxScreen(
     var selectedFilter by remember { mutableStateOf("All") }
     var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty()) }
     val savedMessageIds = remember { preferences.getStringSet("saved_message_ids", emptySet()).orEmpty().toSet() }
+    var mutedPeerIds by remember { mutableStateOf(preferences.getStringSet("muted_peer_ids", emptySet()).orEmpty().toSet()) }
     var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty()) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
 
@@ -883,7 +884,7 @@ private fun PremiumChatsInboxScreen(
         messages = messages,
         recipients = meshRecipients,
         query = searchQuery,
-        filter = if (selectedFilter == "Archived" || selectedFilter == "Unread" || selectedFilter == "Saved") "All" else selectedFilter,
+        filter = if (selectedFilter in setOf("Archived", "Unread", "Saved", "Muted")) "All" else selectedFilter,
         pinnedIds = pinnedIds
     ).filter { id ->
         val isArchived = id in archivedIds
@@ -895,8 +896,14 @@ private fun PremiumChatsInboxScreen(
             "Archived" -> isArchived
             "Unread" -> !isArchived && unread > 0
             "Saved" -> !isArchived && SavedChatMessagePolicy.hasSavedMessage(id, messages, savedMessageIds)
+            "Muted" -> !isArchived && ChatMutePolicy.isMuted(id, mutedPeerIds)
             else -> !isArchived
         }
+    }
+
+    fun toggleMuted(id: String) {
+        mutedPeerIds = ChatMutePolicy.toggle(mutedPeerIds, id)
+        preferences.edit().putStringSet("muted_peer_ids", HashSet(mutedPeerIds)).apply()
     }
 
     fun togglePinned(id: String) {
@@ -950,7 +957,7 @@ private fun PremiumChatsInboxScreen(
         )
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("All", "Unread", "Saved", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
+            listOf("All", "Unread", "Saved", "Muted", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
                 val selected = selectedFilter == filter
                 Surface(
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
@@ -981,7 +988,7 @@ private fun PremiumChatsInboxScreen(
                         }
                     }
                     Text(
-                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (selectedFilter == "Saved") "No saved messages yet" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your conversations start here",
+                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (selectedFilter == "Saved") "No saved messages yet" else if (selectedFilter == "Muted") "No muted chats" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your conversations start here",
                         color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -991,6 +998,8 @@ private fun PremiumChatsInboxScreen(
                             "New messages will appear here until you open their chat."
                         else if (selectedFilter == "Saved")
                             "Save a message from its More menu and it will show here."
+                        else if (selectedFilter == "Muted")
+                            "Chats with alerts turned off will show here. You can turn alerts back on at any time."
                         else if (searchQuery.isNotBlank() || selectedFilter != "All")
                             "Try another name or message, or clear the current search and filter."
                         else
@@ -1059,6 +1068,9 @@ private fun PremiumChatsInboxScreen(
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold
                             )
+                            if (ChatMutePolicy.isMuted(id, mutedPeerIds)) {
+                                Text("ALERTS OFF", color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
                             val unreadCount = ChatInboxStatePolicy.unreadCount(
                                 messages.filter { it.conversationId == id },
                                 preferences.getLong("read_through_$id", 0L)
@@ -1087,6 +1099,10 @@ private fun PremiumChatsInboxScreen(
                                         DropdownMenuItem(
                                             text = { Text(if (id in archivedIds) "Unarchive chat" else "Archive chat") },
                                             onClick = { setArchived(id, id !in archivedIds) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(if (ChatMutePolicy.isMuted(id, mutedPeerIds)) "Turn alerts on" else "Mute alerts") },
+                                            onClick = { toggleMuted(id); expandedConversationActions = null }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Mark as unread") },
