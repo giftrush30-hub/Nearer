@@ -19,7 +19,7 @@ class StudioFilmSchoolSearchTest {
 
     @Test
     fun searchDoesNotReturnUnrelatedLessons() {
-        val results = StudioFilmSchoolLessons.search("green screen")
+        val results = StudioFilmSchoolLessons.search("green-screen")
         assertEquals(listOf("replace-background"), results.map { it.id })
     }
 
