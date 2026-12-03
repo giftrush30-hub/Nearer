@@ -1299,7 +1299,9 @@ class MainActivity : ComponentActivity() {
         ensureNearbyServiceBound(startForeground = true)
         getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
             .putBoolean("nearby_service_active", true)
-            .commit()
+            // This is a best-effort activity-state marker, not a durability gate.
+            // Avoid synchronous commit/fsync on the UI thread before discovery starts.
+            .apply()
         transport.start()
         hybridSearching = true
         statusMessage = "NeaRer is ready. Nearby people will appear automatically while the app is open."
