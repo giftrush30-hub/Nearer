@@ -323,3 +323,44 @@ Research sources:
 - Flutterwave NGN Virtual Accounts, dynamic/static account requirements and webhook flow: https://developer.flutterwave.com/docs/virtual-accounts/ngn
 - Flutterwave Payout Subaccounts and production-live prerequisite: https://developer.flutterwave.com/docs/payout-subaccount
 - OWASP MASVS storage controls: https://mas.owasp.org/MASVS/05-MASVS-STORAGE/
+
+
+## 19. Threat model and local-data acceptance checklist
+
+### Assets and trust boundaries
+
+- **Money state:** only an authorised provider/backend ledger can establish a settled balance or transaction outcome.
+- **Payment intent:** the Android client may hold a user-authored draft, but it cannot debit, credit, settle or automatically submit it.
+- **Profile identity:** `nearer_stable_id` is a public/local namespace only. It is not a password, signing key, PIN, account credential or proof of ownership.
+- **Provider authority:** API secrets, webhook signing keys, reconciliation credentials and privileged account operations belong on the authorised provider/backend side, never in the APK.
+
+### Threats and required controls
+
+| Threat | Required control / current status |
+| --- | --- |
+| Lost or stolen phone | Keep local data minimal; app-private storage and `allowBackup=false` are present. Keystore encryption is still pending. |
+| Database extraction or device compromise | Do not persist sensitive beneficiary/customer data. Add authenticated encryption and key lifecycle tests before expanding the data scope. |
+| Public ID spoofing or reassignment | Public ID is only a local partition key; real account ownership and authorisation must be independently verified server-side. |
+| Recipient substitution | Bind recipient, amount, fee and currency to one reviewed immutable intent; any change invalidates review. |
+| Stale offline draft | Drafts expire; reconnecting requires fresh review and explicit submission. No background auto-submit. |
+| Duplicate/replayed transfer | Persist one stable idempotency identity per user-intended operation and enforce it at the authorised backend/provider boundary. |
+| Forged or reordered webhook | Verify provider signatures, replay controls and event ordering server-side; reconcile before displaying a terminal state. Not implemented in the Android client. |
+| Stale success overwritten by retry | History is append-only; state changes use new event IDs, and exact duplicate writes are idempotent. |
+| Secrets leaking through logs, clipboard, screenshots or notifications | Do not collect secrets in the current client UI. Add MASVS storage/leakage verification before any sensitive flow is introduced. |
+
+### Recovery and data-loss behavior
+
+- Current drafts are local, unsent work. Clearing app data or losing the device can permanently lose them; they are not financial records and must never be presented as recoverable funds.
+- Do not recreate a missing Keystore key and silently accept unreadable old ciphertext as an empty wallet. A future encrypted store must fail closed, preserve the unreadable database for diagnosis, and provide an explicit safe reset only for non-authoritative local drafts.
+- Real account recovery, device replacement, beneficiary recovery and disputes require an approved provider/operating entity process with independent identity checks. A NeaRer public ID or local SQLite row is not sufficient.
+
+### Acceptance gates before sensitive data or real money
+
+1. Android Keystore-backed AES-GCM authenticated encryption with key invalidation, rotation and recovery tests.
+2. Verify no secrets or financial PII appear in logs, crash reports, analytics, clipboard, screenshots, notifications or OS backups.
+3. Threat-model review for account takeover, SIM swap, accessibility overlays, screen capture, deep links, replay and race conditions.
+4. Server-side authorisation, provider webhook signature verification, idempotency enforcement and settlement reconciliation.
+5. Nigerian legal/compliance review of the operating entity, licence perimeter, KYC/AML, safeguarding, complaints and dispute obligations.
+6. Exact-head automated tests and a later owner-led physical-device security/acceptance review.
+
+Current state: the Wallet remains a development-only, local draft workspace. The encryption, production recovery, provider, regulatory and live-money gates above are open.
