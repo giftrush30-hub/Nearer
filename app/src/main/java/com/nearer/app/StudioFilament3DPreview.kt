@@ -346,7 +346,7 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Midnight).padding(16.dp),
+        modifier = Modifier.fillMaxSize().background(Midnight).padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -356,7 +356,7 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
         Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
         Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded animations work offline; the selected animation is also used when you export your movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Text("Preview shows character movement and timing. Movie export also applies saved opacity, masks and blend modes; those appearance effects are not yet mirrored exactly in this preview.", color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().height(320.dp)) {
             AndroidView(
                 factory = { viewContext ->
                     StudioFilamentPreviewSurfaceView(
@@ -425,14 +425,6 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
                                     maskRadiusY = actor.mask.radiusY
                                     maskFeather = actor.mask.feather
                                     actorBlendMode = actor.blendMode
-                                    actorOpacity = actor.opacity
-                                    actorMaskEnabled = actor.mask.enabled
-                                    maskCenterX = actor.mask.centerX
-                                    maskCenterY = actor.mask.centerY
-                                    maskRadiusX = actor.mask.radiusX
-                                    maskRadiusY = actor.mask.radiusY
-                                    maskFeather = actor.mask.feather
-                                    actorBlendMode = actor.blendMode
                                 },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(
@@ -484,14 +476,6 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
                                         animationStartSeconds = (next?.animationStartMs ?: 0L) / 1_000f
                                         animationEndSeconds = (next?.animationEndMs ?: 1_800_000L) / 1_000f
                                         animationIndex = next?.animationIndex ?: 0
-                                        actorOpacity = next?.opacity ?: 1f
-                                        actorMaskEnabled = next?.mask?.enabled ?: false
-                                        maskCenterX = next?.mask?.centerX ?: 0.5f
-                                        maskCenterY = next?.mask?.centerY ?: 0.5f
-                                        maskRadiusX = next?.mask?.radiusX ?: 0.48f
-                                        maskRadiusY = next?.mask?.radiusY ?: 0.48f
-                                        maskFeather = next?.mask?.feather ?: 0.04f
-                                        actorBlendMode = next?.blendMode ?: StudioVisualBlendMode.NORMAL
                                         actorOpacity = next?.opacity ?: 1f
                                         actorMaskEnabled = next?.mask?.enabled ?: false
                                         maskCenterX = next?.mask?.centerX ?: 0.5f
