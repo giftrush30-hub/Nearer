@@ -23,6 +23,7 @@ class StudioVideoProjectPreferencesTest {
             "nearer_studio_multitrack",
             "nearer_studio_export_quality",
             "nearer_studio_manual_subject_mask",
+            "nearer_studio_photo_motion",
             "nearer_studio_mesh_warp",
             "nearer_studio_movie_vocal_style"
         )))
@@ -49,6 +50,19 @@ class StudioVideoProjectPreferencesTest {
         assertEquals(2, context.getSharedPreferences("nearer_studio_mesh_warp_${targetId}", Context.MODE_PRIVATE).getInt("pin_count", 0))
         assertEquals(0.25f, context.getSharedPreferences("nearer_studio_mesh_warp_${targetId}", Context.MODE_PRIVATE).getFloat("pin_1_offset_x", 0f), 0.0001f)
         assertEquals(StudioVocalProfile.WARM_CONDENSER.name, context.getSharedPreferences("nearer_studio_movie_vocal_style_${targetId}", Context.MODE_PRIVATE).getString("profile", null))
+    }
+
+    @Test fun duplicateCopiesPhotoMotionSettings() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sourceId = "photo-motion-source"
+        val targetId = "photo-motion-copy"
+        context.getSharedPreferences("nearer_studio_photo_motion_$sourceId", Context.MODE_PRIVATE)
+            .edit().putBoolean("enabled", true).apply()
+
+        StudioVideoProjectPreferences.copy(context, sourceId, targetId)
+
+        assertTrue(context.getSharedPreferences("nearer_studio_photo_motion_$targetId", Context.MODE_PRIVATE)
+            .getBoolean("enabled", false))
     }
 
     @Test fun deletingProjectClearsEveryRegisteredPreferenceGroup() {
