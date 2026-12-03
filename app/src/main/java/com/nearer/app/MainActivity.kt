@@ -758,6 +758,8 @@ class MainActivity : ComponentActivity() {
     private val pendingNearbyFileQueue = java.util.ArrayDeque<Uri>()
     // Keep the active item separate so a dropped connection or app restart can retry it.
     private var currentNearbyQueuedFile: Uri? = null
+    // Prevent new sends from racing the asynchronous recovery of a previously saved job.
+    private var nearbyQueueRestorePending by mutableStateOf(false)
     private var nearbyQueueTotal = 0
     private var nearbyQueueCompleted = 0
     private var incomingTransferName by mutableStateOf<String?>(null)
@@ -909,7 +911,7 @@ class MainActivity : ComponentActivity() {
         traceStartupSection("NeaRer.restoreTransferHistory") {
             runCatching { restoreNearbyTransferHistory() }
         }
-        traceStartupSection("NeaRer.restoreFileQueue") {
+        traceStartupSection("NeaRer.scheduleFileQueueRestore") {
             runCatching { restoreNearbyFileQueue() }
         }
         traceStartupSection("NeaRer.restoreCommunity") {
@@ -3721,6 +3723,10 @@ class MainActivity : ComponentActivity() {
             startNextDirectQueuedFile()
             return
         }
+        if (nearbyQueueRestorePending) {
+            chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
+            return
+        }
         if (outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty()) {
             chatNotice = "Finish or cancel the current transfer job first."
             return
@@ -3764,7 +3770,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startNextNearbyQueuedFile() {
-        if (outgoingTransferId != null) return
+        if (nearbyQueueRestorePending || outgoingTransferId != null) return
         val uri = currentNearbyQueuedFile ?: pendingNearbyFileQueue.pollFirst()?.also { currentNearbyQueuedFile = it }
         if (uri == null) {
             val total = nearbyQueueTotal
@@ -3833,29 +3839,53 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreNearbyFileQueue() {
-        try {
-            val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-            val items = JSONArray(prefs.getString("nearby_file_queue", "[]") ?: "[]")
-            val inaccessible = mutableListOf<String>()
-            for (i in 0 until items.length()) {
-                val raw = items.optString(i)
-                if (raw.isBlank()) continue
-                val uri = Uri.parse(raw)
-                val readable = try {
-                    contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-                } catch (_: Exception) {
-                    false
+        if (nearbyQueueRestorePending) return
+        nearbyQueueRestorePending = true
+        lifecycleScope.launch {
+            val snapshot = withContext(Dispatchers.IO) {
+                android.os.Trace.beginSection("NeaRer.readSavedFileQueue")
+                try {
+                    val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                    val items = JSONArray(prefs.getString("nearby_file_queue", "[]") ?: "[]")
+                    val readableUris = mutableListOf<Uri>()
+                    val inaccessible = mutableListOf<String>()
+                    for (i in 0 until items.length()) {
+                        val raw = items.optString(i)
+                        if (raw.isBlank()) continue
+                        val uri = Uri.parse(raw)
+                        val readable = try {
+                            contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (readable) readableUris.add(uri)
+                        else inaccessible.add(uri.lastPathSegment ?: "selected file")
+                    }
+                    NearbyFileQueueRestoreSnapshot(
+                        readableUris = readableUris,
+                        inaccessibleNames = inaccessible,
+                        completed = prefs.getInt("nearby_file_queue_completed", 0).coerceAtLeast(0),
+                        savedTotal = prefs.getInt("nearby_file_queue_total", readableUris.size),
+                        peerStableId = prefs.getString("nearby_file_queue_peer", null)
+                    )
+                } finally {
+                    android.os.Trace.endSection()
                 }
-                if (readable) pendingNearbyFileQueue.addLast(uri) else inaccessible.add(uri.lastPathSegment ?: "selected file")
             }
-            nearbyQueueCompleted = prefs.getInt("nearby_file_queue_completed", 0).coerceAtLeast(0)
-            nearbyQueueTotal = prefs.getInt("nearby_file_queue_total", pendingNearbyFileQueue.size + nearbyQueueCompleted)
-                .coerceAtLeast(nearbyQueueCompleted + pendingNearbyFileQueue.size)
-            nearbyQueuePeerStableId = prefs.getString("nearby_file_queue_peer", null)
-            if (inaccessible.isNotEmpty()) {
+            pendingNearbyFileQueue.clear()
+            snapshot.readableUris.forEach(pendingNearbyFileQueue::addLast)
+            currentNearbyQueuedFile = null
+            nearbyQueueCompleted = snapshot.completed
+            nearbyQueueTotal = snapshot.savedTotal.coerceAtLeast(
+                nearbyQueueCompleted + pendingNearbyFileQueue.size
+            )
+            nearbyQueuePeerStableId = snapshot.peerStableId
+            nearbyQueueRestorePending = false
+
+            if (snapshot.inaccessibleNames.isNotEmpty()) {
                 nearbyQueueTotal = nearbyQueueCompleted + pendingNearbyFileQueue.size
                 persistNearbyFileQueue()
-                chatNotice = inaccessible.size.toString() + " saved file(s) are no longer accessible. " +
+                chatNotice = snapshot.inaccessibleNames.size.toString() + " saved file(s) are no longer accessible. " +
                     pendingNearbyFileQueue.size + " readable file(s) remain in the queue."
             } else if (pendingNearbyFileQueue.isNotEmpty()) {
                 chatNotice = if (nearbyQueuePeerStableId.isNullOrBlank()) {
@@ -3864,13 +3894,6 @@ class MainActivity : ComponentActivity() {
                     "A saved transfer is waiting. Reconnect to the same phone to continue."
                 }
             }
-        } catch (_: Exception) {
-            pendingNearbyFileQueue.clear()
-            currentNearbyQueuedFile = null
-            nearbyQueueTotal = 0
-            nearbyQueueCompleted = 0
-            nearbyQueuePeerStableId = null
-            chatNotice = "A saved transfer list could not be restored. Please select those files again."
         }
     }
 
@@ -5715,6 +5738,14 @@ private data class UnifiedTransferHistoryEntry(
     val result: String,
     val timestamp: Long,
     val source: String
+)
+
+private data class NearbyFileQueueRestoreSnapshot(
+    val readableUris: List<Uri>,
+    val inaccessibleNames: List<String>,
+    val completed: Int,
+    val savedTotal: Int,
+    val peerStableId: String?
 )
 
 private data class DirectOutgoingTransfer(val fileName: String, val bytes: Long)
