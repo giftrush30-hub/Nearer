@@ -727,6 +727,8 @@ class MainActivity : ComponentActivity() {
 
     private var displayName by mutableStateOf("NeaRer User")
     private var onboardingComplete by mutableStateOf(false)
+    private var onboardingSaveInProgress = false
+    private var profileSaveInProgress = false
     private var profileAvatarId by mutableStateOf("orbit")
     private var profilePhotoPath by mutableStateOf<String?>(null)
     private var hybridSearching by mutableStateOf(false)
@@ -1182,27 +1184,37 @@ class MainActivity : ComponentActivity() {
 
     private fun completeOnboarding(rawName: String, avatarId: String, photoUri: Uri?, answers: Map<String, String>, optionalPhoneNumber: String?) {
         val cleanName = rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
-        if (cleanName.isBlank()) return
-        val photoPath = photoUri?.let(::storeProfilePhoto)
+        if (cleanName.isBlank() || onboardingSaveInProgress) return
+        onboardingSaveInProgress = true
         val answerJson = JSONObject().apply { answers.forEach { (key, value) -> put(key, value) } }
-        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
-            .putBoolean("onboarding_complete", true)
-            .putString("display_name", cleanName)
-            .putString("profile_avatar_id", avatarId)
-            .putString("profile_photo_path", photoPath)
-            .putString("optional_phone_number", optionalPhoneNumber?.trim()?.take(24)?.ifBlank { null })
-            .putString("onboarding_answers", answerJson.toString())
-            .apply()
-        displayName = cleanName
-        profileAvatarId = avatarId
-        profilePhotoPath = photoPath
-        runCatching { nearbyTransport?.setDisplayName(cleanName) }
-        onboardingComplete = true
-        statusMessage = "Welcome to NeaRer, $cleanName."
-        // Request nearby permissions as part of first-run setup. Android retains
-        // control of each permission and the user still controls wireless radios.
-        if (!hasNearbyPermissions()) {
-            ActivityCompat.requestPermissions(this, nearbyPermissionList(), REQUEST_DISCOVERY_PERMISSION)
+        lifecycleScope.launch {
+            try {
+                val photoPath = withContext(Dispatchers.IO) { photoUri?.let(::storeProfilePhotoOnDisk) }
+                getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+                    .putBoolean("onboarding_complete", true)
+                    .putString("display_name", cleanName)
+                    .putString("profile_avatar_id", avatarId)
+                    .putString("profile_photo_path", photoPath)
+                    .putString("optional_phone_number", optionalPhoneNumber?.trim()?.take(24)?.ifBlank { null })
+                    .putString("onboarding_answers", answerJson.toString())
+                    .apply()
+                displayName = cleanName
+                profileAvatarId = avatarId
+                profilePhotoPath = photoPath
+                runCatching { nearbyTransport?.setDisplayName(cleanName) }
+                onboardingComplete = true
+                statusMessage = if (photoUri != null && photoPath == null) {
+                    "Welcome to NeaRer, $cleanName. Your profile photo couldn't be saved, but you can add it later."
+                } else {
+                    "Welcome to NeaRer, $cleanName."
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                statusMessage = "We couldn't finish saving your profile. Please try again."
+            } finally {
+                onboardingSaveInProgress = false
+            }
         }
     }
 
@@ -1425,55 +1437,91 @@ class MainActivity : ComponentActivity() {
         statusMessage = "Community relay is paused. This phone will not store or forward other people's mesh messages."
     }
 
-    private fun storeProfilePhoto(uri: Uri): String? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+    private fun storeProfilePhotoOnDisk(uri: Uri): String? {
+        var decoded: android.graphics.Bitmap? = null
+        var outputBitmap: android.graphics.Bitmap? = null
+        var destination: File? = null
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            decoded = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                ?: return null
+            val source = decoded ?: return null
+            val scale = minOf(1f, 512f / maxOf(source.width, source.height).toFloat())
+            val renderBitmap = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
+                source, (source.width * scale).toInt().coerceAtLeast(1),
+                (source.height * scale).toInt().coerceAtLeast(1), true
+            ) else source
+            outputBitmap = renderBitmap
+            val profileDirectory = File(filesDir, "profile")
+            if (!profileDirectory.exists() && !profileDirectory.mkdirs()) {
+                throw java.io.IOException("Unable to create profile photo directory")
+            }
+            val photoFile = File(profileDirectory, "profile-photo-${System.currentTimeMillis()}.jpg")
+            destination = photoFile
+            FileOutputStream(photoFile).use { output ->
+                if (!renderBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, output)) {
+                    throw java.io.IOException("Unable to encode profile photo")
+                }
+            }
+            photoFile.absolutePath.takeIf { photoFile.exists() && photoFile.length() > 0L }
+                ?: throw java.io.IOException("Profile photo was not written")
+        } catch (_: Exception) {
+            destination?.delete()
+            null
+        } finally {
+            outputBitmap?.takeIf { it !== decoded }?.recycle()
+            decoded?.recycle()
         }
-        val decoded = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
-        val scale = minOf(1f, 512f / maxOf(decoded.width, decoded.height).toFloat())
-        val outputBitmap = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
-            decoded, (decoded.width * scale).toInt().coerceAtLeast(1),
-            (decoded.height * scale).toInt().coerceAtLeast(1), true
-        ) else decoded
-        val profileDirectory = File(filesDir, "profile").apply { mkdirs() }
-        val destination = File(profileDirectory, "profile-photo-${System.currentTimeMillis()}.jpg")
-        FileOutputStream(destination).use { output ->
-            outputBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, output)
-        }
-        if (outputBitmap !== decoded) outputBitmap.recycle()
-        decoded.recycle()
-        destination.absolutePath.takeIf { destination.exists() && destination.length() > 0L }
-    }.getOrNull()
+    }
 
     private fun saveProfileEdits(rawName: String, avatarId: String, photoUri: Uri?, removePhoto: Boolean) {
         val cleanName = rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
-        if (cleanName.isBlank()) return
+        if (cleanName.isBlank() || profileSaveInProgress) return
+        profileSaveInProgress = true
         val oldPhotoPath = profilePhotoPath
-        val newPhotoPath = when {
-            photoUri != null -> storeProfilePhoto(photoUri) ?: oldPhotoPath
-            removePhoto -> null
-            else -> oldPhotoPath
+        lifecycleScope.launch {
+            try {
+                val newPhotoPath = withContext(Dispatchers.IO) {
+                    when {
+                        photoUri != null -> storeProfilePhotoOnDisk(photoUri) ?: oldPhotoPath
+                        removePhoto -> null
+                        else -> oldPhotoPath
+                    }
+                }
+                if ((removePhoto && photoUri == null || photoUri != null && newPhotoPath != oldPhotoPath) &&
+                    oldPhotoPath != null && oldPhotoPath != newPhotoPath) {
+                    withContext(Dispatchers.IO) { runCatching { File(oldPhotoPath).delete() } }
+                }
+                getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+                    .putString("display_name", cleanName)
+                    .putString("profile_avatar_id", avatarId)
+                    .putString("profile_photo_path", newPhotoPath)
+                    .apply()
+                displayName = cleanName
+                profileAvatarId = avatarId
+                profilePhotoPath = newPhotoPath
+                runCatching { nearbyTransport?.setDisplayName(cleanName) }
+                statusMessage = if (photoUri != null && newPhotoPath == oldPhotoPath) {
+                    "Your profile details were updated, but the new photo couldn't be saved. You can try again."
+                } else {
+                    "Your NeaRer profile has been updated."
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                statusMessage = "We couldn't update your profile. Please try again."
+            } finally {
+                profileSaveInProgress = false
+            }
         }
-        if ((removePhoto && photoUri == null || photoUri != null && newPhotoPath != oldPhotoPath) &&
-            oldPhotoPath != null && oldPhotoPath != newPhotoPath) {
-            runCatching { File(oldPhotoPath).delete() }
-        }
-        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
-            .putString("display_name", cleanName)
-            .putString("profile_avatar_id", avatarId)
-            .putString("profile_photo_path", newPhotoPath)
-            .apply()
-        displayName = cleanName
-        profileAvatarId = avatarId
-        profilePhotoPath = newPhotoPath
-        runCatching { nearbyTransport?.setDisplayName(cleanName) }
-        statusMessage = "Your NeaRer profile has been updated."
     }
 
     private fun saveDisplayName(rawName: String) {
@@ -4865,7 +4913,7 @@ private fun NeaRerHome(
         )
     }
     var draft by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableStateOf("Chats") }
+    var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     var shareSection by remember { mutableStateOf("Files") }
     LaunchedEffect(selectedTab, shareSection, context) {
         if (selectedTab == "Share" && shareSection == "Hub" && !folderPreferencesLoaded) {
@@ -4885,7 +4933,7 @@ private fun NeaRerHome(
             folderPreferencesLoaded = true
         }
     }
-    BackHandler(enabled = selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") { selectedTab = "More" }
+    BackHandler(enabled = selectedTab == "Fast Share" || selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") { selectedTab = "More" }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
     var showRoyalLudo by remember { mutableStateOf(false) }
     BackHandler(enabled = showRoyalLudo) { showRoyalLudo = false }
@@ -5193,7 +5241,7 @@ private fun NeaRerHome(
                     color = Panel
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("HYPERTRANSFER • LIVE SPEED", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("LIVE FILE SPEED", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         if (outgoingTransferId != null) {
                             Text("Sending • NOW  ${formatLiveRate(outgoingRateBytesPerSecond)}", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text("AVG  ${formatLiveRate(outgoingAverageRateBytesPerSecond)}   •   PEAK  ${formatLiveRate(outgoingPeakRateBytesPerSecond)}", color = Muted, fontSize = 11.sp)
@@ -5224,12 +5272,12 @@ private fun NeaRerHome(
                 }
             }
 
-            if (selectedTab == "Home") {
+            if (selectedTab == "Fast Share") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("YOUR OFFLINE CONNECTION", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text("STAY CLOSE, EVEN OFFLINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 Text("Stay close. Share freely.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
                             }
                             androidx.compose.foundation.Image(
@@ -5250,7 +5298,7 @@ private fun NeaRerHome(
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Midnight)
-                        ) { Text("Open phone file centre", fontWeight = FontWeight.Bold) }
+                        ) { Text("Open files on this phone", fontWeight = FontWeight.Bold) }
                         Text(
                             if (chatReady) "Choose photos, videos, music or documents. You can browse the phone at any time."
                             else "Browse your phone now; connect to a nearby NeaRer user when you are ready to send.",
@@ -5261,13 +5309,13 @@ private fun NeaRerHome(
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
-                        ) { Text("Fast Share • multiple large files", fontWeight = FontWeight.Bold) }
+                        ) { Text("Send big files with Fast Share", fontWeight = FontWeight.Bold) }
                         Text("Send a large video to a phone without NeaRer using a temporary local Wi-Fi connection. No mobile data.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                         Text(fastShare.status, color = if (fastShare.details != null) Mint else Muted, fontSize = 12.sp, lineHeight = 18.sp)
                         if (fastShare.details != null) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("ALLOW INCOMING UPLOADS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("LET OTHER PHONES SEND TO YOU", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text(if (fastShare.allowUploads) "On · connected devices can send files to this phone" else "Off · downloads only until you turn this on", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                                 }
                                 androidx.compose.material3.Switch(checked = fastShare.allowUploads, onCheckedChange = fastShare::setUploadsAllowed)
@@ -5278,7 +5326,7 @@ private fun NeaRerHome(
                                 modifier = Modifier.fillMaxWidth().background(Midnight, RoundedCornerShape(16.dp)).padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("LIVE TRANSFERS · ${fastShare.activeTransfers.count { !it.isQueued }} active · ${fastShare.activeTransfers.count { it.isQueued }} waiting", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("FILES MOVING · ${fastShare.activeTransfers.count { !it.isQueued }} active · ${fastShare.activeTransfers.count { it.isQueued }} waiting", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 fastShare.activeTransfers.forEach { transfer ->
                                     val percent = if (transfer.totalBytes > 0L) ((transfer.bytesSent.toDouble() / transfer.totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100) else -1
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -5312,7 +5360,7 @@ private fun NeaRerHome(
                         }
                         if (unifiedTransferHistory.isNotEmpty()) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("RECENT TRANSFERS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("RECENT FILE SHARES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text("Clear Fast Share", color = Muted, fontSize = 10.sp, modifier = Modifier.clickable { fastShare.clearHistory() })
                             }
                             unifiedTransferHistory.take(8).forEach { entry ->
@@ -5328,7 +5376,7 @@ private fun NeaRerHome(
                         fastShare.details?.let { share ->
                             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Midnight) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Text("CONNECT A PHONE OR COMPUTER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("CONNECT ANOTHER PHONE OR COMPUTER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text("1. On the receiving phone or computer, join this Wi-Fi network:", color = Muted, fontSize = 12.sp)
                                     Text(share.ssid, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     Text("Password: ${share.password}", color = White, fontSize = 14.sp)
@@ -5391,7 +5439,7 @@ private fun NeaRerHome(
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("YOUR NEARBY NAME", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("THE NAME PEOPLE NEAR YOU WILL SEE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         OutlinedTextField(
                             value = nameDraft,
                             onValueChange = { nameDraft = it.take(24) },
@@ -5421,6 +5469,13 @@ private fun NeaRerHome(
                         ) { Text("Copy my NeaRer ID") }
                     }
                 }
+            }
+
+            if (selectedTab == "Home") {
+                NeaRerHomeScreen(
+                    displayName = displayName,
+                    onOpen = { destination -> selectedTab = destination }
+                )
             }
 
             if (selectedTab == "People") {
@@ -5460,7 +5515,7 @@ private fun NeaRerHome(
             if (selectedTab == "Nearby") {
             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Panel) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("NEARBY CONNECTION", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("FIND PEOPLE NEAR YOU", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Find your people nearby.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
                         "NeaRer advertises your chosen name while searching for other NeaRer phones. Nearby Connections can use Bluetooth and nearby Wi-Fi automatically; Wi-Fi Direct is an additional discovery path. Hotspot and mobile data are not required.",
@@ -5479,7 +5534,7 @@ private fun NeaRerHome(
                     Surface(shape = RoundedCornerShape(16.dp), color = Midnight, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("SMARTCONNECT", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("EASY CONNECTION", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.width(8.dp))
                                 Text("Automatic", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -5497,7 +5552,7 @@ private fun NeaRerHome(
             Surface(modifier = Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), color = if (chatReady) Color(0xFF173C3A) else Panel) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("CONNECTION STATUS", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("CONNECTION", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(modifier = Modifier.weight(1f))
                         if (chatReady) Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFF174B43), modifier = Modifier.alpha(pulse)) {
                             Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -5510,7 +5565,7 @@ private fun NeaRerHome(
                     Text(connectionMessage, color = Muted, fontSize = 11.sp)
                     Text(approvalMessage, color = if (chatReady) Mint else Muted, fontSize = 12.sp)
                     pairingCode?.let { code ->
-                        Text("PAIRING CODE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("CHECK THIS CODE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text(code, color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
                         Text("Never approve by guesswork. Both phones must show the same code, and you must recognize the person requesting the connection.", color = Muted, fontSize = 10.sp)
                     }
@@ -5635,16 +5690,16 @@ private fun NeaRerHome(
             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
                 Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("COMMUNITY MESH RELAY", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("Multi-hop delivery is being upgraded with recipient routing and end-to-end encryption.", color = White, fontSize = 12.sp, lineHeight = 17.sp)
-                        Text("Temporarily paused for privacy. Direct phone-to-phone chat still works.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                        Text("MESSAGES THROUGH OTHER PHONES", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("We are working on a safe way for messages to pass through other phones.", color = White, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text("This is paused for now to help keep your chats private. Direct chats still work.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                     }
                     androidx.compose.material3.Switch(checked = false, onCheckedChange = { }, enabled = false)
                 }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("NEARBY DEVICES", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("PHONES NEAR YOU", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Spacer(modifier = Modifier.weight(1f))
                 Text("${devices.size} found", color = Mint, fontSize = 11.sp)
             }
@@ -5733,9 +5788,9 @@ private fun NeaRerHome(
             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Panel) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(onClick = { showWifiDirectFallback = !showWifiDirectFallback }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = White)) {
-                        Text(if (showWifiDirectFallback) "Hide other connection options" else "Other connection options • Wi-Fi Direct (" + devices.size + ")")
+                        Text(if (showWifiDirectFallback) "Hide other connection options" else "Other ways to connect (" + devices.size + ")")
                     }
-                    Text("Use this only if the NeaRer nearby-name connection does not appear. Both phones need Wi-Fi Direct support.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                    Text("Try this if the other phone does not show up. Both phones need to support this connection method.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     AnimatedVisibility(visible = showWifiDirectFallback) {
                         if (devices.isEmpty()) {
                             Text("No Wi-Fi Direct phones found yet. Tap Find people / Receive to scan again.", color = Muted, fontSize = 12.sp)
@@ -5789,30 +5844,34 @@ private fun NeaRerHome(
             if (selectedTab == "More") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("YOUR NEARER OVERVIEW", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("One place to stay connected, create and share.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Messaging stays at the heart of NeaRer. These extra spaces will grow around it without changing your chats.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("YOUR NEARER SPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("One place to chat, share and have fun.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Your chats come first. You can find more things to enjoy here whenever you need them.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("Open chats") }
-                            Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("Find people") }
+                            Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Open chats") }
+                            Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Find people") }
                         }
                     }
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("NEARER SPACES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("More ways to use NeaRer", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
+                            "Fast Share" to "Send files to another phone nearby",
+                            "Games & Communities" to "Join a group or play with friends",
                             "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
-                            "Studio" to "Ready · offline creative workspace",
-                            "Academy" to "Ready · learn and practise offline",
-                            "Library" to "Ready · your offline knowledge space",
-                            "Business Center" to "Ready · offline business desk",
-                            "Movies" to "Ready · offline video library",
-                            "File Hub" to "Ready · browse and organise files"
+                            "Studio" to "Make videos, photos and sounds",
+                            "Academy" to "Learn new things, one step at a time",
+                            "Library" to "Read books, listen and learn",
+                            "Business Center" to "Tools to help your business grow",
+                            "Movies" to "Watch videos saved on your phone",
+                            "File Hub" to "Find and organise your files"
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
+                                    "Fast Share" -> selectedTab = "Fast Share"
+                                    "Games & Communities" -> selectedTab = "Games"
                                     "Wallet" -> selectedTab = "Wallet"
                                     "Studio" -> selectedTab = "Studio"
                                     "Academy" -> selectedTab = "Academy"
@@ -5826,7 +5885,8 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                Text(if (space.first == "Wallet") "COMING SOON" else if (space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") "OPEN" else "SOON", color = if (space.first == "Wallet") Gold else if (space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies"
+                                Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -5877,13 +5937,13 @@ private fun NeaRerHome(
                             enabled = nameDraft.isNotBlank() && nameDraft.trim() != displayName,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
                         ) { Text("Save profile", fontWeight = FontWeight.Bold) }
                         Button(
                             onClick = { showProfileEditor = true },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
                         ) { Text("Edit name, avatar and photo", fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -5926,7 +5986,7 @@ private fun NeaRerHome(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
                         ) { Text("Share NeaRer link", fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -5955,7 +6015,7 @@ private fun NeaRerHome(
                         Surface(
                             modifier = Modifier.weight(1f).padding(horizontal = 2.dp),
                             shape = RoundedCornerShape(13.dp),
-                            color = if (selected) Mint.copy(alpha = 0.18f) else Panel
+                            color = if (selected) Gold.copy(alpha = 0.12f) else Panel
                         ) {
                             Column(
                                 modifier = Modifier.clickable { selectedTab = item.label }.padding(vertical = 8.dp),
@@ -6002,7 +6062,7 @@ private fun NeaRerHome(
                     Text("$requester wants to connect with you.", color = White)
                     Text("Compare the six-digit code on both phones. Accept only when it matches and you recognise this person.", color = Muted)
                     pairingCode?.let { code ->
-                        Text("PAIRING CODE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("CHECK THIS CODE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(code, color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
                     }
                 }

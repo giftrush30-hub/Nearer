@@ -211,7 +211,7 @@ internal fun PremiumChatsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("‹  All chats", color = NeaRerPalette.Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            Text("‹  All chats", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable(onClick = onBackToInbox).padding(vertical = 3.dp))
             Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Row(
@@ -232,7 +232,7 @@ internal fun PremiumChatsScreen(
                 onClick = onRequestNotifications,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Mint)
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
             ) { Text("Enable private message alerts", fontSize = 11.sp) }
             Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
             Text("Private conversations, closer than ever.", color = Muted, fontSize = 13.sp)
@@ -315,7 +315,7 @@ internal fun PremiumChatsScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("PRIVATE CHAT", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         Text(activeName ?: "Choose a nearby recipient", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
@@ -359,7 +359,7 @@ internal fun PremiumChatsScreen(
                                         fontSize = 10.sp
                                     )
                                 }
-                                Text("⌄", color = NeaRerPalette.Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("⌄", color = NeaRerPalette.Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Text(
@@ -631,7 +631,7 @@ internal fun PremiumChatsScreen(
                                 enabled = draft.isNotBlank() && (editingMessage == null || draft.trim() != editingMessage?.body),
                                 modifier = Modifier.height(54.dp),
                                 shape = RoundedCornerShape(17.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Mint, contentColor = Midnight)
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
                             ) { Text(if (editingMessage != null) "Save" else "Send", fontWeight = FontWeight.Bold) }
                         }
                     } else {
@@ -724,7 +724,7 @@ internal fun PremiumChatsScreen(
                                 if (fileItem.file.extension.lowercase() in setOf("m4a", "mp3", "aac", "ogg", "3gp")) {
                                     InlineVoiceNotePlayer(fileItem.file)
                                 }
-                                Text("Open", color = NeaRerPalette.Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Open", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -758,7 +758,7 @@ internal fun PremiumChatsScreen(
                             onClick = onFindNearby,
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(15.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Mint, contentColor = Midnight)
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
                         ) { Text("Find people nearby", fontWeight = FontWeight.Bold) }
                         Text(connectionMessage, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
@@ -841,7 +841,7 @@ private fun PremiumChatsInboxScreen(
             onClick = onFindNearby,
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(15.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Mint, contentColor = Midnight)
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
         ) {
             Text("＋  Find people / Start a chat", fontWeight = FontWeight.Bold)
         }
@@ -862,7 +862,7 @@ private fun PremiumChatsInboxScreen(
                 Surface(
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
                     shape = RoundedCornerShape(20.dp),
-                    color = if (selected) NeaRerPalette.Mint else NeaRerPalette.Panel
+                    color = if (selected) NeaRerPalette.Gold else NeaRerPalette.Panel
                 ) {
                     Text(
                         filter,
