@@ -9,8 +9,8 @@ class StudioFilamentMultiActorFramePolicyTest {
         StudioFilamentMovieActor(actorId = id, glbBytes = bytes, zIndex = 0)
 
     @Test
-    fun acceptsEightActorsWithinTheBoundedHdTargetBudget() {
-        val actors = (1..8).map { actor("actor-$it") }
+    fun acceptsSevenActorsWithinTheBoundedHdTargetBudget() {
+        val actors = (1..7).map { actor("actor-$it") }
         assertTrue(
             StudioFilamentMultiActorFramePolicy.validate(1920, 1080, actors).toString(),
             StudioFilamentMultiActorFramePolicy.validate(1920, 1080, actors).isEmpty()
@@ -18,11 +18,11 @@ class StudioFilamentMultiActorFramePolicyTest {
     }
 
     @Test
-    fun rejectsMoreThanEightSimultaneouslyLoadedActors() {
+    fun rejectsMoreThanSevenSimultaneouslyLoadedActors() {
         val errors = StudioFilamentMultiActorFramePolicy.validate(
-            1280, 720, (1..9).map { actor("actor-$it") }
+            1280, 720, (1..8).map { actor("actor-$it") }
         )
-        assertTrue(errors.any { it.contains("at most 8") })
+        assertTrue(errors.any { it.contains("at most 7") })
     }
 
     @Test
@@ -65,5 +65,18 @@ class StudioFilamentMultiActorFramePolicyTest {
             StudioFilamentMultiActorFramePolicy.validate(3840, 2160, listOf(actor("hero")))
                 .isEmpty()
         )
+    }
+    @Test
+    fun enforcesAggregateGlbSourceDataBudgetWithoutLargeTestAllocations() {
+        assertTrue(
+            StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(
+                StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
+            ) == null
+        )
+        val error = StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(
+            StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES + 1L
+        )
+        assertTrue(error.orEmpty().contains("96 MiB"))
+        assertTrue(StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(-1L) != null)
     }
 }
