@@ -113,7 +113,7 @@ class WalletPaymentRequestDraftTest {
             valid.copy(targetPublicId = valid.requesterPublicId)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            valid.copy(note = "hello\\nthere")
+            valid.copy(note = "hello\nthere")
         }
     }
 
