@@ -1460,21 +1460,23 @@ class MainActivity : ComponentActivity() {
                 ?: return null
             val source = decoded ?: return null
             val scale = minOf(1f, 512f / maxOf(source.width, source.height).toFloat())
-            outputBitmap = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
+            val renderBitmap = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(
                 source, (source.width * scale).toInt().coerceAtLeast(1),
                 (source.height * scale).toInt().coerceAtLeast(1), true
             ) else source
+            outputBitmap = renderBitmap
             val profileDirectory = File(filesDir, "profile")
             if (!profileDirectory.exists() && !profileDirectory.mkdirs()) {
                 throw java.io.IOException("Unable to create profile photo directory")
             }
-            destination = File(profileDirectory, "profile-photo-${System.currentTimeMillis()}.jpg")
-            FileOutputStream(destination).use { output ->
-                if (!outputBitmap!!.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, output)) {
+            val photoFile = File(profileDirectory, "profile-photo-${System.currentTimeMillis()}.jpg")
+            destination = photoFile
+            FileOutputStream(photoFile).use { output ->
+                if (!renderBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, output)) {
                     throw java.io.IOException("Unable to encode profile photo")
                 }
             }
-            destination!!.absolutePath.takeIf { destination!!.exists() && destination!!.length() > 0L }
+            photoFile.absolutePath.takeIf { photoFile.exists() && photoFile.length() > 0L }
                 ?: throw java.io.IOException("Profile photo was not written")
         } catch (_: Exception) {
             destination?.delete()
