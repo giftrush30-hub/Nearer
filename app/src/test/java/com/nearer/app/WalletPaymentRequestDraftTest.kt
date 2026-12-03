@@ -94,6 +94,30 @@ class WalletPaymentRequestDraftTest {
     }
 
     @Test
+    fun userCannotRequestMoneyFromTheirOwnId() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WalletPaymentRequestTerms(
+                requesterPublicId = "nearer-user-42",
+                targetPublicId = "nearer-user-42"
+            )
+        }
+    }
+
+    @Test
+    fun shareCardRejectsInvalidIdsAndControlCharacters() {
+        val valid = draft().prepareForSharing(2_000L).createSharePayload(2_001L)
+        assertThrows(IllegalArgumentException::class.java) {
+            valid.copy(requesterPublicId = "bad id")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            valid.copy(targetPublicId = valid.requesterPublicId)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            valid.copy(note = "hello\\nthere")
+        }
+    }
+
+    @Test
     fun expiryPreventsPreparationAndPayloadCreation() {
         assertThrows(IllegalArgumentException::class.java) {
             draft().prepareForSharing(10_000L)
