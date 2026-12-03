@@ -374,7 +374,7 @@ Current state: the Wallet remains a development-only, local draft workspace. Fie
 ## 20. Wallet v2 field-encryption implementation (2026-12-03)
 
 - `WalletFieldCipher` uses AES-256-GCM with a fresh 96-bit IV and 128-bit authentication tag for each encrypted value.
-- `AndroidKeystoreWalletFieldCipher` generates the AES key in Android Keystore; no key material is derived from the public NeaRer ID or stored in SQLite.
+- `AndroidKeystoreWalletFieldCipher` generates the AES key in Android Keystore; no key material is derived from the public NeaRer ID or stored in SQLite. A process-wide creation lock prevents concurrent database instances from racing to create/replace the shared key.
 - Associated data uses length-prefixed owner ID, record ID and field name plus a fixed versioned domain prefix, preventing ambiguous separator collisions and cross-record/field ciphertext substitution.
 - The encrypted envelope stores a format version, IV and authenticated ciphertext. Unsupported versions, missing keys and authentication failures fail closed.
 - A marker in `noBackupFilesDir` detects a missing key when the marker survives. The app manifest's `allowBackup=false` setting remains required; verify platform/device backup behavior during owner-led physical testing.
