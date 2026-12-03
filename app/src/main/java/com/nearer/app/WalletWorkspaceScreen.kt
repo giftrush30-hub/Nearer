@@ -277,6 +277,12 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     label = { Text("Person’s reference") },
                     placeholder = { Text("Enter a reference you recognise") }
                 )
+                Text(
+                    "This is only a reminder label. It does not verify who the person is.",
+                    color = palette.TextMuted,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp
+                )
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it.take(24) },
