@@ -39,6 +39,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -521,43 +525,64 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
 @Composable
 private fun BusinessDraftPhoto(uri: Uri, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(null, uri, context) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, bounds)
-                }
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                    null
-                } else {
-                    var sampleSize = 1
-                    while (bounds.outWidth / sampleSize > 1_280 || bounds.outHeight / sampleSize > 960) {
-                        sampleSize *= 2
-                    }
-                    val options = BitmapFactory.Options().apply {
-                        inSampleSize = sampleSize
-                        inPreferredConfig = Bitmap.Config.RGB_565
-                    }
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val viewportHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
+    var isVisible by remember(uri) { mutableStateOf(false) }
+
+    // The catalogue uses a scroll container rather than composing every thumbnail eagerly.
+    // Track each card's window position so off-screen photos do not retain decoded bitmaps.
+    val visibilityModifier = modifier.onGloballyPositioned { coordinates ->
+        val bounds = coordinates.boundsInWindow()
+        val nowVisible = bounds.bottom > 0f && bounds.top < viewportHeightPx
+        if (isVisible != nowVisible) isVisible = nowVisible
+    }
+    val bitmap by produceState<Bitmap?>(null, uri, context, isVisible) {
+        if (!isVisible) {
+            value = null
+        } else {
+            value = withContext(Dispatchers.IO) {
+                try {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     context.contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream, null, options)
+                        BitmapFactory.decodeStream(stream, null, bounds)
                     }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                        null
+                    } else {
+                        var sampleSize = 1
+                        while (bounds.outWidth / sampleSize > 720 || bounds.outHeight / sampleSize > 540) {
+                            sampleSize *= 2
+                        }
+                        val options = BitmapFactory.Options().apply {
+                            inSampleSize = sampleSize
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        }
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream, null, options)
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
             }
         }
     }
-    AndroidView(
-        factory = { viewContext ->
-            ImageView(viewContext).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(android.graphics.Color.DKGRAY)
-            }
-        },
-        update = { it.setImageBitmap(bitmap) },
-        modifier = modifier
-    )
+
+    if (isVisible) {
+        AndroidView(
+            factory = { viewContext ->
+                ImageView(viewContext).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(android.graphics.Color.DKGRAY)
+                }
+            },
+            update = { it.setImageBitmap(bitmap) },
+            modifier = visibilityModifier
+        )
+    } else {
+        Box(modifier = visibilityModifier.background(Panel))
+    }
 }
