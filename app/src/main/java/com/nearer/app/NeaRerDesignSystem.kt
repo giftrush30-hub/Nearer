@@ -113,7 +113,7 @@ internal fun NeaRerMoreHub(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Open the extra features without crowding your main navigation.",
+                "Find more things to enjoy without filling up your main menu.",
                 color = NeaRerPalette.TextMuted,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
@@ -129,7 +129,7 @@ internal fun NeaRerMoreHub(
         MoreHubCard(
             glyph = "⌁",
             title = "NeaRer Flash",
-            description = "Send and receive short call-based signals. Network support may vary.",
+            description = "Send and receive quick signals when your phones can connect.",
             accent = NeaRerPalette.Mint,
             onClick = onOpenFlash
         )
