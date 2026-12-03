@@ -231,3 +231,36 @@ Research reviewed for this update:
 - Android SQLiteOpenHelper API: https://developer.android.com/reference/android/database/sqlite/SQLiteOpenHelper
 - Android Security Crypto API deprecation notices: https://developer.android.com/reference/kotlin/androidx/security/crypto/package-summary
 - OWASP mobile storage guidance: https://mas.owasp.org/MASTG-BEST-0050/
+
+## 12. Current local profile integration
+
+The Android Wallet workspace now derives its local owner namespace from the existing
+`nearer_stable_id` stored by NeaRer's nearby transport identity model. The ID is
+normalized using the existing compatibility rules (including six-character legacy
+IDs) and namespaced as a Wallet-local owner key. This avoids introducing a second
+profile identifier or requiring a phone number.
+
+This owner key is a local partitioning aid only. A public NeaRer ID is not a
+credential, account-authentication factor, proof of profile ownership, or authority
+to submit a payment. Any future real-money operation must use the separately
+approved account-authentication and server-side authorisation design.
+
+The Wallet screen reads the count of locally saved, unsent drafts for that profile.
+It does not turn those drafts into transactions or balances. The database remains
+a development-only local store and is not approved for sensitive financial data.
+
+## 13. Storage security gate before sensitive records
+
+The current SQLite workspace is private to the application sandbox but is not
+encrypted. Its present fields are limited to local draft terms and a history
+projection, and must not be expanded to include credentials, card/bank secrets,
+PINs, OTPs, provider tokens, or other sensitive financial data.
+
+Before any sensitive beneficiary or account data is persisted, implement and test
+authenticated encryption with keys generated and protected by Android Keystore,
+prefer hardware-backed protection when available, and define key invalidation,
+recovery, migration and backup behavior. Do not derive keys from the public NeaRer
+ID, device identifiers, or other predictable attributes. Keep the existing
+`allowBackup=false` safeguard and add explicit backup/data-extraction rules if
+the manifest evolves. The Jetpack Security Crypto APIs are deprecated and are not
+the selected long-term foundation.
