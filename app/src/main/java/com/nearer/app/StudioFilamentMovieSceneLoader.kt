@@ -46,11 +46,13 @@ internal object StudioFilamentMovieSceneLoader {
             )
             actors += actor
             metadata.animations.getOrNull(stored.animationIndex)?.let { animation ->
-                tracks += Studio3DAnimationExportTrack(
+                val animationStartMs = stored.animationStartMs.coerceAtMost(durationMs - 1L)
+                val animationEndMs = stored.animationEndMs.coerceAtMost(durationMs)
+                if (animationEndMs > animationStartMs) tracks += Studio3DAnimationExportTrack(
                     actorId = stored.actorId,
                     animationName = animation.name,
-                    timelineStartMs = 0L,
-                    timelineEndMs = durationMs,
+                    timelineStartMs = stored.animationStartMs.coerceAtMost(durationMs - 1L),
+                    timelineEndMs = stored.animationEndMs.coerceAtLeast(1L).coerceAtMost(durationMs),
                     animationDurationMs = animation.durationMs,
                     playbackRate = 1f,
                     loop = true
