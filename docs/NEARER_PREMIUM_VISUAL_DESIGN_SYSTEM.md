@@ -285,5 +285,5 @@ These references are guidance, not a mandate to copy another product's branded i
 - The Chats screen uses gold for primary actions, selected inbox filters and navigation emphasis; mint remains for live connection and transfer feedback.
 - The People screen now uses gold for its main nearby-discovery action and interactive links.
 - Share Hub uses gold for its nearby-sharing identity and primary app-sharing action; mint remains for status and confirmation text.
-- The More hub uses gold consistently for both featured entry points.
+- The More hub, profile actions and selected bottom-navigation surface use the gold accent consistently.
 - These changes are presentation-only: contact permissions, ID storage, peer discovery, app inventory, transfer flows and local-only behavior are unchanged.
