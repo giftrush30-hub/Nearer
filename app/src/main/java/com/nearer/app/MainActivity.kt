@@ -5397,7 +5397,13 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Wallet") {
-                WalletWorkspaceScreen(onBack = { selectedTab = "More" })
+                WalletWorkspaceScreen(
+                    ownerId = WalletOwnerIdentity.fromPublicId(
+                        getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                            .getString("nearer_stable_id", null)
+                    ),
+                    onBack = { selectedTab = "More" }
+                )
             }
             if (selectedTab == "Studio") {
                 StudioWorkspaceEntry(onBack = { selectedTab = "More" })
