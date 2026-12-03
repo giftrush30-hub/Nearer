@@ -100,6 +100,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var modelScale by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.scale ?: scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
     var modelRotationY by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.rotationYDegrees ?: scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
     var modelHeight by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
+    var visibilityStart by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.visibilityStartFraction ?: 0f) }
+    var visibilityEnd by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.visibilityEndFraction ?: 1f) }
     var animationStartSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationStartMs ?: 0L) / 1_000f) }
     var animationEndSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationEndMs ?: 1_800_000L) / 1_000f) }
     val transformSettings = StudioFilamentTransformSettings(modelScale, modelRotationY, modelHeight)
@@ -115,6 +117,13 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
         StudioFilamentMovieActorStore.updateTransform(
             context, selectedActorIndex, modelScale, modelRotationY, modelHeight
         )
+        sceneActors = StudioFilamentMovieActorStore.load(context)
+    }
+    LaunchedEffect(visibilityStart, visibilityEnd, selectedActorIndex) {
+        delay(180)
+        val start = visibilityStart.coerceIn(0f, 0.99f)
+        val end = visibilityEnd.coerceIn(start + 0.01f, 1f)
+        StudioFilamentMovieActorStore.updateVisibilityWindow(context, selectedActorIndex, start, end)
         sceneActors = StudioFilamentMovieActorStore.load(context)
     }
     LaunchedEffect(animationStartSeconds, animationEndSeconds, selectedActorIndex) {
@@ -156,6 +165,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     modelScale = active?.scale ?: 1f
                     modelRotationY = active?.rotationYDegrees ?: 0f
                     modelHeight = active?.verticalOffset ?: 0f
+                    visibilityStart = active?.visibilityStartFraction ?: 0f
+                    visibilityEnd = active?.visibilityEndFraction ?: 1f
                     animationStartSeconds = (active?.animationStartMs ?: 0L) / 1_000f
                     animationEndSeconds = (active?.animationEndMs ?: 1_800_000L) / 1_000f
                     animationIndex = active?.animationIndex ?: 0
@@ -332,6 +343,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                         modelScale = next?.scale ?: 1f
                                         modelRotationY = next?.rotationYDegrees ?: 0f
                                         modelHeight = next?.verticalOffset ?: 0f
+                                        visibilityStart = next?.visibilityStartFraction ?: 0f
+                                        visibilityEnd = next?.visibilityEndFraction ?: 1f
                                         animationStartSeconds = (next?.animationStartMs ?: 0L) / 1_000f
                                         animationEndSeconds = (next?.animationEndMs ?: 1_800_000L) / 1_000f
                                         animationIndex = next?.animationIndex ?: 0
@@ -361,6 +374,24 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                         Text("RESET CHARACTER POSITION")
+                    }
+                    Text("CHARACTER VISIBILITY · WHEN IT APPEARS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("START · ${(visibilityStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.Slider(
+                        value = visibilityStart,
+                        onValueChange = { visibilityStart = it.coerceAtMost(visibilityEnd - 0.01f) },
+                        valueRange = 0f..(visibilityEnd - 0.01f).coerceAtLeast(0.01f)
+                    )
+                    Text("END · ${(visibilityEnd * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.Slider(
+                        value = visibilityEnd,
+                        onValueChange = { visibilityEnd = it.coerceAtLeast(visibilityStart + 0.01f) },
+                        valueRange = (visibilityStart + 0.01f).coerceAtMost(0.99f)..1f
+                    )
+                    Button(onClick = { visibilityStart = 0f; visibilityEnd = 1f },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                        Text("SHOW FOR THE WHOLE MOVIE")
                     }
                     Text("ANIMATION START · ${animationStartSeconds.toInt()}s", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
