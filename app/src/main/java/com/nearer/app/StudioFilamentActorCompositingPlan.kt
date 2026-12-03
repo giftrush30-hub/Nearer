@@ -42,6 +42,7 @@ internal object StudioFilamentActorCompositingPlanner {
     const val MAX_MASKS_PER_ACTOR = 8
     // One RGBA8+depth Filament actor target, one reusable RGBA8 backdrop copy, and
     // one RGBA8 Media3 output target. This is a planning estimate, not driver allocation.
+    const val BYTES_PER_PIXEL = 16
     const val MAX_TARGET_BYTES = 120L * 1024L * 1024L
 
     fun passesFor(actors: List<StudioFilamentActorAppearance>): List<StudioFilamentActorCompositePass> {
