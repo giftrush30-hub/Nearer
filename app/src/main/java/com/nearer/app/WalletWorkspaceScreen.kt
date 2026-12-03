@@ -45,11 +45,11 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var drafts by remember(ownerId) { mutableStateOf<List<WalletPaymentDraft>>(emptyList()) }
     var isLoading by remember(ownerId) { mutableStateOf(true) }
-    var isSaving by remember { mutableStateOf(false) }
-    var recipientReference by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var feedback by remember { mutableStateOf<String?>(null) }
-    var feedbackIsError by remember { mutableStateOf(false) }
+    var isSaving by remember(ownerId) { mutableStateOf(false) }
+    var recipientReference by remember(ownerId) { mutableStateOf("") }
+    var amountText by remember(ownerId) { mutableStateOf("") }
+    var feedback by remember(ownerId) { mutableStateOf<String?>(null) }
+    var feedbackIsError by remember(ownerId) { mutableStateOf(false) }
 
     fun refreshDrafts() {
         scope.launch {
