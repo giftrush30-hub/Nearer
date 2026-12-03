@@ -56,4 +56,37 @@ class ReceivedFileCatalogPolicyTest {
         assertFalse(ReceivedFileStoragePolicy.hasEnoughSpace(-1L, 100L))
         assertFalse(ReceivedFileStoragePolicy.hasEnoughSpace(1L, -1L))
     }
+
+    @Test fun restoreReconciliationKeepsNewArrivalsAndLatestMatchingMetadata() {
+        val newArrival = ReceivedFileCatalogEntry("Incoming video.mp4", "new.mp4", 50L, 500L, false)
+        val scanned = ReceivedFileCatalogEntry("Old display name.mp4", "new.mp4", 50L, 400L, false)
+        val latest = ReceivedFileCatalogEntry("User-renamed video.mp4", "new.mp4", 50L, 600L, true)
+        val restored = ReceivedFileCatalogPolicy.reconcileRestoreEntries(
+            listOf(newArrival), listOf(scanned), listOf(latest)
+        )
+        assertEquals(listOf(latest), restored)
+    }
+
+    @Test fun restoreReconciliationFallsBackWhenSavedMetadataSizeIsStale() {
+        val current = ReceivedFileCatalogEntry("Current name.txt", "same.txt", 20L, 30L, false)
+        val staleLatest = ReceivedFileCatalogEntry("Stale name.txt", "same.txt", 10L, 40L, true)
+        val scanned = ReceivedFileCatalogEntry("Scanned name.txt", "same.txt", 20L, 50L, false)
+        assertEquals(
+            listOf(scanned),
+            ReceivedFileCatalogPolicy.reconcileRestoreEntries(listOf(current), listOf(scanned), listOf(staleLatest))
+        )
+    }
+
+    @Test fun restoreReconciliationDeduplicatesPathsAndCapsTheCatalog() {
+        val entries = (0 until 205).map {
+            ReceivedFileCatalogEntry("file-$it.txt", "path-$it", it.toLong(), it.toLong(), false)
+        }
+        val duplicate = entries.first().copy(displayName = "newest name.txt", modifiedAt = 999L)
+        val restored = ReceivedFileCatalogPolicy.reconcileRestoreEntries(
+            entries + duplicate, emptyList(), emptyList()
+        )
+        assertEquals(200, restored.size)
+        assertEquals("newest name.txt", restored.first().displayName)
+        assertEquals(1, restored.count { it.relativePath == "path-0" })
+    }
 }
