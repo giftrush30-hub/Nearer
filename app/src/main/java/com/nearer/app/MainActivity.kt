@@ -5423,6 +5423,13 @@ private fun NeaRerHome(
                 }
             }
 
+            if (selectedTab == "Home") {
+                NeaRerHomeScreen(
+                    displayName = displayName,
+                    onOpen = { destination -> selectedTab = destination }
+                )
+            }
+
             if (selectedTab == "People") {
                 PeopleScreen(
                     meshRecipients = meshRecipients,
@@ -5811,7 +5818,8 @@ private fun NeaRerHome(
                         Text("NEARER SPACES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text("More ways to use NeaRer", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
-                            "Wallet" to "Foundation · financial services in development",
+                            "Games & Communities" to "Connect with groups and play together",
+                            "Wallet" to "Coming soon · payment services are not available yet",
                             "Studio" to "Ready · offline creative workspace",
                             "Academy" to "Ready · learn and practise offline",
                             "Library" to "Ready · your offline knowledge space",
@@ -5821,6 +5829,7 @@ private fun NeaRerHome(
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
+                                    "Games & Communities" -> selectedTab = "Games"
                                     "Wallet" -> selectedTab = "Wallet"
                                     "Studio" -> selectedTab = "Studio"
                                     "Academy" -> selectedTab = "Academy"
@@ -5834,7 +5843,8 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                Text(if (space.first == "Wallet" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") "OPEN" else "SOON", color = if (space.first == "Wallet" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies"
+                                Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
