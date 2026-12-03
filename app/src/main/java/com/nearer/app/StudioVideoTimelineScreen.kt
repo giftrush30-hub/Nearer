@@ -725,7 +725,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 val compositionBuilder = Composition.Builder(sequences)
                 if (remembered3DModelUri != null) {
                     val scene = withContext(Dispatchers.IO) {
-                        StudioFilamentMovieSceneLoader.loadRemembered(context, movieDurationMs)
+                        StudioFilamentMovieSceneLoader.loadRemembered(
+                            context = context,
+                            durationMs = movieDurationMs,
+                            frameRate = StudioMovieFrameRateResolver.resolve(
+                                context,
+                                clips.firstOrNull { !it.isImage }?.uri,
+                                hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
+                            )
+                        )
                     }
                     if (scene != null) {
                         compositionBuilder.setEffects(
@@ -1718,7 +1726,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     allowTrimOptimization = allowTrimOptimization,
                                     expectedVideoHeight = exportQuality.targetHeight,
                                     filamentScene = withContext(Dispatchers.IO) {
-                                        StudioFilamentMovieSceneLoader.loadRemembered(context, timelineCursor)
+                                        StudioFilamentMovieSceneLoader.loadRemembered(
+                                            context = context,
+                                            durationMs = timelineCursor,
+                                            frameRate = StudioMovieFrameRateResolver.resolve(
+                                                context,
+                                                clips.firstOrNull { !it.isImage }?.uri,
+                                                hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
+                                            )
+                                        )
                                     }
                                 ),
                                 onProgress = { stage, percent ->
