@@ -202,6 +202,9 @@ internal class StudioFilamentMultiActorPreviewSession(
         require(extent.isFinite() && extent > 0f) { "The selected character has invalid model bounds." }
         return FloatArray(16).also { matrix ->
             Matrix.setIdentityM(matrix, 0)
+            // ModelViewer's default orbit manipulator targets (0, 0, -4), and its own
+            // transformToUnitCube() uses the same default center. Match that camera space.
+            Matrix.translateM(matrix, 0, 0f, 0f, -4f)
             val scale = 2f / extent
             Matrix.scaleM(matrix, 0, scale, scale, scale)
             Matrix.translateM(matrix, 0, -center[0], -center[1], -center[2])
