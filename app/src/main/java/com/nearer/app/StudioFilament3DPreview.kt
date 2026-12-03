@@ -293,6 +293,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                     modelScale = actor.scale
                                     modelRotationY = actor.rotationYDegrees
                                     modelHeight = actor.verticalOffset
+                                    visibilityStart = actor.visibilityStartFraction
+                                    visibilityEnd = actor.visibilityEndFraction
                                     animationStartSeconds = actor.animationStartMs / 1_000f
                                     animationEndSeconds = actor.animationEndMs / 1_000f
                                     animationIndex = actor.animationIndex
