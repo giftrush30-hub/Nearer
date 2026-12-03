@@ -231,8 +231,11 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                             ?.use { it.length.takeIf { size -> size >= 0L } }
                     }.getOrNull()
                 }
-                val knownTotal = knownSizes.filterNotNull().sum()
-                require(knownTotal <= StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES) {
+                val aggregateLimit = StudioFilamentMultiActorFramePolicy.MAX_TOTAL_GLB_BYTES
+                val knownTotal = knownSizes.filterNotNull().fold(0L) { total, size ->
+                    if (size > aggregateLimit - total) aggregateLimit + 1L else total + size
+                }
+                require(knownTotal <= aggregateLimit) {
                     "The combined character files exceed the 96 MiB scene import limit."
                 }
 
