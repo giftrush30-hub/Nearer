@@ -27,7 +27,7 @@ class RecentlySeenRestorePolicyTest {
 
     @Test
     fun emptySnapshotsRemainEmpty() {
-        assertEquals(emptyMap<String, String>(), RecentlySeenRestorePolicy.merge(emptyMap(), emptyMap()))
+        assertEquals(emptyMap<String, String>(), RecentlySeenRestorePolicy.merge(emptyMap<String, String>(), emptyMap<String, String>()))
     }
 
     @Test
