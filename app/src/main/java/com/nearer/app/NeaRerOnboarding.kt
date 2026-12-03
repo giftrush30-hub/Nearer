@@ -360,7 +360,7 @@ internal fun NeaRerOnboarding(
                             Spacer(Modifier.height(8.dp))
                             Text(publicId.ifBlank { "Preparing your ID…" }, color = Color(0xFFFFD12D), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                             Spacer(Modifier.height(8.dp))
-                            Text("YOUR UNIQUE NEARER ID", color = Color(0xFF9FB2CC), fontSize = 10.sp, letterSpacing = 1.5.sp)
+                            Text("KEEP THIS ID SAFE", color = Color(0xFF9FB2CC), fontSize = 10.sp, letterSpacing = 1.5.sp)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
