@@ -100,7 +100,22 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var modelScale by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.scale ?: scenePreferences.getFloat("scale", 1f).coerceIn(0.1f, 4f)) }
     var modelRotationY by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.rotationYDegrees ?: scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
     var modelHeight by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
+    var actorTimelineStart by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.timelineStartFraction ?: 0f) }
+    var actorTimelineEnd by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.timelineEndFraction ?: 1f) }
     val transformSettings = StudioFilamentTransformSettings(modelScale, modelRotationY, modelHeight)
+    LaunchedEffect(selectedActorIndex) {
+        sceneActors.getOrNull(selectedActorIndex)?.let { actor ->
+            actorTimelineStart = actor.timelineStartFraction
+            actorTimelineEnd = actor.timelineEndFraction
+        }
+    }
+    LaunchedEffect(actorTimelineStart, actorTimelineEnd, selectedActorIndex) {
+        delay(180)
+        StudioFilamentMovieActorStore.updateTimelineWindow(
+            context, selectedActorIndex, actorTimelineStart, actorTimelineEnd
+        )
+        sceneActors = StudioFilamentMovieActorStore.load(context)
+    }
     LaunchedEffect(animationIndex, selectedActorIndex) {
         scenePreferences.edit().putInt("animation_index", animationIndex).apply()
         StudioFilamentMovieActorStore.updateAnimation(context, selectedActorIndex, animationIndex)
@@ -272,6 +287,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                     modelRotationY = actor.rotationYDegrees
                                     modelHeight = actor.verticalOffset
                                     animationIndex = actor.animationIndex
+                                    actorTimelineStart = actor.timelineStartFraction
+                                    actorTimelineEnd = actor.timelineEndFraction
                                     normalizedRootTransform = null
                                 },
                                 modifier = Modifier.weight(1f),
@@ -320,6 +337,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                         modelRotationY = next?.rotationYDegrees ?: 0f
                                         modelHeight = next?.verticalOffset ?: 0f
                                         animationIndex = next?.animationIndex ?: 0
+                                        actorTimelineStart = next?.timelineStartFraction ?: 0f
+                                        actorTimelineEnd = next?.timelineEndFraction ?: 1f
                                         viewer?.destroyModel()
                                         normalizedRootTransform = null
                                     }
@@ -342,6 +361,24 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     androidx.compose.material3.Slider(value = modelRotationY, onValueChange = { modelRotationY = it }, valueRange = -360f..360f)
                     Text("HEIGHT · ${String.format("%.1f", modelHeight)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(value = modelHeight, onValueChange = { modelHeight = it }, valueRange = -1f..1f)
+                    Text("MOVIE TIMING · WHEN THIS CHARACTER APPEARS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("START · ${(actorTimelineStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.Slider(
+                        value = actorTimelineStart,
+                        onValueChange = { actorTimelineStart = it.coerceAtMost(actorTimelineEnd - 0.01f) },
+                        valueRange = 0f..(actorTimelineEnd - 0.01f).coerceAtLeast(0.01f)
+                    )
+                    Text("END · ${(actorTimelineEnd * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.Slider(
+                        value = actorTimelineEnd,
+                        onValueChange = { actorTimelineEnd = it.coerceAtLeast(actorTimelineStart + 0.01f) },
+                        valueRange = (actorTimelineStart + 0.01f).coerceAtMost(0.99f)..1f
+                    )
+                    Button(onClick = { actorTimelineStart = 0f; actorTimelineEnd = 1f },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                        Text("SHOW FOR THE WHOLE MOVIE")
+                    }
                     Button(onClick = { modelScale = 1f; modelRotationY = 0f; modelHeight = 0f },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
