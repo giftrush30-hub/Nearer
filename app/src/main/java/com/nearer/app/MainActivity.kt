@@ -793,7 +793,7 @@ class MainActivity : ComponentActivity() {
     // Nearby multi-file jobs are sent one file at a time to protect slower phones.
     private val pendingNearbyFileQueue = java.util.ArrayDeque<Uri>()
     // FIFO persistence prevents stale queue snapshots from overwriting newer state.
-    private val nearbyQueuePersistence = Executors.newSingleThreadExecutor()
+    private val nearbyQueuePersistence = NearbyQueuePersistence.executor
     private var nearbyQueuePersistenceRevision = 0L
     // Keep the active item separate so a dropped connection or app restart can retry it.
     private var currentNearbyQueuedFile: Uri? = null
@@ -3885,7 +3885,7 @@ class MainActivity : ComponentActivity() {
             nearbyQueuePeerStableId = null
             chatNotice = "Saving cancellation…"
             persistNearbyFileQueue { saved ->
-                if (saved) {
+                if (NearbyQueuePersistencePolicy.mayDeleteRecoveryArchive(saved)) {
                     deleteGeneratedFolderArchive(oldCurrent)
                     oldPending.forEach(::deleteGeneratedFolderArchive)
                     chatNotice = if (discarded > 0) "Transfer cancelled. " + discarded + " queued files were not sent." else "Transfer cancelled."
@@ -4180,7 +4180,7 @@ class MainActivity : ComponentActivity() {
         currentNearbyQueuedFile = null
         nearbyQueueCompleted = previousCompleted + 1
         persistNearbyFileQueue { saved ->
-            if (saved) {
+            if (NearbyQueuePersistencePolicy.mayDeleteRecoveryArchive(saved)) {
                 recordNearbyTransfer("Sent", deliveredName, deliveredBytes, "Complete")
                 deleteGeneratedFolderArchive(deliveredUri)
                 activeOutgoingFileName = "shared-file"
@@ -4232,34 +4232,37 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val snapshot = try {
                 withContext(Dispatchers.IO) {
-                    android.os.Trace.beginSection("NeaRer.readSavedFileQueue")
-                    try {
-                        val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                        val items = JSONArray(prefs.getString("nearby_file_queue", "[]") ?: "[]")
-                        val readableUris = mutableListOf<Uri>()
-                        val inaccessible = mutableListOf<String>()
-                        for (i in 0 until items.length()) {
-                            val raw = items.optString(i)
-                            if (raw.isBlank()) continue
-                            val uri = Uri.parse(raw)
-                            val readable = try {
-                                contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-                            } catch (_: Exception) {
-                                false
+                    // Run restore behind any in-flight queue commits on the same FIFO executor.
+                    nearbyQueuePersistence.submit<NearbyFileQueueRestoreSnapshot> {
+                        android.os.Trace.beginSection("NeaRer.readSavedFileQueue")
+                        try {
+                            val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                            val items = JSONArray(prefs.getString("nearby_file_queue", "[]") ?: "[]")
+                            val readableUris = mutableListOf<Uri>()
+                            val inaccessible = mutableListOf<String>()
+                            for (i in 0 until items.length()) {
+                                val raw = items.optString(i)
+                                if (raw.isBlank()) continue
+                                val uri = Uri.parse(raw)
+                                val readable = try {
+                                    contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                if (readable) readableUris.add(uri)
+                                else inaccessible.add(uri.lastPathSegment ?: "selected file")
                             }
-                            if (readable) readableUris.add(uri)
-                            else inaccessible.add(uri.lastPathSegment ?: "selected file")
+                            NearbyFileQueueRestoreSnapshot(
+                                readableUris = readableUris,
+                                inaccessibleNames = inaccessible,
+                                completed = prefs.getInt("nearby_file_queue_completed", 0).coerceAtLeast(0),
+                                savedTotal = prefs.getInt("nearby_file_queue_total", readableUris.size),
+                                peerStableId = prefs.getString("nearby_file_queue_peer", null)
+                            )
+                        } finally {
+                            android.os.Trace.endSection()
                         }
-                        NearbyFileQueueRestoreSnapshot(
-                            readableUris = readableUris,
-                            inaccessibleNames = inaccessible,
-                            completed = prefs.getInt("nearby_file_queue_completed", 0).coerceAtLeast(0),
-                            savedTotal = prefs.getInt("nearby_file_queue_total", readableUris.size),
-                            peerStableId = prefs.getString("nearby_file_queue_peer", null)
-                        )
-                    } finally {
-                        android.os.Trace.endSection()
-                    }
+                    }.get()
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
