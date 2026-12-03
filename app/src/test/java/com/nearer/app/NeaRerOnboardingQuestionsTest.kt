@@ -28,6 +28,30 @@ class NeaRerOnboardingQuestionsTest {
     }
 
     @Test
+    fun backMovesThroughQuestionsBeforeReturningToPreviousStep() {
+        assertEquals(NeaRerOnboardingPosition(2, 4), moveNeaRerOnboardingBack(NeaRerOnboardingPosition(2, 5)))
+        assertEquals(NeaRerOnboardingPosition(1, 0), moveNeaRerOnboardingBack(NeaRerOnboardingPosition(2, 0)))
+        assertEquals(NeaRerOnboardingPosition(0, 0), moveNeaRerOnboardingBack(NeaRerOnboardingPosition(1, 0)))
+    }
+
+    @Test
+    fun nextAdvancesQuestionsThenMovesToPhotoStep() {
+        assertEquals(NeaRerOnboardingPosition(2, 1), moveNeaRerOnboardingNext(NeaRerOnboardingPosition(2, 0), 6))
+        assertEquals(NeaRerOnboardingPosition(3, 5), moveNeaRerOnboardingNext(NeaRerOnboardingPosition(2, 5), 6))
+    }
+
+    @Test
+    fun skipCurrentQuestionAdvancesAndLastSkipMovesToPhotoStep() {
+        assertEquals(NeaRerOnboardingPosition(2, 3), skipNeaRerOnboardingQuestion(NeaRerOnboardingPosition(2, 2), 6))
+        assertEquals(NeaRerOnboardingPosition(3, 5), skipNeaRerOnboardingQuestion(NeaRerOnboardingPosition(2, 5), 6))
+    }
+
+    @Test
+    fun skipAllQuestionsMovesDirectlyToPhotoStep() {
+        assertEquals(NeaRerOnboardingPosition(3, 2), skipAllNeaRerOnboardingQuestions(NeaRerOnboardingPosition(2, 2)))
+    }
+
+    @Test
     fun displayNamePreviewMatchesSavedNameNormalization() {
         assertEquals("A B C", normalizeNeaRerDisplayName("  A|B\nC  "))
         assertEquals("Friendly Name", normalizeNeaRerDisplayName("Friendly   Name"))
