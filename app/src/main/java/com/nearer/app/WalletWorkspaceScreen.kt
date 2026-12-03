@@ -11,6 +11,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -25,8 +35,24 @@ import androidx.compose.ui.unit.sp
  * entity, licensed partner, backend controls and regulatory approvals are ready.
  */
 @Composable
-internal fun WalletWorkspaceScreen(onBack: () -> Unit) {
+internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
     val palette = NeaRerPalette
+    val context = LocalContext.current
+    val localDatabase = remember(ownerId) {
+        if (ownerId == null) null else WalletLocalDatabase(context)
+    }
+    var savedDraftCount by remember(ownerId) { mutableIntStateOf(0) }
+
+    LaunchedEffect(localDatabase, ownerId) {
+        savedDraftCount = if (localDatabase == null || ownerId == null) {
+            0
+        } else {
+            withContext(Dispatchers.IO) { localDatabase.listDrafts(ownerId).size }
+        }
+    }
+    DisposableEffect(localDatabase) {
+        onDispose { localDatabase?.close() }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -99,6 +125,42 @@ internal fun WalletWorkspaceScreen(onBack: () -> Unit) {
                         letterSpacing = 0.7.sp
                     )
                 }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = palette.RaisedPanel,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, palette.Border)
+        ) {
+            Column(
+                modifier = Modifier.padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    "LOCAL WALLET WORKSPACE",
+                    color = palette.Gold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.9.sp
+                )
+                Text(
+                    when {
+                        ownerId == null -> "NeaRer profile identity is not ready on this device."
+                        savedDraftCount == 0 -> "This Wallet workspace is linked to your saved NeaRer profile. No local payment drafts are saved."
+                        else -> "$savedDraftCount unsent payment draft(s) saved on this device."
+                    },
+                    color = palette.TextPrimary,
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp
+                )
+                Text(
+                    "The public NeaRer ID is used only to separate local records. It does not unlock an account or authorise payments.",
+                    color = palette.TextMuted,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp
+                )
             }
         }
 
