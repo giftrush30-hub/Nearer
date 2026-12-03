@@ -273,7 +273,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             session.replaceActors(sources)
             session.updateActors(sceneActors)
             animationCount = session.animationCount(selectedActorIndex)
-            status = "${sceneActors.size} character(s) loaded offline. Timeline visibility is previewed; opacity, masks and blend modes are applied during movie export."
+            status = "${sceneActors.size} character(s) loaded offline. Timing preview uses a 30-minute guide; export uses your movie length. Opacity, masks and blend modes are applied during export."
         }.onFailure {
             status = "Could not load these characters: ${it.message ?: "This file may not be supported."}"
         }
