@@ -90,7 +90,7 @@ Group departments by purpose, not by implementation team:
 - Create: Studio and Film School.
 - Read and watch: Library and Movies.
 - Play: Games.
-- Tools: Business Center, File Hub and other utilities.
+- Tools: Fast Share, Business Center, File Hub and other utilities.
 - Wallet: clearly marked “Coming soon” until real payment services and release requirements are complete.
 
 Do not show a working-looking payment control while Wallet is unavailable. A Coming Soon entry is informational and must not imply funds can be deposited, withdrawn or transferred.
