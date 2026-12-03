@@ -61,49 +61,49 @@ internal class AndroidKeystoreWalletFieldCipher(
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
-    @Synchronized
-    private fun getOrCreateKey(): SecretKey {
+    private fun getOrCreateKey(): SecretKey = synchronized(KEY_LOCK) {
         val keyStore = loadKeyStore()
         val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
         if (existing != null) {
             ensureMarkerExists()
-            return existing
-        }
-        if (markerFile.exists()) {
-            throw GeneralSecurityException(
-                "The Wallet encryption key is missing. Existing encrypted data is preserved and cannot be reset automatically."
-            )
-        }
+            existing
+        } else {
+            if (markerFile.exists()) {
+                throw GeneralSecurityException(
+                    "The Wallet encryption key is missing. Existing encrypted data is preserved and cannot be reset automatically."
+                )
+            }
 
-        val generator = KeyGenerator.getInstance(
-            KeyProperties.KEY_ALGORITHM_AES,
-            ANDROID_KEYSTORE
-        )
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            val generator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_AES,
+                ANDROID_KEYSTORE
             )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .setRandomizedEncryptionRequired(true)
-                .setUserAuthenticationRequired(false)
-                .build()
-        )
-        val generated = generator.generateKey()
-        try {
-            markerFile.writeText(MARKER_CONTENT)
-        } catch (failure: Exception) {
-            runCatching { loadKeyStore().deleteEntry(KEY_ALIAS) }
-            throw GeneralSecurityException("Wallet key state could not be saved safely.", failure)
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .setRandomizedEncryptionRequired(true)
+                    .setUserAuthenticationRequired(false)
+                    .build()
+            )
+            val generated = generator.generateKey()
+            try {
+                markerFile.writeText(MARKER_CONTENT)
+            } catch (failure: Exception) {
+                runCatching { loadKeyStore().deleteEntry(KEY_ALIAS) }
+                throw GeneralSecurityException("Wallet key state could not be saved safely.", failure)
+            }
+            generated
         }
-        return generated
     }
 
-    private fun getExistingKeyOrFail(): SecretKey {
+    private fun getExistingKeyOrFail(): SecretKey = synchronized(KEY_LOCK) {
         val keyStore = loadKeyStore()
-        return (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)
             ?: throw GeneralSecurityException(
                 "The Wallet encryption key is unavailable. Encrypted data was not replaced."
             )
@@ -123,6 +123,9 @@ internal class AndroidKeystoreWalletFieldCipher(
         KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     companion object {
+        // Multiple database/cipher instances can be opened by separate UI coroutines.
+        // A process-wide lock prevents simultaneous first-use key generation.
+        private val KEY_LOCK = Any()
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "nearer.wallet.fields.aes_gcm.v1"
         private const val KEY_MARKER_FILE = "nearer-wallet-key-v1"
