@@ -42,6 +42,32 @@ internal object StudioFilamentActorCompositingPlanner {
     const val BYTES_PER_PIXEL = 16 // one RGBA8+depth actor target plus two RGBA8 ping-pong targets
     const val MAX_TARGET_BYTES = 120L * 1024L * 1024L
 
+    fun passesFor(actors: List<StudioFilamentActorAppearance>): List<StudioFilamentActorCompositePass> {
+        val errors = mutableListOf<String>()
+        if (actors.isEmpty()) errors += "Add at least one 3D character before compositing."
+        if (actors.size > MAX_ACTORS) errors += "Actor compositing supports at most $MAX_ACTORS characters."
+        if (actors.map { it.actorId }.distinct().size != actors.size || actors.any { it.actorId.isBlank() }) {
+            errors += "Every composited character must have a unique non-empty ID."
+        }
+        actors.forEach { actor ->
+            if (!actor.opacity.isFinite() || actor.opacity !in 0f..1f) errors += "${actor.actorId}: opacity must be between 0 and 1."
+            if (actor.maskCount !in 0..MAX_MASKS_PER_ACTOR) errors += "${actor.actorId}: at most $MAX_MASKS_PER_ACTOR masks are supported per character."
+        }
+        require(errors.isEmpty()) { errors.distinct().joinToString(" ") }
+        return actors.sortedWith(compareBy<StudioFilamentActorAppearance> { it.zIndex }.thenBy { it.actorId })
+            .mapIndexed { index, actor ->
+                StudioFilamentActorCompositePass(
+                    actorId = actor.actorId,
+                    zIndex = actor.zIndex,
+                    visibilityBit = 1 shl (index + 1),
+                    lightChannel = index,
+                    opacity = actor.opacity,
+                    blendMode = actor.blendMode,
+                    maskCount = actor.maskCount
+                )
+            }
+    }
+
     fun plan(width: Int, height: Int, actors: List<StudioFilamentActorAppearance>): StudioFilamentActorCompositingPlan {
         val errors = mutableListOf<String>()
         if (width <= 0 || height <= 0 || width.toLong() * height.toLong() > StudioGpuBlendPlanner.MAX_PIXELS) {
@@ -64,20 +90,7 @@ internal object StudioFilamentActorCompositingPlanner {
         if (estimated > MAX_TARGET_BYTES) {
             errors += "The reusable actor and blend targets exceed Studio's 120 MiB GPU target budget."
         }
-        val passes = if (errors.isEmpty()) {
-            actors.sortedWith(compareBy<StudioFilamentActorAppearance> { it.zIndex }.thenBy { it.actorId })
-                .mapIndexed { index, actor ->
-                    StudioFilamentActorCompositePass(
-                        actorId = actor.actorId,
-                        zIndex = actor.zIndex,
-                        visibilityBit = 1 shl (index + 1),
-                        lightChannel = index,
-                        opacity = actor.opacity,
-                        blendMode = actor.blendMode,
-                        maskCount = actor.maskCount
-                    )
-                }
-        } else emptyList()
+        val passes = if (errors.isEmpty()) passesFor(actors) else emptyList()
         return StudioFilamentActorCompositingPlan(width, height, passes, estimated, errors.distinct())
     }
 }
