@@ -44,6 +44,9 @@ internal object StudioFilamentMovieActorStore {
         return (0 until count).mapNotNull { index ->
             val prefix = "actor_$index"
             prefs.getString("${prefix}_uri", null)?.let { uri ->
+                val timelineStart = prefs.getFloat("${prefix}_timeline_start", 0f).coerceIn(0f, 0.99f)
+                val timelineEnd = prefs.getFloat("${prefix}_timeline_end", 1f)
+                    .coerceIn(timelineStart + 0.01f, 1f)
                 StudioFilamentStoredActor(
                     index = index,
                     uri = uri,
@@ -51,8 +54,8 @@ internal object StudioFilamentMovieActorStore {
                     rotationYDegrees = prefs.getFloat("${prefix}_rotation_y", 0f).coerceIn(-360f, 360f),
                     verticalOffset = prefs.getFloat("${prefix}_height", 0f).coerceIn(-1f, 1f),
                     animationIndex = prefs.getInt("${prefix}_animation_index", 0).coerceAtLeast(0),
-                    timelineStartFraction = prefs.getFloat("${prefix}_timeline_start", 0f).coerceIn(0f, 0.99f),
-                    timelineEndFraction = prefs.getFloat("${prefix}_timeline_end", 1f).coerceIn(0.01f, 1f)
+                    timelineStartFraction = timelineStart,
+                    timelineEndFraction = timelineEnd
                 )
             }
         }.mapIndexed { newIndex, actor -> actor.copy(index = newIndex) }
@@ -146,7 +149,11 @@ internal object StudioFilamentMovieActorStore {
                 .remove("${prefix}_timeline_start")
                 .remove("${prefix}_timeline_end")
         }
-        val normalized = actors.mapIndexed { index, actor -> actor.copy(index = index) }
+        val normalized = actors.mapIndexed { index, actor ->
+            val start = actor.timelineStartFraction.takeIf { it.isFinite() }?.coerceIn(0f, 0.99f) ?: 0f
+            val end = actor.timelineEndFraction.takeIf { it.isFinite() }?.coerceIn(start + 0.01f, 1f) ?: 1f
+            actor.copy(index = index, timelineStartFraction = start, timelineEndFraction = end)
+        }
         normalized.forEach { actor ->
             val prefix = "actor_${actor.index}"
             editor.putString("${prefix}_uri", actor.uri)
@@ -154,8 +161,8 @@ internal object StudioFilamentMovieActorStore {
                 .putFloat("${prefix}_rotation_y", actor.rotationYDegrees)
                 .putFloat("${prefix}_height", actor.verticalOffset)
                 .putInt("${prefix}_animation_index", actor.animationIndex)
-                .putFloat("${prefix}_timeline_start", actor.timelineStartFraction.coerceIn(0f, 0.99f))
-                .putFloat("${prefix}_timeline_end", actor.timelineEndFraction.coerceIn(actor.timelineStartFraction.coerceIn(0f, 0.99f) + 0.01f, 1f))
+                .putFloat("${prefix}_timeline_start", actor.timelineStartFraction)
+                .putFloat("${prefix}_timeline_end", actor.timelineEndFraction)
         }
         if (normalized.isEmpty()) {
             editor.remove("model_uri").remove("animation_index")
