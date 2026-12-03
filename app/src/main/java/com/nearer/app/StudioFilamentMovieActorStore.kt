@@ -92,7 +92,7 @@ internal object StudioFilamentMovieActorStore {
 
     fun replace(context: Context, index: Int, uri: String, projectId: String = "workspace"): List<StudioFilamentStoredActor> {
         require(uri.isNotBlank()) { "Choose a valid local GLB model." }
-        val current = load(context)
+        val current = load(context, projectId)
         require(index in current.indices)
         require(current.none { it.index != index && it.uri == uri }) { "That character is already in this scene." }
         return persist(context, current.map { if (it.index == index) it.copy(uri = uri, animationIndex = 0) else it }, projectId)
@@ -106,7 +106,7 @@ internal object StudioFilamentMovieActorStore {
         verticalOffset: Float,
         projectId: String = "workspace"
     ) {
-        val current = load(context)
+        val current = load(context, projectId)
         if (index !in current.indices) return
         persist(context, current.map {
             if (it.index == index) it.copy(
@@ -118,11 +118,11 @@ internal object StudioFilamentMovieActorStore {
     }
 
     fun updateAnimation(context: Context, index: Int, animationIndex: Int, projectId: String = "workspace") {
-        val current = load(context)
+        val current = load(context, projectId)
         if (index !in current.indices) return
         persist(context, current.map {
             if (it.index == index) it.copy(animationIndex = animationIndex.coerceAtLeast(0)) else it
-        })
+        }, projectId)
     }
 
 
@@ -131,18 +131,18 @@ internal object StudioFilamentMovieActorStore {
             startFraction in 0f..0.99f && endFraction in 0.01f..1f && endFraction > startFraction) {
             "Character visibility must be a positive portion of the movie timeline."
         }
-        val current = load(context)
+        val current = load(context, projectId)
         if (index !in current.indices) return
         persist(context, current.map { actor ->
             if (actor.index == index) actor.copy(
                 visibilityStartFraction = startFraction,
                 visibilityEndFraction = endFraction
             ) else actor
-        })
+        }, projectId)
     }
 
     fun updateAppearance(context: Context, index: Int, opacity: Float, mask: StudioFilamentActorMask, blendMode: StudioVisualBlendMode, projectId: String = "workspace") {
-        val current = load(context)
+        val current = load(context, projectId)
         if (index !in current.indices) return
         val safeMask = mask.copy(
             centerX = mask.centerX.safeFraction(0.5f, 0f, 1f), centerY = mask.centerY.safeFraction(0.5f, 0f, 1f),
@@ -160,15 +160,15 @@ internal object StudioFilamentMovieActorStore {
         require(endMs in 1_000L..1_800_000L && endMs > startMs) {
             "Animation end must be after its start and within the 30-minute Studio timeline."
         }
-        val current = load(context)
+        val current = load(context, projectId)
         if (index !in current.indices) return
         persist(context, current.map {
             if (it.index == index) it.copy(animationStartMs = startMs, animationEndMs = endMs) else it
-        })
+        }, projectId)
     }
 
     fun remove(context: Context, index: Int, projectId: String = "workspace"): List<StudioFilamentStoredActor> {
-        val current = load(context)
+        val current = load(context, projectId)
         require(index in current.indices)
         return persist(context, current.filterNot { it.index == index }, projectId)
     }
