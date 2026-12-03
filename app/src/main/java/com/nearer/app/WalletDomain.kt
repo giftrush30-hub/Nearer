@@ -219,9 +219,16 @@ object WalletPaymentStateMachine {
             else -> throw IllegalStateException("Illegal Wallet payment transition: $current -> $event.")
         }
 
-        if (next == WalletPaymentState.SUCCEEDED || next == WalletPaymentState.FAILED) {
+        if (next in setOf(
+                WalletPaymentState.PENDING_PROVIDER,
+                WalletPaymentState.SUCCEEDED,
+                WalletPaymentState.FAILED,
+                WalletPaymentState.REVERSED,
+                WalletPaymentState.REFUNDED
+            )
+        ) {
             require(authoritativeConfirmation) {
-                "A payment can only become successful or failed after authoritative confirmation."
+                "Provider-dependent payment states require authoritative provider/operator confirmation."
             }
         }
         return next
