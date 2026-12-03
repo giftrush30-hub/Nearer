@@ -167,9 +167,12 @@ enum class WalletPaymentEvent {
 }
 
 /**
- * Pure state transition policy. A success transition requires authoritative
- * provider/operator confirmation; a client redirect or local/offline event cannot
- * supply that confirmation.
+ * Pure state-transition policy, not a security boundary.
+ *
+ * authoritativeConfirmation is a caller assertion used to test/guard legal
+ * transitions. Any Android caller can construct that boolean, so production
+ * authority must come from an authenticated server-side provider event and
+ * reconciliation result. Never treat this client-side flag as proof of payment.
  */
 object WalletPaymentStateMachine {
     fun transition(
