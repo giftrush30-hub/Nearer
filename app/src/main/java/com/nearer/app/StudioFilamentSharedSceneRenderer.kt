@@ -61,6 +61,24 @@ internal object StudioFilamentSharedScenePolicy {
         actors.forEach { actor ->
             StudioFilamentTransformPlanner.validate(actor.transform).forEach { errors += "${actor.actorId}: $it" }
         }
+        // Enforce the complete actor-compositing target budget before Filament allocates any
+        // colour/depth or compositor textures. The older shared-scene-only estimate omitted the
+        // reusable backdrop and Media3 output targets and could admit resolutions the compositor
+        // cannot safely sustain.
+        val actorAppearancePlan = StudioFilamentActorCompositingPlanner.plan(
+            width = width,
+            height = height,
+            actors = actors.map { actor ->
+                StudioFilamentActorAppearance(
+                    actorId = actor.actorId,
+                    zIndex = actor.zIndex,
+                    opacity = actor.opacity,
+                    blendMode = actor.blendMode,
+                    maskCount = if (actor.mask.enabled) 1 else 0
+                )
+            }
+        )
+        errors += actorAppearancePlan.errors
         if (width > 0 && height > 0) {
             val targetBytes = width.toLong() * height.toLong() * BYTES_PER_PIXEL_WITH_DEPTH
             if (targetBytes > MAX_TARGET_BYTES) {
