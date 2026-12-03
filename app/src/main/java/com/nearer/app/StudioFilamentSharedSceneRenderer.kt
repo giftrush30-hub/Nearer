@@ -164,15 +164,7 @@ internal class StudioFilamentSharedSceneRenderer(
         orderedActors.forEach { spec ->
             val loaded = actorsById.getValue(spec.actorId)
             val visible = spec.actorId in visibleActorIds
-            if (visible && !loaded.attached) {
-                checkNotNull(scene).addEntities(loaded.asset.entities)
-                loaded.attached = true
-                checkNotNull(scene).addEntities(loaded.asset.lightEntities)
-            } else if (!visible && loaded.attached) {
-                checkNotNull(scene).removeEntities(loaded.asset.entities)
-                checkNotNull(scene).removeEntities(loaded.asset.lightEntities)
-                loaded.attached = false
-            }
+            setActorAttached(loaded, visible)
             if (visible) {
                 applyAnimation(loaded, plannedFrame.animationByActorId[spec.actorId])
                 applyTransform(loaded)
@@ -376,6 +368,41 @@ internal class StudioFilamentSharedSceneRenderer(
         }
     }
 
+
+    /**
+     * Change Scene membership as one logical operation. Filament entity and light membership
+     * are separate calls; never mark an actor attached until both succeed, and roll back a
+     * partial change so the next frame cannot mistake a half-attached actor for a complete one.
+     */
+    private fun setActorAttached(loaded: LoadedActor, shouldAttach: Boolean) {
+        if (loaded.attached == shouldAttach) return
+        val currentScene = checkNotNull(scene)
+        if (shouldAttach) {
+            currentScene.addEntities(loaded.asset.entities)
+            try {
+                currentScene.addEntities(loaded.asset.lightEntities)
+                loaded.attached = true
+            } catch (failure: Throwable) {
+                runCatching { currentScene.removeEntities(loaded.asset.lightEntities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { currentScene.removeEntities(loaded.asset.entities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
+            }
+        } else {
+            currentScene.removeEntities(loaded.asset.lightEntities)
+            try {
+                currentScene.removeEntities(loaded.asset.entities)
+                loaded.attached = false
+            } catch (failure: Throwable) {
+                runCatching { currentScene.addEntities(loaded.asset.entities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { currentScene.addEntities(loaded.asset.lightEntities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
+            }
+        }
+    }
 
     /** Isolate each imported actor's renderables and embedded lights for future per-actor passes. */
     private fun applyActorIsolation(asset: FilamentAsset, pass: StudioFilamentActorCompositePass) {
