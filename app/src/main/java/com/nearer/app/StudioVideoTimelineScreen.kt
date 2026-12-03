@@ -1339,18 +1339,35 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     val item = clips.removeAt(index); clips.add(index - 1, item)
                                     val remapped = remapStudioCaptionLayersForClipMove(captionLayers.toList(), index, index - 1)
                                     captionLayers.clear(); captionLayers.addAll(remapped)
+                                    meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.move(meshWarpKeyframes.value, index, index - 1)
+                                    if (meshWarpKeyframeClipIndex == index) meshWarpKeyframeClipIndex = index - 1 else if (meshWarpKeyframeClipIndex in (index - 1) until index) meshWarpKeyframeClipIndex++
                                     exported = null
                                 }.padding(5.dp))
                                 Text("↓", color = Mint, modifier = Modifier.clickable(enabled = index < clips.lastIndex && !videoTrackLocked) {
                                     val item = clips.removeAt(index); clips.add(index + 1, item)
                                     val remapped = remapStudioCaptionLayersForClipMove(captionLayers.toList(), index, index + 1)
                                     captionLayers.clear(); captionLayers.addAll(remapped)
+                                    meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.move(meshWarpKeyframes.value, index, index + 1)
+                                    if (meshWarpKeyframeClipIndex == index) meshWarpKeyframeClipIndex = index + 1 else if (meshWarpKeyframeClipIndex == index + 1) meshWarpKeyframeClipIndex = index
                                     exported = null
                                 }.padding(5.dp))
+                                Text("COPY", color = if (!videoTrackLocked && clips.size < 12) Mint else Muted,
+                                    fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable(enabled = !videoTrackLocked && clips.size < 12) {
+                                        clips.add(index + 1, clip.copy())
+                                        val remapped = remapStudioCaptionLayersForClipMove(captionLayers.toList(), index, index + 1)
+                                        captionLayers.clear(); captionLayers.addAll(remapped)
+                                        val currentKeyframes = meshWarpKeyframes.value
+                                        meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.duplicate(currentKeyframes, index)
+                                        if (meshWarpKeyframeClipIndex > index) meshWarpKeyframeClipIndex++
+                                        exported = null
+                                    }.padding(5.dp))
                                 Text("×", color = if (videoTrackLocked) Muted else Gold, modifier = Modifier.clickable(enabled = !videoTrackLocked) {
                                     clips.removeAt(index)
                                     val remapped = removeStudioCaptionLayersForClip(captionLayers.toList(), index)
                                     captionLayers.clear(); captionLayers.addAll(remapped)
+                                    meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.remove(meshWarpKeyframes.value, index)
+                                    meshWarpKeyframeClipIndex = when { meshWarpKeyframeClipIndex > index -> meshWarpKeyframeClipIndex - 1; meshWarpKeyframeClipIndex == index -> (index).coerceAtMost((clips.size - 1).coerceAtLeast(0)); else -> meshWarpKeyframeClipIndex }
                                     exported = null
                                 }.padding(5.dp))
                             }
@@ -1369,6 +1386,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     val remapped = splitStudioCaptionLayersForClip(captionLayers.toList(), index, splitOffsetMs)
                                     captionLayers.clear()
                                     captionLayers.addAll(remapped)
+                                    meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.split(meshWarpKeyframes.value, index, splitOffsetMs)
+                                    if (meshWarpKeyframeClipIndex > index) meshWarpKeyframeClipIndex++
                                     exported = null
                                 }.padding(vertical = 4.dp)
                             )
