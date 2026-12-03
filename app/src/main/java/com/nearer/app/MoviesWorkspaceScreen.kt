@@ -76,6 +76,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     var libraryReadOnly by remember(context) { mutableStateOf(false) }
     var unavailableCount by remember(context) { mutableStateOf(0) }
     val movies = remember(context) { mutableStateListOf<NearerMovie>() }
+    var statusMessage by remember { mutableStateOf("") }
 
     // The Movies shelf is opened on demand. Keep preference decoding, permission
     // inspection and legacy resume-position reads off the Compose/UI thread.
@@ -114,7 +115,6 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     var selected by remember { mutableStateOf<NearerMovie?>(null) }
     var playbackSpeed by remember { mutableStateOf(1f) }
     var playerIsPlaying by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf("") }
 
     fun saveMovies() {
         if (!libraryLoading && !libraryReadOnly) {
