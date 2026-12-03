@@ -101,7 +101,7 @@ Keep first-run setup short and skippable wherever data is optional.
 
 1. Welcome: approved emblem, wordmark, tagline and one “Get started” action.
 2. Your name: one required display-name field; phone number remains optional and clearly explained.
-3. A little about you: six friendly questions, one at a time; answers are optional, saved on the device and can be skipped or changed later. Interests allow more than one choice.
+3. A little about you: six friendly questions, one at a time; answers are optional, saved on the device when setup is completed, and can be skipped. Interests allow more than one choice.
 4. Your look: choose a simple avatar or photo; make skipping obvious.
 5. Your NeaRer ID: show the locally generated ID, explain that it helps people recognise/find the user nearby, and provide copy/share actions. Clearly say it is not a password or recovery key.
 6. Enter NeaRer: finish setup and land directly in Chats.
