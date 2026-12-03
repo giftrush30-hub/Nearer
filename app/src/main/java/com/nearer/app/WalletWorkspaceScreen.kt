@@ -300,7 +300,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     lineHeight = 15.sp
                 )
                 Text(
-                    "Storage is not encrypted yet. Use an opaque recipient reference only; never enter bank/card details, PINs, OTPs, passwords or other sensitive personal data.",
+                    "Selected draft fields are encrypted with an Android Keystore key. This is not whole-database encryption. Use only an opaque reference; never enter bank/card details, PINs, OTPs, passwords or sensitive identity data.",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
