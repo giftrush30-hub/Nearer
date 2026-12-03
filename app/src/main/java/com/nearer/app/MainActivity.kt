@@ -903,11 +903,6 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.navigationBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.decorView.systemUiVisibility = 0
-        // The first screen must not wait for synchronous SharedPreferences reads.
-        // Load the small startup settings snapshot on IO, then reveal onboarding/home.
-        ultraSpeedRestartRequired = false
-        nearbyTransport = null
-        nearbyTransport?.setMeshTransitEnabled(false)
         // Check crash recovery and load the small startup settings snapshot off the UI thread.
         // A previous fatal crash must be shown before we start normal services or restore UI state.
         ultraSpeedRestartRequired = false
