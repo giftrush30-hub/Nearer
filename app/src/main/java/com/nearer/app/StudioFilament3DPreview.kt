@@ -101,7 +101,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var modelRotationY by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.rotationYDegrees ?: scenePreferences.getFloat("rotation_y", 0f).coerceIn(-360f, 360f)) }
     var modelHeight by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.verticalOffset ?: scenePreferences.getFloat("height", 0f).coerceIn(-1f, 1f)) }
     var animationStartSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationStartMs ?: 0L) / 1_000f) }
-    var animationEndSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationEndMs ?: 300_000L) / 1_000f) }
+    var animationEndSeconds by remember(context) { mutableStateOf((sceneActors.firstOrNull()?.animationEndMs ?: 1_800_000L) / 1_000f) }
     val transformSettings = StudioFilamentTransformSettings(modelScale, modelRotationY, modelHeight)
     LaunchedEffect(animationIndex, selectedActorIndex) {
         scenePreferences.edit().putInt("animation_index", animationIndex).apply()
@@ -119,8 +119,8 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     }
     LaunchedEffect(animationStartSeconds, animationEndSeconds, selectedActorIndex) {
         delay(180)
-        val startMs = (animationStartSeconds.coerceIn(0f, 299f) * 1_000f).toLong()
-        val endMs = (animationEndSeconds.coerceIn(startMs / 1_000f + 1f, 300f) * 1_000f).toLong()
+        val startMs = (animationStartSeconds.coerceIn(0f, 1799f) * 1_000f).toLong()
+        val endMs = (animationEndSeconds.coerceIn(startMs / 1_000f + 1f, 1800f) * 1_000f).toLong()
         StudioFilamentMovieActorStore.updateAnimationWindow(context, selectedActorIndex, startMs, endMs)
         sceneActors = StudioFilamentMovieActorStore.load(context)
     }
@@ -157,7 +157,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     modelRotationY = active?.rotationYDegrees ?: 0f
                     modelHeight = active?.verticalOffset ?: 0f
                     animationStartSeconds = (active?.animationStartMs ?: 0L) / 1_000f
-                    animationEndSeconds = (active?.animationEndMs ?: 300_000L) / 1_000f
+                    animationEndSeconds = (active?.animationEndMs ?: 1_800_000L) / 1_000f
                     animationIndex = active?.animationIndex ?: 0
                     status = if (addActorAfterPicker) {
                         "Character added to your offline movie scene. Choose each character below to adjust it."
@@ -333,7 +333,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                         modelRotationY = next?.rotationYDegrees ?: 0f
                                         modelHeight = next?.verticalOffset ?: 0f
                                         animationStartSeconds = (next?.animationStartMs ?: 0L) / 1_000f
-                                        animationEndSeconds = (next?.animationEndMs ?: 300_000L) / 1_000f
+                                        animationEndSeconds = (next?.animationEndMs ?: 1_800_000L) / 1_000f
                                         animationIndex = next?.animationIndex ?: 0
                                         viewer?.destroyModel()
                                         normalizedRootTransform = null
@@ -366,15 +366,15 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     androidx.compose.material3.Slider(
                         value = animationStartSeconds,
                         onValueChange = { animationStartSeconds = it.coerceAtMost(animationEndSeconds - 1f) },
-                        valueRange = 0f..299f,
-                        steps = 59
+                        valueRange = 0f..1799f,
+                        steps = 359
                     )
                     Text("ANIMATION END · ${animationEndSeconds.toInt()}s", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = animationEndSeconds,
                         onValueChange = { animationEndSeconds = it.coerceAtLeast(animationStartSeconds + 1f) },
-                        valueRange = 1f..300f,
-                        steps = 59
+                        valueRange = 1f..1800f,
+                        steps = 359
                     )
                     Text("The animation loops only inside this window; the character remains in the scene outside it.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                 }
