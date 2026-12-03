@@ -36,7 +36,7 @@ internal class StudioFilamentMultiActorPreviewSession(
     private val assetLoader = AssetLoader(engine, materialProvider, EntityManager.get())
     private val resourceLoader = ResourceLoader(engine)
     private var loadedActors: List<LoadedActor> = emptyList()
-    private var animationEpochNanos = 0L
+    private val playbackClock = StudioFilamentPreviewClock()
     private var closed = false
 
     init {
@@ -127,7 +127,7 @@ internal class StudioFilamentMultiActorPreviewSession(
         loadedActors.forEach { loaded ->
             applyActorTransform(loaded.asset, loaded.normalizedRoot, loaded.spec, loadedActors.size)
         }
-        if (newlyLoaded.isNotEmpty()) animationEpochNanos = 0L
+        if (newlyLoaded.isNotEmpty()) playbackClock.reset()
     }
 
     /** Apply live editor changes without reloading model geometry or textures. */
@@ -149,19 +149,23 @@ internal class StudioFilamentMultiActorPreviewSession(
     fun render(frameTimeNanos: Long, playing: Boolean): Boolean {
         checkThread()
         checkUsable()
-        if (animationEpochNanos == 0L) animationEpochNanos = frameTimeNanos
-        val elapsedSeconds = ((frameTimeNanos - animationEpochNanos).coerceAtLeast(0L) / 1_000_000_000.0).toFloat()
-        if (playing) {
-            loadedActors.forEach { loaded ->
-                val animator = loaded.asset.instance.animator
-                if (animator.animationCount > 0) {
-                    val index = loaded.spec.animationIndex.coerceIn(0, animator.animationCount - 1)
-                    val duration = animator.getAnimationDuration(index)
-                    val localTime = if (duration.isFinite() && duration > 0f) elapsedSeconds % duration else 0f
-                    animator.applyAnimation(index, localTime)
-                    animator.updateBoneMatrices()
-                }
+        val elapsedMs = playbackClock.advance(frameTimeNanos, playing) / 1_000_000L
+        loadedActors.forEach { loaded ->
+            val animator = loaded.asset.instance.animator
+            if (animator.animationCount == 0) return@forEach
+            val selectedIndex = loaded.spec.animationIndex.coerceIn(0, animator.animationCount - 1)
+            val withinAnimationWindow = elapsedMs >= loaded.spec.animationStartMs &&
+                elapsedMs < loaded.spec.animationEndMs
+            val index = if (withinAnimationWindow) selectedIndex else 0
+            val duration = animator.getAnimationDuration(index)
+            val activeElapsedMs = (elapsedMs - loaded.spec.animationStartMs).coerceAtLeast(0L)
+            val localTime = if (withinAnimationWindow && duration.isFinite() && duration > 0f) {
+                (activeElapsedMs / 1_000f) % duration
+            } else {
+                0f
             }
+            animator.applyAnimation(index, localTime)
+            animator.updateBoneMatrices()
         }
         return viewer.render(frameTimeNanos)
     }
