@@ -275,7 +275,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     Modifier.padding(10.dp).height(170.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("CHARACTER ORDER · ↑ ↓ TO REORDER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("CHARACTER DEPTH ORDER · ↑ ↓ TO REORDER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     sceneActors.forEach { actor ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Button(
@@ -367,6 +367,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         Text("RESET CHARACTER POSITION")
                     }
                     Text("CHARACTER VISIBILITY · WHEN IT APPEARS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Visibility percentages use the finished movie's actual duration during export.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                     Text("START · ${(visibilityStart * 100).toInt()}% of movie", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = visibilityStart,
@@ -384,6 +385,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                         Text("SHOW FOR THE WHOLE MOVIE")
                     }
+                    Text("The preview pauses cleanly and loops this character's selected animation only inside its animation window.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                     Text("ANIMATION START · ${animationStartSeconds.toInt()}s", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(
                         value = animationStartSeconds,
