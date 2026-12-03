@@ -104,6 +104,11 @@ private class StudioFilamentMovieGlShaderProgram(
     private var positionLocation = -1
     private var texCoordLocation = -1
     private var samplerLocation = -1
+    private var opacityLocation = -1
+    private var maskEnabledLocation = -1
+    private var maskCenterLocation = -1
+    private var maskRadiusLocation = -1
+    private var maskFeatherLocation = -1
 
     private val vertices = floatBuffer(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
     private val textureCoordinates = floatBuffer(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
@@ -156,7 +161,10 @@ private class StudioFilamentMovieGlShaderProgram(
         try {
             lease = renderer.renderFrame(request)
             drawBaseVideo(inputTexId)
-            lease.actors.forEach { actorFrame -> drawActor(actorFrame.textureId) }
+            lease.actors.forEach { actorFrame ->
+                val actor = scene.actors.first { it.actorId == actorFrame.actorId }
+                drawActor(actorFrame.textureId, actor.opacity, actor.mask)
+            }
             checkGl("compositing the 3D movie frame")
         } catch (failure: Throwable) {
             drawFailure = failure
