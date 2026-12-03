@@ -4603,12 +4603,15 @@ private fun NeaRerHome(
             else -> "0 KB/s"
         }
     }
+    // The folder browser is a secondary Share feature. Defer its preference
+    // file access until the user opens Share Hub, not during initial Chats composition.
     val folderPreferences = remember(context) {
-        context.getSharedPreferences("nearer_folder_browser", Context.MODE_PRIVATE)
+        lazy(LazyThreadSafetyMode.NONE) {
+            context.getSharedPreferences("nearer_folder_browser", Context.MODE_PRIVATE)
+        }
     }
-    var phoneFolderTreeUri by remember(context) {
-        mutableStateOf(folderPreferences.getString("tree_uri", null)?.let(Uri::parse))
-    }
+    var phoneFolderTreeUri by remember(context) { mutableStateOf<Uri?>(null) }
+    var folderPreferencesLoaded by remember(context) { mutableStateOf(false) }
     var showPhoneFolderBrowser by remember { mutableStateOf(false) }
     var phoneFolderNotice by remember { mutableStateOf("") }
     val phoneFolderPicker = rememberLauncherForActivityResult(
@@ -4634,7 +4637,7 @@ private fun NeaRerHome(
                     }
                 }
                 phoneFolderTreeUri = uri
-                folderPreferences.edit().putString("tree_uri", uri.toString()).apply()
+                folderPreferences.value.edit().putString("tree_uri", uri.toString()).apply()
                 phoneFolderNotice = "Folder access saved. Choose the files you want to send."
                 showPhoneFolderBrowser = true
             } catch (_: SecurityException) {
@@ -4648,11 +4651,13 @@ private fun NeaRerHome(
         }
     } == true
     val openPhoneFolderBrowser = {
-        if (hasSavedPhoneFolder) {
+        if (!folderPreferencesLoaded) {
+            phoneFolderNotice = "Loading saved folder access. Please try again in a moment."
+        } else if (hasSavedPhoneFolder) {
             showPhoneFolderBrowser = true
         } else {
             phoneFolderTreeUri = null
-            folderPreferences.edit().remove("tree_uri").apply()
+            folderPreferences.value.edit().remove("tree_uri").apply()
             phoneFolderPicker.launch(null)
         }
     }
@@ -4673,6 +4678,15 @@ private fun NeaRerHome(
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Chats") }
     var shareSection by remember { mutableStateOf("Files") }
+    LaunchedEffect(selectedTab, shareSection, context) {
+        if (selectedTab == "Share" && shareSection == "Hub" && !folderPreferencesLoaded) {
+            val savedTreeUri = withContext(Dispatchers.IO) {
+                folderPreferences.value.getString("tree_uri", null)?.let(Uri::parse)
+            }
+            phoneFolderTreeUri = savedTreeUri
+            folderPreferencesLoaded = true
+        }
+    }
     BackHandler(enabled = selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") { selectedTab = "More" }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
     var showRoyalLudo by remember { mutableStateOf(false) }
@@ -5386,7 +5400,7 @@ private fun NeaRerHome(
                             }
                         }
                         phoneFolderTreeUri = null
-                        folderPreferences.edit().remove("tree_uri").apply()
+                        folderPreferences.value.edit().remove("tree_uri").apply()
                         phoneFolderNotice = "Saved folder access forgotten."
                     },
                     onStopOpenSend = {
@@ -5609,8 +5623,15 @@ private fun NeaRerHome(
                         }
                     }
                 }
-                val profilePhoto = remember(profilePhotoPath) {
-                    profilePhotoPath?.let { path -> BitmapFactory.decodeFile(path)?.asImageBitmap() }
+                var profilePhoto by remember(profilePhotoPath) {
+                    mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+                }
+                LaunchedEffect(profilePhotoPath) {
+                    profilePhoto = withContext(Dispatchers.IO) {
+                        profilePhotoPath?.let { path ->
+                            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+                        }
+                    }
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
