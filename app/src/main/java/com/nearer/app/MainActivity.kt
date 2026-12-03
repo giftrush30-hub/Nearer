@@ -145,6 +145,30 @@ private data class InitialPreferences(
     val profilePhotoPath: String?
 )
 
+@Composable
+private fun StartupCrashRecoveryScreen(
+    report: String,
+    onShare: () -> Unit,
+    onRetry: () -> Unit
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("NeaRer found a startup error", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("The previous launch crashed. This report records the real error so it can be repaired.", color = White)
+            Text(report.take(12000), color = Muted, fontSize = 12.sp)
+            Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Share crash report") }
+            Button(
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+            ) { Text("Try opening NeaRer again") }
+        }
+    }
+}
+
 @androidx.media3.common.util.UnstableApi
 @androidx.media3.common.util.ExperimentalApi
 @Composable
@@ -806,6 +830,8 @@ class MainActivity : ComponentActivity() {
     private var activityResumed by mutableStateOf(false)
     private var nearbyConnectionEpoch by mutableStateOf(0)
     private var readReceiptsEnabled by mutableStateOf(true)
+    private var startupDiagnosticsLoaded by mutableStateOf(false)
+    private var startupCrashReport by mutableStateOf<String?>(null)
     private var startupPreferencesLoaded by mutableStateOf(false)
     private var startupPreferencesFailed by mutableStateOf(false)
     private var typingPeerId by mutableStateOf<String?>(null)
@@ -873,111 +899,54 @@ class MainActivity : ComponentActivity() {
     @android.annotation.SuppressLint("UnsafeOptInUsageError")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val diagnosticPreferences = getSharedPreferences("nearer_diagnostics", Context.MODE_PRIVATE)
-        val startupCrash = runCatching {
-            diagnosticPreferences.getString("nearer_startup_crash", null)
-        }.getOrNull()
-        if (!startupCrash.isNullOrBlank()) {
-            // Do not immediately retry a known-crashing startup path. Show the saved
-            // exception first so a phone-only tester can share the actual stack trace.
-            window.statusBarColor = android.graphics.Color.rgb(7, 24, 42)
-            window.navigationBarColor = android.graphics.Color.rgb(7, 24, 42)
-            setContent {
-                MaterialTheme(colorScheme = darkColorScheme(
-                    background = Midnight, surface = Panel, primary = Mint,
-                    secondary = Gold, onBackground = White, onSurface = White
-                )) {
-                    Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Text("NeaRer found a startup error", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                            Text("The previous launch crashed. This report records the real error so it can be repaired.", color = White)
-                            Text(startupCrash.take(12000), color = Muted, fontSize = 12.sp)
-                            Button(
-                                onClick = {
-                                    val reportIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "NeaRer startup crash report")
-                                        putExtra(Intent.EXTRA_TEXT, startupCrash)
-                                    }
-                                    startActivity(Intent.createChooser(reportIntent, "Share NeaRer crash report"))
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Share crash report") }
-                            Button(
-                                onClick = {
-                                    diagnosticPreferences.edit().remove("nearer_startup_crash").apply()
-                                    recreate()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                            ) { Text("Try opening NeaRer again") }
-                        }
-                    }
-                }
-            }
-            return
-        }
         captureExternalShareIntent(intent)
         window.statusBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.navigationBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.decorView.systemUiVisibility = 0
-        // The first screen must not wait for synchronous SharedPreferences reads.
-        // Load the small startup settings snapshot on IO, then reveal onboarding/home.
+        // Check crash recovery and load the small startup settings snapshot off the UI thread.
+        // A previous fatal crash must be shown before we start normal services or restore UI state.
         ultraSpeedRestartRequired = false
         nearbyTransport = null
-        nearbyTransport?.setMeshTransitEnabled(false)
-        traceStartupSection("NeaRer.restoreLocalData") {
-            runCatching { restoreLocalData() }.onFailure {
-                statusMessage = "NeaRer opened, but some saved local data could not be restored."
-            }
-        }
-        traceStartupSection("NeaRer.restoreTransferHistory") {
-            runCatching { restoreNearbyTransferHistory() }
-        }
-        traceStartupSection("NeaRer.scheduleFileQueueRestore") {
-            runCatching { restoreNearbyFileQueue() }
-        }
-        traceStartupSection("NeaRer.restoreCommunity") {
-            runCatching { restoreCommunityData() }
-        }
-        runCatching { restoreRecentlySeen() }
-        // Multi-hop relay is paused until recipient routing and end-to-end encryption are ready.
         meshRelayEnabled = false
-        // Persist the relay-off safety default in the same IO task as the initial
-        // settings snapshot; getSharedPreferences() itself may synchronously load disk.
         lifecycleScope.launch {
-            val initial = try {
+            val bootstrap = try {
                 withContext(Dispatchers.IO) {
-                    val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                    preferences.edit().putBoolean("mesh_relay_enabled", false).apply()
-                    InitialPreferences(
-                        ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
-                        readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
-                        displayName = preferences.getString("display_name", "NeaRer User")
-                            ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
-                        onboardingComplete = preferences.getBoolean("onboarding_complete", false),
-                        profileAvatarId = preferences.getString("profile_avatar_id", "orbit") ?: "orbit",
-                        profilePhotoPath = preferences.getString("profile_photo_path", null)
-                    )
+                    val crashReport = getSharedPreferences("nearer_diagnostics", Context.MODE_PRIVATE)
+                        .getString("nearer_startup_crash", null)
+                    if (!crashReport.isNullOrBlank()) {
+                        null to crashReport
+                    } else {
+                        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                        preferences.edit().putBoolean("mesh_relay_enabled", false).apply()
+                        val initial = InitialPreferences(
+                            ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
+                            readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
+                            displayName = preferences.getString("display_name", "NeaRer User")
+                                ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
+                            onboardingComplete = preferences.getBoolean("onboarding_complete", false),
+                            profileAvatarId = preferences.getString("profile_avatar_id", "orbit") ?: "orbit",
+                            profilePhotoPath = preferences.getString("profile_photo_path", null)
+                        )
+                        initial to null
+                    }
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // Never fall through to first-run onboarding on a preference read failure:
-                // that could let an existing user overwrite their saved profile.
+                null to null
+            }
+            startupDiagnosticsLoaded = true
+            val crashReport = bootstrap.second
+            if (!crashReport.isNullOrBlank()) {
+                startupCrashReport = crashReport
+                return@launch
+            }
+            val initial = bootstrap.first
+            if (initial == null) {
+                // Do not show first-run onboarding when persisted settings could not be read.
                 startupPreferencesFailed = true
                 statusMessage = "NeaRer could not read your saved startup settings. Your profile has not been changed."
-                InitialPreferences(
-                    ultraSpeedMode = false,
-                    readReceiptsEnabled = true,
-                    displayName = "NeaRer User",
-                    onboardingComplete = false,
-                    profileAvatarId = "orbit",
-                    profilePhotoPath = null
-                )
+                return@launch
             }
             ultraSpeedMode = initial.ultraSpeedMode
             readReceiptsEnabled = initial.readReceiptsEnabled
@@ -986,9 +955,25 @@ class MainActivity : ComponentActivity() {
             profileAvatarId = initial.profileAvatarId
             profilePhotoPath = initial.profilePhotoPath
             runCatching { nearbyTransport?.setDisplayName(displayName) }
-            startupPreferencesLoaded = !startupPreferencesFailed
-            // onResume may have run while the settings snapshot was still loading.
-            // Start automatic discovery only after the saved transfer mode is known.
+
+            traceStartupSection("NeaRer.restoreLocalData") {
+                runCatching { restoreLocalData() }.onFailure {
+                    statusMessage = "NeaRer opened, but some saved local data could not be restored."
+                }
+            }
+            traceStartupSection("NeaRer.restoreTransferHistory") {
+                runCatching { restoreNearbyTransferHistory() }
+            }
+            traceStartupSection("NeaRer.scheduleFileQueueRestore") {
+                runCatching { restoreNearbyFileQueue() }
+            }
+            traceStartupSection("NeaRer.restoreCommunity") {
+                runCatching { restoreCommunityData() }
+            }
+            runCatching { restoreRecentlySeen() }
+
+            startupPreferencesLoaded = true
+            // onResume may have run while the bootstrap was still loading.
             if (activityResumed) startAlwaysReadyDiscovery()
         }
         setContent {
@@ -1005,7 +990,40 @@ class MainActivity : ComponentActivity() {
                 onSurface = White,
                 onSurfaceVariant = Muted
             )) {
-                if (startupPreferencesFailed) {
+                if (!startupDiagnosticsLoaded) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(28.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("NEARER", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                            Text("Checking saved recovery information…", color = Muted, fontSize = 14.sp)
+                        }
+                    }
+                } else if (!startupCrashReport.isNullOrBlank()) {
+                    StartupCrashRecoveryScreen(
+                        report = startupCrashReport.orEmpty(),
+                        onShare = {
+                            val reportIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "NeaRer startup crash report")
+                                putExtra(Intent.EXTRA_TEXT, startupCrashReport)
+                            }
+                            startActivity(Intent.createChooser(reportIntent, "Share NeaRer crash report"))
+                        },
+                        onRetry = {
+                            lifecycleScope.launch {
+                                val cleared = withContext(Dispatchers.IO) {
+                                    getSharedPreferences("nearer_diagnostics", Context.MODE_PRIVATE)
+                                        .edit().remove("nearer_startup_crash").commit()
+                                }
+                                if (cleared) recreate()
+                                else statusMessage = "NeaRer could not clear the saved crash report. Please try again."
+                            }
+                        }
+                    )
+                } else if (startupPreferencesFailed) {
                     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
                         Column(
                             modifier = Modifier.fillMaxSize().padding(28.dp),
