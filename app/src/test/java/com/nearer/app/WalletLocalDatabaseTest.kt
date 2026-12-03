@@ -392,6 +392,9 @@ class WalletLocalDatabaseTest {
             assertNull(cursor.getString(2))
             assertFalse(String(cursor.getBlob(3), Charsets.UTF_8).contains("legacy-provider-ref"))
         }
+        val migratedRequest = paymentRequest(id = "request-migrated", owner = "legacy-owner")
+        migrated.savePaymentRequest(migratedRequest)
+        assertEquals(migratedRequest, migrated.getPaymentRequest("legacy-owner", "request-migrated"))
         migrated.close()
     }
 
@@ -426,6 +429,113 @@ class WalletLocalDatabaseTest {
         org.junit.Assert.assertThrows(IllegalStateException::class.java) {
             db.saveHistory(points.copy(valueClass = WalletValueClass.GAME_REWARD))
         }
+        db.close()
+    }
+
+
+    private fun paymentRequest(
+        id: String = "request-0001",
+        owner: String = "owner-a"
+    ) = WalletPaymentRequestDraft(
+        requestId = id,
+        ownerId = owner,
+        terms = WalletPaymentRequestTerms(
+            requesterPublicId = "234567ABCDEF",
+            targetPublicId = "789ABC234DEF",
+            amount = WalletMoney.ofMinorUnits(12_500L, WalletCurrency.NGN),
+            note = "Shared lunch"
+        ),
+        createdAtEpochMillis = 1_000L,
+        expiresAtEpochMillis = 10_000L
+    )
+
+    @Test
+    fun paymentRequestsPersistEncryptedAndSurviveReopen() {
+        val db = database()
+        val request = paymentRequest()
+        db.savePaymentRequest(request)
+        db.close()
+
+        val reopened = WalletLocalDatabase(context, TestWalletFieldCipher())
+        assertEquals(request, reopened.getPaymentRequest("owner-a", request.requestId))
+        assertEquals(listOf(request), reopened.listPaymentRequests("owner-a"))
+        reopened.readableDatabase.rawQuery(
+            "SELECT requester_public_id, requester_public_id_cipher, target_public_id, target_public_id_cipher, note, note_cipher FROM payment_requests WHERE request_id=?",
+            arrayOf(request.requestId)
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("[encrypted]", cursor.getString(0))
+            assertEquals("[encrypted]", cursor.getString(2))
+            assertEquals("[encrypted]", cursor.getString(4))
+            assertFalse(String(cursor.getBlob(1), Charsets.UTF_8).contains("234567ABCDEF"))
+            assertFalse(String(cursor.getBlob(3), Charsets.UTF_8).contains("789ABC234DEF"))
+            assertFalse(String(cursor.getBlob(5), Charsets.UTF_8).contains("Shared lunch"))
+        }
+        reopened.close()
+    }
+
+    @Test
+    fun paymentRequestsAreOwnerScopedAndDeleteCannotCrossOwners() {
+        val db = database()
+        db.savePaymentRequest(paymentRequest(owner = "owner-a"))
+        db.savePaymentRequest(paymentRequest(owner = "owner-b"))
+        assertEquals(1, db.listPaymentRequests("owner-a").size)
+        assertNull(db.getPaymentRequest("owner-c", "request-0001"))
+        assertFalse(db.deletePaymentRequest("owner-c", "request-0001"))
+        assertTrue(db.deletePaymentRequest("owner-a", "request-0001"))
+        assertTrue(db.listPaymentRequests("owner-a").isEmpty())
+        assertEquals(1, db.listPaymentRequests("owner-b").size)
+        db.close()
+    }
+
+    @Test
+    fun paymentRequestRetryIsIdempotentButTermsAndReviewTimeAreImmutable() {
+        val db = database()
+        val request = paymentRequest()
+        db.savePaymentRequest(request)
+        db.savePaymentRequest(request)
+        assertEquals(listOf(request), db.listPaymentRequests("owner-a"))
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            db.savePaymentRequest(request.copy(
+                terms = request.terms.copy(note = "Changed after saving")
+            ))
+        }
+        val prepared = request.prepareForSharing(2_000L)
+        db.savePaymentRequest(prepared)
+        assertEquals(prepared, db.getPaymentRequest("owner-a", request.requestId))
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            db.savePaymentRequest(prepared.copy(preparedAtEpochMillis = 2_500L))
+        }
+        db.close()
+    }
+
+    @Test
+    fun paymentRequestCancellationIsStoredAsItsOwnStateAndCannotBeReopened() {
+        val db = database()
+        val prepared = paymentRequest().prepareForSharing(2_000L)
+        db.savePaymentRequest(prepared)
+        val cancelled = prepared.cancel()
+        db.savePaymentRequest(cancelled)
+        assertEquals(cancelled, db.getPaymentRequest("owner-a", prepared.requestId))
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            db.savePaymentRequest(prepared)
+        }
+        db.close()
+    }
+
+    @Test
+    fun openAmountRequestKeepsCurrencyAndNoTarget() {
+        val db = database()
+        val open = paymentRequest().copy(
+            terms = WalletPaymentRequestTerms(
+                requesterPublicId = "234567ABCDEF",
+                amount = null,
+                currency = WalletCurrency.NGN,
+                note = ""
+            )
+        )
+        db.savePaymentRequest(open)
+        assertEquals(open, db.getPaymentRequest("owner-a", open.requestId))
         db.close()
     }
 

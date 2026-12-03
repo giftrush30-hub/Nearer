@@ -417,3 +417,25 @@ This is stronger than a UI label or spending-policy check: it prevents cross-cla
 Wallet transaction-history records now carry an explicit WalletValueClass through local persistence and read-back. The SQLite schema is version 3; the v2-to-v3 migration adds a constrained value_class column with REAL_MONEY as the conservative legacy default. New records persist their selected class, reads restore it, and append-only duplicate-ID checks include it so a record cannot be silently reclassified by reusing its ID.
 
 This closes a gap between the domain journal and the local history projection: a points/reward record cannot be displayed later as if it were a cash transaction merely because the numeric amount and currency happen to match. Tests cover persistence/read-back of distinct real-money and loyalty-point records and rejection of same-ID value-class rewriting. The local history remains a display projection, not a trusted balance or production ledger.
+
+
+## 18. Payment-request draft contract (2026-12-03)
+
+The next local-first domain increment introduces a **payment request**, which is distinct from a payment draft:
+
+- A request is authored by a member asking another member to pay them. It can carry a fixed amount or an open amount with an explicit currency, an optional target NeaRer ID and a short note.
+- The lifecycle is local draft → reviewed for sharing → expired/cancelled. Preparing a share payload is not a send; Messaging or Share must still obtain an explicit user action and report its own transport outcome.
+- The share payload is typed as `NEARER_PAYMENT_REQUEST`, excludes the local owner partition key and bank/card/account credentials, and explicitly tells the receiving surface that it is not a payment instruction. The payer must review the requester, amount/currency and note and take a separate explicit action.
+- No request may debit a payer, credit a requester, reserve funds, prove identity, prove payment, or automatically trigger a transfer. A NeaRer public ID and this unsigned payload are not authentication or payment authorisation.
+- This first increment is pure Kotlin domain logic and tests only. It does not persist requests, connect Messaging, create notifications, or enable any money movement. Those integrations need separate owner-scoped persistence, explicit send/receive receipt semantics, abuse controls, trusted account identity and approved payment rails.
+
+Acceptance tests cover fixed/open amount requests, explicit preparation before payload creation, owner-key exclusion, expiry, cancellation, malformed identifiers, currency mismatch, note bounds and the non-payment-instruction contract.
+
+
+## 19. Local payment-request persistence and first screen (2026-12-03)
+
+The local SQLite schema is now version 4. It adds an owner-scoped `payment_requests` table and a v3-to-v4 create-table migration. Requester ID, optional target ID and note are encrypted with the existing field cipher and record-bound associated data. Amount, currency, timestamps and request state remain queryable metadata; the table contains no bank credentials or payment authority.
+
+The local store supports read-back, owner-scoped listing/deletion, immutable request terms, idempotent identical retries, and only forward state changes (draft to reviewed-for-sharing or cancellation; reviewed to cancellation). A reviewed request remains local and unsent. It is not a transport receipt, payment instruction, debit, credit, or proof of debt.
+
+The Wallet screen now accepts the actual normalized public profile ID separately from its local owner-partition key. A simple request form saves an optional target NeaRer ID, optional NGN amount and optional note. Requests are displayed as NOT SENT and can be deleted. Messaging/Share transport, recipient notification, recipient acceptance and payment execution are deliberately not wired yet.

@@ -34,13 +34,13 @@ import java.util.UUID
 /**
  * Offline-first Wallet workspace.
  *
- * The only locally actionable money-related operation is creating or deleting an
- * unsent draft. This screen cannot submit payments, create balances, or mark a
+ * This screen can save/delete local payment drafts and payment requests only.
+ * It cannot submit payments, create balances, notify another person, or mark a
  * transaction as settled. Recipient references are opaque local tokens, never
  * account numbers, card details, PINs, OTPs, or provider credentials.
  */
 @Composable
-internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
+internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?, onBack: () -> Unit) {
     val palette = NeaRerPalette
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -52,18 +52,23 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
     var amountText by remember(ownerId) { mutableStateOf("") }
     var feedback by remember(ownerId) { mutableStateOf<String?>(null) }
     var feedbackIsError by remember(ownerId) { mutableStateOf(false) }
+    var requestTargetId by remember(ownerId) { mutableStateOf("") }
+    var requestAmountText by remember(ownerId) { mutableStateOf("") }
+    var requestNote by remember(ownerId) { mutableStateOf("") }
+    var paymentRequests by remember(ownerId) { mutableStateOf<List<WalletPaymentRequestDraft>>(emptyList()) }
+    var isSavingRequest by remember(ownerId) { mutableStateOf(false) }
 
     fun refreshDrafts() {
         scope.launch {
             isLoading = true
-            val result: Result<List<WalletPaymentDraft>> = if (ownerId == null) {
-                Result.success(emptyList())
+            val result: Result<Pair<List<WalletPaymentRequestDraft>, List<WalletPaymentDraft>>> = if (ownerId == null) {
+                Result.success(emptyList<WalletPaymentRequestDraft>() to emptyList())
             } else {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         val database = WalletLocalDatabase(context)
                         try {
-                            database.listDrafts(ownerId)
+                            database.listPaymentRequests(ownerId) to database.listDrafts(ownerId)
                         } finally {
                             database.close()
                         }
@@ -73,11 +78,12 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
             if (latestOwnerId != ownerId) return@launch
             result.fold(
                 onSuccess = {
-                    drafts = it
+                    paymentRequests = it.first
+                    drafts = it.second
                     if (ownerId != null) feedback = null
                 },
                 onFailure = {
-                    feedback = "Your local drafts could not be opened. Your saved records have not been changed."
+                    feedback = "We could not open your saved items. Nothing was changed."
                     feedbackIsError = true
                 }
             )
@@ -89,9 +95,95 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
         refreshDrafts()
     }
 
+
+    fun savePaymentRequest() {
+        val currentOwner = ownerId ?: return
+        val requesterId = NeaRerIdentity.normalize(requesterPublicId) ?: run {
+            feedback = "Your NeaRer ID is not ready yet."
+            feedbackIsError = true
+            return
+        }
+        if (isSavingRequest) return
+        val targetId = requestTargetId.trim().takeIf { it.isNotEmpty() }?.let(NeaRerIdentity::normalize)
+        if (requestTargetId.isNotBlank() && targetId == null) {
+            feedback = "Enter a valid NeaRer ID, or leave this blank."
+            feedbackIsError = true
+            return
+        }
+        isSavingRequest = true
+        feedback = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val now = System.currentTimeMillis()
+                    val request = WalletPaymentRequestDraft(
+                        requestId = "request-" + UUID.randomUUID().toString(),
+                        ownerId = currentOwner,
+                        terms = WalletPaymentRequestTerms(
+                            requesterPublicId = requesterId,
+                            targetPublicId = targetId,
+                            amount = requestAmountText.trim().takeIf { it.isNotEmpty() }?.let {
+                                WalletMoney.parseDecimal(it, WalletCurrency.NGN)
+                            },
+                            currency = WalletCurrency.NGN,
+                            note = requestNote.trim()
+                        ),
+                        createdAtEpochMillis = now,
+                        expiresAtEpochMillis = Math.addExact(now, 7L * 24L * 60L * 60L * 1000L)
+                    )
+                    val database = WalletLocalDatabase(context)
+                    try {
+                        database.savePaymentRequest(request)
+                        database.listPaymentRequests(currentOwner)
+                    } finally { database.close() }
+                }
+            }
+            if (latestOwnerId != currentOwner) return@launch
+            result.fold(
+                onSuccess = {
+                    paymentRequests = it
+                    requestTargetId = ""
+                    requestAmountText = ""
+                    requestNote = ""
+                    feedback = "Request saved on this phone. It has NOT been sent. No money has moved."
+                    feedbackIsError = false
+                },
+                onFailure = {
+                    feedback = it.message ?: "The request could not be saved. Check the details."
+                    feedbackIsError = true
+                }
+            )
+            isSavingRequest = false
+        }
+    }
+
+    fun deletePaymentRequest(requestId: String) {
+        val currentOwner = ownerId ?: return
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val database = WalletLocalDatabase(context)
+                    try {
+                        database.deletePaymentRequest(currentOwner, requestId)
+                        database.listPaymentRequests(currentOwner)
+                    } finally { database.close() }
+                }
+            }
+            if (latestOwnerId != currentOwner) return@launch
+            result.onSuccess {
+                paymentRequests = it
+                feedback = "Saved request deleted. Nothing was sent."
+                feedbackIsError = false
+            }.onFailure {
+                feedback = "We could not delete this request."
+                feedbackIsError = true
+            }
+        }
+    }
+
     fun saveOfflineDraft() {
         val currentOwner = ownerId ?: run {
-            feedback = "Your NeaRer profile is not ready. Set up your profile before saving a Wallet draft."
+            feedback = "Set up your NeaRer profile before saving."
             feedbackIsError = true
             return
         }
@@ -165,7 +257,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     feedbackIsError = false
                 },
                 onFailure = {
-                    feedback = "The draft could not be deleted. Your other Wallet records were left untouched."
+                    feedback = "We could not delete this item. Your other items are safe."
                     feedbackIsError = true
                 }
             )
@@ -183,14 +275,14 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    "NEARER WALLET",
+                    "WALLET",
                     color = NeaRerPalette.Gold,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.4.sp
                 )
                 Text(
-                    "Your money space",
+                    "Your money",
                     color = NeaRerPalette.TextPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
@@ -212,20 +304,20 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text(
-                    "WALLET BALANCE",
+                    "YOUR BALANCE",
                     color = NeaRerPalette.TextMuted,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp
                 )
                 Text(
-                    "Not available yet",
+                    "Not ready yet",
                     color = palette.TextPrimary,
                     fontSize = 23.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "A verified wallet account and approved payment connection are not active. NeaRer will never invent a balance or show an unconfirmed payment as completed.",
+                    "Wallet payments are not ready yet. No money is being held or moved.",
                     color = palette.TextMuted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -235,7 +327,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
-                        "FOUNDATION IN DEVELOPMENT",
+                        "NOT READY YET",
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                         color = palette.Gold,
                         fontSize = 9.sp,
@@ -257,14 +349,14 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "SAVE A PAYMENT DRAFT",
+                    "SAVE FOR LATER",
                     color = palette.Gold,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp
                 )
                 Text(
-                    "Prepare the details while offline. This saves a local draft in this app; it does not send money.",
+                    "Save these details on this phone. Nothing is sent and no money moves.",
                     color = palette.TextMuted,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -274,8 +366,14 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     onValueChange = { recipientReference = it.take(129) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Recipient reference") },
-                    placeholder = { Text("Example: nearer-recipient-01") }
+                    label = { Text("Person’s reference") },
+                    placeholder = { Text("Enter a reference you recognise") }
+                )
+                Text(
+                    "This is only a reminder label. It does not verify who the person is.",
+                    color = palette.TextMuted,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp
                 )
                 OutlinedTextField(
                     value = amountText,
@@ -291,16 +389,16 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                         recipientReference.isNotBlank() && amountText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isSaving) "Saving draft…" else "Save offline draft")
+                    Text(if (isSaving) "Saving draft…" else "Save on this phone")
                 }
                 Text(
-                    "This draft form is NGN-only. USD, GBP and EUR are domain groundwork, not enabled payment rails.",
+                    "Enter the amount in Nigerian naira (₦).",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
                 )
                 Text(
-                    "Selected draft fields are encrypted with an Android Keystore key. This is not whole-database encryption. Use only an opaque reference; never enter bank/card details, PINs, OTPs, passwords or sensitive identity data.",
+                    "For your safety, never enter bank details, card details, PINs, passwords, OTPs, BVN or NIN here.",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
@@ -312,6 +410,79 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = palette.RaisedPanel,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, palette.Border)
+        ) {
+            Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("REQUEST MONEY", color = palette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Ask someone to pay you. This only saves a request on this phone.", color = palette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                OutlinedTextField(
+                    value = requestTargetId,
+                    onValueChange = { requestTargetId = it.take(20) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Their NeaRer ID (optional)") },
+                    placeholder = { Text("Leave blank if anyone can respond") }
+                )
+                OutlinedTextField(
+                    value = requestAmountText,
+                    onValueChange = { requestAmountText = it.take(24) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Amount in naira (optional)") },
+                    placeholder = { Text("Leave blank for any amount") }
+                )
+                OutlinedTextField(
+                    value = requestNote,
+                    onValueChange = { requestNote = it.take(WalletPaymentRequestTerms.MAX_NOTE_LENGTH) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("What is it for? (optional)") },
+                    minLines = 2
+                )
+                Button(
+                    onClick = { savePaymentRequest() },
+                    enabled = ownerId != null && requesterPublicId != null && !isSavingRequest &&
+                        (requestTargetId.isBlank() || NeaRerIdentity.normalize(requestTargetId.trim()) != null),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (isSavingRequest) "Saving…" else "Save request") }
+                Text("Saved requests are NOT SENT. Request sharing is not connected yet.", color = palette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = palette.Panel,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, palette.Border)
+        ) {
+            Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("YOUR REQUESTS · NOT SENT", color = palette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(paymentRequests.size.toString(), color = palette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                if (paymentRequests.isEmpty()) {
+                    Text("No saved requests yet.", color = palette.TextMuted, fontSize = 11.sp)
+                } else {
+                    paymentRequests.take(20).forEach { request ->
+                        Surface(modifier = Modifier.fillMaxWidth(), color = palette.RaisedPanel, shape = RoundedCornerShape(12.dp)) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(request.terms.amount?.let { "₦" + it.toDecimalString() } ?: "Any amount", color = palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(request.terms.targetPublicId?.let { "For NeaRer ID: " + it } ?: "No person chosen yet", color = palette.TextMuted, fontSize = 10.sp)
+                                if (request.terms.note.isNotBlank()) Text(request.terms.note, color = palette.TextMuted, fontSize = 11.sp)
+                                Text(if (request.evaluate(System.currentTimeMillis()) == WalletPaymentRequestDecision.EXPIRED) "EXPIRED · NOT SENT" else "NOT SENT", color = palette.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { deletePaymentRequest(request.requestId) }, modifier = Modifier.align(Alignment.End)) {
+                                    Text("Delete request", color = palette.Mint)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -332,7 +503,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "UNSENT PAYMENT DRAFTS",
+                        "SAVED ITEMS · NOT SENT",
                         color = palette.Gold,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -347,13 +518,13 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 }
                 when {
                     ownerId == null -> Text(
-                        "Your NeaRer profile identity is not ready on this device.",
+                        "Finish setting up your NeaRer profile first.",
                         color = palette.TextMuted,
                         fontSize = 11.sp
                     )
                     isLoading -> Text("Loading local drafts…", color = palette.TextMuted, fontSize = 11.sp)
                     drafts.isEmpty() -> Text(
-                        "No payment drafts saved. Drafts created here remain unsent until a future approved payment flow is available.",
+                        "Nothing saved yet. Anything saved here stays on this phone and is not sent.",
                         color = palette.TextMuted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
@@ -375,7 +546,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    "Recipient reference: ${draft.terms.recipientReference}",
+                                    "For: ${draft.terms.recipientReference}",
                                     color = palette.TextMuted,
                                     fontSize = 10.sp
                                 )
@@ -400,22 +571,22 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
 
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
-                "PAYMENTS AND SERVICES",
+                "MORE WALLET SERVICES",
                 color = palette.Gold,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.1.sp
             )
-            WalletCapabilityRow("Add money and deposits", "Fund a verified account only through an approved collection partner.")
-            WalletCapabilityRow("Send money", "Transfers require recipient verification, fresh confirmation and provider settlement.")
-            WalletCapabilityRow("Receive money", "Incoming funds appear only after authenticated provider confirmation and reconciliation.")
-            WalletCapabilityRow("Payment requests", "Create a request for someone to review; a request is never a debit or proof of payment.")
-            WalletCapabilityRow("Airtime and data", "Nigerian mobile top-ups remain disabled until a supported provider is approved.")
-            WalletCapabilityRow("Bills", "Supported billers, fees and settlement status must be verified before enabling payment.")
-            WalletCapabilityRow("Savings", "Savings products require a suitable licensed partner and clear customer-funds protection.")
-            WalletCapabilityRow("Business and merchant payments", "Keep customer collections, seller proceeds, platform fees and refunds distinct.")
-            WalletCapabilityRow("Department purchases", "Purchases across NeaRer services require an order reference and verified payment result.")
-            WalletCapabilityRow("Game entries and prizes", "Any paid entry or cash prize requires separate legal, eligibility and fraud approval; no betting or wagering is enabled.")
+            WalletCapabilityRow("Add money", "Not available yet.")
+            WalletCapabilityRow("Send money", "Check the person and amount before any future payment.")
+            WalletCapabilityRow("Receive money", "Money will show here only after it is confirmed.")
+            WalletCapabilityRow("Request money", "Ask someone to pay you. They must check and confirm it themselves.")
+            WalletCapabilityRow("Airtime and data", "Coming later.")
+            WalletCapabilityRow("Pay bills", "Coming later.")
+            WalletCapabilityRow("Save money", "Coming later.")
+            WalletCapabilityRow("Business payments", "Coming later.")
+            WalletCapabilityRow("Pay in NeaRer", "Coming later.")
+            WalletCapabilityRow("Game rewards", "Your game rewards will be shown separately from cash.")
         }
 
         Surface(
@@ -429,20 +600,20 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text(
-                    "ACTIVITY AND HISTORY",
+                    "YOUR ACTIVITY",
                     color = palette.Gold,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp
                 )
                 Text(
-                    "No provider-confirmed wallet activity yet.",
+                    "No payments yet.",
                     color = palette.TextPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Only verified provider/backend events will appear here. Offline drafts remain in the drafts section and are never shown as completed transactions.",
+                    "Only confirmed payments will appear here. Saved items are not payments.",
                     color = palette.TextMuted,
                     fontSize = 11.sp,
                     lineHeight = 17.sp
@@ -461,20 +632,20 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text(
-                    "YOUR NEARER REWARDS",
+                    "YOUR REWARDS",
                     color = palette.Gold,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp
                 )
                 Text(
-                    "Points stay separate from real money.",
+                    "Points are not money.",
                     color = palette.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Game points, loyalty rewards and departmental credits will not be presented as naira or treated as spendable bank funds.",
+                    "Game points and rewards are kept separate from your cash balance.",
                     color = palette.TextMuted,
                     fontSize = 11.sp,
                     lineHeight = 17.sp
@@ -488,7 +659,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(
-                "Offline access: this Wallet area can open without internet. Actual deposits, transfers, bills and settlement will require a verified online connection when those services are approved and enabled.",
+                "You can open Wallet without internet. Sending or receiving money will only work when approved payment services are ready and connected.",
                 modifier = Modifier.padding(15.dp),
                 color = palette.TextPrimary,
                 fontSize = 11.sp,
