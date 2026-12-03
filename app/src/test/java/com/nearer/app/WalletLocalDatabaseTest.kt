@@ -394,4 +394,38 @@ class WalletLocalDatabaseTest {
         migrated.close()
     }
 
+
+    @Test
+    fun historyPersistsAndSeparatesWalletValueClasses() {
+        val db = database()
+        val money = WalletHistoryRecord(
+            recordId = "money-record",
+            ownerId = "owner-a",
+            title = "Customer payment",
+            amount = WalletMoney.ofMinorUnits(2_500L, WalletCurrency.NGN),
+            fee = WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN),
+            state = WalletPaymentState.SUBMITTED,
+            authoritative = false,
+            createdAtEpochMillis = 1_000L,
+            updatedAtEpochMillis = 1_000L,
+            valueClass = WalletValueClass.REAL_MONEY
+        )
+        val points = money.copy(
+            recordId = "points-record",
+            title = "Loyalty points earned",
+            valueClass = WalletValueClass.LOYALTY_POINTS
+        )
+        db.saveHistory(money)
+        db.saveHistory(points)
+
+        val restored = db.listHistory("owner-a").associateBy { it.recordId }
+        assertEquals(WalletValueClass.REAL_MONEY, restored.getValue("money-record").valueClass)
+        assertEquals(WalletValueClass.LOYALTY_POINTS, restored.getValue("points-record").valueClass)
+
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            db.saveHistory(points.copy(valueClass = WalletValueClass.GAME_REWARD))
+        }
+        db.close()
+    }
+
 }
