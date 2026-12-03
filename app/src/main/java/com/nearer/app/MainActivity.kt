@@ -727,6 +727,8 @@ class MainActivity : ComponentActivity() {
 
     private var displayName by mutableStateOf("NeaRer User")
     private var onboardingComplete by mutableStateOf(false)
+    private var onboardingSaveInProgress = false
+    private var profileSaveInProgress = false
     private var profileAvatarId by mutableStateOf("orbit")
     private var profilePhotoPath by mutableStateOf<String?>(null)
     private var hybridSearching by mutableStateOf(false)
@@ -1182,27 +1184,31 @@ class MainActivity : ComponentActivity() {
 
     private fun completeOnboarding(rawName: String, avatarId: String, photoUri: Uri?, answers: Map<String, String>, optionalPhoneNumber: String?) {
         val cleanName = rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
-        if (cleanName.isBlank()) return
-        val photoPath = photoUri?.let(::storeProfilePhoto)
+        if (cleanName.isBlank() || onboardingSaveInProgress) return
+        onboardingSaveInProgress = true
         val answerJson = JSONObject().apply { answers.forEach { (key, value) -> put(key, value) } }
-        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
-            .putBoolean("onboarding_complete", true)
-            .putString("display_name", cleanName)
-            .putString("profile_avatar_id", avatarId)
-            .putString("profile_photo_path", photoPath)
-            .putString("optional_phone_number", optionalPhoneNumber?.trim()?.take(24)?.ifBlank { null })
-            .putString("onboarding_answers", answerJson.toString())
-            .apply()
-        displayName = cleanName
-        profileAvatarId = avatarId
-        profilePhotoPath = photoPath
-        runCatching { nearbyTransport?.setDisplayName(cleanName) }
-        onboardingComplete = true
-        statusMessage = "Welcome to NeaRer, $cleanName."
-        // Request nearby permissions as part of first-run setup. Android retains
-        // control of each permission and the user still controls wireless radios.
-        if (!hasNearbyPermissions()) {
-            ActivityCompat.requestPermissions(this, nearbyPermissionList(), REQUEST_DISCOVERY_PERMISSION)
+        lifecycleScope.launch {
+            val photoPath = withContext(Dispatchers.IO) { photoUri?.let(::storeProfilePhotoOnDisk) }
+            getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+                .putBoolean("onboarding_complete", true)
+                .putString("display_name", cleanName)
+                .putString("profile_avatar_id", avatarId)
+                .putString("profile_photo_path", photoPath)
+                .putString("optional_phone_number", optionalPhoneNumber?.trim()?.take(24)?.ifBlank { null })
+                .putString("onboarding_answers", answerJson.toString())
+                .apply()
+            displayName = cleanName
+            profileAvatarId = avatarId
+            profilePhotoPath = photoPath
+            runCatching { nearbyTransport?.setDisplayName(cleanName) }
+            onboardingComplete = true
+            onboardingSaveInProgress = false
+            statusMessage = "Welcome to NeaRer, $cleanName."
+            // Request nearby permissions as part of first-run setup. Android retains
+            // control of each permission and the user still controls wireless radios.
+            if (!hasNearbyPermissions()) {
+                ActivityCompat.requestPermissions(this@MainActivity, nearbyPermissionList(), REQUEST_DISCOVERY_PERMISSION)
+            }
         }
     }
 
@@ -1425,7 +1431,7 @@ class MainActivity : ComponentActivity() {
         statusMessage = "Community relay is paused. This phone will not store or forward other people's mesh messages."
     }
 
-    private fun storeProfilePhoto(uri: Uri): String? = runCatching {
+    private fun storeProfilePhotoOnDisk(uri: Uri): String? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -1453,27 +1459,33 @@ class MainActivity : ComponentActivity() {
 
     private fun saveProfileEdits(rawName: String, avatarId: String, photoUri: Uri?, removePhoto: Boolean) {
         val cleanName = rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
-        if (cleanName.isBlank()) return
+        if (cleanName.isBlank() || profileSaveInProgress) return
+        profileSaveInProgress = true
         val oldPhotoPath = profilePhotoPath
-        val newPhotoPath = when {
-            photoUri != null -> storeProfilePhoto(photoUri) ?: oldPhotoPath
-            removePhoto -> null
-            else -> oldPhotoPath
+        lifecycleScope.launch {
+            val newPhotoPath = withContext(Dispatchers.IO) {
+                when {
+                    photoUri != null -> storeProfilePhotoOnDisk(photoUri) ?: oldPhotoPath
+                    removePhoto -> null
+                    else -> oldPhotoPath
+                }
+            }
+            if ((removePhoto && photoUri == null || photoUri != null && newPhotoPath != oldPhotoPath) &&
+                oldPhotoPath != null && oldPhotoPath != newPhotoPath) {
+                withContext(Dispatchers.IO) { runCatching { File(oldPhotoPath).delete() } }
+            }
+            getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+                .putString("display_name", cleanName)
+                .putString("profile_avatar_id", avatarId)
+                .putString("profile_photo_path", newPhotoPath)
+                .apply()
+            displayName = cleanName
+            profileAvatarId = avatarId
+            profilePhotoPath = newPhotoPath
+            runCatching { nearbyTransport?.setDisplayName(cleanName) }
+            profileSaveInProgress = false
+            statusMessage = "Your NeaRer profile has been updated."
         }
-        if ((removePhoto && photoUri == null || photoUri != null && newPhotoPath != oldPhotoPath) &&
-            oldPhotoPath != null && oldPhotoPath != newPhotoPath) {
-            runCatching { File(oldPhotoPath).delete() }
-        }
-        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
-            .putString("display_name", cleanName)
-            .putString("profile_avatar_id", avatarId)
-            .putString("profile_photo_path", newPhotoPath)
-            .apply()
-        displayName = cleanName
-        profileAvatarId = avatarId
-        profilePhotoPath = newPhotoPath
-        runCatching { nearbyTransport?.setDisplayName(cleanName) }
-        statusMessage = "Your NeaRer profile has been updated."
     }
 
     private fun saveDisplayName(rawName: String) {
