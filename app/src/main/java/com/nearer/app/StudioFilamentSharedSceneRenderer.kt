@@ -448,7 +448,18 @@ internal class StudioFilamentSharedSceneRenderer(
 
             val e = Engine.Builder().backend(Engine.Backend.OPENGL).sharedContext(sharedContext).build()
             engine = e
-            renderer = e.createRenderer()
+            renderer = e.createRenderer().also { filamentRenderer ->
+                // Every isolated actor pass must start from a known transparent colour target.
+                // OPAQUE view composition avoids Filament's extra translucent-view intermediate
+                // path on custom render targets; transparent GLB materials still blend within
+                // the view using their material blend mode, and depth remains attached.
+                val clearOptions = com.google.android.filament.Renderer.ClearOptions().apply {
+                    setClearColor(0.0, 0.0, 0.0, 0.0)
+                    clear = true
+                    discard = true
+                }
+                filamentRenderer.setClearOptions(clearOptions)
+            }
             scene = e.createScene()
             view = e.createView()
             cameraEntity = EntityManager.get().create()
@@ -480,7 +491,7 @@ internal class StudioFilamentSharedSceneRenderer(
                 setVisibleLayers(0xFF, allActorLayers)
                 setViewport(Viewport(0, 0, width, height))
                 setPostProcessingEnabled(false)
-                setBlendMode(View.BlendMode.TRANSLUCENT)
+                setBlendMode(View.BlendMode.OPAQUE)
             }
             checkNotNull(camera).apply {
                 setProjection(45.0, width.toDouble() / height.toDouble(), 0.1, 100.0, Camera.Fov.VERTICAL)
