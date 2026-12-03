@@ -310,7 +310,7 @@ This is a product-capability review, not legal advice or a provider selection.
 
 The CBN's public Payment Service Providers page separates Mobile Money Operator licence category from Switching & Processing. It lists Paystack Payment Limited and Flutterwave Technology Solutions Limited in Switching & Processing, while listing Mobile Money Operators separately. This is a reason not to infer wallet issuance/custody authority from a processor's presence on the PSP register. Verify the exact contracting legal entity, current licence category, scope and permitted activity with Nigerian counsel and the CBN/provider before offering customer balances or transfers.
 
-The CBN circular dated 15 June 2026 also requires payments transaction data generated within Nigeria to be stored and managed in Nigeria, with compliance effective 1 January 2027. Any future Wallet ledger, provider webhook/event archive, reconciliation store and support/audit trail must be designed for Nigeria data residency and applicable data-protection rules; assess provider hosting and subprocessors before go-live.
+The CBN circular dated 15 June 2026 also requires payments transaction data generated within Nigeria to be stored and managed in Nigeria, with compliance effective 1 January 2027. Any future Wallet ledger, provider webhook/event archive, reconciliation store and support/audit trail must be designed for Nigeria data residency and applicable data-protection rules; assess provider hosting and subprocessors before go-live. The CBN's updated FAQ clarifies that this covers the full lifecycle—creation, storage, use, sharing, archiving and destruction—including production infrastructure, backups/recovery, database and access administration, monitoring, audit and incident management. Provider hosting alone is not enough; NeaRer must verify operational control and Nigerian regulatory oversight.
 
 ### Product decisions retained
 
@@ -324,6 +324,7 @@ Research sources:
 - CBN Payment Service Providers register and licence categories: https://www.cbn.gov.ng/PaymentsSystem/PSPs.html
 - CBN Payments System Supervision: https://www.cbn.gov.ng/PaymentsSystem/
 - CBN 15 June 2026 data-localisation and market-structure circular: https://www.cbn.gov.ng/Out/2026/CCD/CIRCULAR%20ON%20INTRODUCTION%20OF%20MARKET%20STRUCTURE%20REQUIREMENTS%2C%20DATA%20LOCALISATION%2C%20ULTIMATE%20BENEFICIAL%20OWNERSHIP%20DISCLOSURE%2C%20AND%20SYSTEMIC%20OVERSIGHT%20MEASURES%20IN%20THE%20NIGERIA%20PAYMENTS%20SYSTEM.pdf
+- CBN updated FAQ on payment transaction data localisation (4 November 2026): https://www.cbn.gov.ng/Out/2026/CCD/FAQ%20Data%20Localisation%20Updated%2004-11-2026.pdf
 - Paystack Dedicated Virtual Accounts availability and go-live requirements: https://paystack.com/docs/payments/dedicated-virtual-accounts/
 - Flutterwave NGN Virtual Accounts, dynamic/static account requirements and webhook flow: https://developer.flutterwave.com/docs/virtual-accounts/ngn
 - Flutterwave Payout Subaccounts and production-live prerequisite: https://developer.flutterwave.com/docs/payout-subaccount
