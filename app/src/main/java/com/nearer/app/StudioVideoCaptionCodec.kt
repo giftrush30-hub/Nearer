@@ -119,3 +119,21 @@ internal fun splitStudioCaptionLayersForClip(
         }
     }
 }
+
+
+/** Copies captions onto a duplicated clip without moving the original clip's captions. */
+internal fun duplicateStudioCaptionLayersForClip(
+    layers: List<StudioVideoCaptionLayer>,
+    duplicatedClipIndex: Int
+): List<StudioVideoCaptionLayer> {
+    if (duplicatedClipIndex < 0) return layers
+    val availableSlots = (4 - layers.size).coerceAtLeast(0)
+    val copies = layers.asSequence()
+        .filter { it.clipIndex == duplicatedClipIndex }
+        .take(availableSlots)
+        .map { it.copy(id = java.util.UUID.randomUUID().toString().take(64), clipIndex = duplicatedClipIndex + 1) }
+        .toList()
+    return layers.map { layer ->
+        if (layer.clipIndex > duplicatedClipIndex) layer.copy(clipIndex = layer.clipIndex + 1) else layer
+    } + copies
+}
