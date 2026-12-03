@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -181,7 +182,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         // Register before dispatching disk work. A cancelled IO save may still finish its
         // blocking commit, so the generation prevents it from replacing a newer edit.
         val saveGeneration = StudioVideoProjectAutosave.beginSave(projectId)
-        val saveResult = withContext(Dispatchers.IO) {
+        // Once this edit has been registered, finish its durable write even if the
+        // editor effect is cancelled by navigation or a newer edit. Generations
+        // still ensure only the newest snapshot is allowed to win.
+        val saveResult = withContext(NonCancellable + Dispatchers.IO) {
             StudioVideoProjectAutosave.save(
                 context, projectId, encoded, System.currentTimeMillis(), saveGeneration
             )
