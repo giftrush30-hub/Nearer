@@ -252,8 +252,6 @@ class WalletDomainTest {
         }
     }
 
-}
-
 
     @Test
     fun journalCannotBalanceRealMoneyAgainstLoyaltyPoints() {
