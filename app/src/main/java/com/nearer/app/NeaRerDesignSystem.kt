@@ -133,7 +133,7 @@ internal fun NeaRerMoreHub(
             glyph = "⌁",
             title = "NeaRer Flash",
             description = "Send and receive quick signals when your phones can connect.",
-            accent = NeaRerPalette.Mint,
+            accent = NeaRerPalette.Gold,
             onClick = onOpenFlash
         )
     }
