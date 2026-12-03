@@ -26,7 +26,8 @@ internal class StudioFilamentMultiActorPreviewSession(
     private data class LoadedActor(
         val spec: StudioFilamentStoredActor,
         val asset: FilamentAsset,
-        val normalizedRoot: FloatArray
+        val normalizedRoot: FloatArray,
+        var attached: Boolean
     )
 
     private val ownerThreadId = Thread.currentThread().id
@@ -93,10 +94,7 @@ internal class StudioFilamentMultiActorPreviewSession(
                         asset.releaseSourceData()
                         val normalized = normalizedRoot(asset)
                         applyActorTransform(asset, normalized, spec, sources.size)
-                        scene.addEntities(asset.entities)
-                        entitiesAttached = true
-                        scene.addEntities(asset.lightEntities)
-                        val loaded = LoadedActor(spec, asset, normalized)
+                        val loaded = LoadedActor(spec, asset, normalized, attached = false)
                         newlyLoaded += loaded
                         nextActors += loaded
                     } catch (failure: Throwable) {
@@ -109,8 +107,6 @@ internal class StudioFilamentMultiActorPreviewSession(
             }
         } catch (failure: Throwable) {
             newlyLoaded.asReversed().forEach { loaded ->
-                runCatching { scene.removeEntities(loaded.asset.entities) }
-                runCatching { scene.removeEntities(loaded.asset.lightEntities) }
                 runCatching { assetLoader.destroyAsset(loaded.asset) }
             }
             throw failure
@@ -125,8 +121,11 @@ internal class StudioFilamentMultiActorPreviewSession(
             engine.flushAndWait()
         }
         removed.asReversed().forEach { loaded ->
-            scene.removeEntities(loaded.asset.entities)
-            scene.removeEntities(loaded.asset.lightEntities)
+            if (loaded.attached) {
+                scene.removeEntities(loaded.asset.entities)
+                scene.removeEntities(loaded.asset.lightEntities)
+                loaded.attached = false
+            }
             assetLoader.destroyAsset(loaded.asset)
         }
         loadedActors.forEach { loaded ->
@@ -156,6 +155,22 @@ internal class StudioFilamentMultiActorPreviewSession(
         checkUsable()
         val elapsedMs = playbackClock.advance(frameTimeNanos, playing) / 1_000_000L
         loadedActors.forEach { loaded ->
+            val visible = StudioFilamentPreviewVisibilityPolicy.isVisibleAt(loaded.spec, elapsedMs)
+            if (visible && !loaded.attached) {
+                scene.addEntities(loaded.asset.entities)
+                try {
+                    scene.addEntities(loaded.asset.lightEntities)
+                    loaded.attached = true
+                } catch (failure: Throwable) {
+                    runCatching { scene.removeEntities(loaded.asset.entities) }
+                    throw failure
+                }
+            } else if (!visible && loaded.attached) {
+                scene.removeEntities(loaded.asset.entities)
+                scene.removeEntities(loaded.asset.lightEntities)
+                loaded.attached = false
+            }
+            if (!visible) return@forEach
             val animator = loaded.asset.instance.animator
             if (animator.animationCount == 0) return@forEach
             val selectedIndex = loaded.spec.animationIndex.coerceIn(0, animator.animationCount - 1)
@@ -192,8 +207,11 @@ internal class StudioFilamentMultiActorPreviewSession(
         // that may still be referenced by the last submitted frame.
         attempt { engine.flushAndWait() }
         loadedActors.asReversed().forEach { loaded ->
-            attempt { scene.removeEntities(loaded.asset.entities) }
-            attempt { scene.removeEntities(loaded.asset.lightEntities) }
+            if (loaded.attached) {
+                attempt { scene.removeEntities(loaded.asset.entities) }
+                attempt { scene.removeEntities(loaded.asset.lightEntities) }
+                loaded.attached = false
+            }
             attempt { assetLoader.destroyAsset(loaded.asset) }
         }
         loadedActors = emptyList()
