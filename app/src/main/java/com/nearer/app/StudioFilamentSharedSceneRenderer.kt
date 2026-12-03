@@ -81,11 +81,15 @@ internal class StudioFilamentSharedSceneRenderer(
         val asset: FilamentAsset,
         val animationIndices: Map<String, Int>,
         val normalizedRoot: FloatArray,
+        val compositePass: StudioFilamentActorCompositePass,
         var attached: Boolean
     )
 
     private val ownerThreadId = Thread.currentThread().id
     private val orderedActors = actors.sortedWith(compareBy<StudioFilamentMovieActor> { it.zIndex }.thenBy { it.actorId })
+    private val actorPasses = StudioFilamentActorCompositingPlanner.passesFor(
+        orderedActors.map { StudioFilamentActorAppearance(it.actorId, it.zIndex) }
+    ).associateBy { it.actorId }
     private val actorsById = linkedMapOf<String, LoadedActor>()
     private var engine: Engine? = null
     private var renderer: com.google.android.filament.Renderer? = null
@@ -144,9 +148,11 @@ internal class StudioFilamentSharedSceneRenderer(
             val visible = spec.actorId in visibleActorIds
             if (visible && !loaded.attached) {
                 checkNotNull(scene).addEntities(loaded.asset.entities)
+                checkNotNull(scene).addEntities(loaded.asset.lightEntities)
                 loaded.attached = true
             } else if (!visible && loaded.attached) {
                 checkNotNull(scene).removeEntities(loaded.asset.entities)
+                checkNotNull(scene).removeEntities(loaded.asset.lightEntities)
                 loaded.attached = false
             }
             if (visible) {
@@ -192,7 +198,10 @@ internal class StudioFilamentSharedSceneRenderer(
         attempt { engine?.flushAndWait() }
         actorsById.values.toList().asReversed().forEach { loaded ->
             attempt {
-                if (loaded.attached) scene?.removeEntities(loaded.asset.entities)
+                if (loaded.attached) {
+                    scene?.removeEntities(loaded.asset.entities)
+                    scene?.removeEntities(loaded.asset.lightEntities)
+                }
                 assetLoader?.destroyAsset(loaded.asset)
                 loaded.attached = false
             }
@@ -256,17 +265,48 @@ internal class StudioFilamentSharedSceneRenderer(
             val names = (0 until animator.animationCount).associate { index ->
                 animator.getAnimationName(index).ifBlank { "Animation ${index + 1}" } to index
             }
+            val compositePass = actorPasses.getValue(spec.actorId)
+            applyActorIsolation(loaded, compositePass)
             checkNotNull(scene).addEntities(loaded.entities)
+            checkNotNull(scene).addEntities(loaded.lightEntities)
             attached = true
-            val entry = LoadedActor(spec, loaded, names, normalized, attached)
+            val entry = LoadedActor(spec, loaded, names, normalized, compositePass, attached)
             actorsById[spec.actorId] = entry
             applyTransform(entry)
         } catch (failure: Throwable) {
-            if (attached) runCatching { checkNotNull(scene).removeEntities(loaded.entities) }
-                .exceptionOrNull()?.let(failure::addSuppressed)
+            if (attached) {
+                runCatching { checkNotNull(scene).removeEntities(loaded.entities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { checkNotNull(scene).removeEntities(loaded.lightEntities) }
+                    .exceptionOrNull()?.let(failure::addSuppressed)
+            }
             runCatching { checkNotNull(assetLoader).destroyAsset(loaded) }
                 .exceptionOrNull()?.let(failure::addSuppressed)
             throw failure
+        }
+    }
+
+
+    /** Isolate each imported actor's renderables and embedded lights for future per-actor passes. */
+    private fun applyActorIsolation(asset: FilamentAsset, pass: StudioFilamentActorCompositePass) {
+        val renderableManager = checkNotNull(engine).renderableManager
+        asset.entities.forEach { entity ->
+            val instance = renderableManager.getInstance(entity)
+            if (instance != 0) {
+                renderableManager.setLayerMask(instance, 0xFF, pass.visibilityBit)
+                (0..7).forEach { channel ->
+                    renderableManager.setLightChannel(instance, channel, channel == pass.lightChannel)
+                }
+            }
+        }
+        val lightManager = checkNotNull(engine).lightManager
+        asset.lightEntities.forEach { entity ->
+            val instance = lightManager.getInstance(entity)
+            if (instance != 0) {
+                (0..7).forEach { channel ->
+                    lightManager.setLightChannel(instance, channel, channel == pass.lightChannel)
+                }
+            }
         }
     }
 
@@ -333,6 +373,8 @@ internal class StudioFilamentSharedSceneRenderer(
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .direction(-0.35f, -1f, -0.45f).color(1f, 1f, 1f)
                 .intensity(80_000f).castShadows(false).build(e, lightEntity)
+            val sharedLight = e.lightManager.getInstance(lightEntity)
+            (0..7).forEach { channel -> e.lightManager.setLightChannel(sharedLight, channel, true) }
             checkNotNull(scene).addEntity(lightEntity)
             skybox = Skybox.Builder().color(0f, 0f, 0f, 0f).build(e)
             checkNotNull(scene).setSkybox(checkNotNull(skybox))
@@ -350,6 +392,8 @@ internal class StudioFilamentSharedSceneRenderer(
                 setScene(checkNotNull(scene))
                 setCamera(checkNotNull(camera))
                 setRenderTarget(checkNotNull(renderTarget))
+                val allActorLayers = actorPasses.values.fold(0) { mask, pass -> mask or pass.visibilityBit }
+                setVisibleLayers(0xFF, allActorLayers)
                 setViewport(Viewport(0, 0, width, height))
                 setPostProcessingEnabled(false)
                 setBlendMode(View.BlendMode.TRANSLUCENT)
@@ -375,7 +419,10 @@ internal class StudioFilamentSharedSceneRenderer(
         val e = engine ?: return
         actorsById.values.toList().asReversed().forEach { loaded ->
             runCatching {
-                if (loaded.attached) scene?.removeEntities(loaded.asset.entities)
+                if (loaded.attached) {
+                    scene?.removeEntities(loaded.asset.entities)
+                    scene?.removeEntities(loaded.asset.lightEntities)
+                }
                 assetLoader?.destroyAsset(loaded.asset)
             }
         }
