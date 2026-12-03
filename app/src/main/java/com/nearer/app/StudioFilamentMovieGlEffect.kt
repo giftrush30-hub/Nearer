@@ -111,6 +111,8 @@ private class StudioFilamentMovieGlShaderProgram(
     override fun configure(inputWidth: Int, inputHeight: Int): Size {
         check(inputWidth > 0 && inputHeight > 0)
         // Media3 may reconfigure the same effect for a new output size after a stream change.
+        actorAppearanceCompositor?.close()
+        actorAppearanceCompositor = null
         sharedSceneRenderer?.close()
         sharedSceneRenderer = null
         deleteProgram()
@@ -126,6 +128,9 @@ private class StudioFilamentMovieGlShaderProgram(
             )
             actorAppearanceCompositor = StudioFilamentActorAppearanceGlCompositor(inputWidth, inputHeight)
         } catch (failure: Throwable) {
+            runCatching { actorAppearanceCompositor?.close() }
+                .exceptionOrNull()?.let(failure::addSuppressed)
+            actorAppearanceCompositor = null
             runCatching { sharedSceneRenderer?.close() }
                 .exceptionOrNull()?.let(failure::addSuppressed)
             sharedSceneRenderer = null
@@ -225,7 +230,7 @@ private class StudioFilamentMovieGlShaderProgram(
         try {
             sharedSceneRenderer?.close()
         } catch (caught: Throwable) {
-            failure = caught
+            if (failure == null) failure = caught else failure?.addSuppressed(caught)
         } finally {
             sharedSceneRenderer = null
         }
