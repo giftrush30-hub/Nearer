@@ -259,7 +259,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     letterSpacing = 0.9.sp
                 )
                 Text(
-                    "Prepare the details while offline. This only saves a private draft on this phone; it does not send money.",
+                    "Prepare the details while offline. This saves a local draft in this app; it does not send money.",
                     color = palette.TextMuted,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -289,7 +289,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                     Text(if (isSaving) "Saving draft…" else "Save offline draft")
                 }
                 Text(
-                    "For safety, use an opaque recipient reference only. Do not enter a bank account number, card number, PIN, OTP or password.",
+                    "Storage is not encrypted yet. Use an opaque recipient reference only; never enter bank/card details, PINs, OTPs, passwords or other sensitive personal data.",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
@@ -369,7 +369,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, onBack: () -> Unit) {
                                     fontSize = 10.sp
                                 )
                                 Text(
-                                    "UNSENT · expires ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(draft.expiresAtEpochMillis))}",
+                                    if (draft.expiresAtEpochMillis <= System.currentTimeMillis()) "EXPIRED · not sent" else "UNSENT · expires ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(draft.expiresAtEpochMillis))}",
                                     color = palette.Gold,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold
