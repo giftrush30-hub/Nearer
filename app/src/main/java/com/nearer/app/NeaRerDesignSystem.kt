@@ -23,7 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Original NeaRer brand tokens: midnight navy and mint lead the interface. */
+/** Original NeaRer brand tokens: midnight navy and gold lead the interface; mint is reserved for semantic feedback. */
 internal object NeaRerPalette {
     val SignatureBlue = Color(0xFF005091)
     val SignatureGold = Color(0xFFFFC928)
