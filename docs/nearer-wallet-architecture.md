@@ -383,3 +383,23 @@ Current state: the Wallet remains a development-only, local draft workspace. Fie
 - JVM/Robolectric tests use a deterministic test-only AES-GCM cipher, not Android Keystore. Tests cover ciphertext-at-rest, authenticated tamper/context rejection, v1 migration, reviewed-recipient migration and provider-reference migration.
 - This is **field-level encryption only**. Amounts, fees, currency, owner/record identifiers, state, timestamps and indexes remain plaintext. Do not use this as approval to store full bank/card details, BVN/NIN, credentials, PINs, OTPs or provider secrets.
 - Exact-head Android/JVM and SQLite/Robolectric validation must pass before merge. Android Keystore hardware behavior and key invalidation/recovery remain explicitly unverified until owner-led physical-device testing.
+
+
+## 21. Separate value classes and spending policy (2026-12-03)
+
+Wallet value is not one undifferentiated numeric balance. The domain now defines separate classes for real money, promotional credit, loyalty points, game rewards and department credits, with an explicit action policy.
+
+- Real money may pay for ordinary purchases, department features, promotion purchases and person-to-person transfers only when a future authorised service enables those capabilities. It is not a game-entry balance in this conservative policy.
+- Promotional credits are non-cash, non-transferable and non-withdrawable; they cannot buy promotion or visibility.
+- Loyalty points are non-cash, non-transferable and non-withdrawable; they cannot be converted to money or spent on promotion, views, followers or visibility.
+- Game rewards are separate from money and points; they cannot be withdrawn, transferred, converted to cash, used for promotion or used as a game-entry stake.
+- Department credits require a department context and cannot be transferred, withdrawn or converted to real money.
+- The domain rejects mixing different value classes as if they were one balance.
+
+These are restrictive domain defaults, not a live ledger or proof that value exists. Any future ledger must enforce them on the trusted service as well as in the client. Relaxation requires deliberate product, fraud, tax and Nigerian legal/compliance review.
+
+Automated tests cover the policy matrix, cross-class mixing rejection, promotional-credit restrictions, department-context requirement and the distinction between real-money purchases and reward-point restrictions. The new value-policy commits require exact-head CI. No APK or emulator build is part of this batch.
+
+## 22. Validation status correction
+
+The earlier v1 schema note in section 16 is superseded: the current SQLite schema is version 2, and the v1-to-v2 migration encrypts selected text fields transactionally. Exact-head Android JVM, manifest and SQLite/Robolectric checks passed at commit 4272c386; later Wallet value-policy commits are newer and must pass their own exact-head checks before merge. Physical Keystore behavior, key invalidation/recovery, production provider integration, regulatory approval and live-money readiness remain open.
