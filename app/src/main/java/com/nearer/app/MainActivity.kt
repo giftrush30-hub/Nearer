@@ -3912,7 +3912,9 @@ class MainActivity : ComponentActivity() {
                 chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
                 return
             }
-            if (outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty()) {
+            if (outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty() ||
+                currentNearbyQueuedFile != null || nearbyQueueMetadataLookupPending
+            ) {
                 chatNotice = "Finish or cancel the current transfer job first."
                 return
             }
@@ -3964,7 +3966,9 @@ class MainActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 if (selectedForNearby) {
-                    if (nearbyQueueRestorePending || outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty()) {
+                    if (nearbyQueueRestorePending || outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty() ||
+                        currentNearbyQueuedFile != null || nearbyQueueMetadataLookupPending
+                    ) {
                         chatNotice = "The transfer queue changed while checking your files. Finish or cancel the current job first."
                         return@runOnUiThread
                     }
