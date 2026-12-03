@@ -8,7 +8,9 @@ internal data class StudioFilamentMovieActor(
     val actorId: String,
     val glbBytes: ByteArray,
     val zIndex: Int,
-    val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings()
+    val transform: StudioFilamentTransformSettings = StudioFilamentTransformSettings(),
+    val timelineStartMs: Long = 0L,
+    val timelineEndMs: Long = Long.MAX_VALUE
 )
 
 /**
@@ -44,6 +46,9 @@ internal object StudioFilamentMultiActorFramePolicy {
         }
         if (actors.any { it.actorId.isBlank() || it.actorId.length > 128 }) {
             errors += "3D actor IDs must contain 1–128 characters."
+        }
+        if (actors.any { it.timelineStartMs < 0L || it.timelineEndMs <= it.timelineStartMs }) {
+            errors += "Every 3D actor needs a valid, positive movie timeline range."
         }
         if (actors.any { it.glbBytes.isEmpty() }) {
             errors += "Every 3D actor needs a locally available GLB model."
@@ -137,7 +142,10 @@ internal class StudioFilamentMultiActorFrameRenderer(
 
         val rendered = linkedMapOf<String, Studio3DOffscreenGpuFrame>()
         try {
-            zOrder.forEach { actor ->
+            zOrder.filter { actor ->
+                request.presentationTimeUs >= actor.timelineStartMs * 1_000L &&
+                    request.presentationTimeUs < actor.timelineEndMs * 1_000L
+            }.forEach { actor ->
                 val frame = renderers.getValue(actor.actorId).renderFrame(request)
                 // Record ownership immediately. Even a failed metadata assertion must release
                 // this texture rather than leaking the renderer's single outstanding slot.
