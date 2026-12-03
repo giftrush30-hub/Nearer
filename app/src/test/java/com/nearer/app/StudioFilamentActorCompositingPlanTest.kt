@@ -33,6 +33,38 @@ class StudioFilamentActorCompositingPlanTest {
         assertEquals(1, plan.passes[1].maskCount)
     }
 
+    @Test fun zeroCoverageAndZeroOpacityLeaveBackdropUnchanged() {
+        val backdrop = StudioRgba(0.2f, 0.4f, 0.7f, 1f)
+        val actor = StudioRgba(1f, 0f, 0f, 1f)
+        val maskedOut = StudioFilamentActorCompositeReference.composite(
+            backdrop, actor, opacity = 1f, maskAlpha = 0f, blendMode = StudioVisualBlendMode.NORMAL
+        )
+        val transparent = StudioFilamentActorCompositeReference.composite(
+            backdrop, actor, opacity = 0f, maskAlpha = 1f, blendMode = StudioVisualBlendMode.NORMAL
+        )
+        assertEquals(backdrop, maskedOut)
+        assertEquals(backdrop, transparent)
+    }
+
+    @Test fun allSevenBlendModesPreserveSourceOverAlphaAndProduceTheirOwnChannelMath() {
+        val backdrop = StudioRgba(0.25f, 0.6f, 0.35f, 1f)
+        val actor = StudioRgba(0.8f, 0.2f, 0.9f, 0.5f)
+        val modes = StudioVisualBlendMode.values()
+        val outputs = modes.map { mode ->
+            StudioFilamentActorCompositeReference.composite(
+                backdrop, actor, opacity = 0.8f, maskAlpha = 0.75f, blendMode = mode
+            )
+        }
+        assertEquals(7, outputs.size)
+        outputs.forEach { output ->
+            assertEquals(1f, output.alpha, 0.0001f)
+            assertTrue(output.red in 0f..1f)
+            assertTrue(output.green in 0f..1f)
+            assertTrue(output.blue in 0f..1f)
+        }
+        assertEquals(7, outputs.distinct().size)
+    }
+
     @Test fun enforcesActorOpacityMaskAndMemoryBudgets() {
         assertFalse(StudioFilamentActorCompositingPlanner.plan(
             640, 480, listOf(StudioFilamentActorAppearance("bad", 0, opacity = 1.1f))
