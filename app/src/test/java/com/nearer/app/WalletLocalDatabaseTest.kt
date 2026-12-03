@@ -124,6 +124,23 @@ class WalletLocalDatabaseTest {
                 WalletPaymentState.DRAFT, false, 1_000L, 1_000L
             )
         }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            WalletHistoryRecord(
+                "history-2", "owner-a", "Transfer",
+                WalletMoney.ofMinorUnits(1_000L, WalletCurrency.NGN),
+                WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN),
+                WalletPaymentState.SUBMITTED, false, 1_000L, 1_000L,
+                providerReference = "0123456789"
+            )
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            WalletHistoryRecord(
+                "history-3", "owner-a", "Transfer\\naccount 123",
+                WalletMoney.ofMinorUnits(1_000L, WalletCurrency.NGN),
+                WalletMoney.ofMinorUnits(0L, WalletCurrency.NGN),
+                WalletPaymentState.SUBMITTED, false, 1_000L, 1_000L
+            )
+        }
     }
     @Test
     fun historyRowsAreAppendOnlyAndStaleSnapshotsCannotDowngradeSuccess() {
