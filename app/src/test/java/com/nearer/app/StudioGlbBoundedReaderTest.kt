@@ -96,4 +96,29 @@ class StudioGlbBoundedReaderTest {
         assertTrue(failure?.message?.contains("mobile import limit") == true)
     }
 
+    @Test fun invokesChunkCallbackDuringUnknownSizeReads() {
+        val callbacks = intArrayOf(0)
+        val bytes = ByteArray(StudioGlbBoundedReader.DEFAULT_MAX_BYTES.coerceAtMost(150_000)) { it.toByte() }
+        val read = StudioGlbBoundedReader.read(
+            ByteArrayInputStream(bytes),
+            maxBytes = bytes.size,
+            onChunkRead = { callbacks[0]++ }
+        )
+        assertArrayEquals(bytes, read)
+        assertTrue("Large streams should yield between chunks", callbacks[0] >= 2)
+    }
+
+    @Test fun chunkCallbackCanCancelKnownSizeReads() {
+        val bytes = ByteArray(150_000) { it.toByte() }
+        val failure = runCatching {
+            StudioGlbBoundedReader.read(
+                ByteArrayInputStream(bytes),
+                maxBytes = bytes.size,
+                expectedBytes = bytes.size.toLong(),
+                onChunkRead = { throw java.util.concurrent.CancellationException("cancelled import") }
+            )
+        }.exceptionOrNull()
+        assertTrue(failure is java.util.concurrent.CancellationException)
+    }
+
 }
