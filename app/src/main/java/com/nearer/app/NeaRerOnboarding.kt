@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
@@ -351,7 +352,7 @@ internal fun NeaRerOnboarding(
                                 Column(
                                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                                         .background(if (avatarId == choice.id && photoUri == null) Color(0xFF263D5B) else Color(0xFF17263A))
-                                        .clickable { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
+                                        .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     NeaRerAvatarBadge(choice.id, Modifier.size(48.dp))
@@ -422,11 +423,11 @@ internal fun NeaRerOnboarding(
                 }
             }
             if (page == 2) {
-                Text("Skip this question", modifier = Modifier.padding(top = 10.dp).clickable { if (questionIndex < NeaRerOnboardingQuestions.lastIndex) questionIndex += 1 else page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
-                Text("Skip all questions", modifier = Modifier.padding(top = 8.dp).clickable { page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip this question", modifier = Modifier.padding(top = 10.dp).clickable(role = Role.Button) { if (questionIndex < NeaRerOnboardingQuestions.lastIndex) questionIndex += 1 else page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip all questions", modifier = Modifier.padding(top = 8.dp).clickable(role = Role.Button) { page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             if (page == 3) {
-                Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
             Text("No data needed to get started. You’re welcome here! 💛", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
