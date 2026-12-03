@@ -83,6 +83,7 @@ internal class WalletLocalDatabase(
             )"""
         )
         db.execSQL("CREATE INDEX wallet_history_owner_time_idx ON transaction_history(owner_id, updated_at DESC)")
+        createPaymentRequestTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -91,6 +92,7 @@ internal class WalletLocalDatabase(
         } else {
             if (oldVersion < 2) migrateVersionOneToTwo(db)
             if (oldVersion < 3) migrateVersionTwoToThree(db)
+            if (oldVersion < 4) createPaymentRequestTable(db)
         }
     }
 
@@ -175,6 +177,35 @@ internal class WalletLocalDatabase(
     }
 
     /** Existing v2 history rows are conservatively classified as real money. */
+    private fun createPaymentRequestTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE payment_requests (
+                request_id TEXT NOT NULL,
+                owner_id TEXT NOT NULL,
+                requester_public_id TEXT NOT NULL,
+                requester_public_id_cipher BLOB NOT NULL,
+                target_public_id TEXT,
+                target_public_id_cipher BLOB,
+                amount_minor INTEGER CHECK(amount_minor IS NULL OR amount_minor > 0),
+                currency_code TEXT NOT NULL CHECK(length(currency_code) = 3),
+                currency_scale INTEGER NOT NULL CHECK(currency_scale BETWEEN 0 AND 4),
+                note TEXT NOT NULL,
+                note_cipher BLOB NOT NULL,
+                created_at INTEGER NOT NULL CHECK(created_at >= 0),
+                expires_at INTEGER NOT NULL CHECK(expires_at > created_at),
+                request_state TEXT NOT NULL CHECK(request_state IN ('DRAFT','READY_TO_SHARE','EXPIRED','CANCELLED')),
+                prepared_at INTEGER,
+                encryption_version INTEGER NOT NULL CHECK(encryption_version = 1),
+                CHECK((target_public_id IS NULL AND target_public_id_cipher IS NULL)
+                   OR (target_public_id IS NOT NULL AND target_public_id_cipher IS NOT NULL)),
+                CHECK((request_state = 'READY_TO_SHARE' AND prepared_at IS NOT NULL)
+                   OR (request_state != 'READY_TO_SHARE' AND prepared_at IS NULL)),
+                PRIMARY KEY(owner_id, request_id)
+            )"""
+        )
+        db.execSQL("CREATE INDEX wallet_requests_owner_time_idx ON payment_requests(owner_id, created_at DESC)")
+    }
+
     private fun migrateVersionTwoToThree(db: SQLiteDatabase) {
         db.execSQL(
             "ALTER TABLE transaction_history ADD COLUMN value_class TEXT NOT NULL DEFAULT 'REAL_MONEY' " +
@@ -505,13 +536,13 @@ internal class WalletLocalDatabase(
 
     companion object {
         private const val DATABASE_NAME = "nearer_wallet_local.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
         private const val ENCRYPTED_PLACEHOLDER = "[encrypted]"
         private const val FIELD_ENCRYPTION_VERSION = 1
         private const val FIELD_RECIPIENT = "recipient"
         private const val FIELD_REVIEWED_RECIPIENT = "reviewed_recipient"
         private const val FIELD_TITLE = "title"
-        private const val FIELD_PROVIDER_REFERENCE = "provider_reference"
+        private const val FIELD_PROVIDER_REFERENCE = "provider_reference"\n        private const val FIELD_REQUEST_REQUESTER = "request_requester"\n        private const val FIELD_REQUEST_TARGET = "request_target"\n        private const val FIELD_REQUEST_NOTE = "request_note"
     }
 }
 
