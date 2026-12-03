@@ -70,6 +70,12 @@ object WalletCommerceJournalFactory {
     ): WalletJournal {
         require(providerClearingAccount.role == WalletCommerceAccountRole.PROVIDER_CLEARING_ASSET)
         require(customerWalletAccount.role == WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY)
+        require(providerClearingAccount.accountId != customerWalletAccount.accountId) {
+            "Provider clearing and customer wallet must be separate ledger accounts."
+        }
+        requireNotNull(customerWalletAccount.ownerId) {
+            "A deposit must credit an identified customer wallet."
+        }
         require(providerClearingAccount.valueClass == customerWalletAccount.valueClass)
         return balanced(
             journalId,
@@ -135,17 +141,29 @@ object WalletCommerceJournalFactory {
         total: WalletMoney
     ): WalletJournal {
         require(customerWallet.role == WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY)
+        requireNotNull(customerWallet.ownerId) {
+            "A purchase debit must come from an identified customer wallet."
+        }
         require(platformRevenueAccount.role == WalletCommerceAccountRole.PLATFORM_REVENUE)
+        require(platformRevenueAccount.ownerId == null) {
+            "The platform revenue account must not belong to an individual customer."
+        }
+        require(customerWallet.accountId != platformRevenueAccount.accountId) {
+            "Customer and platform accounts must be separate ledger accounts."
+        }
         require(allocations.isNotEmpty()) { "A purchase needs at least one proceeds allocation." }
         require(allocations.none { it.first.accountId == customerWallet.accountId })
         require(allocations.none { it.first.role == WalletCommerceAccountRole.CUSTOMER_WALLET_LIABILITY })
         require(allocations.all {
-            it.first.role in setOf(
+            when (it.first.role) {
                 WalletCommerceAccountRole.SELLER_PAYABLE,
-                WalletCommerceAccountRole.PUBLISHER_PAYABLE,
-                WalletCommerceAccountRole.PLATFORM_REVENUE
-            )
-        }) { "Purchase proceeds can only go to the platform, seller or publisher accounts." }
+                WalletCommerceAccountRole.PUBLISHER_PAYABLE -> it.first.ownerId != null
+                WalletCommerceAccountRole.PLATFORM_REVENUE -> it.first.ownerId == null
+                else -> false
+            }
+        }) {
+            "Seller and publisher proceeds need an identified owner; platform proceeds use the platform account."
+        }
         require(allocations.count { it.first.accountId == platformRevenueAccount.accountId } == 1) {
             "The platform revenue allocation must appear exactly once."
         }
