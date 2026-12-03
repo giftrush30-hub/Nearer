@@ -5827,7 +5827,7 @@ private fun NeaRerHome(
                             "Movies" to "Ready · offline video library",
                             "File Hub" to "Ready · browse and organise files"
                         ).forEach { space ->
-                            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
+                            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable(enabled = space.first != "Wallet") {
                                 when (space.first) {
                                     "Games & Communities" -> selectedTab = "Games"
                                     "Wallet" -> selectedTab = "Wallet"
