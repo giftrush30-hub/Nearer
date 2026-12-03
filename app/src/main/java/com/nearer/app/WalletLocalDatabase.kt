@@ -22,7 +22,7 @@ internal class WalletLocalDatabase(context: Context) :
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE payment_drafts (
-                draft_id TEXT PRIMARY KEY NOT NULL,
+                draft_id TEXT NOT NULL,
                 owner_id TEXT NOT NULL,
                 recipient_ref TEXT NOT NULL CHECK(length(recipient_ref) BETWEEN 1 AND 128),
                 amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
@@ -45,7 +45,8 @@ internal class WalletLocalDatabase(context: Context) :
                     (reviewed_at IS NOT NULL AND reviewed_recipient_ref IS NOT NULL
                      AND reviewed_amount_minor IS NOT NULL AND reviewed_fee_minor IS NOT NULL
                      AND reviewed_currency_code IS NOT NULL AND reviewed_currency_scale IS NOT NULL)
-                )
+                ),
+                PRIMARY KEY(owner_id, draft_id)
             )"""
         )
         db.execSQL("CREATE INDEX wallet_drafts_owner_time_idx ON payment_drafts(owner_id, created_at DESC)")
