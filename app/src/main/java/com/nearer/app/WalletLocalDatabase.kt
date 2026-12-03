@@ -16,8 +16,10 @@ import android.database.sqlite.SQLiteOpenHelper
  * ledger. Production payment records must be reconciled against the authorised
  * provider/backend ledger and protected by the final security/backup design.
  */
-internal class WalletLocalDatabase(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {
+internal class WalletLocalDatabase(
+    context: Context,
+    private val fieldCipher: WalletFieldCipher = AndroidKeystoreWalletFieldCipher(context)
+) : SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -25,6 +27,7 @@ internal class WalletLocalDatabase(context: Context) :
                 draft_id TEXT NOT NULL,
                 owner_id TEXT NOT NULL,
                 recipient_ref TEXT NOT NULL CHECK(length(recipient_ref) BETWEEN 1 AND 128),
+                recipient_ref_cipher BLOB NOT NULL,
                 amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
                 fee_minor INTEGER NOT NULL CHECK(fee_minor >= 0),
                 currency_code TEXT NOT NULL CHECK(length(currency_code) = 3),
@@ -33,10 +36,12 @@ internal class WalletLocalDatabase(context: Context) :
                 expires_at INTEGER NOT NULL CHECK(expires_at > created_at),
                 reviewed_at INTEGER,
                 reviewed_recipient_ref TEXT,
+                reviewed_recipient_ref_cipher BLOB,
                 reviewed_amount_minor INTEGER,
                 reviewed_fee_minor INTEGER,
                 reviewed_currency_code TEXT,
                 reviewed_currency_scale INTEGER,
+                encryption_version INTEGER NOT NULL CHECK(encryption_version = 1),
                 CHECK(
                     (reviewed_at IS NULL AND reviewed_recipient_ref IS NULL
                      AND reviewed_amount_minor IS NULL AND reviewed_fee_minor IS NULL
@@ -68,6 +73,9 @@ internal class WalletLocalDatabase(context: Context) :
                 created_at INTEGER NOT NULL CHECK(created_at >= 0),
                 updated_at INTEGER NOT NULL CHECK(updated_at >= created_at),
                 provider_reference TEXT,
+                title_cipher BLOB NOT NULL,
+                provider_reference_cipher BLOB,
+                encryption_version INTEGER NOT NULL CHECK(encryption_version = 1),
                 PRIMARY KEY(owner_id, record_id)
             )"""
         )
@@ -75,8 +83,106 @@ internal class WalletLocalDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the initial schema. Future migrations must be additive and tested.
-        if (oldVersion < 1) onCreate(db)
+        if (oldVersion < 1) {
+            onCreate(db)
+        } else if (oldVersion < 2) {
+            migrateVersionOneToTwo(db)
+        }
+    }
+
+    /**
+     * Encrypt legacy v1 recipient references, history titles and opaque provider
+     * references in-place. The migration runs in SQLiteOpenHelper's upgrade
+     * transaction; any key or authentication failure aborts it without discarding
+     * the original database.
+     */
+    private fun migrateVersionOneToTwo(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE payment_drafts ADD COLUMN recipient_ref_cipher BLOB")
+        db.execSQL("ALTER TABLE payment_drafts ADD COLUMN reviewed_recipient_ref_cipher BLOB")
+        db.execSQL("ALTER TABLE payment_drafts ADD COLUMN encryption_version INTEGER NOT NULL DEFAULT 0")
+        val drafts = db.rawQuery(
+            "SELECT draft_id, owner_id, recipient_ref, reviewed_recipient_ref FROM payment_drafts",
+            null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        arrayOf(
+                            cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                            if (cursor.isNull(3)) null else cursor.getString(3)
+                        )
+                    )
+                }
+            }
+        }
+        drafts.forEach { row ->
+            val draftId = row[0] as String
+            val ownerId = row[1] as String
+            val recipient = row[2] as String
+            val reviewed = row[3] as String?
+            val values = ContentValues().apply {
+                put("recipient_ref", ENCRYPTED_PLACEHOLDER)
+                put("recipient_ref_cipher", fieldCipher.encrypt(recipient, aad(ownerId, draftId, FIELD_RECIPIENT)))
+                if (reviewed == null) {
+                    putNull("reviewed_recipient_ref")
+                    putNull("reviewed_recipient_ref_cipher")
+                } else {
+                    put("reviewed_recipient_ref", ENCRYPTED_PLACEHOLDER)
+                    put("reviewed_recipient_ref_cipher", fieldCipher.encrypt(reviewed, aad(ownerId, draftId, FIELD_REVIEWED_RECIPIENT)))
+                }
+                put("encryption_version", FIELD_ENCRYPTION_VERSION)
+            }
+            db.update("payment_drafts", values, "owner_id=? AND draft_id=?", arrayOf(ownerId, draftId))
+        }
+
+        db.execSQL("ALTER TABLE transaction_history ADD COLUMN title_cipher BLOB")
+        db.execSQL("ALTER TABLE transaction_history ADD COLUMN provider_reference_cipher BLOB")
+        db.execSQL("ALTER TABLE transaction_history ADD COLUMN encryption_version INTEGER NOT NULL DEFAULT 0")
+        val history = db.rawQuery(
+            "SELECT record_id, owner_id, title, provider_reference FROM transaction_history",
+            null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        arrayOf(
+                            cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                            if (cursor.isNull(3)) null else cursor.getString(3)
+                        )
+                    )
+                }
+            }
+        }
+        history.forEach { row ->
+            val recordId = row[0] as String
+            val ownerId = row[1] as String
+            val title = row[2] as String
+            val providerReference = row[3] as String?
+            val values = ContentValues().apply {
+                put("title", ENCRYPTED_PLACEHOLDER)
+                put("title_cipher", fieldCipher.encrypt(title, aad(ownerId, recordId, FIELD_TITLE)))
+                putNull("provider_reference")
+                if (providerReference == null) putNull("provider_reference_cipher")
+                else put("provider_reference_cipher", fieldCipher.encrypt(providerReference, aad(ownerId, recordId, FIELD_PROVIDER_REFERENCE)))
+                put("encryption_version", FIELD_ENCRYPTION_VERSION)
+            }
+            db.update("transaction_history", values, "owner_id=? AND record_id=?", arrayOf(ownerId, recordId))
+        }
+    }
+
+    private fun aad(ownerId: String, recordId: String, field: String): ByteArray =
+        "$ownerId\\u0000$recordId\\u0000$field".toByteArray(Charsets.UTF_8)
+
+    private fun decryptDraftField(cursor: android.database.Cursor, column: String, ownerId: String, draftId: String, field: String): String? {
+        val index = cursor.getColumnIndexOrThrow(column)
+        if (cursor.isNull(index)) return null
+        return fieldCipher.decrypt(cursor.getBlob(index), aad(ownerId, draftId, field))
+    }
+
+    private fun decryptHistoryField(cursor: android.database.Cursor, column: String, ownerId: String, recordId: String, field: String): String? {
+        val index = cursor.getColumnIndexOrThrow(column)
+        if (cursor.isNull(index)) return null
+        return fieldCipher.decrypt(cursor.getBlob(index), aad(ownerId, recordId, field))
     }
 
     @Synchronized
@@ -84,7 +190,11 @@ internal class WalletLocalDatabase(context: Context) :
         val values = ContentValues().apply {
             put("draft_id", draft.draftId)
             put("owner_id", draft.ownerId)
-            put("recipient_ref", draft.terms.recipientReference)
+            put("recipient_ref", ENCRYPTED_PLACEHOLDER)
+            put("recipient_ref_cipher", fieldCipher.encrypt(
+                draft.terms.recipientReference, aad(draft.ownerId, draft.draftId, FIELD_RECIPIENT)
+            ))
+            put("encryption_version", FIELD_ENCRYPTION_VERSION)
             put("amount_minor", draft.terms.amount.minorUnits)
             put("fee_minor", draft.terms.fee.minorUnits)
             put("currency_code", draft.terms.amount.currency.code)
@@ -95,13 +205,17 @@ internal class WalletLocalDatabase(context: Context) :
             if (reviewed == null) {
                 putNull("reviewed_at")
                 putNull("reviewed_recipient_ref")
+                putNull("reviewed_recipient_ref_cipher")
                 putNull("reviewed_amount_minor")
                 putNull("reviewed_fee_minor")
                 putNull("reviewed_currency_code")
                 putNull("reviewed_currency_scale")
             } else {
                 put("reviewed_at", requireNotNull(draft.reviewedAtEpochMillis))
-                put("reviewed_recipient_ref", reviewed.recipientReference)
+                put("reviewed_recipient_ref", ENCRYPTED_PLACEHOLDER)
+                put("reviewed_recipient_ref_cipher", fieldCipher.encrypt(
+                    reviewed.recipientReference, aad(draft.ownerId, draft.draftId, FIELD_REVIEWED_RECIPIENT)
+                ))
                 put("reviewed_amount_minor", reviewed.amount.minorUnits)
                 put("reviewed_fee_minor", reviewed.fee.minorUnits)
                 put("reviewed_currency_code", reviewed.amount.currency.code)
@@ -117,14 +231,14 @@ internal class WalletLocalDatabase(context: Context) :
             ).use { cursor ->
                 if (cursor.moveToFirst()) {
                     val identical =
-                        cursor.getString(cursor.getColumnIndexOrThrow("recipient_ref")) == draft.terms.recipientReference &&
+                        decryptDraftField(cursor, "recipient_ref_cipher", draft.ownerId, draft.draftId, FIELD_RECIPIENT) == draft.terms.recipientReference &&
                         cursor.getLong(cursor.getColumnIndexOrThrow("amount_minor")) == draft.terms.amount.minorUnits &&
                         cursor.getLong(cursor.getColumnIndexOrThrow("fee_minor")) == draft.terms.fee.minorUnits &&
                         cursor.getString(cursor.getColumnIndexOrThrow("currency_code")) == draft.terms.amount.currency.code &&
                         cursor.getInt(cursor.getColumnIndexOrThrow("currency_scale")) == draft.terms.amount.currency.minorUnitScale &&
                         cursor.getLong(cursor.getColumnIndexOrThrow("created_at")) == draft.createdAtEpochMillis &&
                         cursor.getLong(cursor.getColumnIndexOrThrow("expires_at")) == draft.expiresAtEpochMillis &&
-                        cursor.nullableStringEquals("reviewed_recipient_ref", draft.reviewedTerms?.recipientReference) &&
+                        decryptDraftField(cursor, "reviewed_recipient_ref_cipher", draft.ownerId, draft.draftId, FIELD_REVIEWED_RECIPIENT) == draft.reviewedTerms?.recipientReference &&
                         cursor.nullableLongEquals("reviewed_at", draft.reviewedAtEpochMillis) &&
                         cursor.nullableLongEquals("reviewed_amount_minor", draft.reviewedTerms?.amount?.minorUnits) &&
                         cursor.nullableLongEquals("reviewed_fee_minor", draft.reviewedTerms?.fee?.minorUnits) &&
@@ -197,8 +311,8 @@ internal class WalletLocalDatabase(context: Context) :
         try {
             var existingFound = false
             db.rawQuery(
-                "SELECT owner_id, title, amount_minor, fee_minor, currency_code, currency_scale, " +
-                    "payment_state, authoritative, created_at, updated_at, provider_reference " +
+                "SELECT owner_id, title_cipher, amount_minor, fee_minor, currency_code, currency_scale, " +
+                    "payment_state, authoritative, created_at, updated_at, provider_reference_cipher " +
                     "FROM transaction_history WHERE record_id=?",
                 arrayOf(record.recordId)
             ).use { cursor ->
@@ -208,7 +322,7 @@ internal class WalletLocalDatabase(context: Context) :
                         "Wallet history record ID is already bound to another owner."
                     }
                     val identical =
-                        cursor.getString(1) == record.title &&
+                        decryptHistoryField(cursor, "title_cipher", record.ownerId, record.recordId, FIELD_TITLE) == record.title &&
                         cursor.getLong(2) == record.amount.minorUnits &&
                         cursor.getLong(3) == record.fee.minorUnits &&
                         cursor.getString(4) == record.amount.currency.code &&
@@ -217,7 +331,7 @@ internal class WalletLocalDatabase(context: Context) :
                         (cursor.getInt(7) == 1) == record.authoritative &&
                         cursor.getLong(8) == record.createdAtEpochMillis &&
                         cursor.getLong(9) == record.updatedAtEpochMillis &&
-                        cursor.getString(10) == record.providerReference
+                        decryptHistoryField(cursor, "provider_reference_cipher", record.ownerId, record.recordId, FIELD_PROVIDER_REFERENCE) == record.providerReference
                     check(identical) {
                         "Wallet history is append-only; use a new record ID for each event or state change."
                     }
@@ -227,7 +341,11 @@ internal class WalletLocalDatabase(context: Context) :
                 val values = ContentValues().apply {
                     put("record_id", record.recordId)
                     put("owner_id", record.ownerId)
-                    put("title", record.title)
+                    put("title", ENCRYPTED_PLACEHOLDER)
+                    put("title_cipher", fieldCipher.encrypt(
+                        record.title, aad(record.ownerId, record.recordId, FIELD_TITLE)
+                    ))
+                    put("encryption_version", FIELD_ENCRYPTION_VERSION)
                     put("amount_minor", record.amount.minorUnits)
                     put("fee_minor", record.fee.minorUnits)
                     put("currency_code", record.amount.currency.code)
@@ -236,8 +354,11 @@ internal class WalletLocalDatabase(context: Context) :
                     put("authoritative", if (record.authoritative) 1 else 0)
                     put("created_at", record.createdAtEpochMillis)
                     put("updated_at", record.updatedAtEpochMillis)
-                    if (record.providerReference == null) putNull("provider_reference")
-                    else put("provider_reference", record.providerReference)
+                    putNull("provider_reference")
+                    if (record.providerReference == null) putNull("provider_reference_cipher")
+                    else put("provider_reference_cipher", fieldCipher.encrypt(
+                        record.providerReference, aad(record.ownerId, record.recordId, FIELD_PROVIDER_REFERENCE)
+                    ))
                 }
                 val result = db.insertWithOnConflict(
                     "transaction_history", null, values, SQLiteDatabase.CONFLICT_ABORT
@@ -268,7 +389,12 @@ internal class WalletLocalDatabase(context: Context) :
                         WalletHistoryRecord(
                             recordId = cursor.getString(cursor.getColumnIndexOrThrow("record_id")),
                             ownerId = cursor.getString(cursor.getColumnIndexOrThrow("owner_id")),
-                            title = cursor.getString(cursor.getColumnIndexOrThrow("title")),
+                            title = requireNotNull(decryptHistoryField(
+                                cursor, "title_cipher",
+                                cursor.getString(cursor.getColumnIndexOrThrow("owner_id")),
+                                cursor.getString(cursor.getColumnIndexOrThrow("record_id")),
+                                FIELD_TITLE
+                            )),
                             amount = WalletMoney.ofMinorUnits(
                                 cursor.getLong(cursor.getColumnIndexOrThrow("amount_minor")), currency
                             ),
@@ -281,8 +407,11 @@ internal class WalletLocalDatabase(context: Context) :
                             authoritative = cursor.getInt(cursor.getColumnIndexOrThrow("authoritative")) == 1,
                             createdAtEpochMillis = cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
                             updatedAtEpochMillis = cursor.getLong(cursor.getColumnIndexOrThrow("updated_at")),
-                            providerReference = cursor.getString(
-                                cursor.getColumnIndexOrThrow("provider_reference")
+                            providerReference = decryptHistoryField(
+                                cursor, "provider_reference_cipher",
+                                cursor.getString(cursor.getColumnIndexOrThrow("owner_id")),
+                                cursor.getString(cursor.getColumnIndexOrThrow("record_id")),
+                                FIELD_PROVIDER_REFERENCE
                             )
                         )
                     )
@@ -292,6 +421,8 @@ internal class WalletLocalDatabase(context: Context) :
     }
 
     private fun android.database.Cursor.toDraft(): WalletPaymentDraft {
+        val ownerId = getString(getColumnIndexOrThrow("owner_id"))
+        val draftId = getString(getColumnIndexOrThrow("draft_id"))
         val currency = WalletCurrency(
             getString(getColumnIndexOrThrow("currency_code")),
             getInt(getColumnIndexOrThrow("currency_scale"))
@@ -303,7 +434,9 @@ internal class WalletLocalDatabase(context: Context) :
                 getInt(getColumnIndexOrThrow("reviewed_currency_scale"))
             )
             WalletDraftTerms(
-                recipientReference = getString(getColumnIndexOrThrow("reviewed_recipient_ref")),
+                recipientReference = requireNotNull(decryptDraftField(
+                    this, "reviewed_recipient_ref_cipher", ownerId, draftId, FIELD_REVIEWED_RECIPIENT
+                )),
                 amount = WalletMoney.ofMinorUnits(
                     getLong(getColumnIndexOrThrow("reviewed_amount_minor")), reviewedCurrency
                 ),
@@ -313,10 +446,12 @@ internal class WalletLocalDatabase(context: Context) :
             )
         }
         return WalletPaymentDraft(
-            draftId = getString(getColumnIndexOrThrow("draft_id")),
-            ownerId = getString(getColumnIndexOrThrow("owner_id")),
+            draftId = draftId,
+            ownerId = ownerId,
             terms = WalletDraftTerms(
-                recipientReference = getString(getColumnIndexOrThrow("recipient_ref")),
+                recipientReference = requireNotNull(decryptDraftField(
+                    this, "recipient_ref_cipher", ownerId, draftId, FIELD_RECIPIENT
+                )),
                 amount = WalletMoney.ofMinorUnits(
                     getLong(getColumnIndexOrThrow("amount_minor")), currency
                 ),
@@ -333,7 +468,13 @@ internal class WalletLocalDatabase(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "nearer_wallet_local.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
+        private const val ENCRYPTED_PLACEHOLDER = "[encrypted]"
+        private const val FIELD_ENCRYPTION_VERSION = 1
+        private const val FIELD_RECIPIENT = "recipient"
+        private const val FIELD_REVIEWED_RECIPIENT = "reviewed_recipient"
+        private const val FIELD_TITLE = "title"
+        private const val FIELD_PROVIDER_REFERENCE = "provider_reference"
     }
 }
 
