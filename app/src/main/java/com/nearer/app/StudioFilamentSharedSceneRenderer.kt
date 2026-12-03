@@ -462,11 +462,20 @@ internal class StudioFilamentSharedSceneRenderer(
         Gltfio.init()
         val sharedContext = EGL14.eglGetCurrentContext()
         check(sharedContext != EGL14.EGL_NO_CONTEXT) { "A current Media3 GLES context is required for zero-readback 3D export." }
-        val ids = IntArray(1)
-        GLES20.glGenTextures(1, ids, 0)
-        importedTextureId = ids[0]
-        check(importedTextureId != 0) { "Unable to allocate the shared-scene output texture." }
+        // Media3 may enter configure() with a non-zero active texture unit and an input
+        // texture already bound. Allocate the imported target on unit 0, then restore the exact
+        // binding and active unit so Filament setup does not steal Media3's texture state.
+        val previousActiveTexture = IntArray(1).also {
+            GLES20.glGetIntegerv(GLES20.GL_ACTIVE_TEXTURE, it, 0)
+        }[0]
+        val previousTextureBinding = IntArray(1)
         try {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glGetIntegerv(GLES20.GL_TEXTURE_BINDING_2D, previousTextureBinding, 0)
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            importedTextureId = ids[0]
+            check(importedTextureId != 0) { "Unable to allocate the shared-scene output texture." }
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, importedTextureId)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
@@ -474,9 +483,14 @@ internal class StudioFilamentSharedSceneRenderer(
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
             check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Unable to allocate the shared-scene RGBA8 output target." }
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
             GLES20.glFinish()
+        } finally {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, previousTextureBinding[0])
+            GLES20.glActiveTexture(previousActiveTexture)
+        }
 
+        try {
             val e = Engine.Builder().backend(Engine.Backend.OPENGL).sharedContext(sharedContext).build()
             engine = e
             renderer = e.createRenderer().also { filamentRenderer ->
