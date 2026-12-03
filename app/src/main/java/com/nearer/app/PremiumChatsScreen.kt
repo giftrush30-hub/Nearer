@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -163,12 +164,12 @@ internal fun PremiumChatsScreen(
             onDismissRequest = { pendingForwardMessage = null },
             title = { Text("Forward message") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Choose who should get this message.", color = Muted, fontSize = 12.sp)
                     if (meshRecipients.isEmpty()) {
                         Text("No linked people are nearby yet. Find someone first, then try again.", color = Muted, fontSize = 12.sp)
                     } else {
-                        meshRecipients.take(8).forEach { recipient ->
+                        meshRecipients.sortedBy { it.displayName.lowercase(Locale.ROOT) }.forEach { recipient ->
                             TextButton(onClick = {
                                 onForwardMessage(source, recipient.peerId)
                                 pendingForwardMessage = null
@@ -254,9 +255,9 @@ internal fun PremiumChatsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Read receipts", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Read marks", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (readReceiptsEnabled) "Show when you have read a message." else "Read receipts are turned off.",
+                        if (readReceiptsEnabled) "Let people know when you have read a message." else "Read marks are turned off.",
                         color = Muted, fontSize = 10.sp
                     )
                 }
@@ -316,7 +317,7 @@ internal fun PremiumChatsScreen(
                                 selectedRecipientUnavailable -> "This person is not nearby right now"
                                 selectedRecipient?.isDirect == false -> "Sending through ${selectedRecipient.hopCount} nearby phone(s)"
                                 chatAvailable -> "Nearby link ready"
-                                else -> "Not connected yet"
+                                else -> "Not linked yet"
                             },
                             color = if (chatAvailable) NeaRerPalette.Mint else Muted,
                             fontSize = 11.sp,
@@ -350,7 +351,7 @@ internal fun PremiumChatsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Text(activeName ?: "Choose a nearby recipient", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(activeName ?: "Choose a nearby person", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
                         Text(
@@ -384,10 +385,10 @@ internal fun PremiumChatsScreen(
                                     Text(activeName ?: "Choose a person", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Text(
                                         when {
-                                            selectedRecipientUnavailable -> "Route unavailable · waiting for a path"
+                                            selectedRecipientUnavailable -> "Link lost · waiting to reconnect"
                                             selectedRecipient == null -> "Choose someone you have safely linked with"
-                                            selectedRecipient.isDirect -> "Direct nearby connection"
-                                            else -> "Through ${selectedRecipient.hopCount} trusted nearby helper(s)"
+                                            selectedRecipient.isDirect -> "Direct nearby link"
+                                            else -> "Through ${selectedRecipient.hopCount} nearby phone(s)"
                                         },
                                         color = Muted,
                                         fontSize = 10.sp
