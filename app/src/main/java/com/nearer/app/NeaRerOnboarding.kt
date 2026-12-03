@@ -127,7 +127,9 @@ internal fun NeaRerOnboarding(
     val clipboard = LocalClipboardManager.current
     var page by remember { mutableStateOf(0) }
     var questionIndex by remember { mutableStateOf(0) }
-    BackHandler(enabled = page > 0) { page -= 1 }
+    BackHandler(enabled = page > 0) {
+        if (page == 2 && questionIndex > 0) questionIndex -= 1 else page -= 1
+    }
     var displayName by remember { mutableStateOf("") }
     var optionalPhoneNumber by remember { mutableStateOf("") }
     var avatarId by remember { mutableStateOf("orbit") }
