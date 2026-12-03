@@ -26,6 +26,25 @@ class StudioFilamentMultiActorFramePolicyTest {
     }
 
     @Test
+    fun fullMovieSentinelRemainsVisibleWithoutTimestampOverflow() {
+        val legacyActor = actor("legacy")
+        assertTrue(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(legacyActor, 0L))
+        assertTrue(StudioFilamentMultiActorFramePolicy.isActorVisibleAt(legacyActor, 1_800_000_000L))
+    }
+
+    @Test
+    fun rejectsInvalidActorOpacityAndMaskGeometry() {
+        val invalidOpacity = StudioFilamentMultiActorFramePolicy.validate(
+            1280, 720, listOf(actor("hero").copy(opacity = 1.5f))
+        )
+        assertTrue(invalidOpacity.any { it.contains("opacity") })
+        val invalidMask = StudioFilamentMultiActorFramePolicy.validate(
+            1280, 720, listOf(actor("hero").copy(mask = StudioFilamentActorMask(enabled = true, radiusX = 0f)))
+        )
+        assertTrue(invalidMask.any { it.contains("mask") })
+    }
+
+    @Test
     fun acceptsSevenActorsWithinTheBoundedHdTargetBudget() {
         val actors = (1..7).map { actor("actor-$it") }
         assertTrue(
