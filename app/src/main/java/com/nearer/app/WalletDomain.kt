@@ -96,7 +96,9 @@ data class WalletLedgerEntry(
     val accountId: String,
     val direction: WalletEntryDirection,
     val amount: WalletMoney,
-    val reference: String? = null
+    val reference: String? = null,
+    /** Every posting belongs to exactly one non-interchangeable Wallet value class. */
+    val valueClass: WalletValueClass = WalletValueClass.REAL_MONEY
 ) {
     init {
         require(accountId.isNotBlank()) { "Ledger account ID is required." }
@@ -115,13 +117,15 @@ data class WalletJournal(
     }
 
     /**
-     * A journal balances independently for every currency. Cross-currency netting
-     * is prohibited; any FX operation must be represented by separately balanced
-     * currency legs and an explicit FX/clearing account.
+     * A journal balances independently for every currency AND value class.
+     * Real money can never be used to balance loyalty points, game rewards,
+     * promotional credit or department credit. Cross-currency netting is also
+     * prohibited; FX requires separately balanced currency legs and an explicit
+     * FX/clearing account within the same value class.
      */
     fun validateBalanced(): Boolean {
-        val totals = entries.groupBy { it.amount.currency }.mapValues { (_, currencyEntries) ->
-            currencyEntries.fold(BigInteger.ZERO) { total, entry ->
+        val totals = entries.groupBy { it.amount.currency to it.valueClass }.mapValues { (_, classEntries) ->
+            classEntries.fold(BigInteger.ZERO) { total, entry ->
                 val value = BigInteger.valueOf(entry.amount.minorUnits)
                 total + if (entry.direction == WalletEntryDirection.DEBIT) value else value.negate()
             }
@@ -130,7 +134,7 @@ data class WalletJournal(
     }
 
     fun requireBalanced() {
-        require(validateBalanced()) { "Journal must balance debits and credits separately for each currency." }
+        require(validateBalanced()) { "Journal must balance debits and credits separately for each currency and Wallet value class." }
     }
 }
 
