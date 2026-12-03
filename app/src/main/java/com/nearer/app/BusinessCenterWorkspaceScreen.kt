@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,9 +51,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 @Composable
 internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
@@ -74,11 +85,28 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     var availability by remember { mutableStateOf("AVAILABLE") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var profileSaved by remember { mutableStateOf(businessName.isNotBlank()) }
+    // Catalogue JSON is bounded, but decoding it during composition still blocks first entry.
+    // Keep the catalogue read-only until its saved data has been safely restored off the UI thread.
     val rawDrafts = remember(context) { prefs.getString("drafts", "[]") }
-    var catalogueReadOnly by remember(context) { mutableStateOf(!BusinessDraftCodec.canDecode(rawDrafts)) }
-    val drafts = remember(context) {
-        mutableStateListOf<BusinessDraft>().apply {
-            addAll(BusinessDraftCodec.decode(rawDrafts))
+    var catalogueLoading by remember(context) { mutableStateOf(true) }
+    var catalogueReadOnly by remember(context) { mutableStateOf(true) }
+    val drafts = remember(context) { mutableStateListOf<BusinessDraft>() }
+    val saveScope = remember(context) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    val saveMutex = remember(context) { Mutex() }
+    val saveGeneration = remember(context) { AtomicLong(0L) }
+
+    LaunchedEffect(rawDrafts) {
+        catalogueLoading = true
+        val restored = withContext(Dispatchers.IO) {
+            val valid = BusinessDraftCodec.canDecode(rawDrafts)
+            valid to if (valid) BusinessDraftCodec.decode(rawDrafts) else emptyList()
+        }
+        drafts.clear()
+        drafts.addAll(restored.second)
+        catalogueReadOnly = !restored.first
+        catalogueLoading = false
+        if (!restored.first) {
+            statusMessage = "This catalogue could not be read safely. Your saved data has been preserved and editing is disabled."
         }
     }
 
@@ -106,15 +134,35 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
         showEditor = true
     }
 
-    fun saveDrafts() {
-        if (!catalogueReadOnly) {
-            prefs.edit().putString("drafts", BusinessDraftCodec.encode(drafts)).apply()
+    fun saveDrafts(afterSaved: (() -> Unit)? = null) {
+        if (!catalogueReadOnly && !catalogueLoading) {
+            val snapshot = drafts.toList()
+            val generation = saveGeneration.incrementAndGet()
+            saveScope.launch {
+                saveMutex.withLock {
+                    // Drop stale queued snapshots so an older edit cannot overwrite a newer one.
+                    if (generation == saveGeneration.get()) {
+                        val encoded = BusinessDraftCodec.encode(snapshot)
+                        val saved = runCatching { prefs.edit().putString("drafts", encoded).commit() }.getOrDefault(false)
+                        if (!saved) {
+                            withContext(Dispatchers.Main.immediate) {
+                                statusMessage = "Your catalogue could not be saved. Please keep NeaRer open and try again."
+                            }
+                        } else if (generation == saveGeneration.get()) {
+                            withContext(Dispatchers.Main.immediate) {
+                                if (generation == saveGeneration.get()) afterSaved?.invoke()
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
     fun releaseImageIfUnused(uri: Uri?) {
         if (uri != null && drafts.none { it.imageUri == uri.toString() }) {
-            BusinessPhotoStorage.deleteIfManaged(context, uri)
+            // Private photo deletion may touch disk; never do it during Compose interaction.
+            saveScope.launch { BusinessPhotoStorage.deleteIfManaged(context, uri) }
         }
     }
 
@@ -272,7 +320,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                     photoImportToken += 1
                     showEditor = true
                 }
-            }, enabled = !catalogueReadOnly && (showEditor || drafts.size < BusinessDraftCodec.MAX_DRAFTS), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+            }, enabled = !catalogueLoading && !catalogueReadOnly && (showEditor || drafts.size < BusinessDraftCodec.MAX_DRAFTS), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                 Text(if (showEditor) "Close" else "+ Add listing", fontWeight = FontWeight.Bold)
             }
         }
@@ -298,7 +346,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                 runCatching {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, catalogueText), "Share business catalogue"))
                 }.onFailure { statusMessage = "Could not share catalogue: ${it.message ?: "unknown error"}" }
-            }, enabled = profileSaved && !catalogueReadOnly, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+            }, enabled = profileSaved && !catalogueLoading && !catalogueReadOnly, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
                 Text("Share catalogue summary")
             }
         }
@@ -338,12 +386,13 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                         onClick = {
                             val newImage = imageUri?.toString().orEmpty()
                             val existingIndex = editingDraftId?.let { id -> drafts.indexOfFirst { it.id == id } } ?: -1
+                            var replacedImage: String? = null
                             if (existingIndex >= 0) {
                                 val oldImage = drafts[existingIndex].imageUri
+                                replacedImage = oldImage.takeIf { it.isNotBlank() && it != newImage }
                                 drafts[existingIndex] = BusinessDraftCodec.normalize(
                                     BusinessDraft(editingDraftId!!, title, price, category, itemCategory, description, newImage, availability)
                                 )
-                                if (oldImage.isNotBlank() && oldImage != newImage) releaseImageIfUnused(Uri.parse(oldImage))
                                 statusMessage = "Listing updated on this phone."
                             } else if (drafts.size < BusinessDraftCodec.MAX_DRAFTS) {
                                 drafts.add(0, BusinessDraftCodec.normalize(
@@ -353,10 +402,12 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                             } else {
                                 statusMessage = "Your catalogue has reached its listing limit."
                             }
-                            saveDrafts()
+                            saveDrafts {
+                                replacedImage?.let { releaseImageIfUnused(Uri.parse(it)) }
+                            }
                             resetEditor()
                         },
-                        enabled = !catalogueReadOnly && title.isNotBlank() && profileSaved && (editingDraftId != null || drafts.size < BusinessDraftCodec.MAX_DRAFTS),
+                        enabled = !catalogueLoading && !catalogueReadOnly && title.isNotBlank() && profileSaved && (editingDraftId != null || drafts.size < BusinessDraftCodec.MAX_DRAFTS),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
@@ -381,7 +432,9 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                 }
             }
         }
-        if (catalogueReadOnly) {
+        if (catalogueLoading) {
+            Text("Opening your saved catalogue…", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+        } else if (catalogueReadOnly) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Catalogue protected", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -440,11 +493,11 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                     }
                                     context.startActivity(Intent.createChooser(shareIntent, "Share business listing"))
                                 }
-                            }, enabled = profileSaved && !catalogueReadOnly, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                            }, enabled = profileSaved && !catalogueLoading && !catalogueReadOnly, modifier = Modifier.weight(1f), shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                                 Text("Share listing", fontWeight = FontWeight.Bold)
                             }
-                            Text("EDIT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueReadOnly) { editDraft(draft) }.padding(10.dp))
-                            Text("DELETE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueReadOnly) {
+                            Text("EDIT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueLoading && !catalogueReadOnly) { editDraft(draft) }.padding(10.dp))
+                            Text("DELETE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueLoading && !catalogueReadOnly) {
                                 drafts.remove(draft)
                                 saveDrafts()
                                 if (draft.imageUri.isNotBlank()) releaseImageIfUnused(Uri.parse(draft.imageUri))
@@ -455,7 +508,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                 }
             }
         }
-        if (catalogueReadOnly) {
+        if (!catalogueLoading && catalogueReadOnly) {
             Text("This catalogue was written by an unsupported or damaged version. NeaRer has preserved its stored data and disabled edits so it is not overwritten.", color = Gold, fontSize = 11.sp, lineHeight = 16.sp)
         }
         if (statusMessage.isNotBlank()) Text(statusMessage, color = Mint, fontSize = 11.sp, lineHeight = 16.sp)
@@ -473,43 +526,64 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
 @Composable
 private fun BusinessDraftPhoto(uri: Uri, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(null, uri, context) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, bounds)
-                }
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                    null
-                } else {
-                    var sampleSize = 1
-                    while (bounds.outWidth / sampleSize > 1_280 || bounds.outHeight / sampleSize > 960) {
-                        sampleSize *= 2
-                    }
-                    val options = BitmapFactory.Options().apply {
-                        inSampleSize = sampleSize
-                        inPreferredConfig = Bitmap.Config.RGB_565
-                    }
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val viewportHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
+    var isVisible by remember(uri) { mutableStateOf(false) }
+
+    // The catalogue uses a scroll container rather than composing every thumbnail eagerly.
+    // Track each card's window position so off-screen photos do not retain decoded bitmaps.
+    val visibilityModifier = modifier.onGloballyPositioned { coordinates ->
+        val bounds = coordinates.boundsInWindow()
+        val nowVisible = bounds.bottom > 0f && bounds.top < viewportHeightPx
+        if (isVisible != nowVisible) isVisible = nowVisible
+    }
+    val bitmap by produceState<Bitmap?>(null, uri, context, isVisible) {
+        if (!isVisible) {
+            value = null
+        } else {
+            value = withContext(Dispatchers.IO) {
+                try {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     context.contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream, null, options)
+                        BitmapFactory.decodeStream(stream, null, bounds)
                     }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                        null
+                    } else {
+                        var sampleSize = 1
+                        while (bounds.outWidth / sampleSize > 720 || bounds.outHeight / sampleSize > 540) {
+                            sampleSize *= 2
+                        }
+                        val options = BitmapFactory.Options().apply {
+                            inSampleSize = sampleSize
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        }
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream, null, options)
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
             }
         }
     }
-    AndroidView(
-        factory = { viewContext ->
-            ImageView(viewContext).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(android.graphics.Color.DKGRAY)
-            }
-        },
-        update = { it.setImageBitmap(bitmap) },
-        modifier = modifier
-    )
+
+    if (isVisible) {
+        AndroidView(
+            factory = { viewContext ->
+                ImageView(viewContext).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(android.graphics.Color.DKGRAY)
+                }
+            },
+            update = { it.setImageBitmap(bitmap) },
+            modifier = visibilityModifier
+        )
+    } else {
+        Box(modifier = visibilityModifier.background(Panel))
+    }
 }

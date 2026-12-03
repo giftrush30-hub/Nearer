@@ -5762,15 +5762,7 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Wallet") {
-                val walletPublicId = NeaRerIdentity.normalize(
-                    context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                        .getString("nearer_stable_id", null)
-                )
-                WalletWorkspaceScreen(
-                    ownerId = WalletOwnerIdentity.fromPublicId(walletPublicId),
-                    requesterPublicId = walletPublicId,
-                    onBack = { selectedTab = "More" }
-                )
+                WalletComingSoonScreen(onBack = { selectedTab = "More" })
             }
             if (selectedTab == "Studio") {
                 StudioWorkspaceEntry(onBack = { selectedTab = "More" })
@@ -5811,7 +5803,7 @@ private fun NeaRerHome(
                         Text("NEARER SPACES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text("More ways to use NeaRer", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
-                            "Wallet" to "Foundation · financial services in development",
+                            "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
                             "Studio" to "Ready · offline creative workspace",
                             "Academy" to "Ready · learn and practise offline",
                             "Library" to "Ready · your offline knowledge space",
@@ -5834,7 +5826,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                Text(if (space.first == "Wallet" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") "OPEN" else "SOON", color = if (space.first == "Wallet" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(if (space.first == "Wallet") "COMING SOON" else if (space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") "OPEN" else "SOON", color = if (space.first == "Wallet") Gold else if (space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies") Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

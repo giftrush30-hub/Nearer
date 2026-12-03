@@ -59,10 +59,16 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import android.widget.ImageView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 @androidx.media3.common.util.UnstableApi
 @Composable
@@ -72,22 +78,42 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     val prefs = remember(context) {
         context.getSharedPreferences("nearer_movies_local_library", Context.MODE_PRIVATE)
     }
-    val rawMovies = remember(context) { prefs.getString("movies", "[]") }
-    var libraryReadOnly by remember(context) { mutableStateOf(!MoviesLibraryCodec.canDecode(rawMovies)) }
-    val restoredMovies = remember(context) { MoviesLibraryCodec.decode(rawMovies) }
-    val persistedUris = remember(context) {
-        context.contentResolver.persistedUriPermissions
-            .filter { it.isReadPermission }
-            .map { it.uri.toString() }
-            .toSet()
-    }
-    val unavailableCount = remember(context) { restoredMovies.count { it.uri !in persistedUris } }
-    val movies = remember(context) {
-        mutableStateListOf<NearerMovie>().apply {
-            addAll(restoredMovies.filter { it.uri in persistedUris }.map { movie ->
+    // Restore saved catalogue data and document grants only after Movies is opened.
+    // Permission enumeration and JSON decoding can touch disk/provider state, so keep them
+    // off the Compose/UI thread and show a small loading state until the snapshot is ready.
+    var libraryLoading by remember(context) { mutableStateOf(true) }
+    var libraryReadOnly by remember(context) { mutableStateOf(true) }
+    var unavailableCount by remember(context) { mutableStateOf(0) }
+    val movies = remember(context) { mutableStateListOf<NearerMovie>() }
+    var statusMessage by remember { mutableStateOf("") }
+
+    LaunchedEffect(context) {
+        val restored = withContext(Dispatchers.IO) {
+            val raw = prefs.getString("movies", "[]")
+            val valid = MoviesLibraryCodec.canDecode(raw)
+            val decoded = if (valid) MoviesLibraryCodec.decode(raw) else emptyList()
+            val persistedUris = runCatching {
+                context.contentResolver.persistedUriPermissions
+                    .filter { it.isReadPermission }
+                    .map { it.uri.toString() }
+                    .toSet()
+            }.getOrDefault(emptySet())
+            val availableMovies = decoded.filter { it.uri in persistedUris }.map { movie ->
                 val legacyResume = runCatching { prefs.getLong("resume_${movie.uri}", 0L) }.getOrDefault(0L)
-                movie.copy(resumePositionMs = maxOf(movie.resumePositionMs, legacyResume).coerceIn(0L, MoviesLibraryCodec.MAX_RESUME_POSITION_MS))
-            })
+                movie.copy(
+                    resumePositionMs = maxOf(movie.resumePositionMs, legacyResume)
+                        .coerceIn(0L, MoviesLibraryCodec.MAX_RESUME_POSITION_MS)
+                )
+            }
+            Triple(valid, availableMovies, decoded.size - availableMovies.size)
+        }
+        movies.clear()
+        movies.addAll(restored.second)
+        libraryReadOnly = !restored.first
+        unavailableCount = restored.third
+        libraryLoading = false
+        if (!restored.first) {
+            statusMessage = "This movie library was saved by an unsupported version. Your saved data is protected from edits."
         }
     }
     var query by remember { mutableStateOf("") }
@@ -95,19 +121,45 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     var selected by remember { mutableStateOf<NearerMovie?>(null) }
     var playbackSpeed by remember { mutableStateOf(1f) }
     var playerIsPlaying by remember { mutableStateOf(false) }
-    var statusMessage by remember {
-        mutableStateOf(
-            when {
+
+    LaunchedEffect(libraryLoading, libraryReadOnly, unavailableCount) {
+        if (!libraryLoading && statusMessage.isBlank()) {
+            statusMessage = when {
                 libraryReadOnly -> "This movie library was saved by an unsupported version. It is protected from edits."
                 unavailableCount > 0 -> "$unavailableCount saved video(s) no longer have an available document permission. Re-add the original files to restore them."
                 else -> ""
             }
-        )
+        }
     }
 
+    // Keep encoding and durable preference writes off the UI thread. This scope is
+    // intentionally independent of the screen composition so a quick exit cannot cancel a save.
+    val librarySaveScope = remember(context) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    val librarySaveMutex = remember(context) { Mutex() }
+    val librarySaveGeneration = remember(context) { AtomicLong(0L) }
+
     fun saveMovies() {
-        if (!libraryReadOnly) {
-            prefs.edit().putString("movies", MoviesLibraryCodec.encode(movies)).apply()
+        if (!libraryLoading && !libraryReadOnly) {
+            val snapshot = movies.toList()
+            val generation = librarySaveGeneration.incrementAndGet()
+            librarySaveScope.launch {
+                librarySaveMutex.withLock {
+                    // Skip obsolete queued snapshots; only the newest catalogue may reach disk.
+                    if (generation == librarySaveGeneration.get()) {
+                        val encoded = MoviesLibraryCodec.encode(snapshot)
+                        val saved = runCatching {
+                            prefs.edit().putString("movies", encoded).commit()
+                        }.getOrDefault(false)
+                        if (!saved && generation == librarySaveGeneration.get()) {
+                            withContext(Dispatchers.Main.immediate) {
+                                if (generation == librarySaveGeneration.get()) {
+                                    statusMessage = "Your movie library could not be saved. Please try again."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -123,15 +175,12 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
         saveMovies()
     }
 
-    val player = remember(context) {
-        ExoPlayer.Builder(context)
-            .setAudioAttributes(AudioAttributes.DEFAULT, true)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
-    }
+    // Do not allocate the decoder/audio pipeline just because someone opened the library.
+    // The player is created only after the user chooses a video and released when playback closes.
+    var player by remember(context) { mutableStateOf<ExoPlayer?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (!libraryReadOnly) {
+        if (!libraryLoading && !libraryReadOnly) {
             var added = 0
             var rejected = 0
             uris.forEach { uri ->
@@ -181,70 +230,90 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     }
 
     DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                val movie = selected ?: return
-                if (playbackState == Player.STATE_ENDED) {
-                    persistPosition(movie.uri, 0L)
-                } else if (playbackState == Player.STATE_READY && player.duration > 0L && player.currentPosition >= player.duration) {
-                    player.seekTo(0L)
-                    persistPosition(movie.uri, 0L)
+        val activePlayer = player
+        if (activePlayer == null) {
+            onDispose { }
+        } else {
+            val listener = object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    val movie = selected ?: return
+                    if (playbackState == Player.STATE_ENDED) {
+                        persistPosition(movie.uri, 0L)
+                    } else if (playbackState == Player.STATE_READY && activePlayer.duration > 0L && activePlayer.currentPosition >= activePlayer.duration) {
+                        activePlayer.seekTo(0L)
+                        persistPosition(movie.uri, 0L)
+                    }
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    playerIsPlaying = isPlaying
+                    if (!isPlaying && activePlayer.playbackState == Player.STATE_READY) {
+                        selected?.let { persistPosition(it.uri, activePlayer.currentPosition) }
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    statusMessage = "This video could not be played. The file may have moved, its permission may have expired, or its format may not be supported."
                 }
             }
-
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playerIsPlaying = isPlaying
-                if (!isPlaying && player.playbackState == Player.STATE_READY) {
-                    selected?.let { persistPosition(it.uri, player.currentPosition) }
-                }
+            activePlayer.addListener(listener)
+            onDispose {
+                selected?.let { persistPosition(it.uri, activePlayer.currentPosition) }
+                playerIsPlaying = false
+                activePlayer.removeListener(listener)
+                activePlayer.release()
             }
-
-            override fun onPlayerError(error: PlaybackException) {
-                statusMessage = "This video could not be played. The file may have moved, its permission may have expired, or its format may not be supported."
-            }
-        }
-        player.addListener(listener)
-        onDispose {
-            selected?.let { persistPosition(it.uri, player.currentPosition) }
-            playerIsPlaying = false
-            player.removeListener(listener)
-            player.release()
         }
     }
 
     DisposableEffect(lifecycleOwner, player) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                selected?.let { persistPosition(it.uri, player.currentPosition) }
-                player.pause()
+        val activePlayer = player
+        if (activePlayer == null) {
+            onDispose { }
+        } else {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) {
+                    selected?.let { persistPosition(it.uri, activePlayer.currentPosition) }
+                    activePlayer.pause()
+                }
             }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(selected?.uri) {
         val movie = selected
         if (movie == null) {
-            player.pause()
-            player.stop()
-            player.clearMediaItems()
+            player?.let { activePlayer ->
+                activePlayer.pause()
+                activePlayer.stop()
+                activePlayer.clearMediaItems()
+            }
+            // Changing this to null disposes and releases the decoder/audio resources.
+            player = null
+            playerIsPlaying = false
             return@LaunchedEffect
         }
         statusMessage = ""
+        val activePlayer = player ?: ExoPlayer.Builder(context)
+            .setAudioAttributes(AudioAttributes.DEFAULT, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .also { player = it }
         val legacyResume = runCatching { prefs.getLong("resume_${movie.uri}", 0L) }.getOrDefault(0L)
         val resumeAt = maxOf(movie.resumePositionMs, legacyResume).coerceIn(0L, MoviesLibraryCodec.MAX_RESUME_POSITION_MS)
-        player.setMediaItem(MediaItem.fromUri(Uri.parse(movie.uri)), resumeAt)
-        player.setPlaybackSpeed(playbackSpeed)
-        player.prepare()
-        player.playWhenReady = true
+        activePlayer.setMediaItem(MediaItem.fromUri(Uri.parse(movie.uri)), resumeAt)
+        activePlayer.setPlaybackSpeed(playbackSpeed)
+        activePlayer.prepare()
+        activePlayer.playWhenReady = true
         try {
             while (isActive) {
                 delay(5_000)
-                if (player.isPlaying) persistPosition(movie.uri, player.currentPosition)
+                if (activePlayer.isPlaying) persistPosition(movie.uri, activePlayer.currentPosition)
             }
         } finally {
-            persistPosition(movie.uri, player.currentPosition)
+            persistPosition(movie.uri, activePlayer.currentPosition)
         }
     }
 
@@ -268,8 +337,8 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable {
                     if (selected != null) {
-                        selected?.let { persistPosition(it.uri, player.currentPosition) }
-                        player.pause()
+                        selected?.let { persistPosition(it.uri, player?.currentPosition ?: it.resumePositionMs) }
+                        player?.pause()
                         selected = null
                     } else onBack()
                 }.padding(vertical = 8.dp)
@@ -304,7 +373,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                         shape = RoundedCornerShape(9.dp),
                         modifier = Modifier.clickable {
                             playbackSpeed = speed
-                            player.setPlaybackSpeed(speed)
+                            player?.setPlaybackSpeed(speed)
                         }
                     ) {
                         Text(
@@ -323,6 +392,13 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                 fontSize = 11.sp
             )
             if (statusMessage.isNotBlank()) Text(statusMessage, color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
+        } else if (libraryLoading) {
+            Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("OPENING YOUR LIBRARY", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Checking saved videos and file access…", color = Muted, fontSize = 12.sp)
+                }
+            }
         } else {
             Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(19.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -461,10 +537,10 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                                     fontSize = 18.sp,
                                     modifier = Modifier.clickable(enabled = !libraryReadOnly) {
                                         if (selected?.uri == movie.uri) {
-                                            persistPosition(movie.uri, player.currentPosition)
-                                            player.pause()
-                                            player.stop()
-                                            player.clearMediaItems()
+                                            persistPosition(movie.uri, player?.currentPosition ?: movie.resumePositionMs)
+                                            player?.pause()
+                                            player?.stop()
+                                            player?.clearMediaItems()
                                             selected = null
                                         }
                                         movies.remove(movie)
