@@ -135,14 +135,14 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
     }
 }
 
-private data class NeaRerOnboardingQuestion(
+internal data class NeaRerOnboardingQuestion(
     val id: String,
     val prompt: String,
     val options: List<String>,
     val emoji: String
 )
 
-private val NeaRerOnboardingQuestions = listOf(
+internal val NeaRerOnboardingQuestions = listOf(
     NeaRerOnboardingQuestion("personality", "Which words feel like you?", listOf("Calm", "Adventurous", "Creative", "Funny", "Thoughtful", "A little of everything"), "😊"),
     NeaRerOnboardingQuestion("reason", "What would you love to do here?", listOf("Chat with friends", "Share files", "Meet people", "Join groups", "Play games", "A bit of everything"), "💬"),
     NeaRerOnboardingQuestion("interests", "What do you enjoy?", listOf("Music", "Technology", "Sports", "Art", "Learning", "Movies"), "🎨"),
