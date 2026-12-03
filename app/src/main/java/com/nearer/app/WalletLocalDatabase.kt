@@ -108,10 +108,51 @@ internal class WalletLocalDatabase(context: Context) :
                 put("reviewed_currency_scale", reviewed.amount.currency.minorUnitScale)
             }
         }
-        val result = writableDatabase.insertWithOnConflict(
-            "payment_drafts", null, values, SQLiteDatabase.CONFLICT_REPLACE
-        )
-        check(result != -1L) { "Wallet draft could not be saved." }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.query(
+                "payment_drafts", null, "owner_id=? AND draft_id=?",
+                arrayOf(draft.ownerId, draft.draftId), null, null, null, "1"
+            ).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val identical =
+                        cursor.getString(cursor.getColumnIndexOrThrow("recipient_ref")) == draft.terms.recipientReference &&
+                        cursor.getLong(cursor.getColumnIndexOrThrow("amount_minor")) == draft.terms.amount.minorUnits &&
+                        cursor.getLong(cursor.getColumnIndexOrThrow("fee_minor")) == draft.terms.fee.minorUnits &&
+                        cursor.getString(cursor.getColumnIndexOrThrow("currency_code")) == draft.terms.amount.currency.code &&
+                        cursor.getInt(cursor.getColumnIndexOrThrow("currency_scale")) == draft.terms.amount.currency.minorUnitScale &&
+                        cursor.getLong(cursor.getColumnIndexOrThrow("created_at")) == draft.createdAtEpochMillis &&
+                        cursor.getLong(cursor.getColumnIndexOrThrow("expires_at")) == draft.expiresAtEpochMillis &&
+                        nullableStringEquals(cursor, "reviewed_recipient_ref", draft.reviewedTerms?.recipientReference) &&
+                        nullableLongEquals(cursor, "reviewed_at", draft.reviewedAtEpochMillis) &&
+                        nullableLongEquals(cursor, "reviewed_amount_minor", draft.reviewedTerms?.amount?.minorUnits) &&
+                        nullableLongEquals(cursor, "reviewed_fee_minor", draft.reviewedTerms?.fee?.minorUnits) &&
+                        nullableStringEquals(cursor, "reviewed_currency_code", draft.reviewedTerms?.amount?.currency?.code) &&
+                        nullableLongEquals(cursor, "reviewed_currency_scale", draft.reviewedTerms?.amount?.currency?.minorUnitScale?.toLong())
+                    check(identical) {
+                        "Wallet draft IDs are immutable; create a new draft ID when payment terms change."
+                    }
+                    db.setTransactionSuccessful()
+                    return
+                }
+            }
+            val result = db.insertOrThrow("payment_drafts", null, values)
+            check(result != -1L) { "Wallet draft could not be saved." }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun android.database.Cursor.nullableStringEquals(column: String, expected: String?): Boolean {
+        val index = getColumnIndexOrThrow(column)
+        return if (expected == null) isNull(index) else !isNull(index) && getString(index) == expected
+    }
+
+    private fun android.database.Cursor.nullableLongEquals(column: String, expected: Long?): Boolean {
+        val index = getColumnIndexOrThrow(column)
+        return if (expected == null) isNull(index) else !isNull(index) && getLong(index) == expected
     }
 
     @Synchronized
