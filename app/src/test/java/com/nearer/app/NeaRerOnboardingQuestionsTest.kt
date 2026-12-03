@@ -31,4 +31,19 @@ class NeaRerOnboardingQuestionsTest {
     fun everyQuestionHasAFriendlyPromptAndEmoji() {
         assertTrue(NeaRerOnboardingQuestions.all { it.prompt.isNotBlank() && it.emoji.isNotBlank() })
     }
+
+    @Test
+    fun interestsAllowMoreThanOneChoiceAndCanBeUnselected() {
+        val first = updateNeaRerOnboardingSelection("interests", emptySet(), "Music")
+        val second = updateNeaRerOnboardingSelection("interests", first, "Art")
+        assertEquals(setOf("Music", "Art"), second)
+        assertEquals(setOf("Art"), updateNeaRerOnboardingSelection("interests", second, "Music"))
+    }
+
+    @Test
+    fun otherQuestionsKeepOnlyOneChoiceAtATime() {
+        val first = updateNeaRerOnboardingSelection("personality", emptySet(), "Calm")
+        assertEquals(setOf("Creative"), updateNeaRerOnboardingSelection("personality", first, "Creative"))
+        assertTrue(updateNeaRerOnboardingSelection("personality", first, "Calm").isEmpty())
+    }
 }
