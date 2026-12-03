@@ -3907,6 +3907,7 @@ class MainActivity : ComponentActivity() {
         }
         val selectedForNearby = hybridConnected
         val expectedPeerId = if (selectedForNearby) hybridConnectedStableId else null
+        val expectedDirectSocket = if (selectedForNearby) null else peerSocket
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
                 chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
@@ -3985,7 +3986,9 @@ class MainActivity : ComponentActivity() {
                     }
                     startNextNearbyQueuedFile()
                 } else {
-                    if (!chatReady || outgoingTransferId != null || directFileQueue.hasPending) {
+                    if (!chatReady || !FilePreparationPolicy.sameDirectConnection(expectedDirectSocket, peerSocket) ||
+                        outgoingTransferId != null || directFileQueue.hasPending
+                    ) {
                         chatNotice = "The direct connection changed while checking your files. Reconnect and select them again."
                         return@runOnUiThread
                     }
