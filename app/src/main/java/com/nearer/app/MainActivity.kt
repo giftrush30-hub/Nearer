@@ -3842,35 +3842,47 @@ class MainActivity : ComponentActivity() {
         if (nearbyQueueRestorePending) return
         nearbyQueueRestorePending = true
         lifecycleScope.launch {
-            val snapshot = withContext(Dispatchers.IO) {
-                android.os.Trace.beginSection("NeaRer.readSavedFileQueue")
-                try {
-                    val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                    val items = JSONArray(prefs.getString("nearby_file_queue", "[]") ?: "[]")
-                    val readableUris = mutableListOf<Uri>()
-                    val inaccessible = mutableListOf<String>()
-                    for (i in 0 until items.length()) {
-                        val raw = items.optString(i)
-                        if (raw.isBlank()) continue
-                        val uri = Uri.parse(raw)
-                        val readable = try {
-                            contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-                        } catch (_: Exception) {
-                            false
+            val snapshotResult = runCatching {
+                withContext(Dispatchers.IO) {
+                    android.os.Trace.beginSection("NeaRer.readSavedFileQueue")
+                    try {
+                        val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                        val items = JSONArray(prefs.getString("nearby_file_queue", "[]") ?: "[]")
+                        val readableUris = mutableListOf<Uri>()
+                        val inaccessible = mutableListOf<String>()
+                        for (i in 0 until items.length()) {
+                            val raw = items.optString(i)
+                            if (raw.isBlank()) continue
+                            val uri = Uri.parse(raw)
+                            val readable = try {
+                                contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+                            } catch (_: Exception) {
+                                false
+                            }
+                            if (readable) readableUris.add(uri)
+                            else inaccessible.add(uri.lastPathSegment ?: "selected file")
                         }
-                        if (readable) readableUris.add(uri)
-                        else inaccessible.add(uri.lastPathSegment ?: "selected file")
+                        NearbyFileQueueRestoreSnapshot(
+                            readableUris = readableUris,
+                            inaccessibleNames = inaccessible,
+                            completed = prefs.getInt("nearby_file_queue_completed", 0).coerceAtLeast(0),
+                            savedTotal = prefs.getInt("nearby_file_queue_total", readableUris.size),
+                            peerStableId = prefs.getString("nearby_file_queue_peer", null)
+                        )
+                    } finally {
+                        android.os.Trace.endSection()
                     }
-                    NearbyFileQueueRestoreSnapshot(
-                        readableUris = readableUris,
-                        inaccessibleNames = inaccessible,
-                        completed = prefs.getInt("nearby_file_queue_completed", 0).coerceAtLeast(0),
-                        savedTotal = prefs.getInt("nearby_file_queue_total", readableUris.size),
-                        peerStableId = prefs.getString("nearby_file_queue_peer", null)
-                    )
-                } finally {
-                    android.os.Trace.endSection()
                 }
+            }
+            val snapshot = snapshotResult.getOrElse {
+                pendingNearbyFileQueue.clear()
+                currentNearbyQueuedFile = null
+                nearbyQueueTotal = 0
+                nearbyQueueCompleted = 0
+                nearbyQueuePeerStableId = null
+                nearbyQueueRestorePending = false
+                chatNotice = "A saved transfer list could not be restored. Please select those files again."
+                return@launch
             }
             pendingNearbyFileQueue.clear()
             snapshot.readableUris.forEach(pendingNearbyFileQueue::addLast)
