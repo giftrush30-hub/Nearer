@@ -108,7 +108,7 @@ internal fun readLocalGlb(
 @Composable
 internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: () -> Unit) {
     val context = LocalContext.current
-    val scenePreferences = remember(context, projectId) { context.getSharedPreferences(if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_project_$projectId", android.content.Context.MODE_PRIVATE) }
+    val scenePreferences = remember(context, projectId) { context.getSharedPreferences(if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId", android.content.Context.MODE_PRIVATE) }
     var sceneActors by remember(context, projectId) { mutableStateOf(StudioFilamentMovieActorStore.load(context, projectId)) }
     var selectedActorIndex by remember(context, projectId) { mutableStateOf(0) }
     var selectedModelUri by remember(context, projectId) {
