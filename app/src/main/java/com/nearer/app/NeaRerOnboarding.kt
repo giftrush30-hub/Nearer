@@ -35,8 +35,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -104,16 +105,17 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
 private data class NeaRerOnboardingQuestion(
     val id: String,
     val prompt: String,
-    val options: List<String>
+    val options: List<String>,
+    val emoji: String
 )
 
 private val NeaRerOnboardingQuestions = listOf(
-    NeaRerOnboardingQuestion("personality", "Which words describe your personality?", listOf("Calm", "Adventurous", "Creative", "Funny", "Thoughtful", "A little of everything")),
-    NeaRerOnboardingQuestion("reason", "What brings you to NeaRer?", listOf("Friendship", "Chatting", "Sharing files", "Communities", "Games", "A bit of everything")),
-    NeaRerOnboardingQuestion("interests", "What are you interested in?", listOf("Music", "Technology", "Sports", "Art", "Learning", "Movies")),
-    NeaRerOnboardingQuestion("values", "What matters most to you here?", listOf("Privacy", "Real connection", "Creativity", "Community", "Freedom", "Simplicity")),
-    NeaRerOnboardingQuestion("free_time", "What do you enjoy in your free time?", listOf("Music", "Reading", "Gaming", "Creating", "Exploring", "Relaxing")),
-    NeaRerOnboardingQuestion("welcome", "How should NeaRer welcome you?", listOf("Warm and friendly", "Simple and quiet", "Fun and lively", "Surprise me"))
+    NeaRerOnboardingQuestion("personality", "Which words feel like you?", listOf("Calm", "Adventurous", "Creative", "Funny", "Thoughtful", "A little of everything"), "😊"),
+    NeaRerOnboardingQuestion("reason", "What would you love to do here?", listOf("Chat with friends", "Share files", "Meet people", "Join groups", "Play games", "A bit of everything"), "💬"),
+    NeaRerOnboardingQuestion("interests", "What do you enjoy?", listOf("Music", "Technology", "Sports", "Art", "Learning", "Movies"), "🎨"),
+    NeaRerOnboardingQuestion("values", "What matters most to you?", listOf("Privacy", "Real friendship", "Creativity", "Community", "Freedom", "Keeping things simple"), "💛"),
+    NeaRerOnboardingQuestion("free_time", "What do you like doing in your free time?", listOf("Listening to music", "Reading", "Gaming", "Creating things", "Exploring", "Relaxing"), "🌟"),
+    NeaRerOnboardingQuestion("welcome", "How should NeaRer feel when you use it?", listOf("Warm and friendly", "Simple and quiet", "Fun and lively", "Surprise me"), "👋")
 )
 
 @Composable
@@ -124,7 +126,10 @@ internal fun NeaRerOnboarding(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var page by remember { mutableStateOf(0) }
-    BackHandler(enabled = page > 0) { page -= 1 }
+    var questionIndex by remember { mutableStateOf(0) }
+    BackHandler(enabled = page > 0) {
+        if (page == 2 && questionIndex > 0) questionIndex -= 1 else page -= 1
+    }
     var displayName by remember { mutableStateOf("") }
     var optionalPhoneNumber by remember { mutableStateOf("") }
     var avatarId by remember { mutableStateOf("orbit") }
@@ -143,11 +148,11 @@ internal fun NeaRerOnboarding(
             context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         }.getOrNull() }
     }
-    val pages = listOf("Welcome", "Your name", "A little about you", "Choose your look", "Your NeaRer ID")
+    val pages = listOf("Welcome", "Your name", "A little about you", "Your look", "Your NeaRer ID")
     val cleanName = displayName.trim().replace(Regex("\\s+"), " ").take(24)
     val canContinue = page != 1 || cleanName.isNotBlank()
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0C1728)) {
+    Surface(modifier = Modifier.fillMaxSize(), color = NeaRerPalette.Midnight) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -157,7 +162,7 @@ internal fun NeaRerOnboarding(
                 Text("R", color = Color(0xFFFFD12D), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Text("er", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.weight(1f))
-                Text("GETTING STARTED", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("LET’S GET TO KNOW YOU", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             }
             Spacer(Modifier.height(28.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
@@ -166,26 +171,26 @@ internal fun NeaRerOnboarding(
                 }
             }
             Spacer(Modifier.height(26.dp))
-            Text("STEP ${page + 1} OF 5", color = Color(0xFFFFD12D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("STEP ${page + 1} OF ${pages.size}", color = Color(0xFFFFD12D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(9.dp))
             Text(
                 when (page) {
-                    0 -> "Closer begins here."
-                    1 -> "What should we call you?"
-                    2 -> "A little about you."
-                    3 -> "Make it yours."
-                    else -> "Your identity is ready."
+                    0 -> "Hey there! 👋 Welcome to NeaRer."
+                    1 -> "What should we call you? 😊"
+                    2 -> "Tell us a little about you 💛"
+                    3 -> "Let’s add your look! 🎨"
+                    else -> "You’re all set! 🎉"
                 },
                 color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 when (page) {
-                    0 -> "A closer way to chat, share and belong — even when mobile data is unavailable."
-                    1 -> "Choose the name people will see around NeaRer."
-                    2 -> "These optional answers help shape a more welcoming experience."
-                    3 -> "Choose an avatar, add a photo, or skip for now."
-                    else -> "This is your permanent public NeaRer ID. Keep it safe."
+                    0 -> "One app, many possibilities. Chat, share, learn and have fun with your people — even offline."
+                    1 -> "This is the name your friends will see. You can change it later."
+                    2 -> "There are no wrong answers. Pick what feels right, or skip this part. 😊"
+                    3 -> "Pick a friendly face or add your photo. You can always do this later."
+                    else -> "Here’s your NeaRer ID! It helps people find you nearby."
                 },
                 color = Color(0xFFAAB9CC), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
             )
@@ -198,10 +203,10 @@ internal fun NeaRerOnboarding(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("✦", color = Color(0xFFFFD12D), fontSize = 56.sp)
+                            Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer logo", modifier = Modifier.size(76.dp).clip(RoundedCornerShape(20.dp)))
                             Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("No data? We are NeaRer.", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Your people. Your space. Your way to stay connected.", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
+                            Text("ONE APP, MANY POSSIBILITIES", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Chat 💬  Share 📁  Create 🎬  Play 🎮  Learn 📚", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
                         }
                     }
                 }
@@ -229,39 +234,56 @@ internal fun NeaRerOnboarding(
                     Text("Your phone number is optional and stays private on this device. Your NeaRer ID remains your main identity.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 2 -> {
-                    NeaRerOnboardingQuestions.forEach { question ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 17.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Text(question.prompt, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            question.options.chunked(2).forEach { pair ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    pair.forEach { option ->
-                                        FilterChip(
-                                            selected = answers[question.id] == option,
-                                            onClick = { if (answers[question.id] == option) answers.remove(question.id) else answers[question.id] = option },
-                                            label = { Text(option, fontSize = 12.sp) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                    val question = NeaRerOnboardingQuestions[questionIndex]
+                    val selectedOptions = answers[question.id].orEmpty().split(" | ").filter { it.isNotBlank() }.toSet()
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                            NeaRerOnboardingQuestions.forEachIndexed { index, _ ->
+                                Box(modifier = Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if (index <= questionIndex) Color(0xFFFFD12D) else Color(0xFF30435C)))
+                            }
+                        }
+                        Surface(color = Color(0xFF172A43), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Text("${question.emoji}", fontSize = 34.sp)
+                                Text("QUESTION ${questionIndex + 1} OF ${NeaRerOnboardingQuestions.size}", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text(question.prompt, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (question.id == "interests") "Pick as many as you like." else "Choose the one that feels most like you.", color = Color(0xFFB9CBE1), fontSize = 12.sp)
+                                question.options.chunked(2).forEach { optionRow ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                                        optionRow.forEach { option ->
+                                            FilterChip(
+                                                selected = option in selectedOptions,
+                                                onClick = {
+                                                    val updated = if (question.id == "interests") {
+                                                        if (option in selectedOptions) selectedOptions - option else selectedOptions + option
+                                                    } else {
+                                                        if (option in selectedOptions) emptySet() else setOf(option)
+                                                    }
+                                                    if (updated.isEmpty()) answers.remove(question.id)
+                                                    else answers[question.id] = updated.joinToString(" | ")
+                                                },
+                                                label = { Text(option, fontSize = 11.sp) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        if (optionRow.size == 1) Spacer(Modifier.weight(1f))
                                     }
-                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
+                        Text("No right or wrong answers. This just helps make NeaRer feel more like your space. 💛", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                     }
-                    Text("Every question is optional. You can skip this whole step.", color = Color(0xFF8195AF), fontSize = 12.sp)
                 }
                 3 -> {
                     if (photoBitmap != null) {
-                        Image(photoBitmap.asImageBitmap(), contentDescription = "Selected profile photo", modifier = Modifier.size(112.dp).clip(CircleShape))
+                        Image(photoBitmap.asImageBitmap(), contentDescription = "Your chosen profile photo", modifier = Modifier.size(112.dp).clip(CircleShape))
                         Spacer(Modifier.height(10.dp))
-                        Text("Photo selected", color = Color(0xFFB9D7FF), fontSize = 13.sp)
+                        Text("Lovely choice! 💛", color = Color(0xFFB9D7FF), fontSize = 13.sp)
                     } else {
                         NeaRerAvatarBadge(avatarId, Modifier.size(112.dp))
                     }
                     Spacer(Modifier.height(18.dp))
-                    Text("CHOOSE AN AVATAR", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("PICK A FRIENDLY FACE 😊", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.height(12.dp))
                     NeaRerAvatarChoices.chunked(4).forEach { rowChoices ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -280,16 +302,10 @@ internal fun NeaRerOnboarding(
                         }
                         Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { photoPicker.launch("image/*") },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)),
-                        shape = RoundedCornerShape(14.dp)
-                    ) { Text(if (photoUri == null) "Upload a profile photo" else "Choose a different photo") }
-                    Text("Or skip this step. Your avatar can be changed later.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Button(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)), shape = RoundedCornerShape(14.dp)) { Text(if (photoUri == null) "Choose your photo 📷" else "Choose another photo") }
+                    Text("No photo? No problem. You can change this any time.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
-                else -> {
+                4 -> {
                     Box(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF142A45)).padding(vertical = 28.dp, horizontal = 16.dp),
                         contentAlignment = Alignment.Center
@@ -319,7 +335,7 @@ internal fun NeaRerOnboarding(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (page > 0) {
                     Button(
-                        onClick = { page -= 1 },
+                        onClick = { if (page == 2 && questionIndex > 0) questionIndex -= 1 else page -= 1 },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF26374D)),
                         shape = RoundedCornerShape(14.dp)
@@ -327,7 +343,8 @@ internal fun NeaRerOnboarding(
                 }
                 Button(
                     onClick = {
-                        if (page < 4) page += 1
+                        if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) questionIndex += 1
+                        else if (page < 4) page += 1
                         else onComplete(cleanName, avatarId, photoUri, answers.toMap(), optionalPhoneNumber.trim().ifBlank { null })
                     },
                     enabled = canContinue,
@@ -335,17 +352,18 @@ internal fun NeaRerOnboarding(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Color(0xFF152238)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (page == 4) "Enter NeaRer" else "Continue", fontWeight = FontWeight.Bold)
+                    Text(if (page == 4) "Let’s go! 🎉" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question →" else "Continue", fontWeight = FontWeight.Bold)
                 }
             }
             if (page == 2) {
-                Text("Skip questions", modifier = Modifier.padding(top = 14.dp).clickable { page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip this question", modifier = Modifier.padding(top = 10.dp).clickable { if (questionIndex < NeaRerOnboardingQuestions.lastIndex) questionIndex += 1 else page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
+                Text("Skip all questions", modifier = Modifier.padding(top = 8.dp).clickable { page = 3 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             if (page == 3) {
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("No data required to create your local identity.", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("No data needed to get started. You’re welcome here! 💛", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
         }
     }
 }
