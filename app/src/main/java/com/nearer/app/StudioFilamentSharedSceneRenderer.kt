@@ -29,6 +29,46 @@ import java.nio.ByteBuffer
  * FilamentInstance/Animator while sharing the same Scene, camera, light, render target and GPU
  * output texture. The returned lease is valid until releaseFrame() is called.
  */
+
+/** Validation for the shared target: colour/depth memory is allocated once, not once per actor. */
+internal object StudioFilamentSharedScenePolicy {
+    const val BYTES_PER_PIXEL_WITH_DEPTH = 8
+    const val MAX_TARGET_BYTES = 128L * 1024L * 1024L
+
+    fun validate(width: Int, height: Int, actors: List<StudioFilamentMovieActor>): List<String> {
+        val errors = mutableListOf<String>()
+        if (width !in 1..Studio3DOffscreenFramePlan.MAX_WIDTH ||
+            height !in 1..Studio3DOffscreenFramePlan.MAX_HEIGHT ||
+            width.toLong() * height.toLong() > Studio3DOffscreenFramePlan.MAX_PIXELS) {
+            errors += "Shared-scene output dimensions exceed the supported off-screen frame limits."
+        }
+        if (actors.isEmpty()) errors += "Add at least one 3D actor to the scene."
+        if (actors.size > StudioFilamentMultiActorFramePolicy.MAX_ACTORS) {
+            errors += "A shared scene can contain at most ${StudioFilamentMultiActorFramePolicy.MAX_ACTORS} actors."
+        }
+        if (actors.map { it.actorId }.distinct().size != actors.size ||
+            actors.any { it.actorId.isBlank() || it.actorId.length > 128 }) {
+            errors += "Every 3D actor must have a unique ID containing 1–128 characters."
+        }
+        if (actors.any { it.timelineStartMs < 0L || it.timelineEndMs <= it.timelineStartMs }) {
+            errors += "Every character needs a valid positive movie visibility window."
+        }
+        if (actors.any { it.glbBytes.isEmpty() }) errors += "Every 3D actor needs a locally available GLB model."
+        StudioFilamentMultiActorFramePolicy.validateTotalGlbBytes(actors.sumOf { it.glbBytes.size.toLong() })
+            ?.let(errors::add)
+        actors.forEach { actor ->
+            StudioFilamentTransformPlanner.validate(actor.transform).forEach { errors += "${actor.actorId}: $it" }
+        }
+        if (width > 0 && height > 0) {
+            val targetBytes = width.toLong() * height.toLong() * BYTES_PER_PIXEL_WITH_DEPTH
+            if (targetBytes > MAX_TARGET_BYTES) {
+                errors += "The shared colour/depth target exceeds Studio's 128 MiB target budget."
+            }
+        }
+        return errors
+    }
+}
+
 internal class StudioFilamentSharedSceneRenderer(
     private val width: Int,
     private val height: Int,
@@ -65,7 +105,7 @@ internal class StudioFilamentSharedSceneRenderer(
     private var closed = false
 
     init {
-        val errors = StudioFilamentMultiActorFramePolicy.validate(width, height, actors)
+        val errors = StudioFilamentSharedScenePolicy.validate(width, height, actors)
         require(errors.isEmpty()) { errors.joinToString(" ") }
         initialize()
         try {
