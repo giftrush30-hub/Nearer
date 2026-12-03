@@ -3842,7 +3842,7 @@ class MainActivity : ComponentActivity() {
         if (nearbyQueueRestorePending) return
         nearbyQueueRestorePending = true
         lifecycleScope.launch {
-            val snapshotResult = runCatching {
+            val snapshot = try {
                 withContext(Dispatchers.IO) {
                     android.os.Trace.beginSection("NeaRer.readSavedFileQueue")
                     try {
@@ -3873,8 +3873,9 @@ class MainActivity : ComponentActivity() {
                         android.os.Trace.endSection()
                     }
                 }
-            }
-            val snapshot = snapshotResult.getOrElse {
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
                 pendingNearbyFileQueue.clear()
                 currentNearbyQueuedFile = null
                 nearbyQueueTotal = 0
