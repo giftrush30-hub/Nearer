@@ -104,6 +104,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
     var actorTimelineEnd by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.timelineEndFraction ?: 1f) }
     var actorOpacity by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.opacity ?: 1f) }
     var actorMask by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.mask ?: StudioFilamentActorMask()) }
+    var actorBlendMode by remember(context) { mutableStateOf(sceneActors.firstOrNull()?.blendMode ?: StudioFilamentActorBlendMode.NORMAL) }
     val transformSettings = StudioFilamentTransformSettings(modelScale, modelRotationY, modelHeight)
     LaunchedEffect(selectedActorIndex) {
         sceneActors.getOrNull(selectedActorIndex)?.let { actor ->
@@ -111,11 +112,12 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
             actorTimelineEnd = actor.timelineEndFraction
             actorOpacity = actor.opacity
             actorMask = actor.mask
+            actorBlendMode = actor.blendMode
         }
     }
-    LaunchedEffect(actorOpacity, actorMask, selectedActorIndex) {
+    LaunchedEffect(actorOpacity, actorMask, actorBlendMode, selectedActorIndex) {
         delay(180)
-        StudioFilamentMovieActorStore.updateAppearance(context, selectedActorIndex, actorOpacity, actorMask)
+        StudioFilamentMovieActorStore.updateAppearance(context, selectedActorIndex, actorOpacity, actorMask, actorBlendMode)
         sceneActors = StudioFilamentMovieActorStore.load(context)
     }
     LaunchedEffect(actorTimelineStart, actorTimelineEnd, selectedActorIndex) {
@@ -300,6 +302,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                     actorTimelineEnd = actor.timelineEndFraction
                                     actorOpacity = actor.opacity
                                     actorMask = actor.mask
+                                    actorBlendMode = actor.blendMode
                                     normalizedRootTransform = null
                                 },
                                 modifier = Modifier.weight(1f),
@@ -352,6 +355,7 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                                         actorTimelineEnd = next?.timelineEndFraction ?: 1f
                                         actorOpacity = next?.opacity ?: 1f
                                         actorMask = next?.mask ?: StudioFilamentActorMask()
+                                        actorBlendMode = next?.blendMode ?: StudioFilamentActorBlendMode.NORMAL
                                         viewer?.destroyModel()
                                         normalizedRootTransform = null
                                     }
@@ -395,6 +399,16 @@ internal fun StudioFilament3DPreview(onBack: () -> Unit) {
                     Text("APPEARANCE · OPACITY AND SHAPE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("OPACITY · ${(actorOpacity * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.Slider(value = actorOpacity, onValueChange = { actorOpacity = it }, valueRange = 0f..1f)
+                    Button(onClick = {
+                        actorBlendMode = when (actorBlendMode) {
+                            StudioFilamentActorBlendMode.NORMAL -> StudioFilamentActorBlendMode.ADDITIVE
+                            StudioFilamentActorBlendMode.ADDITIVE -> StudioFilamentActorBlendMode.MULTIPLY
+                            StudioFilamentActorBlendMode.MULTIPLY -> StudioFilamentActorBlendMode.NORMAL
+                        }
+                    }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                        Text("BLEND MODE · ${actorBlendMode.name}")
+                    }
                     Button(onClick = { actorMask = actorMask.copy(enabled = !actorMask.enabled) },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = if (actorMask.enabled) Gold else Mint)) {
