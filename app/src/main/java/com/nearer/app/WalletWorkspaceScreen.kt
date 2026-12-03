@@ -588,16 +588,16 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.1.sp
             )
-            WalletCapabilityRow("Add money", "Not available yet.")
-            WalletCapabilityRow("Send money", "Check the person and amount before any future payment.")
-            WalletCapabilityRow("Receive money", "Money will show here only after it is confirmed.")
-            WalletCapabilityRow("Request money", "Ask someone to pay you. They must check and confirm it themselves.")
+            WalletCapabilityRow("Add money", "Add money from your bank or card when the approved payment service is connected.")
+            WalletCapabilityRow("Send to a NeaRer", "Send to another verified NeaRer Wallet, after checking their ID and the amount.")
+            WalletCapabilityRow("Receive from a NeaRer", "Money appears only after the other NeaRer Wallet transfer is confirmed.")
+            WalletCapabilityRow("Request money", "Ask another NeaRer to pay you. Request sharing is not connected yet.")
             WalletCapabilityRow("Airtime and data", "Coming later.")
             WalletCapabilityRow("Pay bills", "Coming later.")
             WalletCapabilityRow("Save money", "Coming later.")
             WalletCapabilityRow("Business payments", "Coming later.")
-            WalletCapabilityRow("Pay in NeaRer", "Coming later.")
-            WalletCapabilityRow("Game rewards", "Your game rewards will be shown separately from cash.")
+            WalletCapabilityRow("Pay in NeaRer", "Use your balance for eligible NeaRer services.")
+            WalletCapabilityRow("Withdraw to bank", "Not available. Your balance is for use inside NeaRer.")\n            WalletCapabilityRow("Game rewards", "Your game rewards will be shown separately from cash.")
         }
 
         Surface(
