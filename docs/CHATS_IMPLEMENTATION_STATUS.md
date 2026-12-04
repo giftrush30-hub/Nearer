@@ -29,11 +29,17 @@ Known voice-note gaps:
 - The alert settings action requests Android 13+ notification permission when needed, then opens Android's app notification settings.
 - Existing stable-ID mute and blocked-peer policy helpers have tests.
 
-Known privacy/notification gaps:
-- The mute policy is not yet connected to an end-to-end per-conversation notification delivery path.
-- Blocked-peer identity policy is not yet enforced across every incoming message and group-membership path.
+Implemented privacy and notification behavior:
+- Block and unblock choices are stored locally by stable NeaRer peer ID. Incoming direct and mesh messages are dropped at the transport callback boundary for blocked identities, and the transport packet is acknowledged so it is not retried forever.
+- Outgoing direct messages are stopped for blocked peers. Blocked peers are filtered from group message delivery, roster sync, community routes and group read receipts.
+- Each direct conversation has its own mute choice. The private notification handler checks the muted conversation ID before posting a new-message alert.
+- The chat header shows the blocked state and offers block/unblock and mute/unmute controls.
+- Voice-note recording can be reviewed before sending. Playback and review now include seeking and 1×, 1.5× and 2× speed controls.
+
+Remaining privacy/product work:
 - Contact-request controls, unknown-sender inbox and report workflows are not complete.
 - Profile photo/About visibility controls and disappearing-message timers are not complete.
+- Group membership is filtered for blocked peers at delivery time; the underlying saved group roster is not automatically rewritten when a member is blocked.
 
 ### People
 - One search field filters saved NeaRer IDs, nearby discoveries, trusted people and local phone contacts.
@@ -56,4 +62,5 @@ Known privacy/notification gaps:
 
 ## Validation
 - The feature branch must pass Android CI and relevant JVM tests before merge.
+- Physical-phone checks are still required for recording permission, audio focus/interruption, seek/speed behavior, mute delivery, block/unblock on both direct and mesh paths, and battery/background behavior.
 - APK generation and physical-phone testing are separate from code review and are not claimed by this document.
