@@ -7,8 +7,9 @@ package com.nearer.app
 internal object BlockedPeerPolicy {
     fun normalize(stableId: String?): String? {
         val value = stableId?.trim()?.uppercase(java.util.Locale.ROOT) ?: return null
-        if (value.length !in setOf(6, 32) || value.any { it !in '0'..'9' && it !in 'A'..'F' }) return null
-        return value
+        NeaRerIdentity.normalize(value)?.let { return it }
+        if (value.length == 32 && value.all { it in '0'..'9' || it in 'A'..'F' }) return value
+        return null
     }
 
     fun isBlocked(stableId: String?, blockedIds: Set<String>): Boolean {
@@ -17,7 +18,12 @@ internal object BlockedPeerPolicy {
     }
 
     fun add(stableId: String?, blockedIds: Set<String>): Set<String> {
-        val normalized = normalize(stableId) ?: return blockedIds.toSet()
+        val normalized = normalize(stableId) ?: return blockedIds.mapNotNull(::normalize).toSet()
         return blockedIds.mapNotNull(::normalize).toSet() + normalized
+    }
+
+    fun remove(stableId: String?, blockedIds: Set<String>): Set<String> {
+        val normalized = normalize(stableId) ?: return blockedIds.mapNotNull(::normalize).toSet()
+        return blockedIds.mapNotNull(::normalize).toSet() - normalized
     }
 }
