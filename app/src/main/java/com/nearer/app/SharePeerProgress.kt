@@ -7,5 +7,6 @@ internal data class SharePeerProgress(
     val progress: Float,
     val status: String,
     val paused: Boolean = false,
+    val canPause: Boolean = false,
     val endpointId: String = ""
 )
