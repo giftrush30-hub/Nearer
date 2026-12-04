@@ -181,10 +181,53 @@ internal fun PremiumChatsScreen(
     var reactingToMessageId by remember { mutableStateOf<String?>(null) }
     var pendingDeleteMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var pendingDeleteForEveryone by remember { mutableStateOf<ChatMessage?>(null) }
+    var pendingForwardMessage by remember { mutableStateOf<ChatMessage?>(null) }
     val context = LocalContext.current
     val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var savedMessageIds by remember(selectedMeshRecipientId) {
         mutableStateOf(chatPreferences.getStringSet("saved_messages", emptySet()).orEmpty())
+    }
+    pendingForwardMessage?.let { source ->
+        AlertDialog(
+            onDismissRequest = { pendingForwardMessage = null },
+            title = { Text("Forward to…") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(source.body, color = NeaRerPalette.LightTextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text("Choose a saved NeaRer conversation. The message will be prepared for you to review before sending.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp)
+                    meshRecipients.filter { it.peerId != source.conversationId }.forEach { recipient ->
+                        Surface(
+                            color = NeaRerPalette.LightPanel,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val draft = ChatForwardPolicy.create(
+                                    source = source,
+                                    targetConversationId = recipient.peerId,
+                                    now = System.currentTimeMillis()
+                                )
+                                if (draft != null) {
+                                    onSelectMeshRecipient(recipient.peerId)
+                                    onDraftChange(draft.body)
+                                    Toast.makeText(context, "Forward ready. Review it and tap Send.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "This message cannot be forwarded.", Toast.LENGTH_SHORT).show()
+                                }
+                                pendingForwardMessage = null
+                            }
+                        ) {
+                            Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(recipient.displayName, color = NeaRerPalette.LightTextPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text(if (recipient.isDirect) "Nearby" else "Via helpers", color = NeaRerPalette.SignatureBlue, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    if (meshRecipients.none { it.peerId != source.conversationId }) {
+                        Text("No other saved conversation is available yet.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pendingForwardMessage = null }) { Text("Close") } }
+        )
     }
     pendingDeleteForEveryone?.let { target ->
         AlertDialog(
@@ -601,6 +644,13 @@ internal fun PremiumChatsScreen(
                                                         if (!message.deletedForEveryone) DropdownMenuItem(
                                                             text = { Text("Reply") },
                                                             onClick = { replyingTo = message; expandedMessageActions = null }
+                                                        )
+                                                        if (!message.deletedForEveryone) DropdownMenuItem(
+                                                            text = { Text("Forward") },
+                                                            onClick = {
+                                                                pendingForwardMessage = message
+                                                                expandedMessageActions = null
+                                                            }
                                                         )
                                                         if (!message.deletedForEveryone) DropdownMenuItem(
                                                             text = { Text("Copy message") },
