@@ -3342,6 +3342,16 @@ internal object IncomingFilePayloadPolicy {
         }
     }
 
+    fun canPauseOutgoingHyperTransfer(payloadId: Long): Boolean {
+        val state = outgoingHyperStreams[payloadId] ?: return false
+        return !state.awaitingReceipt && !state.userPaused
+    }
+
+    fun canResumeOutgoingHyperTransfer(payloadId: Long): Boolean {
+        val state = outgoingHyperStreams[payloadId] ?: return false
+        return state.userPaused && state.awaitingDecision
+    }
+
     /** Pause an active resumable send without deleting its verified source or checkpoint. */
     fun pauseOutgoingHyperTransfer(payloadId: Long): Boolean {
         val state = outgoingHyperStreams[payloadId] ?: return false
