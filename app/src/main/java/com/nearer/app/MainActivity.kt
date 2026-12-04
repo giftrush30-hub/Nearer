@@ -625,7 +625,8 @@ class MainActivity : ComponentActivity() {
                                     fraction >= 1f -> "Checking the saved file…"
                                     else -> "Sending"
                                 },
-                                paused = isPausedTransfer
+                                paused = isPausedTransfer,
+                                endpointId = id
                             )
                         } else {
                             activeOutgoingFileName = name
@@ -4226,13 +4227,13 @@ class MainActivity : ComponentActivity() {
                         endpoints.forEach { endpoint ->
                             val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
                             val status = if (endpoint in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
-                            groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status)
+                            groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status, endpointId = endpoint)
                         }
                         val results = nearbyTransport?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
                         val accepted = results.filterValues { it }.keys
                         endpoints.filter { it !in accepted }.forEach { endpoint ->
                             val previous = groupShareProgress[endpoint] ?: SharePeerProgress(
-                                connectedNearbyPeers[endpoint] ?: "Nearby phone", "Shared files", 0f, "Not sent"
+                                connectedNearbyPeers[endpoint] ?: "Nearby phone", "Shared files", 0f, "Not sent", endpointId = endpoint
                             )
                             if (endpoint !in activeEndpoints) {
                                 groupShareProgress[endpoint] = previous.copy(status = "Not sent: phone disconnected")
