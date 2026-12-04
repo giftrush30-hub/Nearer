@@ -115,7 +115,7 @@ internal fun PremiumChatsScreen(
         }
     }
 
-    if (selectedMeshRecipientId == null && !chatReady) {
+    if (selectedMeshRecipientId == null) {
         PremiumChatsInboxScreen(
             meshRecipients = meshRecipients,
             messages = messages,
