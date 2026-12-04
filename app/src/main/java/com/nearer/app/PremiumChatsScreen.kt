@@ -95,7 +95,12 @@ internal fun PremiumChatsScreen(
     outgoingProgress: Float,
     incomingTransferName: String?,
     incomingProgress: Float,
-    onCancelTransfer: () -> Unit
+    onCancelTransfer: () -> Unit,
+    transferPaused: Boolean = false,
+    canPauseTransfer: Boolean = false,
+    canResumeTransfer: Boolean = false,
+    onPauseTransfer: () -> Unit = {},
+    onResumeTransfer: () -> Unit = {}
 ) {
     fun formatTransferRate(bytesPerSecond: Long): String {
         val safeRate = bytesPerSecond.coerceAtLeast(0L)
@@ -703,6 +708,20 @@ internal fun PremiumChatsScreen(
                                 color = Gold,
                                 trackColor = NeaRerPalette.Border
                             )
+                            if (transferPaused) {
+                                Text("Paused safely. Your saved progress is kept.", color = NeaRerPalette.Gold, fontSize = 10.sp)
+                            }
+                            if (canPauseTransfer || canResumeTransfer) {
+                                Button(
+                                    onClick = if (canResumeTransfer) onResumeTransfer else onPauseTransfer,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (canResumeTransfer) Gold else NeaRerPalette.Panel,
+                                        contentColor = if (canResumeTransfer) NeaRerPalette.Midnight else White
+                                    )
+                                ) { Text(if (canResumeTransfer) "Continue transfer" else "Pause transfer") }
+                            }
                             Button(
                                 onClick = onCancelTransfer,
                                 modifier = Modifier.fillMaxWidth(),
