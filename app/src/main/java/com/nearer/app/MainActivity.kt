@@ -5522,6 +5522,38 @@ private fun NeaRerHome(
                         "NeaRer advertises your chosen name while searching for other NeaRer phones. Nearby Connections can use Bluetooth and nearby Wi-Fi automatically; Wi-Fi Direct is an additional discovery path. Hotspot and mobile data are not required.",
                         color = Muted, fontSize = 14.sp, lineHeight = 21.sp
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ShareConnectionRadar(
+                            scanning = scanning,
+                            connected = chatReady,
+                            modifier = Modifier.size(124.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                when {
+                                    chatReady -> "You're connected"
+                                    scanning -> "Looking for nearby phones…"
+                                    else -> "Ready to connect"
+                                },
+                                color = White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                when {
+                                    chatReady -> "Your phone is ready to share with this person."
+                                    scanning -> "Keep this screen open. Nearby phones will appear here."
+                                    else -> "Tap Find people / Receive to start looking."
+                                },
+                                color = Muted,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = onFindNearby, modifier = Modifier.weight(1f).height(52.dp), enabled = !scanning,
                             shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
