@@ -142,6 +142,9 @@ internal fun NeaRerShareHub(
     hasSavedFolder: Boolean,
     onForgetSavedFolder: () -> Unit,
     onStopOpenSend: () -> Unit,
+    connectedPeers: Map<String, String>,
+    groupProgress: List<String>,
+    onChooseGroupFiles: (List<String>) -> Unit,
     activeTransferName: String,
     transferProgress: Float,
     transferStatus: String,
@@ -201,6 +204,50 @@ internal fun NeaRerShareHub(
                                 Text("Receive", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                 Text("Find a nearby phone", color = ShareMuted, fontSize = 11.sp)
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (connectedPeers.size > 1) {
+            var selectedGroupPeers by remember(connectedPeers.keys) { mutableStateOf(emptySet<String>()) }
+            Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("SHARE WITH A GROUP", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Send to more than one phone.", color = ShareWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose the phones that are already connected. Each phone gets its own transfer and progress.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    connectedPeers.toList().sortedBy { it.second }.forEach { (endpointId, peerName) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = endpointId in selectedGroupPeers,
+                                onCheckedChange = { checked ->
+                                    selectedGroupPeers = if (checked) selectedGroupPeers + endpointId else selectedGroupPeers - endpointId
+                                }
+                            )
+                            Text(peerName, color = ShareWhite, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text("Connected", color = ShareMint, fontSize = 10.sp)
+                        }
+                    }
+                    Button(
+                        onClick = { onChooseGroupFiles(selectedGroupPeers.toList()) },
+                        enabled = selectedGroupPeers.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
+                    ) { Text("Choose files to send", fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+
+        if (groupProgress.isNotEmpty()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("GROUP TRANSFERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    groupProgress.forEach { item ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("↗", color = ShareGold, fontSize = 15.sp)
+                            Text(item, color = ShareMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }
