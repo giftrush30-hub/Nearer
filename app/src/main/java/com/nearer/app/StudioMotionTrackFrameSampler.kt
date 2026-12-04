@@ -6,6 +6,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import kotlin.math.ceil
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal data class StudioSampledMotionFrames(
     val frames: List<StudioGrayFrame>,
@@ -34,7 +36,7 @@ internal object StudioMotionTrackFrameSampler {
         return (durationMs / intervalMs + 1L).toInt().coerceIn(2, MAX_FRAMES)
     }
 
-    fun sample(
+    suspend fun sample(
         context: Context,
         uri: Uri,
         sourceStartMs: Long,
@@ -46,6 +48,7 @@ internal object StudioMotionTrackFrameSampler {
         val durationMs = sourceEndMs - sourceStartMs
         val intervalMs = frameIntervalMs(durationMs)
         val frameCount = frameCount(durationMs)
+        val coroutineContext = currentCoroutineContext()
         val retriever = MediaMetadataRetriever()
         val frames = ArrayList<StudioGrayFrame>(frameCount)
         var targetWidth = 0
@@ -53,6 +56,7 @@ internal object StudioMotionTrackFrameSampler {
         try {
             retriever.setDataSource(context, uri)
             repeat(frameCount) { index ->
+                coroutineContext.ensureActive()
                 val sourceTimeMs = Math.addExact(sourceStartMs, Math.multiplyExact(index.toLong(), intervalMs))
                 val presentationTimeUs = Math.multiplyExact(sourceTimeMs, 1_000L)
                 // Decode the first frame once to learn the video's displayed shape. On
