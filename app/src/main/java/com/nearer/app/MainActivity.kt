@@ -734,10 +734,11 @@ class MainActivity : ComponentActivity() {
             override fun onFileReceived(id: String, name: String, file: File) {
                 val isAppBundle = isNeaRerAppBundle(file)
                 val senderPeerId = runCatching { nearbyTransport?.stableIdentityForEndpoint(id) }.getOrNull()
+                val voiceDurationMillis = readVoiceNoteDurationMillis(file, name)
                 runOnUiThread {
                     incomingTransferName = null
                     incomingProgress = 0f
-                    val catalogSaved = rememberReceivedFile(name, file, isAppBundle, senderPeerId)
+                    val catalogSaved = rememberReceivedFile(name, file, isAppBundle, senderPeerId, voiceDurationMillis)
                     recordNearbyTransfer("Received", name, file.length(), "Complete")
                     incomingRateBytesPerSecond = 0L
                     incomingAverageRateBytesPerSecond = 0L
@@ -2185,7 +2186,8 @@ class MainActivity : ComponentActivity() {
         displayName: String,
         file: File,
         isAppBundle: Boolean,
-        conversationId: String? = null
+        conversationId: String? = null,
+        voiceNoteDurationMillis: Long? = null
     ): Boolean {
         val folder = File(filesDir, "received")
         if (!folder.exists() && !folder.mkdirs()) return false
@@ -2194,7 +2196,7 @@ class MainActivity : ComponentActivity() {
         if (!canonicalFile.isFile || canonicalFile.parentFile != canonicalFolder) return false
         val entry = ReceivedFileCatalogPolicy.create(
             displayName, canonicalFile.name, canonicalFile.length(), canonicalFile.lastModified(), isAppBundle,
-            conversationId, readVoiceNoteDurationMillis(canonicalFile, displayName)
+            conversationId, voiceNoteDurationMillis
         ) ?: return false
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val previous = ReceivedFileCatalogPolicy.decode(preferences.getString("received_file_catalog_v1", null))
