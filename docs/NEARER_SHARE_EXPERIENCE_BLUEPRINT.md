@@ -288,11 +288,12 @@ This sweep is a comparison snapshot, not a declaration that every one of the 59 
 **Gate:** provider permission loss, duplicate names, unknown sizes, large media, split APKs and low-memory thumbnail tests.
 
 ### Batch D — connection and transfer experience
-- Implement the state-driven radar/connection screen on top of the existing approved transport.
-- Add real progress, measured speed, safe estimates, cancellation and truthful completion.
-- Integrate the durable resume/bundle work only after its branch and tests are reconciled.
+- Implemented: state-driven animated radar during nearby discovery.
+- Implemented: animated progress, measured speed, safe estimates and verified completion status.
+- Implemented in this batch: user pause/continue for resumable Nearby sends, durable sender staging and restore for the same authenticated peer, receiver save receipts, and manifest-backed multi-file/folder bundles.
+- Implemented in this batch: approved-offer byte-count binding and bounded Wi-Fi Direct receiver-start retries.
 
-**Gate:** no bytes before approval; correct authenticated recipient; digest/size verification; no duplicate publication; interrupted transfer recovery tests.
+**Still required:** forced process-death recovery tests, real radio interruption, low-storage and permission-revocation tests, and two-phone acceptance. CI does not prove these device behaviours.
 
 ### Batch E — receive library and history
 - Build received-files categories, preview cards, search, safe open/share actions and bounded local history.
@@ -302,17 +303,17 @@ This sweep is a comparison snapshot, not a declaration that every one of the 59 
 **Gate:** migrations, stale URI, low storage, collisions, corrupt payload and history-clear tests.
 
 ### Batch F — group and computer sharing
-- Add per-recipient approval/progress and bounded fan-out.
-- Build the local computer session with explicit user start/stop, expiry and local-only authentication.
-- Keep unsupported routes hidden until they pass device tests.
+- Implemented in this batch: choose multiple already-connected phones and send the same bundle to each, with a separate progress bar and save result per phone.
+- Existing phone-to-computer sharing is available through the temporary local OpenSend Wi-Fi/browser download page and QR flow, with explicit start/stop.
+- Group sharing does not silently connect to unapproved phones. The local browser page is not end-to-end encrypted and is intended only for trusted nearby users.
 
-**Gate:** several physical Android phones, decline/disconnect cases, local-network security review and Android background limits.
+**Still required:** several physical Android phones, decline/disconnect cases, local-network security review and Android background limits.
 
 ### Batch G — Chat and Flash integration
-- Reuse Share picker from Chat attachments and return to the same conversation.
-- Keep Flash disabled until relay security and delivery acceptance are signed off.
+- Implemented: Chat's existing attachment picker reuses the same `sendFiles` callback and transfer system; multi-file selections use the same manifest-backed bundle path.
+- Flash remains separate and disabled until relay security and delivery acceptance are signed off.
 
-**Gate:** chat block/mute/trust policy parity, no duplicate attachment send, no false delivery receipt, relay security review.
+**Still required:** full chat block/mute/trust policy parity, no false delivery receipt, and relay security review.
 
 ### Batch H — release quality
 - Run exact-head JVM/unit tests, Android manifest validation, lint review and debug APK assembly.
