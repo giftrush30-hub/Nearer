@@ -7,6 +7,7 @@ import java.io.FileOutputStream
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.Deflater
 import java.util.zip.ZipOutputStream
 
 /**
@@ -63,6 +64,8 @@ internal object TransferBundleArchive {
 
         archive.parentFile?.let { require(it.exists() || it.mkdirs()) }
         ZipOutputStream(FileOutputStream(archive)).use { zip ->
+            // Keep original media bytes intact and avoid CPU-heavy compression on phones.
+            zip.setLevel(Deflater.NO_COMPRESSION)
             zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
             zip.write(TransferBundleManifestCodec.encode(manifest))
             zip.closeEntry()
