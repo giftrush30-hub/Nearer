@@ -9,10 +9,14 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,6 +56,7 @@ internal fun VoiceNoteComposer(
     var recording by remember { mutableStateOf(false) }
     var previewPlaying by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableStateOf(0) }
+    val waveformSamples = remember { androidx.compose.runtime.mutableStateListOf<Float>() }
     var previewPositionMs by remember { mutableStateOf(0) }
     var previewDurationMs by remember { mutableStateOf(0) }
     var previewSpeedIndex by remember { mutableStateOf(0) }
@@ -83,6 +88,7 @@ internal fun VoiceNoteComposer(
         reviewFile?.delete()
         reviewFile = null
         elapsedSeconds = 0
+        waveformSamples.clear()
     }
 
     fun finishRecordingForReview() {
@@ -155,6 +161,7 @@ internal fun VoiceNoteComposer(
             recorder = created
             recordingFile = file
             elapsedSeconds = 0
+            waveformSamples.clear()
             recording = true
             notice = "Recording… stop when you are ready to listen."
         }.onFailure {
@@ -218,6 +225,16 @@ internal fun VoiceNoteComposer(
         }
     }
 
+    LaunchedEffect(recording) {
+        while (recording) {
+            delay(120)
+            val amplitude = runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0)
+            val normalized = kotlin.math.sqrt((amplitude.coerceIn(0, 32_767) / 32_767f).toDouble()).toFloat()
+            waveformSamples.add(normalized.coerceIn(0.04f, 1f))
+            while (waveformSamples.size > 48) waveformSamples.removeAt(0)
+        }
+    }
+
     val lifecycleOwner = context as? LifecycleOwner
     val latestRecorder by androidx.compose.runtime.rememberUpdatedState(recorder)
     val latestRecordingFile by androidx.compose.runtime.rememberUpdatedState(recordingFile)
@@ -274,6 +291,7 @@ internal fun VoiceNoteComposer(
                     runCatching { recorderPlayer?.setPlaybackParams(PlaybackParams().setSpeed(previewSpeeds[previewSpeedIndex])) }
                 }) { Text("${previewSpeeds[previewSpeedIndex]}×", fontSize = 10.sp) }
             }
+            VoiceNoteWaveform(waveformSamples)
             if (previewDurationMs > 0) {
                 Slider(
                     value = (previewPositionMs.toFloat() / previewDurationMs).coerceIn(0f, 1f),
@@ -310,6 +328,7 @@ internal fun VoiceNoteComposer(
                 }
             }
         }
+        if (recording) VoiceNoteWaveform(waveformSamples)
         if (notice.isNotBlank()) {
             Text(notice, color = if (recording || reviewFile != null) Gold else Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
         }
@@ -386,6 +405,29 @@ internal fun InlineVoiceNotePlayer(file: File) {
                 "${positionMs / 1000}s / ${durationMs / 1000}s",
                 color = Muted,
                 fontSize = 9.sp
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun VoiceNoteWaveform(samples: List<Float>) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(30.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        val visible = samples.takeLast(36)
+        val padding = (36 - visible.size).coerceAtLeast(0)
+        repeat(padding) {
+            Box(Modifier.width(3.dp).height(3.dp).background(Muted.copy(alpha = 0.35f), RoundedCornerShape(2.dp)))
+        }
+        visible.forEach { level ->
+            Box(
+                Modifier.width(3.dp)
+                    .height((4f + level.coerceIn(0.04f, 1f) * 24f).dp)
+                    .background(Gold, RoundedCornerShape(2.dp))
             )
         }
     }
