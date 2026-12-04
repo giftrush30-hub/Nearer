@@ -250,6 +250,9 @@ class MainActivity : ComponentActivity() {
     private var ultraSpeedMode by mutableStateOf(false)
     private var ultraSpeedRestartRequired by mutableStateOf(false)
     private val hybridPeers = mutableStateMapOf<String, String>()
+    private val connectedNearbyPeers = mutableStateMapOf<String, String>()
+    private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
+    private val groupShareProgress = mutableStateMapOf<String, String>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
     private var selectedMeshRecipientId by mutableStateOf<String?>(null)
     private val recentlySeenPeers = mutableStateMapOf<String, NearbyPerson>()
@@ -334,6 +337,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     trustedPeerReconnectTracker.clear(id)
                     hybridSearching = false
+                    connectedNearbyPeers[id] = name
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
@@ -375,6 +379,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onDisconnected(id: String, stableId: String, name: String) {
                 runOnUiThread {
+                    connectedNearbyPeers.remove(id)
                     hybridConnected = false
                     hybridConnectedEndpoint = null
                     hybridConnectedStableId = null
@@ -1119,6 +1124,9 @@ class MainActivity : ComponentActivity() {
                     onEndGame = ::endGame,
                     onSendFiles = ::sendFiles,
                     onSendFolder = ::prepareAndSendFolder,
+                    connectedNearbyPeers = connectedNearbyPeers.toMap(),
+                    groupShareProgress = groupShareProgress.values.toList(),
+                    onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onCancelTransfer = ::cancelOutgoingFileTransfer,
                     outgoingTransferId = outgoingTransferId,
                     outgoingProgress = outgoingProgress,
@@ -4850,6 +4858,9 @@ private fun NeaRerHome(
     onEndGame: () -> Unit,
     onSendFiles: (List<Uri>) -> Unit,
     onSendFolder: (Uri) -> Unit,
+    connectedNearbyPeers: Map<String, String>,
+    groupShareProgress: List<String>,
+    onChooseGroupFiles: (List<String>) -> Unit,
     onCancelTransfer: () -> Unit,
     outgoingTransferId: String?,
     outgoingProgress: Float,
@@ -5750,6 +5761,13 @@ private fun NeaRerHome(
                         openSendSession = null
                         File(context.cacheDir, "opensend").deleteRecursively()
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
+                    },
+                    connectedPeers = connectedNearbyPeers,
+                    groupProgress = groupShareProgress.values.toList(),
+                    onChooseGroupFiles = { endpoints ->
+                        onChooseGroupFiles(endpoints)
+                        selectedTab = "Share"
+                        shareSection = "Files"
                     },
                     activeTransferName = if (outgoingTransferId != null) activeOutgoingFileName else incomingTransferName.orEmpty(),
                     transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
