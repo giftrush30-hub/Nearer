@@ -466,7 +466,7 @@ internal fun NeaRerShareHub(
 
 
 @Composable
-private fun ShareTransferProgressCard(
+internal fun ShareTransferProgressCard(
     fileName: String,
     progress: Float,
     status: String,
