@@ -22,6 +22,28 @@ internal object ChatLocalPrivacyStore {
         .putString("about_visibility", value.about.name)
         .commit()
 
+    /**
+     * The single permission check profile-sync code must call before including a
+     * photo or About field in a packet. No profile-sync sender currently exists.
+     */
+    fun canShareProfileField(
+        context: Context,
+        field: ChatPrivacyPolicy.ProfileField,
+        ownerPeerId: String?,
+        viewerPeerId: String?,
+        identityVerified: Boolean,
+        trustedPeerIds: Set<String>,
+        blockedPeerIds: Set<String>
+    ): Boolean = ChatPrivacyPolicy.canShareProfileField(
+        field = field,
+        visibility = profileVisibility(context),
+        ownerPeerId = ownerPeerId,
+        viewerPeerId = viewerPeerId,
+        identityVerified = identityVerified,
+        trustedPeerIds = trustedPeerIds,
+        blockedPeerIds = blockedPeerIds
+    )
+
     fun expiryDuration(context: Context): ChatPrivacyPolicy.ExpiryDuration {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("default_expiry", ChatPrivacyPolicy.ExpiryDuration.OFF.name)
