@@ -75,6 +75,8 @@ internal fun PremiumChatsScreen(
     groupMessages: List<CommunityChatMessage>,
     selectedGroupCode: String?,
     communityNotice: String,
+    localPeerId: String,
+    onRemoveGroupMember: (String, String) -> Unit,
     onCreateGroup: (String) -> Unit,
     onJoinGroup: (String) -> Unit,
     onSelectGroup: (String) -> Unit,
@@ -1190,6 +1192,8 @@ private fun PremiumChatsInboxScreen(
             messages = groupMessages,
             selectedGroupCode = selectedGroupCode,
             notice = communityNotice,
+            localPeerId = localPeerId,
+            onRemoveGroupMember = onRemoveGroupMember,
             onCreateGroup = onCreateGroup,
             onJoinGroup = onJoinGroup,
             onSelectGroup = onSelectGroup,
@@ -1610,6 +1614,8 @@ private fun PremiumChatsGroupsScreen(
     messages: List<CommunityChatMessage>,
     selectedGroupCode: String?,
     notice: String,
+    localPeerId: String,
+    onRemoveGroupMember: (String, String) -> Unit,
     onCreateGroup: (String) -> Unit,
     onJoinGroup: (String) -> Unit,
     onSelectGroup: (String) -> Unit,
@@ -1819,14 +1825,22 @@ private fun PremiumChatsGroupsScreen(
                                 )
                             }
                             Text("MEMBERS · " + selected.members.size, color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            selected.members.forEach { member ->
+                            selected.members.forEachIndexed { memberIndex, member ->
+                                val memberId = selected.memberPeerIds.getOrNull(memberIndex).orEmpty()
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(25.dp)) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Text(member.take(1).uppercase(), color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                    Text(member, color = NeaRerPalette.LightTextPrimary, fontSize = 11.sp)
+                                    Text(member, color = NeaRerPalette.LightTextPrimary, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                    if (CommunityGroupPolicy.canManageGroup(selected, localPeerId) && memberId.isNotBlank() && memberId != selected.ownerPeerId) {
+                                        TextButton(onClick = { onRemoveGroupMember(selected.code, memberId) }) {
+                                            Text("Remove", color = Color(0xFFB64242), fontSize = 10.sp)
+                                        }
+                                    } else if (memberId == selected.ownerPeerId) {
+                                        Text("Owner", color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
+                                    }
                                 }
                             }
                         }
