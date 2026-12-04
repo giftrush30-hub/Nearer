@@ -5893,7 +5893,7 @@ private fun NeaRerHome(
                     onReactToMessage = onReactToMessage,
                     onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
                     onBackToInbox = { onSelectMeshRecipient(null) },
-                    onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
+                    onChooseFiles = { mimeTypes -> chatAttachmentPicker.launch(mimeTypes) },
                     onSendVoiceNote = { uri -> onSendFiles(listOf(uri)) },
                     receivedFiles = receivedFiles,
                     onOpenFile = onOpenFile,
