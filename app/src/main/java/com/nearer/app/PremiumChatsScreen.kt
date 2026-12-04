@@ -2217,6 +2217,9 @@ private fun PremiumSharedMediaScreen(
                                         file.voiceNoteDurationMillis?.let { append(" · Voice note · "); append(VoiceNoteWaveformPolicy.formatDuration(it)) }
                                     }
                                     Text(details, color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
+                                    file.voiceNoteWaveform?.let { samples ->
+                                        VoiceNoteWaveform(samples)
+                                    }
                                 }
                                 Text("Open", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
