@@ -164,6 +164,16 @@ internal fun PremiumChatsScreen(
     val inboxPreferences = remember { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var savedMessageIds by remember { mutableStateOf(inboxPreferences.getStringSet("saved_message_ids", emptySet()).orEmpty().toSet()) }
     var mutedPeerIds by remember { mutableStateOf(inboxPreferences.getStringSet("muted_peer_ids", emptySet()).orEmpty().toSet()) }
+    var blockedPeerIds by remember { mutableStateOf(inboxPreferences.getStringSet("blocked_peer_ids", emptySet()).orEmpty().toSet()) }
+    var pendingBlockPeerId by remember { mutableStateOf<String?>(null) }
+    fun toggleBlockedPeer(peerId: String) {
+        blockedPeerIds = if (BlockedPeerPolicy.isBlocked(peerId, blockedPeerIds)) {
+            BlockedPeerPolicy.remove(peerId, blockedPeerIds)
+        } else {
+            BlockedPeerPolicy.add(peerId, blockedPeerIds)
+        }
+        inboxPreferences.edit().putStringSet("blocked_peer_ids", HashSet(blockedPeerIds)).apply()
+    }
     fun toggleMutedPeer(peerId: String) {
         mutedPeerIds = ChatMutePolicy.toggle(mutedPeerIds, peerId)
         inboxPreferences.edit().putStringSet("muted_peer_ids", HashSet(mutedPeerIds)).apply()
@@ -172,6 +182,20 @@ internal fun PremiumChatsScreen(
         savedMessageIds = SavedChatMessagePolicy.toggle(savedMessageIds, messageId)
         inboxPreferences.edit().putStringSet("saved_message_ids", savedMessageIds).apply()
     }
+    pendingBlockPeerId?.let { peerId ->
+        AlertDialog(
+            onDismissRequest = { pendingBlockPeerId = null },
+            title = { Text("Block this person?") },
+            text = { Text("New chat messages from this person will be stopped. You will not be able to send messages to them. You can unblock them later.") },
+            confirmButton = {
+                TextButton(onClick = { toggleBlockedPeer(peerId); pendingBlockPeerId = null }) {
+                    Text("Block", color = Color(0xFFE6A0A0))
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingBlockPeerId = null }) { Text("Cancel") } }
+        )
+    }
+
     pendingForwardMessage?.let { source ->
         AlertDialog(
             onDismissRequest = { pendingForwardMessage = null },
@@ -239,6 +263,8 @@ internal fun PremiumChatsScreen(
         )
     }
 
+    val activePeerId = selectedMeshRecipientId ?: connectedPeerStableId
+    val activePeerBlocked = BlockedPeerPolicy.isBlocked(activePeerId, blockedPeerIds)
     val selectedRecipient = meshRecipients.firstOrNull { it.peerId == selectedMeshRecipientId }
     val selectedRecipientUnavailable = selectedMeshRecipientId != null && selectedRecipient == null
     val chatAvailable = selectedRecipient != null || (selectedMeshRecipientId == null && chatReady)
@@ -369,6 +395,11 @@ internal fun PremiumChatsScreen(
                     }
                     if (selectedMeshRecipientId != null) TextButton(onClick = { toggleMutedPeer(selectedMeshRecipientId) }) {
                         Text(if (selectedMeshRecipientId in mutedPeerIds) "Unmute" else "Mute alerts")
+                    }
+                    if (activePeerId != null) TextButton(onClick = {
+                        if (activePeerBlocked) toggleBlockedPeer(activePeerId) else pendingBlockPeerId = activePeerId
+                    }) {
+                        Text(if (activePeerBlocked) "Unblock" else "Block", color = if (activePeerBlocked) NeaRerPalette.Mint else Color(0xFFE6A0A0))
                     }
                     TextButton(onClick = {
                         showMessageSearch = !showMessageSearch
@@ -667,7 +698,7 @@ internal fun PremiumChatsScreen(
                         Text(chatNotice, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
 
-                    if (chatAvailable) {
+                    if (chatAvailable && !activePeerBlocked) {
                         editingMessage?.let { target ->
                             Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(12.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -727,8 +758,12 @@ internal fun PremiumChatsScreen(
                         }
                     } else {
                         Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(14.dp)) {
-                            Text("Offline · reconnect to send a new message", color = Muted, fontSize = 11.sp,
-                                modifier = Modifier.fillMaxWidth().padding(13.dp))
+                            Text(
+                                if (activePeerBlocked) "You blocked this person. Unblock them to send messages."
+                                else "Offline · reconnect to send a new message",
+                                color = Muted, fontSize = 11.sp,
+                                modifier = Modifier.fillMaxWidth().padding(13.dp)
+                            )
                         }
                     }
 
@@ -737,7 +772,7 @@ internal fun PremiumChatsScreen(
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (chatReady && directConversation) {
+                        if (chatReady && directConversation && !activePeerBlocked) {
                             Button(
                                 onClick = onChooseFiles,
                                 modifier = Modifier.weight(1f),
@@ -750,7 +785,11 @@ internal fun PremiumChatsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         } else {
-                            Text("Voice notes and files need a direct nearby link.", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            Text(
+                                if (activePeerBlocked) "Unblock this person to share files or voice notes."
+                                else "Voice notes and files need a direct nearby link.",
+                                color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f)
+                            )
                         }
                         Text(
                             if (selectedRecipient?.isDirect == false) "Via nearby helpers" else if (usingNearbyConnections) "Nearby link" else "Wi-Fi Direct link",
