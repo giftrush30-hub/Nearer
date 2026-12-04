@@ -25,6 +25,7 @@ class TransferBundleArchiveTest {
             )
             assertEquals(2, manifest.items.count { it.kind == TransferBundleItem.Kind.FILE })
             assertEquals(2, manifest.items.count { it.kind == TransferBundleItem.Kind.DIRECTORY })
+            assertTrue("Bundle packaging must not compress original user files", archive.length() >= a.length() + b.length())
 
             val destination = File(root, "received/Bundle")
             val decoded = TransferBundleArchive.extract(archive, destination)
