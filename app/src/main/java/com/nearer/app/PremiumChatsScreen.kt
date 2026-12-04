@@ -1146,6 +1146,7 @@ private fun PremiumChatsInboxScreen(
     if (showSharedMedia) {
         PremiumSharedMediaScreen(
             files = receivedFiles,
+            conversations = meshRecipients,
             onBack = { showSharedMedia = false },
             onOpenFile = onOpenFile
         )
@@ -2033,10 +2034,12 @@ private fun PremiumSavedMessagesScreen(
 @Composable
 private fun PremiumSharedMediaScreen(
     files: List<ReceivedFile>,
+    conversations: List<MeshRecipient>,
     onBack: () -> Unit,
     onOpenFile: (ReceivedFile) -> Unit
 ) {
     var selectedType by remember { mutableStateOf("All") }
+    var selectedConversationId by remember { mutableStateOf<String?>(null) }
     fun category(file: ReceivedFile): String {
         val ext = file.file.extension.lowercase()
         return when (ext) {
@@ -2046,7 +2049,8 @@ private fun PremiumSharedMediaScreen(
             else -> "Files"
         }
     }
-    val visible = files.filter { selectedType == "All" || category(it) == selectedType }.sortedBy { it.displayName.lowercase() }
+    val conversationFiles = files.filter { selectedConversationId == null || it.conversationId == selectedConversationId }
+    val visible = conversationFiles.filter { selectedType == "All" || category(it) == selectedType }.sortedBy { it.displayName.lowercase() }
     Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(), color = NeaRerPalette.LightCanvas, shape = RoundedCornerShape(22.dp)) {
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TextButton(onClick = onBack) { Text("‹ Back", color = NeaRerPalette.SignatureBlue) }
@@ -2056,6 +2060,20 @@ private fun PremiumSharedMediaScreen(
                 listOf("All", "Photos", "Videos", "Audio", "Files").forEach { type ->
                     TextButton(onClick = { selectedType = type }) { Text((if (selectedType == type) "✓ " else "") + type, color = if (selectedType == type) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted, fontSize = 11.sp) }
                 }
+            }
+            Text("Conversation", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { selectedConversationId = null }) {
+                    Text((if (selectedConversationId == null) "✓ " else "") + "All chats", color = if (selectedConversationId == null) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                }
+                conversations.forEach { peer ->
+                    TextButton(onClick = { selectedConversationId = peer.peerId }) {
+                        Text((if (selectedConversationId == peer.peerId) "✓ " else "") + peer.displayName, color = if (selectedConversationId == peer.peerId) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+            if (selectedConversationId != null && conversationFiles.isEmpty()) {
+                Text("No received files are linked to this conversation yet. Older files without sender details stay under All chats.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
             }
             if (visible.isEmpty()) {
                 Text("Nothing here yet. Files you receive will appear here.", color = NeaRerPalette.LightTextMuted, fontSize = 13.sp)
