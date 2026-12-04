@@ -13,6 +13,9 @@ internal object ChatMutePolicy {
         return mutedPeerIds.any { normalize(it) == normalized }
     }
 
+    fun shouldNotify(peerId: String?, mutedPeerIds: Set<String>): Boolean =
+        !isMuted(peerId, mutedPeerIds)
+
     fun toggle(mutedPeerIds: Set<String>, peerId: String?): Set<String> {
         val normalized = normalize(peerId) ?: return mutedPeerIds.toSet()
         val current = mutedPeerIds.mapNotNull(::normalize).toSet()
