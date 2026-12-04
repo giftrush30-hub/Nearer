@@ -620,7 +620,12 @@ class MainActivity : ComponentActivity() {
                             val peerName = connectedNearbyPeers[id] ?: "Nearby phone"
                             groupShareProgress[id] = SharePeerProgress(
                                 peerName, name, fraction,
-                                if (fraction >= 1f) "Checking the saved file…" else "Sending"
+                                when {
+                                    isPausedTransfer -> "Sending paused"
+                                    fraction >= 1f -> "Checking the saved file…"
+                                    else -> "Sending"
+                                },
+                                paused = isPausedTransfer
                             )
                         } else {
                             activeOutgoingFileName = name
