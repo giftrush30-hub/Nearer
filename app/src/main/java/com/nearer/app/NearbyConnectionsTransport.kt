@@ -76,6 +76,7 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         }
         fun onFileReceived(id: String, name: String, file: File)
         fun onFileTransferSaved(id: String, payloadId: Long, name: String) {}
+        fun onOutgoingTransferRestored(id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean) {}
         fun onFileTransferFailed(id: String, name: String, reason: String) {}
         fun onFileStatus(message: String)
         /** A file offer is delivered only after its Nearby control envelope was authenticated. */
@@ -96,6 +97,7 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         override fun onMessageStatus(messageId: String, status: String) {}
         override fun onFileProgress(id: String, payloadId: Long, name: String, transferred: Long, total: Long, incoming: Boolean) {}
         override fun onFileReceived(id: String, name: String, file: File) {}
+        override fun onOutgoingTransferRestored(id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean) {}
         override fun onFileStatus(message: String) {}
         override fun onIncomingHyperTransferOffer(id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer) {}
         override fun onHyperTransferOfferDecision(id: String, peerId: String, decision: HyperTransferTcpOfferCodec.Decision) {}
@@ -3388,6 +3390,10 @@ internal object IncomingFilePayloadPolicy {
     fun pauseOutgoingHyperTransfer(payloadId: Long): Boolean {
         val state = outgoingHyperStreams[payloadId] ?: return false
         if (state.awaitingReceipt || state.userPaused) return false
+        if (!outgoingHyperStore.setUserPaused(state.transferId, true)) {
+            listener.onFileStatus("NeaRer could not save the pause. Your transfer is still running.")
+            return false
+        }
         state.userPaused = true
         state.timeout?.let(deliveryHandler::removeCallbacks)
         state.timeout = null
@@ -3411,6 +3417,10 @@ internal object IncomingFilePayloadPolicy {
         }
         if (endpoint == null) {
             listener.onFileStatus("Reconnect to the same phone before continuing this transfer.")
+            return false
+        }
+        if (!outgoingHyperStore.setUserPaused(state.transferId, false)) {
+            listener.onFileStatus("NeaRer could not save your choice. The transfer remains paused.")
             return false
         }
         state.userPaused = false
