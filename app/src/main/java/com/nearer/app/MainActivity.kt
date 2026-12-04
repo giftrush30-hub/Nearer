@@ -4139,6 +4139,26 @@ class MainActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 if (selectedForNearby) {
+                    if (pendingGroupShareEndpoints.isNotEmpty()) {
+                        val endpoints = pendingGroupShareEndpoints.distinct()
+                        val results = nearbyTransport?.sendBundleToPeers(endpoints, "Shared files", bundleSources).orEmpty()
+                        val accepted = results.filterValues { it }.keys
+                        pendingGroupShareEndpoints = emptyList()
+                        if (accepted.isNotEmpty()) {
+                            groupShareProgress.clear()
+                            accepted.forEach { endpoint ->
+                                val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
+                                groupShareProgress[endpoint] = "$peerName • Getting files ready…"
+                            }
+                            outgoingTransferId = "group:preparing"
+                            outgoingProgress = 0f
+                            outgoingTransferPaused = false
+                            chatNotice = "Preparing to share with ${accepted.size} phones. Each phone has its own progress."
+                        } else {
+                            chatNotice = "None of the selected phones could start the transfer. Reconnect and try again."
+                        }
+                        return@runOnUiThread
+                    }
                     if (bundleSources.size > 1) {
                         val endpoint = hybridConnectedEndpoint
                         if (endpoint == null || hybridConnectedStableId != expectedPeerId) {
