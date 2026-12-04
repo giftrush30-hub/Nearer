@@ -1166,6 +1166,7 @@ class MainActivity : ComponentActivity() {
                     connectedNearbyPeers = connectedNearbyPeers.toMap(),
                     groupShareProgress = groupShareProgress.values.toList(),
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
+                    onClearGroupShareSelection = { pendingGroupShareEndpoints = emptyList() },
                     onCancelTransfer = ::cancelOutgoingFileTransfer,
                     outgoingTransferId = outgoingTransferId,
                     outgoingProgress = outgoingProgress,
@@ -4920,8 +4921,9 @@ private fun NeaRerHome(
     onSendFiles: (List<Uri>) -> Unit,
     onSendFolder: (Uri) -> Unit,
     connectedNearbyPeers: Map<String, String>,
-    groupShareProgress: List<String>,
+    groupShareProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
+    onClearGroupShareSelection: () -> Unit,
     onCancelTransfer: () -> Unit,
     outgoingTransferId: String?,
     outgoingProgress: Float,
@@ -5067,6 +5069,9 @@ private fun NeaRerHome(
     val fastShare = remember(context) { FastShareController(context) }
     LaunchedEffect(selectedTab) {
         if (selectedTab == "Share") fastShare.loadHistoryIfNeeded()
+    }
+    LaunchedEffect(selectedTab, shareSection) {
+        if (selectedTab != "Share" || shareSection != "Files") onClearGroupShareSelection()
     }
     val appCatalog = remember(context) { AppShareCatalog(context) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
