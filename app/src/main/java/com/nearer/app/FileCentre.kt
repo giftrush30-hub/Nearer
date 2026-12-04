@@ -836,8 +836,21 @@ internal fun FileCentreScreen(
                     groupProgress.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(item.peerName, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                Text("${(item.progress.coerceIn(0f, 1f) * 100).toInt()}%", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                val saved = item.status.contains("saved", ignoreCase = true)
+                                val failed = item.status.startsWith("Not sent:", ignoreCase = true)
+                                Text(
+                                    when { saved -> "✓"; failed -> "!"; else -> "↗" },
+                                    color = if (saved) Mint else Gold,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(item.peerName, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 7.dp))
+                                Text(
+                                    when { saved -> "Saved"; failed -> "Not sent"; else -> "${(item.progress.coerceIn(0f, 1f) * 100).toInt()}%" },
+                                    color = if (saved) Mint else Gold,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                             LinearProgressIndicator(
                                 progress = item.progress.coerceIn(0f, 1f),
