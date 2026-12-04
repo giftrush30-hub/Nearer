@@ -145,6 +145,8 @@ internal fun NeaRerShareHub(
     connectedPeers: Map<String, String>,
     groupProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
+    onPauseGroupTransfer: (String) -> Unit,
+    onResumeGroupTransfer: (String) -> Unit,
     activeTransferName: String,
     transferProgress: Float,
     transferStatus: String,
@@ -272,18 +274,34 @@ internal fun NeaRerShareHub(
                                 color = ShareGold,
                                 trackColor = ShareMidnight
                             )
-                            Text(
-                                when {
-                                    item.status.startsWith("Not sent:", ignoreCase = true) -> "Not sent. Check the connection and try again."
-                                    item.status.contains("saved", ignoreCase = true) -> "Saved on this phone"
-                                    item.status.contains("prepar", ignoreCase = true) -> "Getting files ready…"
-                                    item.status.contains("connect", ignoreCase = true) -> "Connecting…"
-                                    item.status.contains("send", ignoreCase = true) -> "Sending…"
-                                    else -> "Getting your files ready…"
-                                },
-                                color = ShareMuted,
-                                fontSize = 10.sp
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    when {
+                                        item.status.startsWith("Not sent:", ignoreCase = true) -> "Not sent. Check the connection and try again."
+                                        item.status.contains("saved", ignoreCase = true) -> "Saved on this phone"
+                                        item.status.contains("paused", ignoreCase = true) -> "Sending paused. Your progress is safe."
+                                        item.status.contains("prepar", ignoreCase = true) -> "Getting files ready…"
+                                        item.status.contains("connect", ignoreCase = true) -> "Connecting…"
+                                        item.status.contains("send", ignoreCase = true) -> "Sending…"
+                                        else -> "Getting your files ready…"
+                                    },
+                                    color = ShareMuted,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (!item.status.startsWith("Not sent:", ignoreCase = true) &&
+                                    !item.status.contains("saved", ignoreCase = true) &&
+                                    (item.status.contains("Sending", ignoreCase = true) || item.paused)
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            if (item.paused) onResumeGroupTransfer(item.endpointId)
+                                            else onPauseGroupTransfer(item.endpointId)
+                                        },
+                                        enabled = item.endpointId.isNotBlank()
+                                    ) { Text(if (item.paused) "Continue" else "Pause", color = ShareGold, fontSize = 10.sp) }
+                                }
+                            }
                         }
                     }
                 }
