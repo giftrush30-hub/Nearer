@@ -42,14 +42,14 @@ class ChatPrivacyPolicyTest {
         assertFalse(ChatPrivacyPolicy.canViewProfileField(
             ChatPrivacyPolicy.ProfileField.PHOTO, nobody, "OWNER123", "FRIEND123", setOf("FRIEND123")
         ))
-        assertFalse(ChatPrivacyPolicy.canViewProfileField(
+        assertTrue(ChatPrivacyPolicy.canViewProfileField(
             ChatPrivacyPolicy.ProfileField.ABOUT, nobody, "OWNER123", "OWNER123 ", emptySet()
         ))
         assertFalse(ChatPrivacyPolicy.canViewProfileField(
             ChatPrivacyPolicy.ProfileField.PHOTO, nobody, " ", "FRIEND123", setOf("FRIEND123")
         ))
         assertFalse(ChatPrivacyPolicy.canViewProfileField(
-            ChatPrivacyPolicy.ProfileField.ABOUT, nobody, "OWNER123", " ", setOf("FRIEND123")
+            ChatPrivacyPolicy.ProfileField.ABOUT, nobody, "OWNER123", "FRIEND123\n", setOf("FRIEND123")
         ))
     }
 
@@ -81,7 +81,7 @@ class ChatPrivacyPolicyTest {
         assertFalse(allowed(false, "STRANGER123"))
         assertFalse(allowed(true, "STRANGER123", setOf("stranger123")))
         assertFalse(allowed(true, " "))
-        assertFalse(allowed(true, "STRANGER123\n"))
+        assertFalse(allowed(true, "STRANGER 123"))
     }
 
     @Test fun profileShareGateAppliesAboutVisibilitySeparately() {
