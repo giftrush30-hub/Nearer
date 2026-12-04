@@ -73,7 +73,8 @@ internal object ReceivedFileCatalogPolicy {
                 append(entry.sizeBytes).append('|')
                 append(entry.modifiedAt).append('|')
                 append(if (entry.isAppBundle) '1' else '0').append('|')
-                append(entry.conversationId?.let(::encodeField).orEmpty()).append('|')\n                append(entry.voiceNoteDurationMillis?.toString().orEmpty())
+                append(entry.conversationId?.let(::encodeField).orEmpty()).append('|')
+                append(entry.voiceNoteDurationMillis?.toString().orEmpty())
             }
         }
     }
