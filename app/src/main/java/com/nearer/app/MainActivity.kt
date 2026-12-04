@@ -404,8 +404,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 runOnUiThread {
                     val stableSenderId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
-                    if (isBlockedChatPeer(stableSenderId)) {
-                        chatNotice = "A message from a blocked person was ignored."
+                    if (BlockedPeerPolicy.normalize(stableSenderId) == null || isBlockedChatPeer(stableSenderId)) {
+                        chatNotice = "A message from an unverified or blocked person was ignored."
                         acknowledge()
                         return@runOnUiThread
                     }
@@ -510,8 +510,8 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
-                    if (isBlockedChatPeer(originPeerId)) {
-                        chatNotice = "A message from a blocked person was ignored."
+                    if (BlockedPeerPolicy.normalize(originPeerId) == null || isBlockedChatPeer(originPeerId)) {
+                        chatNotice = "A message from an unverified or blocked person was ignored."
                         acknowledge()
                         return@runOnUiThread
                     }
