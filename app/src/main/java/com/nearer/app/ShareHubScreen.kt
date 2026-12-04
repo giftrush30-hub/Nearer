@@ -3,6 +3,7 @@ package com.nearer.app
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -140,6 +142,15 @@ internal fun NeaRerShareHub(
     hasSavedFolder: Boolean,
     onForgetSavedFolder: () -> Unit,
     onStopOpenSend: () -> Unit,
+    activeTransferName: String,
+    transferProgress: Float,
+    transferStatus: String,
+    transferIsIncoming: Boolean,
+    transferPaused: Boolean,
+    canPauseTransfer: Boolean,
+    canResumeTransfer: Boolean,
+    onPauseTransfer: () -> Unit,
+    onResumeTransfer: () -> Unit,
     pendingApp: AppShareArchiveInfo?,
     onInstallPendingApp: () -> Unit,
     modifier: Modifier = Modifier
@@ -194,6 +205,20 @@ internal fun NeaRerShareHub(
                     }
                 }
             }
+        }
+
+        if (activeTransferName.isNotBlank()) {
+            ShareTransferProgressCard(
+                fileName = activeTransferName,
+                progress = transferProgress,
+                status = transferStatus,
+                incoming = transferIsIncoming,
+                paused = transferPaused,
+                canPause = canPauseTransfer,
+                canResume = canResumeTransfer,
+                onPause = onPauseTransfer,
+                onResume = onResumeTransfer
+            )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -373,6 +398,78 @@ internal fun NeaRerShareHub(
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)) {
                         Text("Review and install with Android", fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun ShareTransferProgressCard(
+    fileName: String,
+    progress: Float,
+    status: String,
+    incoming: Boolean,
+    paused: Boolean,
+    canPause: Boolean,
+    canResume: Boolean,
+    onPause: () -> Unit,
+    onResume: () -> Unit
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        label = "share-transfer-progress"
+    )
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = SharePanel,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (incoming) Color(0xFF244D4A) else ShareMidnight,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Text(if (incoming) "↓" else "↑", color = ShareGold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (incoming) "Receiving" else if (paused) "Transfer paused" else "Sending", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(fileName, color = ShareMuted, fontSize = 11.sp, maxLines = 1)
+                }
+                Text("${(animatedProgress * 100).toInt()}%", color = ShareGold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(
+                progress = animatedProgress,
+                modifier = Modifier.fillMaxWidth().height(7.dp),
+                color = ShareGold,
+                trackColor = ShareMidnight
+            )
+            Text(
+                when {
+                    paused -> "Your saved progress is safe. Continue when you are ready."
+                    status.contains("verif", ignoreCase = true) -> "Checking the file before it is saved…"
+                    else -> status.take(110)
+                },
+                color = ShareMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+            if (!incoming && (canPause || canResume)) {
+                Button(
+                    onClick = if (canResume) onResume else onPause,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (canResume) ShareGold else Color(0xFF263F61),
+                        contentColor = if (canResume) ShareMidnight else ShareWhite
+                    )
+                ) {
+                    Text(if (canResume) "Continue transfer" else "Pause transfer", fontWeight = FontWeight.Bold)
                 }
             }
         }
