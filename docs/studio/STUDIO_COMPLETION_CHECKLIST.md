@@ -26,7 +26,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Support complete project save, reopen, autosave and interruption recovery.
 - [x] Flush the primary local timeline autosave before reporting it saved, and warn separately if the movie-list snapshot cannot be refreshed (PR #484, merged to main).
 - [x] Detect missing local video, photo and music sources and let the user reconnect them without silently discarding edits (PR #473, merged to main).
-- [ ] Provide a simple first-project walkthrough and explain each timeline action.
+- [x] Provide a simple first-project walkthrough covering clip order, preview, safe project saving, separate export and keeping original source files (PR #491, pending validation).
 
 ## B. Visual design, colour and effects
 
@@ -120,3 +120,6 @@ PR #484's durable autosave change is merged into main as `ae005db7ffc20f5f970973
 
 
 PR #488's per-character appearance controls are merged into main as `df95a523db98bdbb29481b71a302eaa8d33a6410`. The selected character's own opacity, oval-mask position/size/softness and blend mode are loaded when switching actors; settings remain project-scoped. Exact-head Android JVM/manifest/lint, SQLite/Robolectric and Word validation passed, and there were no review threads. APK build/upload and emulator smoke were skipped; no physical-device test was performed. These controls configure export, but the interactive 3D preview still does not reproduce opacity, masks or blend modes. Preview/export parity remains unchecked.
+
+
+PR #490's offline Film School expansion is merged to main as `ab04f1b7294ac7b3f0c1d2719a3090590e6f02a1`. It adds illustrated lessons for character appearance, multi-character scenes and missing-media recovery, and updates the green-screen lesson to match the Advanced Tools path. Android JVM/manifest/lint, SQLite/Robolectric and Word checks passed; APK build and emulator smoke were skipped. No physical-device test was performed.

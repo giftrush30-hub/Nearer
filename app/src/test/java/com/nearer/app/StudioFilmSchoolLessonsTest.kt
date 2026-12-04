@@ -39,6 +39,10 @@ class StudioFilmSchoolLessonsTest {
         assertTrue(lesson.title.contains("first movie", ignoreCase = true))
         assertTrue(lesson.steps.first().contains("Open"))
         assertTrue(lesson.practice.contains("two or three videos"))
+        assertTrue(lesson.steps.any { it.contains("saved on this phone", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("separate finished video", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("does not make a full extra copy", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("play the whole movie", ignoreCase = true) })
     }
     @Test fun beginnerLessonExplainsWhatIsSavedAndHowToContinueLater() {
         val lesson = StudioFilmSchoolLessons.all.first { it.id == "continue-later" }
