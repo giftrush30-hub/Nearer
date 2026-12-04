@@ -671,6 +671,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            override fun onOutgoingTransferRestored(
+                id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean
+            ) {
+                runOnUiThread {
+                    activeOutgoingFileName = name
+                    activeOutgoingFileBytes = sizeBytes
+                    outgoingTransferId = "nearby:$payloadId"
+                    outgoingProgress = 0f
+                    outgoingTransferPaused = paused
+                    chatNotice = if (paused) {
+                        "A paused transfer is ready. Reconnect to the same phone and tap Continue."
+                    } else {
+                        "Restoring your saved transfer to the same phone…"
+                    }
+                }
+            }
             override fun onIncomingHyperTransferOffer(
                 id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer
             ) {
