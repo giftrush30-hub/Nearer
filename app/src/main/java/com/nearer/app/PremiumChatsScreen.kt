@@ -1071,6 +1071,7 @@ private fun PremiumChatsInboxScreen(
     val preferences = remember { context.getSharedPreferences("nearer_chat_inbox", android.content.Context.MODE_PRIVATE) }
     var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
     var showContactRequests by remember { mutableStateOf(false) }
+    var showPrivacySettings by remember { mutableStateOf(false) }
     LaunchedEffect(chatNotice, showContactRequests) {
         contactRequests = ChatContactRequestStore.pending(context)
     }
@@ -1129,6 +1130,14 @@ private fun PremiumChatsInboxScreen(
     fun markConversationUnread(id: String) {
         preferences.edit().putLong("read_through_$id", 0L).apply()
         expandedConversationActions = null
+    }
+
+    if (showPrivacySettings) {
+        PremiumChatPrivacySettingsScreen(
+            onBack = { showPrivacySettings = false },
+            onSaved = { showPrivacySettings = false }
+        )
+        return
     }
 
     if (showContactRequests) {
@@ -1314,6 +1323,20 @@ private fun PremiumChatsInboxScreen(
                             Text("Keep important messages together on this phone", color = mutedInk, fontSize = 10.sp)
                         }
                         Text(savedMessageIds.size.toString(), color = NeaRerPalette.SignatureBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { showPrivacySettings = true },
+                    color = NeaRerPalette.LightSurface,
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Privacy and message expiry", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Choose who can see your profile and when new messages expire", color = mutedInk, fontSize = 10.sp)
+                        }
                         Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
                     }
                 }
@@ -1960,6 +1983,55 @@ private fun PremiumSavedMessagesScreen(
 }
 
 
+@Composable
+private fun PremiumChatPrivacySettingsScreen(
+    onBack: () -> Unit,
+    onSaved: () -> Unit
+) {
+    val context = LocalContext.current
+    val saved = remember { ChatLocalPrivacyStore.profileVisibility(context) }
+    var photo by remember { mutableStateOf(saved.photo) }
+    var about by remember { mutableStateOf(saved.about) }
+    var expiry by remember { mutableStateOf(ChatLocalPrivacyStore.expiryDuration(context)) }
+    val visibilityOptions = ChatPrivacyPolicy.Visibility.values().toList()
+    val expiryOptions = ChatPrivacyPolicy.ExpiryDuration.values().toList()
+    Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(), color = NeaRerPalette.LightCanvas, shape = RoundedCornerShape(22.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(onClick = onBack) { Text("‹ Back", color = NeaRerPalette.SignatureBlue) }
+            Text("Privacy and message expiry", color = NeaRerPalette.LightTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("These choices are saved on this phone. Profile visibility will take effect for other people when profile sharing is connected.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Profile photo", color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                visibilityOptions.forEach { option ->
+                    TextButton(onClick = { photo = option }) { Text((if (photo == option) "✓ " else "") + option.name.lowercase().replace('_', ' '), color = if (photo == option) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted, fontSize = 10.sp) }
+                }
+            }
+            Text("About", color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                visibilityOptions.forEach { option ->
+                    TextButton(onClick = { about = option }) { Text((if (about == option) "✓ " else "") + option.name.lowercase().replace('_', ' '), color = if (about == option) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted, fontSize = 10.sp) }
+                }
+            }
+            Text("Default expiry for new messages", color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            expiryOptions.forEach { option ->
+                val label = when (option) {
+                    ChatPrivacyPolicy.ExpiryDuration.OFF -> "Off"
+                    ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS -> "After 24 hours"
+                    ChatPrivacyPolicy.ExpiryDuration.AFTER_7_DAYS -> "After 7 days"
+                    ChatPrivacyPolicy.ExpiryDuration.AFTER_90_DAYS -> "After 90 days"
+                }
+                TextButton(onClick = { expiry = option }) { Text((if (expiry == option) "✓ " else "") + label, color = if (expiry == option) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted) }
+            }
+            Text("Expiry removes messages from this phone when NeaRer next checks them. It does not erase copies on another phone.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Button(onClick = {
+                val profileSaved = ChatLocalPrivacyStore.saveProfileVisibility(context, ChatPrivacyPolicy.ProfileVisibility(photo, about))
+                val expirySaved = ChatLocalPrivacyStore.saveExpiryDuration(context, expiry)
+                Toast.makeText(context, if (profileSaved && expirySaved) "Privacy choices saved on this phone" else "Some choices could not be saved", Toast.LENGTH_SHORT).show()
+                if (profileSaved && expirySaved) onSaved()
+            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight), shape = RoundedCornerShape(12.dp)) { Text("Save choices", fontWeight = FontWeight.Bold) }
+        }
+    }
+}
 @Composable
 private fun PremiumContactRequestsScreen(
     requests: List<ChatPrivacyPolicy.ContactRequest>,
