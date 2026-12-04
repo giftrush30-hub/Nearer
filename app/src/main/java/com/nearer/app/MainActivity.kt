@@ -2669,10 +2669,17 @@ class MainActivity : ComponentActivity() {
         return false
     }
 
-    private fun isBlockedChatPeer(stablePeerId: String?): Boolean {
-        val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+    private fun blockedChatPeerIds(): Set<String> =
+        getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
             .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
-        return BlockedPeerPolicy.isBlocked(stablePeerId, blockedIds)
+            .mapNotNull(BlockedPeerPolicy::normalize).toSet()
+
+    private fun isBlockedChatPeer(stablePeerId: String?): Boolean =
+        BlockedPeerPolicy.isBlocked(stablePeerId, blockedChatPeerIds())
+
+    private fun allowedChatRecipients(peerIds: Set<String>): Set<String> {
+        val blocked = blockedChatPeerIds()
+        return peerIds.filterNot { BlockedPeerPolicy.isBlocked(it, blocked) }.toSet()
     }
 
     private fun persistMessages(): Boolean {
@@ -2999,8 +3006,10 @@ class MainActivity : ComponentActivity() {
         return false
     }
 
-    private fun sendCommunityToPeerIds(body: String, targetPeerIds: Set<String>): Boolean =
-        nearbyTransport?.sendToPeerIds(body, targetPeerIds) == true
+    private fun sendCommunityToPeerIds(body: String, targetPeerIds: Set<String>): Boolean {
+        val allowed = allowedChatRecipients(targetPeerIds)
+        return allowed.isNotEmpty() && nearbyTransport?.sendToPeerIds(body, allowed) == true
+    }
 
     private fun sendCommunityToNames(body: String, targetNames: Set<String>): Boolean {
         if (nearbyTransport?.sendToNames(body, targetNames) == true) return true
@@ -3086,7 +3095,7 @@ class MainActivity : ComponentActivity() {
         val group = communityGroups.firstOrNull { it.code == code } ?: return
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
         if (group.ownerPeerId != localPeerId) return
-        val recipients = (targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId
+        val recipients = allowedChatRecipients((targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId)
         if (recipients.isEmpty()) return
         val packet = JSONObject()
             .put("type", "group_members")
@@ -3100,7 +3109,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun syncCommunityRostersForPeer(peerId: String) {
-        if (peerId.isBlank()) return
+        if (peerId.isBlank() || isBlockedChatPeer(peerId)) return
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
         communityGroups
             .filter { it.ownerPeerId == localPeerId && peerId in it.memberPeerIds }
@@ -3132,7 +3141,7 @@ class MainActivity : ComponentActivity() {
             communityNotice = "Secure group messaging needs a synced identity roster. The message is saved on this phone."
             return
         }
-        val targetPeerIds = group.memberPeerIds.filter { it != localPeerId }.toSet()
+        val targetPeerIds = allowedChatRecipients(group.memberPeerIds.filter { it != localPeerId }.toSet())
         val localIndex = communityMessages.indexOfFirst { it.id == id }
         val previousDeliveryByPeerId = communityMessages.getOrNull(localIndex)?.deliveryByPeerId.orEmpty()
         val receipts = transport.sendDurableToPeerIdsWithReceipts("NR_COMMUNITY:$packet", targetPeerIds) { queuedCopies ->
