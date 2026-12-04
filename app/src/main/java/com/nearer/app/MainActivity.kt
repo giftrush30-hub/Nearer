@@ -4102,7 +4102,7 @@ class MainActivity : ComponentActivity() {
         val selectedForNearby = hybridConnected
         val expectedPeerId = if (selectedForNearby) hybridConnectedStableId else null
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
-        val targetPeerForBlockCheck = expectedPeerId ?: connectedPeerStableId
+        val targetPeerForBlockCheck = expectedPeerId ?: selectedMeshRecipientId
         if (isBlockedChatPeer(targetPeerForBlockCheck)) {
             chatNotice = "This person is blocked. Unblock them before sending files."
             return
@@ -4436,7 +4436,7 @@ class MainActivity : ComponentActivity() {
     /** Sends a legacy Wi-Fi Direct multi-select basket one file at a time. */
     private fun startNextDirectQueuedFile() {
         if (outgoingTransferId != null || !chatReady) return
-        if (isBlockedChatPeer(connectedPeerStableId)) {
+        if (isBlockedChatPeer(selectedMeshRecipientId ?: hybridConnectedStableId)) {
             chatNotice = "The file queue is paused because this person is blocked. Unblock them before resuming."
             return
         }
@@ -4472,7 +4472,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun sendFile(uri: Uri) {
-        if (isBlockedChatPeer(hybridConnectedStableId ?: connectedPeerStableId)) {
+        if (isBlockedChatPeer(hybridConnectedStableId ?: selectedMeshRecipientId)) {
             chatNotice = "This person is blocked. Unblock them before sending files."
             return
         }
