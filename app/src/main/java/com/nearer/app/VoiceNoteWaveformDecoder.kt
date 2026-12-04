@@ -35,9 +35,10 @@ internal object VoiceNoteWaveformDecoder {
             if (audioTrack < 0 || audioFormat == null) return null
             extractor.selectTrack(audioTrack)
             val mime = audioFormat.getString(MediaFormat.KEY_MIME) ?: return null
-            decoder = MediaCodec.createDecoderByType(mime)
-            decoder.configure(audioFormat, null, null, 0)
-            decoder.start()
+            val codec = MediaCodec.createDecoderByType(mime)
+            decoder = codec
+            codec.configure(audioFormat, null, null, 0)
+            codec.start()
             started = true
 
             val peaks = IntArray(VoiceNoteWaveformPolicy.MAX_SAMPLES)
@@ -50,32 +51,32 @@ internal object VoiceNoteWaveformDecoder {
 
             while (!outputDone && outputBuffers < 100_000) {
                 if (!inputDone) {
-                    val inputIndex = decoder.dequeueInputBuffer(10_000)
+                    val inputIndex = codec.dequeueInputBuffer(10_000)
                     if (inputIndex >= 0) {
-                        val input = decoder.getInputBuffer(inputIndex) ?: return null
+                        val input = codec.getInputBuffer(inputIndex) ?: return null
                         input.clear()
                         val sampleSize = extractor.readSampleData(input, 0)
                         if (sampleSize < 0) {
-                            decoder.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
                             val sampleTime = extractor.sampleTime.coerceAtLeast(0L)
-                            decoder.queueInputBuffer(inputIndex, 0, sampleSize, sampleTime, 0)
+                            codec.queueInputBuffer(inputIndex, 0, sampleSize, sampleTime, 0)
                             extractor.advance()
                         }
                     }
                 }
 
-                val outputIndex = decoder.dequeueOutputBuffer(info, 10_000)
+                val outputIndex = codec.dequeueOutputBuffer(info, 10_000)
                 if (outputIndex >= 0) {
                     if (info.size > 0) {
-                        val output = decoder.getOutputBuffer(outputIndex)
+                        val output = codec.getOutputBuffer(outputIndex)
                         if (output != null) {
                             val data = output.duplicate().order(ByteOrder.nativeOrder())
                             data.position(info.offset)
                             data.limit(info.offset + info.size)
                             val pcmEncoding = runCatching {
-                                decoder.outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                                codec.outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
                             }.getOrDefault(AudioFormat.ENCODING_PCM_16BIT)
                             val bucket = ((info.presentationTimeUs.coerceAtLeast(0L) * peaks.size) / durationUs)
                                 .toInt().coerceIn(0, peaks.lastIndex)
@@ -97,7 +98,7 @@ internal object VoiceNoteWaveformDecoder {
                         }
                     }
                     outputDone = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                    decoder.releaseOutputBuffer(outputIndex, false)
+                    codec.releaseOutputBuffer(outputIndex, false)
                     outputBuffers++
                 } else if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     // The next output buffer uses the decoder's actual PCM format.
