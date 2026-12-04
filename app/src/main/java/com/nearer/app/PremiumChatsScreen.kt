@@ -149,6 +149,7 @@ internal fun PremiumChatsScreen(
     }
 
     var recipientMenuExpanded by remember { mutableStateOf(false) }
+    var chatHeaderMenuExpanded by remember { mutableStateOf(false) }
     var replyingTo by remember(selectedMeshRecipientId) { mutableStateOf<ChatMessage?>(null) }
     var editingMessage by remember(selectedMeshRecipientId) { mutableStateOf<ChatMessage?>(null) }
     var expandedMessageActions by remember { mutableStateOf<String?>(null) }
@@ -210,32 +211,69 @@ internal fun PremiumChatsScreen(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("‹  All chats", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onBackToInbox).padding(vertical = 3.dp))
-            Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = NeaRerPalette.Midnight,
+            shape = RoundedCornerShape(20.dp)
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Read receipts", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "‹",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 27.sp,
+                    modifier = Modifier.clickable(onClick = onBackToInbox).padding(horizontal = 4.dp, vertical = 2.dp)
+                )
+                Surface(color = NeaRerPalette.Gold, shape = CircleShape, modifier = Modifier.size(43.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(activeName?.take(1)?.uppercase() ?: "N", color = NeaRerPalette.Midnight, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(activeName ?: "Your nearby circle", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        if (readReceiptsEnabled) "Show when you have read a message." else "Read receipts are turned off.",
-                        color = Muted, fontSize = 10.sp
+                        when {
+                            selectedRecipientUnavailable -> "Not connected"
+                            selectedRecipient?.isDirect == true -> "Nearby"
+                            selectedRecipient != null -> "Reachable through trusted nearby people"
+                            chatReady -> "Connected"
+                            else -> "Not connected"
+                        },
+                        color = if (chatAvailable) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
+                        fontSize = 11.sp
                     )
                 }
-                Switch(checked = readReceiptsEnabled, onCheckedChange = onReadReceiptsEnabledChange)
+                Box {
+                    Text(
+                        "⋮",
+                        color = NeaRerPalette.Gold,
+                        fontSize = 23.sp,
+                        modifier = Modifier.clickable { chatHeaderMenuExpanded = true }.padding(horizontal = 5.dp, vertical = 4.dp)
+                    )
+                    DropdownMenu(
+                        expanded = chatHeaderMenuExpanded,
+                        onDismissRequest = { chatHeaderMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(if (readReceiptsEnabled) "Turn read receipts off" else "Turn read receipts on") },
+                            onClick = {
+                                onReadReceiptsEnabledChange(!readReceiptsEnabled)
+                                chatHeaderMenuExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Message alert settings") },
+                            onClick = {
+                                onRequestNotifications()
+                                chatHeaderMenuExpanded = false
+                            }
+                        )
+                    }
+                }
             }
-            Button(
-                onClick = onRequestNotifications,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-            ) { Text("Enable private message alerts", fontSize = 11.sp) }
-            Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Private conversations, closer than ever.", color = Muted, fontSize = 13.sp)
         }
 
         Surface(
