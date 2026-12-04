@@ -690,6 +690,18 @@ class MainActivity : ComponentActivity() {
                     ReceivedFileNotification.show(this@MainActivity, name, file.length())
                 }
             }
+            override fun onFileTransferSaved(id: String, payloadId: Long, name: String) {
+                runOnUiThread {
+                    val previous = groupShareProgress[id] ?: return@runOnUiThread
+                    groupShareProgress[id] = previous.copy(progress = 1f, status = "Saved")
+                    if (groupShareProgress.isNotEmpty() && groupShareProgress.values.all { it.status == "Saved" }) {
+                        outgoingTransferId = null
+                        outgoingProgress = 0f
+                        outgoingTransferPaused = false
+                        chatNotice = "Files sent and saved on all selected phones."
+                    }
+                }
+            }
             override fun onFileStatus(message: String) {
                 runOnUiThread {
                     chatNotice = message
