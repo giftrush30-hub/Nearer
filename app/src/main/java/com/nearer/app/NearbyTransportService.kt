@@ -292,7 +292,7 @@ class NearbyTransportService : Service() {
             }
             // Notify only after durable inbox commit. The text remains generic for lock-screen privacy.
             if (ChatNotificationPolicy.isUserVisibleMessageBody(body)) {
-                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, conversationId = entry.peerId)
+                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, conversationId = notificationConversationId(entry))
             }
             // The encrypted inbox is the durable delivery boundary; acknowledge only after it commits.
             val dedupeCommitted = runCatching { acknowledge() }.getOrDefault(false)
@@ -558,6 +558,16 @@ class NearbyTransportService : Service() {
             }
             dispatchInboxEntry(entry, dedupeCommitted)
         }
+    }
+
+    private fun notificationConversationId(entry: NearbyIncomingMessageInbox.Entry): String {
+        if (!entry.body.startsWith("NR_COMMUNITY:")) return entry.peerId
+        val packet = runCatching { JSONObject(entry.body.removePrefix("NR_COMMUNITY:")) }.getOrNull()
+            ?: return entry.peerId
+        val code = packet.optString("code")
+        return if (packet.optString("type") == "group_message" &&
+            code.length == 6 && code.all(Char::isDigit)
+        ) "group:$code" else entry.peerId
     }
 
     private fun mayAcceptIncomingPeer(peerId: String?): Boolean {
