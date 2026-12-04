@@ -379,8 +379,8 @@ class MainActivity : ComponentActivity() {
                     hybridConnectedEndpoint = null
                     hybridConnectedStableId = null
                     if (outgoingTransferId?.startsWith("nearby:") == true) {
-                        outgoingTransferId = null
-                        outgoingProgress = 0f
+                        outgoingTransferPaused = true
+                        chatNotice = "Connection ended. Your saved transfer can continue when the same phone reconnects."
                     }
                     activeGame = activeGame?.let { it.copy(ready = false) }
                     incomingGameInvite = null
@@ -610,6 +610,7 @@ class MainActivity : ComponentActivity() {
                         if (outgoingTransferId?.startsWith("hyper:") != true) {
                             outgoingTransferId = "nearby:$payloadId"
                         }
+                        outgoingTransferPaused = false
                     }
                     val fraction = snapshot.progressFraction
                         ?: if (total > 0L) (transferred.toDouble() / total.toDouble()).coerceIn(0.0, 1.0).toFloat()
@@ -678,6 +679,18 @@ class MainActivity : ComponentActivity() {
             override fun onFileStatus(message: String) {
                 runOnUiThread {
                     chatNotice = message
+                    if (message.startsWith("Transfer paused.") ||
+                        message.startsWith("HyperTransfer paused safely") ||
+                        message.startsWith("Nearby outgoing file transfer paused") ||
+                        message.startsWith("Connection ended. Your saved transfer")) {
+                        outgoingTransferPaused = true
+                    }
+                    if (message.startsWith("Continuing your transfer") ||
+                        message.startsWith("Resuming") ||
+                        message.startsWith("File sent to the nearby phone") ||
+                        message.startsWith("Verified and saved on the recipient's phone:")) {
+                        outgoingTransferPaused = false
+                    }
                     if (message.startsWith("File sent to the nearby phone") ||
                         message.startsWith("Nearby file transfer failed") ||
                         message.startsWith("Nearby file transfer paused") ||
@@ -789,6 +802,7 @@ class MainActivity : ComponentActivity() {
     private val cancelledOutgoingTransfers = ConcurrentHashMap.newKeySet<String>()
     private var outgoingTransferId by mutableStateOf<String?>(null)
     private var outgoingProgress by mutableStateOf(0f)
+    private var outgoingTransferPaused by mutableStateOf(false)
     // ContentResolver calls can block on remote/document providers; keep selection checks off the UI thread.
     private var fileSelectionCheckPending by mutableStateOf(false)
     private var nearbyQueueMetadataLookupPending by mutableStateOf(false)
@@ -3911,6 +3925,7 @@ class MainActivity : ComponentActivity() {
             if (payloadId != null) nearbyServiceBinder?.cancelHyperTransferTcpFile(payloadId)
             outgoingTransferId = null
             outgoingProgress = 0f
+            outgoingTransferPaused = false
             chatNotice = "Cancelling secure HyperTransfer…"
             return
         }
@@ -3920,6 +3935,7 @@ class MainActivity : ComponentActivity() {
             if (payloadId != null && endpoint != null) nearbyTransport?.cancelFile(payloadId)
             outgoingTransferId = null
             outgoingProgress = 0f
+            outgoingTransferPaused = false
             val oldCurrent = currentNearbyQueuedFile
             val oldPending = pendingNearbyFileQueue.toList()
             val oldTotal = nearbyQueueTotal
@@ -5733,6 +5749,25 @@ private fun NeaRerHome(
                         openSendSession = null
                         File(context.cacheDir, "opensend").deleteRecursively()
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
+                    },
+                    activeTransferName = if (outgoingTransferId != null) activeOutgoingFileName else incomingTransferName.orEmpty(),
+                    transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
+                    transferStatus = chatNotice,
+                    transferIsIncoming = outgoingTransferId == null,
+                    transferPaused = outgoingTransferPaused,
+                    canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
+                    canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
+                    onPauseTransfer = {
+                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                        if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) {
+                            outgoingTransferPaused = true
+                        }
+                    },
+                    onResumeTransfer = {
+                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                        if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) {
+                            outgoingTransferPaused = false
+                        }
                     },
                     pendingApp = pendingAppShare,
                     onInstallPendingApp = installPendingApp
