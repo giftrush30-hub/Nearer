@@ -70,6 +70,7 @@ internal fun PremiumChatsScreen(
     onJoinGroup: (String) -> Unit,
     onSelectGroup: (String) -> Unit,
     onSendGroupMessage: (String) -> Unit,
+    onBroadcast: (String) -> Unit,
     onMarkGroupRead: (String) -> Unit,
     connectionEpoch: Int,
     chatNotice: String,
@@ -127,6 +128,7 @@ internal fun PremiumChatsScreen(
             onJoinGroup = onJoinGroup,
             onSelectGroup = onSelectGroup,
             onSendGroupMessage = onSendGroupMessage,
+            onBroadcast = onBroadcast,
             onMarkGroupRead = onMarkGroupRead,
             isChatVisible = isChatVisible,
             connectionEpoch = connectionEpoch,
@@ -901,6 +903,7 @@ private fun PremiumChatsInboxScreen(
     onJoinGroup: (String) -> Unit,
     onSelectGroup: (String) -> Unit,
     onSendGroupMessage: (String) -> Unit,
+    onBroadcast: (String) -> Unit,
     onMarkGroupRead: (String) -> Unit,
     isChatVisible: Boolean,
     connectionEpoch: Int,
@@ -973,6 +976,7 @@ private fun PremiumChatsInboxScreen(
             onJoinGroup = onJoinGroup,
             onSelectGroup = onSelectGroup,
             onSendGroupMessage = onSendGroupMessage,
+            onBroadcast = onBroadcast,
             onMarkGroupRead = onMarkGroupRead,
             isChatVisible = isChatVisible,
             connectionEpoch = connectionEpoch,
@@ -1307,6 +1311,7 @@ private fun PremiumChatsGroupsScreen(
     onJoinGroup: (String) -> Unit,
     onSelectGroup: (String) -> Unit,
     onSendGroupMessage: (String) -> Unit,
+    onBroadcast: (String) -> Unit,
     onMarkGroupRead: (String) -> Unit,
     isChatVisible: Boolean,
     connectionEpoch: Int,
@@ -1316,6 +1321,7 @@ private fun PremiumChatsGroupsScreen(
     var groupName by remember { mutableStateOf("") }
     var inviteCode by remember { mutableStateOf("") }
     var messageDraft by remember(selectedGroupCode) { mutableStateOf("") }
+    var broadcastDraft by remember { mutableStateOf("") }
     val selected = groups.firstOrNull { it.code == selectedGroupCode }
 
     LaunchedEffect(selectedGroupCode, messages.size, selected?.memberPeerIds, isChatVisible, connectionEpoch, readReceiptsEnabled) {
@@ -1432,6 +1438,33 @@ private fun PremiumChatsGroupsScreen(
                                     Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 23.sp)
                                 }
                             }
+                        }
+                    }
+
+                    Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("QUICK MESSAGE NEARBY", color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            OutlinedTextField(
+                                value = broadcastDraft,
+                                onValueChange = { broadcastDraft = it.take(500) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                placeholder = { Text("Send a short message to connected people") },
+                                shape = RoundedCornerShape(13.dp)
+                            )
+                            Button(
+                                onClick = {
+                                    if (broadcastDraft.isNotBlank()) {
+                                        onBroadcast(broadcastDraft.trim())
+                                        broadcastDraft = ""
+                                    }
+                                },
+                                enabled = broadcastDraft.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(13.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.Gold)
+                            ) { Text("Send nearby message", fontWeight = FontWeight.Bold) }
+                            Text("Only NeaRer phones connected right now receive this message.", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp, lineHeight = 15.sp)
                         }
                     }
                 } else {
