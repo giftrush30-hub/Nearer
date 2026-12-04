@@ -314,13 +314,14 @@ internal fun PremiumChatsScreen(
                     Text(activeName ?: "Your nearby circle", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         when {
+                            selectedPeerBlocked -> "Blocked on this phone"
                             selectedRecipientUnavailable -> "Not connected"
                             selectedRecipient?.isDirect == true -> "Nearby"
                             selectedRecipient != null -> "Reachable through trusted nearby people"
                             chatReady -> "Connected"
                             else -> "Not connected"
                         },
-                        color = if (chatAvailable) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
+                        color = if (selectedPeerBlocked) Color(0xFFE6A0A0) else if (chatAvailable) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
                         fontSize = 11.sp
                     )
                 }
