@@ -561,15 +561,8 @@ class NearbyTransportService : Service() {
         }
     }
 
-    private fun notificationConversationId(entry: NearbyIncomingMessageInbox.Entry): String {
-        if (!entry.body.startsWith("NR_COMMUNITY:")) return entry.peerId
-        val packet = runCatching { JSONObject(entry.body.removePrefix("NR_COMMUNITY:")) }.getOrNull()
-            ?: return entry.peerId
-        val code = packet.optString("code")
-        return if (packet.optString("type") == "group_message" &&
-            code.length == 6 && code.all { it.isDigit() }
-        ) "group:$code" else entry.peerId
-    }
+    private fun notificationConversationId(entry: NearbyIncomingMessageInbox.Entry): String =
+        ChatNotificationPolicy.conversationId(entry.peerId, entry.body)
 
     private fun mayAcceptIncomingPeer(peerId: String?): Boolean {
         val normalized = BlockedPeerPolicy.normalize(peerId) ?: return false
