@@ -201,6 +201,12 @@ class NearbyTransportService : Service() {
 
     private fun inboxKey(peerId: String, messageId: String): String = "${NeaRerIdentity.normalize(peerId).orEmpty()}|$messageId"
 
+    private fun isPeerBlocked(peerId: String?): Boolean {
+        val blockedIds = applicationContext.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        return BlockedPeerPolicy.isBlocked(peerId, blockedIds)
+    }
+
     private val serviceListener = object : NearbyConnectionsTransport.ListenerAdapter() {
         override fun onStatus(message: String) {
             lastStatus = message
@@ -217,6 +223,10 @@ class NearbyTransportService : Service() {
 
         override fun onRequest(id: String, name: String, token: String) {
             val peerId = nearbyTransport.stableIdentityForEndpoint(id)
+            if (isPeerBlocked(peerId)) {
+                nearbyTransport.reject(id)
+                return
+            }
             val listener = uiListener
             if (listener != null) {
                 listener.onRequest(id, name, token)
@@ -253,8 +263,13 @@ class NearbyTransportService : Service() {
             replyToSender: String?,
             acknowledge: () -> Boolean
         ) {
+            val peerId = nearbyTransport.stableIdentityForEndpoint(id)
+            if (isPeerBlocked(peerId)) {
+                val acknowledged = runCatching { acknowledge() }.getOrDefault(false)
+                if (!acknowledged && peerId.isNotBlank()) nearbyTransport.releasePendingIncomingMessage(peerId, messageId)
+                return
+            }
             if (body.startsWith("NR_TYPING:")) {
-                val peerId = nearbyTransport.stableIdentityForEndpoint(id)
                 val listener = uiListener
                 if (listener != null && peerId.isNotBlank()) {
                     runCatching {
@@ -268,7 +283,6 @@ class NearbyTransportService : Service() {
                 }
                 return
             }
-            val peerId = nearbyTransport.stableIdentityForEndpoint(id)
             if (peerId.isBlank()) {
                 nearbyTransport.releasePendingIncomingMessage(messageId)
                 return
@@ -311,6 +325,11 @@ class NearbyTransportService : Service() {
             replyToSender: String?,
             acknowledge: () -> Boolean
         ) {
+            if (isPeerBlocked(originPeerId)) {
+                val acknowledged = runCatching { acknowledge() }.getOrDefault(false)
+                if (!acknowledged) nearbyTransport.releasePendingIncomingMessage(originPeerId, messageId)
+                return
+            }
             if (body.startsWith("NR_TYPING:")) {
                 val listener = uiListener
                 if (listener != null) {
