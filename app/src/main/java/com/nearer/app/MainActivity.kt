@@ -503,7 +503,10 @@ class MainActivity : ComponentActivity() {
                                 conversationName = senderName,
                                 replyToMessageId = replyToMessageId,
                                 replyToPreview = replyToPreview,
-                                replyToSender = replyToSender
+                                replyToSender = replyToSender,
+                                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                                )
                             ))
                             safelyStored = persistMessages()
                             if (safelyStored) {
@@ -579,7 +582,10 @@ class MainActivity : ComponentActivity() {
                                 messageId, body, outgoing = false, delivery = "Received",
                                 conversationId = originPeerId, conversationName = senderName,
                                 replyToMessageId = replyToMessageId, replyToPreview = replyToPreview,
-                                replyToSender = replyToSender
+                                replyToSender = replyToSender,
+                                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                                )
                             ))
                             safelyStored = persistMessages()
                             if (safelyStored) {
@@ -2023,6 +2029,7 @@ class MainActivity : ComponentActivity() {
                                     readReceiptSentAt = item.optLong("readReceiptSentAt", 0L).coerceAtLeast(0L),
                                     deletedForEveryone = item.optBoolean("deletedForEveryone", false),
                                     deletedAt = item.optLong("deletedAt", 0L).coerceAtLeast(0L),
+                                    expiresAtMillis = if (item.isNull("expiresAtMillis")) null else item.optLong("expiresAtMillis", 0L).takeIf { it > 0L },
                                     reactions = item.optJSONObject("reactions")?.let { reactionObject ->
                                         buildMap {
                                             val keys = reactionObject.keys()
@@ -2049,8 +2056,12 @@ class MainActivity : ComponentActivity() {
             // Apply the snapshot on the main thread. Any live entries win for matching IDs.
             val merged = ChatHistoryRestorePolicy.merge(restored, chatMessages.toList())
             chatMessages.clear()
-            chatMessages.addAll(merged)
-            merged.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
+            val nowMillis = System.currentTimeMillis()
+            chatMessages.addAll(merged.filterNot { message ->
+                message.expiresAtMillis?.let { it <= nowMillis } == true
+            })
+            if (chatMessages.size != merged.size) persistMessages()
+            chatMessages.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
             chatHistoryRestorePending = false
             trimChatMessages()
         }
@@ -2786,6 +2797,7 @@ class MainActivity : ComponentActivity() {
                     .put("readReceiptSentAt", message.readReceiptSentAt)
                     .put("deletedForEveryone", message.deletedForEveryone)
                     .put("deletedAt", message.deletedAt)
+                    .put("expiresAtMillis", message.expiresAtMillis ?: JSONObject.NULL)
                     .put("reactions", JSONObject(message.reactions)))
             }
             // commit() is intentional here: a delivery receipt must follow the disk write,
@@ -2848,7 +2860,10 @@ class MainActivity : ComponentActivity() {
                 conversationId = meshRecipient.peerId,
                 conversationName = meshRecipient.displayName,
                 replyToMessageId = replyQuote?.messageId, replyToPreview = replyQuote?.preview,
-                replyToSender = replyQuote?.sender
+                replyToSender = replyQuote?.sender,
+                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                )
             ))
             if (!persistMessages()) {
                 chatMessages.removeAll { it.id == id }
@@ -2896,7 +2911,10 @@ class MainActivity : ComponentActivity() {
                 conversationId = nearbyTransport?.stableIdentityForEndpoint(targetEndpoint).orEmpty(),
                 conversationName = nearbyTransport?.displayNameForEndpoint(targetEndpoint).orEmpty(),
                 replyToMessageId = replyQuote?.messageId, replyToPreview = replyQuote?.preview,
-                replyToSender = replyQuote?.sender
+                replyToSender = replyQuote?.sender,
+                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                )
             ))
             if (!persistMessages()) {
                 chatMessages.removeAll { it.id == id }
@@ -6345,7 +6363,8 @@ internal data class ChatMessage(
     val readAt: Long = 0L,
     val readReceiptSentAt: Long = 0L,
     val deletedForEveryone: Boolean = false,
-    val deletedAt: Long = 0L
+    val deletedAt: Long = 0L,
+    val expiresAtMillis: Long? = null
 )
 
 private fun isNeaRerAppBundle(file: File): Boolean {
