@@ -18,7 +18,7 @@ This file tracks what the current Chats feature branch actually implements. It i
 - Received audio files can be played in the conversation.
 
 Remaining voice-note gaps:
-- No waveform is shown because no real waveform renderer is connected.
+- The recording composer now draws a live amplitude waveform from Android's microphone level and keeps that preview visible while the user reviews the recording. The samples are temporary UI state; they are not stored in chat history or reconstructed for received recordings.
 - The duration currently comes from the recording timer; it is not yet stored as a first-class attachment field in chat history.
 
 ### Privacy and notifications
