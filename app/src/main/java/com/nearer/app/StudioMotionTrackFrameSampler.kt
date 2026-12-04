@@ -1,0 +1,93 @@
+package com.nearer.app
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import kotlin.math.ceil
+
+internal data class StudioSampledMotionFrames(
+    val frames: List<StudioGrayFrame>,
+    val frameIntervalMs: Long
+)
+
+/**
+ * Reads a short, evenly spaced set of small grayscale frames from a local video.
+ * The source is never changed and each decoded bitmap is released immediately.
+ */
+internal object StudioMotionTrackFrameSampler {
+    const val MAX_FRAMES = 128
+    const val MAX_CLIP_DURATION_MS = 127_000L
+    const val MAX_FRAME_DIMENSION = 160
+
+    fun frameIntervalMs(durationMs: Long): Long {
+        require(durationMs in 1_000L..MAX_CLIP_DURATION_MS) {
+            "Motion tracking supports video sections from 1 second up to 2 minutes 7 seconds. Trim the clip first."
+        }
+        return ceil(durationMs.toDouble() / (MAX_FRAMES - 1).toDouble()).toLong().coerceAtLeast(1L)
+    }
+
+    fun sample(
+        context: Context,
+        uri: Uri,
+        sourceStartMs: Long,
+        sourceEndMs: Long
+    ): StudioSampledMotionFrames {
+        val durationMs = sourceEndMs - sourceStartMs
+        val intervalMs = frameIntervalMs(durationMs)
+        val frameCount = (durationMs / intervalMs + 1L).toInt().coerceIn(2, MAX_FRAMES)
+        val retriever = MediaMetadataRetriever()
+        val frames = ArrayList<StudioGrayFrame>(frameCount)
+        var targetWidth = 0
+        var targetHeight = 0
+        try {
+            retriever.setDataSource(context, uri)
+            repeat(frameCount) { index ->
+                val sourceTimeMs = Math.addExact(sourceStartMs, Math.multiplyExact(index.toLong(), intervalMs))
+                val bitmap = retriever.getFrameAtTime(
+                    Math.multiplyExact(sourceTimeMs, 1_000L),
+                    MediaMetadataRetriever.OPTION_CLOSEST
+                ) ?: error("NeaRer could not read video frame ${index + 1}. Try another clip or trim a shorter part.")
+                try {
+                    if (index == 0) {
+                        val scale = minOf(
+                            1f,
+                            MAX_FRAME_DIMENSION.toFloat() / bitmap.width,
+                            MAX_FRAME_DIMENSION.toFloat() / bitmap.height
+                        )
+                        targetWidth = (bitmap.width * scale).toInt().coerceAtLeast(1)
+                        targetHeight = (bitmap.height * scale).toInt().coerceAtLeast(1)
+                        require(targetWidth > 8 && targetHeight > 8) {
+                            "This video is too small for motion tracking. Use a clearer video."
+                        }
+                    }
+                    val scaled = if (bitmap.width == targetWidth && bitmap.height == targetHeight) {
+                        bitmap
+                    } else {
+                        Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
+                    }
+                    try {
+                        val pixels = IntArray(targetWidth * targetHeight)
+                        scaled.getPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
+                        val gray = ByteArray(pixels.size) { pixelIndex ->
+                            val color = pixels[pixelIndex]
+                            val red = (color shr 16) and 0xFF
+                            val green = (color shr 8) and 0xFF
+                            val blue = color and 0xFF
+                            ((red * 77 + green * 150 + blue * 29) shr 8).toByte()
+                        }
+                        frames += StudioGrayFrame(targetWidth, targetHeight, gray)
+                    } finally {
+                        if (scaled !== bitmap) scaled.recycle()
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        } finally {
+            retriever.release()
+        }
+        require(frames.size >= 2) { "NeaRer needs at least two video frames to track movement." }
+        return StudioSampledMotionFrames(frames, intervalMs)
+    }
+}
