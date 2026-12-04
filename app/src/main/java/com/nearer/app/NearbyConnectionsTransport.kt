@@ -880,6 +880,7 @@ internal object IncomingFilePayloadPolicy {
                             file.temporarySourceFile?.delete()
                         }
                     }
+                    listener.onFileTransferSaved(id, payloadId, name)
                     listener.onFileStatus("File sent to the nearby phone: " + name)
                 }
             } else {
