@@ -11,4 +11,9 @@ internal object VoiceNoteWaveformPolicy {
 
     fun append(samples: List<Float>, next: Float): List<Float> =
         (samples + next.coerceIn(0.04f, 1f)).takeLast(MAX_SAMPLES)
+    /** Formats media time from the container/player, not the recording timer. */
+    fun formatDuration(durationMillis: Long): String {
+        val seconds = durationMillis.coerceAtLeast(0L) / 1_000L
+        return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+    }
 }
