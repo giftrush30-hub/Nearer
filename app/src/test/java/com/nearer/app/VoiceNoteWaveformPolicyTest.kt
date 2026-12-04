@@ -13,6 +13,12 @@ class VoiceNoteWaveformPolicyTest {
         assertTrue(VoiceNoteWaveformPolicy.normalizeAmplitude(8_000) in 0.04f..1f)
     }
 
+    @Test fun durationFormattingUsesActualWholeSecondsAndHandlesInvalidValues() {
+        assertEquals("0:00", VoiceNoteWaveformPolicy.formatDuration(-1L))
+        assertEquals("0:09", VoiceNoteWaveformPolicy.formatDuration(9_999L))
+        assertEquals("1:00", VoiceNoteWaveformPolicy.formatDuration(60_000L))
+        assertEquals("61:01", VoiceNoteWaveformPolicy.formatDuration(3_661_000L))
+    }
     @Test fun appendingKeepsOnlyTheNewestBoundedSamples() {
         val original = (1..VoiceNoteWaveformPolicy.MAX_SAMPLES).map { 0.5f }
         val result = VoiceNoteWaveformPolicy.append(original, 0.9f)
