@@ -702,6 +702,24 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            override fun onFileTransferFailed(id: String, name: String, reason: String) {
+                runOnUiThread {
+                    val previous = groupShareProgress[id]
+                    if (previous != null) {
+                        groupShareProgress[id] = previous.copy(status = "Not sent: " + reason.take(70))
+                        if (groupShareProgress.isNotEmpty() &&
+                            groupShareProgress.values.all { it.status == "Saved" || it.status.startsWith("Not sent:") }) {
+                            outgoingTransferId = null
+                            outgoingProgress = 0f
+                            chatNotice = "Group transfer finished. Check which phones saved the files."
+                        }
+                    } else if (outgoingTransferId == "bundle:preparing") {
+                        outgoingTransferId = null
+                        outgoingProgress = 0f
+                        chatNotice = "Could not prepare the selected files: " + reason
+                    }
+                }
+            }
             override fun onFileStatus(message: String) {
                 runOnUiThread {
                     chatNotice = message
