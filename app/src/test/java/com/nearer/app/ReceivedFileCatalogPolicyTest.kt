@@ -15,6 +15,67 @@ class ReceivedFileCatalogPolicyTest {
         assertEquals(entries, ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(entries)))
     }
 
+    @Test fun v1CatalogMigratesWithoutInventingConversationIdentity() {
+        val legacy = "nearer-received-v1\n" +
+            "bW92aWUubXA0|" + "c2FmZS5tcDQ|" + "12|" + "34|" + "0"
+        val decoded = ReceivedFileCatalogPolicy.decode(legacy)
+        assertEquals(1, decoded.size)
+        assertNull(decoded.single().conversationId)
+    }
+
+    @Test fun v3CatalogPersistsConversationAndVoiceDuration() {
+        val entry = ReceivedFileCatalogPolicy.create("NeaRer_Voice_test.m4a", "voice.m4a", 10L, 20L, false, "PEER123", 12_345L)!!
+        val restored = ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(listOf(entry))).single()
+        assertEquals("PEER123", restored.conversationId)
+        assertEquals(12_345L, restored.voiceNoteDurationMillis)
+    }
+
+    @Test fun v2CatalogMigratesConversationWithoutDuration() {
+        val legacy = "nearer-received-v2\n" + "bW92aWUubXA0|c2FmZS5tcDQ|12|34|0|UEVFUkVS"
+        val decoded = ReceivedFileCatalogPolicy.decode(legacy)
+        assertEquals(1, decoded.size)
+        assertEquals("PEERER", decoded.single().conversationId)
+        assertNull(decoded.single().voiceNoteDurationMillis)
+    }
+
+    @Test fun v3CatalogMigratesDurationWithoutWaveform() {
+        val legacy = "nearer-received-v3\n" + "bW92aWUubXA0|c2FmZS5tcDQ|12|34|0|UEVFUkVS|12345"
+        val decoded = ReceivedFileCatalogPolicy.decode(legacy)
+        assertEquals(1, decoded.size)
+        assertEquals(12_345L, decoded.single().voiceNoteDurationMillis)
+        assertNull(decoded.single().voiceNoteWaveform)
+    }
+
+    @Test fun waveformSamplesRoundTripWithinTheBoundedRange() {
+        val waveform = listOf(0.04f, 0.25f, 0.5f, 1f)
+        val entry = ReceivedFileCatalogPolicy.create("NeaRer_Voice_test.m4a", "voice.m4a", 10L, 20L, false, "PEER123", 12_345L, waveform)!!
+        val restored = ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(listOf(entry))).single()
+        assertEquals(waveform.size, restored.voiceNoteWaveform?.size)
+        assertEquals(0.04f, restored.voiceNoteWaveform!!.first(), 0.01f)
+        assertEquals(1f, restored.voiceNoteWaveform!!.last(), 0.01f)
+    }
+
+    @Test fun v2CatalogPersistsConversationIdentity() {
+        val entry = ReceivedFileCatalogPolicy.create("voice.m4a", "voice.m4a", 10L, 20L, false, "PEER123")!!
+        assertEquals("PEER123", ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(listOf(entry))).single().conversationId)
+    }
+
+    @Test fun catalogBoundsWaveformAndRejectsOutOfRangeDuration() {
+        val samples = (0 until 60).map { if (it == 0) Float.NaN else (it / 10f) }
+        val entry = ReceivedFileCatalogPolicy.create(
+            "NeaRer_Voice_test.m4a", "voice.m4a", 10L, 20L, false,
+            "PEER123", 700_000L, samples
+        )!!
+        assertNull(entry.voiceNoteDurationMillis)
+        assertEquals(VoiceNoteWaveformPolicy.MAX_SAMPLES, entry.voiceNoteWaveform?.size)
+        assertEquals(0.04f, entry.voiceNoteWaveform!!.first(), 0.0001f)
+        assertEquals(1f, entry.voiceNoteWaveform!!.last(), 0.0001f)
+    }
+
+    @Test fun catalogSanitizesInvalidConversationIdentity() {
+        val entry = ReceivedFileCatalogPolicy.create("file.txt", "file.txt", 1L, 1L, false, "  ")!!
+        assertNull(entry.conversationId)
+    }
     @Test fun restoresLegacyNamesWithAndWithoutUuidPrefixes() {
         assertEquals("movie.mp4", ReceivedFileCatalogPolicy.legacyDisplayName("1712345678-movie.mp4"))
         assertEquals("movie.mp4", ReceivedFileCatalogPolicy.legacyDisplayName("1712345678-a1b2c3d4-movie.mp4"))
