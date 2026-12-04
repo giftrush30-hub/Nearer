@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -566,7 +567,7 @@ class NearbyTransportService : Service() {
             ?: return entry.peerId
         val code = packet.optString("code")
         return if (packet.optString("type") == "group_message" &&
-            code.length == 6 && code.all(Char::isDigit)
+            code.length == 6 && code.all { it.isDigit() }
         ) "group:$code" else entry.peerId
     }
 
