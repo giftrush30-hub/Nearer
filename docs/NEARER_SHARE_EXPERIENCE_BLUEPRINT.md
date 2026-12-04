@@ -304,6 +304,7 @@ This sweep is a comparison snapshot, not a declaration that every one of the 59 
 
 ### Batch F — group and computer sharing
 - Implemented in this batch: choose multiple already-connected phones and send the same bundle to each, with a separate progress bar and save result per phone.
+- Improved: every selected phone remains visible in the result, including phones that disconnect or fail to start; these are clearly marked as not sent instead of silently disappearing.
 - Existing phone-to-computer sharing is available through the temporary local OpenSend Wi-Fi/browser download page and QR flow, with explicit start/stop.
 - Group sharing does not silently connect to unapproved phones. The local browser page is not end-to-end encrypted and is intended only for trusted nearby users.
 
@@ -311,6 +312,7 @@ This sweep is a comparison snapshot, not a declaration that every one of the 59 
 
 ### Batch G — Chat and Flash integration
 - Implemented: Chat's existing attachment picker reuses the same `sendFiles` callback and transfer system; multi-file selections use the same manifest-backed bundle path.
+- Refined the Share and File Centre wording to use short, familiar words; group progress shows simple statuses such as Getting files ready, Sending, Saved on this phone, or Not sent.
 - Flash remains separate and disabled until relay security and delivery acceptance are signed off.
 
 **Still required:** full chat block/mute/trust policy parity, no false delivery receipt, and relay security review.
