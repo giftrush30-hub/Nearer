@@ -26,7 +26,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Support complete project save, reopen, autosave and interruption recovery.
 - [x] Flush the primary local timeline autosave before reporting it saved, and warn separately if the movie-list snapshot cannot be refreshed (PR #484, merged to main).
 - [x] Detect missing local video, photo and music sources and let the user reconnect them without silently discarding edits (PR #473, merged to main).
-- [x] Provide a simple first-project walkthrough covering clip order, preview, safe project saving, separate export and keeping original source files (PR #491, pending validation).
+- [x] Provide a simple first-project walkthrough covering clip order, preview, safe project saving, separate export and keeping original source files (PR #491, merged to main).
 
 ## B. Visual design, colour and effects
 
@@ -123,3 +123,8 @@ PR #488's per-character appearance controls are merged into main as `df95a523db9
 
 
 PR #490's offline Film School expansion is merged to main as `ab04f1b7294ac7b3f0c1d2719a3090590e6f02a1`. It adds illustrated lessons for character appearance, multi-character scenes and missing-media recovery, and updates the green-screen lesson to match the Advanced Tools path. Android JVM/manifest/lint, SQLite/Robolectric and Word checks passed; APK build and emulator smoke were skipped. No physical-device test was performed.
+
+
+PR #500's 3D preview fallback warning is merged to main as `6e3fb346816611df75b59428bf96fbfcc312a1de`. If the composition preview cannot start or playback fails while a saved 3D scene exists, the timeline explicitly explains that the regular clip player does not show the 3D characters or appearance effects and that the saved scene/settings remain intact. Exact-head Android JVM/manifest and Word validation passed; APK build/upload and emulator smoke were skipped. No physical-device test was performed.
+
+PR #499's movie-backed preview route is merged to main as `b33d491ea800e70a8f22052c198b01c6541c6767`. From a selected movie's 3D setup screen, users can open the movie timeline preview without losing the project or scene. This reuses the timeline composition path that attaches `StudioFilamentMovieGlEffect`, also used by export, so the movie-backed preview is the place to inspect actor opacity, masks and blend modes over the real video. The isolated ModelViewer setup viewport remains a setup tool and is not pixel-identical. Exact-head Android JVM/manifest and Word validation passed; APK build/upload and emulator smoke were skipped. No physical-device test was performed.
