@@ -39,7 +39,7 @@ private val ShareMuted = Color(0xFFA8B6C9)
 fun NeaRerShareHub(
     apps: List<ShareableApp>,
     recentTransfers: List<String>,
-    onOpenFiles: () -> Unit,
+    onOpenFiles: (FileCentreCategory) -> Unit,
     onOpenReceive: () -> Unit,
     appsLoading: Boolean,
     appNotice: String,
@@ -83,7 +83,7 @@ fun NeaRerShareHub(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
-                        modifier = Modifier.weight(1f).height(94.dp).clickable(onClick = onOpenFiles),
+                        modifier = Modifier.weight(1f).height(94.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
                         shape = RoundedCornerShape(20.dp), color = ShareGold
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -113,14 +113,14 @@ fun NeaRerShareHub(
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Find what you want to share", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             val categories = listOf(
-                listOf("▧" to "Photos", "▶" to "Videos", "♫" to "Music"),
-                listOf("APP" to "Apps", "PDF" to "Documents", "•••" to "Other files")
+                listOf(Triple("▧", "Photos", FileCentreCategory.PICTURES), Triple("▶", "Videos", FileCentreCategory.VIDEOS), Triple("♫", "Music", FileCentreCategory.MUSIC)),
+                listOf(Triple("APP", "Apps", FileCentreCategory.APPS), Triple("PDF", "Documents", FileCentreCategory.DOCUMENTS), Triple("•••", "Other files", FileCentreCategory.OTHER))
             )
             categories.forEach { rowItems ->
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    rowItems.forEach { (symbol, label) ->
+                    rowItems.forEach { (symbol, label, category) ->
                         Surface(
-                            modifier = Modifier.weight(1f).height(76.dp).clickable(onClick = onOpenFiles),
+                            modifier = Modifier.weight(1f).height(76.dp).clickable { onOpenFiles(category) },
                             shape = RoundedCornerShape(17.dp), color = SharePanel
                         ) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
