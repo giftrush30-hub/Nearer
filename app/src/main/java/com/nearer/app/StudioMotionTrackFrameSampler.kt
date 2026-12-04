@@ -19,12 +19,13 @@ internal object StudioMotionTrackFrameSampler {
     const val MAX_FRAMES = 128
     const val MAX_CLIP_DURATION_MS = 127_000L
     const val MAX_FRAME_DIMENSION = 160
+    const val MIN_FRAME_INTERVAL_MS = 33L
 
     fun frameIntervalMs(durationMs: Long): Long {
         require(durationMs in 1_000L..MAX_CLIP_DURATION_MS) {
             "Motion tracking supports video sections from 1 second up to 2 minutes 7 seconds. Trim the clip first."
         }
-        return ceil(durationMs.toDouble() / (MAX_FRAMES - 1).toDouble()).toLong().coerceAtLeast(1L)
+        return ceil(durationMs.toDouble() / (MAX_FRAMES - 1).toDouble()).toLong().coerceAtLeast(MIN_FRAME_INTERVAL_MS)
     }
 
     fun sample(
