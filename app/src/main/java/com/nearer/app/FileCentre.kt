@@ -877,7 +877,7 @@ internal fun FileCentreScreen(
                                 )
                                 if (!item.status.startsWith("Not sent:", ignoreCase = true) &&
                                     !item.status.contains("saved", ignoreCase = true) &&
-                                    (item.status.contains("Sending", ignoreCase = true) || item.paused)
+                                    (item.canPause || item.paused)
                                 ) {
                                     TextButton(
                                         onClick = {
