@@ -68,8 +68,8 @@ class StudioMotionTrackerTest {
         }.isFailure)
     }
 
-    @Test fun rejectsFramesTooSmallForSearchWindow() {
-        val tiny = StudioGrayFrame(12, 12, ByteArray(12 * 12))
+    @Test fun rejectsFramesTooSmallForPatch() {
+        val tiny = StudioGrayFrame(8, 8, ByteArray(8 * 8))
         assertTrue(runCatching {
             StudioTemplateMotionTracker.track(listOf(tiny), 0.5f, 0.5f, patchRadius = 4, searchRadius = 12)
         }.isFailure)
