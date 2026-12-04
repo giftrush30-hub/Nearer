@@ -888,7 +888,7 @@ internal fun FileCentreScreen(
             }
         }
         if (category == FileCentreCategory.APPS) {
-            Text("Tap an app to package its base APK and any split APK parts into one shareable bundle. Private app data and accounts are not included.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Choose an app to add it to your basket. Its install files are prepared when you send. App accounts and private data are never included.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
         if (category == FileCentreCategory.CONTACTS &&
             context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
@@ -975,7 +975,7 @@ internal fun FileCentreScreen(
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}", color = White, fontWeight = FontWeight.Bold)
-                    Text("YOUR SEND BASKET", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Your send basket", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
