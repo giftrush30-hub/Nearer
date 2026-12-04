@@ -61,6 +61,7 @@ internal fun VoiceNoteComposer(
     val waveformSamples = remember { androidx.compose.runtime.mutableStateListOf<Float>() }
     var previewPositionMs by remember { mutableStateOf(0) }
     var previewDurationMs by remember { mutableStateOf(0) }
+    var reviewDurationMs by remember { mutableStateOf(0L) }
     var previewSpeedIndex by remember { mutableStateOf(0) }
     val previewSpeeds = listOf(1.0f, 1.5f, 2.0f)
     var notice by remember { mutableStateOf("") }
@@ -90,6 +91,7 @@ internal fun VoiceNoteComposer(
         reviewFile?.delete()
         reviewFile = null
         elapsedSeconds = 0
+        reviewDurationMs = 0L
         waveformSamples.clear()
     }
 
@@ -117,6 +119,8 @@ internal fun VoiceNoteComposer(
             }
         }.getOrNull()?.takeIf { it > 0L }
         val actualDurationMs = mediaDurationMs ?: elapsedSeconds.coerceAtLeast(1) * 1_000L
+        reviewDurationMs = actualDurationMs
+        elapsedSeconds = ((actualDurationMs + 999L) / 1_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val descriptor = VoiceNotePolicy.create(
             fileName = file.name,
             mimeType = "audio/mp4",
@@ -298,7 +302,7 @@ internal fun VoiceNoteComposer(
                 ) { Text("Delete", fontSize = 11.sp) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("Voice note · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}", color = Gold, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                Text("Voice note · ${VoiceNoteWaveformPolicy.formatDuration(reviewDurationMs)}", color = Gold, fontSize = 10.sp, modifier = Modifier.weight(1f))
                 Button(onClick = {
                     previewSpeedIndex = (previewSpeedIndex + 1) % previewSpeeds.size
                     runCatching { recorderPlayer?.setPlaybackParams(PlaybackParams().setSpeed(previewSpeeds[previewSpeedIndex])) }
@@ -415,7 +419,7 @@ internal fun InlineVoiceNotePlayer(file: File) {
                 }
             )
             Text(
-                "${positionMs / 1000}s / ${durationMs / 1000}s",
+                "${VoiceNoteWaveformPolicy.formatDuration(positionMs.toLong())} / ${VoiceNoteWaveformPolicy.formatDuration(durationMs.toLong())}",
                 color = Muted,
                 fontSize = 9.sp
             )
