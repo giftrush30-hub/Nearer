@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.media.PlaybackParams
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,6 +52,10 @@ internal fun VoiceNoteComposer(
     var recording by remember { mutableStateOf(false) }
     var previewPlaying by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableStateOf(0) }
+    var previewPositionMs by remember { mutableStateOf(0) }
+    var previewDurationMs by remember { mutableStateOf(0) }
+    var previewSpeedIndex by remember { mutableStateOf(0) }
+    val previewSpeeds = listOf(1.0f, 1.5f, 2.0f)
     var notice by remember { mutableStateOf("") }
 
     fun releasePreview() {
@@ -171,11 +177,14 @@ internal fun VoiceNoteComposer(
                         setDataSource(file.absolutePath)
                         setOnCompletionListener {
                             previewPlaying = false
+                            previewPositionMs = 0
                             runCatching { it.seekTo(0) }
                         }
                         prepare()
                     }
+                    previewDurationMs = recorderPlayer?.duration ?: 0
                 }
+                recorderPlayer?.setPlaybackParams(PlaybackParams().setSpeed(previewSpeeds[previewSpeedIndex]))
                 recorderPlayer?.start()
                 previewPlaying = true
             }
@@ -187,6 +196,13 @@ internal fun VoiceNoteComposer(
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startRecording() else notice = "Microphone permission is needed for voice notes."
+    }
+
+    LaunchedEffect(previewPlaying) {
+        while (previewPlaying) {
+            delay(250)
+            previewPositionMs = runCatching { recorderPlayer?.currentPosition ?: 0 }.getOrDefault(0)
+        }
     }
 
     LaunchedEffect(recording) {
@@ -249,7 +265,23 @@ internal fun VoiceNoteComposer(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
                 ) { Text("Delete", fontSize = 11.sp) }
             }
-            Text("Voice note · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')} · Review before sending", color = Gold, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Voice note · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}", color = Gold, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                Button(onClick = {
+                    previewSpeedIndex = (previewSpeedIndex + 1) % previewSpeeds.size
+                    runCatching { recorderPlayer?.setPlaybackParams(PlaybackParams().setSpeed(previewSpeeds[previewSpeedIndex])) }
+                }) { Text("${previewSpeeds[previewSpeedIndex]}×", fontSize = 10.sp) }
+            }
+            if (previewDurationMs > 0) {
+                Slider(
+                    value = (previewPositionMs.toFloat() / previewDurationMs).coerceIn(0f, 1f),
+                    onValueChange = { fraction ->
+                        previewPositionMs = (fraction * previewDurationMs).toInt()
+                        runCatching { recorderPlayer?.seekTo(previewPositionMs) }
+                    }
+                )
+                Text("Review before sending", color = Muted, fontSize = 9.sp)
+            }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(
@@ -286,32 +318,73 @@ internal fun VoiceNoteComposer(
 internal fun InlineVoiceNotePlayer(file: File) {
     var player by remember(file.absolutePath) { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember(file.absolutePath) { mutableStateOf(false) }
+    var positionMs by remember(file.absolutePath) { mutableStateOf(0) }
+    var durationMs by remember(file.absolutePath) { mutableStateOf(0) }
+    var speedIndex by remember(file.absolutePath) { mutableStateOf(0) }
+    val speeds = listOf(1.0f, 1.5f, 2.0f)
+
+    LaunchedEffect(playing, player) {
+        while (playing) {
+            delay(250)
+            positionMs = runCatching { player?.currentPosition ?: 0 }.getOrDefault(0)
+        }
+    }
+
     DisposableEffect(file.absolutePath) {
         onDispose { runCatching { player?.release() }; player = null }
     }
-    Button(
-        onClick = {
-            if (playing) {
-                runCatching { player?.pause() }
-                playing = false
-            } else {
-                runCatching {
-                    if (player == null) {
-                        player = MediaPlayer().apply {
-                            setDataSource(file.absolutePath)
-                            setOnCompletionListener {
-                                playing = false
-                                runCatching { it.seekTo(0) }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Button(
+                onClick = {
+                    if (playing) {
+                        runCatching { player?.pause() }
+                        playing = false
+                    } else {
+                        runCatching {
+                            if (player == null) {
+                                player = MediaPlayer().apply {
+                                    setDataSource(file.absolutePath)
+                                    setOnCompletionListener {
+                                        playing = false
+                                        positionMs = 0
+                                        runCatching { it.seekTo(0) }
+                                    }
+                                    prepare()
+                                }
+                                durationMs = player?.duration ?: 0
                             }
-                            prepare()
-                        }
+                            player?.setPlaybackParams(PlaybackParams().setSpeed(speeds[speedIndex]))
+                            player?.start()
+                            playing = true
+                        }.onFailure { playing = false }
                     }
-                    player?.start()
-                    playing = true
-                }.onFailure { playing = false }
-            }
-        },
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Mint)
-    ) { Text(if (playing) "Pause" else "Play", fontSize = 10.sp) }
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Mint)
+            ) { Text(if (playing) "Pause" else "Play", fontSize = 10.sp) }
+            Button(
+                onClick = {
+                    speedIndex = (speedIndex + 1) % speeds.size
+                    runCatching { player?.setPlaybackParams(PlaybackParams().setSpeed(speeds[speedIndex])) }
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = Gold)
+            ) { Text("${speeds[speedIndex]}×", fontSize = 10.sp) }
+        }
+        if (durationMs > 0) {
+            Slider(
+                value = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f),
+                onValueChange = { fraction ->
+                    positionMs = (fraction * durationMs).toInt()
+                    runCatching { player?.seekTo(positionMs) }
+                }
+            )
+            Text(
+                "${positionMs / 1000}s / ${durationMs / 1000}s",
+                color = Muted,
+                fontSize = 9.sp
+            )
+        }
+    }
 }
