@@ -229,8 +229,9 @@ internal fun VoiceNoteComposer(
         while (recording) {
             delay(120)
             val amplitude = runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0)
+            val updatedSamples = VoiceNoteWaveformPolicy.append(waveformSamples.toList(), VoiceNoteWaveformPolicy.normalizeAmplitude(amplitude))
             waveformSamples.clear()
-            waveformSamples.addAll(VoiceNoteWaveformPolicy.append(waveformSamples, VoiceNoteWaveformPolicy.normalizeAmplitude(amplitude)))
+            waveformSamples.addAll(updatedSamples)
         }
     }
 
