@@ -149,7 +149,8 @@ internal object StudioFilmSchoolLessons {
             summary = "Use a green or blue screen and place a local picture or video behind the subject.",
             steps = listOf(
                 "Record your subject in front of an evenly lit green or blue background.",
-                "Open the movie and turn on Chroma Key.",
+                "Open your movie timeline and tap Show Advanced Tools.",
+                "Find Green Screen / Background Replacement and turn on Chroma Key. Chroma Key means removing one chosen colour so the picture behind can show through.",
                 "Choose the colour that should become transparent.",
                 "Adjust tolerance, edge softness and spill cleanup until the edge looks natural.",
                 "Choose a picture or video already stored on your phone as the replacement background.",
@@ -258,6 +259,51 @@ internal object StudioFilmSchoolLessons {
             practice = "Add one small GLB character, change its size and turn, then choose when it appears in the movie."
         ),
         StudioLesson(
+            id = "3d-character-appearance",
+            title = "Make a 3D character blend into your movie",
+            summary = "Adjust transparency, a soft oval cut-out and blend style for a character layer.",
+            steps = listOf(
+                "Open your movie's 3D character controls and select the character you want to change.",
+                "Use Opacity to make the character more or less see-through. Start near 100% so the character stays clear.",
+                "Turn on the Oval Mask when you want only the middle part of the character layer to show. Move its centre and change its width and height.",
+                "Increase Edge Softness to make the oval edge fade gently instead of looking like a hard cut.",
+                "Choose a blend style only when you want the character colours to interact with the movie underneath. Normal is the safest everyday choice.",
+                "These appearance settings are applied during movie export. The current live 3D preview does not yet show the same mask and blend result, so check a short export before relying on the final look.",
+                "Change one control at a time and use the normal setting again if the result becomes difficult to see."
+            ),
+            practice = "Make a short test with one character. Try lower opacity, then an oval mask, and export a short sample to inspect the actual result."
+        ),
+        StudioLesson(
+            id = "3d-multiple-characters",
+            title = "Build a scene with several 3D characters",
+            summary = "Add characters one at a time and keep their size, position and timing easy to understand.",
+            steps = listOf(
+                "Open the 3D character workspace from the movie you are editing.",
+                "Add the first supported GLB character and give it a useful size and height.",
+                "Choose Add Another Character to bring in the next one. Studio supports up to seven characters in one movie scene.",
+                "Select each character before changing its size, turn, height, animation or appearance. Check the selected character name so you do not change the wrong one.",
+                "Set when each character should appear and disappear. Give characters different time windows if they should enter the story one after another.",
+                "Keep the scene simple on phones with limited memory. Large character files and detailed textures use more memory even when the original files are small.",
+                "Preview the scene, then export a short sample and inspect the result. The live preview and exported appearance are not yet identical for opacity, masks and blend styles."
+            ),
+            practice = "Add two small characters. Give them different sizes and appearance times, then export a short sample."
+        ),
+        StudioLesson(
+            id = "recover-missing-media",
+            title = "Reconnect a video or photo that moved",
+            summary = "Restore a missing source file without starting your movie project again.",
+            steps = listOf(
+                "Open the saved movie from Your Movies in Studio.",
+                "If a video or photo cannot be found, read the warning before changing anything. Your edit settings are still saved.",
+                "Choose Find File or Reconnect and select the original video or photo from your phone.",
+                "Check the clip preview and its start and end points. If the replacement is shorter, Studio may need to adjust the saved trim.",
+                "If you cannot find the original, do not choose a different file unless you are happy to replace that clip's picture.",
+                "For missing music, choose the music file again when Studio offers the audio recovery option.",
+                "Play the whole movie before exporting to make sure every source is present."
+            ),
+            practice = "Move a test source only if you can safely restore it, then reopen the project and practise reconnecting it."
+        ),
+        StudioLesson(
             id = "continue-later",
             title = "Close your movie and continue later",
             summary = "Understand the difference between your saved project and the finished video.",
@@ -314,6 +360,9 @@ private fun StudioFilmSchoolIllustration(lessonId: String, modifier: Modifier = 
         "looks-and-effects" -> "Illustration of a movie effects frame"
         "export-quality", "save-movie" -> "Illustration of a movie being saved as a finished video"
         "edit-photo" -> "Illustration of a photo being edited"
+        "3d-character-appearance" -> "Illustration of a 3D character with a soft mask and layered transparency"
+        "3d-multiple-characters" -> "Illustration of several 3D characters arranged in one movie scene"
+        "recover-missing-media" -> "Illustration of a video file being reconnected to an editing timeline"
         "3d-character" -> "Illustration of a 3D character"
         "transitions" -> "Illustration of two video clips blending together"
         "shape-warp" -> "Illustration of a picture adjustment control"
@@ -369,6 +418,37 @@ private fun StudioFilmSchoolIllustration(lessonId: String, modifier: Modifier = 
                 drawCircle(gold, h * .07f, Offset(w * .64f, h * .40f))
                 val hill = Path().apply { moveTo(w * .29f, h * .67f); lineTo(w * .44f, h * .49f); lineTo(w * .55f, h * .61f); lineTo(w * .65f, h * .51f); lineTo(w * .72f, h * .67f); close() }
                 drawPath(hill, mint)
+            }
+            "3d-character-appearance" -> {
+                // A character silhouette, a soft oval cut-out and layered transparency controls.
+                drawRoundRect(blue.copy(alpha = .45f), topLeft = Offset(w * .18f, h * .28f), size = Size(w * .64f, h * .45f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f))
+                drawCircle(gold.copy(alpha = .55f), h * .075f, Offset(w * .50f, h * .39f))
+                drawLine(mint.copy(alpha = .62f), Offset(w * .50f, h * .48f), Offset(w * .50f, h * .67f), 9f, cap = StrokeCap.Round)
+                drawOval(Color.White.copy(alpha = .18f), topLeft = Offset(w * .35f, h * .30f), size = Size(w * .30f, h * .40f), style = Stroke(width = 3f))
+                drawLine(gold, Offset(w * .24f, h * .78f), Offset(w * .76f, h * .78f), 4f, cap = StrokeCap.Round)
+                drawCircle(mint, h * .025f, Offset(w * .61f, h * .78f))
+            }
+            "3d-multiple-characters" -> {
+                listOf(
+                    Triple(w * .34f, gold, mint),
+                    Triple(w * .50f, mint, blue),
+                    Triple(w * .66f, blue, gold)
+                ).forEach { (cx, headColor, bodyColor) ->
+                    drawCircle(headColor, h * .055f, Offset(cx, h * .39f))
+                    drawLine(bodyColor, Offset(cx, h * .46f), Offset(cx, h * .65f), 7f, cap = StrokeCap.Round)
+                    drawLine(bodyColor, Offset(cx, h * .51f), Offset(cx - w * .055f, h * .60f), 5f, cap = StrokeCap.Round)
+                    drawLine(bodyColor, Offset(cx, h * .51f), Offset(cx + w * .055f, h * .60f), 5f, cap = StrokeCap.Round)
+                }
+                drawLine(gold, Offset(w * .23f, h * .75f), Offset(w * .77f, h * .75f), 3f, cap = StrokeCap.Round)
+            }
+            "recover-missing-media" -> {
+                // A broken source link reconnecting to a saved clip without changing its edit.
+                drawRoundRect(blue, topLeft = Offset(w * .17f, h * .35f), size = Size(w * .25f, h * .27f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
+                drawRoundRect(mint, topLeft = Offset(w * .58f, h * .35f), size = Size(w * .25f, h * .27f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
+                drawLine(gold, Offset(w * .43f, h * .48f), Offset(w * .56f, h * .48f), 5f, cap = StrokeCap.Round)
+                drawCircle(gold, h * .035f, Offset(w * .50f, h * .48f))
+                drawLine(pale, Offset(w * .25f, h * .70f), Offset(w * .75f, h * .70f), 3f, cap = StrokeCap.Round)
+                drawLine(mint, Offset(w * .50f, h * .66f), Offset(w * .50f, h * .74f), 4f, cap = StrokeCap.Round)
             }
             "3d-character" -> {
                 val cx = w * .50f

@@ -52,4 +52,35 @@ class StudioFilmSchoolLessonsTest {
         assertTrue(lesson.practice.contains("open it again"))
     }
 
+    @Test fun greenScreenLessonUsesTheActualAdvancedToolsPathAndExplainsChromaKey() {
+        val lesson = StudioFilmSchoolLessons.all.first { it.id == "replace-background" }
+        assertTrue(lesson.steps.any { it.contains("Show Advanced Tools") })
+        assertTrue(lesson.steps.any { it.contains("removing one chosen colour", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("replacement background") })
+    }
+
+    @Test fun threeDAppearanceLessonClearlyDisclosesPreviewAndExportDifference() {
+        val lesson = StudioFilmSchoolLessons.all.first { it.id == "3d-character-appearance" }
+        assertTrue(lesson.steps.any { it.contains("Opacity") })
+        assertTrue(lesson.steps.any { it.contains("Oval Mask") })
+        assertTrue(lesson.steps.any { it.contains("Edge Softness") })
+        assertTrue(lesson.steps.any { it.contains("live 3D preview does not yet show", ignoreCase = true) })
+        assertTrue(lesson.practice.contains("short test"))
+    }
+
+    @Test fun multiCharacterLessonCoversSelectionTimingAndMemorySafety() {
+        val lesson = StudioFilmSchoolLessons.all.first { it.id == "3d-multiple-characters" }
+        assertTrue(lesson.steps.any { it.contains("up to seven") })
+        assertTrue(lesson.steps.any { it.contains("Select each character") })
+        assertTrue(lesson.steps.any { it.contains("time windows") })
+        assertTrue(lesson.steps.any { it.contains("memory") })
+    }
+
+    @Test fun missingMediaLessonProtectsSavedEditsAndWarnsAboutReplacement() {
+        val lesson = StudioFilmSchoolLessons.all.first { it.id == "recover-missing-media" }
+        assertTrue(lesson.steps.any { it.contains("edit settings are still saved") })
+        assertTrue(lesson.steps.any { it.contains("shorter") })
+        assertTrue(lesson.steps.any { it.contains("happy to replace") })
+    }
+
 }

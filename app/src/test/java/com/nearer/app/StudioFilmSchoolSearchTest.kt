@@ -32,6 +32,14 @@ class StudioFilmSchoolSearchTest {
     }
 
     @Test
+    fun searchFindsNewAppearanceSceneAndRecoveryLessons() {
+        assertTrue(StudioFilmSchoolLessons.search("Oval Mask").any { it.id == "3d-character-appearance" })
+        assertTrue(StudioFilmSchoolLessons.search("seven characters").any { it.id == "3d-multiple-characters" })
+        assertTrue(StudioFilmSchoolLessons.search("Reconnect").any { it.id == "recover-missing-media" })
+        assertTrue(StudioFilmSchoolLessons.search("shorter").any { it.id == "recover-missing-media" })
+    }
+
+    @Test
     fun unknownSearchReturnsNoResults() {
         assertTrue(StudioFilmSchoolLessons.search("spaceship unicorn").isEmpty())
     }
