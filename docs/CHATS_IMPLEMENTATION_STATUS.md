@@ -29,10 +29,10 @@ Remaining voice-note gaps:
 - Existing stable-ID mute and blocked-peer policy helpers have tests.
 
 Implemented privacy and notification behavior:
-- Block and unblock choices are stored locally by stable NeaRer peer ID. Incoming direct and mesh messages from blocked or unverified identities are dropped at the transport callback boundary. Their pending transport keys are released without sending a delivery acknowledgement, so the sender is never told the blocked message was delivered.
+- Block and unblock choices are stored locally by stable NeaRer peer ID. The foreground transport service rejects incoming direct and mesh messages from blocked or unverified identities before saving them to the durable inbox or showing notifications. It releases the pending transport key without sending a delivery acknowledgement, so the sender is never told the blocked message was delivered.
 - Outgoing direct messages are stopped for blocked peers. Blocked peers are filtered from group message delivery, roster sync, community routes and group read receipts.
-- Each direct conversation has its own mute choice. The private notification handler checks the muted conversation ID before posting a new-message alert.
-- The chat header shows the blocked state and offers block/unblock and mute/unmute controls.
+- Each direct conversation and group has its own mute choice. The foreground service checks the direct peer ID or group code before posting a new-message alert.
+- The direct-chat header shows the blocked state and offers block/unblock and mute/unmute controls. Group information has its own mute/unmute alert control.
 - Voice-note recording can be reviewed before sending. Playback and review now include seeking and 1×, 1.5× and 2× speed controls.
 
 Remaining privacy/product work:
