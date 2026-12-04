@@ -4976,6 +4976,8 @@ private fun NeaRerHome(
     connectedNearbyPeers: Map<String, String>,
     groupShareProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
+    onPauseGroupTransfer: (String) -> Unit,
+    onResumeGroupTransfer: (String) -> Unit,
     onClearGroupShareSelection: () -> Unit,
     onCancelTransfer: () -> Unit,
     outgoingTransferId: String?,
@@ -5709,6 +5711,8 @@ private fun NeaRerHome(
                         onPauseTransfer = onPauseOutgoingTransfer,
                         onResumeTransfer = onResumeOutgoingTransfer,
                         groupProgress = groupShareProgress,
+                        onPauseGroupTransfer = onPauseGroupTransfer,
+                        onResumeGroupTransfer = onResumeGroupTransfer,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -5912,6 +5916,8 @@ private fun NeaRerHome(
                     },
                     connectedPeers = connectedNearbyPeers,
                     groupProgress = groupShareProgress,
+                    onPauseGroupTransfer = onPauseGroupTransfer,
+                    onResumeGroupTransfer = onResumeGroupTransfer,
                     onChooseGroupFiles = { endpoints ->
                         onChooseGroupFiles(endpoints)
                         selectedTab = "Share"
