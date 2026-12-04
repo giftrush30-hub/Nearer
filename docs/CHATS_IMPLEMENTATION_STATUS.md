@@ -93,3 +93,10 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - Voice-note duration is displayed in the shared-media list. It is not a separate ChatMessage attachment record, because nearby files are currently transferred and catalogued independently from message history.
 - Profile photo storage and display name exist locally, but there is no About value or profile-photo/About exchange protocol in the nearby transport. The verified/unblocked visibility gate remains policy groundwork only. Do not claim cross-device profile privacy enforcement until a real authenticated profile exchange is implemented and tested.
 - The latest Android validation attempt was cancelled before producing a test result. It is not a pass. No physical-phone testing has been performed.
+
+## Message attachments and Online Mode — 2026-12-04
+
+- The direct-chat composer now has a category-based Attach menu for photos, videos, documents, music/audio and other files. Each category opens Android's document picker with matching MIME filters; the existing file-send path remains the transport owner.
+- Apps can be selected from the installed-app list inside the chat. NeaRer reuses `AndroidFileCatalog.exportAppBundle` to package the app's base APK and split APK parts, then hands the resulting file URI to the existing chat sender. Private app data, accounts and settings are not included. The recipient still has to approve the transfer and Android controls installation.
+- The Chats inbox now displays an Online Mode card labelled **COMING SOON**. It is informational only; it does not enable internet messaging, remote delivery, cloud sync or online presence.
+- These UI changes are on the existing Chats feature branch / PR #496, not on `main`. Exact-head Android validation is required before merge. No physical-phone result is claimed.
