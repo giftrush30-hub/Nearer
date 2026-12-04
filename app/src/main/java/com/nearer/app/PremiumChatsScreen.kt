@@ -142,6 +142,7 @@ internal fun PremiumChatsScreen(
             isChatVisible = isChatVisible,
             connectionEpoch = connectionEpoch,
             readReceiptsEnabled = readReceiptsEnabled,
+            chatNotice = chatNotice,
             onSelectConversation = onSelectMeshRecipient,
             onFindNearby = onFindNearby
         )
@@ -1058,6 +1059,7 @@ private fun PremiumChatsInboxScreen(
     isChatVisible: Boolean,
     connectionEpoch: Int,
     readReceiptsEnabled: Boolean,
+    chatNotice: String,
     onSelectConversation: (String) -> Unit,
     onFindNearby: () -> Unit
 ) {
@@ -1067,6 +1069,11 @@ private fun PremiumChatsInboxScreen(
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("nearer_chat_inbox", android.content.Context.MODE_PRIVATE) }
+    var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
+    var showContactRequests by remember { mutableStateOf(false) }
+    LaunchedEffect(chatNotice, showContactRequests) {
+        contactRequests = ChatContactRequestStore.pending(context)
+    }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
     var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty()) }
@@ -1122,6 +1129,27 @@ private fun PremiumChatsInboxScreen(
     fun markConversationUnread(id: String) {
         preferences.edit().putLong("read_through_$id", 0L).apply()
         expandedConversationActions = null
+    }
+
+    if (showContactRequests) {
+        val activity = context as? MainActivity
+        PremiumContactRequestsScreen(
+            requests = contactRequests,
+            onBack = { showContactRequests = false },
+            onAccept = { peerId ->
+                activity?.acceptChatContactRequest(peerId)
+                contactRequests = ChatContactRequestStore.pending(context)
+            },
+            onDecline = { peerId ->
+                activity?.declineChatContactRequest(peerId)
+                contactRequests = ChatContactRequestStore.pending(context)
+            },
+            onBlock = { peerId ->
+                activity?.blockChatContactRequest(peerId)
+                contactRequests = ChatContactRequestStore.pending(context)
+            }
+        )
+        return
     }
 
     if (activeInboxTab == "Groups") {
@@ -1278,6 +1306,23 @@ private fun PremiumChatsInboxScreen(
                         }
                         Text(savedMessageIds.size.toString(), color = NeaRerPalette.SignatureBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
+                    }
+                }
+
+                if (contactRequests.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { showContactRequests = true },
+                        color = NeaRerPalette.LightSurface,
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Contact requests", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Review messages from people not in your People list", color = mutedInk, fontSize = 10.sp)
+                            }
+                            Text(contactRequests.size.toString(), color = NeaRerPalette.SignatureBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
+                        }
                     }
                 }
 
@@ -1895,6 +1940,93 @@ private fun PremiumSavedMessagesScreen(
                                         shape = RoundedCornerShape(11.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                                     ) { Text("Open chat", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun PremiumContactRequestsScreen(
+    requests: List<ChatPrivacyPolicy.ContactRequest>,
+    onBack: () -> Unit,
+    onAccept: (String) -> Unit,
+    onDecline: (String) -> Unit,
+    onBlock: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+        color = NeaRerPalette.LightCanvas,
+        shape = RoundedCornerShape(22.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = NeaRerPalette.Midnight,
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "‹",
+                        color = NeaRerPalette.Gold,
+                        fontSize = 26.sp,
+                        modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 4.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("PEOPLE YOU DON'T KNOW YET", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Contact requests", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (requests.isEmpty()) {
+                    Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("No contact requests", color = NeaRerPalette.LightTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Messages from new people will wait here until you choose what to do.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                    }
+                } else {
+                    requests.forEach { request ->
+                        Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(request.displayName, color = NeaRerPalette.LightTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("NeaRer ID · NR-" + request.peerId.takeLast(4), color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
+                                Text(
+                                    "Their message is being kept safely on this phone. Accept to open the chat and read it.",
+                                    color = NeaRerPalette.LightTextPrimary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp
+                                )
+                                Text(
+                                    java.text.SimpleDateFormat("d MMM · h:mm a", Locale.getDefault()).format(Date(request.createdAtMillis)),
+                                    color = NeaRerPalette.LightTextMuted,
+                                    fontSize = 9.sp
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Button(
+                                        onClick = { onAccept(request.peerId) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                                    ) { Text("Accept", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                    TextButton(onClick = { onDecline(request.peerId) }) {
+                                        Text("Decline", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                                    }
+                                    TextButton(onClick = { onBlock(request.peerId) }) {
+                                        Text("Block", color = NeaRerPalette.Danger, fontSize = 11.sp)
+                                    }
                                 }
                             }
                         }
