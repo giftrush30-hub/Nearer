@@ -429,7 +429,7 @@ internal fun InlineVoiceNotePlayer(file: File) {
 
 
 @Composable
-private fun VoiceNoteWaveform(samples: List<Float>) {
+internal fun VoiceNoteWaveform(samples: List<Float>) {
     Row(
         modifier = Modifier.fillMaxWidth().height(30.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
