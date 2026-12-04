@@ -23,4 +23,11 @@ class ChatMutePolicyTest {
     @Test fun oldMixedCaseEntriesStillMatch() {
         assertTrue(ChatMutePolicy.isMuted("peer123", setOf("PEER123")))
     }
+
+    @Test fun muteDecisionIsSpecificToTheConversation() {
+        assertTrue(ChatMutePolicy.shouldNotify("PEER123", emptySet()))
+        assertFalse(ChatMutePolicy.shouldNotify("peer123", setOf("PEER123")))
+        assertTrue(ChatMutePolicy.shouldNotify("OTHER123", setOf("PEER123")))
+        assertTrue(ChatMutePolicy.shouldNotify(null, setOf("PEER123")))
+    }
 }
