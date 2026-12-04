@@ -16,14 +16,14 @@ class ReceivedFileCatalogPolicyTest {
     }
 
     @Test fun v1CatalogMigratesWithoutInventingConversationIdentity() {
-        val legacy = "nearer-received-v1\\n" +
-            "bW92aWUubXA0\\|" + "c2FmZS5tcDQ\\|" + "12\\|" + "34\\|" + "0"
+        val legacy = "nearer-received-v1\n" +
+            "bW92aWUubXA0|" + "c2FmZS5tcDQ|" + "12|" + "34|" + "0"
         val decoded = ReceivedFileCatalogPolicy.decode(legacy)
         assertEquals(1, decoded.size)
         assertNull(decoded.single().conversationId)
     }
 
-    @Test fun v2CatalogPersistsConversationIdentity() {
+    @Test fun v3CatalogPersistsConversationAndVoiceDuration() {\n        val entry = ReceivedFileCatalogPolicy.create("NeaRer_Voice_test.m4a", "voice.m4a", 10L, 20L, false, "PEER123", 12_345L)!!\n        val restored = ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(listOf(entry))).single()\n        assertEquals("PEER123", restored.conversationId)\n        assertEquals(12_345L, restored.voiceNoteDurationMillis)\n    }\n\n    @Test fun v2CatalogMigratesConversationWithoutDuration() {\n        val legacy = "nearer-received-v2\\n" + "bW92aWUubXA0|c2FmZS5tcDQ|12|34|0|UEVFUkVS"\n        val decoded = ReceivedFileCatalogPolicy.decode(legacy)\n        assertEquals(1, decoded.size)\n        assertEquals("PEERER", decoded.single().conversationId)\n        assertNull(decoded.single().voiceNoteDurationMillis)\n    }\n\n    @Test fun v2CatalogPersistsConversationIdentity() {
         val entry = ReceivedFileCatalogPolicy.create("voice.m4a", "voice.m4a", 10L, 20L, false, "PEER123")!!
         assertEquals("PEER123", ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(listOf(entry))).single().conversationId)
     }
