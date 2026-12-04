@@ -60,6 +60,18 @@ class ReceivedFileCatalogPolicyTest {
         assertEquals("PEER123", ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(listOf(entry))).single().conversationId)
     }
 
+    @Test fun catalogBoundsWaveformAndRejectsOutOfRangeDuration() {
+        val samples = (0 until 60).map { if (it == 0) Float.NaN else (it / 10f) }
+        val entry = ReceivedFileCatalogPolicy.create(
+            "NeaRer_Voice_test.m4a", "voice.m4a", 10L, 20L, false,
+            "PEER123", 700_000L, samples
+        )!!
+        assertNull(entry.voiceNoteDurationMillis)
+        assertEquals(VoiceNoteWaveformPolicy.MAX_SAMPLES, entry.voiceNoteWaveform?.size)
+        assertEquals(0.04f, entry.voiceNoteWaveform!!.first(), 0.0001f)
+        assertEquals(1f, entry.voiceNoteWaveform!!.last(), 0.0001f)
+    }
+
     @Test fun catalogSanitizesInvalidConversationIdentity() {
         val entry = ReceivedFileCatalogPolicy.create("file.txt", "file.txt", 1L, 1L, false, "  ")!!
         assertNull(entry.conversationId)
