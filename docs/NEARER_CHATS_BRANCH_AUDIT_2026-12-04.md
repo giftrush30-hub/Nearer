@@ -61,6 +61,9 @@ The review found no additional safe code branch that should be merged into PR #4
 
 Do not copy these features from older branches a second time.
 
+- The direct-chat Attach menu now covers photos, videos, documents, music/audio and other files, and the Apps picker reuses the mainline installed-app catalogue and split-APK bundle exporter through the existing file sender.
+- The Chats inbox now labels Online Mode as **COMING SOON**. This is a future-facing notice only; internet messaging and remote delivery are not implemented by this UI.
+
 ## Remaining Chats work
 
 - Contact requests and an unknown-sender inbox with safe report/block actions.
