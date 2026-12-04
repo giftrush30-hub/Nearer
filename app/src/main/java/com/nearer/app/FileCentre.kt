@@ -66,8 +66,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 internal enum class FileCentreCategory(val label: String) {
-    ALL_FILES("All files"), PICTURES("Pictures"), VIDEOS("Videos"), MUSIC("Music"), APPS("Apps"),
-    DOCUMENTS("Documents"), DOWNLOADS("Downloads"), OTHER("Other files"), CONTACTS("Contacts"), FAVOURITES("Favourites"), RECENT("Recent files")
+    ALL_FILES("All files"), PICTURES("Photos"), VIDEOS("Videos"), MUSIC("Music"), APPS("Apps"),
+    DOCUMENTS("Documents"), DOWNLOADS("Downloads"), OTHER("Other files"), CONTACTS("Contacts"), FAVOURITES("Saved"), RECENT("Recent")
 }
 
 internal data class FileCentreItem(
@@ -806,9 +806,9 @@ internal fun FileCentreScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("YOUR FILE CENTRE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Everything, organised.", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${items.size} files found on this phone", color = Muted, fontSize = 11.sp)
+                Text("YOUR FILES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("Find and send your files.", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${items.size} items on this phone", color = Muted, fontSize = 11.sp)
             }
             Button(
                 onClick = { gridMode = !gridMode },
@@ -856,7 +856,7 @@ internal fun FileCentreScreen(
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Search this category…", color = Muted) },
+            placeholder = { Text("Search files…", color = Muted) },
             shape = RoundedCornerShape(14.dp)
         )
         Row(modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -896,12 +896,12 @@ internal fun FileCentreScreen(
                 onClick = {
                     if (allVisibleSelected) selected.removeAll(selectableVisibleIds.toSet())
                     else selectableVisibleIds.filter { it !in selected }.forEach { selected.add(it) }
-                    notice = if (allVisibleSelected) "Visible files removed from your basket." else "${selectableVisibleIds.size} visible file(s) selected."
+                    notice = if (allVisibleSelected) "Your selection is clear." else "${selectableVisibleIds.size} visible file(s) selected."
                 },
                 enabled = selectableVisibleIds.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold),
                 shape = RoundedCornerShape(11.dp)
-            ) { Text(if (allVisibleSelected) "Deselect visible" else "Select visible", fontSize = 10.sp) }
+            ) { Text(if (allVisibleSelected) "Clear selection" else "Select all here", fontSize = 10.sp) }
         }
         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Mint)
         if (!hasAccess && category in listOf(FileCentreCategory.ALL_FILES, FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)) {
@@ -933,7 +933,7 @@ internal fun FileCentreScreen(
             }
         }
         if (category == FileCentreCategory.APPS) {
-            Text("Choose an app to add it to your basket. Its install files are prepared when you send. App accounts and private data are never included.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Choose apps to share. NeaRer sends the app files only — never your accounts or private app data.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
         if (category == FileCentreCategory.CONTACTS &&
             context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
