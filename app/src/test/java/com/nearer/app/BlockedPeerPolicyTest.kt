@@ -20,6 +20,12 @@ class BlockedPeerPolicyTest {
         assertFalse(BlockedPeerPolicy.isBlocked("B1B2C3", blocked))
     }
 
+    @Test fun removeOnlyUnblocksTheMatchingStableIdentity() {
+        val blocked = setOf("A1B2C3", "D4E5F6")
+        assertEquals(setOf("D4E5F6"), BlockedPeerPolicy.remove("a1b2c3", blocked))
+        assertEquals(blocked, BlockedPeerPolicy.remove("endpoint-session-id", blocked))
+    }
+
     @Test fun addIsIdempotentAndDoesNotPersistInvalidIds() {
         val once = BlockedPeerPolicy.add("a1b2c3", emptySet())
         val twice = BlockedPeerPolicy.add("A1B2C3", once)
