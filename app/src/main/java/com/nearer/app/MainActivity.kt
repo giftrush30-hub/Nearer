@@ -5686,10 +5686,10 @@ private fun NeaRerHome(
             if (selectedTab == "Nearby") {
             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Panel) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("FIND PEOPLE NEAR YOU", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Find your people nearby.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("NEARBY PHONES", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Find a phone to share with.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
-                        "NeaRer advertises your chosen name while searching for other NeaRer phones. Nearby Connections can use Bluetooth and nearby Wi-Fi automatically; Wi-Fi Direct is an additional discovery path. Hotspot and mobile data are not required.",
+                        "Your phone shows the name you chose while it looks for other NeaRer phones. NeaRer uses nearby Bluetooth and Wi-Fi to find them. You do not need internet or mobile data.",
                         color = Muted, fontSize = 14.sp, lineHeight = 21.sp
                     )
                     Row(
@@ -5716,7 +5716,7 @@ private fun NeaRerHome(
                                 when {
                                     chatReady -> "Your phone is ready to share with this person."
                                     scanning -> "Keep this screen open. Nearby phones will appear here."
-                                    else -> "Tap Find people / Receive to start looking."
+                                    else -> "Tap Find nearby phones to start."
                                 },
                                 color = Muted,
                                 fontSize = 11.sp,
@@ -5727,7 +5727,7 @@ private fun NeaRerHome(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = onFindNearby, modifier = Modifier.weight(1f).height(52.dp), enabled = !scanning,
                             shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                            Text(if (scanning) "Searching…" else "Find people / Receive", fontWeight = FontWeight.Bold)
+                            Text(if (scanning) "Searching…" else "Find nearby phones", fontWeight = FontWeight.Bold)
                         }
                         if (scanning) {
                             Button(onClick = onStopSearch, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
@@ -5742,7 +5742,7 @@ private fun NeaRerHome(
                                 Text("Automatic", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Text(
-                                "NeaRer chooses the available nearby connection automatically. No hotspot password, matching speed setting or manual Wi-Fi mode is needed.",
+                                "NeaRer picks the best way to connect. You do not need to change your Wi-Fi settings or enter a password.",
                                 color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                             )
                         }
