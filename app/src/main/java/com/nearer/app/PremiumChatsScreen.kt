@@ -199,7 +199,7 @@ internal fun PremiumChatsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(source.body, color = NeaRerPalette.LightTextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text("Choose a saved NeaRer conversation. The message will be prepared for you to review before sending.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp)
-                    meshRecipients.filter { it.peerId != source.conversationId }.forEach { recipient ->
+                    meshRecipients.filter { it.peerId != source.conversationId && !BlockedPeerPolicy.isBlocked(it.peerId, blockedPeerIds) }.forEach { recipient ->
                         Surface(
                             color = NeaRerPalette.LightPanel,
                             shape = RoundedCornerShape(12.dp),
@@ -269,6 +269,7 @@ internal fun PremiumChatsScreen(
     }
 
     val selectedRecipient = meshRecipients.firstOrNull { it.peerId == selectedMeshRecipientId }
+    val selectedPeerBlocked = BlockedPeerPolicy.isBlocked(selectedMeshRecipientId, blockedPeerIds)
     val selectedRecipientUnavailable = selectedMeshRecipientId != null && selectedRecipient == null
     val chatAvailable = selectedRecipient != null || (selectedMeshRecipientId == null && chatReady)
     val activeName = selectedRecipient?.displayName
@@ -280,7 +281,7 @@ internal fun PremiumChatsScreen(
     val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
     // File transfer still uses the single active direct endpoint. Never offer it
     // when another direct peer is selected or when the selected peer is remote.
-    val directConversation = chatReady && (
+    val directConversation = chatReady && !selectedPeerBlocked && (
         selectedRecipient == null || selectedRecipient.peerId == connectedPeerStableId
     )
 
