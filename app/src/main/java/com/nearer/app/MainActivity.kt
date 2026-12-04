@@ -463,6 +463,10 @@ class MainActivity : ComponentActivity() {
                                 NeaRerIdentity.normalize(senderPeerId) == senderPeerId
                             "group_join" -> group != null && group.ownerPeerId == nearbyTransport?.localIdentityId() &&
                                 senderPeerId in group.memberPeerIds
+                            "group_removed" -> group == null &&
+                                senderPeerId == packet.optString("ownerPeerId") &&
+                                packet.optString("memberPeerId") == nearbyTransport?.localIdentityId().orEmpty() &&
+                                TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, senderPeerId)
                             "group_members" -> {
                                 val packetOwnerId = packet.optString("ownerPeerId")
                                 val packetIds = packet.optJSONArray("memberPeerIds")
@@ -3225,8 +3229,14 @@ class MainActivity : ComponentActivity() {
             communityNotice = "The member change could not be saved. Nothing was changed."
             return
         }
+        val removalPacket = JSONObject()
+            .put("type", "group_removed")
+            .put("code", code)
+            .put("ownerPeerId", localPeerId)
+            .put("memberPeerId", peerId)
+        nearbyTransport?.sendToPeerIds("NR_COMMUNITY:$removalPacket", setOf(peerId))
         sendGroupMembers(code, updated.memberPeerIds.toSet())
-        communityNotice = "Member removed from this phone's group roster. The updated roster was sent to remaining members."
+        communityNotice = "Member removed. NeaRer sent a removal notice when that person was reachable and updated the remaining members."
     }
 
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null) {
@@ -3361,6 +3371,21 @@ class MainActivity : ComponentActivity() {
                                 if (persistCommunityData()) sendGroupMembers(code)
                             }
                         }
+                    }
+                }
+                "group_removed" -> {
+                    val i = communityGroups.indexOfFirst { it.code == code }
+                    val senderId = NeaRerIdentity.normalize(senderPeerId)
+                    val localId = nearbyTransport?.localIdentityId().orEmpty()
+                    val targetId = NeaRerIdentity.normalize(packet.optString("memberPeerId"))
+                    val claimedOwner = NeaRerIdentity.normalize(packet.optString("ownerPeerId"))
+                    if (i >= 0 && senderId != null && senderId == claimedOwner &&
+                        communityGroups[i].ownerPeerId == senderId && targetId == localId &&
+                        TrustedPeerKeyStore.hasPinnedPeer(this, senderId)) {
+                        communityGroups.removeAt(i)
+                        communityMessages.removeAll { it.groupCode == code }
+                        persistCommunityData()
+                        communityNotice = "The group owner removed this phone from the group."
                     }
                 }
                 "group_members" -> {
