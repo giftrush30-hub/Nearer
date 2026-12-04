@@ -732,10 +732,11 @@ class MainActivity : ComponentActivity() {
             }
             override fun onFileReceived(id: String, name: String, file: File) {
                 val isAppBundle = isNeaRerAppBundle(file)
+                val senderPeerId = runCatching { nearbyTransport?.stableIdentityForEndpoint(id) }.getOrNull()
                 runOnUiThread {
                     incomingTransferName = null
                     incomingProgress = 0f
-                    val catalogSaved = rememberReceivedFile(name, file, isAppBundle)
+                    val catalogSaved = rememberReceivedFile(name, file, isAppBundle, senderPeerId)
                     recordNearbyTransfer("Received", name, file.length(), "Complete")
                     incomingRateBytesPerSecond = 0L
                     incomingAverageRateBytesPerSecond = 0L
@@ -2114,7 +2115,7 @@ class MainActivity : ComponentActivity() {
                                             canonical.lastModified(), isBundle
                                         ) ?: return@forEach
                                         repairedEntries.add(entry)
-                                        restoredFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle))
+                                        restoredFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle, entry.conversationId))
                                     }
                                 ReceivedFilesRestoreSnapshot(restoredFiles, repairedEntries)
                             }
@@ -2148,7 +2149,8 @@ class MainActivity : ComponentActivity() {
             val currentEntries = mergedFiles.mapNotNull { received ->
                 val file = received.file
                 ReceivedFileCatalogPolicy.create(
-                    received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle
+                    received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle,
+                    received.conversationId
                 )
             }
             val repairedEntries = ReceivedFileCatalogPolicy.reconcileRestoreEntries(
@@ -2165,14 +2167,20 @@ class MainActivity : ComponentActivity() {
      * received directory. Persisting the display name separately means UUID and
      * timestamp prefixes never leak into the user's file list after a restart.
      */
-    private fun rememberReceivedFile(displayName: String, file: File, isAppBundle: Boolean): Boolean {
+    private fun rememberReceivedFile(
+        displayName: String,
+        file: File,
+        isAppBundle: Boolean,
+        conversationId: String? = null
+    ): Boolean {
         val folder = File(filesDir, "received")
         if (!folder.exists() && !folder.mkdirs()) return false
         val canonicalFolder = runCatching { folder.canonicalFile }.getOrNull() ?: return false
         val canonicalFile = runCatching { file.canonicalFile }.getOrNull() ?: return false
         if (!canonicalFile.isFile || canonicalFile.parentFile != canonicalFolder) return false
         val entry = ReceivedFileCatalogPolicy.create(
-            displayName, canonicalFile.name, canonicalFile.length(), canonicalFile.lastModified(), isAppBundle
+            displayName, canonicalFile.name, canonicalFile.length(), canonicalFile.lastModified(), isAppBundle,
+            conversationId
         ) ?: return false
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val previous = ReceivedFileCatalogPolicy.decode(preferences.getString("received_file_catalog_v1", null))
@@ -2184,7 +2192,7 @@ class MainActivity : ComponentActivity() {
         receivedFiles.removeAll { existing ->
             runCatching { existing.file.canonicalFile == canonicalFile }.getOrDefault(false)
         }
-        receivedFiles.add(0, ReceivedFile(entry.displayName, canonicalFile, entry.isAppBundle))
+        receivedFiles.add(0, ReceivedFile(entry.displayName, canonicalFile, entry.isAppBundle, entry.conversationId))
         while (receivedFiles.size > ReceivedFileCatalogPolicy.MAX_ENTRIES) {
             receivedFiles.removeAt(receivedFiles.lastIndex)
         }
@@ -6448,7 +6456,12 @@ private fun isNeaRerAppBundle(file: File): Boolean {
     }.getOrDefault(false)
 }
 
-internal data class ReceivedFile(val displayName: String, val file: File, val isAppBundle: Boolean = false)
+internal data class ReceivedFile(
+    val displayName: String,
+    val file: File,
+    val isAppBundle: Boolean = false,
+    val conversationId: String? = null
+)
 
 private data class UnifiedTransferHistoryEntry(
     val direction: String,
