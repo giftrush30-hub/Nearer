@@ -1013,6 +1013,7 @@ private fun PremiumChatsInboxScreen(
     var selectedFilter by remember { mutableStateOf("All") }
     var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty()) }
     var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty()) }
+    var favouriteIds by remember { mutableStateOf(preferences.getStringSet("favourite_conversations", emptySet()).orEmpty()) }
     val savedMessageIds = preferences.getStringSet("saved_messages", emptySet()).orEmpty()
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
     var activeInboxTab by remember { mutableStateOf("Messages") }
@@ -1021,7 +1022,7 @@ private fun PremiumChatsInboxScreen(
         messages = messages,
         recipients = meshRecipients,
         query = searchQuery,
-        filter = if (selectedFilter == "Archived" || selectedFilter == "Unread" || selectedFilter == "Saved") "All" else selectedFilter,
+        filter = if (selectedFilter in setOf("Archived", "Unread", "Saved", "Favourites")) "All" else selectedFilter,
         pinnedIds = pinnedIds
     ).filter { id ->
         val isArchived = id in archivedIds
@@ -1033,6 +1034,7 @@ private fun PremiumChatsInboxScreen(
             "Archived" -> isArchived
             "Unread" -> !isArchived && unread > 0
             "Saved" -> !isArchived && SavedChatMessagePolicy.hasSavedMessage(id, messages, savedMessageIds)
+            "Favourites" -> !isArchived && ChatFavouritePolicy.isFavourite(id, favouriteIds)
             else -> !isArchived
         }
     }
@@ -1045,6 +1047,12 @@ private fun PremiumChatsInboxScreen(
     fun setArchived(id: String, archived: Boolean) {
         archivedIds = if (archived) archivedIds + id else archivedIds - id
         preferences.edit().putStringSet("archived_conversations", archivedIds).apply()
+        expandedConversationActions = null
+    }
+
+    fun toggleFavourite(id: String) {
+        favouriteIds = ChatFavouritePolicy.toggle(favouriteIds, id)
+        preferences.edit().putStringSet("favourite_conversations", favouriteIds).apply()
         expandedConversationActions = null
     }
 
@@ -1162,7 +1170,7 @@ private fun PremiumChatsInboxScreen(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    listOf("All", "Unread", "Saved", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
+                    listOf("All", "Unread", "Favourites", "Saved", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
                         val selected = selectedFilter == filter
                         Surface(
                             modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
@@ -1254,6 +1262,7 @@ private fun PremiumChatsInboxScreen(
                                     selectedFilter == "Archived" -> "No archived chats"
                                     selectedFilter == "Unread" -> "You're all caught up"
                                     selectedFilter == "Saved" -> "No saved messages yet"
+                                    selectedFilter == "Favourites" -> "No favourite chats yet"
                                     searchQuery.isNotBlank() || selectedFilter != "All" -> "No matching chats"
                                     else -> "Your chats start here"
                                 },
@@ -1264,6 +1273,7 @@ private fun PremiumChatsInboxScreen(
                                     selectedFilter == "Archived" -> "Chats you archive will be kept here."
                                     selectedFilter == "Unread" -> "New messages will appear here when they arrive."
                                     selectedFilter == "Saved" -> "Save an important message from its message menu and it will appear here."
+                                    selectedFilter == "Favourites" -> "Mark a chat as a favourite from its menu and it will appear here."
                                     searchQuery.isNotBlank() || selectedFilter != "All" -> "Try another name or message, or clear your search."
                                     else -> "Find someone nearby or start with a NeaRer ID. Your saved chats stay on this phone."
                                 },
@@ -1333,6 +1343,7 @@ private fun PremiumChatsInboxScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(displayName, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                             if (id in pinnedIds) Text("★", color = NeaRerPalette.SignatureGold, fontSize = 12.sp)
+                                             if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) Text("♥", color = NeaRerPalette.SignatureGold, fontSize = 12.sp)
                                         }
                                         Text(preview, color = mutedInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(status, color = if (recipient != null) NeaRerPalette.SignatureBlue else mutedInk, fontSize = 10.sp, fontWeight = FontWeight.Medium)
@@ -1358,7 +1369,11 @@ private fun PremiumChatsInboxScreen(
                                                 onDismissRequest = { expandedConversationActions = null }
                                             ) {
                                                 DropdownMenuItem(
-                                                    text = { Text(if (id in archivedIds) "Unarchive chat" else "Archive chat") },
+                                                    text = { Text(if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) "Remove from favourites" else "Add to favourites") },
+                                                     onClick = { toggleFavourite(id) }
+                                                 )
+                                                 DropdownMenuItem(
+                                                     text = { Text(if (id in archivedIds) "Unarchive chat" else "Archive chat") },
                                                     onClick = { setArchived(id, id !in archivedIds) }
                                                 )
                                                 DropdownMenuItem(
