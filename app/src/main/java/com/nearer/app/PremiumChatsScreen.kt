@@ -1083,6 +1083,7 @@ private fun PremiumChatsInboxScreen(
                                 when {
                                     selectedFilter == "Archived" -> "No archived chats"
                                     selectedFilter == "Unread" -> "You're all caught up"
+                                    selectedFilter == "Saved" -> "No saved messages yet"
                                     searchQuery.isNotBlank() || selectedFilter != "All" -> "No matching chats"
                                     else -> "Your chats start here"
                                 },
@@ -1092,6 +1093,7 @@ private fun PremiumChatsInboxScreen(
                                 when {
                                     selectedFilter == "Archived" -> "Chats you archive will be kept here."
                                     selectedFilter == "Unread" -> "New messages will appear here when they arrive."
+                                    selectedFilter == "Saved" -> "Save an important message from its message menu and it will appear here."
                                     searchQuery.isNotBlank() || selectedFilter != "All" -> "Try another name or message, or clear your search."
                                     else -> "Find someone nearby or start with a NeaRer ID. Your saved chats stay on this phone."
                                 },
