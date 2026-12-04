@@ -255,6 +255,10 @@ class NearbyTransportService : Service() {
         ) {
             if (body.startsWith("NR_TYPING:")) {
                 val peerId = nearbyTransport.stableIdentityForEndpoint(id)
+                if (!mayAcceptIncomingPeer(peerId)) {
+                    releaseRejectedIncomingMessage(peerId, messageId)
+                    return
+                }
                 val listener = uiListener
                 if (listener != null && peerId.isNotBlank()) {
                     runCatching {
@@ -269,8 +273,9 @@ class NearbyTransportService : Service() {
                 return
             }
             val peerId = nearbyTransport.stableIdentityForEndpoint(id)
-            if (peerId.isBlank()) {
-                nearbyTransport.releasePendingIncomingMessage(messageId)
+            if (!mayAcceptIncomingPeer(peerId)) {
+                releaseRejectedIncomingMessage(peerId, messageId)
+                uiListener?.onStatus("A message from an unverified or blocked person was rejected before it entered the inbox.")
                 return
             }
             val entry = NearbyIncomingMessageInbox.Entry(
@@ -287,7 +292,7 @@ class NearbyTransportService : Service() {
             }
             // Notify only after durable inbox commit. The text remains generic for lock-screen privacy.
             if (ChatNotificationPolicy.isUserVisibleMessageBody(body)) {
-                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true)
+                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, conversationId = entry.peerId)
             }
             // The encrypted inbox is the durable delivery boundary; acknowledge only after it commits.
             val dedupeCommitted = runCatching { acknowledge() }.getOrDefault(false)
@@ -311,6 +316,11 @@ class NearbyTransportService : Service() {
             replyToSender: String?,
             acknowledge: () -> Boolean
         ) {
+            if (!mayAcceptIncomingPeer(originPeerId)) {
+                releaseRejectedIncomingMessage(originPeerId, messageId)
+                uiListener?.onStatus("A message from an unverified or blocked person was rejected before it entered the inbox.")
+                return
+            }
             if (body.startsWith("NR_TYPING:")) {
                 val listener = uiListener
                 if (listener != null) {
@@ -547,6 +557,21 @@ class NearbyTransportService : Service() {
                 nearbyTransport.acknowledgePersistedIncomingMessage(entry.peerId, entry.messageId)
             }
             dispatchInboxEntry(entry, dedupeCommitted)
+        }
+    }
+
+    private fun mayAcceptIncomingPeer(peerId: String?): Boolean {
+        val normalized = BlockedPeerPolicy.normalize(peerId) ?: return false
+        val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        return !BlockedPeerPolicy.isBlocked(normalized, blockedIds)
+    }
+
+    private fun releaseRejectedIncomingMessage(peerId: String?, messageId: String) {
+        if (BlockedPeerPolicy.normalize(peerId) == null) {
+            nearbyTransport.releasePendingIncomingMessage(messageId)
+        } else {
+            nearbyTransport.releasePendingIncomingMessage(peerId.orEmpty(), messageId)
         }
     }
 
