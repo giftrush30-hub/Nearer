@@ -63,3 +63,14 @@ Remaining privacy/product work:
 - The feature branch must pass Android CI and relevant JVM tests before merge.
 - Physical-phone checks are still required for recording permission, audio focus/interruption, seek/speed behavior, mute delivery, block/unblock on both direct and mesh paths, and battery/background behavior.
 - APK generation and physical-phone testing are separate from code review and are not claimed by this document.
+
+
+## Additional policy foundation added on 2026-12-04
+
+The branch now contains `ChatPrivacyPolicy` and focused JVM tests for:
+- placing only verified, unknown, non-blocked peers into a contact-request state;
+- allowing a pending request to transition once to an accepted, declined or blocked state;
+- separate profile-photo and About visibility rules for everyone, trusted contacts or nobody;
+- local disappearing-message expiry windows of 24 hours, 7 days or 90 days, measured from local receive time with overflow protection.
+
+**Integration boundary:** these are tested policy foundations, not finished user-facing features. They are not yet connected to persistent request storage, the unknown-sender inbox/report UI, profile settings, message-history expiry, or automatic cleanup. No remote deletion or cross-device expiry guarantee is claimed. Keep Chats open until those integrations and their end-to-end tests are complete.
