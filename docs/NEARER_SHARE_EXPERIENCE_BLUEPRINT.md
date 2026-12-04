@@ -305,6 +305,7 @@ This sweep is a comparison snapshot, not a declaration that every one of the 59 
 ### Batch F — group and computer sharing
 - Implemented in this batch: choose multiple already-connected phones and send the same bundle to each, with a separate progress bar and save result per phone.
 - Improved: every selected phone remains visible in the result, including phones that disconnect or fail to start; these are clearly marked as not sent instead of silently disappearing.
+- Added per-phone pause and continue controls for active group transfers. A disconnected phone is shown as waiting to reconnect; its row is not given a false pause control.
 - Existing phone-to-computer sharing is available through the temporary local OpenSend Wi-Fi/browser download page and QR flow, with explicit start/stop.
 - Group sharing does not silently connect to unapproved phones. The local browser page is not end-to-end encrypted and is intended only for trusted nearby users.
 
