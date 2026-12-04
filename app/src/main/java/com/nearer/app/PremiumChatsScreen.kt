@@ -2092,7 +2092,12 @@ private fun PremiumSharedMediaScreen(
                 Text("No received files are linked to this conversation yet. Older files without sender details stay under All chats.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
             }
             if (visible.isEmpty()) {
-                Text("Nothing here yet. Files you receive will appear here.", color = NeaRerPalette.LightTextMuted, fontSize = 13.sp)
+                Text(
+                    if (selectedConversationId != null) "No files from this conversation match this filter yet."
+                    else "Nothing here yet. Files you receive will appear here.",
+                    color = NeaRerPalette.LightTextMuted,
+                    fontSize = 13.sp
+                )
             } else {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     visible.forEach { file ->
@@ -2101,7 +2106,13 @@ private fun PremiumSharedMediaScreen(
                                 Text(when (category(file)) { "Photos" -> "▧"; "Videos" -> "▶"; "Audio" -> "♫"; else -> "▤" }, color = NeaRerPalette.SignatureBlue, fontSize = 19.sp)
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(file.displayName, color = NeaRerPalette.LightTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(category(file) + " · " + android.text.format.Formatter.formatShortFileSize(LocalContext.current, file.file.length()), color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
+                                    val details = buildString {
+                                        append(category(file))
+                                        append(" · ")
+                                        append(android.text.format.Formatter.formatShortFileSize(LocalContext.current, file.file.length()))
+                                        file.voiceNoteDurationMillis?.let { append(" · Voice note · "); append(VoiceNoteWaveformPolicy.formatDuration(it)) }
+                                    }
+                                    Text(details, color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
                                 }
                                 Text("Open", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
