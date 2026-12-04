@@ -147,6 +147,8 @@ internal fun PremiumChatsScreen(
     val context = LocalContext.current
     val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var shareTyping by remember { mutableStateOf(chatPreferences.getBoolean("share_typing_indicators", true)) }
+    var mutedConversationIds by remember(selectedMeshRecipientId) { mutableStateOf(chatPreferences.getStringSet("muted_conversations", emptySet()).orEmpty()) }
+    var blockedPeerIds by remember(selectedMeshRecipientId) { mutableStateOf(chatPreferences.getStringSet("blocked_peer_ids", emptySet()).orEmpty()) }
     var typingSignalActive by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     val latestShareTyping = androidx.compose.runtime.rememberUpdatedState(shareTyping)
     val latestChatVisibility = androidx.compose.runtime.rememberUpdatedState(isChatVisible)
@@ -351,6 +353,29 @@ internal fun PremiumChatsScreen(
                                 chatHeaderMenuExpanded = false
                             }
                         )
+                        if (selectedMeshRecipientId != null) {
+                            DropdownMenuItem(
+                                text = { Text(if (ChatMutePolicy.isMuted(selectedMeshRecipientId, mutedConversationIds)) "Unmute this chat" else "Mute this chat") },
+                                onClick = {
+                                    mutedConversationIds = ChatMutePolicy.toggle(mutedConversationIds, selectedMeshRecipientId)
+                                    chatPreferences.edit().putStringSet("muted_conversations", mutedConversationIds).apply()
+                                    chatHeaderMenuExpanded = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (BlockedPeerPolicy.isBlocked(selectedMeshRecipientId, blockedPeerIds)) "Unblock this person" else "Block this person") },
+                                onClick = {
+                                    blockedPeerIds = if (BlockedPeerPolicy.isBlocked(selectedMeshRecipientId, blockedPeerIds)) {
+                                        BlockedPeerPolicy.remove(selectedMeshRecipientId, blockedPeerIds)
+                                    } else {
+                                        BlockedPeerPolicy.add(selectedMeshRecipientId, blockedPeerIds)
+                                    }
+                                    chatPreferences.edit().putStringSet("blocked_peer_ids", blockedPeerIds).apply()
+                                    chatHeaderMenuExpanded = false
+                                    Toast.makeText(context, if (BlockedPeerPolicy.isBlocked(selectedMeshRecipientId, blockedPeerIds)) "Person blocked on this phone." else "Person unblocked.", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Search this chat") },
                             onClick = {
