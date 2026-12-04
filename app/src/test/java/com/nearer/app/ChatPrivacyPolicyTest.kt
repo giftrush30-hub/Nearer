@@ -66,6 +66,24 @@ class ChatPrivacyPolicyTest {
         ))
     }
 
+    @Test fun profileShareGateRequiresVerifiedUnblockedStableIdentity() {
+        val everyone = ChatPrivacyPolicy.ProfileVisibility(
+            photo = ChatPrivacyPolicy.Visibility.EVERYONE,
+            about = ChatPrivacyPolicy.Visibility.EVERYONE
+        )
+        fun allowed(verified: Boolean, viewer: String, blocked: Set<String> = emptySet()) =
+            ChatPrivacyPolicy.canShareProfileField(
+                ChatPrivacyPolicy.ProfileField.PHOTO, everyone, "OWNER123", viewer,
+                verified, emptySet(), blocked
+            )
+
+        assertTrue(allowed(true, "STRANGER123"))
+        assertFalse(allowed(false, "STRANGER123"))
+        assertFalse(allowed(true, "STRANGER123", setOf("stranger123")))
+        assertFalse(allowed(true, " "))
+        assertFalse(allowed(true, "STRANGER123\n"))
+    }
+
     @Test fun disappearingMessageExpiryUsesLocalReceiveTime() {
         val received = 1_000L
         val duration = ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS
