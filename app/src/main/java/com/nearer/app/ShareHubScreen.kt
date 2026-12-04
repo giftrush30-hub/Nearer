@@ -509,6 +509,7 @@ internal fun ShareTransferProgressCard(
                 color = ShareGold,
                 trackColor = ShareMidnight
             )
+            ShareTransferFlowAnimation(incoming = incoming)
             Text(
                 when {
                     paused -> "Your saved progress is safe. Continue when you are ready."
@@ -532,6 +533,42 @@ internal fun ShareTransferProgressCard(
                     Text(if (canResume) "Continue transfer" else "Pause transfer", fontWeight = FontWeight.Bold)
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun ShareTransferFlowAnimation(incoming: Boolean) {
+    val flow = rememberInfiniteTransition(label = "share-data-flow")
+    val phase by flow.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "share-data-particles"
+    )
+    Canvas(Modifier.fillMaxWidth().height(15.dp)) {
+        val start = 7.dp.toPx()
+        val end = size.width - 7.dp.toPx()
+        val centerY = size.height / 2f
+        drawLine(
+            color = ShareMuted.copy(alpha = 0.24f),
+            start = Offset(start, centerY),
+            end = Offset(end, centerY),
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        repeat(3) { index ->
+            val step = (phase + index * 0.34f) % 1f
+            val travel = if (incoming) 1f - step else step
+            drawCircle(
+                color = ShareGold.copy(alpha = 0.35f + (1f - step) * 0.65f),
+                radius = (2.2f + (1f - step) * 1.2f).dp.toPx(),
+                center = Offset(start + (end - start) * travel, centerY)
+            )
         }
     }
 }
