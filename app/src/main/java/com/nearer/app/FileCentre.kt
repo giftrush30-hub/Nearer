@@ -441,6 +441,8 @@ internal fun FileCentreScreen(
     onPauseTransfer: () -> Unit = {},
     onResumeTransfer: () -> Unit = {},
     groupProgress: List<SharePeerProgress> = emptyList(),
+    onPauseGroupTransfer: (String) -> Unit = {},
+    onResumeGroupTransfer: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -858,18 +860,34 @@ internal fun FileCentreScreen(
                                 color = Gold,
                                 trackColor = Panel.copy(alpha = 0.7f)
                             )
-                            Text(
-                                when {
-                                    item.status.startsWith("Not sent:", ignoreCase = true) -> "Not sent. Check the connection and try again."
-                                    item.status.contains("saved", ignoreCase = true) -> "Saved on this phone"
-                                    item.status.contains("prepar", ignoreCase = true) -> "Getting files ready…"
-                                    item.status.contains("connect", ignoreCase = true) -> "Connecting…"
-                                    item.status.contains("send", ignoreCase = true) -> "Sending…"
-                                    else -> "Getting your files ready…"
-                                },
-                                color = Muted,
-                                fontSize = 10.sp
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    when {
+                                        item.status.startsWith("Not sent:", ignoreCase = true) -> "Not sent. Check the connection and try again."
+                                        item.status.contains("saved", ignoreCase = true) -> "Saved on this phone"
+                                        item.status.contains("paused", ignoreCase = true) -> "Sending paused. Your progress is safe."
+                                        item.status.contains("prepar", ignoreCase = true) -> "Getting files ready…"
+                                        item.status.contains("connect", ignoreCase = true) -> "Connecting…"
+                                        item.status.contains("send", ignoreCase = true) -> "Sending…"
+                                        else -> "Getting your files ready…"
+                                    },
+                                    color = Muted,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (!item.status.startsWith("Not sent:", ignoreCase = true) &&
+                                    !item.status.contains("saved", ignoreCase = true) &&
+                                    (item.status.contains("Sending", ignoreCase = true) || item.paused)
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            if (item.paused) onResumeGroupTransfer(item.endpointId)
+                                            else onPauseGroupTransfer(item.endpointId)
+                                        },
+                                        enabled = item.endpointId.isNotBlank()
+                                    ) { Text(if (item.paused) "Continue" else "Pause", color = Gold, fontSize = 10.sp) }
+                                }
+                            }
                         }
                     }
                 }
