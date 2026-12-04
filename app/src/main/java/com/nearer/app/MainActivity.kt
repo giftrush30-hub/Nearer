@@ -250,6 +250,9 @@ class MainActivity : ComponentActivity() {
     private var ultraSpeedMode by mutableStateOf(false)
     private var ultraSpeedRestartRequired by mutableStateOf(false)
     private val hybridPeers = mutableStateMapOf<String, String>()
+    private val connectedNearbyPeers = mutableStateMapOf<String, String>()
+    private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
+    private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
     private var selectedMeshRecipientId by mutableStateOf<String?>(null)
     private val recentlySeenPeers = mutableStateMapOf<String, NearbyPerson>()
@@ -326,7 +329,7 @@ class MainActivity : ComponentActivity() {
                     pendingHybridEndpoint = id
                     incomingRequesterName = name
                     pairingCode = token
-                    approvalMessage = "FIRST-TIME TRUST CHECK: compare the code on both phones in person. Accept only if it matches and you expected this person."
+                    approvalMessage = "Check that the same code appears on both phones. Only accept if it matches and you know this person."
                     statusMessage = "$name is requesting a first-time nearby connection."
                 }
             }
@@ -334,6 +337,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     trustedPeerReconnectTracker.clear(id)
                     hybridSearching = false
+                    connectedNearbyPeers[id] = name
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
@@ -362,8 +366,8 @@ class MainActivity : ComponentActivity() {
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
                     resumeLudoAfterReconnect(name, stableId)
-                    connectionMessage = "Secure nearby connection active"
-                    approvalMessage = "Connection approved"
+                    connectionMessage = "Connected securely nearby."
+                    approvalMessage = "You are connected."
                     chatNotice = when {
                         requestedIncomingResume -> "Connection restored. Requesting the saved receive position…"
                         hasQueuedOutgoingFile -> "Connection restored. Checking for a saved transfer position…"
@@ -375,12 +379,24 @@ class MainActivity : ComponentActivity() {
             }
             override fun onDisconnected(id: String, stableId: String, name: String) {
                 runOnUiThread {
+                    groupShareProgress[id]?.let { progress ->
+                        if (!progress.status.contains("saved", ignoreCase = true) &&
+                            !progress.status.startsWith("Not sent:", ignoreCase = true)
+                        ) {
+                            groupShareProgress[id] = progress.copy(
+                                status = "Connection lost. Waiting to reconnect…",
+                                paused = false,
+                                canPause = false
+                            )
+                        }
+                    }
+                    connectedNearbyPeers.remove(id)
                     hybridConnected = false
                     hybridConnectedEndpoint = null
                     hybridConnectedStableId = null
                     if (outgoingTransferId?.startsWith("nearby:") == true) {
-                        outgoingTransferId = null
-                        outgoingProgress = 0f
+                        outgoingTransferPaused = true
+                        chatNotice = "Connection ended. Your saved transfer can continue when the same phone reconnects."
                     }
                     activeGame = activeGame?.let { it.copy(ready = false) }
                     incomingGameInvite = null
@@ -596,6 +612,12 @@ class MainActivity : ComponentActivity() {
                     // throughput; the old path queued two UI tasks for every SDK update.
                     val rate = snapshot.recentBytesPerSecond.toLong().coerceAtLeast(0L)
                     val peak = snapshot.peakWindowBytesPerSecond.toLong().coerceAtLeast(0L)
+                    val fraction = snapshot.progressFraction
+                        ?: if (total > 0L) (transferred.toDouble() / total.toDouble()).coerceIn(0.0, 1.0).toFloat()
+                        else 0f
+                    val isGroupTransfer = !incoming && id in groupShareProgress.keys
+                    val isPausedTransfer = !incoming &&
+                        nearbyTransport?.canResumeOutgoingHyperTransfer(payloadId) == true
                     if (incoming) {
                         incomingRateBytesPerSecond = rate
                         incomingAverageRateBytesPerSecond = snapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
@@ -605,16 +627,29 @@ class MainActivity : ComponentActivity() {
                         outgoingRateBytesPerSecond = rate
                         outgoingAverageRateBytesPerSecond = snapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
                         outgoingPeakRateBytesPerSecond = peak
-                        activeOutgoingFileName = name
-                        activeOutgoingFileBytes = total
-                        if (outgoingTransferId?.startsWith("hyper:") != true) {
-                            outgoingTransferId = "nearby:$payloadId"
+                        if (isGroupTransfer) {
+                            val peerName = connectedNearbyPeers[id] ?: "Nearby phone"
+                            groupShareProgress[id] = SharePeerProgress(
+                                peerName, name, fraction,
+                                when {
+                                    isPausedTransfer -> "Sending paused"
+                                    fraction >= 1f -> "Checking the saved file…"
+                                    else -> "Sending"
+                                },
+                                paused = isPausedTransfer,
+                                canPause = nearbyTransport?.canPauseOutgoingHyperTransfer(payloadId) == true,
+                                endpointId = id
+                            )
+                        } else {
+                            activeOutgoingFileName = name
+                            activeOutgoingFileBytes = total
+                            if (outgoingTransferId?.startsWith("hyper:") != true) {
+                                outgoingTransferId = "nearby:$payloadId"
+                            }
+                            outgoingTransferPaused = isPausedTransfer
                         }
                     }
-                    val fraction = snapshot.progressFraction
-                        ?: if (total > 0L) (transferred.toDouble() / total.toDouble()).coerceIn(0.0, 1.0).toFloat()
-                        else 0f
-                    if (incoming) incomingProgress = fraction else outgoingProgress = fraction
+                    if (incoming) incomingProgress = fraction else if (!isGroupTransfer) outgoingProgress = fraction
 
                     val currentRateText = when {
                         rate >= 1_000_000L -> String.format(java.util.Locale.US, "%.1f MB/s", rate / 1_000_000.0)
@@ -629,9 +664,27 @@ class MainActivity : ComponentActivity() {
                     val etaText = if (remaining >= 0L) " • ~${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')} left" else ""
                     val action = if (incoming) "Receiving" else "Sending"
                     val speedText = if (currentRateText.isBlank()) "" else " • $currentRateText$peakText"
-                    chatNotice = if (total > 0L) {
-                        "$action $name • ${(fraction * 100).toInt()}%$speedText$etaText"
-                    } else "$action $name…"
+                    chatNotice = when {
+                        isPausedTransfer -> "Sending paused. Your saved progress is safe."
+                        total > 0L -> "$action $name • ${(fraction * 100).toInt()}%$speedText$etaText"
+                        else -> "$action $name…"
+                    }
+                }
+            }
+            override fun onOutgoingTransferRestored(
+                id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean
+            ) {
+                runOnUiThread {
+                    activeOutgoingFileName = name
+                    activeOutgoingFileBytes = sizeBytes
+                    outgoingTransferId = "nearby:$payloadId"
+                    outgoingProgress = 0f
+                    outgoingTransferPaused = paused
+                    chatNotice = if (paused) {
+                        "A paused transfer is ready. Reconnect to the same phone and tap Continue."
+                    } else {
+                        "Restoring your saved transfer to the same phone…"
+                    }
                 }
             }
             override fun onIncomingHyperTransferOffer(
@@ -675,10 +728,52 @@ class MainActivity : ComponentActivity() {
                     ReceivedFileNotification.show(this@MainActivity, name, file.length())
                 }
             }
+            override fun onFileTransferSaved(id: String, payloadId: Long, name: String) {
+                runOnUiThread {
+                    val previous = groupShareProgress[id] ?: return@runOnUiThread
+                    groupShareProgress[id] = previous.copy(progress = 1f, status = "Saved")
+                    if (groupShareProgress.isNotEmpty() && groupShareProgress.values.all { it.status == "Saved" }) {
+                        outgoingTransferId = null
+                        outgoingProgress = 0f
+                        outgoingTransferPaused = false
+                        chatNotice = "Files sent and saved on all selected phones."
+                    }
+                }
+            }
+            override fun onFileTransferFailed(id: String, name: String, reason: String) {
+                runOnUiThread {
+                    val previous = groupShareProgress[id]
+                    if (previous != null) {
+                        groupShareProgress[id] = previous.copy(status = "Not sent: " + reason.take(70))
+                        if (groupShareProgress.isNotEmpty() &&
+                            groupShareProgress.values.all { it.status == "Saved" || it.status.startsWith("Not sent:") }) {
+                            outgoingTransferId = null
+                            outgoingProgress = 0f
+                            chatNotice = "Group transfer finished. Check which phones saved the files."
+                        }
+                    } else if (outgoingTransferId == "bundle:preparing") {
+                        outgoingTransferId = null
+                        outgoingProgress = 0f
+                        chatNotice = "Could not prepare the selected files: " + reason
+                    }
+                }
+            }
             override fun onFileStatus(message: String) {
                 runOnUiThread {
                     chatNotice = message
-                    if (message.startsWith("File sent to the nearby phone") ||
+                    if (message.startsWith("Transfer paused.") ||
+                        message.startsWith("HyperTransfer paused safely") ||
+                        message.startsWith("Nearby outgoing file transfer paused") ||
+                        message.startsWith("Connection ended. Your saved transfer")) {
+                        outgoingTransferPaused = true
+                    }
+                    if (message.startsWith("Continuing your transfer") ||
+                        message.startsWith("Resuming") ||
+                        message.startsWith("File sent to the nearby phone") ||
+                        message.startsWith("Verified and saved on the recipient's phone:")) {
+                        outgoingTransferPaused = false
+                    }
+                    if ((message.startsWith("File sent to the nearby phone") && groupShareProgress.isEmpty()) ||
                         message.startsWith("Nearby file transfer failed") ||
                         message.startsWith("Nearby file transfer paused") ||
                         message.startsWith("Could not start file transfer") ||
@@ -789,6 +884,7 @@ class MainActivity : ComponentActivity() {
     private val cancelledOutgoingTransfers = ConcurrentHashMap.newKeySet<String>()
     private var outgoingTransferId by mutableStateOf<String?>(null)
     private var outgoingProgress by mutableStateOf(0f)
+    private var outgoingTransferPaused by mutableStateOf(false)
     // ContentResolver calls can block on remote/document providers; keep selection checks off the UI thread.
     private var fileSelectionCheckPending by mutableStateOf(false)
     private var nearbyQueueMetadataLookupPending by mutableStateOf(false)
@@ -1105,9 +1201,35 @@ class MainActivity : ComponentActivity() {
                     onEndGame = ::endGame,
                     onSendFiles = ::sendFiles,
                     onSendFolder = ::prepareAndSendFolder,
+                    connectedNearbyPeers = connectedNearbyPeers.toMap(),
+                    groupShareProgress = groupShareProgress.values.toList(),
+                    onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
+                    onPauseGroupTransfer = { endpoint ->
+                        if (nearbyTransport?.pauseOutgoingHyperTransferForPeer(endpoint) == true) {
+                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = true, canPause = false, status = "Sending paused") }
+                        }
+                    },
+                    onResumeGroupTransfer = { endpoint ->
+                        if (nearbyTransport?.resumeOutgoingHyperTransferForPeer(endpoint) == true) {
+                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = false, canPause = false, status = "Getting files ready") }
+                        }
+                    },
+                    onClearGroupShareSelection = { pendingGroupShareEndpoints = emptyList() },
                     onCancelTransfer = ::cancelOutgoingFileTransfer,
                     outgoingTransferId = outgoingTransferId,
                     outgoingProgress = outgoingProgress,
+                    outgoingTransferPaused = outgoingTransferPaused,
+                    canPauseOutgoingTransfer = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()?.let { nearbyTransport?.canPauseOutgoingHyperTransfer(it) } == true,
+                    canResumeOutgoingTransfer = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()?.let { nearbyTransport?.canResumeOutgoingHyperTransfer(it) } == true,
+                    activeOutgoingFileName = activeOutgoingFileName,
+                    onPauseOutgoingTransfer = {
+                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                        if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) outgoingTransferPaused = true
+                    },
+                    onResumeOutgoingTransfer = {
+                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                        if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) outgoingTransferPaused = false
+                    },
                     incomingTransferName = incomingTransferName,
                     incomingProgress = incomingProgress,
                     onOpenFile = ::openReceivedFile,
@@ -1145,20 +1267,20 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { decideHyperTransferOffer(false) },
                         containerColor = Panel,
-                        title = { Text("Incoming secure file transfer", color = Gold, fontWeight = FontWeight.Bold) },
+                        title = { Text("File request", color = Gold, fontWeight = FontWeight.Bold) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${pending.peerId} wants to send:", color = White)
+                                Text("${connectedNearbyPeers[pending.endpointId] ?: pending.peerId} wants to send you a file:", color = White)
                                 Text(pending.offer.name, color = Mint, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${android.text.format.Formatter.formatShortFileSize(this@MainActivity, pending.offer.sizeBytes)} • SHA-256 checked after transfer",
+                                    "${android.text.format.Formatter.formatShortFileSize(this@MainActivity, pending.offer.sizeBytes)} • NeaRer will check the file before saving it",
                                     color = Muted
                                 )
-                                Text("Accept only if you expected this file. Nothing is received until you approve.", color = Muted)
+                                Text("Only accept files from people you know. The file is not saved until you approve.", color = Muted)
                             }
                         },
                         confirmButton = {
-                            Button(onClick = { decideHyperTransferOffer(true) }) { Text("Accept file") }
+                            Button(onClick = { decideHyperTransferOffer(true) }) { Text("Accept") }
                         },
                         dismissButton = {
                             Button(onClick = { decideHyperTransferOffer(false) }) { Text("Decline") }
@@ -3911,6 +4033,7 @@ class MainActivity : ComponentActivity() {
             if (payloadId != null) nearbyServiceBinder?.cancelHyperTransferTcpFile(payloadId)
             outgoingTransferId = null
             outgoingProgress = 0f
+            outgoingTransferPaused = false
             chatNotice = "Cancelling secure HyperTransfer…"
             return
         }
@@ -3920,6 +4043,7 @@ class MainActivity : ComponentActivity() {
             if (payloadId != null && endpoint != null) nearbyTransport?.cancelFile(payloadId)
             outgoingTransferId = null
             outgoingProgress = 0f
+            outgoingTransferPaused = false
             val oldCurrent = currentNearbyQueuedFile
             val oldPending = pendingNearbyFileQueue.toList()
             val oldTotal = nearbyQueueTotal
@@ -3960,9 +4084,8 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             // Some document providers grant access only for the current app session.
         }
-        chatNotice = "Preparing the folder archive. Large folders are streamed to storage; they are not loaded into memory."
+        chatNotice = "Getting your folder ready. NeaRer will keep its folder names."
         io.execute {
-            var archive: File? = null
             try {
                 val rootId = DocumentsContract.getTreeDocumentId(treeUri)
                 val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
@@ -3974,57 +4097,60 @@ class MainActivity : ComponentActivity() {
                     val cleaned = value.replace("/", "_").replace("\\", "_").trim().trim('.')
                     return cleaned.ifBlank { "folder-item" }
                 }
-                val stagingDirectory = File(cacheDir, "nearer-folder-shares").apply { mkdirs() }
-                archive = File.createTempFile("nearer-folder-", ".zip", stagingDirectory)
+                val sources = mutableListOf<NearbyBundleSource>()
                 val visited = HashSet<String>()
-                var fileCount = 0
-                ZipOutputStream(FileOutputStream(archive!!).buffered()).use { zip ->
-                    fun addChildren(parentId: String, parentPath: String) {
-                        if (!visited.add(parentId)) return
-                        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
-                        val projection = arrayOf(
-                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                            DocumentsContract.Document.COLUMN_MIME_TYPE
-                        )
-                        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                            val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                            val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                            while (cursor.moveToNext()) {
-                                val childId = cursor.getString(idColumn) ?: continue
-                                val childName = safeSegment(cursor.getString(nameColumn).orEmpty())
-                                val childPath = parentPath + childName
-                                val childMime = cursor.getString(mimeColumn)
-                                if (childMime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                    zip.putNextEntry(ZipEntry(childPath + "/"))
-                                    zip.closeEntry()
-                                    addChildren(childId, childPath + "/")
-                                } else {
-                                    val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
-                                    val input = contentResolver.openInputStream(childUri)
-                                        ?: throw IllegalStateException("Could not read " + childName)
-                                    zip.putNextEntry(ZipEntry(childPath))
-                                    input.use { it.copyTo(zip, 256 * 1024) }
-                                    zip.closeEntry()
-                                    fileCount += 1
-                                }
+                fun addChildren(parentId: String, parentPath: String, depth: Int) {
+                    if (depth > 12) throw IllegalStateException("This folder is nested too deeply to share safely.")
+                    if (!visited.add(parentId)) return
+                    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+                    val projection = arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE
+                    )
+                    contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                        val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                        val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                        val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                        while (cursor.moveToNext()) {
+                            if (sources.size >= TransferBundleManifest.MAX_ITEMS) {
+                                throw IllegalStateException("This folder has too many files to share at once.")
                             }
-                        } ?: throw IllegalStateException("The selected folder could not be listed")
-                    }
-                    val safeRootName = safeSegment(rootName)
-                    zip.putNextEntry(ZipEntry(safeRootName + "/"))
-                    zip.closeEntry()
-                    addChildren(rootId, safeRootName + "/")
+                            val childId = cursor.getString(idColumn) ?: continue
+                            val childName = safeSegment(cursor.getString(nameColumn).orEmpty())
+                            val childPath = if (parentPath.isBlank()) childName else "$parentPath/$childName"
+                            val childMime = cursor.getString(mimeColumn)
+                            if (childMime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                addChildren(childId, childPath, depth + 1)
+                            } else {
+                                val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                                sources += NearbyBundleSource(childUri, childPath, childMime)
+                            }
+                        }
+                    } ?: throw IllegalStateException("The selected folder could not be listed.")
                 }
-                if (fileCount == 0) throw IllegalStateException("The selected folder is empty or contains no readable files")
-                val shareUri = FileProvider.getUriForFile(this, packageName + ".files", archive!!)
+                addChildren(rootId, safeSegment(rootName), 0)
+                if (sources.isEmpty()) throw IllegalStateException("The selected folder is empty or has no readable files.")
                 runOnUiThread {
-                    chatNotice = "Folder prepared: " + fileCount + " files. Sending as a ZIP so its folder structure is preserved."
-                    sendFiles(listOf(shareUri))
+                    val endpoint = hybridConnectedEndpoint
+                    if (!hybridConnected || endpoint == null) {
+                        chatNotice = "Connect to a nearby phone before sending this folder. Your folder has not been changed."
+                        return@runOnUiThread
+                    }
+                    if (outgoingTransferId != null) {
+                        chatNotice = "Finish or pause the current transfer before sending another folder."
+                        return@runOnUiThread
+                    }
+                    val started = nearbyTransport?.sendBundle(endpoint, rootName, sources) == true
+                    if (started) {
+                        outgoingTransferId = "bundle:preparing"
+                        outgoingProgress = 0f
+                        chatNotice = "Preparing ${sources.size} files from $rootName. Folder names will be kept."
+                    } else {
+                        chatNotice = "NeaRer could not start this folder transfer. Please reconnect and try again."
+                    }
                 }
             } catch (error: Exception) {
-                archive?.delete()
                 runOnUiThread {
                     chatNotice = "Could not prepare this folder: " + (error.localizedMessage ?: "check folder access and try again")
                 }
@@ -4039,8 +4165,12 @@ class MainActivity : ComponentActivity() {
             chatNotice = "NeaRer is still checking the previous file selection."
             return
         }
-        val selectedForNearby = hybridConnected
-        val expectedPeerId = if (selectedForNearby) hybridConnectedStableId else null
+        val groupShareRequested = pendingGroupShareEndpoints.isNotEmpty()
+        val selectedForNearby = hybridConnected ||
+            (groupShareRequested && pendingGroupShareEndpoints.any { it in connectedNearbyPeers })
+        val expectedPeerId = if (hybridConnected) hybridConnectedStableId else
+            pendingGroupShareEndpoints.firstOrNull { it in connectedNearbyPeers }
+                ?.let { nearbyTransport?.stableIdentityForEndpoint(it) }
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
@@ -4085,14 +4215,31 @@ class MainActivity : ComponentActivity() {
                 }
                 if (canRead) readable.add(uri)
             }
+            val bundleSources = readable.map { uri ->
+                var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "shared-file"
+                runCatching {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (index >= 0) displayName = cursor.getString(index) ?: displayName
+                        }
+                    }
+                }
+                val safeName = displayName.replace("/", "_").replace("\\", "_").trim().ifBlank { "shared-file" }
+                NearbyBundleSource(uri, safeName, contentResolver.getType(uri))
+            }
             val unavailableCount = selected.size - readable.size
             runOnUiThread {
                 fileSelectionCheckPending = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (!FilePreparationPolicy.sameConnection(
+                val connectionStillValid = if (groupShareRequested) {
+                    pendingGroupShareEndpoints.any { it in connectedNearbyPeers }
+                } else {
+                    FilePreparationPolicy.sameConnection(
                         selectedForNearby, expectedPeerId, hybridConnected, hybridConnectedStableId
                     )
-                ) {
+                }
+                if (!connectionStillValid) {
                     chatNotice = "Your nearby connection changed while checking the files. Please select them again."
                     return@runOnUiThread
                 }
@@ -4101,6 +4248,56 @@ class MainActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 if (selectedForNearby) {
+                    if (pendingGroupShareEndpoints.isNotEmpty()) {
+                        val endpoints = pendingGroupShareEndpoints.distinct()
+                        val activeEndpoints = endpoints.filter { it in connectedNearbyPeers }
+                        groupShareProgress.clear()
+                        endpoints.forEach { endpoint ->
+                            val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
+                            val status = if (endpoint in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
+                            groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status, endpointId = endpoint)
+                        }
+                        val results = nearbyTransport?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
+                        val accepted = results.filterValues { it }.keys
+                        endpoints.filter { it !in accepted }.forEach { endpoint ->
+                            val previous = groupShareProgress[endpoint] ?: SharePeerProgress(
+                                connectedNearbyPeers[endpoint] ?: "Nearby phone", "Shared files", 0f, "Not sent", endpointId = endpoint
+                            )
+                            if (endpoint !in activeEndpoints) {
+                                groupShareProgress[endpoint] = previous.copy(status = "Not sent: phone disconnected")
+                            } else {
+                                groupShareProgress[endpoint] = previous.copy(status = "Not sent: could not start")
+                            }
+                        }
+                        pendingGroupShareEndpoints = emptyList()
+                        if (accepted.isNotEmpty()) {
+                            outgoingTransferId = "group:preparing"
+                            outgoingProgress = 0f
+                            outgoingTransferPaused = false
+                            chatNotice = "Preparing to share with ${accepted.size} phones. Each phone has its own progress."
+                        } else {
+                            outgoingTransferId = null
+                            chatNotice = "No files were sent. Check the phones marked Not sent and try again."
+                        }
+                        return@runOnUiThread
+                    }
+                    groupShareProgress.clear()
+                    if (bundleSources.size > 1) {
+                        val endpoint = hybridConnectedEndpoint
+                        if (endpoint == null || hybridConnectedStableId != expectedPeerId) {
+                            chatNotice = "Your nearby connection changed. Reconnect and choose the files again."
+                            return@runOnUiThread
+                        }
+                        val started = nearbyTransport?.sendBundle(endpoint, "Shared files", bundleSources) == true
+                        if (started) {
+                            outgoingTransferId = "bundle:preparing"
+                            outgoingProgress = 0f
+                            chatNotice = "Preparing ${bundleSources.size} files as one transfer. You can keep using NeaRer."
+                        } else {
+                            chatNotice = "NeaRer could not start this file group. Please reconnect and try again."
+                        }
+                        return@runOnUiThread
+                    }
                     if (nearbyQueueRestorePending || outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty() ||
                         currentNearbyQueuedFile != null || nearbyQueueMetadataLookupPending
                     ) {
@@ -4210,18 +4407,20 @@ class MainActivity : ComponentActivity() {
                         chatNotice = "Your saved files are reserved for the phone you originally selected. Reconnect to that same phone to send them."
                         return@runOnUiThread
                     }
+                    groupShareProgress.clear()
+                    val payloadId = nearbyTransport?.sendFile(currentEndpoint, uri, fileName)
+                    if (payloadId != null) {
+                        outgoingTransferId = "nearby:" + payloadId
+                        outgoingProgress = 0f
+                        outgoingTransferPaused = false
+                        chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
+                        return@runOnUiThread
+                    }
                     val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(currentEndpoint, uri, fileName)
                     if (hyperPayloadId != null) {
                         outgoingTransferId = "hyper:" + hyperPayloadId
                         outgoingProgress = 0f
                         chatNotice = "Preparing secure file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
-                        return@runOnUiThread
-                    }
-                    val payloadId = nearbyTransport?.sendFile(currentEndpoint, uri, fileName)
-                    if (payloadId != null) {
-                        outgoingTransferId = "nearby:" + payloadId
-                        outgoingProgress = 0f
-                        chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
                     } else {
                         chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
                     }
@@ -4422,14 +4621,14 @@ class MainActivity : ComponentActivity() {
             if (hyperPayloadId != null) {
                 outgoingTransferId = "hyper:$hyperPayloadId"
                 outgoingProgress = 0f
-                chatNotice = "Preparing encrypted HyperTransfer for $fileName…"
+                chatNotice = "Getting $fileName ready to send securely…"
                 return
             }
             val payloadId = nearbyTransport?.sendFile(endpoint, uri, fileName)
             if (payloadId != null) {
                 outgoingTransferId = "nearby:$payloadId"
                 outgoingProgress = 0f
-                chatNotice = "Preparing to send $fileName over Nearby Connections…"
+                chatNotice = "Getting $fileName ready to send…"
             }
             return
         }
@@ -4739,6 +4938,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(
+    androidx.media3.common.util.UnstableApi::class,
+    androidx.media3.common.util.ExperimentalApi::class
+)
 @androidx.compose.runtime.Composable
 private fun NeaRerHome(
     status: String,
@@ -4803,9 +5006,21 @@ private fun NeaRerHome(
     onEndGame: () -> Unit,
     onSendFiles: (List<Uri>) -> Unit,
     onSendFolder: (Uri) -> Unit,
+    connectedNearbyPeers: Map<String, String>,
+    groupShareProgress: List<SharePeerProgress>,
+    onChooseGroupFiles: (List<String>) -> Unit,
+    onPauseGroupTransfer: (String) -> Unit,
+    onResumeGroupTransfer: (String) -> Unit,
+    onClearGroupShareSelection: () -> Unit,
     onCancelTransfer: () -> Unit,
     outgoingTransferId: String?,
     outgoingProgress: Float,
+    outgoingTransferPaused: Boolean,
+    canPauseOutgoingTransfer: Boolean,
+    canResumeOutgoingTransfer: Boolean,
+    activeOutgoingFileName: String,
+    onPauseOutgoingTransfer: () -> Unit,
+    onResumeOutgoingTransfer: () -> Unit,
     incomingTransferName: String?,
     incomingProgress: Float,
     onOpenFile: (ReceivedFile) -> Unit,
@@ -4914,7 +5129,8 @@ private fun NeaRerHome(
     }
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
-    var shareSection by remember { mutableStateOf("Files") }
+    var shareSection by remember { mutableStateOf("Hub") }
+    var requestedShareCategory by remember { mutableStateOf(FileCentreCategory.ALL_FILES) }
     LaunchedEffect(selectedTab, shareSection, context) {
         if (selectedTab == "Share" && shareSection == "Hub" && !folderPreferencesLoaded) {
             val restoredFolder = withContext(Dispatchers.IO) {
@@ -4947,6 +5163,9 @@ private fun NeaRerHome(
     val fastShare = remember(context) { FastShareController(context) }
     LaunchedEffect(selectedTab) {
         if (selectedTab == "Share") fastShare.loadHistoryIfNeeded()
+    }
+    LaunchedEffect(selectedTab, shareSection) {
+        if (selectedTab != "Share" || shareSection != "Files") onClearGroupShareSelection()
     }
     val appCatalog = remember(context) { AppShareCatalog(context) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -5493,7 +5712,7 @@ private fun NeaRerHome(
             if (selectedTab == "Share") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
                     Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Files" to "Phone files", "Hub" to "Share Hub").forEach { option ->
+                        listOf("Hub" to "Home", "Files" to "Choose files").forEach { option ->
                             val active = shareSection == option.first
                             Surface(
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).clickable { shareSection = option.first },
@@ -5508,23 +5727,75 @@ private fun NeaRerHome(
                     }
                 }
                 if (shareSection == "Files") {
-                    FileCentreScreen(connected = chatReady || usingNearbyConnections, onSendFiles = onSendFiles, externalShareUris = externalShareUris, onExternalShareConsumed = onExternalShareConsumed, modifier = Modifier.weight(1f))
+                    FileCentreScreen(
+                        connected = chatReady || usingNearbyConnections,
+                        initialCategory = requestedShareCategory,
+                        onSendFiles = onSendFiles,
+                        onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
+                        externalShareUris = externalShareUris,
+                        onExternalShareConsumed = onExternalShareConsumed,
+                        activeTransferName = if (outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true) activeOutgoingFileName else if (outgoingTransferId == null) incomingTransferName.orEmpty() else "",
+                        transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
+                        transferStatus = chatNotice,
+                        transferIsIncoming = outgoingTransferId == null,
+                        transferPaused = outgoingTransferPaused,
+                        canPauseTransfer = canPauseOutgoingTransfer,
+                        canResumeTransfer = canResumeOutgoingTransfer,
+                        onPauseTransfer = onPauseOutgoingTransfer,
+                        onResumeTransfer = onResumeOutgoingTransfer,
+                        groupProgress = groupShareProgress,
+                        onPauseGroupTransfer = onPauseGroupTransfer,
+                        onResumeGroupTransfer = onResumeGroupTransfer,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
             if (selectedTab == "Nearby") {
             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Panel) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("FIND PEOPLE NEAR YOU", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Find your people nearby.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("NEARBY PHONES", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Find a phone to share with.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
-                        "NeaRer advertises your chosen name while searching for other NeaRer phones. Nearby Connections can use Bluetooth and nearby Wi-Fi automatically; Wi-Fi Direct is an additional discovery path. Hotspot and mobile data are not required.",
+                        "Your phone shows the name you chose while it looks for other NeaRer phones. NeaRer uses nearby Bluetooth and Wi-Fi to find them. You do not need internet or mobile data.",
                         color = Muted, fontSize = 14.sp, lineHeight = 21.sp
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ShareConnectionRadar(
+                            scanning = scanning,
+                            connected = chatReady,
+                            modifier = Modifier.size(124.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                when {
+                                    chatReady -> "You're connected"
+                                    scanning -> "Looking for nearby phones…"
+                                    else -> "Ready to connect"
+                                },
+                                color = White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                when {
+                                    chatReady -> "Your phone is ready to share with this person."
+                                    scanning -> "Keep this screen open. Nearby phones will appear here."
+                                    else -> "Tap Find nearby phones to start."
+                                },
+                                color = Muted,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = onFindNearby, modifier = Modifier.weight(1f).height(52.dp), enabled = !scanning,
                             shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                            Text(if (scanning) "Searching…" else "Find people / Receive", fontWeight = FontWeight.Bold)
+                            Text(if (scanning) "Searching…" else "Find nearby phones", fontWeight = FontWeight.Bold)
                         }
                         if (scanning) {
                             Button(onClick = onStopSearch, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
@@ -5539,12 +5810,12 @@ private fun NeaRerHome(
                                 Text("Automatic", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Text(
-                                "NeaRer chooses the available nearby connection automatically. No hotspot password, matching speed setting or manual Wi-Fi mode is needed.",
+                                "NeaRer picks the best way to connect. You do not need to change your Wi-Fi settings or enter a password.",
                                 color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                             )
                         }
                     }
-                    Text("To receive a file from another NeaRer phone, tap Find people / Receive and keep this screen open. Accept the request when it appears. Phones without NeaRer can receive files through Bluetooth or Quick Share instead.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("To get files from another NeaRer phone, tap Find nearby phones and keep this screen open. When a request appears, tap Accept. For other phones, use your phone's usual sharing options.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     Text(status, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
@@ -5625,13 +5896,21 @@ private fun NeaRerHome(
                     outgoingProgress = outgoingProgress,
                     incomingTransferName = incomingTransferName,
                     incomingProgress = incomingProgress,
-                    onCancelTransfer = onCancelTransfer
+                    onCancelTransfer = onCancelTransfer,
+                    transferPaused = outgoingTransferPaused,
+                    canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
+                    canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
+                    onPauseTransfer = onPauseOutgoingTransfer,
+                    onResumeTransfer = onResumeOutgoingTransfer
                 )
             }
 
             if (selectedTab == "Share" && shareSection == "Hub") {
                 NeaRerShareHub(
                     apps = shareableApps,
+                    recentTransfers = unifiedTransferHistory.take(3).map { "${it.fileName} • ${AndroidFileCatalog.formatSize(it.bytes)} • ${it.result}" },
+                    onOpenFiles = { category -> requestedShareCategory = category; selectedTab = "Share"; shareSection = "Files" },
+                    onOpenReceive = { selectedTab = "Nearby"; onFindNearby() },
                     appsLoading = appsLoading,
                     appNotice = appNotice,
                     onLoadApps = loadShareableApps,
@@ -5668,6 +5947,24 @@ private fun NeaRerHome(
                         File(context.cacheDir, "opensend").deleteRecursively()
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
                     },
+                    connectedPeers = connectedNearbyPeers,
+                    groupProgress = groupShareProgress,
+                    onPauseGroupTransfer = onPauseGroupTransfer,
+                    onResumeGroupTransfer = onResumeGroupTransfer,
+                    onChooseGroupFiles = { endpoints ->
+                        onChooseGroupFiles(endpoints)
+                        selectedTab = "Share"
+                        shareSection = "Files"
+                    },
+                    activeTransferName = if (outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true) activeOutgoingFileName else if (outgoingTransferId == null) incomingTransferName.orEmpty() else "",
+                    transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
+                    transferStatus = chatNotice,
+                    transferIsIncoming = outgoingTransferId == null,
+                    transferPaused = outgoingTransferPaused,
+                    canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
+                    canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
+                    onPauseTransfer = onPauseOutgoingTransfer,
+                    onResumeTransfer = onResumeOutgoingTransfer,
                     pendingApp = pendingAppShare,
                     onInstallPendingApp = installPendingApp
                 )
@@ -5793,7 +6090,7 @@ private fun NeaRerHome(
                     Text("Try this if the other phone does not show up. Both phones need to support this connection method.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     AnimatedVisibility(visible = showWifiDirectFallback) {
                         if (devices.isEmpty()) {
-                            Text("No Wi-Fi Direct phones found yet. Tap Find people / Receive to scan again.", color = Muted, fontSize = 12.sp)
+                            Text("No nearby phones found yet. Tap Find nearby phones to search again.", color = Muted, fontSize = 12.sp)
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 devices.forEach { device ->
