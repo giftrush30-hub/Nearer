@@ -15,6 +15,9 @@ class StudioMotionTrackFrameSamplerTest {
         assertEquals(33L, StudioMotionTrackFrameSampler.frameIntervalMs(1_000L))
         assertTrue(StudioMotionTrackFrameSampler.frameIntervalMs(30_000L) >= 33L)
         assertTrue(StudioMotionTrackFrameSampler.frameIntervalMs(127_000L) <= 1_000L)
+        assertTrue(StudioMotionTrackFrameSampler.frameCount(1_000L) in 2..128)
+        assertEquals(128, StudioMotionTrackFrameSampler.frameCount(127_000L))
+        assertTrue(StudioMotionTrackFrameSampler.frameCount(30_000L) in 2..128)
     }
 
     @Test fun rejectsSectionsThatAreTooShortOrTooLong() {
