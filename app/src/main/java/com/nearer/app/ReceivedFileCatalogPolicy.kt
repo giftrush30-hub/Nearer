@@ -60,7 +60,7 @@ internal object ReceivedFileCatalogPolicy {
     fun encode(entries: List<ReceivedFileCatalogEntry>): String {
         val unique = LinkedHashMap<String, ReceivedFileCatalogEntry>()
         entries.forEach { entry ->
-            val valid = create(entry.displayName, entry.relativePath, entry.sizeBytes, entry.modifiedAt, entry.isAppBundle, entry.conversationId)
+            val valid = create(entry.displayName, entry.relativePath, entry.sizeBytes, entry.modifiedAt, entry.isAppBundle, entry.conversationId, entry.voiceNoteDurationMillis)
                 ?: return@forEach
             unique[valid.relativePath] = valid
         }
@@ -92,8 +92,9 @@ internal object ReceivedFileCatalogPolicy {
             val size = fields[2].toLongOrNull() ?: return@forEach
             val modified = fields[3].toLongOrNull() ?: return@forEach
             val bundle = when (fields[4]) { "1" -> true; "0" -> false; else -> return@forEach }
-            val conversationId = if (header == HEADER) fields[5].takeIf { it.isNotBlank() }?.let(::decodeField) else null
-            val entry = create(name, path, size, modified, bundle, conversationId) ?: return@forEach
+            val conversationId = if (header == HEADER || header == HEADER_V2) fields[5].takeIf { it.isNotBlank() }?.let(::decodeField) else null
+            val duration = if (header == HEADER) fields[6].toLongOrNull() else null
+            val entry = create(name, path, size, modified, bundle, conversationId, duration) ?: return@forEach
             entries[entry.relativePath] = entry
         }
         return entries.values.take(MAX_ENTRIES)
@@ -118,7 +119,7 @@ internal object ReceivedFileCatalogPolicy {
             val selected = latest ?: scanned ?: current
             val valid = create(
                 selected.displayName, selected.relativePath, selected.sizeBytes,
-                selected.modifiedAt, selected.isAppBundle, selected.conversationId
+                selected.modifiedAt, selected.isAppBundle, selected.conversationId, selected.voiceNoteDurationMillis
             ) ?: return@forEach
             reconciled[valid.relativePath] = valid
         }
