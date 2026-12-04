@@ -52,6 +52,13 @@ class StudioFilmSchoolLessonsTest {
         assertTrue(lesson.practice.contains("open it again"))
     }
 
+    @Test fun greenScreenLessonUsesTheActualAdvancedToolsPathAndExplainsChromaKey() {
+        val lesson = StudioFilmSchoolLessons.all.first { it.id == "replace-background" }
+        assertTrue(lesson.steps.any { it.contains("Show Advanced Tools") })
+        assertTrue(lesson.steps.any { it.contains("removing one chosen colour", ignoreCase = true) })
+        assertTrue(lesson.steps.any { it.contains("replacement background") })
+    }
+
     @Test fun threeDAppearanceLessonClearlyDisclosesPreviewAndExportDifference() {
         val lesson = StudioFilmSchoolLessons.all.first { it.id == "3d-character-appearance" }
         assertTrue(lesson.steps.any { it.contains("Opacity") })
