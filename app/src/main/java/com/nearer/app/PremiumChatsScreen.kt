@@ -144,7 +144,9 @@ internal fun PremiumChatsScreen(
             readReceiptsEnabled = readReceiptsEnabled,
             chatNotice = chatNotice,
             onSelectConversation = onSelectMeshRecipient,
-            onFindNearby = onFindNearby
+            onFindNearby = onFindNearby,
+            receivedFiles = receivedFiles,
+            onOpenFile = onOpenFile
         )
         return
     }
@@ -1061,7 +1063,9 @@ private fun PremiumChatsInboxScreen(
     readReceiptsEnabled: Boolean,
     chatNotice: String,
     onSelectConversation: (String) -> Unit,
-    onFindNearby: () -> Unit
+    onFindNearby: () -> Unit,
+    receivedFiles: List<ReceivedFile>,
+    onOpenFile: (ReceivedFile) -> Unit
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -1072,6 +1076,7 @@ private fun PremiumChatsInboxScreen(
     var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
     var showContactRequests by remember { mutableStateOf(false) }
     var showPrivacySettings by remember { mutableStateOf(false) }
+    var showSharedMedia by remember { mutableStateOf(false) }
     LaunchedEffect(chatNotice, showContactRequests) {
         contactRequests = ChatContactRequestStore.pending(context)
     }
@@ -1130,6 +1135,15 @@ private fun PremiumChatsInboxScreen(
     fun markConversationUnread(id: String) {
         preferences.edit().putLong("read_through_$id", 0L).apply()
         expandedConversationActions = null
+    }
+
+    if (showSharedMedia) {
+        PremiumSharedMediaScreen(
+            files = receivedFiles,
+            onBack = { showSharedMedia = false },
+            onOpenFile = onOpenFile
+        )
+        return
     }
 
     if (showPrivacySettings) {
@@ -1323,6 +1337,21 @@ private fun PremiumChatsInboxScreen(
                             Text("Keep important messages together on this phone", color = mutedInk, fontSize = 10.sp)
                         }
                         Text(savedMessageIds.size.toString(), color = NeaRerPalette.SignatureBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { showSharedMedia = true },
+                    color = NeaRerPalette.LightSurface,
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Shared media and files", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Open files saved on this phone", color = mutedInk, fontSize = 10.sp)
+                        }
+                        Text(receivedFiles.size.toString(), color = NeaRerPalette.SignatureBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
                     }
                 }
@@ -1983,6 +2012,54 @@ private fun PremiumSavedMessagesScreen(
 }
 
 
+@Composable
+private fun PremiumSharedMediaScreen(
+    files: List<ReceivedFile>,
+    onBack: () -> Unit,
+    onOpenFile: (ReceivedFile) -> Unit
+) {
+    var selectedType by remember { mutableStateOf("All") }
+    fun category(file: ReceivedFile): String {
+        val ext = file.file.extension.lowercase()
+        return when (ext) {
+            "jpg", "jpeg", "png", "gif", "webp", "bmp" -> "Photos"
+            "mp4", "mkv", "mov", "webm", "3gp" -> "Videos"
+            "mp3", "m4a", "aac", "wav", "ogg", "flac" -> "Audio"
+            else -> "Files"
+        }
+    }
+    val visible = files.filter { selectedType == "All" || category(it) == selectedType }.sortedBy { it.displayName.lowercase() }
+    Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(), color = NeaRerPalette.LightCanvas, shape = RoundedCornerShape(22.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TextButton(onClick = onBack) { Text("‹ Back", color = NeaRerPalette.SignatureBlue) }
+            Text("Shared media and files", color = NeaRerPalette.LightTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Files received and saved on this phone. The original files are kept unchanged.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("All", "Photos", "Videos", "Audio", "Files").forEach { type ->
+                    TextButton(onClick = { selectedType = type }) { Text((if (selectedType == type) "✓ " else "") + type, color = if (selectedType == type) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted, fontSize = 11.sp) }
+                }
+            }
+            if (visible.isEmpty()) {
+                Text("Nothing here yet. Files you receive will appear here.", color = NeaRerPalette.LightTextMuted, fontSize = 13.sp)
+            } else {
+                Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    visible.forEach { file ->
+                        Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { onOpenFile(file) }) {
+                            Row(modifier = Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text(when (category(file)) { "Photos" -> "▧"; "Videos" -> "▶"; "Audio" -> "♫"; else -> "▤" }, color = NeaRerPalette.SignatureBlue, fontSize = 19.sp)
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(file.displayName, color = NeaRerPalette.LightTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(category(file) + " · " + android.text.format.Formatter.formatShortFileSize(LocalContext.current, file.file.length()), color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
+                                }
+                                Text("Open", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 @Composable
 private fun PremiumChatPrivacySettingsScreen(
     onBack: () -> Unit,
