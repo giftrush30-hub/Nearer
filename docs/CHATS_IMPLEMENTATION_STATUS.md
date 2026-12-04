@@ -36,7 +36,7 @@ Implemented privacy and notification behavior:
 - Voice-note recording can be reviewed before sending. Playback and review now include seeking and 1×, 1.5× and 2× speed controls.
 
 Remaining privacy/product work:
-- Contact-request controls, unknown-sender inbox and report workflows are not complete.
+- A local metadata store now records pending contact requests, supports accept/decline/block transitions, and adds accepted peer IDs to the existing saved-People list. However, incoming-message routing does not yet place unknown senders into this store, and there is no unknown-sender request screen or report workflow. Do not describe contact requests as complete.
 - Profile photo/About visibility controls and disappearing-message timers are not complete.
 - Group membership is filtered for blocked peers at delivery time; the underlying saved group roster is not automatically rewritten when a member is blocked.
 
