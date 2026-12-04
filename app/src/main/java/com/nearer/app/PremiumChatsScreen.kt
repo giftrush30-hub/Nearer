@@ -827,189 +827,295 @@ private fun PremiumChatsInboxScreen(
         expandedConversationActions = null
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
+    val cream = NeaRerPalette.LightCanvas
+    val ink = NeaRerPalette.LightTextPrimary
+    val mutedInk = NeaRerPalette.LightTextMuted
+    val visiblePinnedIds = conversationIds.filter { it in pinnedIds }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = cream,
+        shape = RoundedCornerShape(24.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Your messages and trusted nearby people, together.", color = Muted, fontSize = 13.sp)
-        }
-
-        Button(
-            onClick = onFindNearby,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(15.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            Text("＋  Find people / Start a chat", fontWeight = FontWeight.Bold)
-        }
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it.take(80) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Search chats and messages") },
-            placeholder = { Text("Name, NeaRer ID or message") },
-            shape = RoundedCornerShape(15.dp)
-        )
-
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("All", "Unread", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
-                val selected = selectedFilter == filter
-                Surface(
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (selected) NeaRerPalette.Gold else NeaRerPalette.Panel
-                ) {
-                    Text(
-                        filter,
-                        color = if (selected) Midnight else Muted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
-                    )
-                }
-            }
-        }
-
-        if (conversationIds.isEmpty()) {
-            Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            // The selected Chats direction: navy title area, warm cream content.
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = NeaRerPalette.Midnight,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(color = NeaRerPalette.RaisedPanel, shape = CircleShape, modifier = Modifier.size(58.dp)) {
-                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Text("✦", color = Gold, fontSize = 27.sp)
-                        }
-                    }
-                    Text(
-                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your conversations start here",
-                        color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        if (selectedFilter == "Archived")
-                            "Chats you archive will be kept here, separate from your main inbox."
-                        else if (selectedFilter == "Unread")
-                            "New messages will appear here until you open their conversation."
-                        else if (searchQuery.isNotBlank() || selectedFilter != "All")
-                            "Try another name or message, or clear the current search and filter."
-                        else
-                            "Find someone nearby or add a trusted NeaRer ID. Your conversations will stay here when you disconnect.",
-                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp
-                    )
-                    if (searchQuery.isNotBlank() || selectedFilter != "All") {
-                        Text(
-                            "Clear search and filters",
-                            color = NeaRerPalette.Mint,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable {
-                                searchQuery = ""
-                                selectedFilter = "All"
-                            }.padding(6.dp)
-                        )
-                    }
-                }
-            }
-        } else {
-            conversationIds.forEach { id ->
-                val recipient = meshRecipients.firstOrNull { it.peerId == id }
-                val latest = latestMessages[id]
-                val displayName = recipient?.displayName
-                    ?: latest?.conversationName?.takeIf { it.isNotBlank() }
-                    ?: "NeaRer ${id.takeLast(4)}"
-                Surface(
-                    color = Panel,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        markConversationRead(id)
-                        onSelectConversation(id)
-                    }
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(13.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(46.dp)) {
-                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text(displayName.take(1).uppercase(), color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("NEARER", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                            Text("Chats", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                         }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(displayName, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Surface(
+                            modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onFindNearby),
+                            color = NeaRerPalette.Gold,
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("＋  New chat", color = NeaRerPalette.Midnight, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp))
+                        }
+                    }
+                    Text("Your people, your conversations, all in one place.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it.take(80) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Search chats") },
+                    placeholder = { Text("Name, NeaRer ID or a message") },
+                    shape = RoundedCornerShape(15.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf("All", "Unread", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
+                        val selected = selectedFilter == filter
+                        Surface(
+                            modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (selected) NeaRerPalette.Gold else NeaRerPalette.LightSurface,
+                            border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, NeaRerPalette.Border.copy(alpha = 0.35f))
+                        ) {
                             Text(
-                                latest?.body?.take(62) ?: if (recipient?.isDirect == true) "Nearby and ready to chat" else if (recipient != null) "Reachable through nearby helpers" else "Previous conversation · reconnect when nearby",
-                                color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                filter,
+                                color = if (selected) NeaRerPalette.Midnight else mutedInk,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
                             )
                         }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    }
+                }
+
+                if (visiblePinnedIds.isNotEmpty() && selectedFilter != "Archived") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("★", color = NeaRerPalette.SignatureGold, fontSize = 14.sp)
+                            Text("PINNED CHATS", color = mutedInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            visiblePinnedIds.forEach { id ->
+                                val recipient = meshRecipients.firstOrNull { it.peerId == id }
+                                val latest = latestMessages[id]
+                                val name = recipient?.displayName
+                                    ?: latest?.conversationName?.takeIf { it.isNotBlank() }
+                                    ?: "NeaRer ${id.takeLast(4)}"
+                                Surface(
+                                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable {
+                                        markConversationRead(id)
+                                        onSelectConversation(id)
+                                    },
+                                    color = NeaRerPalette.LightSurface,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, NeaRerPalette.SignatureGold.copy(alpha = 0.65f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(30.dp)) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(name.take(1).uppercase(), color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        Text(name, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(if (selectedFilter == "Archived") "ARCHIVED" else "MESSAGES", color = mutedInk, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("${conversationIds.size} ${if (conversationIds.size == 1) "chat" else "chats"}", color = mutedInk, fontSize = 11.sp)
+                }
+
+                if (conversationIds.isEmpty()) {
+                    Surface(
+                        color = NeaRerPalette.LightSurface,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 25.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(58.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("N", color = NeaRerPalette.Gold, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
                             Text(
-                                latest?.timestamp?.let { java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it)) }.orEmpty(),
-                                color = Muted,
-                                fontSize = 9.sp
+                                when {
+                                    selectedFilter == "Archived" -> "No archived chats"
+                                    selectedFilter == "Unread" -> "You're all caught up"
+                                    searchQuery.isNotBlank() || selectedFilter != "All" -> "No matching chats"
+                                    else -> "Your chats start here"
+                                },
+                                color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold
                             )
                             Text(
                                 when {
-                                    recipient?.isDirect == true -> "ONLINE"
-                                    recipient != null -> "VIA OTHERS"
-                                    else -> "OFFLINE"
+                                    selectedFilter == "Archived" -> "Chats you archive will be kept here."
+                                    selectedFilter == "Unread" -> "New messages will appear here when they arrive."
+                                    searchQuery.isNotBlank() || selectedFilter != "All" -> "Try another name or message, or clear your search."
+                                    else -> "Find someone nearby or start with a NeaRer ID. Your saved chats stay on this phone."
                                 },
-                                color = if (recipient != null) NeaRerPalette.Mint else Muted,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold
+                                color = mutedInk, fontSize = 12.sp, lineHeight = 18.sp
                             )
+                            if (searchQuery.isNotBlank() || selectedFilter != "All") {
+                                Text(
+                                    "Clear search and filters",
+                                    color = NeaRerPalette.SignatureBlue,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        searchQuery = ""
+                                        selectedFilter = "All"
+                                    }.padding(8.dp)
+                                )
+                            } else {
+                                Button(
+                                    onClick = onFindNearby,
+                                    shape = RoundedCornerShape(13.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                                ) { Text("Find people", fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        conversationIds.forEach { id ->
+                            val recipient = meshRecipients.firstOrNull { it.peerId == id }
+                            val latest = latestMessages[id]
+                            val displayName = recipient?.displayName
+                                ?: latest?.conversationName?.takeIf { it.isNotBlank() }
+                                ?: "NeaRer ${id.takeLast(4)}"
                             val unreadCount = ChatInboxStatePolicy.unreadCount(
                                 messages.filter { it.conversationId == id },
                                 preferences.getLong("read_through_$id", 0L)
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (unreadCount > 0) {
-                                    Surface(color = Gold, shape = CircleShape, modifier = Modifier.size(21.dp)) {
-                                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                            Text(if (unreadCount > 99) "99+" else unreadCount.toString(), color = Midnight, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                            val status = when {
+                                recipient?.isDirect == true -> "Nearby"
+                                recipient != null -> "Via others"
+                                else -> "Not connected"
+                            }
+                            val preview = latest?.body?.takeIf { it.isNotBlank() }
+                                ?: if (recipient != null) "You can message this person nearby." else "Your saved conversation is here."
+                            Surface(
+                                color = NeaRerPalette.LightSurface,
+                                shape = RoundedCornerShape(17.dp),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    markConversationRead(id)
+                                    onSelectConversation(id)
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                                ) {
+                                    Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(48.dp)) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(displayName.take(1).uppercase(), color = NeaRerPalette.Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(displayName, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                            if (id in pinnedIds) Text("★", color = NeaRerPalette.SignatureGold, fontSize = 12.sp)
+                                        }
+                                        Text(preview, color = mutedInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(status, color = if (recipient != null) NeaRerPalette.SignatureBlue else mutedInk, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(
+                                            latest?.timestamp?.let { java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it)) }.orEmpty(),
+                                            color = mutedInk,
+                                            fontSize = 10.sp
+                                        )
+                                        if (unreadCount > 0) {
+                                            Surface(color = NeaRerPalette.Gold, shape = CircleShape, modifier = Modifier.size(23.dp)) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(if (unreadCount > 99) "99+" else unreadCount.toString(), color = NeaRerPalette.Midnight, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                                }
+                                            }
+                                        }
+                                        Box {
+                                            Text("⋮", color = mutedInk, fontSize = 20.sp,
+                                                modifier = Modifier.clickable { expandedConversationActions = id }.padding(horizontal = 5.dp))
+                                            DropdownMenu(
+                                                expanded = expandedConversationActions == id,
+                                                onDismissRequest = { expandedConversationActions = null }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text(if (id in archivedIds) "Unarchive chat" else "Archive chat") },
+                                                    onClick = { setArchived(id, id !in archivedIds) }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(if (unreadCount > 0) "Mark as read" else "Mark as unread") },
+                                                    onClick = {
+                                                        if (unreadCount > 0) markConversationRead(id) else markConversationUnread(id)
+                                                        expandedConversationActions = null
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(if (id in pinnedIds) "Unpin chat" else "Pin chat") },
+                                                    onClick = { togglePinned(id); expandedConversationActions = null }
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                                Text(
-                                    if (id in pinnedIds) "★" else "☆",
-                                    color = if (id in pinnedIds) Gold else Muted,
-                                    fontSize = 17.sp,
-                                    modifier = Modifier.clip(CircleShape).clickable { togglePinned(id) }.padding(5.dp)
-                                )
-                                Box {
-                                    Text("⋮", color = NeaRerPalette.Mint, fontSize = 20.sp,
-                                        modifier = Modifier.clickable { expandedConversationActions = id }.padding(horizontal = 5.dp))
-                                    DropdownMenu(
-                                        expanded = expandedConversationActions == id,
-                                        onDismissRequest = { expandedConversationActions = null }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(if (id in archivedIds) "Unarchive chat" else "Archive chat") },
-                                            onClick = { setArchived(id, id !in archivedIds) }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Mark as unread") },
-                                            onClick = { markConversationUnread(id) }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(if (id in pinnedIds) "Unpin chat" else "Pin chat") },
-                                            onClick = { togglePinned(id); expandedConversationActions = null }
-                                        )
-                                    }
-                                }
                             }
-                            Text("›", color = NeaRerPalette.Mint, fontSize = 21.sp)
                         }
                     }
                 }
+
+                Text(
+                    "Your saved chats stay here when you're offline. Messages send when a supported connection is ready.",
+                    color = mutedInk,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
             }
         }
-        Text("NeaRer reconnects to people you trust when they are nearby and your phone is ready.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
