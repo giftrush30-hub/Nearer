@@ -211,6 +211,10 @@ internal fun PremiumChatsScreen(
     }
 
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
+    var showInstalledAppPicker by remember { mutableStateOf(false) }
+    var appSearchQuery by remember { mutableStateOf("") }
+    val appPickerScope = rememberCoroutineScope()
+    val installedApps = remember(context) { AndroidFileCatalog.installedApps(context) }
     var recipientMenuExpanded by remember { mutableStateOf(false) }
     var chatHeaderMenuExpanded by remember { mutableStateOf(false) }
     var conversationSearchVisible by remember(selectedMeshRecipientId) { mutableStateOf(false) }
