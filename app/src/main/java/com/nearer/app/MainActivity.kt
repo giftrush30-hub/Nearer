@@ -605,6 +605,8 @@ class MainActivity : ComponentActivity() {
                         ?: if (total > 0L) (transferred.toDouble() / total.toDouble()).coerceIn(0.0, 1.0).toFloat()
                         else 0f
                     val isGroupTransfer = !incoming && id in groupShareProgress.keys
+                    val isPausedTransfer = !incoming &&
+                        nearbyTransport?.canResumeOutgoingHyperTransfer(payloadId) == true
                     if (incoming) {
                         incomingRateBytesPerSecond = rate
                         incomingAverageRateBytesPerSecond = snapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
@@ -626,7 +628,7 @@ class MainActivity : ComponentActivity() {
                             if (outgoingTransferId?.startsWith("hyper:") != true) {
                                 outgoingTransferId = "nearby:$payloadId"
                             }
-                            outgoingTransferPaused = false
+                            outgoingTransferPaused = isPausedTransfer
                         }
                     }
                     if (incoming) incomingProgress = fraction else if (!isGroupTransfer) outgoingProgress = fraction
@@ -644,9 +646,11 @@ class MainActivity : ComponentActivity() {
                     val etaText = if (remaining >= 0L) " • ~${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')} left" else ""
                     val action = if (incoming) "Receiving" else "Sending"
                     val speedText = if (currentRateText.isBlank()) "" else " • $currentRateText$peakText"
-                    chatNotice = if (total > 0L) {
-                        "$action $name • ${(fraction * 100).toInt()}%$speedText$etaText"
-                    } else "$action $name…"
+                    chatNotice = when {
+                        isPausedTransfer -> "Sending paused. Your saved progress is safe."
+                        total > 0L -> "$action $name • ${(fraction * 100).toInt()}%$speedText$etaText"
+                        else -> "$action $name…"
+                    }
                 }
             }
             override fun onIncomingHyperTransferOffer(
