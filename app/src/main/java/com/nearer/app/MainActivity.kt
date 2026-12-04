@@ -1313,6 +1313,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
+        purgeExpiredChatMessages()
         nearbyServiceBinder?.replayPendingMessages()
         (selectedMeshRecipientId ?: hybridConnectedStableId)?.let(::sendPendingReadReceipts)
         // Retry any local community receipt write that failed during a previous
@@ -2060,9 +2061,9 @@ class MainActivity : ComponentActivity() {
             chatMessages.addAll(merged.filterNot { message ->
                 message.expiresAtMillis?.let { it <= nowMillis } == true
             })
-            if (chatMessages.size != merged.size) persistMessages()
             chatMessages.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
             chatHistoryRestorePending = false
+            if (chatMessages.size != merged.size) persistMessages()
             trimChatMessages()
         }
     }
@@ -2772,6 +2773,20 @@ class MainActivity : ComponentActivity() {
     private fun allowedChatRecipients(peerIds: Set<String>): Set<String> {
         val blocked = blockedChatPeerIds()
         return peerIds.filterNot { BlockedPeerPolicy.isBlocked(it, blocked) }.toSet()
+    }
+
+    private fun purgeExpiredChatMessages() {
+        if (chatHistoryRestorePending) return
+        val now = System.currentTimeMillis()
+        val expired = chatMessages.filter { it.expiresAtMillis?.let { expiry -> expiry <= now } == true }
+        if (expired.isEmpty()) return
+        chatMessages.removeAll(expired.toSet())
+        if (!persistMessages()) {
+            chatMessages.addAll(expired)
+            chatNotice = "Some expired messages could not be removed from this phone yet."
+        } else {
+            chatNotice = "Expired messages were removed from this phone."
+        }
     }
 
     private fun persistMessages(): Boolean {
