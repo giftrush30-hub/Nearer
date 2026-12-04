@@ -1015,23 +1015,30 @@ internal fun FileCentreScreen(
                                 } else if (selectedItems.isNotEmpty()) {
                                     notice = "Preparing your selected files…"
                                     scope.launch {
-                                        val prepared = withContext(Dispatchers.IO) {
-                                            val contactItems = selectedItems.filter { it.contactId != null }
-                                            val fileItems = selectedItems.filter { it.contactId == null }
-                                            val preparedFiles = fileItems.mapNotNull { item ->
-                                                if (item.packageName == null || item.uri != null) item
-                                                else runCatching { AndroidFileCatalog.exportAppBundle(context, item) }.getOrNull()
+                                        runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                val contactItems = selectedItems.filter { it.contactId != null }
+                                                val fileItems = selectedItems.filter { it.contactId == null }
+                                                val preparedFiles = fileItems.map { item ->
+                                                    if (item.packageName == null || item.uri != null) item
+                                                    else AndroidFileCatalog.exportAppBundle(context, item)
+                                                }
+                                                val contactBundle = if (contactItems.isNotEmpty()) {
+                                                    AndroidFileCatalog.exportContactsBundle(context, contactItems)
+                                                } else null
+                                                preparedFiles + listOfNotNull(contactBundle)
                                             }
-                                            val contactBundle = if (contactItems.isNotEmpty()) runCatching {
-                                                AndroidFileCatalog.exportContactsBundle(context, contactItems)
-                                            }.getOrNull() else null
-                                            preparedFiles + listOfNotNull(contactBundle)
+                                        }.onSuccess { prepared ->
+                                            val uris = prepared.mapNotNull { it.uri }.distinct()
+                                            if (uris.isNotEmpty()) {
+                                                onSendFiles(uris)
+                                                notice = "Your send request is ready. Check the transfer status."
+                                            } else {
+                                                notice = "NeaRer could not prepare the selected items. Check access and try again."
+                                            }
+                                        }.onFailure { error ->
+                                            notice = "Could not prepare everything: ${error.localizedMessage ?: "check access and try again"}"
                                         }
-                                        val uris = prepared.mapNotNull { it.uri }.distinct()
-                                        if (uris.isNotEmpty()) {
-                                            onSendFiles(uris)
-                                            notice = "Your send request is ready. Check the transfer status."
-                                        } else notice = "NeaRer could not prepare the selected items. Check access and try again."
                                     }
                                 }
                             },
