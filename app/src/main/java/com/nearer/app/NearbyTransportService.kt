@@ -136,6 +136,15 @@ class NearbyTransportService : Service() {
         fun replayPendingMessages() {
             replayInboxEntries()
         }
+
+        /** Discard encrypted inbox entries for a declined or blocked contact request. */
+        fun discardPendingMessages(peerId: String) {
+            val normalized = NeaRerIdentity.normalize(peerId) ?: return
+            inbox.snapshot().filter { NeaRerIdentity.normalize(it.peerId) == normalized }.forEach { entry ->
+                inbox.remove(entry.peerId, entry.messageId)
+                inFlightMessageIds.remove(inboxKey(entry.peerId, entry.messageId))
+            }
+        }
     }
 
     companion object {
