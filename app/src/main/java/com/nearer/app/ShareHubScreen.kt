@@ -1,5 +1,17 @@
 package com.nearer.app
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +48,78 @@ private val ShareGold = Color(0xFFFFD12D)
 private val ShareMint = NeaRerPalette.Mint
 private val ShareWhite = Color(0xFFF6F8FC)
 private val ShareMuted = Color(0xFFA8B6C9)
+
+
+@Composable
+internal fun ShareConnectionRadar(
+    scanning: Boolean,
+    connected: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (scanning) {
+        AnimatedShareConnectionRadar(connected = connected, modifier = modifier)
+    } else {
+        DrawShareConnectionRadar(phase = 42f, connected = connected, modifier = modifier)
+    }
+}
+
+@Composable
+private fun AnimatedShareConnectionRadar(
+    connected: Boolean,
+    modifier: Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "share-radar")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "radar-sweep"
+    )
+    DrawShareConnectionRadar(phase = phase, connected = connected, modifier = modifier)
+}
+
+@Composable
+private fun DrawShareConnectionRadar(
+    phase: Float,
+    connected: Boolean,
+    modifier: Modifier
+) {
+    Canvas(modifier = modifier.size(124.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = minOf(size.width, size.height) * 0.44f
+        val line = 2.dp.toPx()
+        drawCircle(ShareGold.copy(alpha = 0.12f), radius, center, style = Stroke(line))
+        drawCircle(ShareGold.copy(alpha = 0.17f), radius * 0.68f, center, style = Stroke(line))
+        drawCircle(ShareGold.copy(alpha = 0.22f), radius * 0.36f, center, style = Stroke(line))
+        rotate(phase, center) {
+            drawArc(
+                color = ShareGold.copy(alpha = 0.78f),
+                startAngle = 0f,
+                sweepAngle = 52f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2f, radius * 2f),
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+        drawCircle(if (connected) ShareMint else ShareGold, 6.dp.toPx(), center)
+        drawCircle(
+            color = ShareMint.copy(alpha = 0.9f),
+            radius = 4.dp.toPx(),
+            center = Offset(center.x + radius * 0.68f, center.y - radius * 0.48f)
+        )
+        if (connected) {
+            drawCircle(
+                color = ShareGold,
+                radius = 3.dp.toPx(),
+                center = Offset(center.x - radius * 0.68f, center.y + radius * 0.48f)
+            )
+        }
+    }
+}
 
 @Composable
 internal fun NeaRerShareHub(
