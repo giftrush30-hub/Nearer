@@ -4190,15 +4190,16 @@ class MainActivity : ComponentActivity() {
                 if (selectedForNearby) {
                     if (pendingGroupShareEndpoints.isNotEmpty()) {
                         val endpoints = pendingGroupShareEndpoints.distinct().filter { it in connectedNearbyPeers }
+                        groupShareProgress.clear()
+                        endpoints.forEach { endpoint ->
+                            val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
+                            groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, "Getting files ready")
+                        }
                         val results = nearbyTransport?.sendBundleToPeers(endpoints, "Shared files", bundleSources).orEmpty()
                         val accepted = results.filterValues { it }.keys
+                        groupShareProgress.keys.filter { it !in accepted }.forEach(groupShareProgress::remove)
                         pendingGroupShareEndpoints = emptyList()
                         if (accepted.isNotEmpty()) {
-                            groupShareProgress.clear()
-                            accepted.forEach { endpoint ->
-                                val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
-                                groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, "Getting files ready")
-                            }
                             outgoingTransferId = "group:preparing"
                             outgoingProgress = 0f
                             outgoingTransferPaused = false
