@@ -3356,12 +3356,22 @@ internal object IncomingFilePayloadPolicy {
 
     fun canPauseOutgoingHyperTransfer(payloadId: Long): Boolean {
         val state = outgoingHyperStreams[payloadId] ?: return false
-        return !state.awaitingReceipt && !state.userPaused
+        val endpoint = state.endpointId
+        return !state.awaitingReceipt && !state.userPaused &&
+            endpoint.isNotBlank() && authenticatedEndpoints.contains(endpoint) &&
+            synchronized(activeEndpoints) { activeEndpoints.contains(endpoint) }
     }
 
     fun canResumeOutgoingHyperTransfer(payloadId: Long): Boolean {
         val state = outgoingHyperStreams[payloadId] ?: return false
-        return state.userPaused && state.awaitingDecision
+        if (!state.userPaused || !state.awaitingDecision) return false
+        val endpoint = synchronized(activeEndpoints) {
+            activeEndpoints.firstOrNull { candidate ->
+                authenticatedEndpoints.contains(candidate) &&
+                    synchronized(names) { stableIds[candidate] == state.stablePeerId }
+            }
+        }
+        return endpoint != null
     }
 
     fun canPauseOutgoingHyperTransferForPeer(endpointId: String): Boolean {
