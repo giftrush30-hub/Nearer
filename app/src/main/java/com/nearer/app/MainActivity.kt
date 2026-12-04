@@ -5601,6 +5601,7 @@ private fun NeaRerHome(
                     onJoinGroup = onJoinGroup,
                     onSelectGroup = onSelectGroup,
                     onSendGroupMessage = onSendGroupMessage,
+                    onBroadcast = onBroadcast,
                     onMarkGroupRead = onMarkGroupRead,
                     connectionEpoch = connectionEpoch,
                     chatNotice = chatNotice,
