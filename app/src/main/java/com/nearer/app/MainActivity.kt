@@ -735,7 +735,7 @@ class MainActivity : ComponentActivity() {
                         message.startsWith("Verified and saved on the recipient's phone:")) {
                         outgoingTransferPaused = false
                     }
-                    if (message.startsWith("File sent to the nearby phone") ||
+                    if ((message.startsWith("File sent to the nearby phone") && groupShareProgress.isEmpty()) ||
                         message.startsWith("Nearby file transfer failed") ||
                         message.startsWith("Nearby file transfer paused") ||
                         message.startsWith("Could not start file transfer") ||
@@ -4198,6 +4198,7 @@ class MainActivity : ComponentActivity() {
                         }
                         return@runOnUiThread
                     }
+                    groupShareProgress.clear()
                     if (bundleSources.size > 1) {
                         val endpoint = hybridConnectedEndpoint
                         if (endpoint == null || hybridConnectedStableId != expectedPeerId) {
@@ -4323,6 +4324,7 @@ class MainActivity : ComponentActivity() {
                         chatNotice = "Your saved files are reserved for the phone you originally selected. Reconnect to that same phone to send them."
                         return@runOnUiThread
                     }
+                    groupShareProgress.clear()
                     val payloadId = nearbyTransport?.sendFile(currentEndpoint, uri, fileName)
                     if (payloadId != null) {
                         outgoingTransferId = "nearby:" + payloadId
