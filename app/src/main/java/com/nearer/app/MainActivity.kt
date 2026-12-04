@@ -5818,7 +5818,22 @@ private fun NeaRerHome(
                     outgoingProgress = outgoingProgress,
                     incomingTransferName = incomingTransferName,
                     incomingProgress = incomingProgress,
-                    onCancelTransfer = onCancelTransfer
+                    onCancelTransfer = onCancelTransfer,
+                    transferPaused = outgoingTransferPaused,
+                    canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
+                    canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
+                    onPauseTransfer = {
+                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                        if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) {
+                            outgoingTransferPaused = true
+                        }
+                    },
+                    onResumeTransfer = {
+                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                        if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) {
+                            outgoingTransferPaused = false
+                        }
+                    }
                 )
             }
 
