@@ -4256,18 +4256,19 @@ class MainActivity : ComponentActivity() {
                         chatNotice = "Your saved files are reserved for the phone you originally selected. Reconnect to that same phone to send them."
                         return@runOnUiThread
                     }
+                    val payloadId = nearbyTransport?.sendFile(currentEndpoint, uri, fileName)
+                    if (payloadId != null) {
+                        outgoingTransferId = "nearby:" + payloadId
+                        outgoingProgress = 0f
+                        outgoingTransferPaused = false
+                        chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
+                        return@runOnUiThread
+                    }
                     val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(currentEndpoint, uri, fileName)
                     if (hyperPayloadId != null) {
                         outgoingTransferId = "hyper:" + hyperPayloadId
                         outgoingProgress = 0f
                         chatNotice = "Preparing secure file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
-                        return@runOnUiThread
-                    }
-                    val payloadId = nearbyTransport?.sendFile(currentEndpoint, uri, fileName)
-                    if (payloadId != null) {
-                        outgoingTransferId = "nearby:" + payloadId
-                        outgoingProgress = 0f
-                        chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
                     } else {
                         chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
                     }
