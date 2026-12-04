@@ -1318,6 +1318,7 @@ private fun PremiumChatsGroupsScreen(
     readReceiptsEnabled: Boolean,
     onBackToMessages: () -> Unit
 ) {
+    val context = LocalContext.current
     var groupName by remember { mutableStateOf("") }
     var inviteCode by remember { mutableStateOf("") }
     var messageDraft by remember(selectedGroupCode) { mutableStateOf("") }
