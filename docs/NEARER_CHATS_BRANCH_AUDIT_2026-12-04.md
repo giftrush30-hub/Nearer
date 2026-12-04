@@ -89,3 +89,7 @@ Remaining design/implementation work identified from the full Chats specificatio
 - The latest PR #496 UI changes are awaiting exact-head CI.
 - No physical-device testing is claimed.
 - No user-downloadable APK is claimed.
+
+### Outstanding review from PR #489
+
+The older conversation-polish branch also changes received-file rows to call a `ReceivedMediaPreview` helper for photo thumbnails. The active PR #496 currently shows file names and inline audio playback but does not call that preview helper. The helper's source and its thread-safety / thumbnail-size behavior were not located in the targeted file review, so this part is **not** considered ported or validated. Keep PR #489 available for review until this small media-preview difference is resolved; do not merge its older `MainActivity.kt`, `NearbyTransportService.kt`, or full `PremiumChatsScreen.kt` snapshots over current main. A safe port should add bounded background thumbnail decoding and retain the original file unchanged.
