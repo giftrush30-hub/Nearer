@@ -21,6 +21,13 @@ class BlockedPeerPolicyTest {
         assertFalse(BlockedPeerPolicy.isBlocked("B1B2C3", blocked))
     }
 
+    @Test fun currentTwelveCharacterIdsCanBeBlockedAndUnblocked() {
+        val peerId = "23456789ABCD"
+        val blocked = BlockedPeerPolicy.add(peerId, emptySet())
+        assertTrue(BlockedPeerPolicy.isBlocked(peerId.lowercase(), blocked))
+        assertFalse(BlockedPeerPolicy.isBlocked(peerId, BlockedPeerPolicy.remove(peerId, blocked)))
+    }
+
     @Test fun addIsIdempotentAndDoesNotPersistInvalidIds() {
         val once = BlockedPeerPolicy.add("a1b2c3", emptySet())
         val twice = BlockedPeerPolicy.add("A1B2C3", once)
