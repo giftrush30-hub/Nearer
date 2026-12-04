@@ -8,7 +8,8 @@ internal data class ReceivedFileCatalogEntry(
     val relativePath: String,
     val sizeBytes: Long,
     val modifiedAt: Long,
-    val isAppBundle: Boolean
+    val isAppBundle: Boolean,
+    val conversationId: String? = null
 )
 
 /**
@@ -18,7 +19,8 @@ internal data class ReceivedFileCatalogEntry(
  */
 internal object ReceivedFileCatalogPolicy {
     const val MAX_ENTRIES = 200
-    private const val HEADER = "nearer-received-v1"
+    private const val HEADER_V1 = "nearer-received-v1"
+    private const val HEADER = "nearer-received-v2"
     private const val MAX_ENCODED_LENGTH = 256 * 1024
 
     fun create(
@@ -26,7 +28,8 @@ internal object ReceivedFileCatalogPolicy {
         relativePath: String,
         sizeBytes: Long,
         modifiedAt: Long,
-        isAppBundle: Boolean
+        isAppBundle: Boolean,
+        conversationId: String? = null
     ): ReceivedFileCatalogEntry? {
         val leafName = displayName.substringAfterLast('/').substringAfterLast('\\')
         val cleanedName = leafName.filterNot { Character.isISOControl(it) }.trim().take(140)
@@ -36,7 +39,9 @@ internal object ReceivedFileCatalogPolicy {
         if (relativePath.isBlank() || relativePath == "." || relativePath == ".." ||
             relativePath.contains('/') || relativePath.contains('\\') ||
             relativePath.length > 180 || sizeBytes < 0L || modifiedAt < 0L) return null
-        return ReceivedFileCatalogEntry(safeDisplayName, relativePath, sizeBytes, modifiedAt, isAppBundle)
+        val safeConversationId = conversationId?.filterNot { Character.isISOControl(it) }?.trim()
+            ?.takeIf { it.isNotEmpty() && it.length <= 128 }
+        return ReceivedFileCatalogEntry(safeDisplayName, relativePath, sizeBytes, modifiedAt, isAppBundle, safeConversationId)
     }
 
     /** Recovers the original leaf name from legacy timestamp[-uuid]-name storage paths. */
@@ -63,7 +68,8 @@ internal object ReceivedFileCatalogPolicy {
                 append(encodeField(entry.relativePath)).append('|')
                 append(entry.sizeBytes).append('|')
                 append(entry.modifiedAt).append('|')
-                append(if (entry.isAppBundle) '1' else '0')
+                append(if (entry.isAppBundle) '1' else '0').append('|')
+                append(entry.conversationId?.let(::encodeField).orEmpty())
             }
         }
     }
@@ -71,17 +77,19 @@ internal object ReceivedFileCatalogPolicy {
     fun decode(encoded: String?): List<ReceivedFileCatalogEntry> {
         if (encoded.isNullOrBlank() || encoded.length > MAX_ENCODED_LENGTH) return emptyList()
         val lines = encoded.lineSequence().take(MAX_ENTRIES + 1).toList()
-        if (lines.firstOrNull() != HEADER) return emptyList()
+        val header = lines.firstOrNull()
+        if (header != HEADER && header != HEADER_V1) return emptyList()
         val entries = LinkedHashMap<String, ReceivedFileCatalogEntry>()
         lines.drop(1).forEach { line ->
             val fields = line.split('|')
-            if (fields.size != 5) return@forEach
+            if (fields.size != if (header == HEADER) 6 else 5) return@forEach
             val name = decodeField(fields[0]) ?: return@forEach
             val path = decodeField(fields[1]) ?: return@forEach
             val size = fields[2].toLongOrNull() ?: return@forEach
             val modified = fields[3].toLongOrNull() ?: return@forEach
             val bundle = when (fields[4]) { "1" -> true; "0" -> false; else -> return@forEach }
-            val entry = create(name, path, size, modified, bundle) ?: return@forEach
+            val conversationId = if (header == HEADER) fields[5].takeIf { it.isNotBlank() }?.let(::decodeField) else null
+            val entry = create(name, path, size, modified, bundle, conversationId) ?: return@forEach
             entries[entry.relativePath] = entry
         }
         return entries.values.take(MAX_ENTRIES)
@@ -106,7 +114,7 @@ internal object ReceivedFileCatalogPolicy {
             val selected = latest ?: scanned ?: current
             val valid = create(
                 selected.displayName, selected.relativePath, selected.sizeBytes,
-                selected.modifiedAt, selected.isAppBundle
+                selected.modifiedAt, selected.isAppBundle, selected.conversationId
             ) ?: return@forEach
             reconciled[valid.relativePath] = valid
         }
