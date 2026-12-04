@@ -8,7 +8,9 @@ class StudioMotionTrackFrameSamplerTest {
     @Test fun keepsTheFrameCountWithinTheTrackerLimit() {
         val interval = StudioMotionTrackFrameSampler.frameIntervalMs(127_000L)
         assertEquals(1_000L, interval)
-        assertEquals(128, (127_000L / interval + 1L).toInt())
+        assertEquals(127, StudioMotionTrackFrameSampler.frameCount(127_000L))
+        val lastSampleOffsetMs = (StudioMotionTrackFrameSampler.frameCount(127_000L) - 1L) * interval
+        assertTrue("The final sample must stay inside the selected trim.", lastSampleOffsetMs < 127_000L)
     }
 
     @Test fun spreadsSamplesAcrossShortAndLongClips() {
@@ -16,7 +18,7 @@ class StudioMotionTrackFrameSamplerTest {
         assertTrue(StudioMotionTrackFrameSampler.frameIntervalMs(30_000L) >= 33L)
         assertTrue(StudioMotionTrackFrameSampler.frameIntervalMs(127_000L) <= 1_000L)
         assertTrue(StudioMotionTrackFrameSampler.frameCount(1_000L) in 2..128)
-        assertEquals(128, StudioMotionTrackFrameSampler.frameCount(127_000L))
+        assertEquals(127, StudioMotionTrackFrameSampler.frameCount(127_000L))
         assertTrue(StudioMotionTrackFrameSampler.frameCount(30_000L) in 2..128)
     }
 
