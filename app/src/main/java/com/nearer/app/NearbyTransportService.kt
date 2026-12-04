@@ -376,6 +376,10 @@ class NearbyTransportService : Service() {
         override fun onFileProgress(
             id: String, payloadId: Long, name: String, transferred: Long, total: Long, incoming: Boolean
         ) {
+            if (incoming && isPeerBlocked(nearbyTransport.stableIdentityForEndpoint(id))) {
+                nearbyTransport.cancelFile(payloadId)
+                return
+            }
             uiListener?.onFileProgress(id, payloadId, name, transferred, total, incoming)
         }
 
@@ -388,10 +392,18 @@ class NearbyTransportService : Service() {
             incoming: Boolean,
             snapshot: TransferSpeedSnapshot
         ) {
+            if (incoming && isPeerBlocked(nearbyTransport.stableIdentityForEndpoint(id))) {
+                nearbyTransport.cancelFile(payloadId)
+                return
+            }
             uiListener?.onFileTransferUpdate(id, payloadId, name, transferred, total, incoming, snapshot)
         }
 
         override fun onFileReceived(id: String, name: String, file: File) {
+            if (isPeerBlocked(nearbyTransport.stableIdentityForEndpoint(id))) {
+                file.delete()
+                return
+            }
             uiListener?.onFileReceived(id, name, file)
             // The file is already in NeaRer's private received directory. If no
             // Activity is attached, restoreReceivedFiles() discovers it on rebind.
@@ -404,6 +416,10 @@ class NearbyTransportService : Service() {
         override fun onIncomingHyperTransferOffer(
             id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer
         ) {
+            if (isPeerBlocked(peerId)) {
+                uiListener?.onFileStatus("A file offer from a blocked person was stopped.")
+                return
+            }
             when (hyperTransferApprovals.recordIncomingOffer(id, peerId, offer)) {
                 HyperTransferApprovalLedger.OfferResult.ADDED -> hyperTransferTcpManager?.receiveOffer(id, peerId, offer)
                 HyperTransferApprovalLedger.OfferResult.DUPLICATE ->
@@ -417,6 +433,7 @@ class NearbyTransportService : Service() {
         override fun onHyperTransferOfferDecision(
             id: String, peerId: String, decision: HyperTransferTcpOfferCodec.Decision
         ) {
+            if (isPeerBlocked(peerId)) return
             if (hyperTransferApprovals.recordRemoteDecision(id, peerId, decision)) {
                 hyperTransferTcpManager?.remoteDecision(id, peerId, decision)
                 uiListener?.onHyperTransferOfferDecision(id, peerId, decision)
