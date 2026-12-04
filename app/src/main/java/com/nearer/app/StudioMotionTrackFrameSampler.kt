@@ -28,15 +28,23 @@ internal object StudioMotionTrackFrameSampler {
         return ceil(durationMs.toDouble() / (MAX_FRAMES - 1).toDouble()).toLong().coerceAtLeast(MIN_FRAME_INTERVAL_MS)
     }
 
+    fun frameCount(durationMs: Long): Int {
+        val intervalMs = frameIntervalMs(durationMs)
+        return (durationMs / intervalMs + 1L).toInt().coerceIn(2, MAX_FRAMES)
+    }
+
     fun sample(
         context: Context,
         uri: Uri,
         sourceStartMs: Long,
         sourceEndMs: Long
     ): StudioSampledMotionFrames {
+        require(sourceStartMs >= 0L && sourceEndMs > sourceStartMs) {
+            "Choose a valid part of the video to track."
+        }
         val durationMs = sourceEndMs - sourceStartMs
         val intervalMs = frameIntervalMs(durationMs)
-        val frameCount = (durationMs / intervalMs + 1L).toInt().coerceIn(2, MAX_FRAMES)
+        val frameCount = frameCount(durationMs)
         val retriever = MediaMetadataRetriever()
         val frames = ArrayList<StudioGrayFrame>(frameCount)
         var targetWidth = 0
