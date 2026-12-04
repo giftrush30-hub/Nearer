@@ -5876,7 +5876,7 @@ private fun NeaRerHome(
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
                     },
                     connectedPeers = connectedNearbyPeers,
-                    groupProgress = groupShareProgress.values.toList(),
+                    groupProgress = groupShareProgress,
                     onChooseGroupFiles = { endpoints ->
                         onChooseGroupFiles(endpoints)
                         selectedTab = "Share"
