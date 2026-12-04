@@ -134,9 +134,9 @@ internal object StudioTemplateMotionTracker {
             varianceA += da * da
             varianceB += db * db
         }
-        if (varianceA < 1e-9 || varianceB < 1e-9) {
-            return if (varianceA < 1e-9 && varianceB < 1e-9 && kotlin.math.abs(meanA - meanB) < 1.0) 1.0 else -1.0
-        }
+        // A flat patch contains no visual detail to follow. Treating two flat areas as a
+        // perfect match creates false tracking confidence on blank walls or empty skies.
+        if (varianceA < 1e-9 || varianceB < 1e-9) return -1.0
         return (covariance / kotlin.math.sqrt(varianceA * varianceB)).coerceIn(-1.0, 1.0)
     }
 }
