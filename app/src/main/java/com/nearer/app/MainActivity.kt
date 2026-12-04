@@ -1164,12 +1164,22 @@ class MainActivity : ComponentActivity() {
                     onSendFiles = ::sendFiles,
                     onSendFolder = ::prepareAndSendFolder,
                     connectedNearbyPeers = connectedNearbyPeers.toMap(),
-                    groupShareProgress = groupShareProgress.values.toList(),
+                    groupShareProgress = groupShareProgress,
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onClearGroupShareSelection = { pendingGroupShareEndpoints = emptyList() },
                     onCancelTransfer = ::cancelOutgoingFileTransfer,
                     outgoingTransferId = outgoingTransferId,
                     outgoingProgress = outgoingProgress,
+                    outgoingTransferPaused = outgoingTransferPaused,
+                    activeOutgoingFileName = activeOutgoingFileName,
+                    onPauseOutgoingTransfer = {
+                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                        if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) outgoingTransferPaused = true
+                    },
+                    onResumeOutgoingTransfer = {
+                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                        if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) outgoingTransferPaused = false
+                    },
                     incomingTransferName = incomingTransferName,
                     incomingProgress = incomingProgress,
                     onOpenFile = ::openReceivedFile,
@@ -4937,6 +4947,10 @@ private fun NeaRerHome(
     onCancelTransfer: () -> Unit,
     outgoingTransferId: String?,
     outgoingProgress: Float,
+    outgoingTransferPaused: Boolean,
+    activeOutgoingFileName: String,
+    onPauseOutgoingTransfer: () -> Unit,
+    onResumeOutgoingTransfer: () -> Unit,
     incomingTransferName: String?,
     incomingProgress: Float,
     onOpenFile: (ReceivedFile) -> Unit,
@@ -5657,18 +5671,8 @@ private fun NeaRerHome(
                         transferPaused = outgoingTransferPaused,
                         canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
                         canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
-                        onPauseTransfer = {
-                            val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                            if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) {
-                                outgoingTransferPaused = true
-                            }
-                        },
-                        onResumeTransfer = {
-                            val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                            if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) {
-                                outgoingTransferPaused = false
-                            }
-                        },
+                        onPauseTransfer = onPauseOutgoingTransfer,
+                        onResumeTransfer = onResumeOutgoingTransfer,
                         groupProgress = groupShareProgress.values.toList(),
                         modifier = Modifier.weight(1f)
                     )
@@ -5895,18 +5899,8 @@ private fun NeaRerHome(
                     transferPaused = outgoingTransferPaused,
                     canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
                     canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
-                    onPauseTransfer = {
-                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                        if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) {
-                            outgoingTransferPaused = true
-                        }
-                    },
-                    onResumeTransfer = {
-                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                        if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) {
-                            outgoingTransferPaused = false
-                        }
-                    },
+                    onPauseTransfer = onPauseOutgoingTransfer,
+                    onResumeTransfer = onResumeOutgoingTransfer,
                     pendingApp = pendingAppShare,
                     onInstallPendingApp = installPendingApp
                 )
