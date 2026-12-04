@@ -426,6 +426,7 @@ internal object AndroidFileCatalog {
 @Composable
 internal fun FileCentreScreen(
     connected: Boolean,
+    initialCategory: FileCentreCategory = FileCentreCategory.ALL_FILES,
     onSendFiles: (List<Uri>) -> Unit,
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
@@ -437,7 +438,7 @@ internal fun FileCentreScreen(
     val selected = remember { mutableStateListOf<String>() }
     val favouriteIds = remember { mutableStateListOf<String>() }
     val recentIds = remember { mutableStateListOf<String>() }
-    var category by remember { mutableStateOf(FileCentreCategory.ALL_FILES) }
+    var category by remember(initialCategory) { mutableStateOf(initialCategory) }
     var search by remember { mutableStateOf("") }
     var gridMode by remember { mutableStateOf(true) }
     var sortMode by remember { mutableStateOf("Recent") }
