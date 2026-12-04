@@ -131,6 +131,8 @@ internal fun PremiumChatsScreen(
         PremiumChatsInboxScreen(
             meshRecipients = meshRecipients,
             messages = messages,
+            localPeerId = localPeerId,
+            onRemoveGroupMember = onRemoveGroupMember,
             groups = groups,
             groupMessages = groupMessages,
             selectedGroupCode = selectedGroupCode,
@@ -1050,6 +1052,8 @@ private fun ReceivedMediaPreview(file: java.io.File) {
 private fun PremiumChatsInboxScreen(
     meshRecipients: List<MeshRecipient>,
     messages: List<ChatMessage>,
+    localPeerId: String,
+    onRemoveGroupMember: (String, String) -> Unit,
     groups: List<CommunityGroup>,
     groupMessages: List<CommunityChatMessage>,
     selectedGroupCode: String?,
