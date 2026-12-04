@@ -376,7 +376,7 @@ internal fun NeaRerShareHub(
                     openSendSession.password?.let { Text("Password: $it", color = ShareMuted, fontSize = 12.sp) }
                     Text("Scan to join Wi-Fi", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     OpenSendQrImage(OpenSendQrCode.wifiPayload(openSendSession.ssid, openSendSession.password), Modifier.align(Alignment.CenterHorizontally))
-                    Text("On the computer, join this Wi-Fi, then scan the page code or type the address below.", color = ShareMuted, fontSize = 11.sp)
+                    Text("On the computer, join this Wi-Fi, then scan the web address code or type the address below.", color = ShareMuted, fontSize = 11.sp)
                     OpenSendQrImage(openSendSession.downloadUrl, Modifier.align(Alignment.CenterHorizontally))
                     Text(openSendSession.downloadUrl, color = ShareMint, fontSize = 10.sp)
                     Text("${openSendSession.fileCount} file(s) • ${formatShareBytes(openSendSession.totalBytes)}", color = ShareMuted, fontSize = 11.sp)
@@ -389,7 +389,7 @@ internal fun NeaRerShareHub(
                 }
                 if (openSendNotice.isNotBlank()) Text(openSendNotice, color = ShareMuted, fontSize = 11.sp)
                 Text("Some phones can join Wi-Fi from the first code. If that does not work, use the network name, password and web address shown here.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
-                Text("This computer link does not have the same protection as private NeaRer chats. Share only with people you trust, and keep NeaRer open until they finish.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Anyone with this Wi-Fi password and web address can download the files you chose. Share only with people you trust. Stop sharing when they finish.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
 
