@@ -1380,8 +1380,11 @@ private fun PremiumChatsGroupsScreen(
                                 shape = RoundedCornerShape(13.dp)
                             )
                             Button(
-                                onClick = { onCreateGroup(groupName.trim()); groupName = "" },
-                                enabled = groupName.isNotBlank(),
+                                onClick = {
+                                    CommunityGroupPolicy.normalizeName(groupName)?.let(onCreateGroup)
+                                    groupName = ""
+                                },
+                                enabled = CommunityGroupPolicy.normalizeName(groupName) != null,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(13.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
@@ -1402,8 +1405,11 @@ private fun PremiumChatsGroupsScreen(
                                     shape = RoundedCornerShape(13.dp)
                                 )
                                 Button(
-                                    onClick = { onJoinGroup(inviteCode); inviteCode = "" },
-                                    enabled = inviteCode.length == 6,
+                                    onClick = {
+                                        CommunityGroupPolicy.normalizeInviteCode(inviteCode)?.let(onJoinGroup)
+                                        inviteCode = ""
+                                    },
+                                    enabled = CommunityGroupPolicy.normalizeInviteCode(inviteCode) != null,
                                     shape = RoundedCornerShape(13.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.Gold)
                                 ) { Text("Join") }
