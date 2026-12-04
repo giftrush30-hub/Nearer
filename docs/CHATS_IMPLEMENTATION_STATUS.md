@@ -82,7 +82,7 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 ## Additional work on 2026-12-04
 
 - Added a profile-sharing policy gate that requires a verified stable viewer identity and rejects blocked viewers before applying Everyone / Contacts / Nobody visibility. This is policy groundwork only: no profile-photo/About sync protocol currently sends these fields to other phones, so cross-device privacy enforcement is still outstanding.
-- Voice-note review and playback use a shared duration formatter. Received M4A files are identified by their voice-note filename, measured with MediaMetadataRetriever, and their duration plus sender conversation ID are stored in the versioned received-file catalogue. The shared-media list displays that saved duration. This is file-catalog metadata, not a separate ChatMessage attachment row; received waveform reconstruction remains outstanding.
+- Voice-note review and playback use a shared duration formatter. Received M4A files are identified by their voice-note filename, measured with MediaMetadataRetriever, and their duration plus sender conversation ID are stored in the versioned received-file catalogue. The shared-media list displays that saved duration. This is file-catalog metadata, not a separate ChatMessage attachment row; received waveform reconstruction now runs from the received audio and is persisted with the file catalogue. The decoder is bounded to 48 waveform buckets and a 10-minute voice-note limit; codec/device validation is still required.
 - Added JVM tests for the verified/blocked profile-sharing gate and voice-note duration formatting boundaries. The latest Android and SQLite validation attempts were cancelled during Android SDK setup before Gradle or JVM tests started. No test result was produced; this is not a pass or a source-code failure.
 
 
@@ -90,7 +90,7 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 
 - Added a **Media** action to the active direct-chat header. It opens the existing received-media library pre-filtered to that conversation, and Back returns to the same chat. The library still supports switching to other conversations or All chats.
 - Verified the received-file path already carries the authenticated stable sender identity into the local file catalogue. The catalogue's current version persists sender conversation ID and measured voice-note duration; restored files rebuild these fields from saved metadata and, for legacy voice notes, from the media container when possible.
-- Voice-note duration is displayed in the shared-media list. It is not a separate ChatMessage attachment record, because nearby files are currently transferred and catalogued independently from message history.
+- Voice-note duration and a 48-point waveform reconstructed from the received M4A audio are saved in the versioned received-file catalogue and shown in the per-conversation media gallery. This metadata belongs to the received-file catalogue, not a separate ChatMessage attachment record, because nearby files are currently transferred and catalogued independently from message history.
 - Profile photo storage and display name exist locally, but there is no About value or profile-photo/About exchange protocol in the nearby transport. The verified/unblocked visibility gate remains policy groundwork only. Do not claim cross-device profile privacy enforcement until a real authenticated profile exchange is implemented and tested.
 - The latest Android validation attempt was cancelled before producing a test result. It is not a pass. No physical-phone testing has been performed.
 
@@ -100,3 +100,13 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - Apps can be selected from the installed-app list inside the chat. NeaRer reuses `AndroidFileCatalog.exportAppBundle` to package the app's base APK and split APK parts, then hands the resulting file URI to the existing chat sender. Private app data, accounts and settings are not included. The recipient still has to approve the transfer and Android controls installation.
 - The Chats inbox now displays an Online Mode card labelled **COMING SOON**. It is informational only; it does not enable internet messaging, remote delivery, cloud sync or online presence.
 - These UI changes are on the existing Chats feature branch / PR #496, not on `main`. Exact-head Android validation is required before merge. No physical-phone result is claimed.
+
+
+## Received voice-note waveform and conversation media — 2026-12-04
+
+- Received files now keep the authenticated stable sender ID in the local catalogue, so the shared-media screen can filter by the correct direct conversation. Older catalogue versions are migrated; legacy files without sender identity remain in All chats rather than being assigned to the wrong person.
+- Received voice notes are identified by NeaRer's voice-note filename and M4A container. Their actual duration is read from the media container. A bounded Android MediaCodec decoder rebuilds a 48-point amplitude waveform from the received audio on an IO thread. The waveform and duration are saved in catalogue version 4 and restored on later launches.
+- The per-conversation Media action in a direct chat opens the gallery with that peer selected. The gallery can switch to another saved conversation or All chats, and displays the received voice-note duration and reconstructed waveform.
+- The received-file catalogue remains separate from ChatMessage history. The gallery currently lists received files; sent-file history and a unified attachment row in each message are not yet implemented.
+- Profile photo/About sharing is still not implemented by Nearby transport. The shared privacy gate checks verified identity, blocked state and the saved visibility rule, but no photo/About packet is sent. No About value currently exists. Do not describe this as completed cross-device privacy enforcement.
+- Decoder correctness and device codec support must be confirmed by exact-head Android CI and physical-phone testing. No physical-phone result is claimed.
