@@ -7,6 +7,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,6 +112,7 @@ internal fun PremiumChatsScreen(
     onFindNearby: () -> Unit,
     onBackToInbox: () -> Unit,
     onChooseFiles: (Array<String>) -> Unit,
+    onSendFiles: (List<Uri>) -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
     receivedFiles: List<ReceivedFile>,
     onOpenFile: (ReceivedFile) -> Unit,
@@ -220,6 +225,51 @@ internal fun PremiumChatsScreen(
     var savedMessageIds by remember(selectedMeshRecipientId) {
         mutableStateOf(chatPreferences.getStringSet("saved_messages", emptySet()).orEmpty())
     }
+    if (showInstalledAppPicker) {
+        val filteredApps = installedApps.filter { it.name.contains(appSearchQuery, ignoreCase = true) }
+        AlertDialog(
+            onDismissRequest = { showInstalledAppPicker = false },
+            title = { Text("Choose an app") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("NeaRer packages the selected app's APK parts for sharing. Private app data and accounts are not included.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp)
+                    OutlinedTextField(value = appSearchQuery, onValueChange = { appSearchQuery = it },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Find an app") })
+                    LazyColumn(modifier = Modifier.fillMaxWidth().height(300.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        items(filteredApps, key = { it.id }) { app ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    showInstalledAppPicker = false
+                                    Toast.makeText(context, "Preparing ${app.name}…", Toast.LENGTH_SHORT).show()
+                                    appPickerScope.launch {
+                                        val result = runCatching {
+                                            withContext(Dispatchers.IO) { AndroidFileCatalog.exportAppBundle(context, app) }
+                                        }
+                                        result.onSuccess { bundle ->
+                                            bundle.uri?.let { uri ->
+                                                onSendFiles(listOf(uri))
+                                                Toast.makeText(context, "${app.name} is ready to send.", Toast.LENGTH_SHORT).show()
+                                            } ?: Toast.makeText(context, "Could not prepare this app.", Toast.LENGTH_LONG).show()
+                                        }.onFailure { error ->
+                                            Toast.makeText(context, "Could not prepare ${app.name}: ${error.message ?: "unknown error"}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                },
+                                color = NeaRerPalette.LightSurface,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(app.name, color = NeaRerPalette.LightTextPrimary, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp))
+                            }
+                        }
+                    }
+                    if (filteredApps.isEmpty()) Text("No matching installed apps.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showInstalledAppPicker = false }) { Text("Close") } }
+        )
+    }
+
     pendingForwardMessage?.let { source ->
         AlertDialog(
             onDismissRequest = { pendingForwardMessage = null },
@@ -909,7 +959,6 @@ internal fun PremiumChatsScreen(
                                         "Videos" to arrayOf("video/*"),
                                         "Documents" to arrayOf("application/pdf", "text/*", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
                                         "Music and audio" to arrayOf("audio/*"),
-                                        "Apps (APK files)" to arrayOf("application/vnd.android.package-archive"),
                                         "Other files" to arrayOf("*/*")
                                     ).forEach { (label, mimeTypes) ->
                                         DropdownMenuItem(
@@ -920,6 +969,14 @@ internal fun PremiumChatsScreen(
                                             }
                                         )
                                     }
+                                    DropdownMenuItem(
+                                        text = { Text("Apps") },
+                                        onClick = {
+                                            attachmentMenuExpanded = false
+                                            appSearchQuery = ""
+                                            showInstalledAppPicker = true
+                                        }
+                                    )
                                 }
                             }
                             VoiceNoteComposer(
