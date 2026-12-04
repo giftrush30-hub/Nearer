@@ -307,7 +307,8 @@ class NearbyTransportService : Service() {
                 return
             }
             // Notify only after durable inbox commit. The text remains generic for lock-screen privacy.
-            if (ChatNotificationPolicy.isUserVisibleMessageBody(body)) {
+            if (ChatNotificationPolicy.isUserVisibleMessageBody(body) &&
+                !ChatContactRequestStore.shouldCreateRequest(applicationContext, peerId)) {
                 PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, conversationId = notificationConversationId(entry))
             }
             // The encrypted inbox is the durable delivery boundary; acknowledge only after it commits.
@@ -364,7 +365,8 @@ class NearbyTransportService : Service() {
                 return
             }
             // Mesh control packets are durable protocol events, not user-visible alerts.
-            if (ChatNotificationPolicy.isUserVisibleMessageBody(body)) {
+            if (ChatNotificationPolicy.isUserVisibleMessageBody(body) &&
+                !ChatContactRequestStore.shouldCreateRequest(applicationContext, originPeerId)) {
                 PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, conversationId = notificationConversationId(entry))
             }
             // The encrypted inbox is the durable delivery boundary; acknowledge only after it commits.
@@ -627,7 +629,8 @@ class NearbyTransportService : Service() {
         val normalized = BlockedPeerPolicy.normalize(peerId) ?: return false
         val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
             .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
-        return !BlockedPeerPolicy.isBlocked(normalized, blockedIds)
+        return TrustedPeerKeyStore.hasPinnedPeer(this, normalized) &&
+            !BlockedPeerPolicy.isBlocked(normalized, blockedIds)
     }
 
     private fun releaseRejectedIncomingMessage(peerId: String?, messageId: String) {
