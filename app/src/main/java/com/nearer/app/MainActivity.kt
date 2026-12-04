@@ -4915,6 +4915,7 @@ private fun NeaRerHome(
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     var shareSection by remember { mutableStateOf("Hub") }
+    var requestedShareCategory by remember { mutableStateOf(FileCentreCategory.ALL_FILES) }
     LaunchedEffect(selectedTab, shareSection, context) {
         if (selectedTab == "Share" && shareSection == "Hub" && !folderPreferencesLoaded) {
             val restoredFolder = withContext(Dispatchers.IO) {
@@ -5508,7 +5509,7 @@ private fun NeaRerHome(
                     }
                 }
                 if (shareSection == "Files") {
-                    FileCentreScreen(connected = chatReady || usingNearbyConnections, onSendFiles = onSendFiles, externalShareUris = externalShareUris, onExternalShareConsumed = onExternalShareConsumed, modifier = Modifier.weight(1f))
+                    FileCentreScreen(connected = chatReady || usingNearbyConnections, initialCategory = requestedShareCategory, onSendFiles = onSendFiles, externalShareUris = externalShareUris, onExternalShareConsumed = onExternalShareConsumed, modifier = Modifier.weight(1f))
                 }
             }
 
@@ -5633,7 +5634,7 @@ private fun NeaRerHome(
                 NeaRerShareHub(
                     apps = shareableApps,
                     recentTransfers = unifiedTransferHistory.take(3).map { "${it.fileName} • ${AndroidFileCatalog.formatSize(it.bytes)} • ${it.result}" },
-                    onOpenFiles = { selectedTab = "Share"; shareSection = "Files" },
+                    onOpenFiles = { category -> requestedShareCategory = category; selectedTab = "Share"; shareSection = "Files" },
                     onOpenReceive = { selectedTab = "Nearby"; onFindNearby() },
                     appsLoading = appsLoading,
                     appNotice = appNotice,
