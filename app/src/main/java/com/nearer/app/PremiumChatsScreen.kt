@@ -118,6 +118,7 @@ internal fun PremiumChatsScreen(
     incomingProgress: Float,
     onCancelTransfer: () -> Unit
 ) {
+    var mediaConversationId by remember { mutableStateOf<String?>(null) }
     fun formatTransferRate(bytesPerSecond: Long): String {
         val safeRate = bytesPerSecond.coerceAtLeast(0L)
         return when {
@@ -151,6 +152,17 @@ internal fun PremiumChatsScreen(
             onFindNearby = onFindNearby,
             receivedFiles = receivedFiles,
             onOpenFile = onOpenFile
+        )
+        return
+    }
+
+    if (mediaConversationId != null && mediaConversationId == selectedMeshRecipientId) {
+        PremiumSharedMediaScreen(
+            files = receivedFiles,
+            conversations = meshRecipients,
+            onBack = { mediaConversationId = null },
+            onOpenFile = onOpenFile,
+            initialConversationId = selectedMeshRecipientId
         )
         return
     }
@@ -340,6 +352,9 @@ internal fun PremiumChatsScreen(
                         color = if (selectedPeerBlocked) Color(0xFFE6A0A0) else if (chatAvailable) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
                         fontSize = 11.sp
                     )
+                }
+                TextButton(onClick = { mediaConversationId = selectedMeshRecipientId }) {
+                    Text("Media", color = NeaRerPalette.Gold, fontSize = 11.sp)
                 }
                 Box {
                     Text(
@@ -2036,10 +2051,11 @@ private fun PremiumSharedMediaScreen(
     files: List<ReceivedFile>,
     conversations: List<MeshRecipient>,
     onBack: () -> Unit,
-    onOpenFile: (ReceivedFile) -> Unit
+    onOpenFile: (ReceivedFile) -> Unit,
+    initialConversationId: String? = null
 ) {
     var selectedType by remember { mutableStateOf("All") }
-    var selectedConversationId by remember { mutableStateOf<String?>(null) }
+    var selectedConversationId by remember(initialConversationId) { mutableStateOf(initialConversationId) }
     fun category(file: ReceivedFile): String {
         val ext = file.file.extension.lowercase()
         return when (ext) {
