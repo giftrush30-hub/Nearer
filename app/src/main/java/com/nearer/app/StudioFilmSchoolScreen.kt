@@ -149,7 +149,8 @@ internal object StudioFilmSchoolLessons {
             summary = "Use a green or blue screen and place a local picture or video behind the subject.",
             steps = listOf(
                 "Record your subject in front of an evenly lit green or blue background.",
-                "Open the movie and turn on Chroma Key.",
+                "Open your movie timeline and tap Show Advanced Tools.",
+                "Find Green Screen / Background Replacement and turn on Chroma Key. Chroma Key means removing one chosen colour so the picture behind can show through.",
                 "Choose the colour that should become transparent.",
                 "Adjust tolerance, edge softness and spill cleanup until the edge looks natural.",
                 "Choose a picture or video already stored on your phone as the replacement background.",
