@@ -1014,7 +1014,8 @@ private fun PremiumChatsInboxScreen(
     var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty()) }
     var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty()) }
     var favouriteIds by remember { mutableStateOf(preferences.getStringSet("favourite_conversations", emptySet()).orEmpty()) }
-    val savedMessageIds = preferences.getStringSet("saved_messages", emptySet()).orEmpty()
+    var savedMessageIds by remember { mutableStateOf(preferences.getStringSet("saved_messages", emptySet()).orEmpty()) }
+    var showSavedMessages by remember { mutableStateOf(false) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
     var activeInboxTab by remember { mutableStateOf("Messages") }
 
@@ -1022,7 +1023,7 @@ private fun PremiumChatsInboxScreen(
         messages = messages,
         recipients = meshRecipients,
         query = searchQuery,
-        filter = if (selectedFilter in setOf("Archived", "Unread", "Saved", "Favourites")) "All" else selectedFilter,
+        filter = if (selectedFilter in setOf("Archived", "Unread", "Favourites")) "All" else selectedFilter,
         pinnedIds = pinnedIds
     ).filter { id ->
         val isArchived = id in archivedIds
@@ -1033,7 +1034,6 @@ private fun PremiumChatsInboxScreen(
         when (selectedFilter) {
             "Archived" -> isArchived
             "Unread" -> !isArchived && unread > 0
-            "Saved" -> !isArchived && SavedChatMessagePolicy.hasSavedMessage(id, messages, savedMessageIds)
             "Favourites" -> !isArchived && ChatFavouritePolicy.isFavourite(id, favouriteIds)
             else -> !isArchived
         }
@@ -1082,6 +1082,25 @@ private fun PremiumChatsInboxScreen(
             connectionEpoch = connectionEpoch,
             readReceiptsEnabled = readReceiptsEnabled,
             onBackToMessages = { activeInboxTab = "Messages" }
+        )
+        return
+    }
+
+    if (showSavedMessages) {
+        PremiumSavedMessagesScreen(
+            messages = messages,
+            meshRecipients = meshRecipients,
+            savedMessageIds = savedMessageIds,
+            onBack = { showSavedMessages = false },
+            onOpenConversation = { conversationId ->
+                showSavedMessages = false
+                markConversationRead(conversationId)
+                onSelectConversation(conversationId)
+            },
+            onRemoveSaved = { messageId ->
+                savedMessageIds = SavedChatMessagePolicy.toggle(savedMessageIds, messageId)
+                preferences.edit().putStringSet("saved_messages", savedMessageIds).apply()
+            }
         )
         return
     }
@@ -1170,7 +1189,7 @@ private fun PremiumChatsInboxScreen(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    listOf("All", "Unread", "Favourites", "Saved", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
+                    listOf("All", "Unread", "Favourites", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
                         val selected = selectedFilter == filter
                         Surface(
                             modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
@@ -1186,6 +1205,21 @@ private fun PremiumChatsInboxScreen(
                                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
                             )
                         }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { showSavedMessages = true },
+                    color = NeaRerPalette.LightSurface,
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Saved messages", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Keep important messages together on this phone", color = mutedInk, fontSize = 10.sp)
+                        }
+                        Text(savedMessageIds.size.toString(), color = NeaRerPalette.SignatureBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
                     }
                 }
 
@@ -1261,7 +1295,6 @@ private fun PremiumChatsInboxScreen(
                                 when {
                                     selectedFilter == "Archived" -> "No archived chats"
                                     selectedFilter == "Unread" -> "You're all caught up"
-                                    selectedFilter == "Saved" -> "No saved messages yet"
                                     selectedFilter == "Favourites" -> "No favourite chats yet"
                                     searchQuery.isNotBlank() || selectedFilter != "All" -> "No matching chats"
                                     else -> "Your chats start here"
@@ -1272,7 +1305,6 @@ private fun PremiumChatsInboxScreen(
                                 when {
                                     selectedFilter == "Archived" -> "Chats you archive will be kept here."
                                     selectedFilter == "Unread" -> "New messages will appear here when they arrive."
-                                    selectedFilter == "Saved" -> "Save an important message from its message menu and it will appear here."
                                     selectedFilter == "Favourites" -> "Mark a chat as a favourite from its menu and it will appear here."
                                     searchQuery.isNotBlank() || selectedFilter != "All" -> "Try another name or message, or clear your search."
                                     else -> "Find someone nearby or start with a NeaRer ID. Your saved chats stay on this phone."
@@ -1718,6 +1750,98 @@ private fun PremiumChatsGroupsScreen(
                     Text(notice, color = NeaRerPalette.SignatureBlue, fontSize = 11.sp, lineHeight = 16.sp)
                 }
                 Spacer(modifier = Modifier.height(4.dp))
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun PremiumSavedMessagesScreen(
+    messages: List<ChatMessage>,
+    meshRecipients: List<MeshRecipient>,
+    savedMessageIds: Set<String>,
+    onBack: () -> Unit,
+    onOpenConversation: (String) -> Unit,
+    onRemoveSaved: (String) -> Unit
+) {
+    val savedMessages = messages
+        .filter { it.id in savedMessageIds }
+        .sortedByDescending { it.timestamp }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+        color = NeaRerPalette.LightCanvas,
+        shape = RoundedCornerShape(22.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = NeaRerPalette.Midnight,
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "‹",
+                        color = NeaRerPalette.Gold,
+                        fontSize = 26.sp,
+                        modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 4.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("SAVED MESSAGES", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text("Your important messages", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                if (savedMessages.isEmpty()) {
+                    Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Nothing saved yet", color = NeaRerPalette.LightTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Open a chat, press and hold an important message, then choose Save.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                    }
+                } else {
+                    savedMessages.forEach { message ->
+                        val recipient = meshRecipients.firstOrNull { it.peerId == message.conversationId }
+                        val name = recipient?.displayName ?: message.conversationName.ifBlank { "NeaRer chat" }
+                        Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(name, color = NeaRerPalette.LightTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Text(
+                                        java.text.SimpleDateFormat("d MMM · h:mm a", Locale.getDefault()).format(Date(message.timestamp)),
+                                        color = NeaRerPalette.LightTextMuted,
+                                        fontSize = 9.sp
+                                    )
+                                }
+                                Text(message.body, color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "Remove saved",
+                                        color = NeaRerPalette.LightTextMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable { onRemoveSaved(message.id) }.padding(vertical = 7.dp, horizontal = 3.dp)
+                                    )
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    Button(
+                                        onClick = { onOpenConversation(message.conversationId) },
+                                        shape = RoundedCornerShape(11.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                                    ) { Text("Open chat", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
