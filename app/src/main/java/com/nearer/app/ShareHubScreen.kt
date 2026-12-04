@@ -36,7 +36,7 @@ private val ShareWhite = Color(0xFFF6F8FC)
 private val ShareMuted = Color(0xFFA8B6C9)
 
 @Composable
-fun NeaRerShareHub(
+internal fun NeaRerShareHub(
     apps: List<ShareableApp>,
     recentTransfers: List<String>,
     onOpenFiles: (FileCentreCategory) -> Unit,
