@@ -1201,7 +1201,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             val sampled = StudioMotionTrackFrameSampler.sample(
                                                 context, clip.uri, clip.inMs, clip.outMs
                                             )
-                                            motionTrackingMessage = "Following the selected point…"
                                             val track = StudioTemplateMotionTracker.track(
                                                 frames = sampled.frames,
                                                 startX = selectedPin.centerX,
