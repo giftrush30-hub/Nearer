@@ -323,7 +323,9 @@ internal object IncomingFilePayloadPolicy {
     private val deliveryHandler = Handler(Looper.getMainLooper())
     private val maxMessageAttempts = MessageRetryPolicy.MAX_ATTEMPTS
     private companion object {
-        const val BUNDLE_MIME_TYPE = "application/vnd.nearer.bundle" const val RECEIPT_RETRY_MS = 15_000L }
+        const val BUNDLE_MIME_TYPE = "application/vnd.nearer.bundle"
+        const val RECEIPT_RETRY_MS = 15_000L
+    }
     init {
         restorePendingOutbox()
         // Restore replay protection before any cached route can become usable.
