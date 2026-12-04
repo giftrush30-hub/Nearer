@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -286,8 +287,8 @@ internal fun PremiumChatsScreen(
     )
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -491,12 +492,12 @@ internal fun PremiumChatsScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(24.dp),
             color = Panel
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.fillMaxHeight().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -582,7 +583,7 @@ internal fun PremiumChatsScreen(
 
                 if (chatAvailable || selectedRecipientUnavailable) {
                     if (filteredMessages.isEmpty()) {
-                        Surface(shape = RoundedCornerShape(18.dp), color = NeaRerPalette.LightPanel) {
+                        Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(18.dp), color = NeaRerPalette.LightPanel) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -610,7 +611,7 @@ internal fun PremiumChatsScreen(
                         }
                     } else {
                         Column(
-                            modifier = Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             filteredMessages.forEach { message ->
@@ -1083,12 +1084,12 @@ private fun PremiumChatsInboxScreen(
     val visiblePinnedIds = conversationIds.filter { it in pinnedIds }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
         color = cream,
         shape = RoundedCornerShape(24.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             // The selected Chats direction: navy title area, warm cream content.
@@ -1124,7 +1125,7 @@ private fun PremiumChatsInboxScreen(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1426,11 +1427,11 @@ private fun PremiumChatsGroupsScreen(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
         color = NeaRerPalette.LightCanvas,
         shape = RoundedCornerShape(24.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = NeaRerPalette.Midnight,
@@ -1461,7 +1462,7 @@ private fun PremiumChatsGroupsScreen(
                 }
             }
 
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp).then(if (selected == null) Modifier.verticalScroll(rememberScrollState()) else Modifier), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 if (selected == null) {
                     Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1630,7 +1631,7 @@ private fun PremiumChatsGroupsScreen(
                     )
 
                     Column(
-                        modifier = Modifier.fillMaxWidth().height(310.dp).verticalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val groupHistory = messages
