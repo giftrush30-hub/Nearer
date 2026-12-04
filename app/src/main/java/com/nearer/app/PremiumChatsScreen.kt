@@ -144,18 +144,22 @@ internal fun PremiumChatsScreen(
             onMarkConversationRead(selectedMeshRecipientId)
         }
     }
+    val context = LocalContext.current
+    val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
+    var shareTyping by remember { mutableStateOf(chatPreferences.getBoolean("share_typing_indicators", true)) }
     var typingSignalActive by remember(selectedMeshRecipientId) { mutableStateOf(false) }
+    val latestShareTyping = androidx.compose.runtime.rememberUpdatedState(shareTyping)
     val latestChatVisibility = androidx.compose.runtime.rememberUpdatedState(isChatVisible)
     val latestChatReady = androidx.compose.runtime.rememberUpdatedState(chatReady)
-    LaunchedEffect(draft, selectedMeshRecipientId) {
-        if (draft.isBlank() || !latestChatReady.value || !latestChatVisibility.value) {
+    LaunchedEffect(draft, selectedMeshRecipientId, shareTyping) {
+        if (!latestShareTyping.value || draft.isBlank() || !latestChatReady.value || !latestChatVisibility.value) {
             if (typingSignalActive) {
                 onTyping(false)
                 typingSignalActive = false
             }
         } else {
             delay(300)
-            if (!latestChatVisibility.value || !latestChatReady.value) return@LaunchedEffect
+            if (!latestShareTyping.value || !latestChatVisibility.value || !latestChatReady.value) return@LaunchedEffect
             onTyping(true)
             typingSignalActive = true
             delay(1_800)
@@ -182,8 +186,6 @@ internal fun PremiumChatsScreen(
     var pendingDeleteMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var pendingDeleteForEveryone by remember { mutableStateOf<ChatMessage?>(null) }
     var pendingForwardMessage by remember { mutableStateOf<ChatMessage?>(null) }
-    val context = LocalContext.current
-    val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var savedMessageIds by remember(selectedMeshRecipientId) {
         mutableStateOf(chatPreferences.getStringSet("saved_messages", emptySet()).orEmpty())
     }
@@ -334,6 +336,18 @@ internal fun PremiumChatsScreen(
                             text = { Text(if (readReceiptsEnabled) "Turn read receipts off" else "Turn read receipts on") },
                             onClick = {
                                 onReadReceiptsEnabledChange(!readReceiptsEnabled)
+                                chatHeaderMenuExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (shareTyping) "Stop sharing typing status" else "Share typing status") },
+                            onClick = {
+                                shareTyping = !shareTyping
+                                chatPreferences.edit().putBoolean("share_typing_indicators", shareTyping).apply()
+                                if (!shareTyping && typingSignalActive) {
+                                    onTyping(false)
+                                    typingSignalActive = false
+                                }
                                 chatHeaderMenuExpanded = false
                             }
                         )
