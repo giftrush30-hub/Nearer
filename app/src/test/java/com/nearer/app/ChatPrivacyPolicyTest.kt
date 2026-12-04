@@ -34,6 +34,38 @@ class ChatPrivacyPolicyTest {
         assertTrue(ChatPrivacyPolicy.canViewProfileField(ChatPrivacyPolicy.ProfileField.PHOTO, rules, "OWNER123", "OWNER123", emptySet()))
     }
 
+    @Test fun profileVisibilityRejectsInvalidIdentityAndHonoursNobody() {
+        val nobody = ChatPrivacyPolicy.ProfileVisibility(
+            photo = ChatPrivacyPolicy.Visibility.NOBODY,
+            about = ChatPrivacyPolicy.Visibility.NOBODY
+        )
+        assertFalse(ChatPrivacyPolicy.canViewProfileField(
+            ChatPrivacyPolicy.ProfileField.PHOTO, nobody, "OWNER123", "FRIEND123", setOf("FRIEND123")
+        ))
+        assertFalse(ChatPrivacyPolicy.canViewProfileField(
+            ChatPrivacyPolicy.ProfileField.ABOUT, nobody, "OWNER123", "OWNER123 ", emptySet()
+        ))
+        assertFalse(ChatPrivacyPolicy.canViewProfileField(
+            ChatPrivacyPolicy.ProfileField.PHOTO, nobody, " ", "FRIEND123", setOf("FRIEND123")
+        ))
+        assertFalse(ChatPrivacyPolicy.canViewProfileField(
+            ChatPrivacyPolicy.ProfileField.ABOUT, nobody, "OWNER123", " ", setOf("FRIEND123")
+        ))
+    }
+
+    @Test fun everyoneVisibilityDoesNotDependOnSavedContactState() {
+        val everyone = ChatPrivacyPolicy.ProfileVisibility(
+            photo = ChatPrivacyPolicy.Visibility.EVERYONE,
+            about = ChatPrivacyPolicy.Visibility.EVERYONE
+        )
+        assertTrue(ChatPrivacyPolicy.canViewProfileField(
+            ChatPrivacyPolicy.ProfileField.PHOTO, everyone, "OWNER123", "STRANGER123", emptySet()
+        ))
+        assertTrue(ChatPrivacyPolicy.canViewProfileField(
+            ChatPrivacyPolicy.ProfileField.ABOUT, everyone, "OWNER123", "STRANGER123", emptySet()
+        ))
+    }
+
     @Test fun disappearingMessageExpiryUsesLocalReceiveTime() {
         val received = 1_000L
         val duration = ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS
