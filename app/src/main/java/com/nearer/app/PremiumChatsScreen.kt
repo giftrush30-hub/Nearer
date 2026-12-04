@@ -62,6 +62,16 @@ internal fun PremiumChatsScreen(
     connectionMessage: String,
     usingNearbyConnections: Boolean,
     messages: List<ChatMessage>,
+    groups: List<CommunityGroup>,
+    groupMessages: List<CommunityChatMessage>,
+    selectedGroupCode: String?,
+    communityNotice: String,
+    onCreateGroup: (String) -> Unit,
+    onJoinGroup: (String) -> Unit,
+    onSelectGroup: (String) -> Unit,
+    onSendGroupMessage: (String) -> Unit,
+    onMarkGroupRead: (String) -> Unit,
+    connectionEpoch: Int,
     chatNotice: String,
     incomingRateBytesPerSecond: Long,
     incomingAverageRateBytesPerSecond: Long,
@@ -109,6 +119,18 @@ internal fun PremiumChatsScreen(
         PremiumChatsInboxScreen(
             meshRecipients = meshRecipients,
             messages = messages,
+            groups = groups,
+            groupMessages = groupMessages,
+            selectedGroupCode = selectedGroupCode,
+            communityNotice = communityNotice,
+            onCreateGroup = onCreateGroup,
+            onJoinGroup = onJoinGroup,
+            onSelectGroup = onSelectGroup,
+            onSendGroupMessage = onSendGroupMessage,
+            onMarkGroupRead = onMarkGroupRead,
+            isChatVisible = isChatVisible,
+            connectionEpoch = connectionEpoch,
+            readReceiptsEnabled = readReceiptsEnabled,
             onSelectConversation = onSelectMeshRecipient,
             onFindNearby = onFindNearby
         )
@@ -871,6 +893,18 @@ internal fun PremiumChatsScreen(
 private fun PremiumChatsInboxScreen(
     meshRecipients: List<MeshRecipient>,
     messages: List<ChatMessage>,
+    groups: List<CommunityGroup>,
+    groupMessages: List<CommunityChatMessage>,
+    selectedGroupCode: String?,
+    communityNotice: String,
+    onCreateGroup: (String) -> Unit,
+    onJoinGroup: (String) -> Unit,
+    onSelectGroup: (String) -> Unit,
+    onSendGroupMessage: (String) -> Unit,
+    onMarkGroupRead: (String) -> Unit,
+    isChatVisible: Boolean,
+    connectionEpoch: Int,
+    readReceiptsEnabled: Boolean,
     onSelectConversation: (String) -> Unit,
     onFindNearby: () -> Unit
 ) {
@@ -886,6 +920,7 @@ private fun PremiumChatsInboxScreen(
     var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty()) }
     val savedMessageIds = preferences.getStringSet("saved_messages", emptySet()).orEmpty()
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
+    var activeInboxTab by remember { mutableStateOf("Messages") }
 
     val conversationIds = ChatInboxPolicy.conversationIds(
         messages = messages,
@@ -926,6 +961,25 @@ private fun PremiumChatsInboxScreen(
     fun markConversationUnread(id: String) {
         preferences.edit().putLong("read_through_$id", 0L).apply()
         expandedConversationActions = null
+    }
+
+    if (activeInboxTab == "Groups") {
+        PremiumChatsGroupsScreen(
+            groups = groups,
+            messages = groupMessages,
+            selectedGroupCode = selectedGroupCode,
+            notice = communityNotice,
+            onCreateGroup = onCreateGroup,
+            onJoinGroup = onJoinGroup,
+            onSelectGroup = onSelectGroup,
+            onSendGroupMessage = onSendGroupMessage,
+            onMarkGroupRead = onMarkGroupRead,
+            isChatVisible = isChatVisible,
+            connectionEpoch = connectionEpoch,
+            readReceiptsEnabled = readReceiptsEnabled,
+            onBackToMessages = { activeInboxTab = "Messages" }
+        )
+        return
     }
 
     val cream = NeaRerPalette.LightCanvas
@@ -978,6 +1032,26 @@ private fun PremiumChatsInboxScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Messages", "Groups").forEach { tab ->
+                        val selected = activeInboxTab == tab
+                        Surface(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).clickable { activeInboxTab = tab },
+                            color = if (selected) NeaRerPalette.Midnight else NeaRerPalette.LightSurface,
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Text(
+                                tab,
+                                color = if (selected) NeaRerPalette.Gold else NeaRerPalette.LightTextMuted,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 11.dp)
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it.take(80) },
@@ -1218,6 +1292,221 @@ private fun PremiumChatsInboxScreen(
                     lineHeight = 16.sp,
                     modifier = Modifier.padding(top = 3.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PremiumChatsGroupsScreen(
+    groups: List<CommunityGroup>,
+    messages: List<CommunityChatMessage>,
+    selectedGroupCode: String?,
+    notice: String,
+    onCreateGroup: (String) -> Unit,
+    onJoinGroup: (String) -> Unit,
+    onSelectGroup: (String) -> Unit,
+    onSendGroupMessage: (String) -> Unit,
+    onMarkGroupRead: (String) -> Unit,
+    isChatVisible: Boolean,
+    connectionEpoch: Int,
+    readReceiptsEnabled: Boolean,
+    onBackToMessages: () -> Unit
+) {
+    var groupName by remember { mutableStateOf("") }
+    var inviteCode by remember { mutableStateOf("") }
+    var messageDraft by remember(selectedGroupCode) { mutableStateOf("") }
+    val selected = groups.firstOrNull { it.code == selectedGroupCode }
+
+    LaunchedEffect(selectedGroupCode, messages.size, selected?.memberPeerIds, isChatVisible, connectionEpoch, readReceiptsEnabled) {
+        if (isChatVisible && readReceiptsEnabled) selectedGroupCode?.let(onMarkGroupRead)
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = NeaRerPalette.LightCanvas,
+        shape = RoundedCornerShape(24.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = NeaRerPalette.Midnight,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "‹",
+                        color = NeaRerPalette.Gold,
+                        fontSize = 26.sp,
+                        modifier = Modifier.clickable {
+                            if (selected != null) onSelectGroup("") else onBackToMessages()
+                        }.padding(horizontal = 4.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("GROUP CHATS", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text(selected?.name ?: "Your groups", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (selected != null) "${selected.members.size} members · Code ${selected.code}" else "${groups.size} ${if (groups.size == 1) "group" else "groups"}",
+                            color = NeaRerPalette.TextMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                if (selected == null) {
+                    Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("CREATE A GROUP", color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            OutlinedTextField(
+                                value = groupName,
+                                onValueChange = { groupName = it.take(32) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Group name") },
+                                placeholder = { Text("e.g. Family, Class or Church") },
+                                shape = RoundedCornerShape(13.dp)
+                            )
+                            Button(
+                                onClick = { onCreateGroup(groupName.trim()); groupName = "" },
+                                enabled = groupName.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(13.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                            ) { Text("Create group", fontWeight = FontWeight.Bold) }
+                        }
+                    }
+
+                    Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("JOIN A GROUP", color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = inviteCode,
+                                    onValueChange = { inviteCode = it.filter(Char::isDigit).take(6) },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    label = { Text("6-digit group code") },
+                                    shape = RoundedCornerShape(13.dp)
+                                )
+                                Button(
+                                    onClick = { onJoinGroup(inviteCode); inviteCode = "" },
+                                    enabled = inviteCode.length == 6,
+                                    shape = RoundedCornerShape(13.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.Gold)
+                                ) { Text("Join") }
+                            }
+                        }
+                    }
+
+                    Text("YOUR GROUPS", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    if (groups.isEmpty()) {
+                        Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("No groups yet", color = NeaRerPalette.LightTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text("Create a group or join one with a code shared by someone you know.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                            }
+                        }
+                    } else {
+                        groups.forEach { group ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onSelectGroup(group.code) },
+                                color = NeaRerPalette.LightSurface,
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Row(modifier = Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(43.dp)) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(group.name.take(1).uppercase(), color = NeaRerPalette.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(group.name, color = NeaRerPalette.LightTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("${group.members.size} members", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                                    }
+                                    Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 23.sp)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("GROUP CODE", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text(selected.code, color = NeaRerPalette.SignatureBlue, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+                            Text("Share this code with people you want to invite.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth().height(310.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val groupHistory = messages.filter { it.groupCode == selected.code }.sortedBy { it.time }.takeLast(80)
+                        if (groupHistory.isEmpty()) {
+                            Text("Start the conversation. Your group messages will appear here.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                        groupHistory.forEach { message ->
+                            val ownMessage = message.senderPeerId.isNotBlank() && message.senderPeerId == selected.ownerPeerId
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = if (ownMessage) Color(0xFFFFE9A6) else NeaRerPalette.LightSurface,
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(message.sender, color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(message.body, color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(message.time)), color = NeaRerPalette.LightTextMuted, fontSize = 9.sp)
+                                        if (message.readByPeerId.isNotEmpty()) {
+                                            Text("Read by ${message.readByPeerId.size}", color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
+                                        }
+                                    }
+                                    if (message.deliveryByPeerId.isNotEmpty()) {
+                                        val summary = CommunityDeliveryPolicy.summarize(message.deliveryByPeerId)
+                                        val deliveryText = buildList {
+                                            add("${summary.delivered}/${summary.total} delivered")
+                                            if (summary.queued > 0) add("${summary.queued} waiting")
+                                            if (summary.notVerified > 0) add("${summary.notVerified} not verified")
+                                        }.joinToString(" · ")
+                                        Text(deliveryText, color = NeaRerPalette.LightTextMuted, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = messageDraft,
+                        onValueChange = { messageDraft = it.take(1500) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Write to the group…") },
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Button(
+                        onClick = {
+                            if (messageDraft.isNotBlank()) {
+                                onSendGroupMessage(messageDraft.trim())
+                                messageDraft = ""
+                            }
+                        },
+                        enabled = messageDraft.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                    ) { Text("Send group message", fontWeight = FontWeight.Bold) }
+                    Text("Group delivery is shown per person. People who are not reachable may still be waiting.", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                }
+
+                if (notice.isNotBlank()) {
+                    Text(notice, color = NeaRerPalette.SignatureBlue, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
             }
         }
     }
