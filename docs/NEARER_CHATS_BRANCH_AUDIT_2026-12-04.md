@@ -91,3 +91,53 @@ These are design findings, not claims that the UI changes have already been impl
 - No JVM or Android build was run as part of this documentation audit.
 - No APK was built or uploaded.
 - No physical-device test is claimed.
+
+
+## Expanded repository-wide branch comparison
+
+A second pass compared every returned Chats/Messaging-related branch against the current `main` commit `709bb7473c094b5a7e464cb0ded3af018898ac05`. The following results supersede older ahead/behind counts in the targeted notes above.
+
+| Branch | Ahead | Behind | Decision |
+|---|---:|---:|---|
+| `feature/chats-inbox-redesign` | 97 | 0 | Active implementation PR #496; keep as the single functional integration path. |
+| `feature/chats-forwarding-and-conversation-polish` | 21 | 7 | Do not merge wholesale. Its conversation-search, stable-ID mute, and saved-message policy helpers and tests are already present in the active Chats branch. |
+| `design/nearer-chats-complete` | 4 | 5 | Superseded by clean documentation PR #501, based directly on current main. |
+| `feature/chat-background-notifications` | 39 | 490 | Stale; do not merge. |
+| `feature/messaging-a-sync` | 50 | 483 | Stale; current main and active Chats branch contain newer receipt/typing work. |
+| `feature/messaging-inbox-search-pins` | 65 | 617 | Stale; do not merge. |
+| `feature/messaging-service-owned-nearby` | 13 | 469 | Historical foundation; service-owned transport is already integrated. |
+| `feature/messaging-service-owned-nearby-v2` | 20 | 465 | Historical foundation; do not merge over current transport. |
+| `work/messaging-chat-controls-receipts-delete` | 15 | 445 | Stale; compare only if a specific missing behavior is discovered. |
+| `work/messaging-background-notifications-voice-notes` | 2 | 446 | Stale; current Chats work is newer. |
+| `work/messaging-outgoing-recovery` | 17 | 448 | Historical recovery work; current main already owns the service/inbox path. Do not transplant without a fresh source-level gap. |
+| `work/messaging-receipt-presence-policy-core` | 1 | 447 | Stale; policy work is already represented on main. |
+| `security/require-encrypted-nearby-chat` | 12 | 498 | Historical security work; current main already contains the encrypted-only chat boundary. |
+| `fix/chat-interrupted-state-recovery` | 4 | 508 | Stale; do not merge. |
+| `fix/chat-retry-while-peer-remains-connected` | 3 | 495 | Stale; do not merge. |
+| `litecore/async-chat-history-restore` | 4 | 107 | Older than current storage and recovery architecture; no wholesale merge. |
+| `fix/bounded-chat-history-v1` | 4 | 1123 | Very stale; do not merge. |
+| `fix/chat-history-metadata-persistence` | 1 | 1126 | Very stale; do not merge. |
+| `fix/chat-restart-delivery-state-v1` | 3 | 1120 | Very stale; do not merge. |
+| `fix/durable-chat-dedupe-v1` | 6 | 1119 | Very stale; do not merge. |
+| `fix/save-chat-before-send-v1` | 1 | 1123 | Very stale; do not merge. |
+| `fix/save-chat-before-send-v2` | 1 | 1122 | Very stale; do not merge. |
+| `improve/chat-retry-backoff-v1` | 4 | 1118 | Very stale; do not merge. |
+| `feat/chat-stable-peer-threads` | 2 | 1126 | Very stale; do not merge. |
+| `feat/chat-stable-peer-threads-v2` | 2 | 1124 | Very stale; do not merge. |
+| `feature/chat-share-product-upgrade` | 5 | 623 | Old onboarding/People snapshot; do not merge. |
+| `feature/messaging-forwarding-voice-foundations` | 5 | 586 | Old policy snapshot; do not merge. |
+| `feature/messaging-onboarding-port` | 2 | 619 | Old onboarding snapshot; do not merge. |
+| `feature/messaging-people-chat-inbox` | 4 | 612 | Old People/inbox snapshot; do not merge. |
+| `feature/messaging-inbox-search-pins` | 65 | 617 | Old inbox snapshot; do not merge. |
+| `chore/messaging-first-organisation-alignment` | 3 | 438 | Documentation history only; do not merge over current docs. |
+| `chore/messaging-first-organisation-current-main` | 2 | 435 | Documentation history only; do not merge. |
+| `chore/messaging-first-organisation-main-71268` | 19 | 434 | Historical tests/docs; no current-main code port justified yet. |
+| `chore/messaging-first-organisation-main-sync` | 4 | 436 | Documentation history only; do not merge. |
+| `docs/messaging-current-state-and-acceptance` | 1 | 444 | Old README-only snapshot; do not merge. |
+| `product/messaging-first-blueprint` | 2 | 1136 | Very stale product docs; do not merge. |
+| `integration/messaging-forward-port` | 0 | 588 | Fully behind; no unique commits to port. |
+| `work/messaging-service-owned-nearby` | 0 | 448 | Fully behind; no unique commits to port. |
+
+### Audit conclusion
+
+The only active code integration path is PR #496. The only useful selective-port set found on the older conversation-polish branch is already present in that active branch. No other old branch is approved for merging based on its historical commit count. The clean design documentation is tracked separately in PR #501. The audit is based on branch comparisons and file lists; it is not a line-by-line proof that every historical commit was reviewed.
