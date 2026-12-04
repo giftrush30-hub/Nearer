@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
     private val hybridPeers = mutableStateMapOf<String, String>()
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
-    private val groupShareProgress = mutableStateMapOf<String, String>()
+    private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
     private var selectedMeshRecipientId by mutableStateOf<String?>(null)
     private val recentlySeenPeers = mutableStateMapOf<String, NearbyPerson>()
@@ -616,7 +616,10 @@ class MainActivity : ComponentActivity() {
                         outgoingPeakRateBytesPerSecond = peak
                         if (isGroupTransfer) {
                             val peerName = connectedNearbyPeers[id] ?: "Nearby phone"
-                            groupShareProgress[id] = "$peerName • $name • ${(fraction * 100).toInt()}%"
+                            groupShareProgress[id] = SharePeerProgress(
+                                peerName, name, fraction,
+                                if (fraction >= 1f) "Checking the saved file…" else "Sending"
+                            )
                         } else {
                             activeOutgoingFileName = name
                             activeOutgoingFileBytes = total
@@ -4154,7 +4157,7 @@ class MainActivity : ComponentActivity() {
                             groupShareProgress.clear()
                             accepted.forEach { endpoint ->
                                 val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
-                                groupShareProgress[endpoint] = "$peerName • Getting files ready…"
+                                groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, "Getting files ready")
                             }
                             outgoingTransferId = "group:preparing"
                             outgoingProgress = 0f
@@ -5795,7 +5798,7 @@ private fun NeaRerHome(
                         selectedTab = "Share"
                         shareSection = "Files"
                     },
-                    activeTransferName = if (outgoingTransferId != null) activeOutgoingFileName else incomingTransferName.orEmpty(),
+                    activeTransferName = if (outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true) activeOutgoingFileName else if (outgoingTransferId == null) incomingTransferName.orEmpty() else "",
                     transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
                     transferStatus = chatNotice,
                     transferIsIncoming = outgoingTransferId == null,
