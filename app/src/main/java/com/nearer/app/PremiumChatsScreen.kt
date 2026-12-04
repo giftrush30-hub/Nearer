@@ -147,7 +147,7 @@ internal fun PremiumChatsScreen(
     val context = LocalContext.current
     val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var shareTyping by remember { mutableStateOf(chatPreferences.getBoolean("share_typing_indicators", true)) }
-    var mutedConversationIds by remember(selectedMeshRecipientId) { mutableStateOf(chatPreferences.getStringSet("muted_conversations", emptySet()).orEmpty()) }
+    var mutedConversationIds by remember(selectedMeshRecipientId, activeInboxTab) { mutableStateOf(chatPreferences.getStringSet("muted_conversations", emptySet()).orEmpty()) }
     var blockedPeerIds by remember(selectedMeshRecipientId) { mutableStateOf(chatPreferences.getStringSet("blocked_peer_ids", emptySet()).orEmpty()) }
     var typingSignalActive by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     val latestShareTyping = androidx.compose.runtime.rememberUpdatedState(shareTyping)
@@ -1410,6 +1410,10 @@ private fun PremiumChatsGroupsScreen(
     onBackToMessages: () -> Unit
 ) {
     val context = LocalContext.current
+    val groupPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
+    var mutedGroupIds by remember(selectedGroupCode) {
+        mutableStateOf(groupPreferences.getStringSet("muted_conversations", emptySet()).orEmpty())
+    }
     var groupName by remember { mutableStateOf("") }
     var inviteCode by remember { mutableStateOf("") }
     var messageDraft by remember(selectedGroupCode) { mutableStateOf("") }
@@ -1586,6 +1590,22 @@ private fun PremiumChatsGroupsScreen(
                                 ) { Text("Copy code", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                             }
                             Text("Share this six-digit code with people you want to invite.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                            Button(
+                                onClick = {
+                                    val groupId = "group:${selected.code}"
+                                    mutedGroupIds = ChatMutePolicy.toggle(mutedGroupIds, groupId)
+                                    groupPreferences.edit().putStringSet("muted_conversations", mutedGroupIds).apply()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(11.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.Gold)
+                            ) {
+                                Text(
+                                    if (ChatMutePolicy.isMuted("group:${selected.code}", mutedGroupIds)) "Turn group alerts on" else "Mute group alerts",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             Text("MEMBERS · " + selected.members.size, color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             selected.members.forEach { member ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
