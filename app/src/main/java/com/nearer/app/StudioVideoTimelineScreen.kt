@@ -306,6 +306,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     var selectedMeshWarpPinIndex by remember(context, projectId) { mutableStateOf(0) }
     val selectedMeshWarpPin = meshWarpPins.getOrNull(selectedMeshWarpPinIndex) ?: meshWarpPins.first()
     var meshWarpEnabled by remember(context, projectId) { mutableStateOf(meshWarpPreferences.getBoolean("enabled", false)) }
+    var motionTrackingBusy by remember(projectId) { mutableStateOf(false) }
+    var motionTrackingMessage by remember(projectId) {
+        mutableStateOf("Choose a video clip and a shape point. Tracking runs on this phone.")
+    }
     LaunchedEffect(projectId, meshWarpEnabled, meshWarpPins.toList()) {
         val editor = meshWarpPreferences.edit()
             .putBoolean("enabled", meshWarpEnabled)
@@ -1179,6 +1183,76 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         ) { Text("REMOVE KEY") }
                     }
                     Text("${clipKeyframes.size}/${StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES} keys for this clip. Changing the number of control points clears keys so animation data stays compatible.", color = Muted, fontSize = 9.sp)
+                    Button(
+                        onClick = {
+                            val clipIndex = meshWarpKeyframeClipIndex
+                            val clip = clips.getOrNull(clipIndex)
+                            val selectedPin = selectedMeshWarpPin
+                            val basePins = meshWarpPins.toList()
+                            when {
+                                clip == null -> motionTrackingMessage = "Choose a video clip first."
+                                clip.isImage -> motionTrackingMessage = "Motion tracking needs a video clip, not a still photo."
+                                clip.playbackSpeed != 1f -> motionTrackingMessage = "Set this clip to normal speed before tracking its movement."
+                                else -> exportScope.launch {
+                                    motionTrackingBusy = true
+                                    motionTrackingMessage = "Reading small video frames on this phone…"
+                                    try {
+                                        val generated = withContext(Dispatchers.IO) {
+                                            val sampled = StudioMotionTrackFrameSampler.sample(
+                                                context, clip.uri, clip.inMs, clip.outMs
+                                            )
+                                            val track = StudioTemplateMotionTracker.track(
+                                                frames = sampled.frames,
+                                                startX = selectedPin.centerX,
+                                                startY = selectedPin.centerY,
+                                                patchRadius = 4,
+                                                searchRadius = 32,
+                                                minimumConfidence = 0.72f
+                                            )
+                                            StudioMotionTrackKeyframeBridge.createKeyframes(
+                                                basePins = basePins,
+                                                trackedPinId = selectedPin.id,
+                                                track = track,
+                                                frameIntervalMs = sampled.frameIntervalMs
+                                            )
+                                        }
+                                        val updated = (meshWarpKeyframes.value[clipIndex].orEmpty()
+                                            .filterNot { existing -> generated.any { it.timeMs == existing.timeMs } } + generated)
+                                            .sortedBy { it.timeMs }
+                                        require(updated.size <= StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES) {
+                                            "This clip already has too many saved shape keyframes. Remove some old keys and try again."
+                                        }
+                                        val errors = StudioMeshWarpKeyframePlanner.validate(basePins, updated)
+                                        require(errors.isEmpty()) { errors.joinToString(" ") }
+                                        meshWarpKeyframes.value = meshWarpKeyframes.value + (clipIndex to updated)
+                                        motionTrackingMessage = "Done. Added ${generated.size} movement keys to clip ${clipIndex + 1}. Check the result and adjust it if needed."
+                                        exported = null
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        motionTrackingMessage = error.message ?: "Motion tracking could not finish. Try a clearer or shorter video section."
+                                    } finally {
+                                        motionTrackingBusy = false
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !motionTrackingBusy && clips.getOrNull(meshWarpKeyframeClipIndex)?.let {
+                            !it.isImage && it.playbackSpeed == 1f
+                        } == true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (motionTrackingBusy) Midnight else Mint,
+                            contentColor = if (motionTrackingBusy) Muted else Midnight
+                        )
+                    ) {
+                        Text(if (motionTrackingBusy) "TRACKING…" else "TRACK THIS POINT")
+                    }
+                    Text(
+                        "Follows the selected point through this trimmed video section. Works offline, without AI. For now, use normal-speed clips up to 2 minutes 7 seconds.",
+                        color = Muted, fontSize = 9.sp, lineHeight = 14.sp
+                    )
+                    Text(motionTrackingMessage, color = if (motionTrackingBusy) Gold else Mint, fontSize = 10.sp, lineHeight = 15.sp)
 
                 }
             }
