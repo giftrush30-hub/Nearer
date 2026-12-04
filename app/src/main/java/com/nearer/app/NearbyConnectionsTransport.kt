@@ -75,6 +75,7 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
             onFileSpeed(id, payloadId, name, snapshot, incoming)
         }
         fun onFileReceived(id: String, name: String, file: File)
+        fun onFileTransferSaved(id: String, payloadId: Long, name: String) {}
         fun onFileStatus(message: String)
         /** A file offer is delivered only after its Nearby control envelope was authenticated. */
         fun onIncomingHyperTransferOffer(id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer) {}
@@ -1984,6 +1985,7 @@ internal object IncomingFilePayloadPolicy {
                 state.prepared.close()
                 outgoingHyperStore.remove(state.transferId)
                 transferSpeedMeters.remove(receipt.payloadId)
+                listener.onFileTransferSaved(endpointId, receipt.payloadId, state.name)
                 // MainActivity uses this stable success prefix to retire the active
                 // transfer job and advance any queued follow-up work.
                 listener.onFileStatus("File sent to the nearby phone and verified: " + state.name)
