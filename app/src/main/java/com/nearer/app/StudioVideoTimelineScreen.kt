@@ -246,7 +246,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 repeat(storedCount.coerceAtMost(StudioMeshWarpPlanner.MAX_PINS)) { index ->
                     add(
                         StudioMeshWarpPin(
-                            id = "manual-shape-warp-$index",
+                            id = meshWarpPreferences.getString("pin_${index}_id", "manual-shape-warp-$index") ?: "manual-shape-warp-$index",
                             centerX = meshWarpPreferences.getFloat("pin_${index}_center_x", 0.5f).coerceIn(0f, 1f),
                             centerY = meshWarpPreferences.getFloat("pin_${index}_center_y", 0.5f).coerceIn(0f, 1f),
                             offsetX = meshWarpPreferences.getFloat("pin_${index}_offset_x", 0f).coerceIn(-0.25f, 0.25f),
@@ -320,6 +320,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 .putFloat("pin_${index}_offset_x", pin.offsetX)
                 .putFloat("pin_${index}_offset_y", pin.offsetY)
                 .putFloat("pin_${index}_radius", pin.radius)
+                .putString("pin_${index}_id", pin.id)
         }
         // Keep the first-point keys readable by older NeaRer builds.
         meshWarpPins.firstOrNull()?.let { first ->
