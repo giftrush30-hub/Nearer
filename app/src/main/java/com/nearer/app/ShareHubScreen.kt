@@ -247,12 +247,24 @@ internal fun NeaRerShareHub(
                     groupProgress.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("↗", color = ShareGold, fontSize = 15.sp)
+                                val saved = item.status.contains("saved", ignoreCase = true)
+                                val failed = item.status.startsWith("Not sent:", ignoreCase = true)
+                                Text(
+                                    when { saved -> "✓"; failed -> "!"; else -> "↗" },
+                                    color = if (saved) ShareMint else ShareGold,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                                     Text(item.peerName, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text(item.fileName, color = ShareMuted, fontSize = 10.sp, maxLines = 1)
                                 }
-                                Text("${(item.progress.coerceIn(0f, 1f) * 100).toInt()}%", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    when { saved -> "Saved"; failed -> "Not sent"; else -> "${(item.progress.coerceIn(0f, 1f) * 100).toInt()}%" },
+                                    color = if (saved) ShareMint else ShareGold,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                             LinearProgressIndicator(
                                 progress = item.progress.coerceIn(0f, 1f),
