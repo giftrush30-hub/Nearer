@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,11 +77,11 @@ internal fun NeaRerShareHub(
                         Text("Send and receive anything.", color = ShareWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
                         Text("Fast, simple sharing — even without internet.", color = ShareMuted, fontSize = 12.sp)
                     }
-                    Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.size(50.dp)) {
-                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Text("N", color = ShareGold, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                        }
-                    }
+                    Image(
+                        painter = painterResource(R.drawable.nearer_logo),
+                        contentDescription = "NeaRer",
+                        modifier = Modifier.size(50.dp)
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
