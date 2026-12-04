@@ -76,6 +76,7 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         }
         fun onFileReceived(id: String, name: String, file: File)
         fun onFileTransferSaved(id: String, payloadId: Long, name: String) {}
+        fun onFileTransferFailed(id: String, name: String, reason: String) {}
         fun onFileStatus(message: String)
         /** A file offer is delivered only after its Nearby control envelope was authenticated. */
         fun onIncomingHyperTransferOffer(id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer) {}
@@ -3325,13 +3326,16 @@ internal object IncomingFilePayloadPolicy {
                 } catch (error: Exception) {
                     stagedInputs.forEach { it.delete() }
                     archive?.delete()
-                    listener.onFileStatus("Folder transfer could not be prepared: " +
-                        (error.localizedMessage ?: "please try again"))
+                    val reason = error.localizedMessage ?: "please try again"
+                    listener.onFileTransferFailed(endpointId, "$safeBundleName.zip", reason)
+                    listener.onFileStatus("Folder transfer could not be prepared: " + reason)
                 }
             }
             return true
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            listener.onFileStatus("NeaRer is busy preparing another transfer. Please try again shortly.")
+            val reason = "NeaRer is busy preparing another transfer. Please try again shortly."
+            listener.onFileTransferFailed(endpointId, safeBundleName, reason)
+            listener.onFileStatus(reason)
             return false
         }
     }
