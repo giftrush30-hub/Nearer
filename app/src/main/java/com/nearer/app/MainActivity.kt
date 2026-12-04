@@ -5673,7 +5673,7 @@ private fun NeaRerHome(
                         canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
                         onPauseTransfer = onPauseOutgoingTransfer,
                         onResumeTransfer = onResumeOutgoingTransfer,
-                        groupProgress = groupShareProgress.values.toList(),
+                        groupProgress = groupShareProgress,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -5828,18 +5828,8 @@ private fun NeaRerHome(
                     transferPaused = outgoingTransferPaused,
                     canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
                     canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
-                    onPauseTransfer = {
-                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                        if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) {
-                            outgoingTransferPaused = true
-                        }
-                    },
-                    onResumeTransfer = {
-                        val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                        if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) {
-                            outgoingTransferPaused = false
-                        }
-                    }
+                    onPauseTransfer = onPauseOutgoingTransfer,
+                    onResumeTransfer = onResumeOutgoingTransfer
                 )
             }
 
