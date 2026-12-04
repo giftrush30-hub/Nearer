@@ -3960,9 +3960,8 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             // Some document providers grant access only for the current app session.
         }
-        chatNotice = "Preparing the folder archive. Large folders are streamed to storage; they are not loaded into memory."
+        chatNotice = "Getting your folder ready. NeaRer will keep its folder names."
         io.execute {
-            var archive: File? = null
             try {
                 val rootId = DocumentsContract.getTreeDocumentId(treeUri)
                 val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
@@ -3974,57 +3973,59 @@ class MainActivity : ComponentActivity() {
                     val cleaned = value.replace("/", "_").replace("\\", "_").trim().trim('.')
                     return cleaned.ifBlank { "folder-item" }
                 }
-                val stagingDirectory = File(cacheDir, "nearer-folder-shares").apply { mkdirs() }
-                archive = File.createTempFile("nearer-folder-", ".zip", stagingDirectory)
+                val sources = mutableListOf<NearbyBundleSource>()
                 val visited = HashSet<String>()
-                var fileCount = 0
-                ZipOutputStream(FileOutputStream(archive!!).buffered()).use { zip ->
-                    fun addChildren(parentId: String, parentPath: String) {
-                        if (!visited.add(parentId)) return
-                        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
-                        val projection = arrayOf(
-                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                            DocumentsContract.Document.COLUMN_MIME_TYPE
-                        )
-                        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                            val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                            val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                            while (cursor.moveToNext()) {
-                                val childId = cursor.getString(idColumn) ?: continue
-                                val childName = safeSegment(cursor.getString(nameColumn).orEmpty())
-                                val childPath = parentPath + childName
-                                val childMime = cursor.getString(mimeColumn)
-                                if (childMime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                    zip.putNextEntry(ZipEntry(childPath + "/"))
-                                    zip.closeEntry()
-                                    addChildren(childId, childPath + "/")
-                                } else {
-                                    val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
-                                    val input = contentResolver.openInputStream(childUri)
-                                        ?: throw IllegalStateException("Could not read " + childName)
-                                    zip.putNextEntry(ZipEntry(childPath))
-                                    input.use { it.copyTo(zip, 256 * 1024) }
-                                    zip.closeEntry()
-                                    fileCount += 1
-                                }
+                fun addChildren(parentId: String, parentPath: String, depth: Int) {
+                    if (depth > 12 || !visited.add(parentId)) return
+                    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+                    val projection = arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE
+                    )
+                    contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                        val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                        val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                        val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                        while (cursor.moveToNext()) {
+                            if (sources.size >= TransferBundleManifest.MAX_ITEMS) {
+                                throw IllegalStateException("This folder has too many files to share at once.")
                             }
-                        } ?: throw IllegalStateException("The selected folder could not be listed")
-                    }
-                    val safeRootName = safeSegment(rootName)
-                    zip.putNextEntry(ZipEntry(safeRootName + "/"))
-                    zip.closeEntry()
-                    addChildren(rootId, safeRootName + "/")
+                            val childId = cursor.getString(idColumn) ?: continue
+                            val childName = safeSegment(cursor.getString(nameColumn).orEmpty())
+                            val childPath = if (parentPath.isBlank()) childName else "$parentPath/$childName"
+                            val childMime = cursor.getString(mimeColumn)
+                            if (childMime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                addChildren(childId, childPath, depth + 1)
+                            } else {
+                                val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                                sources += NearbyBundleSource(childUri, childPath, childMime)
+                            }
+                        }
+                    } ?: throw IllegalStateException("The selected folder could not be listed.")
                 }
-                if (fileCount == 0) throw IllegalStateException("The selected folder is empty or contains no readable files")
-                val shareUri = FileProvider.getUriForFile(this, packageName + ".files", archive!!)
+                addChildren(rootId, safeSegment(rootName), 0)
+                if (sources.isEmpty()) throw IllegalStateException("The selected folder is empty or has no readable files.")
                 runOnUiThread {
-                    chatNotice = "Folder prepared: " + fileCount + " files. Sending as a ZIP so its folder structure is preserved."
-                    sendFiles(listOf(shareUri))
+                    val endpoint = hybridConnectedEndpoint
+                    if (!hybridConnected || endpoint == null) {
+                        chatNotice = "Connect to a nearby phone before sending this folder. Your folder has not been changed."
+                        return@runOnUiThread
+                    }
+                    if (outgoingTransferId != null) {
+                        chatNotice = "Finish or pause the current transfer before sending another folder."
+                        return@runOnUiThread
+                    }
+                    val started = nearbyTransport?.sendBundle(endpoint, rootName, sources) == true
+                    if (started) {
+                        outgoingTransferId = "bundle:preparing"
+                        outgoingProgress = 0f
+                        chatNotice = "Preparing ${sources.size} files from $rootName. Folder names will be kept."
+                    } else {
+                        chatNotice = "NeaRer could not start this folder transfer. Please reconnect and try again."
+                    }
                 }
             } catch (error: Exception) {
-                archive?.delete()
                 runOnUiThread {
                     chatNotice = "Could not prepare this folder: " + (error.localizedMessage ?: "check folder access and try again")
                 }
@@ -4085,6 +4086,19 @@ class MainActivity : ComponentActivity() {
                 }
                 if (canRead) readable.add(uri)
             }
+            val bundleSources = readable.map { uri ->
+                var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "shared-file"
+                runCatching {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (index >= 0) displayName = cursor.getString(index) ?: displayName
+                        }
+                    }
+                }
+                val safeName = displayName.replace("/", "_").replace("\\", "_").trim().ifBlank { "shared-file" }
+                NearbyBundleSource(uri, safeName, contentResolver.getType(uri))
+            }
             val unavailableCount = selected.size - readable.size
             runOnUiThread {
                 fileSelectionCheckPending = false
@@ -4101,6 +4115,22 @@ class MainActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 if (selectedForNearby) {
+                    if (bundleSources.size > 1) {
+                        val endpoint = hybridConnectedEndpoint
+                        if (endpoint == null || hybridConnectedStableId != expectedPeerId) {
+                            chatNotice = "Your nearby connection changed. Reconnect and choose the files again."
+                            return@runOnUiThread
+                        }
+                        val started = nearbyTransport?.sendBundle(endpoint, "Shared files", bundleSources) == true
+                        if (started) {
+                            outgoingTransferId = "bundle:preparing"
+                            outgoingProgress = 0f
+                            chatNotice = "Preparing ${bundleSources.size} files as one transfer. You can keep using NeaRer."
+                        } else {
+                            chatNotice = "NeaRer could not start this file group. Please reconnect and try again."
+                        }
+                        return@runOnUiThread
+                    }
                     if (nearbyQueueRestorePending || outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty() ||
                         currentNearbyQueuedFile != null || nearbyQueueMetadataLookupPending
                     ) {
