@@ -27,6 +27,21 @@ internal object ChatContactRequestStore {
             .mapNotNull(BlockedPeerPolicy::normalize)
             .toSet()
 
+    fun shouldCreateRequest(context: Context, peerId: String?): Boolean {
+        val normalized = BlockedPeerPolicy.normalize(peerId) ?: return false
+        val peopleIds = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
+            .getStringSet("saved_nearer_ids", emptySet()).orEmpty()
+        val trustedIds = peopleIds + acceptedPeerIds(context)
+        val blockedIds = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        return ChatPrivacyPolicy.shouldCreateContactRequest(
+            peerId = normalized,
+            identityVerified = TrustedPeerKeyStore.hasPinnedPeer(context, normalized),
+            trustedPeerIds = trustedIds,
+            blockedPeerIds = blockedIds
+        )
+    }
+
     fun upsert(context: Context, peerId: String?, displayName: String): ChatPrivacyPolicy.ContactRequest? {
         val normalized = BlockedPeerPolicy.normalize(peerId) ?: return null
         val all = loadAll(context).toMutableList()
