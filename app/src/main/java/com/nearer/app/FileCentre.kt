@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -808,9 +809,9 @@ internal fun FileCentreScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("YOUR FILES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Find and send your files.", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${items.size} items on this phone", color = Muted, fontSize = 11.sp)
+                Text("YOUR FILES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("Your files, all in one place.", color = White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp)
+                Text("${items.size} items on this phone • Tap to add to your send basket", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
             Button(
                 onClick = { gridMode = !gridMode },
@@ -998,7 +999,7 @@ internal fun FileCentreScreen(
             }
         } else if (gridMode) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 104.dp),
+                columns = GridCells.Adaptive(minSize = 124.dp),
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -1152,10 +1153,10 @@ private fun FileCentreTile(
 ) {
     Surface(
         color = if (selected) Color(0xFF244D4A) else Panel,
-        shape = RoundedCornerShape(15.dp),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item.packageName != null) {
                 val icon = remember(item.packageName) { AndroidFileCatalog.appIcon(context, item.packageName) }
                 if (icon != null) {
@@ -1166,7 +1167,9 @@ private fun FileCentreTile(
                         icon.draw(canvas)
                         bmp.asImageBitmap()
                     }
-                    Image(bitmap, contentDescription = item.name, modifier = Modifier.size(52.dp))
+                    Surface(shape = RoundedCornerShape(15.dp), color = Color(0xFF101A2B)) {
+                        Image(bitmap, contentDescription = item.name, modifier = Modifier.size(58.dp).padding(3.dp))
+                    }
                 } else {
                     Text("APP", color = Gold, fontWeight = FontWeight.Bold)
                 }
@@ -1179,7 +1182,7 @@ private fun FileCentreTile(
                     }
                 }
                 if (thumbnail != null) {
-                    Image(thumbnail!!, contentDescription = item.name, modifier = Modifier.fillMaxWidth().height(86.dp))
+                    Image(thumbnail!!, contentDescription = item.name, modifier = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(13.dp)))
                 } else Text(
                     when (item.category) {
                         FileCentreCategory.PICTURES -> "PHOTO"
@@ -1190,8 +1193,8 @@ private fun FileCentreTile(
                     color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold
                 )
             }
-            Text(item.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            Text(if (item.packageName != null) "Installed app" else AndroidFileCatalog.formatSize(item.sizeBytes) + " • " + AndroidFileCatalog.formatType(item), color = Muted, fontSize = 9.sp)
+            Text(item.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 15.sp)
+            Text(if (item.packageName != null) "App on this phone" else AndroidFileCatalog.formatSize(item.sizeBytes) + " • " + AndroidFileCatalog.formatType(item), color = Muted, fontSize = 9.sp)
             if (item.modifiedSeconds > 0L) Text(AndroidFileCatalog.formatModified(item.modifiedSeconds), color = Muted, fontSize = 8.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (selected) Text("✓ Selected", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
