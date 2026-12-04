@@ -46,13 +46,38 @@ class StudioMotionTrackKeyframeBridgeTest {
         }.exceptionOrNull()?.message?.contains("in order") == true)
     }
 
-    @Test fun rejectsTracksThatExceedTheKeyframeLimit() {
+    @Test fun samplesLongTracksEvenlyAndKeepsBothEnds() {
         val pin = StudioMeshWarpPin("subject", 0.5f, 0.5f, 0f, 0f, 0.2f)
-        val points = (0..StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES).map { point(it, 0.5f, 0.5f) }
-        val track = StudioMotionTrack(points, null)
+        val points = (0 until 300).map { index ->
+            point(index, index / 299f, 0.5f)
+        }
+        val result = StudioMotionTrackKeyframeBridge.createKeyframes(
+            listOf(pin), "subject", StudioMotionTrack(points, null), 33L
+        )
+
+        assertEquals(StudioMeshWarpKeyframePlanner.MAX_KEYFRAMES, result.size)
+        assertEquals(0L, result.first().timeMs)
+        assertEquals(299L * 33L, result.last().timeMs)
+        assertEquals(0f, result.first().pins.single().centerX, 0.0001f)
+        assertEquals(1f, result.last().pins.single().centerX, 0.0001f)
+        assertTrue(result.zipWithNext().all { (a, b) -> a.timeMs < b.timeMs })
+    }
+
+    @Test fun rejectsTracksOutsideTheSupportedAnimationDuration() {
+        val pin = StudioMeshWarpPin("subject", 0.5f, 0.5f, 0f, 0f, 0.2f)
+        val points = listOf(point(0, 0.5f, 0.5f), point(1, 0.6f, 0.5f))
+        val tooLongInterval = StudioMotionTrack(points, null)
 
         assertTrue(runCatching {
-            StudioMotionTrackKeyframeBridge.createKeyframes(listOf(pin), "subject", track, 33L)
-        }.exceptionOrNull()?.message?.contains("too many points") == true)
+            StudioMotionTrackKeyframeBridge.createKeyframes(
+                listOf(pin), "subject", tooLongInterval, frameIntervalMs = 1_000L
+            )
+        }.isSuccess)
+        val overLimit = StudioMotionTrack((0..86_400).map { point(it, 0.5f, 0.5f) }, null)
+        assertTrue(runCatching {
+            StudioMotionTrackKeyframeBridge.createKeyframes(
+                listOf(pin), "subject", overLimit, frameIntervalMs = 1_000L
+            )
+        }.exceptionOrNull()?.message?.contains("longer than the supported") == true)
     }
 }
