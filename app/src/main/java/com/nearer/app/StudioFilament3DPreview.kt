@@ -106,7 +106,11 @@ internal fun readLocalGlb(
 }
 
 @Composable
-internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: () -> Unit) {
+internal fun StudioFilament3DPreview(
+    projectId: String = "workspace",
+    onBack: () -> Unit,
+    onMoviePreview: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val scenePreferences = remember(context, projectId) { context.getSharedPreferences(if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId", android.content.Context.MODE_PRIVATE) }
     var sceneActors by remember(context, projectId) { mutableStateOf(StudioFilamentMovieActorStore.load(context, projectId)) }
@@ -355,7 +359,16 @@ internal fun StudioFilament3DPreview(projectId: String = "workspace", onBack: ()
         }
         Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
         Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded animations work offline; the selected animation is also used when you export your movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        Text("Preview shows character movement and timing. Movie export also applies saved opacity, masks and blend modes; those appearance effects are not yet mirrored exactly in this preview.", color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
+        Text("This window helps you set up characters and movement. To see opacity, masks and blend modes over your actual video, open the full movie preview below. It uses the same 3D movie effect as export.", color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
+        if (onMoviePreview != null && sceneActors.isNotEmpty()) {
+            Button(
+                onClick = onMoviePreview,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+            ) {
+                Text("PREVIEW 3D LOOK IN THE MOVIE", fontWeight = FontWeight.ExtraBold)
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().height(320.dp)) {
             AndroidView(
                 factory = { viewContext ->
