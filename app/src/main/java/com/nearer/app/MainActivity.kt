@@ -4040,7 +4040,8 @@ class MainActivity : ComponentActivity() {
                 val sources = mutableListOf<NearbyBundleSource>()
                 val visited = HashSet<String>()
                 fun addChildren(parentId: String, parentPath: String, depth: Int) {
-                    if (depth > 12 || !visited.add(parentId)) return
+                    if (depth > 12) throw IllegalStateException("This folder is nested too deeply to share safely.")
+                    if (!visited.add(parentId)) return
                     val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
                     val projection = arrayOf(
                         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
