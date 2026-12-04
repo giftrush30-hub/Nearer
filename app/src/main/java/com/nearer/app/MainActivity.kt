@@ -2725,6 +2725,12 @@ class MainActivity : ComponentActivity() {
         val id = UUID.randomUUID().toString()
         val selectedTargetPeerId = targetPeerIdOverride ?: selectedMeshRecipientId
         val targetPeerId = selectedTargetPeerId ?: hybridConnectedStableId
+        val blockedPeerIds = getSharedPreferences("nearer_chat_inbox", MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        if (BlockedPeerPolicy.isBlocked(targetPeerId, blockedPeerIds)) {
+            chatNotice = "You blocked this person. Unblock them before sending a message."
+            return
+        }
         val conversationIdForReply = targetPeerId ?: connectedDeviceName?.let { "direct:$it" }.orEmpty()
         val replyQuote = if (replyTarget != null) ChatReplyPolicy.createQuote(
             replyTarget, conversationIdForReply, if (replyTarget.outgoing) displayName else replyTarget.conversationName
