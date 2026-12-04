@@ -672,7 +672,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 compositionPreviewFailed = true
                 useCompositionPreview = false
-                message = "Layered preview is not supported for this media combination on this phone. The regular clip preview remains available."
+                message = if (remembered3DModelUri != null) {
+                    "The full movie preview could not start. The regular clip view does not show your 3D characters or their appearance effects. Your saved scene is unchanged; reopen the movie to try the full preview again."
+                } else {
+                    "Layered preview is not supported for this media combination on this phone. The regular clip preview remains available."
+                }
             }
         }
         compositionPlayer.addListener(listener)
@@ -797,6 +801,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 compositionPlayer.prepare()
                 compositionPlayer.playWhenReady = false
                 true
+            }.onFailure { failure ->
+                compositionPreviewFailed = true
+                message = if (remembered3DModelUri != null) {
+                    "The full movie preview could not be prepared: ${failure.message ?: "unsupported media combination"}. The regular clip view will not show your 3D characters or appearance effects. Your saved scene is unchanged."
+                } else {
+                    "Layered preview could not be prepared: ${failure.message ?: "unsupported media combination"}. The regular clip preview remains available."
+                }
             }.getOrDefault(false) else false
 
             if (layered) {
@@ -1391,6 +1402,17 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         }
 
+        if (remembered3DModelUri != null && compositionPreviewFailed) {
+            Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("FULL 3D PREVIEW NOT AVAILABLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "This view is showing the regular clips only. It does not show the 3D characters, opacity, masks or blend modes. Your saved 3D scene and export settings have not been removed. Reopen this movie to try the full preview again.",
+                        color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                    )
+                }
+            }
+        }
         if (clips.isNotEmpty()) {
             Box(Modifier.fillMaxWidth().height(190.dp)) {
                 AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = activePreviewPlayer; useController = true } },
