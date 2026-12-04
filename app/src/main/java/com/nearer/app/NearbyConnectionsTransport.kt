@@ -249,7 +249,8 @@ internal object IncomingFilePayloadPolicy {
         @Volatile var awaitingReceipt: Boolean = false,
         @Volatile var receiptTimeout: Runnable? = null,
         @Volatile var retentionTimeout: Runnable? = null,
-        val durableRecovery: Boolean = false
+        val durableRecovery: Boolean = false,
+        @Volatile var userPaused: Boolean = false
     )
     private val outgoingHyperStreams = ConcurrentHashMap<Long, OutgoingHyperStream>()
     private val restoringHyperTransfers = ConcurrentHashMap.newKeySet<String>()
@@ -834,6 +835,10 @@ internal object IncomingFilePayloadPolicy {
                     outgoingStream.awaitingDecision = true
                     outgoingStream.endpointId = ""
                     outgoingStream.prepared.close()
+                    if (outgoingStream.userPaused) {
+                        listener.onFileStatus("Transfer paused. Tap Continue when you are ready.")
+                        return
+                    }
                     val peerId = outgoingStream.stablePeerId
                     deliveryHandler.postDelayed({
                         if (outgoingStream.endpointId.isBlank()) {
@@ -3092,7 +3097,7 @@ internal object IncomingFilePayloadPolicy {
     private fun resumeHyperStreamsForPeer(peerId: String, endpointId: String) {
         if (!streamCapablePeers.contains(peerId)) return
         outgoingHyperStreams.values.filter {
-            it.stablePeerId == peerId && it.endpointId.isBlank() && !it.awaitingReceipt
+            it.stablePeerId == peerId && it.endpointId.isBlank() && !it.awaitingReceipt && !it.userPaused
         }.forEach { previous ->
             if (previous.retryCount >= 3) {
                 if (previous.durableRecovery) {
@@ -3326,6 +3331,53 @@ internal object IncomingFilePayloadPolicy {
             listener.onFileStatus("NeaRer is busy preparing another transfer. Please try again shortly.")
             return false
         }
+    }
+
+    /** Pause an active resumable send without deleting its verified source or checkpoint. */
+    fun pauseOutgoingHyperTransfer(payloadId: Long): Boolean {
+        val state = outgoingHyperStreams[payloadId] ?: return false
+        if (state.awaitingReceipt || state.userPaused) return false
+        state.userPaused = true
+        state.timeout?.let(deliveryHandler::removeCallbacks)
+        state.timeout = null
+        runCatching { client.cancelPayload(payloadId) }
+        state.awaitingDecision = true
+        state.endpointId = ""
+        state.prepared.close()
+        listener.onFileStatus("Transfer paused. Your saved progress is safe on this phone.")
+        return true
+    }
+
+    /** Continue a paused send only when the same authenticated phone is connected. */
+    fun resumeOutgoingHyperTransfer(payloadId: Long): Boolean {
+        val state = outgoingHyperStreams[payloadId] ?: return false
+        if (!state.userPaused) return false
+        val endpoint = synchronized(activeEndpoints) {
+            activeEndpoints.firstOrNull { candidate ->
+                authenticatedEndpoints.contains(candidate) &&
+                    synchronized(names) { stableIds[candidate] == state.stablePeerId }
+            }
+        }
+        if (endpoint == null) {
+            listener.onFileStatus("Reconnect to the same phone before continuing this transfer.")
+            return false
+        }
+        state.userPaused = false
+        resumeHyperStreamsForPeer(state.stablePeerId, endpoint)
+        listener.onFileStatus("Continuing your transfer from the last saved point…")
+        return true
+    }
+
+    /**
+     * Start the same selected bundle for several already connected phones.
+     * Each phone receives its own transfer ID and progress events keyed by endpoint ID.
+     */
+    fun sendBundleToPeers(
+        endpointIds: List<String>,
+        bundleName: String,
+        sources: List<NearbyBundleSource>
+    ): Map<String, Boolean> = endpointIds.distinct().associateWith { endpointId ->
+        sendBundle(endpointId, bundleName, sources)
     }
 
     private fun sendFileLegacy(endpointId: String, uri: Uri, displayName: String): Long? {
