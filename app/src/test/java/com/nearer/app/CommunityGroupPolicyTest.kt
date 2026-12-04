@@ -49,3 +49,19 @@ class CommunityGroupPolicyTest {
         assertFalse(CommunityGroupPolicy.isMember(group, ""))
     }
 }
+
+    @Test fun onlyTheOwnerCanRemoveANonOwnerMember() {
+        val group = CommunityGroup(
+            code = "123456",
+            name = "Class",
+            members = listOf("Owner", "Member", "Friend"),
+            ownerPeerId = "PEER_OWNER",
+            memberPeerIds = listOf("PEER_OWNER", "PEER_MEMBER", "PEER_FRIEND")
+        )
+        val updated = CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MEMBER")
+        assertEquals(listOf("Owner", "Friend"), updated?.members)
+        assertEquals(listOf("PEER_OWNER", "PEER_FRIEND"), updated?.memberPeerIds)
+        assertNull(CommunityGroupPolicy.removeMember(group, "PEER_MEMBER", "PEER_FRIEND"))
+        assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_OWNER"))
+        assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MISSING"))
+    }
