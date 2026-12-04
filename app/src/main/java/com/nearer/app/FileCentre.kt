@@ -428,6 +428,7 @@ internal fun FileCentreScreen(
     connected: Boolean,
     initialCategory: FileCentreCategory = FileCentreCategory.ALL_FILES,
     onSendFiles: (List<Uri>) -> Unit,
+    onFindNearby: () -> Unit,
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
     modifier: Modifier = Modifier
@@ -435,7 +436,18 @@ internal fun FileCentreScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val items = remember { mutableStateListOf<FileCentreItem>() }
-    val selected = remember { mutableStateListOf<String>() }
+    val selected = remember(context) {
+        mutableStateListOf<String>().apply {
+            addAll(
+                context.getSharedPreferences("nearer_file_centre", Context.MODE_PRIVATE)
+                    .getStringSet("selected_items", emptySet()).orEmpty()
+            )
+        }
+    }
+    LaunchedEffect(selected.toList()) {
+        context.getSharedPreferences("nearer_file_centre", Context.MODE_PRIVATE)
+            .edit().putStringSet("selected_items", selected.toSet()).apply()
+    }
     val favouriteIds = remember { mutableStateListOf<String>() }
     val recentIds = remember { mutableStateListOf<String>() }
     var category by remember(initialCategory) { mutableStateOf(initialCategory) }
@@ -912,21 +924,13 @@ internal fun FileCentreScreen(
                         context = context,
                         onClick = {
                             if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
-                                if (item.id in selected) selected.remove(item.id)
-                                else {
-                                    notice = "Packaging ${item.name}, including any split APK parts…"
-                                    scope.launch {
-                                        runCatching { withContext(Dispatchers.IO) { AndroidFileCatalog.exportAppBundle(context, item) } }
-                                            .onSuccess { bundle ->
-                                                items.removeAll { it.id == bundle.id }
-                                                items.add(bundle)
-                                                if (bundle.id !in selected) selected.add(bundle.id)
-                                                notice = "${item.name} bundle is ready and added to your selection."
-                                            }
-                                            .onFailure { error ->
-                                                notice = "Could not package ${item.name}: ${error.message ?: "storage or package access error"}"
-                                            }
-                                    }
+                                if (item.id in selected) {
+                                    selected.remove(item.id)
+                                    notice = "${item.name} removed from your basket."
+                                } else {
+                                    selected.add(item.id)
+                                    markRecent(item.id)
+                                    notice = "${item.name} added. Its app files will be prepared when you send."
                                 }
                             } else if (item.uri != null || item.contactId != null) {
                                 markRecent(item.id)
@@ -950,21 +954,13 @@ internal fun FileCentreScreen(
                         context = context,
                         onClick = {
                             if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
-                                if (item.id in selected) selected.remove(item.id)
-                                else {
-                                    notice = "Packaging ${item.name}, including any split APK parts…"
-                                    scope.launch {
-                                        runCatching { withContext(Dispatchers.IO) { AndroidFileCatalog.exportAppBundle(context, item) } }
-                                            .onSuccess { bundle ->
-                                                items.removeAll { it.id == bundle.id }
-                                                items.add(bundle)
-                                                if (bundle.id !in selected) selected.add(bundle.id)
-                                                notice = "${item.name} bundle is ready and added to your selection."
-                                            }
-                                            .onFailure { error ->
-                                                notice = "Could not package ${item.name}: ${error.message ?: "storage or package access error"}"
-                                            }
-                                    }
+                                if (item.id in selected) {
+                                    selected.remove(item.id)
+                                    notice = "${item.name} removed from your basket."
+                                } else {
+                                    selected.add(item.id)
+                                    markRecent(item.id)
+                                    notice = "${item.name} added. Its app files will be prepared when you send."
                                 }
                             } else if (item.uri != null || item.contactId != null) {
                                 markRecent(item.id)
@@ -1013,9 +1009,11 @@ internal fun FileCentreScreen(
                         ) { Text("Clear") }
                         Button(
                             onClick = {
-                                if (!connected) notice = "Connect to a nearby NeaRer phone before sending."
-                                else if (selectedItems.isNotEmpty()) {
-                                    notice = "Preparing selected files, app bundles and contacts…"
+                                if (!connected) {
+                                    notice = "Your basket is saved. Find and connect to a nearby phone to send."
+                                    onFindNearby()
+                                } else if (selectedItems.isNotEmpty()) {
+                                    notice = "Preparing your selected files…"
                                     scope.launch {
                                         val prepared = withContext(Dispatchers.IO) {
                                             val contactItems = selectedItems.filter { it.contactId != null }
@@ -1032,7 +1030,7 @@ internal fun FileCentreScreen(
                                         val uris = prepared.mapNotNull { it.uri }.distinct()
                                         if (uris.isNotEmpty()) {
                                             onSendFiles(uris)
-                                            notice = "Send request handed to NeaRer. Check the transfer status before clearing your basket."
+                                            notice = "Your send request is ready. Check the transfer status."
                                         } else notice = "NeaRer could not prepare the selected items. Check access and try again."
                                     }
                                 }
@@ -1040,7 +1038,7 @@ internal fun FileCentreScreen(
                             enabled = selectedItems.isNotEmpty(),
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Send selected") }
+                        ) { Text(if (connected) "Send selected" else "Find nearby phone") }
                     }
                 }
             }
