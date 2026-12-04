@@ -1322,6 +1322,7 @@ private fun PremiumChatsGroupsScreen(
     var inviteCode by remember { mutableStateOf("") }
     var messageDraft by remember(selectedGroupCode) { mutableStateOf("") }
     var broadcastDraft by remember { mutableStateOf("") }
+    var groupSearchQuery by remember(selectedGroupCode) { mutableStateOf("") }
     val selected = groups.firstOrNull { it.code == selectedGroupCode }
 
     LaunchedEffect(selectedGroupCode, messages.size, selected?.memberPeerIds, isChatVisible, connectionEpoch, readReceiptsEnabled) {
@@ -1469,20 +1470,64 @@ private fun PremiumChatsGroupsScreen(
                     }
                 } else {
                     Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("GROUP CODE", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Text(selected.code, color = NeaRerPalette.SignatureBlue, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-                            Text("Share this code with people you want to invite.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("GROUP INFORMATION", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(selected.name, color = NeaRerPalette.LightTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("Invite code · " + selected.code, color = NeaRerPalette.SignatureBlue, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                                }
+                                Button(
+                                    onClick = {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer group code", selected.code))
+                                        Toast.makeText(context, "Group code copied", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(11.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.Gold)
+                                ) { Text("Copy code", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                            }
+                            Text("Share this six-digit code with people you want to invite.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                            Text("MEMBERS · " + selected.members.size, color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            selected.members.forEach { member ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(25.dp)) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(member.take(1).uppercase(), color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Text(member, color = NeaRerPalette.LightTextPrimary, fontSize = 11.sp)
+                                }
+                            }
                         }
                     }
+
+                    OutlinedTextField(
+                        value = groupSearchQuery,
+                        onValueChange = { groupSearchQuery = it.take(80) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Find a message in this group") },
+                        shape = RoundedCornerShape(13.dp)
+                    )
 
                     Column(
                         modifier = Modifier.fillMaxWidth().height(310.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val groupHistory = messages.filter { it.groupCode == selected.code }.sortedBy { it.time }.takeLast(80)
+                        val groupHistory = messages
+                            .filter { it.groupCode == selected.code }
+                            .filter { groupSearchQuery.isBlank() || it.body.contains(groupSearchQuery, ignoreCase = true) || it.sender.contains(groupSearchQuery, ignoreCase = true) }
+                            .sortedBy { it.time }
+                            .takeLast(80)
                         if (groupHistory.isEmpty()) {
-                            Text("Start the conversation. Your group messages will appear here.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                            Text(
+                                if (groupSearchQuery.isBlank()) "Start the conversation. Your group messages will appear here."
+                                else "No group messages match that search.",
+                                color = NeaRerPalette.LightTextMuted,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp
+                            )
                         }
                         groupHistory.forEach { message ->
                             Surface(
