@@ -735,10 +735,11 @@ class MainActivity : ComponentActivity() {
                 val isAppBundle = isNeaRerAppBundle(file)
                 val senderPeerId = runCatching { nearbyTransport?.stableIdentityForEndpoint(id) }.getOrNull()
                 val voiceDurationMillis = readVoiceNoteDurationMillis(file, name)
+                val voiceWaveform = readVoiceNoteWaveform(file, name, voiceDurationMillis)
                 runOnUiThread {
                     incomingTransferName = null
                     incomingProgress = 0f
-                    val catalogSaved = rememberReceivedFile(name, file, isAppBundle, senderPeerId, voiceDurationMillis)
+                    val catalogSaved = rememberReceivedFile(name, file, isAppBundle, senderPeerId, voiceDurationMillis, voiceWaveform)
                     recordNearbyTransfer("Received", name, file.length(), "Complete")
                     incomingRateBytesPerSecond = 0L
                     incomingAverageRateBytesPerSecond = 0L
@@ -2112,13 +2113,19 @@ class MainActivity : ComponentActivity() {
                                         val displayName = saved?.displayName
                                             ?: ReceivedFileCatalogPolicy.legacyDisplayName(canonical.name)
                                         val isBundle = saved?.isAppBundle ?: isNeaRerAppBundle(canonical)
+                                        val voiceDuration = saved?.voiceNoteDurationMillis ?: readVoiceNoteDurationMillis(canonical, displayName)
+                                        val voiceWaveform = saved?.voiceNoteWaveform
+                                            ?: voiceDuration?.let { VoiceNoteWaveformDecoder.decode(canonical, it) }
                                         val entry = ReceivedFileCatalogPolicy.create(
                                             displayName, canonical.name, canonical.length(),
                                             canonical.lastModified(), isBundle, saved?.conversationId,
-                                            saved?.voiceNoteDurationMillis ?: readVoiceNoteDurationMillis(canonical, displayName)
+                                            voiceDuration, voiceWaveform
                                         ) ?: return@forEach
                                         repairedEntries.add(entry)
-                                        restoredFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle, entry.conversationId, entry.voiceNoteDurationMillis))
+                                        restoredFiles.add(ReceivedFile(
+                                            entry.displayName, canonical, entry.isAppBundle, entry.conversationId,
+                                            entry.voiceNoteDurationMillis, entry.voiceNoteWaveform
+                                        ))
                                     }
                                 ReceivedFilesRestoreSnapshot(restoredFiles, repairedEntries)
                             }
@@ -2153,7 +2160,7 @@ class MainActivity : ComponentActivity() {
                 val file = received.file
                 ReceivedFileCatalogPolicy.create(
                     received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle,
-                    received.conversationId, received.voiceNoteDurationMillis
+                    received.conversationId, received.voiceNoteDurationMillis, received.voiceNoteWaveform
                 )
             }
             val repairedEntries = ReceivedFileCatalogPolicy.reconcileRestoreEntries(
@@ -2182,12 +2189,19 @@ class MainActivity : ComponentActivity() {
         }.getOrNull().also { runCatching { retriever.release() } }
     }
 
+    private fun readVoiceNoteWaveform(file: File, displayName: String, durationMillis: Long?): List<Float>? {
+        if (!displayName.startsWith("NeaRer_Voice_", ignoreCase = true)) return null
+        val duration = durationMillis ?: return null
+        return VoiceNoteWaveformDecoder.decode(file, duration)
+    }
+
     private fun rememberReceivedFile(
         displayName: String,
         file: File,
         isAppBundle: Boolean,
         conversationId: String? = null,
-        voiceNoteDurationMillis: Long? = null
+        voiceNoteDurationMillis: Long? = null,
+        voiceNoteWaveform: List<Float>? = null
     ): Boolean {
         val folder = File(filesDir, "received")
         if (!folder.exists() && !folder.mkdirs()) return false
@@ -2196,7 +2210,7 @@ class MainActivity : ComponentActivity() {
         if (!canonicalFile.isFile || canonicalFile.parentFile != canonicalFolder) return false
         val entry = ReceivedFileCatalogPolicy.create(
             displayName, canonicalFile.name, canonicalFile.length(), canonicalFile.lastModified(), isAppBundle,
-            conversationId, voiceNoteDurationMillis
+            conversationId, voiceNoteDurationMillis, voiceNoteWaveform
         ) ?: return false
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val previous = ReceivedFileCatalogPolicy.decode(preferences.getString("received_file_catalog_v1", null))
@@ -2208,7 +2222,7 @@ class MainActivity : ComponentActivity() {
         receivedFiles.removeAll { existing ->
             runCatching { existing.file.canonicalFile == canonicalFile }.getOrDefault(false)
         }
-        receivedFiles.add(0, ReceivedFile(entry.displayName, canonicalFile, entry.isAppBundle, entry.conversationId, entry.voiceNoteDurationMillis))
+        receivedFiles.add(0, ReceivedFile(entry.displayName, canonicalFile, entry.isAppBundle, entry.conversationId, entry.voiceNoteDurationMillis, entry.voiceNoteWaveform))
         while (receivedFiles.size > ReceivedFileCatalogPolicy.MAX_ENTRIES) {
             receivedFiles.removeAt(receivedFiles.lastIndex)
         }
@@ -6478,7 +6492,8 @@ internal data class ReceivedFile(
     val file: File,
     val isAppBundle: Boolean = false,
     val conversationId: String? = null,
-    val voiceNoteDurationMillis: Long? = null
+    val voiceNoteDurationMillis: Long? = null,
+    val voiceNoteWaveform: List<Float>? = null
 )
 
 private data class UnifiedTransferHistoryEntry(
