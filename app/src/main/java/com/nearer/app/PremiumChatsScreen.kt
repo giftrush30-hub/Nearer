@@ -935,6 +935,7 @@ internal fun PremiumChatsScreen(
                         ) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("↓", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                ReceivedMediaPreview(fileItem.file)
                                 Text(fileItem.displayName, color = White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 9.dp))
                                 if (fileItem.file.extension.lowercase() in setOf("m4a", "mp3", "aac", "ogg", "3gp")) {
                                     InlineVoiceNotePlayer(fileItem.file)
