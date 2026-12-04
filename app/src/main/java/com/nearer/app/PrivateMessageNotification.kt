@@ -32,7 +32,7 @@ internal object PrivateMessageNotification {
         if (!ChatNotificationPolicy.shouldNotify(processForeground, isNewMessage, inboxPersisted)) return false
         val mutedIds = context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
             .getStringSet("muted_conversations", emptySet()).orEmpty()
-        if (ChatMutePolicy.isMuted(conversationId, mutedIds)) return false
+        if (!ChatMutePolicy.shouldNotify(conversationId, mutedIds)) return false
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return false
