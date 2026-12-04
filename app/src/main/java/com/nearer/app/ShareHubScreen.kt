@@ -350,22 +350,22 @@ internal fun NeaRerShareHub(
 
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("SHARE WITHOUT THE APP", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Share with a phone that does not have NeaRer.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("NeaRer makes a temporary Wi-Fi link. The other person opens it in a browser to get the files. No mobile data is needed.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("SEND TO A COMPUTER", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Send files to a computer using its browser.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("NeaRer makes a temporary Wi-Fi link. Open the page on a computer to get files from this phone. No internet or mobile data is needed.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
                     onClick = onPickOpenSendFiles,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                ) { Text(if (openSendSession == null) "Choose files to share" else "Replace shared files", fontWeight = FontWeight.Bold) }
+                ) { Text(if (openSendSession == null) "Choose files for computer" else "Replace shared files", fontWeight = FontWeight.Bold) }
                 if (openSendSession != null) {
                     Text("YOUR TEMPORARY WI-FI", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text(openSendSession.ssid, color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     openSendSession.password?.let { Text("Password: $it", color = ShareMuted, fontSize = 12.sp) }
                     Text("Scan to join Wi-Fi", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     OpenSendQrImage(OpenSendQrCode.wifiPayload(openSendSession.ssid, openSendSession.password), Modifier.align(Alignment.CenterHorizontally))
-                    Text("After joining, scan this second code or type the address below.", color = ShareMuted, fontSize = 11.sp)
+                    Text("On the computer, join this Wi-Fi, then scan the page code or type the address below.", color = ShareMuted, fontSize = 11.sp)
                     OpenSendQrImage(openSendSession.downloadUrl, Modifier.align(Alignment.CenterHorizontally))
                     Text(openSendSession.downloadUrl, color = ShareMint, fontSize = 10.sp)
                     Text("${openSendSession.fileCount} file(s) • ${formatShareBytes(openSendSession.totalBytes)}", color = ShareMuted, fontSize = 11.sp)
