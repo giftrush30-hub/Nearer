@@ -5641,7 +5641,35 @@ private fun NeaRerHome(
                     }
                 }
                 if (shareSection == "Files") {
-                    FileCentreScreen(connected = chatReady || usingNearbyConnections, initialCategory = requestedShareCategory, onSendFiles = onSendFiles, onFindNearby = { selectedTab = "Nearby"; onFindNearby() }, externalShareUris = externalShareUris, onExternalShareConsumed = onExternalShareConsumed, modifier = Modifier.weight(1f))
+                    FileCentreScreen(
+                        connected = chatReady || usingNearbyConnections,
+                        initialCategory = requestedShareCategory,
+                        onSendFiles = onSendFiles,
+                        onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
+                        externalShareUris = externalShareUris,
+                        onExternalShareConsumed = onExternalShareConsumed,
+                        activeTransferName = if (outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true) activeOutgoingFileName else if (outgoingTransferId == null) incomingTransferName.orEmpty() else "",
+                        transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
+                        transferStatus = chatNotice,
+                        transferIsIncoming = outgoingTransferId == null,
+                        transferPaused = outgoingTransferPaused,
+                        canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
+                        canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
+                        onPauseTransfer = {
+                            val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                            if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) {
+                                outgoingTransferPaused = true
+                            }
+                        },
+                        onResumeTransfer = {
+                            val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
+                            if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) {
+                                outgoingTransferPaused = false
+                            }
+                        },
+                        groupProgress = groupShareProgress.values.toList(),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
