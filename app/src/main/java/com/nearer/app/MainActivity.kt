@@ -3209,6 +3209,35 @@ class MainActivity : ComponentActivity() {
             "Group $code saved locally. Connect through NeaRer Nearby to request verified membership."
         }
     }
+    private fun removeCommunityGroupMember(code: String, peerId: String) {
+        val index = communityGroups.indexOfFirst { it.code == code }
+        if (index < 0) return
+        val group = communityGroups[index]
+        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        val target = NeaRerIdentity.normalize(peerId) ?: return
+        if (!CommunityGroupPolicy.canManageGroup(group, localPeerId)) {
+            communityNotice = "Only this group's owner can remove members."
+            return
+        }
+        if (target == group.ownerPeerId || target !in group.memberPeerIds) {
+            communityNotice = "That member cannot be removed from this group."
+            return
+        }
+        val memberIndex = group.memberPeerIds.indexOf(target)
+        val updatedIds = group.memberPeerIds.filterNot { it == target }
+        val updatedNames = group.members.toMutableList().also {
+            if (memberIndex in it.indices) it.removeAt(memberIndex)
+        }
+        communityGroups[index] = group.copy(members = updatedNames, memberPeerIds = updatedIds)
+        if (!persistCommunityData()) {
+            communityGroups[index] = group
+            communityNotice = "The member change could not be saved. Nothing was changed."
+            return
+        }
+        sendGroupMembers(code, updatedIds.toSet())
+        communityNotice = "Member removed from this phone's group roster. The updated roster was sent to remaining members."
+    }
+
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null) {
         val group = communityGroups.firstOrNull { it.code == code } ?: return
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
@@ -5786,6 +5815,8 @@ private fun NeaRerHome(
                     onCreateGroup = onCreateGroup,
                     onJoinGroup = onJoinGroup,
                     onSelectGroup = onSelectGroup,
+                    onRemoveGroupMember = ::removeCommunityGroupMember,
+                    localPeerId = nearbyTransport?.localIdentityId().orEmpty(),
                     onSendGroupMessage = onSendGroupMessage,
                     onBroadcast = onBroadcast,
                     onMarkGroupRead = onMarkGroupRead,
