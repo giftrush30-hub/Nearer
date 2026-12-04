@@ -26,7 +26,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -482,9 +481,17 @@ internal fun PremiumChatsScreen(
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text("✦", color = NeaRerPalette.SignatureGold, fontSize = 25.sp)
-                                Text(if (selectedRecipientUnavailable) "Conversation saved on this phone" else "A fresh conversation", color = NeaRerPalette.LightTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     when {
+                                        conversationSearchQuery.isNotBlank() -> "No messages found"
+                                        selectedRecipientUnavailable -> "Conversation saved on this phone"
+                                        else -> "A fresh conversation"
+                                    },
+                                    color = NeaRerPalette.LightTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    when {
+                                        conversationSearchQuery.isNotBlank() -> "Try another word or close search to see all messages."
                                         selectedRecipientUnavailable -> "This person is offline. Your previous messages remain available here; reconnect when they are nearby to continue."
                                         selectedRecipient?.isDirect == false -> "Send a private message through trusted nearby helpers. They cannot read the message; only the person you chose can."
                                         else -> "Say hello. Your messages travel over the secure nearby phone connection."
