@@ -799,7 +799,7 @@ internal fun PremiumChatsScreen(
                         )
                     }
 
-                    if (chatReady && directConversation) incomingTransferName?.let { incomingName ->
+                    if (chatReady && directConversation && !activePeerBlocked) incomingTransferName?.let { incomingName ->
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Receiving $incomingName", color = White, fontSize = 11.sp)
                             Text(
