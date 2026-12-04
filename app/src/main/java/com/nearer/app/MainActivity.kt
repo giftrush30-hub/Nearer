@@ -411,6 +411,25 @@ class MainActivity : ComponentActivity() {
                         acknowledge()
                         return@runOnUiThread
                     }
+                    if (!TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, stableSenderId)) {
+                        chatNotice = "A message from an unverified person was rejected."
+                        acknowledge()
+                        return@runOnUiThread
+                    }
+                    if (!body.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(stableSenderId)) {
+                        if (body.startsWith("NR_")) {
+                            chatNotice = "An update from an unknown person was ignored until their contact request is accepted."
+                            acknowledge()
+                            return@runOnUiThread
+                        }
+                        val request = ChatContactRequestStore.upsert(this@MainActivity, stableSenderId, senderName)
+                        if (request == null) {
+                            chatNotice = "The message is being held safely, but NeaRer couldn't save the contact request yet."
+                            return@runOnUiThread
+                        }
+                        chatNotice = "Message request from " + request.displayName + " · NR-" + request.peerId.takeLast(4) + ". Review it in Chats."
+                        return@runOnUiThread
+                    }
                     var safelyStored = false
                     if (body.startsWith("NR_TYPING:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
@@ -517,6 +536,25 @@ class MainActivity : ComponentActivity() {
                         // This callback is a replay from the service's already-acknowledged durable inbox.
                         // Retire the stale entry without creating a chat row.
                         acknowledge()
+                        return@runOnUiThread
+                    }
+                    if (!TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, originPeerId)) {
+                        chatNotice = "A nearby message from an unverified person was rejected."
+                        acknowledge()
+                        return@runOnUiThread
+                    }
+                    if (!body.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(originPeerId)) {
+                        if (body.startsWith("NR_")) {
+                            chatNotice = "An update from an unknown person was ignored until their contact request is accepted."
+                            acknowledge()
+                            return@runOnUiThread
+                        }
+                        val request = ChatContactRequestStore.upsert(this@MainActivity, originPeerId, senderName)
+                        if (request == null) {
+                            chatNotice = "The message is being held safely, but NeaRer couldn't save the contact request yet."
+                            return@runOnUiThread
+                        }
+                        chatNotice = "Message request from " + request.displayName + " · NR-" + request.peerId.takeLast(4) + ". Review it in Chats."
                         return@runOnUiThread
                     }
                     var safelyStored = false
@@ -2683,6 +2721,42 @@ class MainActivity : ComponentActivity() {
 
     private fun isBlockedChatPeer(stablePeerId: String?): Boolean =
         BlockedPeerPolicy.isBlocked(stablePeerId, blockedChatPeerIds())
+
+    private fun isUnknownChatPeer(stablePeerId: String?): Boolean {
+        val normalized = BlockedPeerPolicy.normalize(stablePeerId) ?: return false
+        val savedIds = getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
+            .getStringSet("saved_nearer_ids", emptySet()).orEmpty()
+        val trustedIds = savedIds + ChatContactRequestStore.acceptedPeerIds(this)
+        return ChatPrivacyPolicy.shouldCreateContactRequest(
+            peerId = normalized,
+            identityVerified = TrustedPeerKeyStore.hasPinnedPeer(this, normalized),
+            trustedPeerIds = trustedIds,
+            blockedPeerIds = blockedChatPeerIds()
+        )
+    }
+
+    internal fun acceptChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.accept(this, peerId)) {
+            chatNotice = "Contact accepted. NeaRer is adding the held message to your chat."
+            nearbyServiceBinder?.replayPendingMessages()
+        } else {
+            chatNotice = "That contact request is no longer waiting. Refresh Chats and try again."
+        }
+    }
+
+    internal fun declineChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.decline(this, peerId)) {
+            nearbyServiceBinder?.discardPendingMessages(peerId)
+            chatNotice = "Contact request declined. Its held messages were removed from this phone."
+        }
+    }
+
+    internal fun blockChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.block(this, peerId)) {
+            nearbyServiceBinder?.discardPendingMessages(peerId)
+            chatNotice = "This person is blocked. Their held messages were removed from this phone."
+        }
+    }
 
     private fun allowedChatRecipients(peerIds: Set<String>): Set<String> {
         val blocked = blockedChatPeerIds()
