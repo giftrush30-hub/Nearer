@@ -40,9 +40,10 @@ Additional privacy and safety work now present on this branch:
 - Contact requests now include a local report action with reasons for spam, harassment, impersonation, unsafe content or other. Reports are saved on this phone only; there is no remote reporting service or moderator inbox.
 - Profile-photo and About visibility choices can be saved locally as Everyone, Contacts or Nobody. Profile sharing does not yet publish/enforce these choices on other devices.
 - A default disappearing-message duration can be saved for new direct messages. New messages store a local expiry time, and expired messages are removed from local history when the app resumes. This does not delete the other person's copy, and there is no remote expiry acknowledgement.
-- Group information shows member identities and gives the verified owner a Remove control. The owner saves the roster, sends an authenticated removal notice to the removed member when reachable, and sends the updated roster to remaining members. The removed phone deletes its local group and group history after accepting that notice. Offline removal notices are not durably retried.
+- Group information shows member identities and gives the verified owner a Remove control. The owner saves the roster, queues an authenticated removal notice for the removed stable peer ID in the transport's encrypted durable outbox, and queues the updated roster for remaining members. Known offline members can receive the queued control packet after that same trusted identity reconnects. The removed phone deletes its local group and group history only after accepting the authenticated notice.
 - A Shared media and files screen filters received files on this phone into photos, videos, audio and other files. It is a local received-file library, not yet a per-conversation media gallery.
 - Group membership is filtered for blocked peers at delivery time; blocking does not automatically rewrite every saved group roster.
+- Group removal notices and owner roster updates use durable peer-ID delivery rather than best-effort live-endpoint sends. Queue acceptance is reported separately from recipient acknowledgement; do not describe a queued notice as already received.
 
 ### People
 - One search field filters saved NeaRer IDs, nearby discoveries, trusted people and local phone contacts.
@@ -71,4 +72,8 @@ Additional privacy and safety work now present on this branch:
 
 ## Additional policy foundation added on 2026-12-04
 
-The branch contains tested rules for contact-request eligibility and transitions, profile visibility, local expiry and owner-only group member removal. The UI and local persistence integrations listed above are implemented on the feature branch. The report queue is device-local only, profile visibility is not yet enforced by profile sync, expiry is local-only, and group removal does not yet notify the removed device. Keep these boundaries visible during review.
+The branch contains focused tests for contact-request eligibility and transitions, profile visibility, local expiry and owner-only group member removal. The UI and local persistence integrations listed above are implemented on the feature branch. Reports are device-local only; profile visibility is not yet enforced by profile sync; expiry is local-only and does not delete another person's copy. Group removal notices and owner roster updates are now placed in the transport's encrypted durable outbox, but queueing is not proof that the remote device has received or processed the notice. Keep these boundaries visible during review.
+
+## Build issues found and corrected on 2026-12-04
+
+The first full JVM/manifest CI attempt reached Kotlin compilation and exposed five source errors: the group-removal callback and local identity were accessed from outside the Activity boundary, and the voice-note waveform lacked the `fillMaxWidth` import. The callback is now passed through `NeaRerHome`, the screen uses its already supplied stable local identity, and the missing layout import is present. A new exact-head validation run is required to confirm these corrections; no passing result is claimed here.
