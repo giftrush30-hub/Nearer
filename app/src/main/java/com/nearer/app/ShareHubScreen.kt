@@ -243,7 +243,7 @@ internal fun NeaRerShareHub(
         if (groupProgress.isNotEmpty()) {
             Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("GROUP TRANSFERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("PHONE PROGRESS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     groupProgress.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +308,7 @@ internal fun NeaRerShareHub(
             Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recent transfers", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("Recent sharing", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text("On this phone", color = ShareMuted, fontSize = 10.sp)
                     }
                     recentTransfers.take(3).forEach { item ->
@@ -360,7 +360,7 @@ internal fun NeaRerShareHub(
                     colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
                 ) { Text(if (openSendSession == null) "Choose files for computer" else "Replace shared files", fontWeight = FontWeight.Bold) }
                 if (openSendSession != null) {
-                    Text("YOUR TEMPORARY WI-FI", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("WI-FI FOR THIS SHARE", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text(openSendSession.ssid, color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     openSendSession.password?.let { Text("Password: $it", color = ShareMuted, fontSize = 12.sp) }
                     Text("Scan to join Wi-Fi", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -378,7 +378,7 @@ internal fun NeaRerShareHub(
                 }
                 if (openSendNotice.isNotBlank()) Text(openSendNotice, color = ShareMuted, fontSize = 11.sp)
                 Text("Some phones can join Wi-Fi from the first code. If that does not work, use the network name, password and web address shown here.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
-                Text("This local browser link does not have the same protection as private NeaRer chats. Share only with people you trust, and keep NeaRer open until they finish.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("This computer link does not have the same protection as private NeaRer chats. Share only with people you trust, and keep NeaRer open until they finish.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
 
@@ -498,7 +498,7 @@ internal fun ShareTransferProgressCard(
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (incoming) "Receiving" else if (paused) "Transfer paused" else "Sending", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (incoming) "Receiving" else if (paused) "Sending paused" else "Sending", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(fileName, color = ShareMuted, fontSize = 11.sp, maxLines = 1)
                 }
                 Text("${(animatedProgress * 100).toInt()}%", color = ShareGold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -530,7 +530,7 @@ internal fun ShareTransferProgressCard(
                         contentColor = if (canResume) ShareMidnight else ShareWhite
                     )
                 ) {
-                    Text(if (canResume) "Continue transfer" else "Pause transfer", fontWeight = FontWeight.Bold)
+                    Text(if (canResume) "Continue sending" else "Pause sending", fontWeight = FontWeight.Bold)
                 }
             }
         }
