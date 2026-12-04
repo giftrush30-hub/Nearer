@@ -3214,27 +3214,18 @@ class MainActivity : ComponentActivity() {
         if (index < 0) return
         val group = communityGroups[index]
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
-        val target = NeaRerIdentity.normalize(peerId) ?: return
-        if (!CommunityGroupPolicy.canManageGroup(group, localPeerId)) {
-            communityNotice = "Only this group's owner can remove members."
+        val updated = CommunityGroupPolicy.removeMember(group, localPeerId, peerId)
+        if (updated == null) {
+            communityNotice = "Only the group owner can remove a member, and the owner cannot remove themselves."
             return
         }
-        if (target == group.ownerPeerId || target !in group.memberPeerIds) {
-            communityNotice = "That member cannot be removed from this group."
-            return
-        }
-        val memberIndex = group.memberPeerIds.indexOf(target)
-        val updatedIds = group.memberPeerIds.filterNot { it == target }
-        val updatedNames = group.members.toMutableList().also {
-            if (memberIndex in it.indices) it.removeAt(memberIndex)
-        }
-        communityGroups[index] = group.copy(members = updatedNames, memberPeerIds = updatedIds)
+        communityGroups[index] = updated
         if (!persistCommunityData()) {
             communityGroups[index] = group
             communityNotice = "The member change could not be saved. Nothing was changed."
             return
         }
-        sendGroupMembers(code, updatedIds.toSet())
+        sendGroupMembers(code, updated.memberPeerIds.toSet())
         communityNotice = "Member removed from this phone's group roster. The updated roster was sent to remaining members."
     }
 
