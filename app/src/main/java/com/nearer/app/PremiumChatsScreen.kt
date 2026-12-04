@@ -1319,7 +1319,7 @@ private fun PremiumChatsGroupsScreen(
     val selected = groups.firstOrNull { it.code == selectedGroupCode }
 
     LaunchedEffect(selectedGroupCode, messages.size, selected?.memberPeerIds, isChatVisible, connectionEpoch, readReceiptsEnabled) {
-        if (isChatVisible && readReceiptsEnabled) selectedGroupCode?.let(onMarkGroupRead)
+        if (isChatVisible && readReceiptsEnabled && selected != null) onMarkGroupRead(selected.code)
     }
 
     Surface(
@@ -1452,10 +1452,9 @@ private fun PremiumChatsGroupsScreen(
                             Text("Start the conversation. Your group messages will appear here.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                         }
                         groupHistory.forEach { message ->
-                            val ownMessage = message.senderPeerId.isNotBlank() && message.senderPeerId == selected.ownerPeerId
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                color = if (ownMessage) Color(0xFFFFE9A6) else NeaRerPalette.LightSurface,
+                                color = NeaRerPalette.LightSurface,
                                 shape = RoundedCornerShape(14.dp)
                             ) {
                                 Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
