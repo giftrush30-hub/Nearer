@@ -845,7 +845,18 @@ internal fun FileCentreScreen(
                                 color = Gold,
                                 trackColor = Panel.copy(alpha = 0.7f)
                             )
-                            Text(item.status, color = Muted, fontSize = 10.sp)
+                            Text(
+                                when {
+                                    item.status.startsWith("Not sent:", ignoreCase = true) -> "Not sent. Check the connection and try again."
+                                    item.status.contains("saved", ignoreCase = true) -> "Saved on this phone"
+                                    item.status.contains("prepar", ignoreCase = true) -> "Getting files ready…"
+                                    item.status.contains("connect", ignoreCase = true) -> "Connecting…"
+                                    item.status.contains("send", ignoreCase = true) -> "Sending…"
+                                    else -> "Getting your files ready…"
+                                },
+                                color = Muted,
+                                fontSize = 10.sp
+                            )
                         }
                     }
                 }
