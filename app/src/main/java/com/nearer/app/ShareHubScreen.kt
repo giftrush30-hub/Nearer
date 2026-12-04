@@ -143,7 +143,7 @@ internal fun NeaRerShareHub(
     onForgetSavedFolder: () -> Unit,
     onStopOpenSend: () -> Unit,
     connectedPeers: Map<String, String>,
-    groupProgress: List<String>,
+    groupProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
     activeTransferName: String,
     transferProgress: Float,
@@ -245,9 +245,22 @@ internal fun NeaRerShareHub(
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("GROUP TRANSFERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     groupProgress.forEach { item ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("↗", color = ShareGold, fontSize = 15.sp)
-                            Text(item, color = ShareMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("↗", color = ShareGold, fontSize = 15.sp)
+                                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                                    Text(item.peerName, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(item.fileName, color = ShareMuted, fontSize = 10.sp, maxLines = 1)
+                                }
+                                Text("${(item.progress.coerceIn(0f, 1f) * 100).toInt()}%", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            LinearProgressIndicator(
+                                progress = item.progress.coerceIn(0f, 1f),
+                                modifier = Modifier.fillMaxWidth().height(5.dp),
+                                color = ShareGold,
+                                trackColor = ShareMidnight
+                            )
+                            Text(item.status, color = ShareMuted, fontSize = 10.sp)
                         }
                     }
                 }
