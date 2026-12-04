@@ -647,6 +647,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     var useCompositionPreview by remember(context, projectId) { mutableStateOf(false) }
     var compositionPreviewFailed by remember(context, projectId) { mutableStateOf(false) }
 
+    val remembered3DModelUri = context.getSharedPreferences(
+        if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId",
+        android.content.Context.MODE_PRIVATE
+    ).getString("model_uri", null)
+
     fun speedProviderForClip(speed: Float): SpeedProvider = object : SpeedProvider {
         override fun getSpeed(timeUs: Long): Float = speed.coerceIn(0.25f, 4f)
         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
@@ -687,10 +692,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    val remembered3DModelUri = context.getSharedPreferences(
-        if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId",
-        android.content.Context.MODE_PRIVATE
-    ).getString("model_uri", null)
 
     LaunchedEffect(projectId, clips.toList(), multiTrackProject, exportQuality, photoMotionEnabled, manualMaskEnabled, maskCenterX, maskCenterY, maskRadiusX, maskRadiusY, maskFeather, subjectScale, subjectRotation, meshWarpEnabled, meshWarpPins.toList(), meshWarpKeyframes.value, brightness, contrast, saturation, chromaKeyEnabled, chromaKeyColor, chromaTolerance, chromaSoftness, chromaDespill, replacementBackground?.toString(), backgroundAudio?.toString(), musicMuted, textOverlay, captionLayers.toList(), transitionStyle, transitionDurationMs, compositionPreviewFailed, selectedParticlePreset, remembered3DModelUri) {
         player.setVideoEffects(videoEffects(player.currentMediaItemIndex.coerceAtLeast(0)))
