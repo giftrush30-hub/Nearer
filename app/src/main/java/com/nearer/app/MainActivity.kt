@@ -4573,14 +4573,14 @@ class MainActivity : ComponentActivity() {
             if (hyperPayloadId != null) {
                 outgoingTransferId = "hyper:$hyperPayloadId"
                 outgoingProgress = 0f
-                chatNotice = "Preparing encrypted HyperTransfer for $fileName…"
+                chatNotice = "Getting $fileName ready to send securely…"
                 return
             }
             val payloadId = nearbyTransport?.sendFile(endpoint, uri, fileName)
             if (payloadId != null) {
                 outgoingTransferId = "nearby:$payloadId"
                 outgoingProgress = 0f
-                chatNotice = "Preparing to send $fileName over Nearby Connections…"
+                chatNotice = "Getting $fileName ready to send…"
             }
             return
         }
@@ -6032,7 +6032,7 @@ private fun NeaRerHome(
                     Text("Try this if the other phone does not show up. Both phones need to support this connection method.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     AnimatedVisibility(visible = showWifiDirectFallback) {
                         if (devices.isEmpty()) {
-                            Text("No Wi-Fi Direct phones found yet. Tap Find people / Receive to scan again.", color = Muted, fontSize = 12.sp)
+                            Text("No nearby phones found yet. Tap Find nearby phones to search again.", color = Muted, fontSize = 12.sp)
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 devices.forEach { device ->
