@@ -216,7 +216,7 @@ internal fun NeaRerShareHub(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("SHARE WITH A GROUP", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("Send to more than one phone.", color = ShareWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Choose the phones that are already connected. Each phone gets its own transfer and progress.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    Text("Choose the phones that are already connected. You can see how each phone is doing.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
                     connectedPeers.toList().sortedBy { it.second }.forEach { (endpointId, peerName) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
@@ -513,7 +513,11 @@ internal fun ShareTransferProgressCard(
             Text(
                 when {
                     paused -> "Your saved progress is safe. Continue when you are ready."
-                    status.contains("verif", ignoreCase = true) -> "Checking the file before it is saved…"
+                    status.contains("verif", ignoreCase = true) -> "Checking the files before they are saved…"
+                    status.contains("prepar", ignoreCase = true) -> "Getting your files ready…"
+                    status.contains("continu", ignoreCase = true) -> "Picking up where we stopped…"
+                    status.contains("saved", ignoreCase = true) -> "Your files are saved on the other phone."
+                    status.contains("connect", ignoreCase = true) -> "Connecting to the other phone…"
                     else -> status.take(110)
                 },
                 color = ShareMuted,
