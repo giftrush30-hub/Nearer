@@ -409,9 +409,10 @@ internal fun PremiumChatsScreen(
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
                         Text(
                             if (selectedRecipientUnavailable) "LINK LOST"
+                            else if (activePeerBlocked) "BLOCKED"
                             else if (selectedRecipient?.isDirect == false) "THROUGH OTHERS"
                             else if (chatAvailable) "PRIVATE LINK" else "OFFLINE",
-                            color = if (chatAvailable) NeaRerPalette.Mint else Gold,
+                            color = if (activePeerBlocked) Color(0xFFE6A0A0) else if (chatAvailable) NeaRerPalette.Mint else Gold,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
