@@ -601,6 +601,10 @@ class MainActivity : ComponentActivity() {
                     // throughput; the old path queued two UI tasks for every SDK update.
                     val rate = snapshot.recentBytesPerSecond.toLong().coerceAtLeast(0L)
                     val peak = snapshot.peakWindowBytesPerSecond.toLong().coerceAtLeast(0L)
+                    val fraction = snapshot.progressFraction
+                        ?: if (total > 0L) (transferred.toDouble() / total.toDouble()).coerceIn(0.0, 1.0).toFloat()
+                        else 0f
+                    val isGroupTransfer = !incoming && id in groupShareProgress.keys
                     if (incoming) {
                         incomingRateBytesPerSecond = rate
                         incomingAverageRateBytesPerSecond = snapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
@@ -610,17 +614,19 @@ class MainActivity : ComponentActivity() {
                         outgoingRateBytesPerSecond = rate
                         outgoingAverageRateBytesPerSecond = snapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
                         outgoingPeakRateBytesPerSecond = peak
-                        activeOutgoingFileName = name
-                        activeOutgoingFileBytes = total
-                        if (outgoingTransferId?.startsWith("hyper:") != true) {
-                            outgoingTransferId = "nearby:$payloadId"
+                        if (isGroupTransfer) {
+                            val peerName = connectedNearbyPeers[id] ?: "Nearby phone"
+                            groupShareProgress[id] = "$peerName • $name • ${(fraction * 100).toInt()}%"
+                        } else {
+                            activeOutgoingFileName = name
+                            activeOutgoingFileBytes = total
+                            if (outgoingTransferId?.startsWith("hyper:") != true) {
+                                outgoingTransferId = "nearby:$payloadId"
+                            }
+                            outgoingTransferPaused = false
                         }
-                        outgoingTransferPaused = false
                     }
-                    val fraction = snapshot.progressFraction
-                        ?: if (total > 0L) (transferred.toDouble() / total.toDouble()).coerceIn(0.0, 1.0).toFloat()
-                        else 0f
-                    if (incoming) incomingProgress = fraction else outgoingProgress = fraction
+                    if (incoming) incomingProgress = fraction else if (!isGroupTransfer) outgoingProgress = fraction
 
                     val currentRateText = when {
                         rate >= 1_000_000L -> String.format(java.util.Locale.US, "%.1f MB/s", rate / 1_000_000.0)
