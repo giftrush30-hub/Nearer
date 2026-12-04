@@ -329,7 +329,7 @@ class MainActivity : ComponentActivity() {
                     pendingHybridEndpoint = id
                     incomingRequesterName = name
                     pairingCode = token
-                    approvalMessage = "FIRST-TIME TRUST CHECK: compare the code on both phones in person. Accept only if it matches and you expected this person."
+                    approvalMessage = "Check that the same code appears on both phones. Only accept if it matches and you know this person."
                     statusMessage = "$name is requesting a first-time nearby connection."
                 }
             }
@@ -366,8 +366,8 @@ class MainActivity : ComponentActivity() {
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
                     resumeLudoAfterReconnect(name, stableId)
-                    connectionMessage = "Secure nearby connection active"
-                    approvalMessage = "Connection approved"
+                    connectionMessage = "Connected securely nearby."
+                    approvalMessage = "You are connected."
                     chatNotice = when {
                         requestedIncomingResume -> "Connection restored. Requesting the saved receive position…"
                         hasQueuedOutgoingFile -> "Connection restored. Checking for a saved transfer position…"
@@ -5759,7 +5759,7 @@ private fun NeaRerHome(
                             )
                         }
                     }
-                    Text("To receive a file from another NeaRer phone, tap Find people / Receive and keep this screen open. Accept the request when it appears. Phones without NeaRer can receive files through Bluetooth or Quick Share instead.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("To get files from another NeaRer phone, tap Find nearby phones and keep this screen open. When a request appears, tap Accept. For other phones, use your phone's usual sharing options.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     Text(status, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
