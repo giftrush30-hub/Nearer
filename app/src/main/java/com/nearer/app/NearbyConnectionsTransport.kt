@@ -3352,6 +3352,38 @@ internal object IncomingFilePayloadPolicy {
         return state.userPaused && state.awaitingDecision
     }
 
+    fun canPauseOutgoingHyperTransferForPeer(endpointId: String): Boolean {
+        if (!authenticatedEndpoints.contains(endpointId) ||
+            !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) return false
+        return outgoingHyperStreams.values.any {
+            it.endpointId == endpointId && !it.awaitingReceipt && !it.userPaused
+        }
+    }
+
+    fun canResumeOutgoingHyperTransferForPeer(endpointId: String): Boolean {
+        val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (NeaRerIdentity.normalize(peerId) == null ||
+            !authenticatedEndpoints.contains(endpointId) ||
+            !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) return false
+        return outgoingHyperStreams.values.any { it.stablePeerId == peerId && it.userPaused }
+    }
+
+    fun pauseOutgoingHyperTransferForPeer(endpointId: String): Boolean {
+        val state = outgoingHyperStreams.values.firstOrNull {
+            it.endpointId == endpointId && !it.awaitingReceipt && !it.userPaused
+        } ?: return false
+        return pauseOutgoingHyperTransfer(state.prepared.payloadId)
+    }
+
+    fun resumeOutgoingHyperTransferForPeer(endpointId: String): Boolean {
+        val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (NeaRerIdentity.normalize(peerId) == null) return false
+        val state = outgoingHyperStreams.values.firstOrNull {
+            it.stablePeerId == peerId && it.userPaused
+        } ?: return false
+        return resumeOutgoingHyperTransfer(state.prepared.payloadId)
+    }
+
     /** Pause an active resumable send without deleting its verified source or checkpoint. */
     fun pauseOutgoingHyperTransfer(payloadId: Long): Boolean {
         val state = outgoingHyperStreams[payloadId] ?: return false
