@@ -83,7 +83,7 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 
 - Added a profile-sharing policy gate that requires a verified stable viewer identity and rejects blocked viewers before applying Everyone / Contacts / Nobody visibility. This is policy groundwork only: no profile-photo/About sync protocol currently sends these fields to other phones, so cross-device privacy enforcement is still outstanding.
 - Voice-note review and playback use a shared duration formatter. Received M4A files are identified by their voice-note filename, measured with MediaMetadataRetriever, and their duration plus sender conversation ID are stored in the versioned received-file catalogue. The shared-media list displays that saved duration. This is file-catalog metadata, not a separate ChatMessage attachment row; received waveform reconstruction remains outstanding.
-- Added JVM tests for the verified/blocked profile-sharing gate and voice-note duration formatting boundaries. Exact-head Android validation has started for these commits; results are pending.
+- Added JVM tests for the verified/blocked profile-sharing gate and voice-note duration formatting boundaries. The latest Android and SQLite validation attempts were cancelled during Android SDK setup before Gradle or JVM tests started. No test result was produced; this is not a pass or a source-code failure.
 
 
 ## Additional Chats integration on 2026-12-04
