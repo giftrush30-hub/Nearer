@@ -147,7 +147,7 @@ internal fun PremiumChatsScreen(
     val context = LocalContext.current
     val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var shareTyping by remember { mutableStateOf(chatPreferences.getBoolean("share_typing_indicators", true)) }
-    var mutedConversationIds by remember(selectedMeshRecipientId, activeInboxTab) { mutableStateOf(chatPreferences.getStringSet("muted_conversations", emptySet()).orEmpty()) }
+    var mutedConversationIds by remember(selectedMeshRecipientId) { mutableStateOf(chatPreferences.getStringSet("muted_conversations", emptySet()).orEmpty()) }
     var blockedPeerIds by remember(selectedMeshRecipientId) { mutableStateOf(chatPreferences.getStringSet("blocked_peer_ids", emptySet()).orEmpty()) }
     var typingSignalActive by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     val latestShareTyping = androidx.compose.runtime.rememberUpdatedState(shareTyping)
