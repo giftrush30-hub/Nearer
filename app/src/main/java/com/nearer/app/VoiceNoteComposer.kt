@@ -63,6 +63,8 @@ internal fun VoiceNoteComposer(
         runCatching { recorderPlayer?.release() }
         recorderPlayer = null
         previewPlaying = false
+        previewPositionMs = 0
+        previewDurationMs = 0
     }
 
     fun discardRecording() {
