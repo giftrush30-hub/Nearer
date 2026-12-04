@@ -45,9 +45,20 @@ internal fun VoiceNoteComposer(
     val context = LocalContext.current
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
+    var reviewFile by remember { mutableStateOf<File?>(null) }
+    var recorderPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var recording by remember { mutableStateOf(false) }
+    var previewPlaying by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableStateOf(0) }
     var notice by remember { mutableStateOf("") }
+
+    fun releasePreview() {
+        runCatching { recorderPlayer?.stop() }
+        runCatching { recorderPlayer?.release() }
+        recorderPlayer = null
+        previewPlaying = false
+    }
+
     fun discardRecording() {
         val active = recorder
         val file = recordingFile
@@ -59,7 +70,14 @@ internal fun VoiceNoteComposer(
         file?.delete()
     }
 
-    fun stopAndSend() {
+    fun discardReview() {
+        releasePreview()
+        reviewFile?.delete()
+        reviewFile = null
+        elapsedSeconds = 0
+    }
+
+    fun finishRecordingForReview() {
         val active = recorder
         val file = recordingFile
         recorder = null
@@ -69,7 +87,7 @@ internal fun VoiceNoteComposer(
         runCatching { active?.release() }
         if (!stopped || file == null || !file.exists()) {
             file?.delete()
-            notice = "The recording could not be finalised. Please try again."
+            notice = "The recording could not be saved. Please try again."
             return
         }
         val descriptor = VoiceNotePolicy.create(
@@ -83,20 +101,27 @@ internal fun VoiceNoteComposer(
             notice = "That voice note was empty or too long. Please record again."
             return
         }
+        reviewFile = file
+        notice = "Listen first. You can send it or record again."
+    }
+
+    fun sendReviewedRecording() {
+        val file = reviewFile ?: return
         val uri = runCatching {
             FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         }.getOrNull()
         if (uri == null) {
-            file.delete()
             notice = "NeaRer could not prepare the voice note for sharing."
             return
         }
+        releasePreview()
+        reviewFile = null
         onSend(uri)
         notice = "Voice note added to the nearby file transfer."
     }
 
     fun startRecording() {
-        if (!enabled || recording) return
+        if (!enabled || recording || reviewFile != null) return
         val folder = File(context.filesDir, "voice-notes")
         if (!folder.exists() && !folder.mkdirs()) {
             notice = "NeaRer could not create the voice-note folder."
@@ -123,7 +148,7 @@ internal fun VoiceNoteComposer(
             recordingFile = file
             elapsedSeconds = 0
             recording = true
-            notice = "Recording… tap Stop & send when ready."
+            notice = "Recording… stop when you are ready to listen."
         }.onFailure {
             runCatching { created?.release() }
             file.delete()
@@ -134,15 +159,41 @@ internal fun VoiceNoteComposer(
         }
     }
 
+    fun togglePreview() {
+        val file = reviewFile ?: return
+        runCatching {
+            if (previewPlaying) {
+                recorderPlayer?.pause()
+                previewPlaying = false
+            } else {
+                if (recorderPlayer == null) {
+                    recorderPlayer = MediaPlayer().apply {
+                        setDataSource(file.absolutePath)
+                        setOnCompletionListener {
+                            previewPlaying = false
+                            runCatching { it.seekTo(0) }
+                        }
+                        prepare()
+                    }
+                }
+                recorderPlayer?.start()
+                previewPlaying = true
+            }
+        }.onFailure {
+            releasePreview()
+            notice = "NeaRer could not play this recording. You can record it again."
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startRecording() else notice = "Microphone permission is required for voice notes."
+        if (granted) startRecording() else notice = "Microphone permission is needed for voice notes."
     }
 
     LaunchedEffect(recording) {
         while (recording) {
             delay(1_000)
             if (elapsedSeconds + 1 >= (VoiceNotePolicy.MAX_DURATION_MILLIS / 1_000L).toInt()) {
-                stopAndSend()
+                finishRecordingForReview()
             } else {
                 elapsedSeconds += 1
             }
@@ -150,8 +201,6 @@ internal fun VoiceNoteComposer(
     }
 
     val lifecycleOwner = context as? LifecycleOwner
-    // Lifecycle observers are long-lived; read the latest Compose state rather
-    // than the values captured when this effect was first installed.
     val latestRecorder by androidx.compose.runtime.rememberUpdatedState(recorder)
     val latestRecordingFile by androidx.compose.runtime.rememberUpdatedState(recordingFile)
     val latestRecording by androidx.compose.runtime.rememberUpdatedState(recording)
@@ -177,39 +226,58 @@ internal fun VoiceNoteComposer(
         onDispose {
             lifecycleOwner?.lifecycle?.removeObserver(observer)
             cancelActiveRecording()
+            releasePreview()
         }
     }
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Button(
-                onClick = {
-                    if (recording) stopAndSend()
-                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
-                    else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                },
-                enabled = enabled,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (recording) Gold else NeaRerPalette.AccentBlue,
-                    contentColor = if (recording) Midnight else White
-                )
-            ) {
-                Text(
-                    if (recording) "■ Stop · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}" else "● Voice",
-                    fontSize = 11.sp
-                )
-            }
-            if (recording) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (reviewFile != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Button(
-                    onClick = { discardRecording(); notice = "Voice recording cancelled." },
-                    shape = RoundedCornerShape(14.dp),
+                    onClick = ::togglePreview,
+                    shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.AccentBlue, contentColor = White)
+                ) { Text(if (previewPlaying) "Pause preview" else "▶ Listen", fontSize = 11.sp) }
+                Button(
+                    onClick = ::sendReviewedRecording,
+                    shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                ) { Text("Send voice note", fontSize = 11.sp) }
+                Button(
+                    onClick = { discardReview(); notice = "Recording discarded." },
+                    shape = RoundedCornerShape(13.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
-                ) { Text("×", fontSize = 12.sp) }
+                ) { Text("Delete", fontSize = 11.sp) }
+            }
+            Text("Voice note · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')} · Review before sending", color = Gold, fontSize = 10.sp)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(
+                    onClick = {
+                        if (recording) finishRecordingForReview()
+                        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
+                        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (recording) Gold else NeaRerPalette.AccentBlue,
+                        contentColor = if (recording) Midnight else White
+                    )
+                ) {
+                    Text(if (recording) "■ Stop · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}" else "● Voice", fontSize = 11.sp)
+                }
+                if (recording) {
+                    Button(
+                        onClick = { discardRecording(); notice = "Voice recording cancelled." },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
+                    ) { Text("Cancel", fontSize = 11.sp) }
+                }
             }
         }
         if (notice.isNotBlank()) {
-            Text(notice, color = if (recording) Gold else Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp))
+            Text(notice, color = if (recording || reviewFile != null) Gold else Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
