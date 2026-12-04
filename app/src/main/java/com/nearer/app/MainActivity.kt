@@ -569,6 +569,7 @@ class MainActivity : ComponentActivity() {
                         chatNotice = when (status) {
                             "Delivered" -> "Your message was received by the other NeaRer phone."
                             "Queued" -> "Not delivered yet. NeaRer saved it and will retry when this person reconnects."
+                            "Blocked" -> "Message not sent because this person is blocked."
                             else -> "Message delivery failed. Reconnect and try again."
                         }
                     }
@@ -578,7 +579,8 @@ class MainActivity : ComponentActivity() {
                         val communityIndex = communityMessages.indexOfFirst { it.id == ref.communityMessageId }
                         if (communityIndex >= 0) {
                             val previous = communityMessages[communityIndex]
-                            val updated = CommunityDeliveryPolicy.applyStatus(previous.deliveryByPeerId, ref.peerId, status)
+                            val communityStatus = if (status == "Blocked") "Failed" else status
+                            val updated = CommunityDeliveryPolicy.applyStatus(previous.deliveryByPeerId, ref.peerId, communityStatus)
                             if (updated != null) {
                                 communityMessages[communityIndex] = previous.copy(deliveryByPeerId = updated)
                                 if (status == "Delivered") communityDeliveryRefs.remove(messageId)
