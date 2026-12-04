@@ -17,13 +17,22 @@ import androidx.core.content.ContextCompat
 internal object PrivateMessageNotification {
     private const val CHANNEL_ID = "nearer_private_messages"
 
-    fun show(context: Context, messageId: String, isNewMessage: Boolean, inboxPersisted: Boolean): Boolean {
+    fun show(
+        context: Context,
+        messageId: String,
+        isNewMessage: Boolean,
+        inboxPersisted: Boolean,
+        conversationId: String? = null
+    ): Boolean {
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val processForeground = activityManager?.runningAppProcesses.orEmpty().any { process ->
             process.processName == context.packageName &&
                 process.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
         }
         if (!ChatNotificationPolicy.shouldNotify(processForeground, isNewMessage, inboxPersisted)) return false
+        val mutedIds = context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("muted_conversations", emptySet()).orEmpty()
+        if (ChatMutePolicy.isMuted(conversationId, mutedIds)) return false
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return false
