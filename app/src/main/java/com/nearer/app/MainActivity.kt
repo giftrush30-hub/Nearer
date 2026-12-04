@@ -403,6 +403,12 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
+                    val stableSenderId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                    if (isBlockedChatPeer(stableSenderId)) {
+                        chatNotice = "A message from a blocked person was ignored."
+                        acknowledge()
+                        return@runOnUiThread
+                    }
                     var safelyStored = false
                     if (body.startsWith("NR_TYPING:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
@@ -481,6 +487,10 @@ class MainActivity : ComponentActivity() {
                             safelyStored = persistMessages()
                             if (safelyStored) {
                                 trimChatMessages()
+                                PrivateMessageNotification.show(
+                                    this@MainActivity, messageId, isNewMessage = true,
+                                    inboxPersisted = true, conversationId = stableSenderId
+                                )
                                 chatNotice = "New offline message received from $senderName."
                             } else {
                                 chatMessages.removeAll { it.id == messageId }
@@ -500,6 +510,11 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
+                    if (isBlockedChatPeer(originPeerId)) {
+                        chatNotice = "A message from a blocked person was ignored."
+                        acknowledge()
+                        return@runOnUiThread
+                    }
                     var safelyStored = false
                     if (body.startsWith("NR_TYPING:")) {
                         safelyStored = applyIncomingTyping(body.removePrefix("NR_TYPING:"), originPeerId)
@@ -527,6 +542,10 @@ class MainActivity : ComponentActivity() {
                             safelyStored = persistMessages()
                             if (safelyStored) {
                                 trimChatMessages()
+                                PrivateMessageNotification.show(
+                                    this@MainActivity, messageId, isNewMessage = true,
+                                    inboxPersisted = true, conversationId = originPeerId
+                                )
                                 chatNotice = "New offline message received from $senderName."
                             } else {
                                 chatMessages.removeAll { it.id == messageId }
@@ -2648,6 +2667,12 @@ class MainActivity : ComponentActivity() {
         chatMessages.add(index.coerceAtMost(chatMessages.size), removed)
         chatNotice = "Couldn't save that change. The message was kept."
         return false
+    }
+
+    private fun isBlockedChatPeer(stablePeerId: String?): Boolean {
+        val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        return BlockedPeerPolicy.isBlocked(stablePeerId, blockedIds)
     }
 
     private fun persistMessages(): Boolean {
