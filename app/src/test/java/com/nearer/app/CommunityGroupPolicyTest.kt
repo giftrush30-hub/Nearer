@@ -48,8 +48,6 @@ class CommunityGroupPolicyTest {
         assertFalse(CommunityGroupPolicy.isMember(group, "PEER_OTHER"))
         assertFalse(CommunityGroupPolicy.isMember(group, ""))
     }
-}
-
     @Test fun onlyTheOwnerCanRemoveANonOwnerMember() {
         val group = CommunityGroup(
             code = "123456",
@@ -65,3 +63,4 @@ class CommunityGroupPolicyTest {
         assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_OWNER"))
         assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MISSING"))
     }
+}
