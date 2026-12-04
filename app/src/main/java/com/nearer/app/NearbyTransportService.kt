@@ -391,7 +391,6 @@ class NearbyTransportService : Service() {
                 .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
             if (BlockedPeerPolicy.isBlocked(peerId, blockedIds)) {
                 nearbyTransport.cancelFile(payloadId)
-                hyperTransferTcpManager?.cancel(payloadId)
                 uiListener?.onFileStatus("File transfer stopped because this person is blocked.")
                 return
             }
@@ -492,7 +491,7 @@ class NearbyTransportService : Service() {
                     endpointId: String, payloadId: Long, name: String, transferred: Long,
                     total: Long, incoming: Boolean, speed: TransferSpeedSnapshot
                 ) {
-                    serviceListener.onFileTransferUpdate(endpointId, payloadId, name, transferred, total, incoming, speed)
+                    handleHyperTransferTcpProgress(endpointId, payloadId, name, transferred, total, incoming, speed)
                 }
                 override fun onReceived(endpointId: String, name: String, file: File) {
                     serviceListener.onFileReceived(endpointId, name, file)
@@ -586,6 +585,26 @@ class NearbyTransportService : Service() {
             }
             dispatchInboxEntry(entry, dedupeCommitted)
         }
+    }
+
+    private fun handleHyperTransferTcpProgress(
+        endpointId: String,
+        payloadId: Long,
+        name: String,
+        transferred: Long,
+        total: Long,
+        incoming: Boolean,
+        snapshot: TransferSpeedSnapshot
+    ) {
+        val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
+        val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        if (BlockedPeerPolicy.isBlocked(peerId, blockedIds)) {
+            hyperTransferTcpManager?.cancel(payloadId)
+            uiListener?.onFileStatus("HyperTransfer stopped because this person is blocked.")
+            return
+        }
+        uiListener?.onFileTransferUpdate(endpointId, payloadId, name, transferred, total, incoming, snapshot)
     }
 
     private fun notificationConversationId(entry: NearbyIncomingMessageInbox.Entry): String =
