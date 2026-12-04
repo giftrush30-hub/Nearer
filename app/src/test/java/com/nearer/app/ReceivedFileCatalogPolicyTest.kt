@@ -15,6 +15,23 @@ class ReceivedFileCatalogPolicyTest {
         assertEquals(entries, ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(entries)))
     }
 
+    @Test fun v1CatalogMigratesWithoutInventingConversationIdentity() {
+        val legacy = "nearer-received-v1\\n" +
+            "bW92aWUubXA0\\|" + "c2FmZS5tcDQ\\|" + "12\\|" + "34\\|" + "0"
+        val decoded = ReceivedFileCatalogPolicy.decode(legacy)
+        assertEquals(1, decoded.size)
+        assertNull(decoded.single().conversationId)
+    }
+
+    @Test fun v2CatalogPersistsConversationIdentity() {
+        val entry = ReceivedFileCatalogPolicy.create("voice.m4a", "voice.m4a", 10L, 20L, false, "PEER123")!!
+        assertEquals("PEER123", ReceivedFileCatalogPolicy.decode(ReceivedFileCatalogPolicy.encode(listOf(entry))).single().conversationId)
+    }
+
+    @Test fun catalogSanitizesInvalidConversationIdentity() {
+        val entry = ReceivedFileCatalogPolicy.create("file.txt", "file.txt", 1L, 1L, false, "  ")!!
+        assertNull(entry.conversationId)
+    }
     @Test fun restoresLegacyNamesWithAndWithoutUuidPrefixes() {
         assertEquals("movie.mp4", ReceivedFileCatalogPolicy.legacyDisplayName("1712345678-movie.mp4"))
         assertEquals("movie.mp4", ReceivedFileCatalogPolicy.legacyDisplayName("1712345678-a1b2c3d4-movie.mp4"))
