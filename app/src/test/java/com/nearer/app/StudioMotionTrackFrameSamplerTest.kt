@@ -12,8 +12,8 @@ class StudioMotionTrackFrameSamplerTest {
     }
 
     @Test fun spreadsSamplesAcrossShortAndLongClips() {
-        assertEquals(1L, StudioMotionTrackFrameSampler.frameIntervalMs(1_000L))
-        assertTrue(StudioMotionTrackFrameSampler.frameIntervalMs(30_000L) > 1L)
+        assertEquals(33L, StudioMotionTrackFrameSampler.frameIntervalMs(1_000L))
+        assertTrue(StudioMotionTrackFrameSampler.frameIntervalMs(30_000L) >= 33L)
         assertTrue(StudioMotionTrackFrameSampler.frameIntervalMs(127_000L) <= 1_000L)
     }
 
