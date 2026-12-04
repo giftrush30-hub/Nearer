@@ -129,7 +129,7 @@ internal object ReceivedFileCatalogPolicy {
             val selected = latest ?: scanned ?: current
             val valid = create(
                 selected.displayName, selected.relativePath, selected.sizeBytes,
-                selected.modifiedAt, selected.isAppBundle, selected.conversationId, selected.voiceNoteDurationMillis
+                selected.modifiedAt, selected.isAppBundle, selected.conversationId, selected.voiceNoteDurationMillis, selected.voiceNoteWaveform
             ) ?: return@forEach
             reconciled[valid.relativePath] = valid
         }
