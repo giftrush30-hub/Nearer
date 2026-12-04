@@ -808,7 +808,7 @@ internal fun FileCentreScreen(
             Column(Modifier.weight(1f)) {
                 Text("YOUR FILE CENTRE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text("Everything, organised.", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${items.size} discoverable items", color = Muted, fontSize = 11.sp)
+                Text("${items.size} files found on this phone", color = Muted, fontSize = 11.sp)
             }
             Button(
                 onClick = { gridMode = !gridMode },
@@ -832,7 +832,7 @@ internal fun FileCentreScreen(
         if (groupProgress.isNotEmpty()) {
             Surface(shape = RoundedCornerShape(18.dp), color = Panel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("GROUP TRANSFERS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("PHONE PROGRESS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     groupProgress.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -891,7 +891,7 @@ internal fun FileCentreScreen(
         val selectableVisibleIds = visible.filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
         val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selected }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${selectableVisibleIds.size} shareable items in view", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            Text("${selectableVisibleIds.size} items you can share", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
             Button(
                 onClick = {
                     if (allVisibleSelected) selected.removeAll(selectableVisibleIds.toSet())
@@ -940,7 +940,7 @@ internal fun FileCentreScreen(
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Share contacts privately", color = White, fontWeight = FontWeight.Bold)
-                    Text("Android asks permission before NeaRer lists contacts. Only people you select are included in the vCard.", color = Muted, fontSize = 12.sp)
+                    Text("Android asks permission before NeaRer lists contacts. Only people you select are included in the contact file.", color = Muted, fontSize = 12.sp)
                     Button(onClick = { contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) },
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
                         Text("Allow contacts access")
