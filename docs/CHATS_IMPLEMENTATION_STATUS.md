@@ -17,9 +17,8 @@ This file tracks what the current Chats feature branch actually implements. It i
 - A maximum duration is enforced by the existing voice-note metadata policy.
 - Received audio files can be played in the conversation.
 
-Known voice-note gaps:
+Remaining voice-note gaps:
 - No waveform is shown because no real waveform renderer is connected.
-- Preview seeking and playback-speed controls are not yet implemented.
 - The duration currently comes from the recording timer; it is not yet stored as a first-class attachment field in chat history.
 
 ### Privacy and notifications
