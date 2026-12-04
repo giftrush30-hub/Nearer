@@ -2,6 +2,9 @@ package com.nearer.app
 
 import android.Manifest
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -161,6 +164,15 @@ internal fun PeopleScreen(
             Text("Connect by NeaRer ID, trusted nearby devices or your phone contacts.", color = Muted, fontSize = 13.sp)
         }
 
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it.take(80) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Search people, contacts or NeaRer ID") },
+            shape = RoundedCornerShape(14.dp)
+        )
+
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("FIND SOMEONE NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -177,7 +189,7 @@ internal fun PeopleScreen(
         if (hybridPeers.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DISCOVERED NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (endpointId, peerName) ->
+                hybridPeers.entries.filter { search.isBlank() || it.value.contains(search, true) }.sortedBy { it.value.lowercase() }.forEach { (endpointId, peerName) ->
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(38.dp)) {
@@ -219,7 +231,7 @@ internal fun PeopleScreen(
         if (savedIds.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("SAVED NEARER IDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                savedIds.toList().forEach { id ->
+                savedIds.toList().filter { search.isBlank() || it.contains(search, true) }.forEach { id ->
                     val recipient = meshRecipients.firstOrNull { it.peerId.equals(id, true) || NeaRerIdentity.normalize(it.peerId) == id }
                     Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -232,6 +244,12 @@ internal fun PeopleScreen(
                                 Text("NeaRer ${id.takeLast(4)}", color = White, fontWeight = FontWeight.Bold)
                                 Text(if (recipient != null) "Trusted · available nearby" else "Saved · waiting to be discovered", color = Muted, fontSize = 10.sp)
                             }
+                            Text("Copy", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer ID", "NR-$id"))
+                                    Toast.makeText(context, "NeaRer ID copied", Toast.LENGTH_SHORT).show()
+                                }.padding(6.dp))
                             if (recipient != null) {
                                 Text("Chat", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clickable { onSelectMeshRecipient(recipient.peerId); onOpenChat() }.padding(8.dp))
@@ -260,8 +278,6 @@ internal fun PeopleScreen(
                     }.padding(8.dp))
             }
             if (hasContactsPermission && contacts.isNotEmpty()) {
-                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, label = { Text("Search phone contacts") }, shape = RoundedCornerShape(14.dp))
                 filteredContacts.forEach { contact ->
                     Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -316,7 +332,7 @@ internal fun PeopleScreen(
         if (meshRecipients.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TRUSTED NEARBY PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                meshRecipients.forEach { person ->
+                meshRecipients.filter { search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search, true) }.forEach { person ->
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()
                         .clickable { onSelectMeshRecipient(person.peerId); onOpenChat() }) {
                         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
