@@ -4104,8 +4104,12 @@ class MainActivity : ComponentActivity() {
             chatNotice = "NeaRer is still checking the previous file selection."
             return
         }
-        val selectedForNearby = hybridConnected
-        val expectedPeerId = if (selectedForNearby) hybridConnectedStableId else null
+        val groupShareRequested = pendingGroupShareEndpoints.isNotEmpty()
+        val selectedForNearby = hybridConnected ||
+            (groupShareRequested && pendingGroupShareEndpoints.any { it in connectedNearbyPeers })
+        val expectedPeerId = if (hybridConnected) hybridConnectedStableId else
+            pendingGroupShareEndpoints.firstOrNull { it in connectedNearbyPeers }
+                ?.let { nearbyTransport?.stableIdentityForEndpoint(it) }
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
@@ -4167,10 +4171,14 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 fileSelectionCheckPending = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (!FilePreparationPolicy.sameConnection(
+                val connectionStillValid = if (groupShareRequested) {
+                    pendingGroupShareEndpoints.any { it in connectedNearbyPeers }
+                } else {
+                    FilePreparationPolicy.sameConnection(
                         selectedForNearby, expectedPeerId, hybridConnected, hybridConnectedStableId
                     )
-                ) {
+                }
+                if (!connectionStillValid) {
                     chatNotice = "Your nearby connection changed while checking the files. Please select them again."
                     return@runOnUiThread
                 }
@@ -4180,7 +4188,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (selectedForNearby) {
                     if (pendingGroupShareEndpoints.isNotEmpty()) {
-                        val endpoints = pendingGroupShareEndpoints.distinct()
+                        val endpoints = pendingGroupShareEndpoints.distinct().filter { it in connectedNearbyPeers }
                         val results = nearbyTransport?.sendBundleToPeers(endpoints, "Shared files", bundleSources).orEmpty()
                         val accepted = results.filterValues { it }.keys
                         pendingGroupShareEndpoints = emptyList()
