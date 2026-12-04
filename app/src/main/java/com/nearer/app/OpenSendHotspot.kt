@@ -1,7 +1,10 @@
 package com.nearer.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
+import androidx.core.content.ContextCompat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -29,7 +32,19 @@ class OpenSendHotspot(context: Context) : Closeable {
         onUnavailable: (String) -> Unit
     ) {
         check(reservation == null) { "OpenSend hotspot is already active." }
-        wifiManager.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
+        val requiredPermissions = listOf(
+            Manifest.permission.CHANGE_WIFI_STATE,
+            NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
+        )
+        val missing = requiredPermissions.filter { permission ->
+            ContextCompat.checkSelfPermission(appContext, permission) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            onUnavailable("Allow nearby Wi-Fi access in NeaRer before sharing with a computer.")
+            return
+        }
+        try {
+            wifiManager.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
             override fun onStarted(value: WifiManager.LocalOnlyHotspotReservation) {
                 reservation = value
                 val credentials = try {
@@ -72,7 +87,10 @@ class OpenSendHotspot(context: Context) : Closeable {
                     else -> "Could not start the sharing hotspot (Android error $reason)."
                 })
             }
-        }, Handler(Looper.getMainLooper()))
+            }, Handler(Looper.getMainLooper()))
+        } catch (_: SecurityException) {
+            onUnavailable("Android blocked the temporary sharing hotspot. Allow nearby Wi-Fi access and try again.")
+        }
     }
 
     override fun close() {
