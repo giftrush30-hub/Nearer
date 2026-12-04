@@ -2,6 +2,7 @@ package com.nearer.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.PlaybackParams
@@ -104,10 +105,21 @@ internal fun VoiceNoteComposer(
             notice = "The recording could not be saved. Please try again."
             return
         }
+        val mediaDurationMs = runCatching {
+            MediaMetadataRetriever().let { retriever ->
+                try {
+                    retriever.setDataSource(file.absolutePath)
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                } finally {
+                    retriever.release()
+                }
+            }
+        }.getOrNull()?.takeIf { it > 0L }
+        val actualDurationMs = mediaDurationMs ?: elapsedSeconds.coerceAtLeast(1) * 1_000L
         val descriptor = VoiceNotePolicy.create(
             fileName = file.name,
             mimeType = "audio/mp4",
-            durationMillis = elapsedSeconds.coerceAtLeast(1) * 1_000L,
+            durationMillis = actualDurationMs,
             byteCount = file.length()
         )
         if (descriptor == null) {
@@ -116,7 +128,7 @@ internal fun VoiceNoteComposer(
             return
         }
         reviewFile = file
-        notice = "Listen first. You can send it or record again."
+        notice = "Listen first · ${actualDurationMs / 1000}s. You can send it or record again."
     }
 
     fun sendReviewedRecording() {
