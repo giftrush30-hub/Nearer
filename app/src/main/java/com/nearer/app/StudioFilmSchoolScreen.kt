@@ -258,6 +258,51 @@ internal object StudioFilmSchoolLessons {
             practice = "Add one small GLB character, change its size and turn, then choose when it appears in the movie."
         ),
         StudioLesson(
+            id = "3d-character-appearance",
+            title = "Make a 3D character blend into your movie",
+            summary = "Adjust transparency, a soft oval cut-out and blend style for a character layer.",
+            steps = listOf(
+                "Open your movie's 3D character controls and select the character you want to change.",
+                "Use Opacity to make the character more or less see-through. Start near 100% so the character stays clear.",
+                "Turn on the Oval Mask when you want only the middle part of the character layer to show. Move its centre and change its width and height.",
+                "Increase Edge Softness to make the oval edge fade gently instead of looking like a hard cut.",
+                "Choose a blend style only when you want the character colours to interact with the movie underneath. Normal is the safest everyday choice.",
+                "These appearance settings are applied during movie export. The current live 3D preview does not yet show the same mask and blend result, so check a short export before relying on the final look.",
+                "Change one control at a time and use the normal setting again if the result becomes difficult to see."
+            ),
+            practice = "Make a short test with one character. Try lower opacity, then an oval mask, and export a short sample to inspect the actual result."
+        ),
+        StudioLesson(
+            id = "3d-multiple-characters",
+            title = "Build a scene with several 3D characters",
+            summary = "Add characters one at a time and keep their size, position and timing easy to understand.",
+            steps = listOf(
+                "Open the 3D character workspace from the movie you are editing.",
+                "Add the first supported GLB character and give it a useful size and height.",
+                "Choose Add Another Character to bring in the next one. Studio supports up to seven characters in one movie scene.",
+                "Select each character before changing its size, turn, height, animation or appearance. Check the selected character name so you do not change the wrong one.",
+                "Set when each character should appear and disappear. Give characters different time windows if they should enter the story one after another.",
+                "Keep the scene simple on phones with limited memory. Large character files and detailed textures use more memory even when the original files are small.",
+                "Preview the scene, then export a short sample and inspect the result. The live preview and exported appearance are not yet identical for opacity, masks and blend styles."
+            ),
+            practice = "Add two small characters. Give them different sizes and appearance times, then export a short sample."
+        ),
+        StudioLesson(
+            id = "recover-missing-media",
+            title = "Reconnect a video or photo that moved",
+            summary = "Restore a missing source file without starting your movie project again.",
+            steps = listOf(
+                "Open the saved movie from Your Movies in Studio.",
+                "If a video or photo cannot be found, read the warning before changing anything. Your edit settings are still saved.",
+                "Choose Find File or Reconnect and select the original video or photo from your phone.",
+                "Check the clip preview and its start and end points. If the replacement is shorter, Studio may need to adjust the saved trim.",
+                "If you cannot find the original, do not choose a different file unless you are happy to replace that clip's picture.",
+                "For missing music, choose the music file again when Studio offers the audio recovery option.",
+                "Play the whole movie before exporting to make sure every source is present."
+            ),
+            practice = "Move a test source only if you can safely restore it, then reopen the project and practise reconnecting it."
+        ),
+        StudioLesson(
             id = "continue-later",
             title = "Close your movie and continue later",
             summary = "Understand the difference between your saved project and the finished video.",
@@ -314,7 +359,10 @@ private fun StudioFilmSchoolIllustration(lessonId: String, modifier: Modifier = 
         "looks-and-effects" -> "Illustration of a movie effects frame"
         "export-quality", "save-movie" -> "Illustration of a movie being saved as a finished video"
         "edit-photo" -> "Illustration of a photo being edited"
-        "3d-character" -> "Illustration of a 3D character"
+        "3d-character-appearance" -> "Illustration of a 3D character with a soft mask and layered transparency"
+        "3d-multiple-characters" -> "Illustration of several 3D characters arranged in one movie scene"
+        "recover-missing-media" -> "Illustration of a video file being reconnected to an editing timeline"
+                "3d-character" -> "Illustration of a 3D character"
         "transitions" -> "Illustration of two video clips blending together"
         "shape-warp" -> "Illustration of a picture adjustment control"
         else -> "Film School lesson illustration"
