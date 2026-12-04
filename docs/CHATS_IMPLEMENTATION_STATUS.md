@@ -77,3 +77,10 @@ The branch contains focused tests for contact-request eligibility and transition
 ## Build issues found and corrected on 2026-12-04
 
 The first full JVM/manifest CI attempt reached Kotlin compilation and exposed five source errors: the group-removal callback and local identity were accessed from outside the Activity boundary, and the voice-note waveform lacked the `fillMaxWidth` import. The callback is now passed through `NeaRerHome`, the screen uses its already supplied stable local identity, and the missing layout import is present. A new exact-head validation run is required to confirm these corrections; no passing result is claimed here.
+
+
+## Additional work on 2026-12-04
+
+- Added a profile-sharing policy gate that requires a verified stable viewer identity and rejects blocked viewers before applying Everyone / Contacts / Nobody visibility. This is policy groundwork only: no profile-photo/About sync protocol currently sends these fields to other phones, so cross-device privacy enforcement is still outstanding.
+- Voice-note review now formats the measured M4A duration consistently and displays the container-derived duration rather than relying on the recording timer. The received-player time display uses the same formatter. Duration is still not a dedicated persisted chat attachment field, and received waveform reconstruction remains outstanding.
+- Added JVM tests for the verified/blocked profile-sharing gate and voice-note duration formatting boundaries. Exact-head Android validation has started for these commits; results are pending.
