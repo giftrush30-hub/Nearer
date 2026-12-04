@@ -1,7 +1,10 @@
 package com.nearer.app
 
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +37,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +49,8 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PremiumChatsScreen(
@@ -851,7 +859,7 @@ internal fun PremiumChatsScreen(
                             color = NeaRerPalette.Panel
                         ) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("↓", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                ReceivedMediaPreview(fileItem.file)
                                 Text(fileItem.displayName, color = White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 9.dp))
                                 if (fileItem.file.extension.lowercase() in setOf("m4a", "mp3", "aac", "ogg", "3gp")) {
                                     InlineVoiceNotePlayer(fileItem.file)
@@ -895,6 +903,56 @@ internal fun PremiumChatsScreen(
                         Text(connectionMessage, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceivedMediaPreview(file: java.io.File) {
+    val extension = file.extension.lowercase(Locale.ROOT)
+    val isImage = extension in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+    val fallback = when (extension) {
+        "mp4", "m4v", "3gp", "mkv", "webm", "mov" -> "▶"
+        "mp3", "m4a", "aac", "ogg", "wav", "flac" -> "♫"
+        else -> "▤"
+    }
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = file.absolutePath) {
+        value = if (isImage && file.isFile) withContext(Dispatchers.IO) {
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    null
+                } else {
+                    var sampleSize = 1
+                    while (bounds.outWidth / sampleSize > 256 || bounds.outHeight / sampleSize > 256) {
+                        sampleSize *= 2
+                    }
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                        inPreferredConfig = Bitmap.Config.RGB_565
+                    }
+                    BitmapFactory.decodeFile(file.absolutePath, options)
+                }
+            }.getOrNull()
+        } else null
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Preview of ${file.name}",
+            modifier = Modifier.size(54.dp).clip(RoundedCornerShape(9.dp)),
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        Surface(
+            modifier = Modifier.size(54.dp),
+            shape = RoundedCornerShape(9.dp),
+            color = NeaRerPalette.RaisedPanel
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(fallback, color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
