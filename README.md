@@ -125,3 +125,14 @@ Before marking Messaging release-ready, test with at least two physical Android 
 8. Transfer files while connected and interrupt a transfer to document the current recovery behavior.
 
 Do not enable multi-hop relay or claim complete messaging availability based only on these checks; relay remains separately disabled pending its security and A → B → C → D validation.
+
+
+## Chats design programme
+
+The complete Chats brainstorm and review baseline are documented here:
+
+- [Complete NeaRer Chats product and screen design](docs/NEARER_CHATS_COMPLETE_DESIGN.md)
+- [Chats screen-by-screen layout blueprint](docs/NEARER_CHATS_SCREEN_BLUEPRINT.md)
+- [Chats off-main branch audit](docs/NEARER_CHATS_BRANCH_AUDIT_2026-12-04.md)
+
+These documents distinguish implemented capabilities from planned work and preserve the offline-first, privacy, and visual-design requirements.
