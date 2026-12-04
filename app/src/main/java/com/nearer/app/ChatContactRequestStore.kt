@@ -24,7 +24,7 @@ internal object ChatContactRequestStore {
     fun acceptedPeerIds(context: Context): Set<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet(ACCEPTED_KEY, emptySet()).orEmpty()
-            .mapNotNull(NeaRerIdentity::normalize)
+            .mapNotNull(BlockedPeerPolicy::normalize)
             .toSet()
 
     fun upsert(context: Context, peerId: String?, displayName: String): ChatPrivacyPolicy.ContactRequest? {
