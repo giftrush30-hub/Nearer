@@ -54,6 +54,18 @@ class StudioMotionTrackerTest {
         assertEquals(5f / 47f, result.points.last().x, 0.001f)
     }
 
+    @Test fun doesNotTreatTwoFlatPatchesAsAConfidentMatch() {
+        val flat = StudioGrayFrame(48, 48, ByteArray(48 * 48) { 80 })
+        val result = StudioTemplateMotionTracker.track(
+            listOf(flat, flat.copy(pixels = flat.pixels.copyOf())),
+            startX = 0.5f, startY = 0.5f,
+            patchRadius = 4, searchRadius = 5, minimumConfidence = 0.8f
+        )
+        assertEquals(1, result.lostAtFrame)
+        assertFalse(result.points.last().isTracked)
+        assertEquals(0f, result.points.last().confidence, 0.0001f)
+    }
+
     @Test fun rejectsInvalidFrameDimensionsAndTrackingSettings() {
         val frame = frame(20, 20)
         val otherSize = StudioGrayFrame(32, 32, ByteArray(32 * 32))
