@@ -1171,6 +1171,8 @@ class MainActivity : ComponentActivity() {
                     outgoingTransferId = outgoingTransferId,
                     outgoingProgress = outgoingProgress,
                     outgoingTransferPaused = outgoingTransferPaused,
+                    canPauseOutgoingTransfer = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()?.let { nearbyTransport?.canPauseOutgoingHyperTransfer(it) } == true,
+                    canResumeOutgoingTransfer = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()?.let { nearbyTransport?.canResumeOutgoingHyperTransfer(it) } == true,
                     activeOutgoingFileName = activeOutgoingFileName,
                     onPauseOutgoingTransfer = {
                         val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
@@ -4948,6 +4950,8 @@ private fun NeaRerHome(
     outgoingTransferId: String?,
     outgoingProgress: Float,
     outgoingTransferPaused: Boolean,
+    canPauseOutgoingTransfer: Boolean,
+    canResumeOutgoingTransfer: Boolean,
     activeOutgoingFileName: String,
     onPauseOutgoingTransfer: () -> Unit,
     onResumeOutgoingTransfer: () -> Unit,
@@ -5669,8 +5673,8 @@ private fun NeaRerHome(
                         transferStatus = chatNotice,
                         transferIsIncoming = outgoingTransferId == null,
                         transferPaused = outgoingTransferPaused,
-                        canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
-                        canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
+                        canPauseTransfer = canPauseOutgoingTransfer,
+                        canResumeTransfer = canResumeOutgoingTransfer,
                         onPauseTransfer = onPauseOutgoingTransfer,
                         onResumeTransfer = onResumeOutgoingTransfer,
                         groupProgress = groupShareProgress,
