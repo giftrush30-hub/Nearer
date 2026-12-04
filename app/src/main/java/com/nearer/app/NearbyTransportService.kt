@@ -41,6 +41,7 @@ class NearbyTransportService : Service() {
 
         fun sendHyperTransferTcpFile(endpointId: String, uri: android.net.Uri, displayName: String): Long? {
             val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
+            if (isPeerBlocked(peerId)) return null
             return hyperTransferTcpManager?.sendFile(endpointId, peerId, uri, displayName)
         }
 
@@ -50,6 +51,7 @@ class NearbyTransportService : Service() {
 
         internal fun sendHyperTransferTcpOffer(endpointId: String, offer: HyperTransferTcpOfferCodec.Offer): Boolean {
             val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
+            if (isPeerBlocked(peerId)) return false
             if (hyperTransferApprovals.recordOutgoingOffer(endpointId, peerId, offer) != HyperTransferApprovalLedger.OfferResult.ADDED) return false
             val sent = nearbyTransport.sendHyperTransferTcpOffer(endpointId, offer)
             if (!sent) hyperTransferApprovals.removeOffer(endpointId, peerId, offer.transferId, HyperTransferApprovalLedger.Direction.OUTGOING)
