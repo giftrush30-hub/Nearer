@@ -45,6 +45,26 @@ class OutgoingHyperTransferStoreTest {
     }
 
     @Test
+    fun keepsUserPauseChoiceAcrossProcessRestartAndContinue() {
+        val root = Files.createTempDirectory("nearer-outgoing-pause").toFile()
+        try {
+            val bytes = ByteArray(32 * 1024) { (it % 127).toByte() }
+            val directory = File(root, "outgoing").apply { mkdirs() }
+            val staged = File(directory, "source.bin").apply { writeBytes(bytes) }
+            val store = OutgoingHyperTransferStore(directory)
+            store.persist("transfer-paused", peerA, item(bytes), sha(bytes), staged)
+
+            assertTrue(store.setUserPaused("transfer-paused", true))
+            assertTrue(OutgoingHyperTransferStore(directory).restoreForPeer(peerA).single().userPaused)
+
+            assertTrue(store.setUserPaused("transfer-paused", false))
+            assertFalse(OutgoingHyperTransferStore(directory).restoreForPeer(peerA).single().userPaused)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsSourceTamperingAndMissingSourceAfterRestart() {
         val root = Files.createTempDirectory("nearer-outgoing-corrupt").toFile()
         try {
