@@ -18,8 +18,8 @@ This file tracks what the current Chats feature branch actually implements. It i
 - Received audio files can be played in the conversation.
 
 Remaining voice-note gaps:
-- The recording composer now draws a live amplitude waveform from Android's microphone level and keeps that preview visible while the user reviews the recording. The samples are temporary UI state; they are not stored in chat history or reconstructed for received recordings.
-- The duration currently comes from the recording timer; it is not yet stored as a first-class attachment field in chat history.
+- The recording composer draws a live amplitude waveform while recording and reviewing. Samples are temporary UI state; a waveform is not yet reconstructed for received recordings.
+- Recording validation now reads the actual duration from the saved M4A container when available, and received playback reads the media duration for seeking. A separate duration field is not yet stored in the chat message/attachment record.
 
 ### Privacy and notifications
 - Read receipts can be turned on or off from the conversation menu.
@@ -35,10 +35,14 @@ Implemented privacy and notification behavior:
 - The direct-chat header shows the blocked state and offers block/unblock and mute/unmute controls. Group information has its own mute/unmute alert control.
 - Voice-note recording can be reviewed before sending. Playback and review now include seeking and 1×, 1.5× and 2× speed controls.
 
-Remaining privacy/product work:
-- A local metadata store now records pending contact requests, supports accept/decline/block transitions, and adds accepted peer IDs to the existing saved-People list. However, incoming-message routing does not yet place unknown senders into this store, and there is no unknown-sender request screen or report workflow. Do not describe contact requests as complete.
-- Profile photo/About visibility controls and disappearing-message timers are not complete.
-- Group membership is filtered for blocked peers at delivery time; the underlying saved group roster is not automatically rewritten when a member is blocked.
+Additional privacy and safety work now present on this branch:
+- Verified unknown peers who are not already trusted are held in the existing durable nearby inbox and represented by local contact-request cards. Accept adds the stable ID to the saved People list and replays the held message; decline discards held messages; block updates the blocked-ID list and discards them.
+- Contact requests now include a local report action with reasons for spam, harassment, impersonation, unsafe content or other. Reports are saved on this phone only; there is no remote reporting service or moderator inbox.
+- Profile-photo and About visibility choices can be saved locally as Everyone, Contacts or Nobody. Profile sharing does not yet publish/enforce these choices on other devices.
+- A default disappearing-message duration can be saved for new direct messages. New messages store a local expiry time, and expired messages are removed from local history when the app resumes. This does not delete the other person's copy, and there is no remote expiry acknowledgement.
+- Group information now shows member identities and gives the verified local owner a Remove control. The owner saves the updated roster and sends it to remaining members. The removed device is not yet sent a dedicated removal notice, so full remote removal/revocation is not claimed.
+- A Shared media and files screen filters received files on this phone into photos, videos, audio and other files. It is a local received-file library, not yet a per-conversation media gallery.
+- Group membership is filtered for blocked peers at delivery time; blocking does not automatically rewrite every saved group roster.
 
 ### People
 - One search field filters saved NeaRer IDs, nearby discoveries, trusted people and local phone contacts.
@@ -67,10 +71,4 @@ Remaining privacy/product work:
 
 ## Additional policy foundation added on 2026-12-04
 
-The branch now contains `ChatPrivacyPolicy` and focused JVM tests for:
-- placing only verified, unknown, non-blocked peers into a contact-request state;
-- allowing a pending request to transition once to an accepted, declined or blocked state;
-- separate profile-photo and About visibility rules for everyone, trusted contacts or nobody;
-- local disappearing-message expiry windows of 24 hours, 7 days or 90 days, measured from local receive time with overflow protection.
-
-**Integration boundary:** these are tested policy foundations, not finished user-facing features. They are not yet connected to persistent request storage, the unknown-sender inbox/report UI, profile settings, message-history expiry, or automatic cleanup. No remote deletion or cross-device expiry guarantee is claimed. Keep Chats open until those integrations and their end-to-end tests are complete.
+The branch contains tested rules for contact-request eligibility and transitions, profile visibility, local expiry and owner-only group member removal. The UI and local persistence integrations listed above are implemented on the feature branch. The report queue is device-local only, profile visibility is not yet enforced by profile sync, expiry is local-only, and group removal does not yet notify the removed device. Keep these boundaries visible during review.
