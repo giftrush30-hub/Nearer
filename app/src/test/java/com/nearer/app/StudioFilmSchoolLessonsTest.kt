@@ -52,7 +52,7 @@ class StudioFilmSchoolLessonsTest {
         assertTrue(lesson.practice.contains("open it again"))
     }
 
-    @Test fun 3dAppearanceLessonClearlyDisclosesPreviewAndExportDifference() {
+    @Test fun threeDAppearanceLessonClearlyDisclosesPreviewAndExportDifference() {
         val lesson = StudioFilmSchoolLessons.all.first { it.id == "3d-character-appearance" }
         assertTrue(lesson.steps.any { it.contains("Opacity") })
         assertTrue(lesson.steps.any { it.contains("Oval Mask") })
