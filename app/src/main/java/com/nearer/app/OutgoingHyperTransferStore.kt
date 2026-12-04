@@ -23,7 +23,8 @@ internal class OutgoingHyperTransferStore(private val directory: File) {
         val sizeBytes: Long,
         val mimeType: String?,
         val sha256: String,
-        val sourceFile: File
+        val sourceFile: File,
+        val userPaused: Boolean = false
     )
 
     @Synchronized
@@ -62,6 +63,7 @@ internal class OutgoingHyperTransferStore(private val directory: File) {
             record.mimeType?.let { setProperty("mimeType", it) }
             setProperty("sha256", record.sha256)
             setProperty("sourceName", record.sourceFile.name)
+            setProperty("userPaused", record.userPaused.toString())
         }
         val target = recordFile(transferId)
         val temp = File(directory, target.name + ".tmp")
@@ -78,6 +80,35 @@ internal class OutgoingHyperTransferStore(private val directory: File) {
             throw IllegalStateException("Could not commit outgoing transfer record")
         }
         return record
+    }
+
+    @Synchronized
+    fun setUserPaused(transferId: String, paused: Boolean): Boolean {
+        val target = recordFile(transferId)
+        if (!target.isFile) return false
+        return try {
+            val properties = Properties()
+            FileInputStream(target).use { properties.load(it) }
+            if (properties.getProperty("version") != "1" ||
+                properties.getProperty("transferId") != transferId) return false
+            properties.setProperty("userPaused", paused.toString())
+            val temp = File(directory, target.name + ".tmp")
+            FileOutputStream(temp).use { output ->
+                properties.store(output, "NeaRer durable outgoing HyperTransfer")
+                output.fd.sync()
+            }
+            if (target.exists() && !target.delete()) {
+                temp.delete()
+                return false
+            }
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                return false
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Synchronized
@@ -125,6 +156,7 @@ internal class OutgoingHyperTransferStore(private val directory: File) {
         val mimeType = p.getProperty("mimeType")
         val sha = p.getProperty("sha256") ?: return null
         val sourceName = p.getProperty("sourceName") ?: return null
+        val userPaused = p.getProperty("userPaused")?.toBooleanStrictOrNull() ?: false
         if (file.name != recordFile(transferId).name ||
             NeaRerIdentity.normalize(peerId) != peerId ||
             !sha.matches(SHA256) || size < 0L ||
@@ -134,7 +166,7 @@ internal class OutgoingHyperTransferStore(private val directory: File) {
         if (!hash(source).equals(sha, ignoreCase = true)) return null
         val item = TransferBundleItem(itemId, relativePath, displayName, size, mimeType)
         if (TransferBundleManifest(transferId, listOf(item)).validationErrors().isNotEmpty()) return null
-        Record(transferId, peerId, itemId, relativePath, displayName, size, mimeType, sha.lowercase(), source)
+        Record(transferId, peerId, itemId, relativePath, displayName, size, mimeType, sha.lowercase(), source, userPaused)
         } catch (_: Exception) {
             null
         }
