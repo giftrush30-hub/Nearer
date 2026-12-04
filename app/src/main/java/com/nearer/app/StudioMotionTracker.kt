@@ -4,7 +4,10 @@ package com.nearer.app
 internal data class StudioGrayFrame(val width: Int, val height: Int, val pixels: ByteArray) {
     init {
         require(width > 0 && height > 0)
-        require(pixels.size == width * height)
+        val pixelCount = width.toLong() * height.toLong()
+        require(pixelCount <= Int.MAX_VALUE && pixels.size.toLong() == pixelCount) {
+            "Frame pixel data must match its dimensions."
+        }
     }
 
     fun value(x: Int, y: Int): Int = pixels[y * width + x].toInt() and 0xFF
@@ -48,12 +51,13 @@ internal object StudioTemplateMotionTracker {
         require(minimumConfidence.isFinite() && minimumConfidence in 0f..1f)
 
         val first = frames.first()
-        val margin = patchRadius + searchRadius
-        require(first.width > margin * 2 + 1 && first.height > margin * 2 + 1) {
-            "Frames are too small for the selected patch and search radius."
+        require(first.width > patchRadius * 2 && first.height > patchRadius * 2) {
+            "Frames are too small for the selected patch radius."
         }
-        var x = (startX * (first.width - 1)).toInt().coerceIn(margin, first.width - margin - 1)
-        var y = (startY * (first.height - 1)).toInt().coerceIn(margin, first.height - margin - 1)
+        // Keep the exact point the user selected. Search radius is not a reason to move
+        // the starting point inward; candidate bounds are clipped safely on every frame.
+        var x = (startX * (first.width - 1)).toInt().coerceIn(patchRadius, first.width - patchRadius - 1)
+        var y = (startY * (first.height - 1)).toInt().coerceIn(patchRadius, first.height - patchRadius - 1)
         val side = patchRadius * 2 + 1
         val template = DoubleArray(side * side)
         val candidate = DoubleArray(side * side)

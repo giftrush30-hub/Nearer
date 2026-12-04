@@ -43,6 +43,17 @@ class StudioMotionTrackerTest {
         assertFalse(result.points.last().isTracked)
     }
 
+    @Test fun keepsTheUsersStartingPointNearTheFrameEdge() {
+        val result = StudioTemplateMotionTracker.track(
+            listOf(frame(4, 20), frame(5, 20)),
+            startX = 4f / 47f, startY = 20f / 47f,
+            patchRadius = 4, searchRadius = 12, minimumConfidence = 0.8f
+        )
+        assertNull(result.lostAtFrame)
+        assertEquals(4f / 47f, result.points.first().x, 0.001f)
+        assertEquals(5f / 47f, result.points.last().x, 0.001f)
+    }
+
     @Test fun rejectsInvalidFrameDimensionsAndTrackingSettings() {
         val frame = frame(20, 20)
         val otherSize = StudioGrayFrame(32, 32, ByteArray(32 * 32))
@@ -57,10 +68,16 @@ class StudioMotionTrackerTest {
         }.isFailure)
     }
 
-    @Test fun rejectsFramesTooSmallForSearchWindow() {
-        val tiny = StudioGrayFrame(12, 12, ByteArray(12 * 12))
+    @Test fun rejectsFramesTooSmallForPatch() {
+        val tiny = StudioGrayFrame(8, 8, ByteArray(8 * 8))
         assertTrue(runCatching {
             StudioTemplateMotionTracker.track(listOf(tiny), 0.5f, 0.5f, patchRadius = 4, searchRadius = 12)
+        }.isFailure)
+    }
+
+    @Test fun rejectsPixelCountsThatOverflowAnArrayIndex() {
+        assertTrue(runCatching {
+            StudioGrayFrame(Int.MAX_VALUE, 2, ByteArray(0))
         }.isFailure)
     }
 }
