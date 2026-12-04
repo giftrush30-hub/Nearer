@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import kotlin.math.ceil
 
 internal data class StudioSampledMotionFrames(
@@ -53,10 +54,20 @@ internal object StudioMotionTrackFrameSampler {
             retriever.setDataSource(context, uri)
             repeat(frameCount) { index ->
                 val sourceTimeMs = Math.addExact(sourceStartMs, Math.multiplyExact(index.toLong(), intervalMs))
-                val bitmap = retriever.getFrameAtTime(
-                    Math.multiplyExact(sourceTimeMs, 1_000L),
-                    MediaMetadataRetriever.OPTION_CLOSEST
-                ) ?: error("NeaRer could not read video frame ${index + 1}. Try another clip or trim a shorter part.")
+                val presentationTimeUs = Math.multiplyExact(sourceTimeMs, 1_000L)
+                // Decode the first frame once to learn the video's displayed shape. On
+                // Android 8.1+, ask the retriever to scale later frames during decoding,
+                // rather than allocating a full-resolution bitmap for every sample.
+                val bitmap = if (index > 0 && Build.VERSION.SDK_INT >= 27) {
+                    retriever.getScaledFrameAtTime(
+                        presentationTimeUs,
+                        MediaMetadataRetriever.OPTION_CLOSEST,
+                        targetWidth,
+                        targetHeight
+                    ) ?: retriever.getFrameAtTime(presentationTimeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                } else {
+                    retriever.getFrameAtTime(presentationTimeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                } ?: error("NeaRer could not read video frame ${index + 1}. Try another clip or trim a shorter part.")
                 try {
                     if (index == 0) {
                         val scale = minOf(
