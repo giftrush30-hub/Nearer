@@ -56,7 +56,7 @@ internal object ReceivedFileCatalogPolicy {
     fun encode(entries: List<ReceivedFileCatalogEntry>): String {
         val unique = LinkedHashMap<String, ReceivedFileCatalogEntry>()
         entries.forEach { entry ->
-            val valid = create(entry.displayName, entry.relativePath, entry.sizeBytes, entry.modifiedAt, entry.isAppBundle)
+            val valid = create(entry.displayName, entry.relativePath, entry.sizeBytes, entry.modifiedAt, entry.isAppBundle, entry.conversationId)
                 ?: return@forEach
             unique[valid.relativePath] = valid
         }
