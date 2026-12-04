@@ -18,6 +18,8 @@ class ChatPrivacyPolicyTest {
         assertEquals(ChatPrivacyPolicy.RequestState.ACCEPTED, accepted?.state)
         assertNull(ChatPrivacyPolicy.transitionRequest(accepted!!, ChatPrivacyPolicy.RequestState.DECLINED))
         assertNull(ChatPrivacyPolicy.transitionRequest(request, ChatPrivacyPolicy.RequestState.PENDING))
+        assertEquals(ChatPrivacyPolicy.RequestState.DECLINED, ChatPrivacyPolicy.transitionRequest(request, ChatPrivacyPolicy.RequestState.DECLINED)?.state)
+        assertEquals(ChatPrivacyPolicy.RequestState.BLOCKED, ChatPrivacyPolicy.transitionRequest(request, ChatPrivacyPolicy.RequestState.BLOCKED)?.state)
     }
 
     @Test fun profileVisibilityIsIndependentForPhotoAndAbout() {
