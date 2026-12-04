@@ -40,7 +40,7 @@ Additional privacy and safety work now present on this branch:
 - Contact requests now include a local report action with reasons for spam, harassment, impersonation, unsafe content or other. Reports are saved on this phone only; there is no remote reporting service or moderator inbox.
 - Profile-photo and About visibility choices can be saved locally as Everyone, Contacts or Nobody. Profile sharing does not yet publish/enforce these choices on other devices.
 - A default disappearing-message duration can be saved for new direct messages. New messages store a local expiry time, and expired messages are removed from local history when the app resumes. This does not delete the other person's copy, and there is no remote expiry acknowledgement.
-- Group information now shows member identities and gives the verified local owner a Remove control. The owner saves the updated roster and sends it to remaining members. The removed device is not yet sent a dedicated removal notice, so full remote removal/revocation is not claimed.
+- Group information shows member identities and gives the verified owner a Remove control. The owner saves the roster, sends an authenticated removal notice to the removed member when reachable, and sends the updated roster to remaining members. The removed phone deletes its local group and group history after accepting that notice. Offline removal notices are not durably retried.
 - A Shared media and files screen filters received files on this phone into photos, videos, audio and other files. It is a local received-file library, not yet a per-conversation media gallery.
 - Group membership is filtered for blocked peers at delivery time; blocking does not automatically rewrite every saved group roster.
 
