@@ -1164,7 +1164,7 @@ class MainActivity : ComponentActivity() {
                     onSendFiles = ::sendFiles,
                     onSendFolder = ::prepareAndSendFolder,
                     connectedNearbyPeers = connectedNearbyPeers.toMap(),
-                    groupShareProgress = groupShareProgress,
+                    groupShareProgress = groupShareProgress.values.toList(),
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onClearGroupShareSelection = { pendingGroupShareEndpoints = emptyList() },
                     onCancelTransfer = ::cancelOutgoingFileTransfer,
