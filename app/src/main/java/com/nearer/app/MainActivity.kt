@@ -4197,7 +4197,7 @@ class MainActivity : ComponentActivity() {
                         }
                         val results = nearbyTransport?.sendBundleToPeers(endpoints, "Shared files", bundleSources).orEmpty()
                         val accepted = results.filterValues { it }.keys
-                        groupShareProgress.keys.filter { it !in accepted }.forEach(groupShareProgress::remove)
+                        groupShareProgress.keys.filter { it !in accepted }.forEach { endpoint -> groupShareProgress.remove(endpoint) }
                         pendingGroupShareEndpoints = emptyList()
                         if (accepted.isNotEmpty()) {
                             outgoingTransferId = "group:preparing"
