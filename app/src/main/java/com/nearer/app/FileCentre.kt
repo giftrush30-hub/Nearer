@@ -36,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -431,6 +432,16 @@ internal fun FileCentreScreen(
     onFindNearby: () -> Unit,
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
+    activeTransferName: String = "",
+    transferProgress: Float = 0f,
+    transferStatus: String = "",
+    transferIsIncoming: Boolean = false,
+    transferPaused: Boolean = false,
+    canPauseTransfer: Boolean = false,
+    canResumeTransfer: Boolean = false,
+    onPauseTransfer: () -> Unit = {},
+    onResumeTransfer: () -> Unit = {},
+    groupProgress: List<SharePeerProgress> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -805,6 +816,41 @@ internal fun FileCentreScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint),
                 shape = RoundedCornerShape(12.dp)
             ) { Text(if (gridMode) "List" else "Grid") }
+        }
+        if (activeTransferName.isNotBlank()) {
+            ShareTransferProgressCard(
+                fileName = activeTransferName,
+                progress = transferProgress,
+                status = transferStatus,
+                incoming = transferIsIncoming,
+                paused = transferPaused,
+                canPause = canPauseTransfer,
+                canResume = canResumeTransfer,
+                onPause = onPauseTransfer,
+                onResume = onResumeTransfer
+            )
+        }
+        if (groupProgress.isNotEmpty()) {
+            Surface(shape = RoundedCornerShape(18.dp), color = Panel, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("GROUP TRANSFERS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    groupProgress.forEach { item ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(item.peerName, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                Text("${(item.progress.coerceIn(0f, 1f) * 100).toInt()}%", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            LinearProgressIndicator(
+                                progress = item.progress.coerceIn(0f, 1f),
+                                modifier = Modifier.fillMaxWidth().height(5.dp),
+                                color = Gold,
+                                trackColor = Panel.copy(alpha = 0.7f)
+                            )
+                            Text(item.status, color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
         }
         OutlinedTextField(
             value = search,
