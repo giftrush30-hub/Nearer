@@ -3235,9 +3235,16 @@ class MainActivity : ComponentActivity() {
             .put("code", code)
             .put("ownerPeerId", localPeerId)
             .put("memberPeerId", peerId)
-        nearbyTransport?.sendToPeerIds("NR_COMMUNITY:$removalPacket", setOf(peerId))
+        val removalQueued = nearbyTransport?.sendDurableToPeerIds(
+            "NR_COMMUNITY:$removalPacket",
+            setOf(peerId)
+        ) == true
         sendGroupMembers(code, updated.memberPeerIds.toSet())
-        communityNotice = "Member removed. NeaRer sent a removal notice when that person was reachable and updated the remaining members."
+        communityNotice = if (removalQueued) {
+            "Member removed. The private removal notice is safely queued for that NeaRer ID, even if the person is offline. The remaining members' updated roster is queued too."
+        } else {
+            "Member removed on this phone. NeaRer could not queue a private notice for that ID; the updated group is saved locally."
+        }
     }
 
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null) {
@@ -3254,7 +3261,7 @@ class MainActivity : ComponentActivity() {
             .put("memberPeerIds", JSONArray(group.memberPeerIds))
         // A roster contains private membership metadata. Send only to authenticated
         // stable identities already recorded in this group's member roster.
-        nearbyTransport?.sendToPeerIds("NR_COMMUNITY:$packet", recipients)
+        nearbyTransport?.sendDurableToPeerIds("NR_COMMUNITY:$packet", recipients)
     }
 
     private fun syncCommunityRostersForPeer(peerId: String) {
