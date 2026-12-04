@@ -17,7 +17,12 @@ internal object BlockedPeerPolicy {
     }
 
     fun add(stableId: String?, blockedIds: Set<String>): Set<String> {
-        val normalized = normalize(stableId) ?: return blockedIds.toSet()
+        val normalized = normalize(stableId) ?: return blockedIds.mapNotNull(::normalize).toSet()
         return blockedIds.mapNotNull(::normalize).toSet() + normalized
+    }
+
+    fun remove(stableId: String?, blockedIds: Set<String>): Set<String> {
+        val normalized = normalize(stableId) ?: return blockedIds.mapNotNull(::normalize).toSet()
+        return blockedIds.mapNotNull(::normalize).toSet() - normalized
     }
 }
