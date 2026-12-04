@@ -391,9 +391,11 @@ class NearbyTransportService : Service() {
 
         override fun onFileReceived(id: String, name: String, file: File) {
             val peerId = nearbyTransport.stableIdentityForEndpoint(id)
-            if (!mayAcceptIncomingPeer(peerId)) {
+            val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+                .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+            if (BlockedPeerPolicy.isBlocked(peerId, blockedIds)) {
                 file.delete()
-                uiListener?.onFileStatus("A completed file from an unverified or blocked person was deleted.")
+                uiListener?.onFileStatus("A completed file from a blocked person was deleted.")
                 return
             }
             uiListener?.onFileReceived(id, name, file)
