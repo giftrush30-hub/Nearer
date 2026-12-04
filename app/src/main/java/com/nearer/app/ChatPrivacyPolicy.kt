@@ -82,6 +82,26 @@ internal object ChatPrivacyPolicy {
     }
 
     /**
+     * Final gate for a future profile-share transport. Callers must provide the
+     * authenticated stable identity and current block list; a visibility setting
+     * must never override failed identity verification or a block.
+     */
+    fun canShareProfileField(
+        field: ProfileField,
+        visibility: ProfileVisibility,
+        ownerPeerId: String?,
+        viewerPeerId: String?,
+        identityVerified: Boolean,
+        trustedPeerIds: Set<String>,
+        blockedPeerIds: Set<String>
+    ): Boolean {
+        if (!identityVerified) return false
+        val viewer = normalizePeerId(viewerPeerId) ?: return false
+        if (blockedPeerIds.any { normalizePeerId(it) == viewer }) return false
+        return canViewProfileField(field, visibility, ownerPeerId, viewer, trustedPeerIds)
+    }
+
+    /**
      * Expiry is based on the recipient's local receive time, not an untrusted remote clock.
      * This computes local visibility only; it does not remotely delete a message.
      */
