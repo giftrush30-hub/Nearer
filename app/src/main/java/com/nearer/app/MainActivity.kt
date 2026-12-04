@@ -2633,6 +2633,7 @@ class MainActivity : ComponentActivity() {
                 it.senderPeerId != localPeerId && it.readReceiptSentAt <= 0L
         }.groupBy { it.senderPeerId }
         pending.forEach { (authorPeerId, authorMessages) ->
+            if (isBlockedChatPeer(authorPeerId)) return@forEach
             authorMessages.chunked(ChatReadReceiptPolicy.MAX_MESSAGE_IDS).forEach { batch ->
                 val packet = JSONObject()
                     .put("type", "group_read_receipt")
@@ -2748,6 +2749,10 @@ class MainActivity : ComponentActivity() {
         }
         val id = UUID.randomUUID().toString()
         val targetPeerId = selectedMeshRecipientId ?: hybridConnectedStableId
+        if (isBlockedChatPeer(targetPeerId)) {
+            chatNotice = "This person is blocked. Unblock them before sending a message."
+            return
+        }
         val conversationIdForReply = targetPeerId ?: connectedDeviceName?.let { "direct:$it" }.orEmpty()
         val replyQuote = if (replyTarget != null) ChatReplyPolicy.createQuote(
             replyTarget, conversationIdForReply, if (replyTarget.outgoing) displayName else replyTarget.conversationName
