@@ -4201,15 +4201,26 @@ class MainActivity : ComponentActivity() {
                 }
                 if (selectedForNearby) {
                     if (pendingGroupShareEndpoints.isNotEmpty()) {
-                        val endpoints = pendingGroupShareEndpoints.distinct().filter { it in connectedNearbyPeers }
+                        val endpoints = pendingGroupShareEndpoints.distinct()
+                        val activeEndpoints = endpoints.filter { it in connectedNearbyPeers }
                         groupShareProgress.clear()
                         endpoints.forEach { endpoint ->
                             val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
-                            groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, "Getting files ready")
+                            val status = if (endpoint in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
+                            groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status)
                         }
-                        val results = nearbyTransport?.sendBundleToPeers(endpoints, "Shared files", bundleSources).orEmpty()
+                        val results = nearbyTransport?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
                         val accepted = results.filterValues { it }.keys
-                        groupShareProgress.keys.filter { it !in accepted }.forEach { endpoint -> groupShareProgress.remove(endpoint) }
+                        endpoints.filter { it !in accepted }.forEach { endpoint ->
+                            val previous = groupShareProgress[endpoint] ?: SharePeerProgress(
+                                connectedNearbyPeers[endpoint] ?: "Nearby phone", "Shared files", 0f, "Not sent"
+                            )
+                            if (endpoint !in activeEndpoints) {
+                                groupShareProgress[endpoint] = previous.copy(status = "Not sent: phone disconnected")
+                            } else {
+                                groupShareProgress[endpoint] = previous.copy(status = "Not sent: could not start")
+                            }
+                        }
                         pendingGroupShareEndpoints = emptyList()
                         if (accepted.isNotEmpty()) {
                             outgoingTransferId = "group:preparing"
@@ -4217,7 +4228,8 @@ class MainActivity : ComponentActivity() {
                             outgoingTransferPaused = false
                             chatNotice = "Preparing to share with ${accepted.size} phones. Each phone has its own progress."
                         } else {
-                            chatNotice = "None of the selected phones could start the transfer. Reconnect and try again."
+                            outgoingTransferId = null
+                            chatNotice = "No files were sent. Check the phones marked Not sent and try again."
                         }
                         return@runOnUiThread
                     }
