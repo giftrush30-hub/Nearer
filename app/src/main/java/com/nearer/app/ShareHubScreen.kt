@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,9 @@ private val ShareMuted = Color(0xFFA8B6C9)
 @Composable
 fun NeaRerShareHub(
     apps: List<ShareableApp>,
+    recentTransfers: List<String>,
+    onOpenFiles: () -> Unit,
+    onOpenReceive: () -> Unit,
     appsLoading: Boolean,
     appNotice: String,
     onLoadApps: () -> Unit,
@@ -63,43 +67,94 @@ fun NeaRerShareHub(
     val canSendToAnyAndroidPhone = selectedApps.isNotEmpty() && selectedApps.all { it.packageFiles.size == 1 }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Surface(shape = RoundedCornerShape(24.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(shape = RoundedCornerShape(28.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("NEARER SHARE HUB", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        Text("Share with any phone.", color = ShareWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Nearby NeaRer transfers and browser downloads for everyone else.", color = ShareMuted, fontSize = 12.sp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("NEARER SHARE", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text("Send and receive anything.", color = ShareWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+                        Text("Fast, simple sharing — even without internet.", color = ShareMuted, fontSize = 12.sp)
                     }
-                    Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF263F61), modifier = Modifier.size(48.dp)) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.size(50.dp)) {
                         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Text("N", color = ShareGold, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                            Text("N", color = ShareGold, fontSize = 27.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF203858), modifier = Modifier.weight(1f)) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text("01  NEARBY", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("Send to NeaRer", color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier.weight(1f).height(94.dp).clickable(onClick = onOpenFiles),
+                        shape = RoundedCornerShape(20.dp), color = ShareGold
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("↗", color = ShareMidnight, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Send", color = ShareMidnight, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("Choose files", color = ShareMidnight, fontSize = 11.sp)
+                            }
                         }
                     }
-                    Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF203858), modifier = Modifier.weight(1f)) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text("02  OPEN SEND", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("Send without the app", color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Surface(
+                        modifier = Modifier.weight(1f).height(94.dp).clickable(onClick = onOpenReceive),
+                        shape = RoundedCornerShape(20.dp), color = SharePanel
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("↙", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Receive", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Text("Find a nearby phone", color = ShareMuted, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
             }
         }
 
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("Find what you want to share", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            val categories = listOf(
+                listOf("▧" to "Photos", "▶" to "Videos", "♫" to "Music"),
+                listOf("APP" to "Apps", "PDF" to "Documents", "•••" to "Other files")
+            )
+            categories.forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    rowItems.forEach { (symbol, label) ->
+                        Surface(
+                            modifier = Modifier.weight(1f).height(76.dp).clickable(onClick = onOpenFiles),
+                            shape = RoundedCornerShape(17.dp), color = SharePanel
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(symbol, color = ShareGold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(label, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (recentTransfers.isNotEmpty()) {
+            Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Recent transfers", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("On this phone", color = ShareMuted, fontSize = 10.sp)
+                    }
+                    recentTransfers.take(3).forEach { item ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("↗", color = ShareGold, fontSize = 16.sp)
+                            Text(item, color = ShareMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 9.dp))
+                        }
+                    }
+                }
+            }
+        }
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("PHONE FOLDERS • PICK FILES", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("Browse folders on this phone.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("PHONE FOLDERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Choose files from a folder.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Choose a folder in Android, then select the files you want to send. NeaRer reads only the files you select.",
+                    "Pick a folder, then choose the files you want to share. NeaRer only reads what you select.",
                     color = ShareMuted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -109,7 +164,7 @@ fun NeaRerShareHub(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                ) { Text("Browse phone folders", fontWeight = FontWeight.Bold) }
+                ) { Text("Choose a folder", fontWeight = FontWeight.Bold) }
                 if (folderNotice.isNotBlank()) {
                     Text(folderNotice, color = ShareMint, fontSize = 11.sp, lineHeight = 16.sp)
                 }
@@ -124,9 +179,9 @@ fun NeaRerShareHub(
 
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("OPENSEND • NO APP REQUIRED", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("Let any phone receive your files.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("NeaRer creates a temporary local Wi-Fi network and a private download page. The receiver joins the network and opens the link in their browser. No mobile data is needed. Android and iPhone can receive ordinary files; only Android can install APK apps.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("SHARE WITHOUT THE APP", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Share with a phone that does not have NeaRer.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("NeaRer makes a temporary Wi-Fi link. The other person opens it in a browser to get the files. No mobile data is needed.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
                     onClick = onPickOpenSendFiles,
                     modifier = Modifier.fillMaxWidth(),
@@ -158,9 +213,9 @@ fun NeaRerShareHub(
 
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("APPSHARE • SHARE INSTALLED APPS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("Send an app, not just a file.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Choose an installed Android app and send its complete install package to a connected NeaRer phone. Some apps contain multiple split APK files; NeaRer keeps them together.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("SHARE APPS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Share an app from your phone.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Choose an app to share its install files. Some apps have more than one part; NeaRer keeps those parts together.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
                     onClick = onLoadApps,
                     modifier = Modifier.fillMaxWidth(),
