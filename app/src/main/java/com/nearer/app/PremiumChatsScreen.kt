@@ -118,6 +118,21 @@ internal fun PremiumChatsScreen(
         return
     }
 
+    val context = LocalContext.current
+    val inboxPreferences = remember { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
+    var blockedPeerIds by remember { mutableStateOf(inboxPreferences.getStringSet("blocked_peer_ids", emptySet()).orEmpty().toSet()) }
+    var pendingBlockPeerId by remember { mutableStateOf<String?>(null) }
+    val activePeerId = selectedMeshRecipientId ?: connectedPeerStableId
+    val activePeerBlocked = BlockedPeerPolicy.isBlocked(activePeerId, blockedPeerIds)
+    fun toggleBlockedPeer(peerId: String) {
+        blockedPeerIds = if (BlockedPeerPolicy.isBlocked(peerId, blockedPeerIds)) {
+            BlockedPeerPolicy.remove(peerId, blockedPeerIds)
+        } else {
+            BlockedPeerPolicy.add(peerId, blockedPeerIds)
+        }
+        inboxPreferences.edit().putStringSet("blocked_peer_ids", HashSet(blockedPeerIds)).apply()
+    }
+
     LaunchedEffect(selectedMeshRecipientId, chatReady, messages.size, isChatVisible) {
         if (isChatVisible && (chatReady || selectedMeshRecipientId != null)) {
             onMarkConversationRead(selectedMeshRecipientId)
@@ -126,15 +141,15 @@ internal fun PremiumChatsScreen(
     var typingSignalActive by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     val latestChatVisibility = androidx.compose.runtime.rememberUpdatedState(isChatVisible)
     val latestChatReady = androidx.compose.runtime.rememberUpdatedState(chatReady)
-    LaunchedEffect(draft, selectedMeshRecipientId) {
-        if (draft.isBlank() || !latestChatReady.value || !latestChatVisibility.value) {
+    LaunchedEffect(draft, selectedMeshRecipientId, activePeerBlocked) {
+        if (draft.isBlank() || !latestChatReady.value || !latestChatVisibility.value || activePeerBlocked) {
             if (typingSignalActive) {
                 onTyping(false)
                 typingSignalActive = false
             }
         } else {
             delay(300)
-            if (!latestChatVisibility.value || !latestChatReady.value) return@LaunchedEffect
+            if (!latestChatVisibility.value || !latestChatReady.value || activePeerBlocked) return@LaunchedEffect
             onTyping(true)
             typingSignalActive = true
             delay(1_800)
@@ -142,8 +157,8 @@ internal fun PremiumChatsScreen(
             typingSignalActive = false
         }
     }
-    DisposableEffect(selectedMeshRecipientId, isChatVisible, chatReady) {
-        if ((!isChatVisible || !chatReady) && typingSignalActive) {
+    DisposableEffect(selectedMeshRecipientId, isChatVisible, chatReady, activePeerBlocked) {
+        if ((!isChatVisible || !chatReady || activePeerBlocked) && typingSignalActive) {
             onTyping(false)
             typingSignalActive = false
         }
@@ -160,20 +175,8 @@ internal fun PremiumChatsScreen(
     var pendingForwardMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var showMessageSearch by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     var messageSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
-    val context = LocalContext.current
-    val inboxPreferences = remember { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var savedMessageIds by remember { mutableStateOf(inboxPreferences.getStringSet("saved_message_ids", emptySet()).orEmpty().toSet()) }
     var mutedPeerIds by remember { mutableStateOf(inboxPreferences.getStringSet("muted_peer_ids", emptySet()).orEmpty().toSet()) }
-    var blockedPeerIds by remember { mutableStateOf(inboxPreferences.getStringSet("blocked_peer_ids", emptySet()).orEmpty().toSet()) }
-    var pendingBlockPeerId by remember { mutableStateOf<String?>(null) }
-    fun toggleBlockedPeer(peerId: String) {
-        blockedPeerIds = if (BlockedPeerPolicy.isBlocked(peerId, blockedPeerIds)) {
-            BlockedPeerPolicy.remove(peerId, blockedPeerIds)
-        } else {
-            BlockedPeerPolicy.add(peerId, blockedPeerIds)
-        }
-        inboxPreferences.edit().putStringSet("blocked_peer_ids", HashSet(blockedPeerIds)).apply()
-    }
     fun toggleMutedPeer(peerId: String) {
         mutedPeerIds = ChatMutePolicy.toggle(mutedPeerIds, peerId)
         inboxPreferences.edit().putStringSet("muted_peer_ids", HashSet(mutedPeerIds)).apply()
@@ -263,8 +266,6 @@ internal fun PremiumChatsScreen(
         )
     }
 
-    val activePeerId = selectedMeshRecipientId ?: connectedPeerStableId
-    val activePeerBlocked = BlockedPeerPolicy.isBlocked(activePeerId, blockedPeerIds)
     val selectedRecipient = meshRecipients.firstOrNull { it.peerId == selectedMeshRecipientId }
     val selectedRecipientUnavailable = selectedMeshRecipientId != null && selectedRecipient == null
     val chatAvailable = selectedRecipient != null || (selectedMeshRecipientId == null && chatReady)
