@@ -173,16 +173,29 @@ internal fun NeaRerShareHub(
         Surface(shape = RoundedCornerShape(28.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("NEARER SHARE", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text("Send and receive anything.", color = ShareWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-                        Text("Fast, simple sharing — even without internet.", color = ShareMuted, fontSize = 12.sp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("NEARER SHARE", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                        Text("Share anything.\nStay close.", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp)
+                        Text("Quick, easy sharing — with or without internet.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.15f)) {
+                                Text("●", color = ShareMint, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                            }
+                            Text("Phone to phone • Your files stay yours", color = ShareMuted, fontSize = 9.sp)
+                        }
                     }
-                    Image(
-                        painter = painterResource(R.drawable.nearer_logo),
-                        contentDescription = "NeaRer",
-                        modifier = Modifier.size(50.dp)
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Image(
+                            painter = painterResource(R.drawable.nearer_logo),
+                            contentDescription = "NeaRer",
+                            modifier = Modifier.size(46.dp)
+                        )
+                        ShareConnectionRadar(
+                            scanning = true,
+                            connected = connectedPeers.isNotEmpty(),
+                            modifier = Modifier.size(70.dp)
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
@@ -190,10 +203,12 @@ internal fun NeaRerShareHub(
                         shape = RoundedCornerShape(20.dp), color = ShareGold
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Text("↗", color = ShareMidnight, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Surface(shape = RoundedCornerShape(13.dp), color = ShareMidnight.copy(alpha = 0.10f)) {
+                                Text("↗", color = ShareMidnight, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Send", color = ShareMidnight, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                                Text("Choose files", color = ShareMidnight, fontSize = 11.sp)
+                                Text("Send files", color = ShareMidnight, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Photos, videos, apps and more", color = ShareMidnight.copy(alpha = 0.78f), fontSize = 9.sp)
                             }
                         }
                     }
@@ -202,10 +217,12 @@ internal fun NeaRerShareHub(
                         shape = RoundedCornerShape(20.dp), color = SharePanel
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Text("↙", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Surface(shape = RoundedCornerShape(13.dp), color = ShareWhite.copy(alpha = 0.09f)) {
+                                Text("↙", color = ShareMint, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Receive", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                                Text("Find a nearby phone", color = ShareMuted, fontSize = 11.sp)
+                                Text("Receive files", color = ShareWhite, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("From a nearby phone", color = ShareMuted, fontSize = 9.sp)
                             }
                         }
                     }
@@ -324,8 +341,11 @@ internal fun NeaRerShareHub(
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("Find what you want to share", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Everything you can share", color = ShareWhite, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Pick a type to find it quickly.", color = ShareMuted, fontSize = 11.sp)
+            }
             val categories = listOf(
                 listOf(Triple("▧", "Photos", FileCentreCategory.PICTURES), Triple("▶", "Videos", FileCentreCategory.VIDEOS), Triple("♫", "Music", FileCentreCategory.MUSIC)),
                 listOf(Triple("APP", "Apps", FileCentreCategory.APPS), Triple("PDF", "Documents", FileCentreCategory.DOCUMENTS), Triple("•••", "Other files", FileCentreCategory.OTHER))
@@ -334,12 +354,14 @@ internal fun NeaRerShareHub(
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     rowItems.forEach { (symbol, label, category) ->
                         Surface(
-                            modifier = Modifier.weight(1f).height(76.dp).clickable { onOpenFiles(category) },
+                            modifier = Modifier.weight(1f).height(86.dp).clickable { onOpenFiles(category) },
                             shape = RoundedCornerShape(17.dp), color = SharePanel
                         ) {
-                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(symbol, color = ShareGold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                Text(label, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Column(Modifier.padding(horizontal = 11.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(shape = RoundedCornerShape(11.dp), color = ShareMidnight.copy(alpha = 0.9f)) {
+                                    Text(symbol, color = ShareGold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                                }
+                                Text(label, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
