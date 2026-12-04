@@ -406,8 +406,9 @@ class MainActivity : ComponentActivity() {
                     val stableSenderId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
                     if (BlockedPeerPolicy.normalize(stableSenderId) == null || isBlockedChatPeer(stableSenderId)) {
                         chatNotice = "A message from an unverified or blocked person was ignored."
-                        if (BlockedPeerPolicy.normalize(stableSenderId) == null) nearbyTransport?.releasePendingIncomingMessage(messageId)
-                        else nearbyTransport?.releasePendingIncomingMessage(stableSenderId, messageId)
+                        // This callback is a replay from the service's already-acknowledged durable inbox.
+                        // Retire the stale entry without creating a chat row.
+                        acknowledge()
                         return@runOnUiThread
                     }
                     var safelyStored = false
@@ -513,8 +514,9 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     if (BlockedPeerPolicy.normalize(originPeerId) == null || isBlockedChatPeer(originPeerId)) {
                         chatNotice = "A message from an unverified or blocked person was ignored."
-                        if (BlockedPeerPolicy.normalize(originPeerId) == null) nearbyTransport?.releasePendingIncomingMessage(messageId)
-                        else nearbyTransport?.releasePendingIncomingMessage(originPeerId, messageId)
+                        // This callback is a replay from the service's already-acknowledged durable inbox.
+                        // Retire the stale entry without creating a chat row.
+                        acknowledge()
                         return@runOnUiThread
                     }
                     var safelyStored = false
