@@ -396,27 +396,27 @@ internal fun PremiumChatsScreen(
 
                 if (chatAvailable || selectedRecipientUnavailable) {
                     if (visibleMessages.isEmpty()) {
-                        Surface(shape = RoundedCornerShape(18.dp), color = NeaRerPalette.Midnight) {
+                        Surface(shape = RoundedCornerShape(18.dp), color = NeaRerPalette.LightPanel) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Text("✦", color = Gold, fontSize = 25.sp)
-                                Text(if (selectedRecipientUnavailable) "Conversation saved on this phone" else "A fresh conversation", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("✦", color = NeaRerPalette.SignatureGold, fontSize = 25.sp)
+                                Text(if (selectedRecipientUnavailable) "Conversation saved on this phone" else "A fresh conversation", color = NeaRerPalette.LightTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     when {
                                         selectedRecipientUnavailable -> "This person is offline. Your previous messages remain available here; reconnect when they are nearby to continue."
                                         selectedRecipient?.isDirect == false -> "Send a private message through trusted nearby helpers. They cannot read the message; only the person you chose can."
                                         else -> "Say hello. Your messages travel over the secure nearby phone connection."
                                     },
-                                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                                    color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp
                                 )
                             }
                         }
                     } else {
                         Column(
-                            modifier = Modifier.fillMaxWidth().height(230.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             visibleMessages.forEach { message ->
@@ -425,7 +425,7 @@ internal fun PremiumChatsScreen(
                                     horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start
                                 ) {
                                     Surface(
-                                        color = if (message.outgoing) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                                        color = if (message.outgoing) Color(0xFFFFE9A6) else NeaRerPalette.LightSurface,
                                         shape = RoundedCornerShape(
                                             topStart = 17.dp,
                                             topEnd = 17.dp,
@@ -436,16 +436,16 @@ internal fun PremiumChatsScreen(
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             if (!message.deletedForEveryone && !message.replyToPreview.isNullOrBlank()) {
-                                                Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(9.dp)) {
+                                                Surface(color = NeaRerPalette.LightPanel, shape = RoundedCornerShape(9.dp)) {
                                                     Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text(message.replyToSender ?: "Reply", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                                        Text(message.replyToPreview.orEmpty(), color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                        Text(message.replyToSender ?: "Reply", color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                        Text(message.replyToPreview.orEmpty(), color = NeaRerPalette.LightTextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                     }
                                                 }
                                             }
                                             Text(
                                                 if (message.deletedForEveryone) "This message was deleted" else message.body,
-                                                color = if (message.deletedForEveryone) Muted else White,
+                                                color = if (message.deletedForEveryone) NeaRerPalette.LightTextMuted else NeaRerPalette.LightTextPrimary,
                                                 fontSize = 14.sp,
                                                 lineHeight = 20.sp
                                             )
@@ -458,13 +458,13 @@ internal fun PremiumChatsScreen(
                                                             message.outgoing -> ChatDeliveryLabelPolicy.label(message.delivery)
                                                             else -> "Received"
                                                         },
-                                                        color = if (message.outgoing) NeaRerPalette.Mint else Muted,
+                                                        color = if (message.outgoing) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted,
                                                         fontSize = 9.sp
                                                     )
-                                                    if (message.editVersion > 0) Text("Edited", color = Gold, fontSize = 9.sp)
+                                                    if (message.editVersion > 0) Text("Edited", color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
                                                 }
                                                 Box {
-                                                    Text("More", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                                    Text("More", color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                                         modifier = Modifier.clickable { expandedMessageActions = message.id }.padding(start = 12.dp))
                                                     DropdownMenu(
                                                         expanded = expandedMessageActions == message.id,
@@ -533,13 +533,13 @@ internal fun PremiumChatsScreen(
                                         ) {
                                             counts.forEach { (emoji, count) ->
                                                 Surface(
-                                                    color = NeaRerPalette.RaisedPanel,
+                                                    color = NeaRerPalette.LightPanel,
                                                     shape = RoundedCornerShape(14.dp),
                                                     modifier = Modifier.clickable {
                                                         onReactToMessage(message.id, emoji)
                                                     }
                                                 ) {
-                                                    Text("$emoji $count", color = White, fontSize = 11.sp,
+                                                    Text("$emoji $count", color = NeaRerPalette.LightTextPrimary, fontSize = 11.sp,
                                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                                                 }
                                             }
@@ -552,7 +552,7 @@ internal fun PremiumChatsScreen(
                                         ) {
                                             listOf("👍", "❤️", "😂", "😮", "😢", "🙏").forEach { emoji ->
                                                 Surface(
-                                                    color = NeaRerPalette.RaisedPanel,
+                                                    color = NeaRerPalette.LightSurface,
                                                     shape = CircleShape,
                                                     modifier = Modifier.clickable {
                                                         onReactToMessage(message.id, emoji)
