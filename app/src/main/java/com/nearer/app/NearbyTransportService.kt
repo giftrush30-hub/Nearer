@@ -386,6 +386,15 @@ class NearbyTransportService : Service() {
             incoming: Boolean,
             snapshot: TransferSpeedSnapshot
         ) {
+            val peerId = nearbyTransport.stableIdentityForEndpoint(id)
+            val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+                .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+            if (BlockedPeerPolicy.isBlocked(peerId, blockedIds)) {
+                nearbyTransport.cancelFile(payloadId)
+                hyperTransferTcpManager?.cancel(payloadId)
+                uiListener?.onFileStatus("File transfer stopped because this person is blocked.")
+                return
+            }
             uiListener?.onFileTransferUpdate(id, payloadId, name, transferred, total, incoming, snapshot)
         }
 
