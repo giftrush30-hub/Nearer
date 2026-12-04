@@ -5509,7 +5509,7 @@ private fun NeaRerHome(
                     }
                 }
                 if (shareSection == "Files") {
-                    FileCentreScreen(connected = chatReady || usingNearbyConnections, initialCategory = requestedShareCategory, onSendFiles = onSendFiles, externalShareUris = externalShareUris, onExternalShareConsumed = onExternalShareConsumed, modifier = Modifier.weight(1f))
+                    FileCentreScreen(connected = chatReady || usingNearbyConnections, initialCategory = requestedShareCategory, onSendFiles = onSendFiles, onFindNearby = { selectedTab = "Nearby"; onFindNearby() }, externalShareUris = externalShareUris, onExternalShareConsumed = onExternalShareConsumed, modifier = Modifier.weight(1f))
                 }
             }
 
