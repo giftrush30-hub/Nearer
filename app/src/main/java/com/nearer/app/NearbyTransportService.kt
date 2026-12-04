@@ -384,6 +384,12 @@ class NearbyTransportService : Service() {
         }
 
         override fun onFileReceived(id: String, name: String, file: File) {
+            val peerId = nearbyTransport.stableIdentityForEndpoint(id)
+            if (!mayAcceptIncomingPeer(peerId)) {
+                file.delete()
+                uiListener?.onFileStatus("A completed file from an unverified or blocked person was deleted.")
+                return
+            }
             uiListener?.onFileReceived(id, name, file)
             // The file is already in NeaRer's private received directory. If no
             // Activity is attached, restoreReceivedFiles() discovers it on rebind.
@@ -396,6 +402,10 @@ class NearbyTransportService : Service() {
         override fun onIncomingHyperTransferOffer(
             id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer
         ) {
+            if (!mayAcceptIncomingPeer(peerId)) {
+                uiListener?.onFileStatus("A HyperTransfer offer from an unverified or blocked person was rejected.")
+                return
+            }
             when (hyperTransferApprovals.recordIncomingOffer(id, peerId, offer)) {
                 HyperTransferApprovalLedger.OfferResult.ADDED -> hyperTransferTcpManager?.receiveOffer(id, peerId, offer)
                 HyperTransferApprovalLedger.OfferResult.DUPLICATE ->
