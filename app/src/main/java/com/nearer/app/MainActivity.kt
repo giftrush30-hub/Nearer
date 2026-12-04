@@ -1175,6 +1175,16 @@ class MainActivity : ComponentActivity() {
                     connectedNearbyPeers = connectedNearbyPeers.toMap(),
                     groupShareProgress = groupShareProgress.values.toList(),
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
+                    onPauseGroupTransfer = { endpoint ->
+                        if (nearbyTransport?.pauseOutgoingHyperTransferForPeer(endpoint) == true) {
+                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = true, status = "Sending paused") }
+                        }
+                    },
+                    onResumeGroupTransfer = { endpoint ->
+                        if (nearbyTransport?.resumeOutgoingHyperTransferForPeer(endpoint) == true) {
+                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = false, status = "Sending") }
+                        }
+                    },
                     onClearGroupShareSelection = { pendingGroupShareEndpoints = emptyList() },
                     onCancelTransfer = ::cancelOutgoingFileTransfer,
                     outgoingTransferId = outgoingTransferId,
