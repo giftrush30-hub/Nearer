@@ -379,6 +379,17 @@ class MainActivity : ComponentActivity() {
             }
             override fun onDisconnected(id: String, stableId: String, name: String) {
                 runOnUiThread {
+                    groupShareProgress[id]?.let { progress ->
+                        if (!progress.status.contains("saved", ignoreCase = true) &&
+                            !progress.status.startsWith("Not sent:", ignoreCase = true)
+                        ) {
+                            groupShareProgress[id] = progress.copy(
+                                status = "Connection lost. Waiting to reconnect…",
+                                paused = false,
+                                canPause = false
+                            )
+                        }
+                    }
                     connectedNearbyPeers.remove(id)
                     hybridConnected = false
                     hybridConnectedEndpoint = null
