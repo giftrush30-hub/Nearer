@@ -1147,6 +1147,15 @@ private fun PremiumChatsInboxScreen(
             onBlock = { peerId ->
                 activity?.blockChatContactRequest(peerId)
                 contactRequests = ChatContactRequestStore.pending(context)
+            },
+            onReport = { peerId, reason ->
+                val saved = ChatReportStore.submit(context, peerId, reason)
+                Toast.makeText(
+                    context,
+                    if (saved) "Report saved on this phone. Block the person too if you do not want more messages."
+                    else "Could not save this report.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         )
         return
@@ -1957,8 +1966,10 @@ private fun PremiumContactRequestsScreen(
     onBack: () -> Unit,
     onAccept: (String) -> Unit,
     onDecline: (String) -> Unit,
-    onBlock: (String) -> Unit
+    onBlock: (String) -> Unit,
+    onReport: (String, ChatReportStore.Reason) -> Unit
 ) {
+    var reportTarget by remember { mutableStateOf<String?>(null) }
     Surface(
         modifier = Modifier.fillMaxWidth().fillMaxHeight(),
         color = NeaRerPalette.LightCanvas,
@@ -2027,11 +2038,35 @@ private fun PremiumContactRequestsScreen(
                                     TextButton(onClick = { onBlock(request.peerId) }) {
                                         Text("Block", color = Color(0xFFB64242), fontSize = 11.sp)
                                     }
+                                    TextButton(onClick = { reportTarget = request.peerId }) {
+                                        Text("Report", color = Color(0xFFB64242), fontSize = 11.sp)
+                                    }
                                 }
                             }
                         }
                     }
                 }
+
+    if (reportTarget != null) {
+        AlertDialog(
+            onDismissRequest = { reportTarget = null },
+            title = { Text("Report this person") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Choose the reason. This report is saved on this phone; it is not sent to NeaRer or the other person.")
+                    ChatReportStore.Reason.values().forEach { reason ->
+                        TextButton(onClick = {
+                            reportTarget?.let { onReport(it, reason) }
+                            reportTarget = null
+                        }) { Text(reason.label) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { reportTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
             }
         }
     }
