@@ -150,6 +150,8 @@ internal fun PremiumChatsScreen(
 
     var recipientMenuExpanded by remember { mutableStateOf(false) }
     var chatHeaderMenuExpanded by remember { mutableStateOf(false) }
+    var conversationSearchVisible by remember(selectedMeshRecipientId) { mutableStateOf(false) }
+    var conversationSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
     var replyingTo by remember(selectedMeshRecipientId) { mutableStateOf<ChatMessage?>(null) }
     var editingMessage by remember(selectedMeshRecipientId) { mutableStateOf<ChatMessage?>(null) }
     var expandedMessageActions by remember { mutableStateOf<String?>(null) }
@@ -157,6 +159,10 @@ internal fun PremiumChatsScreen(
     var pendingDeleteMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var pendingDeleteForEveryone by remember { mutableStateOf<ChatMessage?>(null) }
     val context = LocalContext.current
+    val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
+    var savedMessageIds by remember(selectedMeshRecipientId) {
+        mutableStateOf(chatPreferences.getStringSet("saved_messages", emptySet()).orEmpty())
+    }
     pendingDeleteForEveryone?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteForEveryone = null },
@@ -201,6 +207,7 @@ internal fun PremiumChatsScreen(
     val visibleMessages = selectedMeshRecipientId?.let { conversationId ->
         messages.filter { it.conversationId == conversationId }
     } ?: messages
+    val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
     // File transfer still uses the single active direct endpoint. Never offer it
     // when another direct peer is selected or when the selected peer is remote.
     val directConversation = chatReady && (
@@ -265,6 +272,13 @@ internal fun PremiumChatsScreen(
                             }
                         )
                         DropdownMenuItem(
+                            text = { Text("Search this chat") },
+                            onClick = {
+                                conversationSearchVisible = true
+                                chatHeaderMenuExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text("Message alert settings") },
                             onClick = {
                                 onRequestNotifications()
@@ -273,6 +287,33 @@ internal fun PremiumChatsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        if (conversationSearchVisible) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                OutlinedTextField(
+                    value = conversationSearchQuery,
+                    onValueChange = { conversationSearchQuery = it.take(80) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = { Text("Find a message in this chat") },
+                    shape = RoundedCornerShape(13.dp)
+                )
+                Text(
+                    "Close",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        conversationSearchVisible = false
+                        conversationSearchQuery = ""
+                    }.padding(5.dp)
+                )
             }
         }
 
@@ -433,7 +474,7 @@ internal fun PremiumChatsScreen(
                 }
 
                 if (chatAvailable || selectedRecipientUnavailable) {
-                    if (visibleMessages.isEmpty()) {
+                    if (filteredMessages.isEmpty()) {
                         Surface(shape = RoundedCornerShape(18.dp), color = NeaRerPalette.LightPanel) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -457,7 +498,7 @@ internal fun PremiumChatsScreen(
                             modifier = Modifier.fillMaxWidth().height(360.dp).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
-                            visibleMessages.forEach { message ->
+                            filteredMessages.forEach { message ->
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start
@@ -536,6 +577,19 @@ internal fun PremiumChatsScreen(
                                                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                                                 clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer message", message.body))
                                                                 Toast.makeText(context, "Message copied", Toast.LENGTH_SHORT).show()
+                                                                expandedMessageActions = null
+                                                            }
+                                                        )
+                                                        if (!message.deletedForEveryone) DropdownMenuItem(
+                                                            text = { Text(if (message.id in savedMessageIds) "Remove saved message" else "Save message") },
+                                                            onClick = {
+                                                                savedMessageIds = SavedChatMessagePolicy.toggle(savedMessageIds, message.id)
+                                                                chatPreferences.edit().putStringSet("saved_messages", savedMessageIds).apply()
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    if (message.id in savedMessageIds) "Message saved" else "Removed from saved messages",
+                                                                    Toast.LENGTH_SHORT
+                                                                ).show()
                                                                 expandedMessageActions = null
                                                             }
                                                         )
@@ -823,13 +877,14 @@ private fun PremiumChatsInboxScreen(
     var selectedFilter by remember { mutableStateOf("All") }
     var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty()) }
     var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty()) }
+    val savedMessageIds = preferences.getStringSet("saved_messages", emptySet()).orEmpty()
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
 
     val conversationIds = ChatInboxPolicy.conversationIds(
         messages = messages,
         recipients = meshRecipients,
         query = searchQuery,
-        filter = if (selectedFilter == "Archived" || selectedFilter == "Unread") "All" else selectedFilter,
+        filter = if (selectedFilter == "Archived" || selectedFilter == "Unread" || selectedFilter == "Saved") "All" else selectedFilter,
         pinnedIds = pinnedIds
     ).filter { id ->
         val isArchived = id in archivedIds
@@ -840,6 +895,7 @@ private fun PremiumChatsInboxScreen(
         when (selectedFilter) {
             "Archived" -> isArchived
             "Unread" -> !isArchived && unread > 0
+            "Saved" -> !isArchived && SavedChatMessagePolicy.hasSavedMessage(id, messages, savedMessageIds)
             else -> !isArchived
         }
     }
@@ -929,7 +985,7 @@ private fun PremiumChatsInboxScreen(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    listOf("All", "Unread", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
+                    listOf("All", "Unread", "Saved", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
                         val selected = selectedFilter == filter
                         Surface(
                             modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
