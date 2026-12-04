@@ -290,7 +290,7 @@ This sweep is a comparison snapshot, not a declaration that every one of the 59 
 ### Batch D — connection and transfer experience
 - Implemented: state-driven animated radar during nearby discovery.
 - Implemented: animated progress, measured speed, safe estimates and verified completion status.
-- Implemented in this batch: user pause/continue for resumable Nearby sends, durable sender staging and restore for the same authenticated peer, receiver save receipts, and manifest-backed multi-file/folder bundles.
+- Implemented in this batch: user pause/continue for resumable Nearby sends, durable sender staging and restore for the same authenticated peer, receiver save receipts, and manifest-backed multi-file/folder bundles. User-paused state is saved with the transfer journal and remains paused after process restart until the user continues it.
 - Implemented in this batch: approved-offer byte-count binding and bounded Wi-Fi Direct receiver-start retries.
 
 **Still required:** forced process-death recovery tests, real radio interruption, low-storage and permission-revocation tests, and two-phone acceptance. CI does not prove these device behaviours.
