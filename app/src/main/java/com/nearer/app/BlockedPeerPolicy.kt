@@ -7,8 +7,14 @@ package com.nearer.app
 internal object BlockedPeerPolicy {
     fun normalize(stableId: String?): String? {
         val value = stableId?.trim()?.uppercase(java.util.Locale.ROOT) ?: return null
-        if (value.length !in setOf(6, 32) || value.any { it !in '0'..'9' && it !in 'A'..'F' }) return null
-        return value
+        // Current IDs are 12-character NeaRer base32 IDs; retain support for
+        // six-character legacy IDs and previously stored 32-character hex IDs.
+        return NeaRerIdentity.normalize(value)
+            ?: value.takeIf {
+                it.length == 32 && it.all { character ->
+                    character in '0'..'9' || character in 'A'..'F'
+                }
+            }
     }
 
     fun isBlocked(stableId: String?, blockedIds: Set<String>): Boolean {
