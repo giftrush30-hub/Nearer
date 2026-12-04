@@ -234,7 +234,31 @@ Relevant off-main work discovered during the initial audit:
 
 This blueprint intentionally does not merge any of those branches or claim their code is already on main.
 
-## 13. Implementation batches and acceptance gates
+## 13. Additional branch sweep — 4 December 2026
+
+A branch-name search returned 59 Share-related or shared-utility branches. A focused comparison of the Share/fast-share families against current `main` shows that most older branches are heavily behind and must not be merged wholesale. Examples from the comparison:
+
+| Branch | Ahead | Behind | Comparison result |
+|---|---:|---:|---|
+| `feature/opensend-appshare-foundation` | 69 | 1,333 | Diverged |
+| `feature/fastshare-browser-upload` | 36 | 1,109 | Diverged |
+| `feature/fast-share-safe-filenames` | 24 | 1,153 | Diverged |
+| `feature/fast-share-live-multi-transfer-progress` | 21 | 1,153 | Diverged |
+| `feature/fast-share-multiple-files` | 11 | 1,229 | Diverged |
+| `feature/fastshare-download-all-archive` | 17 | 1,113 | Diverged |
+| `integration/fastshare-browser-upload` | 6 | 578 | Diverged |
+| `ui/fast-share-blue-gold-polish` | 2 | 1,138 | Diverged |
+| `share/save-received-files-to-downloads` | 3 | 1,113 | Diverged |
+
+The current main branch already contains key files from several older efforts, including `ShareHubScreen.kt`, `OpenSendSessionManager.kt`, `FastShareController.kt`, `FastShareDownloadCatalog.kt`, `FastShareDownloadGate.kt` and `FastShareTransferLedger.kt` with its tests. For example, the old blue/gold polish branch changes the download catalog and its test, both of which already exist on main. This is a reason to compare actual file changes, not infer missing features from branch names.
+
+The remaining unique commits on stale branches may still contain useful fixes or tests. Review each commit against current main, identify whether its behavior is already present, then selectively reapply only the missing, safe change on a fresh main-based branch. Do not merge a branch that is hundreds or thousands of commits behind just to retrieve one or two useful commits.
+
+PR #250 is a particularly important off-main candidate: its diff adds `OutgoingHyperTransferStore`, `VerifiedTransferReceiptStore` and `TransferBundleArchive`, which were not found at those paths on main during this audit. Main has the bundle manifest codec, but the durable sender/receiver journals and archive integration described in #250 are still separate work. Keep this candidate unmerged until its exact head passes CI, is reconciled with current main and the transfer integration is reviewed. PR #482's approved-size binding and bounded Wi-Fi Direct receiver-start retry are also not present in the current main versions of the two inspected transport files. Do not claim these protections are integrated yet.
+
+This sweep is a comparison snapshot, not a declaration that every one of the 59 branches has been fully code-reviewed. The next integration pass must inspect the relevant diffs and tests for each candidate before deciding whether to cherry-pick, close as superseded or retain.
+
+## 14. Implementation batches and acceptance gates
 
 ### Batch A — source inventory and safe integration
 - Map current Share Hub/OpenSend screens, navigation, state owners, file catalog, picker, transfer coordinator, receiver save path and tests.
@@ -295,7 +319,7 @@ This blueprint intentionally does not merge any of those branches or claim their
 - Test on an older supported Android device and a low-RAM phone.
 - Do not claim release-ready from CI alone.
 
-## 14. Non-goals for this release
+## 15. Non-goals for this release
 
 - Cloud backup or online file hosting.
 - Public transfer links accessible from the internet.
@@ -307,6 +331,6 @@ This blueprint intentionally does not merge any of those branches or claim their
 - A new transfer protocol merely to animate the UI.
 - A feature presented as ready before its transport and device checks exist.
 
-## 15. Definition of done
+## 16. Definition of done
 
 Share is ready for release only when the home, picker, connection, send/receive, history and received-files flows are implemented as one coherent experience; all file bytes use the approved secure transfer route; user consent, size/hash verification and safe publication are covered by tests; relevant off-main work is reconciled; exact-head CI passes; and physical-device checks are recorded. Group and computer routes remain clearly labelled as unavailable until their separate gates pass.
