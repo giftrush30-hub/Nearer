@@ -23,6 +23,7 @@ import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
 import android.net.Uri
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.provider.OpenableColumns
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -2112,10 +2113,11 @@ class MainActivity : ComponentActivity() {
                                         val isBundle = saved?.isAppBundle ?: isNeaRerAppBundle(canonical)
                                         val entry = ReceivedFileCatalogPolicy.create(
                                             displayName, canonical.name, canonical.length(),
-                                            canonical.lastModified(), isBundle
+                                            canonical.lastModified(), isBundle, saved?.conversationId,
+                                            saved?.voiceNoteDurationMillis ?: readVoiceNoteDurationMillis(canonical, displayName)
                                         ) ?: return@forEach
                                         repairedEntries.add(entry)
-                                        restoredFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle, entry.conversationId))
+                                        restoredFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle, entry.conversationId, entry.voiceNoteDurationMillis))
                                     }
                                 ReceivedFilesRestoreSnapshot(restoredFiles, repairedEntries)
                             }
@@ -2150,7 +2152,7 @@ class MainActivity : ComponentActivity() {
                 val file = received.file
                 ReceivedFileCatalogPolicy.create(
                     received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle,
-                    received.conversationId
+                    received.conversationId, received.voiceNoteDurationMillis
                 )
             }
             val repairedEntries = ReceivedFileCatalogPolicy.reconcileRestoreEntries(
@@ -2167,6 +2169,18 @@ class MainActivity : ComponentActivity() {
      * received directory. Persisting the display name separately means UUID and
      * timestamp prefixes never leak into the user's file list after a restart.
      */
+    private fun readVoiceNoteDurationMillis(file: File, displayName: String): Long? {
+        if (!displayName.startsWith("NeaRer_Voice_", ignoreCase = true) ||
+            !file.extension.equals("m4a", ignoreCase = true) || !file.isFile
+        ) return null
+        val retriever = MediaMetadataRetriever()
+        return runCatching {
+            retriever.setDataSource(file.absolutePath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                ?.takeIf { it in 1L..600_000L }
+        }.getOrNull().also { runCatching { retriever.release() } }
+    }
+
     private fun rememberReceivedFile(
         displayName: String,
         file: File,
@@ -2180,7 +2194,7 @@ class MainActivity : ComponentActivity() {
         if (!canonicalFile.isFile || canonicalFile.parentFile != canonicalFolder) return false
         val entry = ReceivedFileCatalogPolicy.create(
             displayName, canonicalFile.name, canonicalFile.length(), canonicalFile.lastModified(), isAppBundle,
-            conversationId
+            conversationId, readVoiceNoteDurationMillis(canonicalFile, displayName)
         ) ?: return false
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val previous = ReceivedFileCatalogPolicy.decode(preferences.getString("received_file_catalog_v1", null))
@@ -2192,7 +2206,7 @@ class MainActivity : ComponentActivity() {
         receivedFiles.removeAll { existing ->
             runCatching { existing.file.canonicalFile == canonicalFile }.getOrDefault(false)
         }
-        receivedFiles.add(0, ReceivedFile(entry.displayName, canonicalFile, entry.isAppBundle, entry.conversationId))
+        receivedFiles.add(0, ReceivedFile(entry.displayName, canonicalFile, entry.isAppBundle, entry.conversationId, entry.voiceNoteDurationMillis))
         while (receivedFiles.size > ReceivedFileCatalogPolicy.MAX_ENTRIES) {
             receivedFiles.removeAt(receivedFiles.lastIndex)
         }
@@ -6460,7 +6474,8 @@ internal data class ReceivedFile(
     val displayName: String,
     val file: File,
     val isAppBundle: Boolean = false,
-    val conversationId: String? = null
+    val conversationId: String? = null,
+    val voiceNoteDurationMillis: Long? = null
 )
 
 private data class UnifiedTransferHistoryEntry(
