@@ -1,0 +1,47 @@
+package com.nearer.app
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class ChatPrivacyPolicyTest {
+    @Test fun onlyVerifiedUnknownUnblockedPeersBecomeRequests() {
+        assertTrue(ChatPrivacyPolicy.shouldCreateContactRequest("peer123", true, emptySet(), emptySet()))
+        assertFalse(ChatPrivacyPolicy.shouldCreateContactRequest("peer123", false, emptySet(), emptySet()))
+        assertFalse(ChatPrivacyPolicy.shouldCreateContactRequest("peer123", true, setOf("PEER123"), emptySet()))
+        assertFalse(ChatPrivacyPolicy.shouldCreateContactRequest("peer123", true, emptySet(), setOf("PEER123")))
+        assertFalse(ChatPrivacyPolicy.shouldCreateContactRequest(" ", true, emptySet(), emptySet()))
+    }
+
+    @Test fun requestCanOnlyLeavePendingOnce() {
+        val request = ChatPrivacyPolicy.ContactRequest("peer123", "A friend", 10L)
+        val accepted = ChatPrivacyPolicy.transitionRequest(request, ChatPrivacyPolicy.RequestState.ACCEPTED)
+        assertEquals(ChatPrivacyPolicy.RequestState.ACCEPTED, accepted?.state)
+        assertNull(ChatPrivacyPolicy.transitionRequest(accepted!!, ChatPrivacyPolicy.RequestState.DECLINED))
+        assertNull(ChatPrivacyPolicy.transitionRequest(request, ChatPrivacyPolicy.RequestState.PENDING))
+    }
+
+    @Test fun profileVisibilityIsIndependentForPhotoAndAbout() {
+        val rules = ChatPrivacyPolicy.ProfileVisibility(
+            photo = ChatPrivacyPolicy.Visibility.CONTACTS,
+            about = ChatPrivacyPolicy.Visibility.EVERYONE
+        )
+        val contacts = setOf("FRIEND123")
+        assertTrue(ChatPrivacyPolicy.canViewProfileField(ChatPrivacyPolicy.ProfileField.PHOTO, rules, "OWNER123", "friend123", contacts))
+        assertFalse(ChatPrivacyPolicy.canViewProfileField(ChatPrivacyPolicy.ProfileField.PHOTO, rules, "OWNER123", "OTHER123", contacts))
+        assertTrue(ChatPrivacyPolicy.canViewProfileField(ChatPrivacyPolicy.ProfileField.ABOUT, rules, "OWNER123", "OTHER123", contacts))
+        assertTrue(ChatPrivacyPolicy.canViewProfileField(ChatPrivacyPolicy.ProfileField.PHOTO, rules, "OWNER123", "OWNER123", emptySet()))
+    }
+
+    @Test fun disappearingMessageExpiryUsesLocalReceiveTime() {
+        val received = 1_000L
+        val duration = ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS
+        assertFalse(ChatPrivacyPolicy.isExpired(received, duration, received + duration.millis - 1L))
+        assertTrue(ChatPrivacyPolicy.isExpired(received, duration, received + duration.millis))
+        assertFalse(ChatPrivacyPolicy.isExpired(received, ChatPrivacyPolicy.ExpiryDuration.OFF, Long.MAX_VALUE))
+    }
+
+    @Test fun expiryDoesNotOverflowAndRejectsInvalidReceiveTime() {
+        assertEquals(Long.MAX_VALUE, ChatPrivacyPolicy.expiresAtMillis(Long.MAX_VALUE - 5L, ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS))
+        assertNull(ChatPrivacyPolicy.expiresAtMillis(-1L, ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS))
+    }
+}
