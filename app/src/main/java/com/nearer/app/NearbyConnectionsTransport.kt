@@ -3195,9 +3195,19 @@ internal object IncomingFilePayloadPolicy {
                         val state = OutgoingHyperStream(
                             endpointId, record.peerId, record.displayName, record.sourceFile,
                             item, record.transferId, record.sha256, prepared,
-                            durableRecovery = true
+                            durableRecovery = true,
+                            userPaused = record.userPaused
                         )
                         outgoingHyperStreams[prepared.payloadId] = state
+                        listener.onOutgoingTransferRestored(
+                            endpointId, prepared.payloadId, record.displayName, record.sizeBytes, record.userPaused
+                        )
+                        if (record.userPaused) {
+                            // Keep the saved source ready, but never restart a user-paused send on its own.
+                            state.endpointId = ""
+                            listener.onFileStatus("A paused transfer is ready. Tap Continue when you want to send it.")
+                            return@forEach
+                        }
                         val metadata = TransferResumeStreamMetadataCodec.Metadata(
                             prepared.payloadId, state.transferId, state.item, null, state.sha256
                         )
