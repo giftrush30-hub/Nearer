@@ -102,6 +102,8 @@ Group sharing and computer sharing are entry points within the same Send/Receive
 - Use Android document providers and media access APIs rather than scanning private app data.
 - Search, sort, multi-select, select all, clear selection and folder selection.
 - Keep selection across category changes when the selected URIs remain valid.
+- Keep the send basket when the user leaves Share to find/connect to a nearby phone, then returns to finish sending.
+- Select apps by their installed-app entry and prepare the install files only when the user actually sends; this avoids slow work during browsing and lets the basket survive a connection step.
 - Show a sticky bottom summary: item count, total size and Continue.
 - Display a friendly message when a provider no longer grants access; ask the user to choose the file again.
 - Thumbnail creation must happen off the main thread, be size-bounded and cache-aware. Never decode full-resolution videos or photos just to draw a list.
