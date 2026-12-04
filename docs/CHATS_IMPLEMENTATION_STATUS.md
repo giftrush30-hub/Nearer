@@ -41,7 +41,7 @@ Additional privacy and safety work now present on this branch:
 - Profile-photo and About visibility choices can be saved locally as Everyone, Contacts or Nobody. Profile sharing does not yet publish/enforce these choices on other devices.
 - A default disappearing-message duration can be saved for new direct messages. New messages store a local expiry time, and expired messages are removed from local history when the app resumes. This does not delete the other person's copy, and there is no remote expiry acknowledgement.
 - Group information shows member identities and gives the verified owner a Remove control. The owner saves the roster, queues an authenticated removal notice for the removed stable peer ID in the transport's encrypted durable outbox, and queues the updated roster for remaining members. Known offline members can receive the queued control packet after that same trusted identity reconnects. The removed phone deletes its local group and group history only after accepting the authenticated notice.
-- A Shared media and files screen filters received files on this phone into photos, videos, audio and other files. It is a local received-file library, not yet a per-conversation media gallery.
+- Shared media and files filters received files on this phone into photos, videos, audio and other files. It can be opened directly from an individual chat and starts filtered to that peer; the same screen also supports switching conversations or viewing all received files. Older files without sender identity remain under All chats.
 - Group membership is filtered for blocked peers at delivery time; blocking does not automatically rewrite every saved group roster.
 - Group removal notices and owner roster updates use durable peer-ID delivery rather than best-effort live-endpoint sends. Queue acceptance is reported separately from recipient acknowledgement; do not describe a queued notice as already received.
 
@@ -82,5 +82,14 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 ## Additional work on 2026-12-04
 
 - Added a profile-sharing policy gate that requires a verified stable viewer identity and rejects blocked viewers before applying Everyone / Contacts / Nobody visibility. This is policy groundwork only: no profile-photo/About sync protocol currently sends these fields to other phones, so cross-device privacy enforcement is still outstanding.
-- Voice-note review now formats the measured M4A duration consistently and displays the container-derived duration rather than relying on the recording timer. The received-player time display uses the same formatter. Duration is still not a dedicated persisted chat attachment field, and received waveform reconstruction remains outstanding.
+- Voice-note review and playback use a shared duration formatter. Received M4A files are identified by their voice-note filename, measured with MediaMetadataRetriever, and their duration plus sender conversation ID are stored in the versioned received-file catalogue. The shared-media list displays that saved duration. This is file-catalog metadata, not a separate ChatMessage attachment row; received waveform reconstruction remains outstanding.
 - Added JVM tests for the verified/blocked profile-sharing gate and voice-note duration formatting boundaries. Exact-head Android validation has started for these commits; results are pending.
+
+
+## Additional Chats integration on 2026-12-04
+
+- Added a **Media** action to the active direct-chat header. It opens the existing received-media library pre-filtered to that conversation, and Back returns to the same chat. The library still supports switching to other conversations or All chats.
+- Verified the received-file path already carries the authenticated stable sender identity into the local file catalogue. The catalogue's current version persists sender conversation ID and measured voice-note duration; restored files rebuild these fields from saved metadata and, for legacy voice notes, from the media container when possible.
+- Voice-note duration is displayed in the shared-media list. It is not a separate ChatMessage attachment record, because nearby files are currently transferred and catalogued independently from message history.
+- Profile photo storage and display name exist locally, but there is no About value or profile-photo/About exchange protocol in the nearby transport. The verified/unblocked visibility gate remains policy groundwork only. Do not claim cross-device profile privacy enforcement until a real authenticated profile exchange is implemented and tested.
+- The latest Android validation attempt was cancelled before producing a test result. It is not a pass. No physical-phone testing has been performed.
