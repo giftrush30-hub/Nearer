@@ -32,12 +32,13 @@ internal object VoiceNoteWaveformDecoder {
                     break
                 }
             }
-            if (audioTrack < 0 || audioFormat == null) return null
+            if (audioTrack < 0) return null
+            val selectedFormat = audioFormat ?: return null
             extractor.selectTrack(audioTrack)
-            val mime = audioFormat.getString(MediaFormat.KEY_MIME) ?: return null
+            val mime = selectedFormat.getString(MediaFormat.KEY_MIME) ?: return null
             val codec = MediaCodec.createDecoderByType(mime)
             decoder = codec
-            codec.configure(audioFormat, null, null, 0)
+            codec.configure(selectedFormat, null, null, 0)
             codec.start()
             started = true
 
@@ -48,8 +49,10 @@ internal object VoiceNoteWaveformDecoder {
             var outputDone = false
             var outputBuffers = 0
             var decodedSamples = 0L
+            var stalledIterations = 0
 
-            while (!outputDone && outputBuffers < 100_000) {
+            while (!outputDone && outputBuffers < 100_000 && stalledIterations < 2_000) {
+                var progressed = false
                 if (!inputDone) {
                     val inputIndex = codec.dequeueInputBuffer(10_000)
                     if (inputIndex >= 0) {
@@ -59,10 +62,12 @@ internal object VoiceNoteWaveformDecoder {
                         if (sampleSize < 0) {
                             codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
+                            progressed = true
                         } else {
                             val sampleTime = extractor.sampleTime.coerceAtLeast(0L)
                             codec.queueInputBuffer(inputIndex, 0, sampleSize, sampleTime, 0)
                             extractor.advance()
+                            progressed = true
                         }
                     }
                 }
@@ -100,9 +105,12 @@ internal object VoiceNoteWaveformDecoder {
                     outputDone = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     codec.releaseOutputBuffer(outputIndex, false)
                     outputBuffers++
+                    progressed = true
                 } else if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    progressed = true
                     // The next output buffer uses the decoder's actual PCM format.
                 }
+                stalledIterations = if (progressed) 0 else stalledIterations + 1
             }
 
             if (!outputDone || decodedSamples == 0L) null
