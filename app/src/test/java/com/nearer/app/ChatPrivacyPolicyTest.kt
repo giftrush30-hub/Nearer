@@ -84,6 +84,25 @@ class ChatPrivacyPolicyTest {
         assertFalse(allowed(true, "STRANGER123\n"))
     }
 
+    @Test fun profileShareGateAppliesAboutVisibilitySeparately() {
+        val rules = ChatPrivacyPolicy.ProfileVisibility(
+            photo = ChatPrivacyPolicy.Visibility.EVERYONE,
+            about = ChatPrivacyPolicy.Visibility.CONTACTS
+        )
+        assertTrue(ChatPrivacyPolicy.canShareProfileField(
+            ChatPrivacyPolicy.ProfileField.PHOTO, rules, "OWNER123", "STRANGER123",
+            true, emptySet(), emptySet()
+        ))
+        assertFalse(ChatPrivacyPolicy.canShareProfileField(
+            ChatPrivacyPolicy.ProfileField.ABOUT, rules, "OWNER123", "STRANGER123",
+            true, emptySet(), emptySet()
+        ))
+        assertTrue(ChatPrivacyPolicy.canShareProfileField(
+            ChatPrivacyPolicy.ProfileField.ABOUT, rules, "OWNER123", "FRIEND123",
+            true, setOf("FRIEND123"), emptySet()
+        ))
+    }
+
     @Test fun disappearingMessageExpiryUsesLocalReceiveTime() {
         val received = 1_000L
         val duration = ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS
