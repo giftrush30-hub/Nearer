@@ -2366,9 +2366,24 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7901)
-        } else {
-            chatNotice = "Message alerts are controlled by your Android notification settings."
+            chatNotice = "Allow notifications first. You can return here to adjust alert settings."
+            return
         }
+        val settingsIntent = if (Build.VERSION.SDK_INT >= 26) {
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                putExtra("app_package", packageName)
+                putExtra("app_uid", applicationInfo.uid)
+            }
+        } else {
+            Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+        }
+        runCatching { startActivity(settingsIntent) }
+            .onSuccess { chatNotice = "Choose NeaRer notification settings on your phone." }
+            .onFailure { chatNotice = "Open Android Settings, then Apps → NeaRer → Notifications to change alerts." }
     }
 
     private fun sendTypingIndicator(peerId: String?, typing: Boolean) {
