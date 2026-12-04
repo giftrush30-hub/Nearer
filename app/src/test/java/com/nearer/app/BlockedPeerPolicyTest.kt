@@ -7,6 +7,7 @@ class BlockedPeerPolicyTest {
     @Test fun normalizesValidStableIdsAndRejectsSessionOrMalformedIds() {
         assertEquals("A1B2C3", BlockedPeerPolicy.normalize("a1b2c3"))
         assertEquals("0123456789ABCDEF0123456789ABCDEF", BlockedPeerPolicy.normalize("0123456789abcdef0123456789abcdef"))
+        assertEquals("23456789ABCD", BlockedPeerPolicy.normalize("23456789abcd"))
         assertNull(BlockedPeerPolicy.normalize(null))
         assertNull(BlockedPeerPolicy.normalize("endpoint-session-id"))
         assertNull(BlockedPeerPolicy.normalize("123"))
@@ -25,5 +26,6 @@ class BlockedPeerPolicyTest {
         val twice = BlockedPeerPolicy.add("A1B2C3", once)
         assertEquals(setOf("A1B2C3"), twice)
         assertEquals(emptySet<String>(), BlockedPeerPolicy.add("not-an-id", emptySet()))
+        assertEquals(setOf("23456789ABCD"), BlockedPeerPolicy.remove("A1B2C3", setOf("23456789ABCD", "A1B2C3")))
     }
 }
