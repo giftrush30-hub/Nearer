@@ -4938,6 +4938,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(
+    androidx.media3.common.util.UnstableApi::class,
+    androidx.media3.common.util.ExperimentalApi::class
+)
 @androidx.compose.runtime.Composable
 private fun NeaRerHome(
     status: String,
