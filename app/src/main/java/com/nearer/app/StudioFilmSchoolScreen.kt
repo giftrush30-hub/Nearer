@@ -56,13 +56,16 @@ internal object StudioFilmSchoolLessons {
             title = "Make your first movie",
             summary = "Bring a few phone videos together into one movie.",
             steps = listOf(
-                "Open NeaRer Studio and choose “Make a movie with clips”.",
-                "Pick the videos you want to use. Choose the clips in the order you want them to play.",
-                "Watch the preview. Your clips play one after another.",
-                "If a clip is in the wrong place, use the move controls to change its place.",
-                "Play the whole movie once before you save it."
+                "Open NeaRer Studio and choose “Make a movie with clips”. Start with two or three short videos so the first try is easy.",
+                "Pick the videos from your phone. Tap them in the order you want the story to play.",
+                "Watch the preview from the start. Check that the clips play in the right order.",
+                "If a clip is in the wrong place, use the move controls to put it where it belongs. Play the preview again.",
+                "Keep the first edit simple. You can trim a clip, add a title, or add music later. Open the matching Film School lesson when you are ready.",
+                "Play the whole movie and listen once before you finish. Check that no clip or sound is missing.",
+                "Your project is saved on this phone as you edit. Export creates a separate finished video that you can watch or share.",
+                "Keep the original videos and music on your phone. The project uses those files and does not make a full extra copy of them."
             ),
-            practice = "Try making a short movie with two or three videos from your phone."
+            practice = "Make a short story with two or three videos. Check the order, play it from start to finish, then export a short copy and play that copy."
         ),
         StudioLesson(
             id = "trim-video",
