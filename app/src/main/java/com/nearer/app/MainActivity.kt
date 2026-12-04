@@ -1184,7 +1184,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onResumeGroupTransfer = { endpoint ->
                         if (nearbyTransport?.resumeOutgoingHyperTransferForPeer(endpoint) == true) {
-                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = false, canPause = true, status = "Sending") }
+                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = false, canPause = false, status = "Getting files ready") }
                         }
                     },
                     onClearGroupShareSelection = { pendingGroupShareEndpoints = emptyList() },
