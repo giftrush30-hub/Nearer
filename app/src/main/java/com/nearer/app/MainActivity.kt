@@ -626,6 +626,7 @@ class MainActivity : ComponentActivity() {
                                     else -> "Sending"
                                 },
                                 paused = isPausedTransfer,
+                                canPause = nearbyTransport?.canPauseOutgoingHyperTransfer(payloadId) == true,
                                 endpointId = id
                             )
                         } else {
@@ -1178,12 +1179,12 @@ class MainActivity : ComponentActivity() {
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onPauseGroupTransfer = { endpoint ->
                         if (nearbyTransport?.pauseOutgoingHyperTransferForPeer(endpoint) == true) {
-                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = true, status = "Sending paused") }
+                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = true, canPause = false, status = "Sending paused") }
                         }
                     },
                     onResumeGroupTransfer = { endpoint ->
                         if (nearbyTransport?.resumeOutgoingHyperTransferForPeer(endpoint) == true) {
-                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = false, status = "Sending") }
+                            groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = false, canPause = true, status = "Sending") }
                         }
                     },
                     onClearGroupShareSelection = { pendingGroupShareEndpoints = emptyList() },
