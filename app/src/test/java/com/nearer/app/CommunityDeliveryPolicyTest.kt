@@ -26,9 +26,18 @@ class CommunityDeliveryPolicyTest {
         assertNull(CommunityDeliveryPolicy.applyStatus(initial, "PEER_A", "Read"))
     }
 
-    @Test fun discoveredButUnauthenticatedPeerIsQueuedWithoutEndpoint() {
+    @Test fun failedDeliveryIsAValidFinalRecipientState() {
+        assertEquals(
+            mapOf("PEER_A" to "Failed"),
+            CommunityDeliveryPolicy.applyStatus(mapOf("PEER_A" to "Queued"), "PEER_A", "Failed")
+        )
+    }
+
+    @Test fun discoveredButUnauthenticatedPeerIsNeverGivenAnEndpoint() {
         assertEquals("", CommunityDeliveryPolicy.usableEndpoint("nearby-endpoint", false, true, false))
         assertEquals("", CommunityDeliveryPolicy.usableEndpoint("nearby-endpoint", true, false, true))
+        assertEquals("", CommunityDeliveryPolicy.usableEndpoint("nearby-endpoint", true, true, false))
+        assertEquals("", CommunityDeliveryPolicy.usableEndpoint("", true, true, true))
     }
 
     @Test fun fullyAuthenticatedPeerCanUseItsLiveEndpoint() {
@@ -45,5 +54,9 @@ class CommunityDeliveryPolicyTest {
                 mapOf("A" to "Delivered", "B" to "Queued", "C" to "Not verified")
             )
         )
+    }
+
+    @Test fun emptyGroupHasAnEmptyDeliverySummary() {
+        assertEquals(CommunityDeliveryPolicy.Summary(0, 0, 0, 0), CommunityDeliveryPolicy.summarize(emptyMap()))
     }
 }
