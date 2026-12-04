@@ -485,6 +485,10 @@ class NearbyTransportService : Service() {
             },
             listener = object : HyperTransferTcpSessionManager.Listener {
                 override fun onIncomingOffer(endpointId: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer) {
+                    if (!mayAcceptIncomingPeer(peerId)) {
+                        uiListener?.onFileStatus("A HyperTransfer offer from an unverified or blocked person was rejected.")
+                        return
+                    }
                     uiListener?.onIncomingHyperTransferOffer(endpointId, peerId, offer)
                 }
                 override fun onProgress(
