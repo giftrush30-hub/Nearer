@@ -206,8 +206,8 @@ fun NeaRerShareHub(
                     ) { Text("Stop sharing and close access") }
                 }
                 if (openSendNotice.isNotBlank()) Text(openSendNotice, color = ShareMuted, fontSize = 11.sp)
-                Text("The receiver's camera may offer to join the Wi-Fi network, but QR behavior differs by phone. The network name, password and browser address are always shown as a manual fallback.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
-                Text("OpenSend is a local HTTP session, not end-to-end encrypted. Share only with people you trust, and keep NeaRer running until the receiver finishes. Android may stop the session if the app or process is closed.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Some phones can join Wi-Fi from the first code. If that does not work, use the network name, password and web address shown here.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("This local browser link does not have the same protection as private NeaRer chats. Share only with people you trust, and keep NeaRer open until they finish.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
 
@@ -260,7 +260,7 @@ fun NeaRerShareHub(
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
                     ) { Text("Send selected apps", fontWeight = FontWeight.Bold) }
                     if (selectedApps.any { it.packageFiles.size > 1 }) {
-                        Text("One or more selected apps contain split APKs. They can be sent as complete packages to a NeaRer phone, but a phone without NeaRer can install only single-APK apps through this browser flow.", color = ShareGold, fontSize = 10.sp, lineHeight = 15.sp)
+                        Text("Some apps come in several parts. NeaRer keeps those parts together. A phone without NeaRer can receive only apps that come as one file.", color = ShareGold, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                     Button(
                         onClick = { onShareAppsToAnyPhone(selected.toList()) },
@@ -268,11 +268,11 @@ fun NeaRerShareHub(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                    ) { Text("Share installable APKs with any Android phone", fontWeight = FontWeight.Bold) }
+                    ) { Text("Share single-file apps with Android phones", fontWeight = FontWeight.Bold) }
                 }
-                Text("Privacy: when you tap the app-list button, NeaRer reads installed app names and package details on this phone to build the list. The inventory stays on this device unless you choose an app to send. App accounts, chats, passwords and private app data are never copied.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("NeaRer reads app names on this phone to make the list. The list stays here unless you choose an app to share. App accounts, chats, passwords and private data are never copied.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
                 if (appNotice.isNotBlank()) Text(appNotice, color = ShareMuted, fontSize = 11.sp)
-                Text("Single-APK apps can be downloaded by phones without NeaRer. Split APK apps need NeaRer on the receiving phone for package-aware installation. Android always asks the receiver to approve installation.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("A phone without NeaRer can receive apps that come as one file. Apps with several parts need NeaRer on the receiving phone. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
 
@@ -281,8 +281,8 @@ fun NeaRerShareHub(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("APP RECEIVED • READY FOR REVIEW", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Black)
                     Text(pendingApp.label, color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("${pendingApp.packageName} • ${pendingApp.versionName ?: "Unknown version"}", color = ShareMuted, fontSize = 11.sp)
-                    Text("${pendingApp.apkFiles.size} verified APK component(s) • ${formatShareBytes(pendingApp.totalBytes)}", color = ShareMuted, fontSize = 11.sp)
+                    Text("Version ${pendingApp.versionName ?: "not available"}", color = ShareMuted, fontSize = 11.sp)
+                    Text("${pendingApp.apkFiles.size} app file(s) checked • ${formatShareBytes(pendingApp.totalBytes)}", color = ShareMuted, fontSize = 11.sp)
                     Button(onClick = onInstallPendingApp, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)) {
                         Text("Review and install with Android", fontWeight = FontWeight.Bold)
