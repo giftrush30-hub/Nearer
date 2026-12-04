@@ -1499,7 +1499,7 @@ private fun PremiumChatsGroupsScreen(
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                     ) { Text("Send group message", fontWeight = FontWeight.Bold) }
-                    Text("Group delivery is shown per person. People who are not reachable may still be waiting.", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("Delivery may still be waiting for some group members who are not reachable yet.", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp, lineHeight = 15.sp)
                 }
 
                 if (notice.isNotBlank()) {
