@@ -362,7 +362,7 @@ private fun StudioFilmSchoolIllustration(lessonId: String, modifier: Modifier = 
         "3d-character-appearance" -> "Illustration of a 3D character with a soft mask and layered transparency"
         "3d-multiple-characters" -> "Illustration of several 3D characters arranged in one movie scene"
         "recover-missing-media" -> "Illustration of a video file being reconnected to an editing timeline"
-                "3d-character" -> "Illustration of a 3D character"
+        "3d-character" -> "Illustration of a 3D character"
         "transitions" -> "Illustration of two video clips blending together"
         "shape-warp" -> "Illustration of a picture adjustment control"
         else -> "Film School lesson illustration"
@@ -417,6 +417,37 @@ private fun StudioFilmSchoolIllustration(lessonId: String, modifier: Modifier = 
                 drawCircle(gold, h * .07f, Offset(w * .64f, h * .40f))
                 val hill = Path().apply { moveTo(w * .29f, h * .67f); lineTo(w * .44f, h * .49f); lineTo(w * .55f, h * .61f); lineTo(w * .65f, h * .51f); lineTo(w * .72f, h * .67f); close() }
                 drawPath(hill, mint)
+            }
+            "3d-character-appearance" -> {
+                // A character silhouette, a soft oval cut-out and layered transparency controls.
+                drawRoundRect(blue.copy(alpha = .45f), topLeft = Offset(w * .18f, h * .28f), size = Size(w * .64f, h * .45f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f))
+                drawCircle(gold.copy(alpha = .55f), h * .075f, Offset(w * .50f, h * .39f))
+                drawLine(mint.copy(alpha = .62f), Offset(w * .50f, h * .48f), Offset(w * .50f, h * .67f), 9f, cap = StrokeCap.Round)
+                drawOval(Color.White.copy(alpha = .18f), topLeft = Offset(w * .35f, h * .30f), size = Size(w * .30f, h * .40f), style = Stroke(width = 3f))
+                drawLine(gold, Offset(w * .24f, h * .78f), Offset(w * .76f, h * .78f), 4f, cap = StrokeCap.Round)
+                drawCircle(mint, h * .025f, Offset(w * .61f, h * .78f))
+            }
+            "3d-multiple-characters" -> {
+                listOf(
+                    Triple(w * .34f, gold, mint),
+                    Triple(w * .50f, mint, blue),
+                    Triple(w * .66f, blue, gold)
+                ).forEach { (cx, headColor, bodyColor) ->
+                    drawCircle(headColor, h * .055f, Offset(cx, h * .39f))
+                    drawLine(bodyColor, Offset(cx, h * .46f), Offset(cx, h * .65f), 7f, cap = StrokeCap.Round)
+                    drawLine(bodyColor, Offset(cx, h * .51f), Offset(cx - w * .055f, h * .60f), 5f, cap = StrokeCap.Round)
+                    drawLine(bodyColor, Offset(cx, h * .51f), Offset(cx + w * .055f, h * .60f), 5f, cap = StrokeCap.Round)
+                }
+                drawLine(gold, Offset(w * .23f, h * .75f), Offset(w * .77f, h * .75f), 3f, cap = StrokeCap.Round)
+            }
+            "recover-missing-media" -> {
+                // A broken source link reconnecting to a saved clip without changing its edit.
+                drawRoundRect(blue, topLeft = Offset(w * .17f, h * .35f), size = Size(w * .25f, h * .27f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
+                drawRoundRect(mint, topLeft = Offset(w * .58f, h * .35f), size = Size(w * .25f, h * .27f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(8f, 8f))
+                drawLine(gold, Offset(w * .43f, h * .48f), Offset(w * .56f, h * .48f), 5f, cap = StrokeCap.Round)
+                drawCircle(gold, h * .035f, Offset(w * .50f, h * .48f))
+                drawLine(pale, Offset(w * .25f, h * .70f), Offset(w * .75f, h * .70f), 3f, cap = StrokeCap.Round)
+                drawLine(mint, Offset(w * .50f, h * .66f), Offset(w * .50f, h * .74f), 4f, cap = StrokeCap.Round)
             }
             "3d-character" -> {
                 val cx = w * .50f
