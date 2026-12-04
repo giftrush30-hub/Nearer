@@ -471,6 +471,12 @@ internal object IncomingFilePayloadPolicy {
 
     private fun attemptOutgoingMessage(messageId: String) {
         val pending = pendingOutgoingMessages[messageId] ?: return
+        if (isBlockedPeer(pending.stablePeerId)) {
+            if (clearPendingOutgoingMessage(messageId)) {
+                listener.onMessageStatus(messageId, "Blocked")
+            }
+            return
+        }
         if (pending.attempts >= maxMessageAttempts) { pending.endpointId = ""; pending.attempts = 0; outgoingMessageTargets.remove(messageId); persistPendingOutbox(); listener.onMessageStatus(messageId, "Queued"); return }
         // Count unavailable-link attempts too, so a disconnected peer cannot cause
         // an endless retry loop.
