@@ -1223,20 +1223,20 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { decideHyperTransferOffer(false) },
                         containerColor = Panel,
-                        title = { Text("Incoming secure file transfer", color = Gold, fontWeight = FontWeight.Bold) },
+                        title = { Text("File request", color = Gold, fontWeight = FontWeight.Bold) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${pending.peerId} wants to send:", color = White)
+                                Text("${connectedNearbyPeers[pending.endpointId] ?: pending.peerId} wants to send you a file:", color = White)
                                 Text(pending.offer.name, color = Mint, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${android.text.format.Formatter.formatShortFileSize(this@MainActivity, pending.offer.sizeBytes)} • SHA-256 checked after transfer",
+                                    "${android.text.format.Formatter.formatShortFileSize(this@MainActivity, pending.offer.sizeBytes)} • NeaRer will check the file before saving it",
                                     color = Muted
                                 )
-                                Text("Accept only if you expected this file. Nothing is received until you approve.", color = Muted)
+                                Text("Only accept files from people you know. The file is not saved until you approve.", color = Muted)
                             }
                         },
                         confirmButton = {
-                            Button(onClick = { decideHyperTransferOffer(true) }) { Text("Accept file") }
+                            Button(onClick = { decideHyperTransferOffer(true) }) { Text("Accept") }
                         },
                         dismissButton = {
                             Button(onClick = { decideHyperTransferOffer(false) }) { Text("Decline") }
