@@ -2025,7 +2025,7 @@ private fun PremiumContactRequestsScreen(
                                         Text("Decline", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
                                     }
                                     TextButton(onClick = { onBlock(request.peerId) }) {
-                                        Text("Block", color = NeaRerPalette.Danger, fontSize = 11.sp)
+                                        Text("Block", color = Color(0xFFB64242), fontSize = 11.sp)
                                     }
                                 }
                             }
