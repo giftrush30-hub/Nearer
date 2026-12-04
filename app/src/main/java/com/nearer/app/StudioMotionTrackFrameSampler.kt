@@ -33,7 +33,9 @@ internal object StudioMotionTrackFrameSampler {
 
     fun frameCount(durationMs: Long): Int {
         val intervalMs = frameIntervalMs(durationMs)
-        return (durationMs / intervalMs + 1L).toInt().coerceIn(2, MAX_FRAMES)
+        // The end of the selected trim is exclusive. If duration is an exact multiple
+        // of the interval, do not decode a frame at sourceEndMs (the next clip boundary).
+        return ceil(durationMs.toDouble() / intervalMs.toDouble()).toInt().coerceIn(2, MAX_FRAMES)
     }
 
     suspend fun sample(
