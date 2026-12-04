@@ -4100,6 +4100,11 @@ class MainActivity : ComponentActivity() {
         val selectedForNearby = hybridConnected
         val expectedPeerId = if (selectedForNearby) hybridConnectedStableId else null
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
+        val targetPeerForBlockCheck = expectedPeerId ?: connectedPeerStableId
+        if (isBlockedChatPeer(targetPeerForBlockCheck)) {
+            chatNotice = "This person is blocked. Unblock them before sending files."
+            return
+        }
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
                 chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
@@ -4231,6 +4236,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         val expectedPeer = nearbyQueuePeerStableId
+        if (isBlockedChatPeer(expectedPeer)) {
+            chatNotice = "The file queue is paused because this person is blocked. Unblock them before resuming."
+            return
+        }
         val endpoint = hybridConnectedEndpoint
         if (!hybridConnected || endpoint == null) {
             chatNotice = "Connection lost. Your transfer is saved. Reconnect to continue."
@@ -4425,6 +4434,10 @@ class MainActivity : ComponentActivity() {
     /** Sends a legacy Wi-Fi Direct multi-select basket one file at a time. */
     private fun startNextDirectQueuedFile() {
         if (outgoingTransferId != null || !chatReady) return
+        if (isBlockedChatPeer(connectedPeerStableId)) {
+            chatNotice = "The file queue is paused because this person is blocked. Unblock them before resuming."
+            return
+        }
         val uri = directFileQueue.currentOrNext()
         if (uri == null) {
             val total = directFileQueue.total
@@ -4457,6 +4470,10 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun sendFile(uri: Uri) {
+        if (isBlockedChatPeer(hybridConnectedStableId ?: connectedPeerStableId)) {
+            chatNotice = "This person is blocked. Unblock them before sending files."
+            return
+        }
         if (hybridConnected) {
             val endpoint = hybridConnectedEndpoint
             if (endpoint == null) {
