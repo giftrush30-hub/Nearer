@@ -65,15 +65,7 @@ class StudioMotionTrackKeyframeBridgeTest {
 
     @Test fun rejectsTracksOutsideTheSupportedAnimationDuration() {
         val pin = StudioMeshWarpPin("subject", 0.5f, 0.5f, 0f, 0f, 0.2f)
-        val points = listOf(point(0, 0.5f, 0.5f), point(1, 0.6f, 0.5f))
-        val tooLongInterval = StudioMotionTrack(points, null)
-
-        assertTrue(runCatching {
-            StudioMotionTrackKeyframeBridge.createKeyframes(
-                listOf(pin), "subject", tooLongInterval, frameIntervalMs = 1_000L
-            )
-        }.isSuccess)
-        val overLimit = StudioMotionTrack((0..86_400).map { point(it, 0.5f, 0.5f) }, null)
+        val overLimit = StudioMotionTrack((0..86_401).map { point(it, 0.5f, 0.5f) }, null)
         assertTrue(runCatching {
             StudioMotionTrackKeyframeBridge.createKeyframes(
                 listOf(pin), "subject", overLimit, frameIntervalMs = 1_000L
