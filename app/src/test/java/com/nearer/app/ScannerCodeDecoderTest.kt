@@ -1,6 +1,8 @@
 package com.nearer.app
 
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
+import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,6 +26,16 @@ class ScannerCodeDecoderTest {
         assertEquals("QR_CODE", result?.format)
     }
 
+    @Test fun readsCode128BarcodeWithoutNetworkOrAi() {
+        val message = "NEARER-2026-001"
+        val matrix = MultiFormatWriter().encode(message, BarcodeFormat.CODE_128, 360, 120)
+        val result = ScannerCodeDecoder.decodeLuminance(matrix.toLuminanceBytes(), matrix.width, matrix.height)
+
+        assertNotNull(result)
+        assertEquals(message, result?.text)
+        assertEquals("CODE_128", result?.format)
+    }
+
     @Test fun returnsNoResultForAnEmptyFrame() {
         assertNull(ScannerCodeDecoder.decodeLuminance(ByteArray(64 * 64) { 255.toByte() }, 64, 64))
     }
@@ -31,4 +43,11 @@ class ScannerCodeDecoderTest {
     @Test fun rejectsInvalidFrameDimensions() {
         assertNull(ScannerCodeDecoder.decodeLuminance(byteArrayOf(0, 1, 2), 8, 8))
     }
+}
+
+
+private fun BitMatrix.toLuminanceBytes(): ByteArray = ByteArray(width * height) { index ->
+    val x = index % width
+    val y = index / width
+    if (get(x, y)) 0.toByte() else 255.toByte()
 }
