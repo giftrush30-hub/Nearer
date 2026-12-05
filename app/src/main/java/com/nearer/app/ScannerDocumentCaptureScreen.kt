@@ -91,6 +91,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
     DisposableEffect(Unit) {
         onDispose {
             try { providerFuture.get().unbindAll() } catch (_: Exception) { }
+            pages.forEach { it.delete() }
             executor.shutdown()
         }
     }
