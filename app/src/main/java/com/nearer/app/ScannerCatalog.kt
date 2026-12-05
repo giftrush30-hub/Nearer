@@ -7,7 +7,7 @@ package com.nearer.app
  * catalogue does not mean every proposed capability is implemented.
  */
 internal enum class ScannerAvailability {
-    AVAILABLE_OFFLINE,
+    OFFLINE_FIRST_PLANNED,
     COMING_SOON,
     NEEDS_VALIDATION
 }
