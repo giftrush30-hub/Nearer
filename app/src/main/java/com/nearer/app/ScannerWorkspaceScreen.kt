@@ -1,0 +1,221 @@
+package com.nearer.app
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
+    var selectedDepartmentId by remember { mutableStateOf<String?>(null) }
+    val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
+    val transition = rememberInfiniteTransition(label = "scanner-pulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scanner-pulse-scale"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (selected == null) "NEARER SCANNER" else "SCANNER / ${selected.title.uppercase()}",
+                color = NeaRerPalette.Gold,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.3.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text("OFFLINE-FIRST", color = NeaRerPalette.Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+
+        if (selected == null) {
+            Text("One phone. Many possibilities.", color = NeaRerPalette.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "What would you like to look at today? Choose a scanner and NeaRer will guide you.",
+                color = NeaRerPalette.TextMuted,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = NeaRerPalette.Panel
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(92.dp).scale(pulse).background(
+                            color = NeaRerPalette.Gold.copy(alpha = 0.10f),
+                            shape = CircleShape
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("◎", color = NeaRerPalette.Gold, fontSize = 54.sp, fontWeight = FontWeight.Light)
+                    }
+                    Text("Your Scanner is taking shape", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "The first tools are being built to work on your phone, without internet or AI.",
+                        color = NeaRerPalette.TextMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+            Text("EXPLORE SCANNERS", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(ScannerCatalog.departments, key = { it.id }) { department ->
+                    ScannerDepartmentCard(
+                        department = department,
+                        onClick = { selectedDepartmentId = department.id }
+                    )
+                }
+            }
+        } else {
+            Text(selected.title, color = NeaRerPalette.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(selected.description, color = NeaRerPalette.TextMuted, fontSize = 14.sp, lineHeight = 21.sp)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = NeaRerPalette.Panel
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(scannerStatusLabel(selected.availability), color = scannerStatusColor(selected.availability), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        when (selected.availability) {
+                            ScannerAvailability.OFFLINE_FIRST_PLANNED -> "This scanner is planned to work on your phone without internet or AI. Its tools are still being built."
+                            ScannerAvailability.COMING_SOON -> "This scanner needs more development or advanced recognition. It will appear here when it is ready."
+                            ScannerAvailability.NEEDS_VALIDATION -> "We are checking which phone features can do this safely and reliably before making promises."
+                        },
+                        color = NeaRerPalette.TextPrimary,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp
+                    )
+                }
+            }
+            Text(
+                "We'll explain every step in simple words. You will be able to pause, repeat instructions and choose what gets saved.",
+                color = NeaRerPalette.TextMuted,
+                fontSize = 13.sp,
+                lineHeight = 20.sp
+            )
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = { selectedDepartmentId = null },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+            ) { Text("BACK TO ALL SCANNERS", fontWeight = FontWeight.Bold) }
+        }
+
+        if (selected == null) {
+            Button(
+                onClick = onBack,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+            ) { Text("BACK TO NEARER") }
+        }
+    }
+}
+
+@Composable
+private fun ScannerDepartmentCard(
+    department: ScannerDepartment,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(17.dp),
+        color = NeaRerPalette.Panel
+    ) {
+        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(scannerGlyph(department.id), color = NeaRerPalette.Gold, fontSize = 25.sp)
+            Text(department.title, color = NeaRerPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(
+                scannerStatusLabel(department.availability),
+                color = scannerStatusColor(department.availability),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+private fun scannerStatusLabel(status: ScannerAvailability): String = when (status) {
+    ScannerAvailability.OFFLINE_FIRST_PLANNED -> "IN DEVELOPMENT"
+    ScannerAvailability.COMING_SOON -> "COMING SOON"
+    ScannerAvailability.NEEDS_VALIDATION -> "NEEDS TESTING"
+}
+
+private fun scannerStatusColor(status: ScannerAvailability): Color = when (status) {
+    ScannerAvailability.OFFLINE_FIRST_PLANNED -> NeaRerPalette.Gold
+    ScannerAvailability.COMING_SOON -> NeaRerPalette.TextMuted
+    ScannerAvailability.NEEDS_VALIDATION -> NeaRerPalette.Mint
+}
+
+private fun scannerGlyph(id: String): String = when (id) {
+    "health" -> "✚"
+    "documents" -> "▤"
+    "objects" -> "⬡"
+    "nature" -> "❀"
+    "vehicles" -> "◈"
+    "space" -> "⌗"
+    "sound" -> "♫"
+    "learning" -> "✎"
+    "fashion" -> "◇"
+    "art" -> "✧"
+    "interaction" -> "◎"
+    else -> "◉"
+}
