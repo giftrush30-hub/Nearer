@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ClipData
 import android.content.Context
 import android.content.pm.PackageManager
+import android.speech.tts.TextToSpeech
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,7 +49,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
@@ -71,6 +74,32 @@ internal fun ScannerCodeReaderScreen(onBack: () -> Unit) {
         }
     }
     val cameraState = remember { mutableStateOf<Camera?>(null) }
+    val speechEngine = remember { AtomicReference<TextToSpeech?>(null) }
+    var offlineVoiceReady by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val tts = speechEngine.get()
+                val voices = tts?.voices.orEmpty()
+                val language = Locale.getDefault().language
+                val offlineVoice = voices.firstOrNull {
+                    !it.isNetworkConnectionRequired && it.locale.language == language
+                } ?: voices.firstOrNull { !it.isNetworkConnectionRequired }
+                if (tts != null && offlineVoice != null) {
+                    tts.voice = offlineVoice
+                    tts.setSpeechRate(0.94f)
+                    offlineVoiceReady = true
+                }
+            }
+        }
+        speechEngine.set(engine)
+        onDispose {
+            speechEngine.getAndSet(null)?.let {
+                it.stop()
+                it.shutdown()
+            }
+        }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { cameraAllowed = it }
@@ -112,6 +141,17 @@ internal fun ScannerCodeReaderScreen(onBack: () -> Unit) {
         }
     }
 
+    androidx.compose.runtime.LaunchedEffect(result, offlineVoiceReady) {
+        if (result != null && offlineVoiceReady) {
+            speechEngine.get()?.speak(
+                "I found your code. You can read it on the screen or copy the result.",
+                TextToSpeech.QUEUE_FLUSH,
+                null,
+                "scanner-result"
+            )
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             try { cameraProviderFuture.get().unbindAll() } catch (_: Exception) { }
@@ -133,6 +173,21 @@ internal fun ScannerCodeReaderScreen(onBack: () -> Unit) {
             color = NeaRerPalette.TextMuted,
             fontSize = 13.sp
         )
+        Button(
+            onClick = {
+                speechEngine.get()?.speak(
+                    "Hello. I am NeaRer Scanner. Point your camera at a QR code or barcode. Keep the code inside the gold corners and hold your phone steady. I will tell you when I find it.",
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "scanner-guidance"
+                )
+            },
+            enabled = offlineVoiceReady,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+        ) {
+            Text(if (offlineVoiceReady) "HEAR THE INSTRUCTIONS" else "OFFLINE VOICE NOT AVAILABLE")
+        }
 
         if (!cameraAllowed) {
             Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp)) {
