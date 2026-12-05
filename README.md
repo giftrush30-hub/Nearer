@@ -34,7 +34,7 @@ NeaRer is a native Android app for nearby communication, file sharing and local 
 - Publisher catalogue, paid book sales and sponsored reading remain planned work. Paid access is deferred until the approved Wallet/payment phase.
 - See [NeaRer Library roadmap](docs/nearer-library-roadmap.md) and [NeaRer Word device checklist](docs/NEARER_WORD_DEVICE_SMOKE_TEST.md).
 
-### Business Center
+### NeaRer Scanner\n\n- Multi-purpose Scanner foundation is in development, covering Health, Documents, Objects and Products, Nature, Vehicles and Machines, Space and Measurement, Sound, Learning, Fashion and Materials, Art and Collectibles, and Human Interaction.\n- The first Scanner workspace and department catalogue are being developed as an offline-first, no-AI foundation. Department cards are not claims that individual scans are already implemented; each capability must pass its own offline, safety and device-validation gates.\n- See [NeaRer Scanner roadmap](docs/nearer-scanner-roadmap.md).\n\n### Business Center
 - Local-first business identity with category, service area, hours and optional public contact details.
 - Bounded local product/service catalogue (up to 100 listings), availability labels, search/filter, private product-photo storage and local catalogue sharing through Android's share sheet.
 - This is not yet a public marketplace, direct NeaRer Nearby catalogue delivery, online ordering or payment processing. See [Business Center implementation and roadmap](docs/business-center-roadmap.md).
