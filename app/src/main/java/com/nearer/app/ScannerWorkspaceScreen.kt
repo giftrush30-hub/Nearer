@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     var selectedDepartmentId by remember { mutableStateOf<String?>(null) }
+    var showCodeReader by remember { mutableStateOf(false) }
     val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
     val transition = rememberInfiniteTransition(label = "scanner-pulse")
     val pulse by transition.animateFloat(
@@ -72,7 +73,9 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
             Text("OFFLINE-FIRST", color = NeaRerPalette.Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
 
-        if (selected == null) {
+        if (showCodeReader) {
+            ScannerCodeReaderScreen(onBack = { showCodeReader = false })
+        } else if (selected == null) {
             Text("One phone. Many possibilities.", color = NeaRerPalette.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text(
                 "What would you like to look at today? Choose a scanner and NeaRer will guide you.",
@@ -144,6 +147,20 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                     )
                 }
             }
+            if (selected.id == "objects") {
+                Button(
+                    onClick = { showCodeReader = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("SCAN A QR CODE OR BARCODE", fontWeight = FontWeight.Bold) }
+                Text(
+                    "Read codes with your camera. The scan happens on this phone and works without internet.",
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+            }
             Text(
                 "We'll explain every step in simple words. You will be able to pause, repeat instructions and choose what gets saved.",
                 color = NeaRerPalette.TextMuted,
@@ -159,7 +176,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
             ) { Text("BACK TO ALL SCANNERS", fontWeight = FontWeight.Bold) }
         }
 
-        if (selected == null) {
+        if (selected == null && !showCodeReader) {
             Button(
                 onClick = onBack,
                 modifier = Modifier.fillMaxWidth(),
