@@ -3,7 +3,6 @@ package com.nearer.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
-import android.graphics.pdf.PdfDocument
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -145,15 +144,9 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                         try {
                             val bitmap = BitmapFactory.decodeFile(photo.absolutePath)
                                 ?: throw IllegalStateException("The captured page could not be opened.")
-                            val document = PdfDocument()
                             try {
-                                val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width.coerceAtLeast(1), bitmap.height.coerceAtLeast(1), 1).create()
-                                val page = document.startPage(pageInfo)
-                                page.canvas.drawBitmap(bitmap, 0f, 0f, null)
-                                document.finishPage(page)
-                                FileOutputStream(pdf).use { document.writeTo(it) }
+                                ScannerPdfWriter.writeSinglePage(bitmap, pdf)
                             } finally {
-                                document.close()
                                 bitmap.recycle()
                                 photo.delete()
                             }
