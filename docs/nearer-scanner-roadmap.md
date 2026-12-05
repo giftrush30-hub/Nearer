@@ -111,4 +111,4 @@ Add nature, object, space, vehicle, fashion, art and learning tools one at a tim
 
 ## Current status and boundaries
 
-The repository currently has no Scanner department implementation or Scanner-specific pull request found in the initial audit. Existing QR/barcode dependency (ZXing), Compose UI, local storage patterns and audio/sensor-adjacent foundations may be reusable, but each must be inspected before integration. The current work branch starts with a tested catalogue/policy foundation; it does not claim a finished UI, camera pipeline, health measurement or released feature.
+The initial repository audit found no pre-existing Scanner department or Scanner-specific pull request. Existing QR/barcode dependency (ZXing), Compose UI, local storage patterns and audio/sensor-adjacent foundations may be reusable, but each must be inspected before integration. The current draft PR adds the department catalogue, an animated Compose Scanner workspace entry in the More hub, tests and this roadmap. The screen is a navigation/design foundation only: it does not yet run camera/audio capture, health measurements, OCR or any completed scan.
