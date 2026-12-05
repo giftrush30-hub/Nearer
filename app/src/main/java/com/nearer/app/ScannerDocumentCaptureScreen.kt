@@ -2,7 +2,6 @@ package com.nearer.app
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,7 +39,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,9 +52,10 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var status by remember { mutableStateOf("Place one page on a flat surface, then keep the whole page inside the frame.") }
+    var status by remember { mutableStateOf("Place the page on a flat surface. Fit all four edges inside the frame.") }
     var busy by remember { mutableStateOf(false) }
     var savedPath by remember { mutableStateOf<String?>(null) }
+    val pages = remember { mutableStateListOf<File>() }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val previewView = remember {
         PreviewView(context).apply {
@@ -83,7 +82,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                     provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
                     imageCapture = capture
                 } catch (_: Exception) {
-                    status = "The camera could not start on this phone. Please close other camera apps and try again."
+                    status = "The camera could not start. Close other camera apps and try again."
                 }
             }, ContextCompat.getMainExecutor(context))
         }
@@ -98,11 +97,11 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
 
     Column(
         modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("DOCUMENT SCANNER", color = NeaRerPalette.Gold, fontSize = 12.sp)
-        Text("Turn a page into a PDF", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
-        Text("Use good light. Keep the page flat and fit all four edges inside the view.", color = NeaRerPalette.TextMuted, fontSize = 13.sp)
+        Text("Scan a whole document", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
+        Text("Add pages one by one. When you finish, NeaRer will put them together in one PDF.", color = NeaRerPalette.TextMuted, fontSize = 13.sp)
         if (cameraAllowed) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
@@ -116,51 +115,35 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
         } else {
             Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("NeaRer needs the camera to photograph your page.", color = NeaRerPalette.TextPrimary)
+                    Text("NeaRer needs the camera to photograph your pages.", color = NeaRerPalette.TextPrimary)
                     Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
                         Text("ALLOW CAMERA")
                     }
                 }
             }
         }
+        Text("Pages added: ${pages.size}", color = NeaRerPalette.Gold, fontSize = 13.sp)
         Text(status, color = NeaRerPalette.TextMuted, fontSize = 12.sp)
         savedPath?.let {
-            Text("Saved privately on this phone as a PDF.", color = NeaRerPalette.Mint, fontSize = 12.sp)
+            Text("Your PDF is saved privately on this phone.", color = NeaRerPalette.Mint, fontSize = 12.sp)
             Text(it.substringAfterLast('/'), color = NeaRerPalette.TextPrimary, fontSize = 11.sp)
         }
         Button(
             onClick = {
                 val capture = imageCapture ?: return@Button
                 busy = true
-                status = "Taking the picture and making your PDF…"
+                status = "Taking page ${pages.size + 1}…"
                 savedPath = null
                 val folder = File(context.filesDir, "scanner/documents").apply { mkdirs() }
-                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
                 val photo = File(folder, "page_$stamp.jpg")
-                val pdf = File(folder, "document_$stamp.pdf")
                 val options = ImageCapture.OutputFileOptions.Builder(photo).build()
                 capture.takePicture(options, executor, object : ImageCapture.OnImageSavedCallback {
                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                        try {
-                            val bitmap = BitmapFactory.decodeFile(photo.absolutePath)
-                                ?: throw IllegalStateException("The captured page could not be opened.")
-                            try {
-                                ScannerPdfWriter.writeSinglePage(bitmap, pdf)
-                            } finally {
-                                bitmap.recycle()
-                                photo.delete()
-                            }
-                            ContextCompat.getMainExecutor(context).execute {
-                                savedPath = pdf.absolutePath
-                                status = "Your one-page PDF is ready. It is saved inside NeaRer on this phone."
-                                busy = false
-                            }
-                        } catch (error: Exception) {
-                            photo.delete()
-                            ContextCompat.getMainExecutor(context).execute {
-                                status = "We could not make the PDF. Please try again with a clearer picture."
-                                busy = false
-                            }
+                        ContextCompat.getMainExecutor(context).execute {
+                            pages.add(photo)
+                            status = "Page ${pages.size} added. Turn to the next page or save your PDF."
+                            busy = false
                         }
                     }
                     override fun onError(exception: ImageCaptureException) {
@@ -174,9 +157,60 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
             enabled = cameraAllowed && imageCapture != null && !busy,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-        ) { Text(if (busy) "PLEASE WAIT…" else "CAPTURE PAGE AND SAVE PDF") }
+        ) { Text(if (busy) "PLEASE WAIT…" else "ADD THIS PAGE") }
+
+        Button(
+            onClick = {
+                if (pages.isEmpty()) {
+                    status = "Add at least one page before saving."
+                    return@Button
+                }
+                busy = true
+                status = "Putting ${pages.size} page(s) into one PDF…"
+                val folder = File(context.filesDir, "scanner/documents").apply { mkdirs() }
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val pdf = File(folder, "document_$stamp.pdf")
+                val pageFiles = pages.toList()
+                executor.execute {
+                    try {
+                        ScannerPdfWriter.writeImageFiles(pageFiles, pdf)
+                        pageFiles.forEach { it.delete() }
+                        ContextCompat.getMainExecutor(context).execute {
+                            pages.clear()
+                            savedPath = pdf.absolutePath
+                            status = "Done. Your ${pageFiles.size}-page PDF is ready."
+                            busy = false
+                        }
+                    } catch (_: Exception) {
+                        ContextCompat.getMainExecutor(context).execute {
+                            status = "We could not make the PDF. Your pages are still here. Please try again."
+                            busy = false
+                        }
+                        pdf.delete()
+                    }
+                }
+            },
+            enabled = pages.isNotEmpty() && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Mint, contentColor = NeaRerPalette.Midnight)
+        ) { Text("SAVE ALL PAGES AS ONE PDF") }
+
+        Button(
+            onClick = {
+                pages.lastOrNull()?.let { last ->
+                    last.delete()
+                    pages.remove(last)
+                    status = "Last page removed. You have ${pages.size} page(s) left."
+                }
+            },
+            enabled = pages.isNotEmpty() && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+        ) { Text("REMOVE LAST PAGE") }
+
         Button(
             onClick = onBack,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
         ) { Text("BACK TO DOCUMENT SCANNER") }
