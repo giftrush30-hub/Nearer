@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.pdf.PdfDocument
 import java.io.File
 import java.io.FileOutputStream
