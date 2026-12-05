@@ -28,7 +28,26 @@ internal object ScannerPdfWriter {
         }
     }
 
-    /** Loads each source separately and releases it immediately after drawing. */
+
+    /** Rotates one temporary page image in place using local bitmap processing. */
+    fun rotateImageFile(imageFile: File, degrees: Float = 90f) {
+        require(degrees % 90f == 0f) { "Rotation must be a quarter turn." }
+        val source = android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath)
+            ?: throw IllegalArgumentException("The page image could not be opened.")
+        val rotated = try {
+            Bitmap.createBitmap(source, 0, 0, source.width, source.height, Matrix().apply { postRotate(degrees) }, true)
+        } finally {
+            source.recycle()
+        }
+        try {
+            FileOutputStream(imageFile).use { output ->
+                check(rotated.compress(Bitmap.CompressFormat.JPEG, 94, output)) { "The page could not be saved." }
+            }
+        } finally {
+            rotated.recycle()
+        }
+    }
+\n    /** Loads each source separately and releases it immediately after drawing. */
     fun writeImageFiles(imageFiles: List<File>, destination: File) {
         require(imageFiles.isNotEmpty()) { "Add at least one page first." }
         val document = PdfDocument()
