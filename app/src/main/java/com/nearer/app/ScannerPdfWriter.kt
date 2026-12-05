@@ -5,17 +5,47 @@ import android.graphics.pdf.PdfDocument
 import java.io.File
 import java.io.FileOutputStream
 
-/** Writes a single captured page to a local PDF without network services. */
+/** Writes one or more captured pages to a local PDF without network services. */
 internal object ScannerPdfWriter {
-    fun writeSinglePage(bitmap: Bitmap, destination: File) {
-        require(bitmap.width > 0 && bitmap.height > 0) { "Page image must not be empty." }
+    fun writeSinglePage(bitmap: Bitmap, destination: File) =
+        writePages(listOf(bitmap), destination)
+
+    fun writePages(bitmaps: List<Bitmap>, destination: File) {
+        require(bitmaps.isNotEmpty()) { "Add at least one page first." }
+        require(bitmaps.all { it.width > 0 && it.height > 0 }) { "A page image is empty." }
         destination.parentFile?.mkdirs()
         val document = PdfDocument()
         try {
-            val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width, bitmap.height, 1).create()
-            val page = document.startPage(pageInfo)
-            page.canvas.drawBitmap(bitmap, 0f, 0f, null)
-            document.finishPage(page)
+            bitmaps.forEachIndexed { index, bitmap ->
+                val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width, bitmap.height, index + 1).create()
+                val page = document.startPage(pageInfo)
+                page.canvas.drawBitmap(bitmap, 0f, 0f, null)
+                document.finishPage(page)
+            }
+            FileOutputStream(destination).use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+    }
+
+    /** Loads each source separately and releases it immediately after drawing. */
+    fun writeImageFiles(imageFiles: List<File>, destination: File) {
+        require(imageFiles.isNotEmpty()) { "Add at least one page first." }
+        val document = PdfDocument()
+        try {
+            imageFiles.forEachIndexed { index, file ->
+                val bitmap = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                    ?: throw IllegalArgumentException("A page image could not be opened.")
+                try {
+                    val pageInfo = PdfDocument.PageInfo.Builder(bitmap.width, bitmap.height, index + 1).create()
+                    val page = document.startPage(pageInfo)
+                    page.canvas.drawBitmap(bitmap, 0f, 0f, null)
+                    document.finishPage(page)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            destination.parentFile?.mkdirs()
             FileOutputStream(destination).use { document.writeTo(it) }
         } finally {
             document.close()
