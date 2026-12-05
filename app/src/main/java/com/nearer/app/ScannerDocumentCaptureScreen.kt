@@ -223,6 +223,41 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
 
         Button(
             onClick = {
+                val currentPdf = savedPath ?: return@Button
+                exportLauncher.launch(File(currentPdf).name)
+            },
+            enabled = savedPath != null && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+        ) { Text("EXPORT PDF TO YOUR PHONE") }
+
+        Button(
+            onClick = {
+                val last = pages.lastOrNull() ?: return@Button
+                busy = true
+                status = "Turning the last page…"
+                executor.execute {
+                    try {
+                        ScannerPdfWriter.rotateImageFile(last)
+                        ContextCompat.getMainExecutor(context).execute {
+                            status = "Last page turned. It will appear this way in your PDF."
+                            busy = false
+                        }
+                    } catch (_: Exception) {
+                        ContextCompat.getMainExecutor(context).execute {
+                            status = "We could not turn that page. It has been left unchanged."
+                            busy = false
+                        }
+                    }
+                }
+            },
+            enabled = pages.isNotEmpty() && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+        ) { Text("ROTATE LAST PAGE") }
+
+        Button(
+            onClick = {
                 pages.lastOrNull()?.let { last ->
                     last.delete()
                     pages.remove(last)
