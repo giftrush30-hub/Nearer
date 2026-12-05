@@ -13,6 +13,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -150,10 +152,19 @@ internal fun ScannerCodeReaderScreen(onBack: () -> Unit) {
                     factory = { previewView },
                     modifier = Modifier.fillMaxSize()
                 )
-                Box(
-                    modifier = Modifier.align(Alignment.Center).size(230.dp)
-                        .background(Color.Transparent, RoundedCornerShape(22.dp))
-                )
+                Canvas(modifier = Modifier.align(Alignment.Center).size(230.dp)) {
+                    val line = 4.dp.toPx()
+                    val arm = size.minDimension * 0.18f
+                    val edge = NeaRerPalette.Gold
+                    drawLine(edge, Offset(0f, 0f), Offset(arm, 0f), line)
+                    drawLine(edge, Offset(0f, 0f), Offset(0f, arm), line)
+                    drawLine(edge, Offset(size.width, 0f), Offset(size.width - arm, 0f), line)
+                    drawLine(edge, Offset(size.width, 0f), Offset(size.width, arm), line)
+                    drawLine(edge, Offset(0f, size.height), Offset(arm, size.height), line)
+                    drawLine(edge, Offset(0f, size.height), Offset(0f, size.height - arm), line)
+                    drawLine(edge, Offset(size.width, size.height), Offset(size.width - arm, size.height), line)
+                    drawLine(edge, Offset(size.width, size.height), Offset(size.width, size.height - arm), line)
+                }
                 if (result == null) {
                     Text(
                         "Looking for a code…",
