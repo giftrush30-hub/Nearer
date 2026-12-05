@@ -1,6 +1,8 @@
 package com.nearer.app
 
 import android.Manifest
+import android.content.ClipData
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -179,9 +181,18 @@ internal fun ScannerCodeReaderScreen(onBack: () -> Unit) {
                         torchOn = !torchOn
                         cameraState.value?.cameraControl?.enableTorch(torchOn)
                     },
+                    enabled = cameraState.value?.cameraInfo?.hasFlashUnit() == true,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
-                ) { Text(if (torchOn) "TURN LIGHT OFF" else "TURN LIGHT ON") }
+                ) {
+                    Text(
+                        when {
+                            torchOn -> "TURN LIGHT OFF"
+                            cameraState.value?.cameraInfo?.hasFlashUnit() == true -> "TURN LIGHT ON"
+                            else -> "NO FLASH AVAILABLE"
+                        }
+                    )
+                }
                 Button(
                     onClick = {
                         result = null
@@ -199,6 +210,13 @@ internal fun ScannerCodeReaderScreen(onBack: () -> Unit) {
                     Text("CODE FOUND", color = NeaRerPalette.Mint, fontSize = 11.sp)
                     Text(found.format.replace('_', ' '), color = NeaRerPalette.Gold, fontSize = 12.sp)
                     Text(found.text, color = NeaRerPalette.TextPrimary, fontSize = 14.sp)
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Scanned code", found.text))
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                    ) { Text("COPY RESULT") }
                 }
             }
         }
