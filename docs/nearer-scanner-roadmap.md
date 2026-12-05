@@ -73,14 +73,15 @@ Keep the shared engine small and modular:
 
 Do not build a giant scanner class or put camera/audio/sensor work inside the main activity. Do not add permissions or dependencies until a concrete feature requires them. Use existing app design tokens and Compose conventions. Avoid adding heavy recognition libraries to the base APK without measuring size and device impact.
 
-### First working tool: offline QR/barcode reader
+### Working tools in the current development branch
 
 - The Objects and Products department now has a live CameraX preview and frame-analysis path.
 - ZXing decodes QR codes and supported common barcode formats directly from camera luminance frames on the phone. No AI model or network request is used by this code reader.
 - Camera permission is requested only when the user opens the reader. The camera hardware is optional at install time.
 - The reader includes a torch control, scan-again action, readable result and a simple gold scan frame.
 - Automated decoder tests create a QR code in memory and verify the decoded text, plus empty/invalid-frame handling.
-- This is the first implemented Scanner tool, not proof that every department is complete. Camera hardware, autofocus, torch, device compatibility and airplane-mode behaviour still require physical-device testing before the feature can be called release-ready.
+- The Documents department now also has a first single-page capture path: CameraX captures a page, Android PdfDocument creates a PDF locally, and the file is stored in NeaRer's private app storage. This path does not yet provide automatic edge detection, perspective correction, cleanup, multi-page assembly, an in-app document library or user-facing export/share. A Robolectric test checks that the PDF writer produces a PDF file.
+- These are first implementations, not a claim that the departments are complete. Camera focus, torch, rotation, device compatibility, low-storage handling, airplane-mode behaviour and actual printed-page quality still require physical-device testing. The PDF is currently saved privately inside the app; a safe export/share flow is still outstanding.
 
 ## First implementation sequence
 
@@ -120,4 +121,4 @@ Add nature, object, space, vehicle, fashion, art and learning tools one at a tim
 
 ## Current status and boundaries
 
-The initial repository audit found no pre-existing Scanner department or Scanner-specific pull request. Existing QR/barcode dependency (ZXing), Compose UI, local storage patterns and audio/sensor-adjacent foundations may be reusable, but each must be inspected before integration. The current draft PR adds the department catalogue, an animated Compose Scanner workspace entry in the More hub, tests and this roadmap. The screen is a navigation/design foundation only: it does not yet run camera/audio capture, health measurements, OCR or any completed scan.
+The current draft PR contains the multi-department Scanner catalogue and workspace, a live CameraX QR/barcode reader using ZXing, and a single-page document capture-to-PDF path using Android's built-in PDF writer. Both capture tools process locally and do not require AI or network access. The Scanner is still incomplete: automatic document edge finding, perspective correction, multi-page editing, OCR, export/share, scan history, sound tools and the guided health examinations remain outstanding. No physical-phone validation or release readiness is claimed.
