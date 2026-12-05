@@ -22,15 +22,15 @@ internal data class ScannerDepartment(
 internal object ScannerCatalog {
     val departments: List<ScannerDepartment> = listOf(
         ScannerDepartment("health", "Health", "Guided phone-only health checks and personal measurements.", ScannerAvailability.NEEDS_VALIDATION),
-        ScannerDepartment("documents", "Documents", "Capture, clean up and organise pages and documents.", ScannerAvailability.AVAILABLE_OFFLINE),
-        ScannerDepartment("objects", "Objects and products", "Read codes and capture useful details about objects.", ScannerAvailability.AVAILABLE_OFFLINE),
+        ScannerDepartment("documents", "Documents", "Capture, clean up and organise pages and documents.", ScannerAvailability.OFFLINE_FIRST_PLANNED),
+        ScannerDepartment("objects", "Objects and products", "Read codes and capture useful details about objects.", ScannerAvailability.OFFLINE_FIRST_PLANNED),
         ScannerDepartment("nature", "Nature", "Explore and keep records of plants, insects and natural objects.", ScannerAvailability.COMING_SOON),
         ScannerDepartment("vehicles", "Vehicles and machines", "Keep visual records and inspect basic machine sounds.", ScannerAvailability.COMING_SOON),
         ScannerDepartment("space", "Space and measurement", "Measure and record rooms, spaces and objects.", ScannerAvailability.NEEDS_VALIDATION),
-        ScannerDepartment("sound", "Sound", "Record and explore sound, pitch and volume.", ScannerAvailability.AVAILABLE_OFFLINE),
-        ScannerDepartment("learning", "Learning", "Capture learning materials and work with supported offline tools.", ScannerAvailability.AVAILABLE_OFFLINE),
-        ScannerDepartment("fashion", "Fashion and materials", "Compare colours, patterns and visible textures.", ScannerAvailability.AVAILABLE_OFFLINE),
-        ScannerDepartment("art", "Art and collectibles", "Capture, organise and compare personal collections.", ScannerAvailability.AVAILABLE_OFFLINE),
+        ScannerDepartment("sound", "Sound", "Record and explore sound, pitch and volume.", ScannerAvailability.OFFLINE_FIRST_PLANNED),
+        ScannerDepartment("learning", "Learning", "Capture learning materials and work with supported offline tools.", ScannerAvailability.OFFLINE_FIRST_PLANNED),
+        ScannerDepartment("fashion", "Fashion and materials", "Compare colours, patterns and visible textures.", ScannerAvailability.OFFLINE_FIRST_PLANNED),
+        ScannerDepartment("art", "Art and collectibles", "Capture, organise and compare personal collections.", ScannerAvailability.OFFLINE_FIRST_PLANNED),
         ScannerDepartment("interaction", "Human interaction", "Explore supported movement, posture and gestures.", ScannerAvailability.NEEDS_VALIDATION)
     )
 
