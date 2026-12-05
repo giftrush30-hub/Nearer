@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     var selectedDepartmentId by remember { mutableStateOf<String?>(null) }
     var showCodeReader by remember { mutableStateOf(false) }
+    var showDocumentCapture by remember { mutableStateOf(false) }
     val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
     val transition = rememberInfiniteTransition(label = "scanner-pulse")
     val pulse by transition.animateFloat(
@@ -73,7 +74,9 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
             Text("OFFLINE-FIRST", color = NeaRerPalette.Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
 
-        if (showCodeReader) {
+        if (showDocumentCapture) {
+            ScannerDocumentCaptureScreen(onBack = { showDocumentCapture = false })
+        } else if (showCodeReader) {
             ScannerCodeReaderScreen(onBack = { showCodeReader = false })
         } else if (selected == null) {
             Text("One phone. Many possibilities.", color = NeaRerPalette.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -146,6 +149,20 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                         lineHeight = 21.sp
                     )
                 }
+            }
+            if (selected.id == "documents") {
+                Button(
+                    onClick = { showDocumentCapture = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("CAPTURE A PAGE AS PDF", fontWeight = FontWeight.Bold) }
+                Text(
+                    "Photograph one page and save it as a PDF on this phone. Multi-page scanning and page editing are still being built.",
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
             }
             if (selected.id == "objects") {
                 Button(
