@@ -73,6 +73,15 @@ Keep the shared engine small and modular:
 
 Do not build a giant scanner class or put camera/audio/sensor work inside the main activity. Do not add permissions or dependencies until a concrete feature requires them. Use existing app design tokens and Compose conventions. Avoid adding heavy recognition libraries to the base APK without measuring size and device impact.
 
+### First working tool: offline QR/barcode reader
+
+- The Objects and Products department now has a live CameraX preview and frame-analysis path.
+- ZXing decodes QR codes and supported common barcode formats directly from camera luminance frames on the phone. No AI model or network request is used by this code reader.
+- Camera permission is requested only when the user opens the reader. The camera hardware is optional at install time.
+- The reader includes a torch control, scan-again action, readable result and a simple gold scan frame.
+- Automated decoder tests create a QR code in memory and verify the decoded text, plus empty/invalid-frame handling.
+- This is the first implemented Scanner tool, not proof that every department is complete. Camera hardware, autofocus, torch, device compatibility and airplane-mode behaviour still require physical-device testing before the feature can be called release-ready.
+
 ## First implementation sequence
 
 ### Batch 1 — foundation
