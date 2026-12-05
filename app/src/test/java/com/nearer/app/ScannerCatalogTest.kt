@@ -30,6 +30,12 @@ class ScannerCatalogTest {
         assertNotNull(ScannerCatalog.findDepartment("sound"))
     }
 
+    @Test fun plannedDepartmentsAreNotClaimedAsAlreadyAvailable() {
+        listOf("documents", "objects", "sound", "learning", "fashion", "art").forEach { id ->
+            assertEquals(ScannerAvailability.OFFLINE_FIRST_PLANNED, ScannerCatalog.findDepartment(id)?.availability)
+        }
+    }
+
     @Test fun unknownDepartmentIdsDoNotResolve() {
         assertNull(ScannerCatalog.findDepartment("not-a-real-scanner"))
     }
