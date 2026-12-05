@@ -2,6 +2,7 @@ package com.nearer.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -64,6 +65,30 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
         }
     }
     val providerFuture = remember { ProcessCameraProvider.getInstance(context) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destination: Uri? ->
+        val sourcePath = savedPath
+        if (destination != null && sourcePath != null) {
+            busy = true
+            status = "Copying your PDF to the folder you chose…"
+            executor.execute {
+                try {
+                    File(sourcePath).inputStream().use { input ->
+                        context.contentResolver.openOutputStream(destination)?.use { output -> input.copyTo(output) }
+                            ?: throw IllegalStateException("The selected folder could not be opened.")
+                    }
+                    ContextCompat.getMainExecutor(context).execute {
+                        status = "Your PDF has been copied to the place you chose."
+                        busy = false
+                    }
+                } catch (_: Exception) {
+                    ContextCompat.getMainExecutor(context).execute {
+                        status = "We could not copy the PDF. Please choose another folder and try again."
+                        busy = false
+                    }
+                }
+            }
+        }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         cameraAllowed = it
         if (!it) status = "Camera permission was not given. You can allow it in Android settings and try again."
