@@ -5816,7 +5816,11 @@ private fun NeaRerHome(
             }
             }
 
-            if (selectedTab == "Scanner") {\n                ScannerWorkspaceScreen(onBack = { selectedTab = "More" })\n            }\n\n            if (selectedTab == "Wallet") {
+            if (selectedTab == "Scanner") {
+                ScannerWorkspaceScreen(onBack = { selectedTab = "More" })
+            }
+
+            if (selectedTab == "Wallet") {
                 WalletComingSoonScreen(onBack = { selectedTab = "More" })
             }
             if (selectedTab == "Studio") {
@@ -5858,7 +5862,8 @@ private fun NeaRerHome(
                         Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
-                            "Scanner" to "Explore health, documents, objects, sound and more",\n                            "Fast Share" to "Send files to another phone nearby",
+                            "Scanner" to "Explore health, documents, objects, sound and more",
+                            "Fast Share" to "Send files to another phone nearby",
                             "Games & Communities" to "Join a group or play with friends",
                             "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
                             "Studio" to "Make videos, photos and sounds",
@@ -5870,7 +5875,8 @@ private fun NeaRerHome(
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
-                                    "Scanner" -> selectedTab = "Scanner"\n                                    "Fast Share" -> selectedTab = "Fast Share"
+                                    "Scanner" -> selectedTab = "Scanner"
+                                    "Fast Share" -> selectedTab = "Fast Share"
                                     "Games & Communities" -> selectedTab = "Games"
                                     "Wallet" -> selectedTab = "Wallet"
                                     "Studio" -> selectedTab = "Studio"
