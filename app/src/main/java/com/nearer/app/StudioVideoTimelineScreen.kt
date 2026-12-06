@@ -1070,7 +1070,14 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         if (kotlin.math.abs(lanePlayer.currentPosition - relativePosition) > 120L) {
                             lanePlayer.seekTo(relativePosition)
                         }
-                        lanePlayer.volume = cue.volume.coerceIn(0f, 1f)
+                        val localTimelineMs = (moviePosition - cue.timelineStartMs).coerceAtLeast(0L)
+                        val totalFrames = studioAudioMillisecondsToFrames(cue.timelineDurationMs, 48_000)
+                        val localFrame = studioAudioMillisecondsToFrames(localTimelineMs, 48_000)
+                        val fadeInFrames = studioAudioMillisecondsToFrames(cue.fadeInMs, 48_000)
+                        val fadeOutFrames = studioAudioMillisecondsToFrames(cue.fadeOutMs, 48_000)
+                        lanePlayer.volume = studioAudioGainAtFrame(
+                            localFrame, totalFrames, cue.volume, fadeInFrames, fadeOutFrames
+                        ).coerceIn(0f, 1f)
                         lanePlayer.playWhenReady = true
                     }
                 }
