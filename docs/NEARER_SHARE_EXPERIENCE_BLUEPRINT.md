@@ -340,3 +340,171 @@ This sweep is a comparison snapshot, not a declaration that every one of the 59 
 ## 16. Definition of done
 
 Share is ready for release only when the home, picker, connection, send/receive, history and received-files flows are implemented as one coherent experience; all file bytes use the approved secure transfer route; user consent, size/hash verification and safe publication are covered by tests; relevant off-main work is reconciled; exact-head CI passes; and physical-device checks are recorded. Group and computer routes remain clearly labelled as unavailable until their separate gates pass.
+
+
+## 17. Premium interaction design — full screen choreography
+
+This section locks the experience details so the implementation feels like one carefully designed product rather than a collection of separate utilities.
+
+### 17.1 First visit and everyday return
+
+- First visit opens directly on Share home. Do not force a tour, account creation, phone-number entry, QR scan or connection setup.
+- A small one-time helper under the main actions explains: “Send files to a nearby phone, or receive files from someone close by.”
+- Permission requests happen only after the user chooses an action that needs them. Explain the reason in one sentence before the Android permission prompt; never ask for every permission on launch.
+- Returning users land on Share home with the latest useful transfer state and their selected send basket restored when its source permissions are still valid.
+- Do not automatically start discovery on every app launch. Start it when the user taps Send/Find nearby or enters the relevant connection step. Receive stays passive until opened or an incoming request is shown.
+- Keep the main screen calm when no phones are nearby. Never make an empty radar look like a failure.
+
+### 17.2 Home screen visual hierarchy
+
+1. A compact brand/header area with the approved NeaRer mark and the title “Share”.
+2. A warm one-line promise: “Send and receive anything”.
+3. Two large, equally understandable action cards: “Send” and “Receive”. Send uses the primary gold emphasis; Receive uses a quieter contrasting surface so both remain clear.
+4. Six category shortcuts: Photos, Videos, Music, Apps, Documents and Other files. Keep icons consistent, labels short and tap targets generous.
+5. A compact “Recent transfers” preview with meaningful status, not a wall of technical details.
+6. A clear route to “Received files” and “See all”.
+7. Connection help appears contextually, not as a permanent technical dashboard.
+
+Avoid repeating the logo, title or bottom navigation on nested screens. Use the app's existing bottom navigation only once.
+
+### 17.3 Send flow — selection to approval
+
+- The user can start with Send or tap a category directly. Both lead into the same File Centre and selection model.
+- Category changes preserve valid selections. A persistent basket shows the number of chosen items and total size when known.
+- The basket has a clear “Review” step before connection. Show file names, thumbnails/icons, sizes and a remove action; do not make users guess what they selected.
+- The user can then choose “Find nearby phones” or a supported group/computer destination. Nearby is the default route.
+- A found phone card shows a friendly name only after the name is bound to the authenticated peer. Show a simple “Connect” action and a clear waiting state.
+- Before any bytes move, the receiver must approve the sender and transfer summary.
+- The sender sees “Waiting for [person] to accept” with a calm cancel action. Do not show fake progress while waiting.
+- Once accepted, transition into the live transfer card. Keep the file list reachable without interrupting the transfer.
+- Back navigation must not silently cancel or discard the send basket. If leaving would stop a transport, explain and ask before stopping it.
+
+### 17.4 Receive flow — safe and reassuring
+
+- Receive opens a ready screen with a simple explanation: “Keep this screen open while someone sends files to you” only when the active transport really requires it.
+- An incoming request is a distinct, attention-clear card or sheet, not a silent auto-accept.
+- Display sender, item count, total size, and a readable list of file names/types. Warn clearly about installable app files before the user accepts them.
+- Use two unambiguous actions: “Accept” and “Decline”. Do not hide Decline in an overflow menu.
+- Show “Getting files ready”, “Receiving” and “Checking your files” as separate states. Never imply a file is saved before verification succeeds.
+- After verified save, show “Saved on this phone”, the actual save location and supported “Open” / “Share” actions.
+- If a save fails, keep the transfer recoverable where safe and explain whether the file is incomplete, already saved, or needs another attempt.
+
+### 17.5 Nearby discovery and connection motion
+
+- Idle state: a still, low-contrast radar illustration and the action “Find nearby phones”.
+- Searching state: slow radar sweep with a short caption “Looking for nearby phones…”. Animate only while a real discovery session is active.
+- Found state: device markers appear only when actual devices are discovered. Each device card enters gently and can be selected.
+- Connecting state: a restrained line connects the two device markers. Copy says “Connecting…” and changes only when the underlying state changes.
+- Approval state: show “Waiting for the other phone…” without implying that the other person has accepted.
+- Connected state: a small gold pulse confirms the real authenticated connection.
+- Empty state: “No phones found yet” with practical guidance such as moving closer or checking that the other phone has opened Share.
+- Permission or radio state: explain the one action the user needs to take. Never fake a found device or silently switch to an unimplemented transport.
+
+### 17.6 Live transfer card
+
+The active card should prioritize:
+- a clear file or bundle name and recipient/sender;
+- actual transferred amount and total size, e.g. “240 MB of 1.2 GB”;
+- a readable progress bar driven by actual bytes;
+- speed only when measured over a useful sample window;
+- remaining time only when stable enough to be meaningful;
+- Pause / Continue only when the current route supports safe pause and resume;
+- Stop or Cancel with a confirmation when stopping would discard recoverable work;
+- a secondary “Details” area for per-file progress, not technical protocol fields.
+
+Use motion as feedback, not decoration: a subtle moving gold data cue follows real progress. If progress has not advanced, the animation must not pretend that data is moving.
+
+For multiple files, show overall bundle progress and expandable per-file rows. For group sends, show one independent row per recipient and a truthful aggregate such as “Saved on 2 of 3 phones”.
+
+### 17.7 Completion and interruption states
+
+- Verified success: “Everything arrived safely” only after the receiver's verified receipt is confirmed.
+- Sender finished but acknowledgement missing: say “Sent — checking that it was saved” or the truthful equivalent; do not claim saved.
+- User pause: “Sending paused. Your progress is safe.” Continue is the primary action.
+- Connection lost: “Connection lost. Your files are safe here. Reconnect to continue.” Only say this if durable source and checkpoint are actually preserved.
+- Not sent: “Not sent. Check the connection and try again.” Keep the item and recipient visible.
+- Partial group result: clearly identify which phones saved the files and which did not. Never collapse partial success into a green all-done state.
+- Corrupt or mismatched content: “We couldn't verify this file, so it wasn't saved.” Do not publish it to Received files.
+- Storage full: explain that the phone needs more free space and retain a retryable source when the implementation can safely do so.
+- Missing source permission: ask the user to choose the file again; never silently substitute another file with the same name.
+
+### 17.8 Recent transfers and received files
+
+- Recent transfers is a history of activity, not a second file browser.
+- Each row shows direction, person, date/time, item count or filename, and a simple state: Sending, Receiving, Paused, Saved, Not sent or Needs attention.
+- Tapping a row opens details and available safe actions. Retry is offered only when the original source and recipient binding remain valid.
+- Received files is the place to browse actual saved content. It has the same friendly categories as selection, plus search and sorting.
+- Clearing history removes history records only. It must never delete received files.
+- Deleting a received file is a separate explicit action with the filename shown in the confirmation.
+- Avoid duplicating the phone's whole storage tree. Show only files NeaRer has actually received or that the user explicitly selected through Android's file picker.
+
+## 18. Visual polish and accessibility acceptance
+
+### Layout and components
+
+- Use a consistent spacing scale, corner radius family, icon size family and card elevation. Avoid mixing unrelated card styles.
+- Keep important actions reachable on smaller Android phones and with larger system font sizes.
+- Use responsive grids that fall back cleanly to fewer columns on narrow screens.
+- Use stable skeletons or short loading labels; never leave a blank panel while catalog or history loads.
+- Keep selected, pressed, disabled, focused, loading, empty and error states designed for every interactive component.
+- Use thumbnails with rounded corners and a quiet neutral backing. Preserve recognizable app icons and avoid stretching image previews.
+- Avoid excessive gradients, glass effects, glow, particle clouds and decorative borders. The premium feel comes from hierarchy, spacing, restrained gold and excellent feedback.
+
+### Accessibility and motion
+
+- Every icon-only control has a spoken label and useful content description.
+- Maintain readable contrast for muted text, selected chips, progress bars and disabled actions.
+- Respect Android font scaling and animator duration scale.
+- Reduced-motion mode uses static radar rings and direct state changes; no essential information depends on animation.
+- Progress is communicated with text as well as colour or motion.
+- Touch targets should be comfortably large and spaced to avoid accidental selection or cancellation.
+
+### Language standard
+
+Use one short sentence per instruction. Explain what will happen before a permission, connection, receive or delete action. Avoid terms such as endpoint, handshake, checksum, archive extraction, socket, manifest and peer in the customer interface.
+
+Approved examples:
+- “Choose what you want to send.”
+- “Your files are ready.”
+- “Find nearby phones.”
+- “Waiting for the other phone to accept.”
+- “Sending your files…”
+- “Sending paused. Your progress is safe.”
+- “Saved on this phone.”
+- “Not sent. Try again when the phones are connected.”
+- “We couldn't check this file, so we didn't save it.”
+
+## 19. Design completion checklist
+
+The design is not complete until each of these has a defined screen, state, copy and interaction:
+
+- [ ] Share home: first visit, normal return, empty history, active transfer and partial group result.
+- [ ] File Centre: all six categories, search, sort, grid/list, permission denied, empty category, loading and invalid source.
+- [ ] Send basket: add, remove, clear, preserve across navigation, unknown size and lost provider permission.
+- [ ] Review: single file, multi-file, folder, app package and large bundle.
+- [ ] Nearby: idle, searching, found, no devices, permission needed, connecting, approval pending, connected and disconnected.
+- [ ] Receive: ready, incoming request, accept, decline, receiving, checking, saved, failed and low storage.
+- [ ] Transfer: active, paused, continued, stopped, interrupted, recovered, retryable, not retryable and verified complete.
+- [ ] History: all, sent, received, paused, not sent, details, clear history and empty history.
+- [ ] Received files: category browsing, search, sort, open, share, delete confirmation and unavailable file.
+- [ ] Group: recipient selection, independent approvals, progress, decline, disconnect, partial success and all saved.
+- [ ] Computer: start, QR/local address, approve, connected, download, stop, expire and security explanation.
+- [ ] Chat handoff: open picker from a conversation, select, preview, return to the same conversation and send through the shared transfer system.
+- [ ] Accessibility: large text, screen reader labels, contrast, reduced motion and small-screen layout.
+- [ ] Trust: unknown sender, blocked sender, identity mismatch, expired approval and duplicate completion receipt.
+
+A checkbox is not complete merely because a screen exists. The relevant UI state must be wired to real app state, the action must work, and tests must cover the important transitions.
+
+## 20. Design-versus-release status
+
+This specification describes the intended product. The current implementation branch contains the premium Share home and File Centre refinements, animated discovery/progress, pause/continue wiring, multi-file/folder bundles, durable sender staging, verified receipts and initial group/computer routes.
+
+Still separate from visual design completion:
+- The exact current branch must be synchronized with the latest main before integration.
+- Receive library/history presentation and all failure/empty/accessibility states need a full screen-by-screen review in the actual app.
+- Computer sharing remains a temporary local HTTP flow and is not end-to-end encrypted.
+- Group sending is limited to already-connected, individually trusted phones.
+- Physical-device tests remain necessary for radio behaviour, process death, large transfers, low storage, background restrictions and multi-phone acceptance.
+- No fixed speed or “faster than Xender” claim is approved without controlled tests on real devices.
+
+The next design pass should close the checklist above in the actual Compose screens, not merely mark this document complete.
