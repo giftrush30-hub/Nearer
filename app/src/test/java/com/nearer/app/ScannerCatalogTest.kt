@@ -48,8 +48,8 @@ class ScannerCatalogTest {
         assertNull(ScannerCatalog.findDepartment("not-a-real-scanner"))
     }
 
-    @Test fun advancedHealthAndMeasurementAreasAreNotMisrepresentedAsReady() {
-        assertEquals(ScannerAvailability.NEEDS_VALIDATION, ScannerCatalog.findDepartment("health")?.availability)
+    @Test fun advancedMeasurementAreasAreNotMisrepresentedAsReady() {
         assertEquals(ScannerAvailability.NEEDS_VALIDATION, ScannerCatalog.findDepartment("space")?.availability)
+        assertEquals(ScannerAvailability.NEEDS_VALIDATION, ScannerCatalog.findDepartment("interaction")?.availability)
     }
 }
