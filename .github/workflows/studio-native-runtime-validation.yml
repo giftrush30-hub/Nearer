@@ -7,18 +7,18 @@ on:
       - "app/src/main/java/com/nearer/app/Studio*.kt"
       - "app/src/test/java/com/nearer/app/Studio*.kt"
       - "app/src/androidTest/java/com/nearer/app/Studio*.kt"
-      - ".github/workflows/studio-jvm-validation-validation.yml"
+      - ".github/workflows/studio-native-runtime-validation.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: studio-native-runtime-${{ github.ref }}
+  group: studio-jvm-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  studio-native-runtime:
+  studio-jvm-validation:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
