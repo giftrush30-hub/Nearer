@@ -988,3 +988,8 @@ The Transfer History destination now uses structured display records rather than
 ## 42. History direction correction
 
 The unified history adapter now keeps Fast Share's direction in the direction field and labels its source separately as Fast Share. This corrects the earlier reversed mapping that could make the UI display an incoming Fast Share record as sent. Direction normalization recognizes the app's recorded incoming/received values; any unknown direction currently falls back to Sent, so future new direction labels must be added to the normalization mapping before release. The history display does not alter transfer records or claim delivery beyond their recorded result.
+
+
+## 43. Transfer History quick filters and outcome hierarchy
+
+The Transfer History screen now offers one-tap All, Sent and Received filters in addition to its filename/source search. The visible record count reflects both controls. Recorded outcomes that explicitly contain saved, complete or success receive the mint positive-state treatment; other outcomes remain neutral rather than being presented as successful. The filter does not change or delete transfer records.
