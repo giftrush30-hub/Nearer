@@ -3431,9 +3431,14 @@ class MainActivity : ComponentActivity() {
                             communityGroups[i] = old.copy(
                                 members = (old.members + sender).distinct(),
                                 ownerPeerId = owner,
-                                memberPeerIds = (old.memberPeerIds + senderId + localId).filter { it.isNotBlank() }.distinct()
+                                memberPeerIds = (old.memberPeerIds + senderId + localId)
+                                    .filter { it.isNotBlank() }
+                                    .distinctBy { ChatPrivacyPolicy.normalizePeerId(it) }
                             )
-                            persistCommunityData()
+                            if (!persistCommunityData()) {
+                                communityGroups[i] = old
+                                communityNotice = "The group announcement was verified, but the updated membership could not be saved. The previous group details were restored."
+                            }
                         }
                     }
                 }
@@ -3444,14 +3449,23 @@ class MainActivity : ComponentActivity() {
                     if (i >= 0 && senderId != null && TrustedPeerKeyStore.hasPinnedPeer(this, senderId)) {
                         val old = communityGroups[i]
                         if (old.ownerPeerId == localId) {
-                            if (old.memberPeerIds.size >= 100 && senderId !in old.memberPeerIds) {
+                            val alreadyMember = CommunityGroupPolicy.isMember(old, senderId)
+                            if (old.memberPeerIds.size >= 100 && !alreadyMember) {
                                 communityNotice = "This community has reached its 100-member identity roster limit."
                             } else {
                                 communityGroups[i] = old.copy(
-                                    members = (old.members + sender).distinct(),
-                                    memberPeerIds = (old.memberPeerIds + senderId).distinct()
+                                    members = if (alreadyMember) old.members else (old.members + sender).distinct(),
+                                    memberPeerIds = if (alreadyMember) old.memberPeerIds
+                                        else (old.memberPeerIds + senderId).distinctBy { ChatPrivacyPolicy.normalizePeerId(it) }
                                 )
-                                if (persistCommunityData()) sendGroupMembers(code)
+                                if (persistCommunityData()) {
+                                    if (!sendGroupMembers(code, setOf(senderId))) {
+                                        communityNotice = "The join request was saved, but the updated group roster could not be queued yet. It will be retried when the member reconnects."
+                                    }
+                                } else {
+                                    communityGroups[i] = old
+                                    communityNotice = "The join request could not be saved. The previous group roster was restored."
+                                }
                             }
                         }
                     }
@@ -3504,8 +3518,13 @@ class MainActivity : ComponentActivity() {
                                 ownerPeerId = owner.orEmpty(),
                                 memberPeerIds = validatedIds
                             )
-                            if (persistCommunityData() && firstCoordinator) {
-                                communityNotice = "Group identity roster anchored to $sender. Confirm this is the trusted person who shared the group code before sending private group messages."
+                            if (persistCommunityData()) {
+                                if (firstCoordinator) {
+                                    communityNotice = "Group identity roster anchored to $sender. Confirm this is the trusted person who shared the group code before sending private group messages."
+                                }
+                            } else {
+                                communityGroups[i] = old
+                                communityNotice = "A verified group roster arrived, but it could not be saved. Your previous roster was restored; reconnect to receive it again."
                             }
                         }
                     }
