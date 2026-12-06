@@ -127,7 +127,7 @@ internal object StudioGraphicsRenderer {
         color: Int,
         align: Paint.Align,
         extraFlags: Int
-    ) {
+    ): Float {
         if (value.isBlank()) return 0f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             this.color = color
