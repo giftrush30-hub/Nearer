@@ -83,5 +83,5 @@ internal object ScannerHealthGuides {
 
 internal object ScannerBreathingRate {
     fun breathsPerMinute(breathsCountedInThirtySeconds: Int): Int? =
-        if (breathsCountedInThirtySeconds in 0..60) breathsCountedInThirtySeconds * 2 else null
+        if (breathsCountedInThirtySeconds in 1..60) breathsCountedInThirtySeconds * 2 else null
 }
