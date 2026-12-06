@@ -27,6 +27,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [x] Flush the primary local timeline autosave before reporting it saved, and warn separately if the movie-list snapshot cannot be refreshed (PR #484, merged to main).
 - [x] Detect missing local video, photo and music sources and let the user reconnect them without silently discarding edits (PR #473, merged to main).
 - [x] Provide a simple first-project walkthrough covering clip order, preview, safe project saving, separate export and keeping original source files (PR #491, merged to main).
+- [x] Add bounded 40-step undo/redo snapshots for the movie timeline, clips, music, colour/background effects, manual masks/shape-warp keyframes, captions, transitions, voice style and export quality; clip-indexed caption and warp timing are restored together (Studio timeline history batch, pending validation).
 
 ## B. Visual design, colour and effects
 
@@ -93,6 +94,9 @@ These are separate capabilities and must not be represented as delivered by the 
 - [ ] PDF and book reader integration with clear hand-off to NeaRer Library.
 - [ ] Movie centre for organising locally stored finished videos.
 - [ ] Clear sharing hand-off to NeaRer Share without duplicating its transfer engine.
+
+The final MP4 muxer now reopens its completed output with Android `MediaExtractor`, requires exactly one video and one audio track, and walks each track's sample timestamps to catch empty or malformed post-mux timelines before publishing. This is container/demux validation only; it does not decode frames or replace real MP4 playback and A/V-sync inspection.
+
 
 ## Current verified implementation snapshot
 
