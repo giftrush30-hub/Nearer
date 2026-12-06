@@ -360,34 +360,6 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                 Text("Choose an audio item below to start listening.", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
-        if (continueReading.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("PICK UP WHERE YOU LEFT OFF", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("KEEP GOING", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                }
-                continueReading.forEach { entry ->
-                    Surface(
-                        color = Panel,
-                        shape = RoundedCornerShape(13.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { openEntry(entry) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text("↗", color = Mint, fontSize = 17.sp)
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(entry.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text(entry.kind + " · Opened recently", color = Muted, fontSize = 9.sp)
-                            }
-                            Text("OPEN", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
         TextField(
             value = query,
             onValueChange = { query = it },
@@ -431,7 +403,35 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             Text("${filtered.size} ITEMS", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
         if (filtered.isEmpty()) {
-            Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+            if (continueReading.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("PICK UP WHERE YOU LEFT OFF", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("KEEP GOING", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                continueReading.forEach { entry ->
+                    Surface(
+                        color = Panel,
+                        shape = RoundedCornerShape(13.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { openEntry(entry) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("↗", color = Mint, fontSize = 17.sp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(entry.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(entry.kind + " · Opened recently", color = Muted, fontSize = 9.sp)
+                            }
+                            Text("OPEN", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         when {
