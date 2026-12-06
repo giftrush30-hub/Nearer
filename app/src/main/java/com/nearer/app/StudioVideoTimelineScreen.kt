@@ -1872,7 +1872,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             if (track.kind == StudioTrackKind.AUDIO && track.id != "audio-music") {
                                 track.items.forEach { audioItem ->
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("POSITION · ${"%.1f".format(audioItem.timelineStartMs / 1_000f)}s", color = Muted, fontSize = 9.sp)
+                                        Text("POSITION · ${audioItem.timelineStartMs / 1_000L}s", color = Muted, fontSize = 9.sp)
                                         val movieLengthMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                                         val maxStartMs = (movieLengthMs - audioItem.durationMs).coerceAtLeast(0L)
                                         Slider(
@@ -1893,7 +1893,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                     if (!saved) message = "The audio position change could not be saved."
                                                 }
                                             },
-                                            valueRange = 0f..maxStartMs.toFloat()
+                                            enabled = maxStartMs > 0L,
+                                            valueRange = 0f..maxStartMs.coerceAtLeast(1L).toFloat()
                                         )
                                         Text("VOLUME · ${(audioItem.volume.coerceIn(0f, 1f) * 100).toInt()}%", color = Muted, fontSize = 9.sp)
                                         Slider(
