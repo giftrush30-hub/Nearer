@@ -139,6 +139,7 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
             }
             imageCapture = captureUseCase
             providerFuture.addListener({
+                if (!effectActive) return@addListener
                 try {
                     provider = providerFuture.get()
                     previewUseCase.setSurfaceProvider(previewView?.surfaceProvider)
@@ -158,6 +159,7 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
             }, ContextCompat.getMainExecutor(context))
 
             onDispose {
+                effectActive = false
                 try {
                     provider?.unbind(previewUseCase, captureUseCase, analysisUseCase)
                 } catch (_: Exception) { }
