@@ -1076,13 +1076,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             ) {
                 Button(
                     onClick = { undoTimelineEdit() },
-                    enabled = timelineHistoryRevision >= 0 && timelineHistory.canUndo,
+                    enabled = timelineHistoryRevision >= 0 && (timelineHistory.canUndo || currentTimelineUndoSnapshot != timelineHistoryBaseline),
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint, disabledContainerColor = Midnight, disabledContentColor = Muted)
                 ) { Text("↶ UNDO", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                 Button(
                     onClick = { redoTimelineEdit() },
-                    enabled = timelineHistoryRevision >= 0 && timelineHistory.canRedo,
+                    enabled = timelineHistoryRevision >= 0 && currentTimelineUndoSnapshot == timelineHistoryBaseline && timelineHistory.canRedo,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold, disabledContainerColor = Midnight, disabledContentColor = Muted)
                 ) { Text("REDO ↷", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
