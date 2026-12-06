@@ -2010,7 +2010,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 track.items.forEach { audioItem ->
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("POSITION · ${audioItem.timelineStartMs / 1_000L}s", color = Muted, fontSize = 9.sp)
-                                        val movieLengthMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
+                                        val movieLengthMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
+                                            (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
+                                        } else clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
                                         val maxStartMs = (movieLengthMs - audioItem.durationMs).coerceAtLeast(0L)
                                         Slider(
                                             value = audioItem.timelineStartMs.coerceIn(0L, maxStartMs).toFloat(),
