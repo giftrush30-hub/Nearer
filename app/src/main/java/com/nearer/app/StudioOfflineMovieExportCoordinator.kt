@@ -49,7 +49,9 @@ internal data class StudioOfflineMovieExportRequest(
     val allowTrimOptimization: Boolean = false,
     val expectedVideoHeight: Int? = null,
     /** Optional locally imported 3D scene, composited by Media3 during final video rendering. */
-    val filamentScene: StudioFilamentMovieScene? = null
+    val filamentScene: StudioFilamentMovieScene? = null,
+    /** Additional independent audio lanes from the movie timeline. */
+    val audioTracks: List<StudioTimelineTrack> = emptyList()
 )
 
 internal data class StudioOfflineMovieExportResult(
@@ -177,10 +179,17 @@ internal object StudioOfflineMovieExportCoordinator {
                 require(source.durationMs > 0L) { "Could not determine the background music duration." }
                 StudioMovieMusicInput(uri, source.durationMs, request.musicGain)
             }
-            val cuePlan = StudioMovieAudioCuePlanner.build(clipInputs, music, request.musicMuted)
+            val baseCuePlan = StudioMovieAudioCuePlanner.build(clipInputs, music, request.musicMuted)
+            val laneCuePlan = StudioMultiTrackAudioCueAdapter.build(request.audioTracks)
+            val cuePlan = baseCuePlan.copy(
+                cues = baseCuePlan.cues + laneCuePlan.cues,
+                durationMs = maxOf(baseCuePlan.durationMs, laneCuePlan.durationMs),
+                warnings = baseCuePlan.warnings,
+                errors = (baseCuePlan.errors + laneCuePlan.errors).distinct()
+            )
             require(cuePlan.isValid) { cuePlan.errors.joinToString(" ") }
             val movieDurationMs = maxOf(cuePlan.durationMs, request.minimumDurationMs)
-            progress("Mixing original clip audio and music", 0)
+            progress("Mixing original clip audio, music and extra audio lanes", 0)
 
             val mixed = withContext(Dispatchers.IO) {
                 StudioOfflinePcmMixPipeline.render(
