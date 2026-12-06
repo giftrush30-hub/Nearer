@@ -22,12 +22,13 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Trim, split, join, duplicate, delete, reorder, crop, rotate and resize clips.
 - [ ] Undo/redo, copy/paste, snapping, precise seeking and frame/time navigation.
 - [ ] Add titles, captions, subtitles, stickers, shapes and picture-in-picture.
+- [x] Import extra local audio files as independent movie lanes and mix those lanes into the final offline audio master; per-lane trim, gain automation and live preview remain outstanding (independent audio lane batch).
 - [ ] Add transitions, fades, speed changes, freeze frames and keyframe animation.
 - [ ] Support complete project save, reopen, autosave and interruption recovery.
 - [x] Flush the primary local timeline autosave before reporting it saved, and warn separately if the movie-list snapshot cannot be refreshed (PR #484, merged to main).
 - [x] Detect missing local video, photo and music sources and let the user reconnect them without silently discarding edits (PR #473, merged to main).
 - [x] Provide a simple first-project walkthrough covering clip order, preview, safe project saving, separate export and keeping original source files (PR #491, merged to main).
-- [x] Add bounded 40-step undo/redo snapshots for the movie timeline, clips, music, colour/background effects, manual masks/shape-warp keyframes, captions, transitions, voice style and export quality; clip-indexed caption and warp timing are restored together (Studio timeline history batch, pending validation).
+- [x] Add bounded 40-step undo/redo snapshots for the movie timeline, clips, music, colour/background effects, manual masks/shape-warp keyframes, captions, transitions, voice style and export quality; clip-indexed caption and warp timing are restored together (PR #507, merged to main).
 
 ## B. Visual design, colour and effects
 
@@ -132,3 +133,8 @@ PR #490's offline Film School expansion is merged to main as `ab04f1b7294ac7b3f0
 PR #500's 3D preview fallback warning is merged to main as `6e3fb346816611df75b59428bf96fbfcc312a1de`. If the composition preview cannot start or playback fails while a saved 3D scene exists, the timeline explicitly explains that the regular clip player does not show the 3D characters or appearance effects and that the saved scene/settings remain intact. Exact-head Android JVM/manifest and Word validation passed; APK build/upload and emulator smoke were skipped. No physical-device test was performed.
 
 PR #499's movie-backed preview route is merged to main as `b33d491ea800e70a8f22052c198b01c6541c6767`. From a selected movie's 3D setup screen, users can open the movie timeline preview without losing the project or scene. This reuses the timeline composition path that attaches `StudioFilamentMovieGlEffect`, also used by export, so the movie-backed preview is the place to inspect actor opacity, masks and blend modes over the real video. The isolated ModelViewer setup viewport remains a setup tool and is not pixel-identical. Exact-head Android JVM/manifest and Word validation passed; APK build/upload and emulator smoke were skipped. No physical-device test was performed.
+
+
+## Independent movie audio lanes
+
+The movie timeline can now import additional local audio files as separate audio lanes, retain them in the per-movie multi-track project, and include their overlapping timeline positions, source trims, playback speed, per-lane mute state and item volume in the offline PCM mix used for final MP4 export. The existing background music bed remains separate and is excluded from the additional-lane adapter to avoid double-mixing. This does not yet provide per-lane clip trimming/moving/volume controls or full live-preview monitoring; those remain open. The feature is offline-only and uses Android local media decoding.
