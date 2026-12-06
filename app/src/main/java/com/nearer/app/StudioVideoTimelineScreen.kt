@@ -1070,7 +1070,14 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         if (kotlin.math.abs(lanePlayer.currentPosition - relativePosition) > 120L) {
                             lanePlayer.seekTo(relativePosition)
                         }
-                        lanePlayer.volume = cue.volume.coerceIn(0f, 1f)
+                        val localTimelineMs = (moviePosition - cue.timelineStartMs).coerceAtLeast(0L)
+                        val totalFrames = studioAudioMillisecondsToFrames(cue.timelineDurationMs, 48_000)
+                        val localFrame = studioAudioMillisecondsToFrames(localTimelineMs, 48_000)
+                        val fadeInFrames = studioAudioMillisecondsToFrames(cue.fadeInMs, 48_000)
+                        val fadeOutFrames = studioAudioMillisecondsToFrames(cue.fadeOutMs, 48_000)
+                        lanePlayer.volume = studioAudioGainAtFrame(
+                            localFrame, totalFrames, cue.volume, fadeInFrames, fadeOutFrames
+                        ).coerceIn(0f, 1f)
                         lanePlayer.playWhenReady = true
                     }
                 }
@@ -2134,6 +2141,56 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             },
                                             valueRange = 0f..1f
                                         )
+                                        val fadeLimitMs = audioItem.durationMs.coerceAtMost(5_000L).coerceAtLeast(1L)
+                                        Text("FADE IN · ${audioItem.fadeInMs / 1_000f}s", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.fadeInMs.coerceIn(0L, fadeLimitMs).toFloat(),
+                                            onValueChange = { value ->
+                                                StudioMultiTrackEditor.setItemFades(
+                                                    multiTrackProject, track.id, audioItem.id, value.toLong(), audioItem.fadeOutMs.coerceAtMost(audioItem.durationMs)
+                                                )?.let { multiTrackProject = it; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio fade-in could not be saved." }
+                                            },
+                                            valueRange = 0f..fadeLimitMs.toFloat()
+                                        )
+                                        Text("FADE OUT · ${audioItem.fadeOutMs / 1_000f}s", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.fadeOutMs.coerceIn(0L, fadeLimitMs).toFloat(),
+                                            onValueChange = { value ->
+                                                StudioMultiTrackEditor.setItemFades(
+                                                    multiTrackProject, track.id, audioItem.id, audioItem.fadeInMs.coerceAtMost(audioItem.durationMs), value.toLong()
+                                                )?.let { multiTrackProject = it; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio fade-out could not be saved." }
+                                            },
+                                            valueRange = 0f..fadeLimitMs.toFloat()
+                                        )
+                                        Text(
+                                            "STEREO PAN · " + when {
+                                                audioItem.pan < -0.01f -> "L ${(-audioItem.pan * 100).toInt()}%"
+                                                audioItem.pan > 0.01f -> "R ${(audioItem.pan * 100).toInt()}%"
+                                                else -> "CENTRE"
+                                            },
+                                            color = Muted, fontSize = 9.sp
+                                        )
+                                        Slider(
+                                            value = audioItem.pan,
+                                            onValueChange = { value ->
+                                                StudioMultiTrackEditor.setItemPan(multiTrackProject, track.id, audioItem.id, value)
+                                                    ?.let { multiTrackProject = it; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio pan setting could not be saved." }
+                                            },
+                                            valueRange = -1f..1f
+                                        )
+                                        Text("Stereo pan is applied to the exported movie mix; this preview remains centred.", color = Muted, fontSize = 8.sp)
                                     }
                                 }
                             }

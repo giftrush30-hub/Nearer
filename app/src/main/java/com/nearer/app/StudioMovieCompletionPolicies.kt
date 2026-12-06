@@ -66,7 +66,9 @@ internal data class StudioMoviePreviewAudioCue(
     val sourceOutMs: Long,
     val playbackSpeed: Float,
     val volume: Float,
-    val muted: Boolean
+    val muted: Boolean,
+    val fadeInMs: Long = 0L,
+    val fadeOutMs: Long = 0L
 ) {
     val timelineDurationMs: Long
         get() = ((sourceOutMs - sourceInMs) / playbackSpeed).toLong().coerceAtLeast(0L)
@@ -85,10 +87,12 @@ internal object StudioMoviePreviewAudioPolicy {
                     if (item.timelineStartMs < 0L || item.sourceInMs < 0L ||
                         item.sourceOutMs <= item.sourceInMs ||
                         !item.playbackSpeed.isFinite() || item.playbackSpeed !in 0.25f..4f ||
-                        !item.volume.isFinite() || item.volume !in 0f..1f) return@mapNotNull null
+                        !item.volume.isFinite() || item.volume !in 0f..1f ||
+                        item.fadeInMs !in 0L..item.durationMs || item.fadeOutMs !in 0L..item.durationMs) return@mapNotNull null
                     StudioMoviePreviewAudioCue(
                         track.id, item.id, uri, item.timelineStartMs, item.sourceInMs,
-                        item.sourceOutMs, item.playbackSpeed, item.volume, track.muted
+                        item.sourceOutMs, item.playbackSpeed, item.volume, track.muted,
+                        item.fadeInMs, item.fadeOutMs
                     )
                 }
             }

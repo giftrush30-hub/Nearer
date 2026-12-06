@@ -74,7 +74,7 @@ internal object StudioMultiTrackEditor {
         if (trimming.timelineStartMs > 86_400_000L - trimmedDurationMs) return null
         val updated = project.tracks.map { lane ->
             if (lane.id != trackId) lane else lane.copy(items = lane.items.map { item ->
-                if (item.id == itemId) item.copy(sourceInMs = sourceInMs, sourceOutMs = sourceOutMs) else item
+                if (item.id == itemId) item.copy(sourceInMs = sourceInMs, sourceOutMs = sourceOutMs, fadeInMs = item.fadeInMs.coerceAtMost(trimmedDurationMs), fadeOutMs = item.fadeOutMs.coerceAtMost(trimmedDurationMs)) else item
             })
         }
         return withDuration(updated)
@@ -119,10 +119,11 @@ internal object StudioMultiTrackEditor {
         val second = item.copy(id = UUID.randomUUID().toString(),
             timelineStartMs = item.timelineStartMs + firstDuration, sourceInMs = splitSourceMs)
         if (second.timelineEndMs > 86_400_000L) return null
-        val first = item.copy(sourceOutMs = splitSourceMs)
+        val first = item.copy(sourceOutMs = splitSourceMs, fadeOutMs = if (track.kind == StudioTrackKind.AUDIO) 0L else item.fadeOutMs)
+        val adjustedSecond = if (track.kind == StudioTrackKind.AUDIO) second.copy(fadeInMs = 0L) else second
         val updated = project.tracks.map { lane ->
             if (lane.id != trackId) lane else lane.copy(items = lane.items.flatMap {
-                if (it.id == itemId) listOf(first, second) else listOf(it)
+                if (it.id == itemId) listOf(first, adjustedSecond) else listOf(it)
             })
         }
         return withDuration(updated)
@@ -147,6 +148,35 @@ internal object StudioMultiTrackEditor {
         return project.copy(tracks = project.tracks.map { lane ->
             if (lane.id != trackId) lane else lane.copy(items = lane.items.map {
                 if (it.id == itemId) it.copy(opacity = opacity) else it
+            })
+        })
+    }
+
+    fun setItemPan(project: StudioMultiTrackProject, trackId: String, itemId: String, pan: Float): StudioMultiTrackProject? {
+        if (!pan.isFinite() || pan !in -1f..1f) return null
+        val track = project.tracks.firstOrNull { it.id == trackId } ?: return null
+        if (track.locked || track.kind != StudioTrackKind.AUDIO || track.items.none { it.id == itemId }) return null
+        return project.copy(tracks = project.tracks.map { lane ->
+            if (lane.id != trackId) lane else lane.copy(items = lane.items.map {
+                if (it.id == itemId) it.copy(pan = pan) else it
+            })
+        })
+    }
+
+    fun setItemFades(
+        project: StudioMultiTrackProject,
+        trackId: String,
+        itemId: String,
+        fadeInMs: Long,
+        fadeOutMs: Long
+    ): StudioMultiTrackProject? {
+        val track = project.tracks.firstOrNull { it.id == trackId } ?: return null
+        val item = track.items.firstOrNull { it.id == itemId } ?: return null
+        if (track.locked || track.kind != StudioTrackKind.AUDIO ||
+            fadeInMs !in 0L..item.durationMs || fadeOutMs !in 0L..item.durationMs) return null
+        return project.copy(tracks = project.tracks.map { lane ->
+            if (lane.id != trackId) lane else lane.copy(items = lane.items.map {
+                if (it.id == itemId) it.copy(fadeInMs = fadeInMs, fadeOutMs = fadeOutMs) else it
             })
         })
     }
