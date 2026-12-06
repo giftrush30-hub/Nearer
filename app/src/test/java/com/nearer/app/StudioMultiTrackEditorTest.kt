@@ -139,6 +139,25 @@ class StudioMultiTrackEditorTest {
     }
 
 
+    @Test fun independentAudioClipCanMoveTrimSplitMuteAndSetGain() {
+        val audio = StudioTimelineTrack("fx", "Sound effects", StudioTrackKind.AUDIO, items = listOf(
+            StudioTimelineItem("whoosh", "content://audio/whoosh", 1_000L, 0L, 4_000L)
+        ))
+        val source = StudioMultiTrackProject(listOf(audio), 5_000L)
+        val moved = StudioMultiTrackEditor.moveItem(source, "fx", "whoosh", 2_000L)!!
+        val trimmed = StudioMultiTrackEditor.trimItem(moved, "fx", "whoosh", 500L, 3_500L)!!
+        val gained = StudioMultiTrackEditor.setItemVolume(trimmed, "fx", "whoosh", 0.35f)!!
+        val split = StudioMultiTrackEditor.splitItem(gained, "fx", "whoosh", 2_000L)!!
+        val items = split.tracks.single().items
+        assertEquals(2, items.size)
+        assertEquals(2_000L, items[0].timelineStartMs)
+        assertEquals(1_500L, items[0].durationMs)
+        assertEquals(3_500L, items[1].timelineStartMs)
+        assertEquals(0.35f, items[0].volume, 0.001f)
+        val muted = StudioMultiTrackEditor.setMuted(split, "fx", true)!!
+        assertTrue(muted.tracks.single().muted)
+    }
+
     @Test fun splitRespectsFastAndSlowPlaybackTimelineDuration() {
         val fastProject = StudioMultiTrackProject(
             listOf(StudioTimelineTrack("v", "Video", StudioTrackKind.VIDEO, items = listOf(
