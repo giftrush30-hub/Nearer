@@ -26,3 +26,18 @@ ScannerBreathingTools converts a manually counted breath total over a known dura
 - Do not use these tools to delay urgent care.
 - No physical-device camera, flash, microphone, low-light, Android-version, airplane-mode or clinical validation is claimed by this code batch.
 - Nigerian users, including a broad range of darker skin tones, must be included in validation.
+
+
+## Connected guided experiences — follow-up batch
+- The Health Scanner now opens dedicated rear-camera photo guidance for skin, wound, eye and mouth observations. The user chooses whether to save a captured image; saved image bytes are encrypted with AES-GCM using a non-exportable Android Keystore key. Users can delete saved media. No image classifier is included.
+- A camera pulse screen now binds the rear camera to RGBA frame analysis, enables torch only when the camera reports a flash, samples red-channel intensity and shows an explicitly experimental pulse estimate when the signal passes basic checks. The estimate can be saved as a labelled encrypted health note. This remains an unvalidated research prototype; camera/flash heating, contact pressure, motion, skin tone and phone-specific performance require testing.
+- A microphone screen requests RECORD_AUDIO permission when opened, allows a short cough or voice recording, and offers keep/discard. Kept recordings are encrypted in the private media vault; users can delete them. No cough/voice classification or automatic medical interpretation is performed.
+- Manual breathing estimates and user-entered symptom notes can now be saved to the encrypted local health-note store.
+- The Health screen exposes the photo, pulse and sound tools as separate destinations.
+
+## Known gaps after this batch
+- No clinical classifier for skin, wounds, mouth, eyes, cough or voice.
+- No validated eyebrow or mouth-opening action classifier; those prompts remain guided capture only.
+- The pulse signal estimator is not clinically validated and may fail or misread on different phone cameras, lighting, fingers, or skin tones. Treat displayed numbers as experimental, not a medical result.
+- The private media vault encrypts files at rest, but currently offers metadata listing/deletion rather than in-app playback or photo viewing.
+- Full Android build/test and physical-phone validation are still required before merge.
