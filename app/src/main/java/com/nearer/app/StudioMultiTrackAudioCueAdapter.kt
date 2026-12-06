@@ -35,9 +35,11 @@ internal object StudioMultiTrackAudioCueAdapter {
                     errors += "${track.name}: an audio clip is missing its source file."
                     return@itemLoop
                 }
-                if (item.timelineStartMs < 0L || item.sourceInMs < 0L ||
-                    item.sourceOutMs <= item.sourceInMs ||
-                    item.timelineEndMs > StudioRenderPlanBuilder.MAX_DURATION_MS) {
+                val timelineEndMs = runCatching { Math.addExact(item.timelineStartMs, item.durationMs) }.getOrNull()
+                if (item.timelineStartMs !in 0L..StudioRenderPlanBuilder.MAX_DURATION_MS ||
+                    item.sourceInMs < 0L || item.sourceOutMs <= item.sourceInMs ||
+                    item.sourceOutMs > StudioRenderPlanBuilder.MAX_DURATION_MS ||
+                    timelineEndMs == null || timelineEndMs !in item.timelineStartMs..StudioRenderPlanBuilder.MAX_DURATION_MS) {
                     errors += "${track.name}: an audio clip has an invalid trim or timeline position."
                     return@itemLoop
                 }
