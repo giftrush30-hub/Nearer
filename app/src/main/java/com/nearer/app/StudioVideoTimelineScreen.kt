@@ -1869,6 +1869,33 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     }
                                 }
                             }
+                            if (track.kind == StudioTrackKind.AUDIO && track.id != "audio-music") {
+                                track.items.forEach { audioItem ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("VOLUME · ${(audioItem.volume.coerceIn(0f, 1f) * 100).toInt()}%", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.volume.coerceIn(0f, 1f),
+                                            onValueChange = { volume ->
+                                                val updated = StudioMultiTrackEditor.setItemVolume(
+                                                    multiTrackProject, track.id, audioItem.id, volume
+                                                )
+                                                if (updated != null) {
+                                                    multiTrackProject = updated
+                                                    exported = null
+                                                }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch {
+                                                    val saved = withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }
+                                                    if (!saved) message = "The audio volume change could not be saved."
+                                                }
+                                            },
+                                            valueRange = 0f..1f
+                                        )
+                                    }
+                                }
+                            }
                             if (track.kind == StudioTrackKind.VIDEO) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     Text(if (videoTrackLocked) "UNLOCK VIDEO LANE" else "LOCK VIDEO LANE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
