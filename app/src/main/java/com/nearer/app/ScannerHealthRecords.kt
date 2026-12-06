@@ -30,6 +30,7 @@ internal class ScannerHealthRecordStore(private val directory: File) {
     }
 
     fun save(record: ScannerHealthRecord): Boolean = runCatching {
+        require(record.id.matches(Regex("[A-Za-z0-9-]{1,80}"))) { "Invalid record ID" }
         directory.mkdirs()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
