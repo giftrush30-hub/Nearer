@@ -1,0 +1,108 @@
+package com.nearer.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/** A privacy-minimal activity record. Health captures and raw scan payloads are never stored here. */
+internal data class ScannerHistoryEntry(
+    val id: String,
+    val departmentId: String,
+    val title: String,
+    val detail: String,
+    val createdAtMs: Long
+)
+
+internal object ScannerHistoryStore {
+    private const val PREFS = "nearer_scanner_history"
+    private const val KEY_ENTRIES = "entries"
+    const val MAX_ENTRIES = 80
+    private val lock = Any()
+
+    fun load(context: Context): List<ScannerHistoryEntry> = synchronized(lock) {
+        decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENTRIES, null))
+    }
+
+    fun record(
+        context: Context,
+        departmentId: String,
+        title: String,
+        detail: String,
+        createdAtMs: Long = System.currentTimeMillis()
+    ): ScannerHistoryEntry? = synchronized(lock) {
+        val safeDepartment = departmentId.trim().take(48)
+        val safeTitle = title.trim().take(80)
+        if (safeDepartment.isBlank() || safeDepartment == "health" || safeTitle.isBlank()) return null
+        val entry = ScannerHistoryEntry(
+            id = UUID.randomUUID().toString(),
+            departmentId = safeDepartment,
+            title = safeTitle,
+            detail = detail.trim().take(160),
+            createdAtMs = createdAtMs.coerceAtLeast(0L)
+        )
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val updated = (listOf(entry) + decode(prefs.getString(KEY_ENTRIES, null)))
+            .distinctBy { it.id }
+            .take(MAX_ENTRIES)
+        prefs.edit().putString(KEY_ENTRIES, encode(updated)).apply()
+        entry
+    }
+
+    fun delete(context: Context, id: String): Boolean = synchronized(lock) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val existing = decode(prefs.getString(KEY_ENTRIES, null))
+        val updated = existing.filterNot { it.id == id }
+        if (updated.size == existing.size) return false
+        prefs.edit().putString(KEY_ENTRIES, encode(updated)).apply()
+        true
+    }
+
+    fun clear(context: Context) = synchronized(lock) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ENTRIES).apply()
+    }
+
+    internal fun encode(entries: List<ScannerHistoryEntry>): String {
+        val array = JSONArray()
+        entries.asSequence()
+            .filter { it.id.isNotBlank() && it.departmentId.isNotBlank() && it.departmentId != "health" && it.title.isNotBlank() }
+            .distinctBy { it.id }
+            .take(MAX_ENTRIES)
+            .forEach { entry ->
+                array.put(JSONObject()
+                    .put("id", entry.id.take(80))
+                    .put("departmentId", entry.departmentId.take(48))
+                    .put("title", entry.title.take(80))
+                    .put("detail", entry.detail.take(160))
+                    .put("createdAtMs", entry.createdAtMs.coerceAtLeast(0L)))
+            }
+        return JSONObject().put("version", 1).put("entries", array).toString()
+    }
+
+    internal fun decode(raw: String?): List<ScannerHistoryEntry> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val root = JSONObject(raw)
+            if (root.optInt("version", -1) != 1) return emptyList()
+            val entries = root.optJSONArray("entries") ?: return emptyList()
+            buildList {
+                val seen = HashSet<String>()
+                for (index in 0 until entries.length()) {
+                    if (size >= MAX_ENTRIES) break
+                    val item = entries.optJSONObject(index) ?: continue
+                    val id = item.optString("id", "").trim().take(80)
+                    val department = item.optString("departmentId", "").trim().take(48)
+                    val title = item.optString("title", "").trim().take(80)
+                    if (id.isBlank() || department.isBlank() || department == "health" || title.isBlank() || !seen.add(id)) continue
+                    add(ScannerHistoryEntry(
+                        id = id,
+                        departmentId = department,
+                        title = title,
+                        detail = item.optString("detail", "").take(160),
+                        createdAtMs = item.optLong("createdAtMs", 0L).coerceAtLeast(0L)
+                    ))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+}
