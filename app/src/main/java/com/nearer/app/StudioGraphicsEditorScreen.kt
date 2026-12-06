@@ -132,8 +132,10 @@ internal object StudioGraphicsRenderer {
         // continue to use the actual platform font metrics.
         fun measuredWidth(text: String): Float {
             val actual = paint.measureText(text)
-            return if (actual.isFinite() && actual > 0f) actual
-            else text.codePointCount(0, text.length) * paint.textSize * 0.55f
+            val codePoints = text.codePointCount(0, text.length)
+            val minimumPlausibleWidth = codePoints * paint.textSize * 0.1f
+            return if (actual.isFinite() && actual >= minimumPlausibleWidth) actual
+            else codePoints * paint.textSize * 0.55f
         }
         value.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
             if (measuredWidth(word) <= maxWidth) {
