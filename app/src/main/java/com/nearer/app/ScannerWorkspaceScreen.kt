@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,9 +41,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var recentActivity by remember { mutableStateOf(ScannerHistoryStore.load(context)) }
     var selectedDepartmentId by remember { mutableStateOf<String?>(null) }
     var showCodeReader by remember { mutableStateOf(false) }
     var showHealthScanner by remember { mutableStateOf(false) }
@@ -50,6 +54,11 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     var showSoundScanner by remember { mutableStateOf(false) }
     var showColorScanner by remember { mutableStateOf(false) }
     val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
+    LaunchedEffect(showDocumentCapture, showSoundScanner, showColorScanner, showCodeReader) {
+        if (!showDocumentCapture && !showSoundScanner && !showColorScanner && !showCodeReader) {
+            recentActivity = ScannerHistoryStore.load(context)
+        }
+    }
     val transition = rememberInfiniteTransition(label = "scanner-pulse")
     val pulse by transition.animateFloat(
         initialValue = 0.94f,
@@ -121,6 +130,32 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                         fontSize = 12.sp,
                         lineHeight = 18.sp
                     )
+                }
+            }
+            if (recentActivity.isNotEmpty()) {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = NeaRerPalette.Panel) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("RECENT SCANNER ACTIVITY", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("CLEAR", color = NeaRerPalette.TextMuted, fontSize = 10.sp, modifier = Modifier.clickable {
+                                ScannerHistoryStore.clear(context)
+                                recentActivity = emptyList()
+                            })
+                        }
+                        recentActivity.take(5).forEach { entry ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(entry.title, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.detail, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                                }
+                                Text("REMOVE", color = NeaRerPalette.TextMuted, fontSize = 9.sp, modifier = Modifier.clickable {
+                                    ScannerHistoryStore.delete(context, entry.id)
+                                    recentActivity = recentActivity.filterNot { it.id == entry.id }
+                                })
+                            }
+                        }
+                        Text("Only basic activity is saved here. Health photos, notes and raw QR contents are not stored in this list.", color = NeaRerPalette.TextMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                    }
                 }
             }
             Text("EXPLORE SCANNERS", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
