@@ -575,7 +575,7 @@ internal fun ShareTransferProgressCard(
                 color = ShareGold,
                 trackColor = ShareMidnight
             )
-            ShareTransferFlowAnimation(incoming = incoming, active = !paused && progress < 1f && !status.contains("saved", ignoreCase = true))
+            ShareTransferFlowAnimation(incoming = incoming, active = !paused && progress < 1f && !status.contains("saved", ignoreCase = true) && !status.contains("failed", ignoreCase = true) && !status.contains("not sent", ignoreCase = true) && !status.contains("lost", ignoreCase = true) && !status.contains("stopped", ignoreCase = true))
             Text(
                 when {
                     paused -> "Your saved progress is safe. Continue when you are ready."
