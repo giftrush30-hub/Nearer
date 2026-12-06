@@ -79,7 +79,9 @@ Do not build a giant scanner class or put camera/audio/sensor work inside the ma
 - ZXing decodes QR codes and supported common barcode formats directly from camera luminance frames on the phone. No AI model or network request is used by this code reader.
 - Camera permission is requested only when the user opens the reader. The camera hardware is optional at install time.
 - The reader includes a torch control, scan-again action, readable result and a simple gold scan frame.
+- The Sound department has an early guided five-second microphone measurement. PCM samples are processed locally to estimate relative digital level, peak and rough pitch; these are not calibrated sound-pressure readings or machine-fault diagnosis.
 - Automated decoder tests create a QR code in memory and verify the decoded text, plus empty/invalid-frame handling.
+- The Fashion and Materials and Art departments now share an early photo colour tool. The user chooses a photo through Android’s system picker; NeaRer samples a downscaled copy locally and returns up to five common colours as hex swatches. The selected photo is not copied into NeaRer’s library. This is colour sampling, not exact fabric/material identification or colour calibration.
 - The Documents department has a multi-page capture path: CameraX captures pages one at a time, the user can remove the last page, and Android PdfDocument combines the remaining pages into one PDF in NeaRer's private app storage. Temporary page images are removed after a successful save or when the capture screen is closed. Robolectric tests cover single-page and multi-page PDF output and reject an empty document. This path does not yet provide automatic edge detection, perspective correction, cleanup, page reordering, preview thumbnails, an in-app document library or user-facing export/share.
 - These are first implementations, not a claim that the departments are complete. Camera focus, torch, rotation, device compatibility, low-storage handling, airplane-mode behaviour and actual printed-page quality still require physical-device testing. The completed PDF can be exported through Android’s system file picker. Actual camera focus, page quality and export behaviour still need physical-device testing.
 
@@ -98,7 +100,7 @@ Do not build a giant scanner class or put camera/audio/sensor work inside the ma
 - Add offline voice/text instruction provider with a graceful no-voice fallback.
 
 ### Batch 3 — first real offline tools
-Prioritise QR/barcode (existing ZXing dependency), document image capture/crop, colour/shape observation, and basic sound level and rough pitch measurement (now implemented as an early offline tool). Select OCR only after choosing and bundling a genuinely offline non-AI engine. Health tools are implemented separately with stricter safety gates.
+Prioritise QR/barcode (existing ZXing dependency), document image capture/crop, colour/shape observation, and basic sound level and rough pitch measurement (early offline tool now implemented), and photo colour sampling for Fashion and Art (early offline tool now implemented). Select OCR only after choosing and bundling a genuinely offline non-AI engine. Health tools are implemented separately with stricter safety gates.
 
 ### Batch 4 — health guided examination
 Implement only validated phone-only measurements and capture/monitoring tools first. Keep advanced disease screening visible as Coming Soon. No diagnosis claims.
