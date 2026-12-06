@@ -120,6 +120,41 @@ internal object StudioGraphicsRenderer {
         return bitmap
     }
 
+    /**
+     * Wraps normal words and also breaks a single unspaced word that would otherwise
+     * run beyond the canvas edge (for example a pasted URL or long business name).
+     */
+    internal fun wrapLines(value: String, paint: Paint, maxWidth: Float): List<String> {
+        require(maxWidth > 0f)
+        val lines = mutableListOf<String>()
+        value.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+            if (paint.measureText(word) <= maxWidth) {
+                val previous = lines.lastOrNull()
+                val candidate = if (previous.isNullOrEmpty()) word else "$previous $word"
+                if (previous != null && paint.measureText(candidate) <= maxWidth) {
+                    lines[lines.lastIndex] = candidate
+                } else {
+                    lines += word
+                }
+            } else {
+                var remaining = word
+                while (remaining.isNotEmpty()) {
+                    var end = remaining.length
+                    while (end > 1 && paint.measureText(remaining.substring(0, end)) > maxWidth) end--
+                    // Keep UTF-16 surrogate pairs together when splitting emoji or other
+                    // supplementary characters.
+                    if (end < remaining.length && end > 0 &&
+                        Character.isHighSurrogate(remaining[end - 1]) &&
+                        Character.isLowSurrogate(remaining[end])) end--
+                    if (end == 0) end = 1
+                    lines += remaining.substring(0, end)
+                    remaining = remaining.substring(end)
+                }
+            }
+        }
+        return lines
+    }
+
     private fun drawWrapped(
         canvas: Canvas,
         value: String,
@@ -138,14 +173,7 @@ internal object StudioGraphicsRenderer {
             this.textAlign = align
             this.flags = this.flags or extraFlags
         }
-        val lines = mutableListOf<String>()
-        value.trim().split(Regex("\\s+")).forEach { word ->
-            val previous = lines.lastOrNull().orEmpty()
-            val candidate = if (previous.isEmpty()) word else "$previous $word"
-            if (paint.measureText(candidate) <= maxWidth || previous.isEmpty()) {
-                if (lines.isEmpty()) lines += candidate else lines[lines.lastIndex] = candidate
-            } else lines += word
-        }
+        val lines = wrapLines(value, paint, maxWidth)
         val lineHeight = textSize * 1.18f
         val safeLines = lines.take(5)
         safeLines.forEachIndexed { index, line ->
