@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -154,7 +155,13 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
                             message = "Opening your encrypted photo privately…"
                             executor.execute {
                                 val decrypted = mediaStore.decryptToCache(item.first, context.cacheDir)
-                                val bitmap = decrypted?.let { BitmapFactory.decodeFile(it.absolutePath) }
+                                val bitmap = decrypted?.let { file ->
+                                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                                    var sample = 1
+                                    while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+                                    BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+                                }
                                 ContextCompat.getMainExecutor(context).execute {
                                     if (selectedPreviewId == item.first && bitmap != null) {
                                         previewFile = decrypted
@@ -199,6 +206,12 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
             Button(onClick = onClose, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("CLOSE") }
         }
     }
-    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            executor.shutdown()
+            previewBitmap?.recycle()
+            previewFile?.delete()
+        }
+    }
     DisposableEffect(pendingPhoto) { onDispose { pendingPhoto?.delete() } }
 }
