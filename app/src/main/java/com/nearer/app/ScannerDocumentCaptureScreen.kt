@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -127,14 +129,14 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(14.dp),
+        modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(14.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("DOCUMENT SCANNER", color = NeaRerPalette.Gold, fontSize = 12.sp)
         Text("Scan a whole document", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
         Text("Add pages one by one. When you finish, NeaRer will put them together in one PDF.", color = NeaRerPalette.TextMuted, fontSize = 13.sp)
         if (cameraAllowed) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.height(300.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
                 Surface(
                     modifier = Modifier.fillMaxSize().padding(12.dp),
