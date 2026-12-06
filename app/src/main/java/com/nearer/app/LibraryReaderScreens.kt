@@ -34,6 +34,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -191,6 +195,24 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
     var content by remember(uri) { mutableStateOf<String?>(null) }
     var truncated by remember(uri) { mutableStateOf(false) }
     var error by remember(uri) { mutableStateOf("") }
+    var searchQuery by remember(uri) { mutableStateOf("") }
+    var selectedMatchIndex by remember(uri) { mutableStateOf(0) }
+    var textLayout by remember(uri) { mutableStateOf<TextLayoutResult?>(null) }
+    val scrollState = rememberScrollState()
+    val matches = remember(content, searchQuery) {
+        val source = content.orEmpty()
+        val found = mutableListOf<Int>()
+        if (searchQuery.isNotBlank()) {
+            var from = 0
+            while (from < source.length && found.size < 2_000) {
+                val next = source.indexOf(searchQuery, fromIndex = from, ignoreCase = true)
+                if (next < 0) break
+                found += next
+                from = next + searchQuery.length.coerceAtLeast(1)
+            }
+        }
+        found
+    }
     LaunchedEffect(uri) {
         val result = withContext(Dispatchers.IO) {
             runCatching {
@@ -204,15 +226,92 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
             truncated = it.truncated
         }.onFailure { error = it.message ?: "Unable to read this file." }
     }
+    LaunchedEffect(searchQuery) { selectedMatchIndex = 0 }
+    LaunchedEffect(matches, selectedMatchIndex, textLayout) {
+        if (matches.isNotEmpty() && selectedMatchIndex in matches.indices) {
+            val layout = textLayout
+            if (layout != null) {
+                val line = layout.getLineForOffset(matches[selectedMatchIndex])
+                scrollState.animateScrollTo(layout.getLineTop(line).toInt().coerceAtLeast(0))
+            }
+        }
+    }
+    val highlightedText = remember(content, matches, selectedMatchIndex) {
+        val source = content.orEmpty()
+        buildAnnotatedString {
+            var cursor = 0
+            matches.forEachIndexed { index, matchStart ->
+                val matchEnd = (matchStart + searchQuery.length).coerceAtMost(source.length)
+                if (matchStart >= cursor && matchEnd > matchStart) {
+                    append(source.substring(cursor, matchStart))
+                    withStyle(
+                        SpanStyle(
+                            background = if (index == selectedMatchIndex) Gold else Mint.copy(alpha = 0.28f),
+                            color = Midnight
+                        )
+                    ) { append(source.substring(matchStart, matchEnd)) }
+                    cursor = matchEnd
+                }
+            }
+            append(source.substring(cursor))
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-        Text(title, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("‹  Back to Library", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+        Text(title, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+        if (content != null) {
+            TextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Find a word or phrase", color = Muted) },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Panel, unfocusedContainerColor = Panel,
+                    focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
+                    focusedIndicatorColor = Mint, unfocusedIndicatorColor = Panel
+                )
+            )
+            if (searchQuery.isNotBlank()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (matches.isEmpty()) "No matches in this preview"
+                        else "${selectedMatchIndex + 1} of ${matches.size}${if (matches.size == 2_000) " or more" else ""} found",
+                        color = Muted, fontSize = 11.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(
+                            onClick = { if (matches.isNotEmpty()) selectedMatchIndex = (selectedMatchIndex - 1 + matches.size) % matches.size },
+                            enabled = matches.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
+                        ) { Text("Previous") }
+                        Button(
+                            onClick = { if (matches.isNotEmpty()) selectedMatchIndex = (selectedMatchIndex + 1) % matches.size },
+                            enabled = matches.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                        ) { Text("Next") }
+                    }
+                }
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp)) {
-                Text(content ?: if (error.isNotBlank()) error else "Opening text…", color = if (error.isNotBlank()) Gold else White, fontSize = 13.sp, lineHeight = 20.sp)
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(15.dp)) {
+                if (content != null) {
+                    Text(
+                        highlightedText,
+                        color = White,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        onTextLayout = { textLayout = it }
+                    )
+                } else {
+                    Text(error.ifBlank { "Opening text…" }, color = if (error.isNotBlank()) Gold else White, fontSize = 13.sp, lineHeight = 20.sp)
+                }
                 if (truncated) {
                     Text(
-                        "Preview limited to the first 1,000,000 characters. Your original file has not been changed.",
+                        "Preview limited to the first 1,000,000 characters. Search covers this preview only. Your original file has not been changed.",
                         color = Gold,
                         fontSize = 10.sp,
                         lineHeight = 15.sp,
@@ -222,7 +321,7 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
             }
         }
         LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "text:0")
-        Text("Local text reader · up to 1,000,000 characters displayed", color = Muted, fontSize = 10.sp)
+        Text("Your text is read on this phone. Search works without internet.", color = Muted, fontSize = 10.sp)
     }
 }
 
