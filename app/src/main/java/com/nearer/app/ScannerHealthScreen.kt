@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +68,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
     var secondsLeft by remember { mutableIntStateOf(30) }
     var breathCount by remember { mutableIntStateOf(0) }
     var breathResult by remember { mutableIntStateOf(-1) }
+    var symptomNote by remember { mutableStateOf("") }
 
     LaunchedEffect(breathing) {
         if (breathing) {
@@ -104,7 +106,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("A friendly reminder", color = NeaRerPalette.Gold, fontSize = 13.sp)
                 Text(
-                    "NeaRer can help you notice and record things. It cannot diagnose illness or replace a health professional. Never delay urgent care for a phone check.",
+                    "NeaRer can help you notice things and think about what you are experiencing. It cannot diagnose illness or replace a health professional. Never delay urgent care for a phone check.",
                     color = NeaRerPalette.TextPrimary, fontSize = 12.sp, lineHeight = 18.sp
                 )
             }
@@ -162,6 +164,17 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                     Text(selected.steps[stepIndex], color = NeaRerPalette.TextPrimary, fontSize = 17.sp, lineHeight = 25.sp)
                     Text(selected.boundary, color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
+            }
+            if (selected.id == "symptoms") {
+                OutlinedTextField(
+                    value = symptomNote,
+                    onValueChange = { symptomNote = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Your note (optional)") },
+                    placeholder = { Text("Write what you have noticed, in your own words…") },
+                    minLines = 3
+                )
+                Text("This note stays only on this screen for now. It is not saved to a health record.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
