@@ -128,6 +128,9 @@ private fun DrawShareConnectionRadar(
 internal fun NeaRerShareHub(
     apps: List<ShareableApp>,
     recentTransfers: List<String>,
+    receivedFiles: List<ReceivedFile>,
+    onOpenReceivedFiles: () -> Unit,
+    onOpenTransferHistory: () -> Unit,
     onOpenFiles: (FileCentreCategory) -> Unit,
     onOpenReceive: () -> Unit,
     appsLoading: Boolean,
@@ -396,6 +399,29 @@ internal fun NeaRerShareHub(
                 }
             }
         }
+        Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("YOUR SHARE LIBRARY", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Everything you have shared, in one place.", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Surface(modifier = Modifier.weight(1f).clickable { onOpenReceivedFiles() }, shape = RoundedCornerShape(15.dp), color = ShareMidnight) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("↓", color = ShareMint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("Received files", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("${receivedFiles.size} on this phone", color = ShareMuted, fontSize = 10.sp)
+                        }
+                    }
+                    Surface(modifier = Modifier.weight(1f).clickable { onOpenTransferHistory() }, shape = RoundedCornerShape(15.dp), color = ShareMidnight) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("↗", color = ShareGold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("Transfer history", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Sent and received", color = ShareMuted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("PHONE FOLDERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -660,4 +686,80 @@ private fun formatShareBytes(bytes: Long): String = when {
     bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
     bytes >= 1024L -> "%.0f KB".format(bytes / 1024.0)
     else -> "$bytes B"
+}
+
+
+@Composable
+internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> Unit, onOpenFile: (ReceivedFile) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Button(onClick = onBack, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = SharePanel, contentColor = ShareWhite)) { Text("←  Back to Share") }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("YOUR RECEIVED FILES", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("Files on this phone.", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Open something you have received with NeaRer. These are files currently listed on this device.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+        if (files.isEmpty()) {
+            Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("📥", fontSize = 34.sp)
+                    Text("Nothing received yet", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("When someone sends you a file and it is saved on this phone, you will find it here.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        } else {
+            Text("\${files.size} file(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            files.forEach { item ->
+                val exists = item.file.exists() && item.file.isFile
+                Surface(shape = RoundedCornerShape(17.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = ShareMidnight) {
+                            Text(if (item.isAppBundle) "▣" else "▤", color = ShareGold, fontSize = 20.sp, modifier = Modifier.padding(11.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(item.displayName, color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                            Text(if (exists) formatShareBytes(item.file.length()) else "File is no longer available here", color = if (exists) ShareMuted else ShareGold, fontSize = 10.sp)
+                        }
+                        Button(onClick = { onOpenFile(item) }, enabled = exists, shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)) { Text("Open") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NeaRerTransferHistoryScreen(transfers: List<String>, onBack: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Button(onClick = onBack, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = SharePanel, contentColor = ShareWhite)) { Text("←  Back to Share") }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("YOUR ACTIVITY", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("Transfer history.", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("A simple record of sending and receiving on this phone.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+        if (transfers.isEmpty()) {
+            Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🕘", fontSize = 34.sp)
+                    Text("No sharing activity yet", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Your sent and received transfers will appear here when there is activity to show.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        } else {
+            Text("\${transfers.size} recent record(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            transfers.forEach { entry ->
+                val received = entry.startsWith("Received", ignoreCase = true)
+                Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Surface(shape = RoundedCornerShape(12.dp), color = ShareMidnight) {
+                            Text(if (received) "↙" else "↗", color = if (received) ShareMint else ShareGold, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(if (received) "Received" else "Sent", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(entry.substringAfter("·", entry), color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
