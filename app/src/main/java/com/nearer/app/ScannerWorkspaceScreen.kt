@@ -91,7 +91,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
         } else if (showSoundScanner) {
             ScannerSoundScreen(onBack = { showSoundScanner = false })
         } else if (showColorScanner) {
-            ScannerColorScreen(onBack = { showColorScanner = false })
+            ScannerColorScreen(onBack = { showColorScanner = false }, departmentId = selected?.id ?: "fashion")
         } else if (showCodeReader) {
             ScannerCodeReaderScreen(onBack = { showCodeReader = false })
         } else if (showHealthScanner) {
