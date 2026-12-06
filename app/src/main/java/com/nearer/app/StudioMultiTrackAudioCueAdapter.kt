@@ -77,6 +77,7 @@ internal object StudioMultiTrackAudioCueAdapter {
                     gain = item.volume,
                     fadeInMs = item.fadeInMs.coerceAtMost(((boundedSourceOutMs - item.sourceInMs) / item.playbackSpeed).toLong()),
                     fadeOutMs = item.fadeOutMs.coerceAtMost(((boundedSourceOutMs - item.sourceInMs) / item.playbackSpeed).toLong()),
+                    pan = item.pan,
                     muted = track.muted,
                     playbackSpeed = item.playbackSpeed
                 )
