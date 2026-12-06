@@ -34,6 +34,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +55,8 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var error by remember(uri) { mutableStateOf("") }
+    var pageInput by remember(uri) { mutableStateOf("") }
+    var pageInputError by remember(uri) { mutableStateOf("") }
 
     LaunchedEffect(uri, pageIndex) {
         readingPrefs.edit().putInt(lastPageKey, pageIndex).apply()
@@ -100,8 +106,8 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
 
     Column(Modifier.fillMaxSize().background(Midnight).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("PDF READER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("‹  Back to Library", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("YOUR PDF", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Text(title, color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -115,24 +121,68 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0 && !loading, modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("PREVIOUS") }
-            Text(if (pageCount == 0) "— / —" else "${pageIndex + 1} / $pageCount", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("Previous") }
+            Text(if (pageCount == 0) "—" else "Page ${pageIndex + 1} of $pageCount", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Button(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageCount > 0 && pageIndex < pageCount - 1 && !loading, modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("NEXT") }
+                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("Next") }
         }
-        LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "page:$pageIndex")
+        if (pageCount > 0) {
+            Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Go to a page", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextField(
+                            value = pageInput,
+                            onValueChange = { value -> pageInput = value.filter { it.isDigit() }.take(6) },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            placeholder = { Text("Page 1 to $pageCount") },
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Midnight,
+                                unfocusedContainerColor = Midnight,
+                                focusedTextColor = White,
+                                unfocusedTextColor = White,
+                                cursorColor = Mint,
+                                focusedIndicatorColor = Mint,
+                                unfocusedIndicatorColor = Midnight
+                            )
+                        )
+                        Button(
+                            onClick = {
+                                val requested = pageInput.toIntOrNull()
+                                if (requested != null && requested in 1..pageCount) {
+                                    pageIndex = requested - 1
+                                    pageInput = ""
+                                    pageInputError = ""
+                                } else {
+                                    pageInputError = "Enter a page number from 1 to $pageCount."
+                                }
+                            },
+                            enabled = !loading && pageInput.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                        ) { Text("GO") }
+                    }
+                    Text(
+                        pageInputError.ifBlank { "Jump straight to any page in this document." },
+                        color = if (pageInputError.isBlank()) Muted else Gold,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
+        LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "page:$pageIndex", allowBookmarks = false)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 bookmarkedPage = pageIndex
                 readingPrefs.edit().putInt(bookmarkKey, pageIndex).apply()
             }, enabled = pageCount > 0 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
-                Text(if (bookmarkedPage == pageIndex) "BOOKMARKED" else "BOOKMARK PAGE")
+                Text(if (bookmarkedPage == pageIndex) "Page saved" else "Save this page")
             }
             Button(onClick = { pageIndex = bookmarkedPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)) },
                 enabled = bookmarkedPage >= 0 && pageCount > 0 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
-                Text(if (bookmarkedPage >= 0) "GO TO PAGE ${bookmarkedPage + 1}" else "NO BOOKMARK")
+                Text(if (bookmarkedPage >= 0) "Return to page ${bookmarkedPage + 1}" else "No saved page")
             }
         }
         Text("Your last page and one bookmark are saved on this phone. Pages are rendered locally; no PDF upload or internet connection is required.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
@@ -145,6 +195,24 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
     var content by remember(uri) { mutableStateOf<String?>(null) }
     var truncated by remember(uri) { mutableStateOf(false) }
     var error by remember(uri) { mutableStateOf("") }
+    var searchQuery by remember(uri) { mutableStateOf("") }
+    var selectedMatchIndex by remember(uri) { mutableStateOf(0) }
+    var textLayout by remember(uri) { mutableStateOf<TextLayoutResult?>(null) }
+    val scrollState = rememberScrollState()
+    val matches = remember(content, searchQuery) {
+        val source = content.orEmpty()
+        val found = mutableListOf<Int>()
+        if (searchQuery.isNotBlank()) {
+            var from = 0
+            while (from < source.length && found.size < 2_000) {
+                val next = source.indexOf(searchQuery, startIndex = from, ignoreCase = true)
+                if (next < 0) break
+                found += next
+                from = next + searchQuery.length.coerceAtLeast(1)
+            }
+        }
+        found
+    }
     LaunchedEffect(uri) {
         val result = withContext(Dispatchers.IO) {
             runCatching {
@@ -158,15 +226,92 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
             truncated = it.truncated
         }.onFailure { error = it.message ?: "Unable to read this file." }
     }
+    LaunchedEffect(searchQuery) { selectedMatchIndex = 0 }
+    LaunchedEffect(matches, selectedMatchIndex, textLayout) {
+        if (matches.isNotEmpty() && selectedMatchIndex in matches.indices) {
+            val layout = textLayout
+            if (layout != null) {
+                val line = layout.getLineForOffset(matches[selectedMatchIndex])
+                scrollState.animateScrollTo(layout.getLineTop(line).toInt().coerceAtLeast(0))
+            }
+        }
+    }
+    val highlightedText = remember(content, searchQuery, matches, selectedMatchIndex) {
+        val source = content.orEmpty()
+        buildAnnotatedString {
+            var cursor = 0
+            matches.forEachIndexed { index, matchStart ->
+                val matchEnd = (matchStart + searchQuery.length).coerceAtMost(source.length)
+                if (matchStart >= cursor && matchEnd > matchStart) {
+                    append(source.substring(cursor, matchStart))
+                    withStyle(
+                        SpanStyle(
+                            background = if (index == selectedMatchIndex) Gold else Mint.copy(alpha = 0.28f),
+                            color = Midnight
+                        )
+                    ) { append(source.substring(matchStart, matchEnd)) }
+                    cursor = matchEnd
+                }
+            }
+            append(source.substring(cursor))
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-        Text(title, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("‹  Back to Library", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+        Text(title, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+        if (content != null) {
+            TextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Find a word or phrase", color = Muted) },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Panel, unfocusedContainerColor = Panel,
+                    focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
+                    focusedIndicatorColor = Mint, unfocusedIndicatorColor = Panel
+                )
+            )
+            if (searchQuery.isNotBlank()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (matches.isEmpty()) "No matches in this preview"
+                        else "${selectedMatchIndex + 1} of ${matches.size}${if (matches.size == 2_000) " or more" else ""} found",
+                        color = Muted, fontSize = 11.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(
+                            onClick = { if (matches.isNotEmpty()) selectedMatchIndex = (selectedMatchIndex - 1 + matches.size) % matches.size },
+                            enabled = matches.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
+                        ) { Text("Previous") }
+                        Button(
+                            onClick = { if (matches.isNotEmpty()) selectedMatchIndex = (selectedMatchIndex + 1) % matches.size },
+                            enabled = matches.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                        ) { Text("Next") }
+                    }
+                }
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp)) {
-                Text(content ?: if (error.isNotBlank()) error else "Opening text…", color = if (error.isNotBlank()) Gold else White, fontSize = 13.sp, lineHeight = 20.sp)
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(15.dp)) {
+                if (content != null) {
+                    Text(
+                        highlightedText,
+                        color = White,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        onTextLayout = { textLayout = it }
+                    )
+                } else {
+                    Text(error.ifBlank { "Opening text…" }, color = if (error.isNotBlank()) Gold else White, fontSize = 13.sp, lineHeight = 20.sp)
+                }
                 if (truncated) {
                     Text(
-                        "Preview limited to the first 1,000,000 characters. Your original file has not been changed.",
+                        "Preview limited to the first 1,000,000 characters. Search covers this preview only. Your original file has not been changed.",
                         color = Gold,
                         fontSize = 10.sp,
                         lineHeight = 15.sp,
@@ -176,12 +321,12 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
             }
         }
         LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "text:0")
-        Text("Local text reader · up to 1,000,000 characters displayed", color = Muted, fontSize = 10.sp)
+        Text("Your text is read on this phone. Search works without internet.", color = Muted, fontSize = 10.sp)
     }
 }
 
 @Composable
-private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: String) {
+private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: String, allowBookmarks: Boolean = true) {
     val context = LocalContext.current
     val database = remember(context) { LibraryAnnotationsDatabase(context) }
     DisposableEffect(database) { onDispose { database.close() } }
@@ -193,14 +338,16 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
     }
     Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("MY NOTES & BOOKMARKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (allowBookmarks) "MY NOTES & BOOKMARKS" else "MY NOTES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    database.save(documentKey, locationKey, "BOOKMARK")
-                    refresh++
-                }, modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
-                    Text("BOOKMARK HERE")
+                if (allowBookmarks) {
+                    Button(onClick = {
+                        database.save(documentKey, locationKey, "BOOKMARK")
+                        refresh++
+                    }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+                        Text("Save bookmark")
+                    }
                 }
                 Button(onClick = {
                     if (note.isNotBlank()) {
@@ -213,7 +360,7 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
                     }
                 }, enabled = note.isNotBlank(), modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                    Text(if (editingId == null) "SAVE NOTE" else "UPDATE NOTE")
+                    Text(if (editingId == null) "Save note" else "Update note")
                 }
             }
             TextField(value = note, onValueChange = { note = it.take(2_000) },
@@ -226,9 +373,9 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(if (item.kind == "BOOKMARK") "Saved bookmark" else item.body.ifBlank { "Saved ${item.kind.lowercase()}" },
                             color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                        if (item.kind == "NOTE") Text("EDIT", color = Mint, fontSize = 9.sp,
+                        if (item.kind == "NOTE") Text("Edit", color = Mint, fontSize = 10.sp,
                             modifier = Modifier.clickable { editingId = item.id; note = item.body })
-                        Text("REMOVE", color = Gold, fontSize = 9.sp,
+                        Text("Remove", color = Gold, fontSize = 10.sp,
                             modifier = Modifier.clickable {
                                 database.delete(item.id)
                                 if (editingId == item.id) { editingId = null; note = "" }
