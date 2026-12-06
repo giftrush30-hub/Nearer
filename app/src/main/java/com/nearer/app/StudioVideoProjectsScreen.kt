@@ -52,6 +52,7 @@ internal fun StudioVideoProjectsScreen(
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<StudioProjectRecord?>(null) }
     var name by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
     var catalogueProtected by remember(store) { mutableStateOf(!store.readResult().canWrite) }
     var catalogueStatus by remember(store) { mutableStateOf(store.readResult().status) }
 
@@ -182,6 +183,17 @@ internal fun StudioVideoProjectsScreen(
                 }
             }
         }
+        if (projects.isNotEmpty()) {
+            Text("${projects.size} SAVED MOVIES", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it.take(80) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Find a movie") },
+                placeholder = { Text("Search by movie name") }
+            )
+        }
         Button(
             onClick = { if (!catalogueProtected) { name = ""; renameTarget = null; nameDialog = true } },
             enabled = !catalogueProtected,
@@ -198,7 +210,19 @@ internal fun StudioVideoProjectsScreen(
                 }
             }
         } else {
-            projects.forEach { project ->
+            val visibleProjects = projects
+                .filter { it.title.contains(searchQuery.trim(), ignoreCase = true) }
+                .sortedByDescending { it.updatedAtMs }
+            if (visibleProjects.isEmpty()) {
+                Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("No movie matches that name", color = White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Try another name or clear your search. Your saved movies are still safe.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        TextButton(onClick = { searchQuery = "" }) { Text("CLEAR SEARCH") }
+                    }
+                }
+            }
+            visibleProjects.forEach { project ->
                 Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text(project.title, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)

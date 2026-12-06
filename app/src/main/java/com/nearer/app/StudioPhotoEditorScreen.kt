@@ -9,6 +9,8 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +63,22 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
     var message by remember { mutableStateOf("Your original photo is kept unchanged.") }
     var exported by remember { mutableStateOf<File?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    val saveCopyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { destination ->
+        val editedFile = exported
+        if (destination != null && editedFile != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val output = context.contentResolver.openOutputStream(destination)
+                            ?: error("The selected save location is unavailable.")
+                        editedFile.inputStream().use { input -> output.use { input.copyTo(it) } }
+                    }.isSuccess
+                }
+                message = if (saved) "A copy of your edited photo was saved to the location you chose."
+                    else "Could not save the photo there. Choose another folder and try again."
+            }
+        }
+    }
 
     LaunchedEffect(uri) {
         source = withContext(Dispatchers.IO) {
@@ -103,6 +121,26 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                 }
             }
         }
+        Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("QUICK LOOKS", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Choose a starting look, then fine-tune the sliders below.", color = Muted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Button(onClick = { brightness = 0f; contrast = 1f; saturation = 1f; warmth = 0f; rotation = 0; exported = null },
+                        modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("ORIGINAL", fontSize = 8.sp) }
+                    Button(onClick = { brightness = 16f; contrast = 1.08f; saturation = 1.08f; warmth = 0f; exported = null },
+                        modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("BRIGHT", fontSize = 8.sp) }
+                    Button(onClick = { brightness = 4f; contrast = 1.04f; saturation = 1.12f; warmth = 20f; exported = null },
+                        modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("WARM", fontSize = 8.sp) }
+                    Button(onClick = { brightness = 0f; contrast = 1.05f; saturation = 0f; warmth = 0f; exported = null },
+                        modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("MONO", fontSize = 8.sp) }
+                }
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.weight(1.05f, fill = false)) {
             Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("LIGHT & COLOUR", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -139,18 +177,27 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                         runCatching {
                             val transform = Matrix().apply { postRotate(rotationValue.toFloat()) }
                             val rotated = Bitmap.createBitmap(input, 0, 0, input.width, input.height, transform, true)
-                            val edited = Bitmap.createBitmap(rotated.width, rotated.height, Bitmap.Config.ARGB_8888)
-                            val values = photoColourMatrix(brightnessValue, contrastValue, saturationValue, warmthValue)
-                            val colorMatrix = AndroidColorMatrix(values)
-                            Canvas(edited).drawBitmap(rotated, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                colorFilter = ColorMatrixColorFilter(colorMatrix)
-                            })
+                            var edited: Bitmap? = null
                             val folder = File(context.filesDir, "studio-exports").apply { mkdirs() }
                             val file = File(folder, "NeaRer_Photo_${System.currentTimeMillis()}.jpg")
-                            FileOutputStream(file).use { edited.compress(Bitmap.CompressFormat.JPEG, 94, it) }
-                            if (rotated !== input) rotated.recycle()
-                            edited.recycle()
-                            file
+                            try {
+                                val outputBitmap = Bitmap.createBitmap(rotated.width, rotated.height, Bitmap.Config.ARGB_8888)
+                                edited = outputBitmap
+                                val values = photoColourMatrix(brightnessValue, contrastValue, saturationValue, warmthValue)
+                                val colorMatrix = AndroidColorMatrix(values)
+                                Canvas(outputBitmap).drawBitmap(rotated, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                    colorFilter = ColorMatrixColorFilter(colorMatrix)
+                                })
+                                val compressed = FileOutputStream(file).use { outputBitmap.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+                                check(compressed && file.length() > 0L) { "The photo could not be encoded as JPEG." }
+                                file
+                            } catch (error: Throwable) {
+                                file.delete()
+                                throw error
+                            } finally {
+                                edited?.recycle()
+                                if (rotated !== input) rotated.recycle()
+                            }
                         }.getOrNull()
                     }
                     exported = output
@@ -164,6 +211,11 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         }
         Text(message, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         exported?.let { file ->
+            Button(onClick = { saveCopyLauncher.launch("NeaRer_Edited_Photo.jpg") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
+                Text("SAVE A COPY TO YOUR PHONE")
+            }
             Button(onClick = {
                 runCatching {
                     val outUri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
