@@ -46,6 +46,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     var selectedDepartmentId by remember { mutableStateOf<String?>(null) }
     var showCodeReader by remember { mutableStateOf(false) }
     var showDocumentCapture by remember { mutableStateOf(false) }
+    var showSoundScanner by remember { mutableStateOf(false) }
     val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
     val transition = rememberInfiniteTransition(label = "scanner-pulse")
     val pulse by transition.animateFloat(
@@ -76,6 +77,8 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
 
         if (showDocumentCapture) {
             ScannerDocumentCaptureScreen(onBack = { showDocumentCapture = false })
+        } else if (showSoundScanner) {
+            ScannerSoundScreen(onBack = { showSoundScanner = false })
         } else if (showCodeReader) {
             ScannerCodeReaderScreen(onBack = { showCodeReader = false })
         } else if (selected == null) {
@@ -158,11 +161,20 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text("CAPTURE A PAGE AS PDF", fontWeight = FontWeight.Bold) }
                 Text(
-                    "Photograph one page and save it as a PDF on this phone. Multi-page scanning and page editing are still being built.",
+                    "Capture several pages, remove or rotate the last page, make one PDF, and export it using your phone’s file picker.",
                     color = NeaRerPalette.TextMuted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
                 )
+            }
+            if (selected.id == "sound") {
+                Button(
+                    onClick = { showSoundScanner = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("LISTEN AND MEASURE SOUND", fontWeight = FontWeight.Bold) }
+                Text("Take a short microphone reading. Sound level and rough pitch are estimated on this phone.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             }
             if (selected.id == "objects") {
                 Button(
