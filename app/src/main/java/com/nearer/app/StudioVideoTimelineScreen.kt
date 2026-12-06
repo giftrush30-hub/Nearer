@@ -2653,7 +2653,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     message = "Could not start film export: ${failure.message ?: "unknown error"}. Your project is still saved."
                 }
             }
-        }, enabled = !exporting && clips.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
+        }, enabled = !exporting && freezingClipIndex == null && clips.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight), shape = RoundedCornerShape(14.dp)) {
             Text(if (exporting) "RENDERING…" else "EXPORT COMPLETE MOVIE", fontWeight = FontWeight.ExtraBold)
         }
