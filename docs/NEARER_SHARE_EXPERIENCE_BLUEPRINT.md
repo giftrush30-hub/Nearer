@@ -508,3 +508,163 @@ Still separate from visual design completion:
 - No fixed speed or “faster than Xender” claim is approved without controlled tests on real devices.
 
 The next design pass should close the checklist above in the actual Compose screens, not merely mark this document complete.
+
+
+## 21. Receive destination — dedicated visual design
+
+The Receive experience must be designed as its own destination, not as a side effect of opening Nearby discovery. This section defines the UI only; it does not claim that navigation or transfer behaviour has been implemented.
+
+### 21.1 Receive landing screen
+
+- Header: back navigation, title “Receive files”, and a small shield/lock visual with the caption “You choose what gets saved”.
+- Main hero: a calm, softly illuminated receiving illustration with a central phone silhouette and a subtle gold receiving halo. Do not animate a fake incoming transfer.
+- Main instruction: “Ready when someone sends you files.”
+- Supporting line: “Keep NeaRer open while you receive. You can accept or decline every request.”
+- A simple status pill reflects only the real state: “Ready”, “Waiting for a request”, “Request received”, “Receiving” or “Needs attention”.
+- A small “How receiving works” expandable card uses three short steps: someone chooses your phone; you review the files; you accept before anything is saved.
+- Recent received items appear below as a compact preview, with a clear “Received files” route only when that destination is available.
+- Do not show a QR code on the normal phone-to-phone receive screen. QR remains a separate computer-sharing route.
+
+### 21.2 Incoming request sheet
+
+Use a prominent bottom sheet with a dimmed but still recognizable Receive screen behind it. The sheet must feel important without resembling a system error.
+
+Visual order:
+1. Small incoming arrow and the title “Someone wants to send you files”.
+2. Sender display name and a small nearby-device illustration. Only show a trusted identity when the transport has authenticated it; otherwise use the honest unverified/unknown label.
+3. Bundle summary: item count, total size and readable file names.
+4. File rows with file-type icon or thumbnail, filename and size. Long names wrap or truncate without pushing the action buttons off-screen.
+5. A short safety note for installable apps or unfamiliar file types when relevant.
+6. Two full-width actions: “Accept files” in gold and “Decline” in a quieter but clearly visible outlined/secondary style.
+7. No preselected acceptance, no hidden decline action and no auto-save.
+
+The sheet must handle one file, many files, folders, unknown file size, a sender that disconnects, an expired request and a duplicate request. When the sender disconnects, replace the actions with a plain explanation and a close action; do not leave a dead Accept button.
+
+### 21.3 Receiving progress screen
+
+- The title identifies the sender: “Receiving from [name]”.
+- A compact bundle preview shows the current file and total item count.
+- A large progress ring or horizontal progress bar is paired with explicit text such as “240 MB of 1.2 GB”.
+- Per-file progress is available in an expandable list.
+- Use “Receiving”, “Checking files” and “Saving” as distinct truthful stages.
+- Do not display a made-up speed or remaining time. Show those only if supplied by reliable measurements.
+- If the receiver cannot pause the current transport, do not render a Pause button. Do not make a decorative button look interactive.
+- A close/back action must explain whether leaving the screen affects the current receive session.
+- When the transfer is idle, no moving data particles should be shown.
+
+### 21.4 Receive completion
+
+Success is a quiet, satisfying confirmation:
+- A restrained gold-to-mint success mark.
+- Heading: “Your files are here”.
+- Supporting line: “NeaRer checked the files and saved them on this phone.” Only use this wording after successful verification and save.
+- Summary of the number of items saved and total size.
+- Main action “View received files”.
+- Secondary action “Done”.
+- If only some items saved, say “Some files were saved” and list the ones that need attention. Never show an all-green success screen for partial success.
+- If receipt acknowledgement is not available, use a truthful intermediate status rather than claiming that the sender knows the files arrived.
+
+## 22. Received Files — library design
+
+Received Files is a focused collection of content actually received by NeaRer. It is not a duplicate of the phone's entire storage browser.
+
+### 22.1 Library home
+
+- Title: “Received files”.
+- Subtitle: “Everything people have sent to this phone.”
+- Summary strip: number of received items and total storage used only when those values are available and accurate.
+- Search field: “Search received files”.
+- Category shortcuts: Photos, Videos, Music, Apps, Documents and Other.
+- Filter chips: All, Recent, Large files and Favourites only when those filters are backed by real metadata.
+- Grid/list switch is visually clear and retains the user's choice.
+- Each item card shows a real thumbnail or a consistent file-type icon, filename, size and received date.
+- App packages use an app icon where available and a clear “App file” label. Do not imply an app is installed.
+- Empty state: “Nothing received yet” with the friendly explanation “When someone sends you a file, it will appear here.”
+- Search empty state: “No files match that search. Try another name.”
+- Storage or permission issue state: explain what the user can do without implying the file was deleted.
+
+### 22.2 File detail view
+
+- A large preview or type icon, filename, file type, size and received date.
+- A simple source line: “Received from [sender]” only if sender information is available and safe to display.
+- Main action “Open”.
+- Secondary action “Share”.
+- Destructive action “Delete from this phone” separated visually from normal actions.
+- If Android has no app that can open the file, say “No app on this phone can open this file yet” and retain Share/Delete where valid.
+- If a received file is missing from storage, show “This file is no longer on your phone” and remove stale preview affordances.
+
+### 22.3 Delete and history separation
+
+- Deleting a file is a deliberate, file-specific action. Confirmation includes the exact filename.
+- The copy must say “This removes the file from this phone” rather than “Clear”.
+- Clearing transfer history must never delete the received file.
+- Removing a history entry must never silently delete its associated content.
+- Never imply a remote sender's original file is deleted when the receiver deletes their local copy.
+
+## 23. Transfer history — visual system
+
+History should make it easy to answer three questions: what happened, who was involved and what can I do now?
+
+### 23.1 History list
+
+- Screen title: “Transfer history”.
+- Top filters: All, Sent, Received and Needs attention.
+- Each row includes a direction icon, filename or bundle name, sender/recipient when known, date/time, and one clear state label.
+- States have both colour and words: Sending, Receiving, Paused, Saved, Not sent, Partly saved and Needs attention.
+- Avoid relying on red/green alone. Use icons and text labels.
+- Group transfers show a recipient summary such as “Saved on 2 of 3 phones” only when confirmed.
+- Empty history: “Your sharing history will appear here.”
+- Search is optional until it can search the actual history data.
+
+### 23.2 History detail
+
+- Show the exact transfer summary and timeline: prepared, accepted, transfer started, verification and save acknowledgement, but only for events actually recorded.
+- For sent files, distinguish “Sent” from “Saved on their phone”.
+- For received files, distinguish “Received” from “Verified and saved”.
+- Retry appears only when the source file and destination are still valid.
+- “View file” appears only if the saved file still exists.
+- “Remove from history” changes the history record only.
+- Error details use everyday language, with technical details hidden behind an optional “More details” affordance.
+
+## 24. Share design language — component and motion tokens
+
+### Colour roles
+
+- Midnight navy: primary hero and high-emphasis surfaces.
+- Deep panel navy: cards and grouped content.
+- Warm gold: primary action, selected state and important progress.
+- Soft mint: completed/verified state only.
+- Cool white: primary text.
+- Muted blue-grey: supporting text, never for essential instructions when contrast is insufficient.
+- Error colour: reserved for a real error, paired with an explicit message and icon.
+
+### Shape and spacing
+
+- Main hero corners: 24–28 dp.
+- Primary action cards: 20–22 dp.
+- Standard content cards: 16–20 dp.
+- Small chips and controls: 11–14 dp.
+- Use a consistent 4 dp spacing rhythm; prefer 8, 12, 16 and 24 dp gaps.
+- Keep important buttons at least 48 dp high and avoid tiny text for key actions.
+
+### Typography
+
+- Use the existing app sans-serif typography, familiar Android/Roboto-like proportions.
+- Hero title: bold and short, with a maximum of two lines.
+- Section title: strong but smaller than the hero.
+- File names: medium weight and easy to scan.
+- Supporting instructions: natural language, short sentences and readable line height.
+- Avoid all-caps for long customer-facing labels; reserve it for tiny section eyebrows only.
+
+### Motion rules
+
+- Radar motion runs only while actual discovery is active.
+- Data-flow animation runs only while bytes are actually progressing.
+- A pause freezes progress motion. A disconnected state does not keep animating as if connected.
+- Success motion is short, restrained and never blocks the next action.
+- Respect Android's reduced-motion/animator settings.
+- Never use motion to imply that a request was accepted, a device was found, or a file was saved when the underlying state does not confirm it.
+
+### Design-only implementation boundary
+
+This batch is visual design work: hierarchy, typography, card treatments, labels, empty-state direction and interaction presentation. It must not be described as completing transport logic, identity security, persistence, permissions, navigation wiring, test coverage or physical-device validation. Those are separate engineering/release tasks.
