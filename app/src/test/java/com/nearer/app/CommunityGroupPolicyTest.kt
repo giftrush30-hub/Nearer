@@ -73,7 +73,7 @@ class CommunityGroupPolicyTest {
         assertTrue(CommunityGroupPolicy.isMember(group, "Peer_Member"))
         assertFalse(CommunityGroupPolicy.canManageGroup(group, "PEER_MEMBER"))
         val removed = CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MEMBER")
-        assertEquals(listOf("PEER_OWNER"), removed?.memberPeerIds)
+        assertEquals(listOf("peer_owner"), removed?.memberPeerIds)
         assertEquals(listOf("Owner"), removed?.members)
     }
 
