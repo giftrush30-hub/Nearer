@@ -1,6 +1,5 @@
 package com.nearer.app
 
-import android.graphics.PointF
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -112,9 +111,11 @@ internal object ScannerPulseCapturePolicy {
 }
 
 
+internal data class ScannerFacePoint(val x: Float, val y: Float)
+
 /** Conservative geometric cue for live guidance only; not a medical or identity measurement. */
 internal object ScannerFaceMouthCheck {
-    fun isOpen(upperLipTop: List<PointF>?, lowerLipBottom: List<PointF>?, faceHeight: Float): Boolean? {
+    fun isOpen(upperLipTop: List<ScannerFacePoint>?, lowerLipBottom: List<PointF>?, faceHeight: Float): Boolean? {
         if (upperLipTop == null || lowerLipBottom == null || upperLipTop.size < 3 ||
             lowerLipBottom.size < 3 || !faceHeight.isFinite() || faceHeight <= 0f
         ) return null
