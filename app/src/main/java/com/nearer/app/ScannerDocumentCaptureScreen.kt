@@ -173,7 +173,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
         }
         Text("Pages added: ${pages.size}", color = NeaRerPalette.Gold, fontSize = 13.sp)
         if (pages.isNotEmpty()) {
-            Text("Tap a page number to choose which page to edit or move.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+            Text("Tap a page preview to choose which page to edit or move.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
