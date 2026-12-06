@@ -80,8 +80,8 @@ Do not build a giant scanner class or put camera/audio/sensor work inside the ma
 - Camera permission is requested only when the user opens the reader. The camera hardware is optional at install time.
 - The reader includes a torch control, scan-again action, readable result and a simple gold scan frame.
 - Automated decoder tests create a QR code in memory and verify the decoded text, plus empty/invalid-frame handling.
-- The Documents department now also has a first multi-page capture path: CameraX captures pages one at a time, the user can remove the last page, and Android PdfDocument combines the remaining pages into one PDF in NeaRer's private app storage. Temporary page images are removed after a successful save or when the capture screen is closed. Robolectric tests cover single-page and multi-page PDF output and reject an empty document. This path does not yet provide automatic edge detection, perspective correction, cleanup, page reordering, preview thumbnails, an in-app document library or user-facing export/share.
-- These are first implementations, not a claim that the departments are complete. Camera focus, torch, rotation, device compatibility, low-storage handling, airplane-mode behaviour and actual printed-page quality still require physical-device testing. The PDF is currently saved privately inside the app; a safe export/share flow is still outstanding.
+- The Documents department has a multi-page capture path: CameraX captures pages one at a time, the user can remove the last page, and Android PdfDocument combines the remaining pages into one PDF in NeaRer's private app storage. Temporary page images are removed after a successful save or when the capture screen is closed. Robolectric tests cover single-page and multi-page PDF output and reject an empty document. This path does not yet provide automatic edge detection, perspective correction, cleanup, page reordering, preview thumbnails, an in-app document library or user-facing export/share.
+- These are first implementations, not a claim that the departments are complete. Camera focus, torch, rotation, device compatibility, low-storage handling, airplane-mode behaviour and actual printed-page quality still require physical-device testing. The completed PDF can be exported through Android’s system file picker. Actual camera focus, page quality and export behaviour still need physical-device testing.
 
 ## First implementation sequence
 
@@ -98,7 +98,7 @@ Do not build a giant scanner class or put camera/audio/sensor work inside the ma
 - Add offline voice/text instruction provider with a graceful no-voice fallback.
 
 ### Batch 3 — first real offline tools
-Prioritise QR/barcode (existing ZXing dependency), document image capture/crop, colour/shape observation, and basic sound recording/visualisation. Select OCR only after choosing and bundling a genuinely offline non-AI engine. Health tools are implemented separately with stricter safety gates.
+Prioritise QR/barcode (existing ZXing dependency), document image capture/crop, colour/shape observation, and basic sound level and rough pitch measurement (now implemented as an early offline tool). Select OCR only after choosing and bundling a genuinely offline non-AI engine. Health tools are implemented separately with stricter safety gates.
 
 ### Batch 4 — health guided examination
 Implement only validated phone-only measurements and capture/monitoring tools first. Keep advanced disease screening visible as Coming Soon. No diagnosis claims.
@@ -121,4 +121,4 @@ Add nature, object, space, vehicle, fashion, art and learning tools one at a tim
 
 ## Current status and boundaries
 
-The current draft PR contains the multi-department Scanner catalogue and workspace, a live CameraX QR/barcode reader using ZXing, and a multi-page document capture-to-PDF path using Android's built-in PDF writer. Both capture tools process locally and do not require AI or network access. The Scanner is still incomplete: automatic document edge finding, perspective correction, cleanup, page reordering, OCR, preview thumbnails, in-app document library and scan history, sound tools and the guided health examinations remain outstanding. No physical-phone validation or release readiness is claimed.
+The current draft PR contains the multi-department Scanner catalogue and workspace, a live CameraX QR/barcode reader using ZXing, and a multi-page document capture-to-PDF path using Android's built-in PDF writer. Both capture tools process locally and do not require AI or network access. The Scanner is still incomplete: automatic document edge finding, perspective correction, cleanup, page reordering, OCR, preview thumbnails, in-app document library and scan history, guided health examinations and several advanced department tools remain outstanding. No physical-phone validation or release readiness is claimed.
