@@ -781,11 +781,23 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     var useCompositionPreview by remember(context, projectId) { mutableStateOf(false) }
     var compositionPreviewFailed by remember(context, projectId) { mutableStateOf(false) }
+    var previewSceneFingerprint by remember(context, projectId) { mutableStateOf<String?>(null) }
+    var previewFrameRate by remember(context, projectId) { mutableStateOf(StudioMovieFrameRateResolver.DEFAULT_FRAME_RATE) }
 
     val remembered3DModelUri = context.getSharedPreferences(
         if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId",
         android.content.Context.MODE_PRIVATE
     ).getString("model_uri", null)
+
+    LaunchedEffect(clips.toList()) {
+        previewFrameRate = withContext(Dispatchers.IO) {
+            StudioMovieFrameRateResolver.resolve(
+                context,
+                clips.firstOrNull { !it.isImage }?.uri,
+                hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
+            )
+        }
+    }
 
     fun speedProviderForClip(speed: Float): SpeedProvider = object : SpeedProvider {
         override fun getSpeed(timeUs: Long): Float = speed.coerceIn(0.25f, 4f)
@@ -921,9 +933,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         )
                     }
                     if (scene != null) {
+                        previewSceneFingerprint = StudioMovieSceneParityPolicy.fingerprint(scene)
                         compositionBuilder.setEffects(
                             Effects(emptyList(), listOf(StudioFilamentMovieGlEffect(scene)))
                         )
+                    } else {
+                        previewSceneFingerprint = null
                     }
                 }
                 when {
@@ -1725,10 +1740,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                     Slider(
                         value = previewTimelinePositionMs.coerceIn(0L, movieDurationForScrub.coerceAtLeast(1L)).toFloat(),
-                        onValueChange = { seekMovieTimeline(it.toLong()) },
+                        onValueChange = { seekMovieTimeline(StudioMovieTimelineNavigation.snapToFrame(it.toLong(), previewFrameRate, movieClipDurations)) },
                         valueRange = 0f..movieDurationForScrub.coerceAtLeast(1L).toFloat()
                     )
-                    val previewFps = 30
+                    val previewFps = previewFrameRate
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, -1, movieDurationForScrub)) },
                             modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
@@ -1739,7 +1754,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             Text("+ 1 FRAME", fontSize = 9.sp)
                         }
                     }
-                    Text("Frame stepping is currently set to 30 fps in the editor preview.", color = Muted, fontSize = 9.sp)
+                    Text("Frame stepping uses the source video cadence (${previewFrameRate} fps); nearby clip joins snap into place.", color = Muted, fontSize = 9.sp)
                 }
             }
             Box(Modifier.fillMaxWidth().height(190.dp)) {
@@ -1957,7 +1972,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Text("MULTI-TRACK LAYERS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("${multiTrackProject.tracks.size} LANES", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("Your picture, music, words and visual adjustments are kept on separate editing lanes. Extra audio lanes are mixed into export; live preview currently monitors the main video and music bed.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Your picture, music, words and visual adjustments are kept on separate editing lanes. Extra audio lanes play in sync during preview (up to eight simultaneous clips) and are all included in export.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Button(
                     onClick = { additionalAudioPicker.launch(arrayOf("audio/*")) },
                     modifier = Modifier.fillMaxWidth(),
@@ -2322,6 +2337,27 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
                 val compositionBuilder = Composition.Builder(sequences)
+                if (remembered3DModelUri != null) {
+                    val exportScene = withContext(Dispatchers.IO) {
+                        StudioFilamentMovieSceneLoader.loadRemembered(
+                            context = context,
+                            durationMs = exportDurationMs,
+                            frameRate = StudioMovieFrameRateResolver.resolve(
+                                context,
+                                clips.firstOrNull { !it.isImage }?.uri,
+                                hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
+                            ),
+                            projectId = projectId
+                        )
+                    }
+                    if (exportScene != null) {
+                        val parityErrors = StudioMovieSceneParityPolicy.validate(previewSceneFingerprint, exportScene)
+                        check(parityErrors.isEmpty()) { parityErrors.joinToString(" ") }
+                        compositionBuilder.setEffects(
+                            Effects(emptyList(), listOf(StudioFilamentMovieGlEffect(exportScene)))
+                        )
+                    }
+                }
                 when {
                     crossfadeComposition != null -> compositionBuilder
                         .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
