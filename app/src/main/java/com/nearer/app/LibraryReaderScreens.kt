@@ -102,8 +102,8 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
 
     Column(Modifier.fillMaxSize().background(Midnight).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("PDF READER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("‹  Back to Library", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("YOUR PDF", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Text(title, color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -117,15 +117,15 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0 && !loading, modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("PREVIOUS") }
-            Text(if (pageCount == 0) "— / —" else "${pageIndex + 1} / $pageCount", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("Previous") }
+            Text(if (pageCount == 0) "—" else "Page ${pageIndex + 1} of $pageCount", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Button(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageCount > 0 && pageIndex < pageCount - 1 && !loading, modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("NEXT") }
+                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("Next") }
         }
         if (pageCount > 0) {
             Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("GO TO A PAGE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Go to a page", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextField(
                             value = pageInput,
@@ -166,19 +166,19 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                 }
             }
         }
-        LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "page:$pageIndex")
+        LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "page:$pageIndex", allowBookmarks = false)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 bookmarkedPage = pageIndex
                 readingPrefs.edit().putInt(bookmarkKey, pageIndex).apply()
             }, enabled = pageCount > 0 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
-                Text(if (bookmarkedPage == pageIndex) "BOOKMARKED" else "BOOKMARK PAGE")
+                Text(if (bookmarkedPage == pageIndex) "Page saved" else "Save this page")
             }
             Button(onClick = { pageIndex = bookmarkedPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)) },
                 enabled = bookmarkedPage >= 0 && pageCount > 0 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
-                Text(if (bookmarkedPage >= 0) "GO TO PAGE ${bookmarkedPage + 1}" else "NO BOOKMARK")
+                Text(if (bookmarkedPage >= 0) "Return to page ${bookmarkedPage + 1}" else "No saved page")
             }
         }
         Text("Your last page and one bookmark are saved on this phone. Pages are rendered locally; no PDF upload or internet connection is required.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
@@ -227,7 +227,7 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
 }
 
 @Composable
-private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: String) {
+private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: String, allowBookmarks: Boolean = true) {
     val context = LocalContext.current
     val database = remember(context) { LibraryAnnotationsDatabase(context) }
     DisposableEffect(database) { onDispose { database.close() } }
@@ -239,14 +239,16 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
     }
     Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("MY NOTES & BOOKMARKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (allowBookmarks) "MY NOTES & BOOKMARKS" else "MY NOTES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    database.save(documentKey, locationKey, "BOOKMARK")
-                    refresh++
-                }, modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
-                    Text("BOOKMARK HERE")
+                if (allowBookmarks) {
+                    Button(onClick = {
+                        database.save(documentKey, locationKey, "BOOKMARK")
+                        refresh++
+                    }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+                        Text("Save bookmark")
+                    }
                 }
                 Button(onClick = {
                     if (note.isNotBlank()) {
@@ -259,7 +261,7 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
                     }
                 }, enabled = note.isNotBlank(), modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                    Text(if (editingId == null) "SAVE NOTE" else "UPDATE NOTE")
+                    Text(if (editingId == null) "Save note" else "Update note")
                 }
             }
             TextField(value = note, onValueChange = { note = it.take(2_000) },
@@ -272,9 +274,9 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(if (item.kind == "BOOKMARK") "Saved bookmark" else item.body.ifBlank { "Saved ${item.kind.lowercase()}" },
                             color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                        if (item.kind == "NOTE") Text("EDIT", color = Mint, fontSize = 9.sp,
+                        if (item.kind == "NOTE") Text("Edit", color = Mint, fontSize = 10.sp,
                             modifier = Modifier.clickable { editingId = item.id; note = item.body })
-                        Text("REMOVE", color = Gold, fontSize = 9.sp,
+                        Text("Remove", color = Gold, fontSize = 10.sp,
                             modifier = Modifier.clickable {
                                 database.delete(item.id)
                                 if (editingId == item.id) { editingId = null; note = "" }
