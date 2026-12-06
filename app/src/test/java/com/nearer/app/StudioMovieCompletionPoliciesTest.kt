@@ -18,6 +18,14 @@ class StudioMovieTimelineNavigationTest {
         assertEquals(33L, StudioMovieTimelineNavigation.stepFrame(0L, 30, 1, 2_000L))
         assertEquals(0L, StudioMovieTimelineNavigation.stepFrame(0L, 30, -1, 2_000L))
     }
+    @Test fun sixtyFpsFrameSteppingDoesNotAccumulateMillisecondDrift() {
+        val first = StudioMovieTimelineNavigation.stepFrame(0L, 60, 1, 1_000L)
+        val second = StudioMovieTimelineNavigation.stepFrame(first, 60, 1, 1_000L)
+        val third = StudioMovieTimelineNavigation.stepFrame(second, 60, 1, 1_000L)
+        assertEquals(17L, first)
+        assertEquals(33L, second)
+        assertEquals(50L, third)
+    }
     @Test fun playheadSnapsToFrameAndNearbyClipBoundary() {
         assertEquals(33L, StudioMovieTimelineNavigation.snapToFrame(45L, 30, listOf(1_000L, 1_000L)))
         assertEquals(1_000L, StudioMovieTimelineNavigation.snapToFrame(990L, 30, listOf(1_000L, 1_000L)))
