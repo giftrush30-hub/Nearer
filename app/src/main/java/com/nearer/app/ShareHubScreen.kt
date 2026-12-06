@@ -191,7 +191,7 @@ internal fun NeaRerShareHub(
                             modifier = Modifier.size(46.dp)
                         )
                         ShareConnectionRadar(
-                            scanning = true,
+                            scanning = false,
                             connected = connectedPeers.isNotEmpty(),
                             modifier = Modifier.size(70.dp)
                         )
@@ -199,7 +199,7 @@ internal fun NeaRerShareHub(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
-                        modifier = Modifier.weight(1f).height(94.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
+                        modifier = Modifier.weight(1f).height(108.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
                         shape = RoundedCornerShape(20.dp), color = ShareGold
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -208,12 +208,12 @@ internal fun NeaRerShareHub(
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("Send files", color = ShareMidnight, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("Photos, videos, apps and more", color = ShareMidnight.copy(alpha = 0.78f), fontSize = 9.sp)
+                                Text("Choose what to share", color = ShareMidnight.copy(alpha = 0.78f), fontSize = 10.sp)
                             }
                         }
                     }
                     Surface(
-                        modifier = Modifier.weight(1f).height(94.dp).clickable(onClick = onOpenReceive),
+                        modifier = Modifier.weight(1f).height(108.dp).clickable(onClick = onOpenReceive),
                         shape = RoundedCornerShape(20.dp), color = SharePanel
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -222,7 +222,7 @@ internal fun NeaRerShareHub(
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("Receive files", color = ShareWhite, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("From a nearby phone", color = ShareMuted, fontSize = 9.sp)
+                                Text("Get files from someone nearby", color = ShareMuted, fontSize = 10.sp)
                             }
                         }
                     }
@@ -343,8 +343,8 @@ internal fun NeaRerShareHub(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Everything you can share", color = ShareWhite, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Pick a type to find it quickly.", color = ShareMuted, fontSize = 11.sp)
+                Text("Choose what to share", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Your original files stay just as they are.", color = ShareMuted, fontSize = 11.sp)
             }
             val categories = listOf(
                 listOf(Triple("▧", "Photos", FileCentreCategory.PICTURES), Triple("▶", "Videos", FileCentreCategory.VIDEOS), Triple("♫", "Music", FileCentreCategory.MUSIC)),
