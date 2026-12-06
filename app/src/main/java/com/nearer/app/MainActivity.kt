@@ -460,13 +460,13 @@ class MainActivity : ComponentActivity() {
                         val code = packet.optString("code")
                         val group = communityGroups.firstOrNull { it.code == code }
                         val accepted = when (type) {
-                            "group_created" -> group != null && group.ownerPeerId == senderPeerId &&
+                            "group_created" -> group != null && CommunityGroupPolicy.canManageGroup(group, senderPeerId) &&
                                 NeaRerIdentity.normalize(senderPeerId) == senderPeerId
-                            "group_join" -> group != null && group.ownerPeerId == nearbyTransport?.localIdentityId() &&
-                                senderPeerId in group.memberPeerIds
+                            "group_join" -> group != null && CommunityGroupPolicy.canManageGroup(group, nearbyTransport?.localIdentityId()) &&
+                                CommunityGroupPolicy.isMember(group, senderPeerId)
                             "group_removed" -> group == null &&
-                                senderPeerId == packet.optString("ownerPeerId") &&
-                                packet.optString("memberPeerId") == nearbyTransport?.localIdentityId().orEmpty() &&
+                                ChatPrivacyPolicy.normalizePeerId(senderPeerId) == ChatPrivacyPolicy.normalizePeerId(packet.optString("ownerPeerId")) &&
+                                ChatPrivacyPolicy.normalizePeerId(packet.optString("memberPeerId")) == ChatPrivacyPolicy.normalizePeerId(nearbyTransport?.localIdentityId()) &&
                                 TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, senderPeerId)
                             "group_members" -> {
                                 val packetOwnerId = packet.optString("ownerPeerId")
@@ -481,12 +481,12 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             "group_read_receipt" -> {
-                                group != null && senderPeerId == packet.optString("readerPeerId") &&
-                                    senderPeerId in group.memberPeerIds
+                                group != null && ChatPrivacyPolicy.normalizePeerId(senderPeerId) == ChatPrivacyPolicy.normalizePeerId(packet.optString("readerPeerId")) &&
+                                    CommunityGroupPolicy.isMember(group, senderPeerId)
                             }
                             "group_message" -> {
                                 val id = packet.optString("id")
-                                group != null && CommunityRosterPolicy.mayAcceptGroupMessage(senderPeerId, group.memberPeerIds) &&
+                                group != null && CommunityGroupPolicy.isMember(group, senderPeerId) &&
                                     id.isNotBlank() && communityMessages.any { it.id == id && it.groupCode == code }
                             }
                             "broadcast", "ludo_invite", "ludo_accept", "ludo_reject", "ludo_action",
