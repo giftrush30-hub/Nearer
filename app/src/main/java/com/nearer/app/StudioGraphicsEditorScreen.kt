@@ -28,8 +28,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.onDispose
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -192,6 +194,13 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
             StudioGraphicsDesign(title, subtitle, body, footer, palette)
         )
     }
+    // Text edits create a fresh preview bitmap. Release the previous one when
+    // Compose replaces it so long editing sessions do not accumulate native pixels.
+    DisposableEffect(preview) {
+        onDispose {
+            if (!preview.isRecycled) preview.recycle()
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -256,10 +265,10 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
                         val directory = File(context.filesDir, "studio-exports/graphics")
                         check(directory.isDirectory || directory.mkdirs()) { "Could not create the Studio export folder." }
                         val destination = File(directory, "nearer-design-${System.currentTimeMillis()}.png")
-                        val temporary = File.createTempFile("graphics-", ".tmp", directory)
                         val bitmap = StudioGraphicsRenderer.render(
                             selectedTemplate.width, selectedTemplate.height, design
                         )
+                        val temporary = File.createTempFile("graphics-", ".tmp", directory)
                         try {
                             FileOutputStream(temporary).use { stream ->
                                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) { "Could not encode the PNG image." }
