@@ -36,6 +36,26 @@ internal class ScannerHealthPrivateMediaStore(private val directory: File) {
             json.getString("id") to json.getString("kind")
         }.getOrNull() } ?: emptyList()
 
+    /** Decrypts one user-saved item into a short-lived cache file for in-app preview/playback. */
+    fun decryptToCache(id: String, cacheDirectory: File): File? = runCatching {
+        require(id.matches(Regex("[A-Za-z0-9-]{1,80}")))
+        val envelope = JSONObject(File(directory, "$id.media").readText(Charsets.UTF_8))
+        require(envelope.getString("id") == id)
+        val kind = envelope.getString("kind")
+        val iv = Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)
+        val encrypted = Base64.decode(envelope.getString("data"), Base64.NO_WRAP)
+        require(encrypted.size in 1..(20 * 1024 * 1024 + 32))
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
+        val plain = cipher.doFinal(encrypted)
+        require(plain.isNotEmpty() && plain.size <= 20 * 1024 * 1024)
+        cacheDirectory.mkdirs()
+        val extension = if (kind == "cough-voice") "m4a" else "jpg"
+        File(cacheDirectory, "nearer-health-preview-$id.$extension").apply {
+            writeBytes(plain)
+        }
+    }.getOrNull()
+
     fun delete(id: String): Boolean {
         if (!id.matches(Regex("[A-Za-z0-9-]{1,80}"))) return false
         return File(directory, "$id.media").delete()
