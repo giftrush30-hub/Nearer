@@ -47,6 +47,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     var showCodeReader by remember { mutableStateOf(false) }
     var showDocumentCapture by remember { mutableStateOf(false) }
     var showSoundScanner by remember { mutableStateOf(false) }
+    var showColorScanner by remember { mutableStateOf(false) }
     val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
     val transition = rememberInfiniteTransition(label = "scanner-pulse")
     val pulse by transition.animateFloat(
@@ -79,6 +80,8 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
             ScannerDocumentCaptureScreen(onBack = { showDocumentCapture = false })
         } else if (showSoundScanner) {
             ScannerSoundScreen(onBack = { showSoundScanner = false })
+        } else if (showColorScanner) {
+            ScannerColorScreen(onBack = { showColorScanner = false })
         } else if (showCodeReader) {
             ScannerCodeReaderScreen(onBack = { showCodeReader = false })
         } else if (selected == null) {
@@ -175,6 +178,15 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text("LISTEN AND MEASURE SOUND", fontWeight = FontWeight.Bold) }
                 Text("Take a short microphone reading. Sound level and rough pitch are estimated on this phone.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            }
+            if (selected.id == "fashion" || selected.id == "art") {
+                Button(
+                    onClick = { showColorScanner = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("FIND COLOURS IN A PHOTO", fontWeight = FontWeight.Bold) }
+                Text("Choose a photo to find its main colours. This helps compare clothing, fabric, paint and artwork; it does not identify the exact material.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             }
             if (selected.id == "objects") {
                 Button(
