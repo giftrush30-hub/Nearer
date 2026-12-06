@@ -156,6 +156,7 @@ internal fun PremiumChatsScreen(
             onSelectConversation = onSelectMeshRecipient,
             onFindNearby = onFindNearby,
             receivedFiles = receivedFiles,
+            transferHistory = transferHistory,
             onOpenFile = onOpenFile
         )
         return
@@ -1172,6 +1173,7 @@ private fun PremiumChatsInboxScreen(
     onSelectConversation: (String) -> Unit,
     onFindNearby: () -> Unit,
     receivedFiles: List<ReceivedFile>,
+    transferHistory: List<NearbyTransferRecord>,
     onOpenFile: (ReceivedFile) -> Unit
 ) {
     val latestMessages = messages
@@ -1248,6 +1250,7 @@ private fun PremiumChatsInboxScreen(
         PremiumSharedMediaScreen(
             files = receivedFiles,
             conversations = meshRecipients,
+            transferHistory = transferHistory,
             onBack = { showSharedMedia = false },
             onOpenFile = onOpenFile
         )
