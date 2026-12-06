@@ -964,3 +964,16 @@ This is a presentation-only change. It does not change transport progress, trans
 ## 37. Share Hub activity direction
 
 Recent activity now retains the record direction in its display text. Sent and received entries use distinct directional marks and the existing gold/mint colour roles, so a user can tell which way a file moved without opening chat. The activity remains a compact preview of the latest records, not a full history browser.
+
+
+## 38. Dedicated Received Files destination
+
+The Share Hub now links to a dedicated Received Files screen backed by the current on-device received-file list. Each row shows the received display name, current local file size when available, and an Open action. The Open action is disabled when the referenced file no longer exists; the screen does not describe a missing file as ready or saved. The empty state explains that only files actually received and listed on this phone appear here. This screen is a presentation of the existing received-file catalogue, not a new storage or receipt-verification mechanism.
+
+## 39. Dedicated Transfer History destination
+
+The Share Hub now links to a full Transfer History destination backed by the existing unified transfer-history entries. The screen distinguishes sent and received entries, presents the file summary and recorded outcome, and has a friendly empty state. It does not invent timestamps, recipient names, delivery confirmations, or transfer states that are absent from the existing history data. Android Back and the in-screen back action return to the Share Hub.
+
+## 40. Current implementation and validation boundary
+
+The Received Files and Transfer History destinations are now wired into Share navigation and use existing app state. The Share Hub exposes both destinations and the received-file count. This is a UI/navigation integration only: no transport protocol, transfer persistence, or receipt semantics were changed. CI must complete against the latest commit before build validation can be claimed. Visual inspection on a physical Android phone, narrow-screen review, accessibility review, and real transfer testing remain separate release checks.
