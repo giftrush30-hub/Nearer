@@ -97,7 +97,10 @@ internal object StudioMoviePlaybackAudit {
                             codec.queueInputBuffer(inputIndex, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
-                            codec.queueInputBuffer(inputIndex, 0, size, pts, extractor.sampleFlags)
+                            val sampleFlags = if ((extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                                MediaCodec.BUFFER_FLAG_KEY_FRAME
+                            } else 0
+                            codec.queueInputBuffer(inputIndex, 0, size, pts, sampleFlags)
                             extractor.advance()
                         }
                         progressed = true
