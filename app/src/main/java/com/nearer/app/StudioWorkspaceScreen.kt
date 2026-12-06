@@ -52,6 +52,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
     var selectedVideoProjectId by remember { mutableStateOf<String?>(null) }
     var filmSchool by remember { mutableStateOf(false) }
     var threeDScene by remember { mutableStateOf(false) }
+    var graphicsStudio by remember { mutableStateOf(false) }
     val preferences = remember(context) {
         context.getSharedPreferences("nearer_studio_workspace", android.content.Context.MODE_PRIVATE)
     }
@@ -105,7 +106,9 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
         }
     }
 
-    if (threeDScene) {
+    if (graphicsStudio) {
+        StudioGraphicsEditorScreen(onBack = { graphicsStudio = false })
+    } else if (threeDScene) {
         StudioFilament3DPreview(
             projectId = selectedVideoProjectId ?: "workspace",
             onBack = { threeDScene = false },
@@ -256,7 +259,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             }
         }
 
-        Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.clickable { graphicsStudio = true }) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
@@ -266,14 +269,14 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                         Text("GRAPHICS STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                         Text("Designs, flyers and posters", color = Muted, fontSize = 11.sp)
                     }
-                    Surface(color = Midnight, shape = RoundedCornerShape(50.dp)) {
-                        Text("COMING SOON", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                    }
                 }
                 Text("Turn your ideas into designs.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Create flyers, posters, invitations, business adverts, banners and more. We're preparing a dedicated design space.",
+                Text("Create flyers, posters, invitations and business adverts with editable text, ready-made sizes and colour styles.",
                     color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                Button(onClick = { graphicsStudio = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                    Text("OPEN GRAPHICS STUDIO  ›", fontWeight = FontWeight.ExtraBold)
+                }
             }
         }
 
