@@ -59,6 +59,22 @@ class LibraryDictionaryDatabaseRobolectricTest {
     }
 
     @Test
+    fun savedWordNotesCanBeUpdatedAndPersistAfterDatabaseReopen() {
+        val first = openDatabase()
+        first.install(sequenceOf(entry("kindness", "The quality of being friendly and considerate.")))
+        first.saveWord("kindness")
+        first.updateSavedWordNote("kindness", "Remember to practise this every day.")
+        assertEquals("Remember to practise this every day.", first.savedWordNote("kindness"))
+        first.close()
+        database = null
+
+        val reopened = openDatabase()
+        assertEquals("Remember to practise this every day.", reopened.savedWordNote("kindness"))
+        reopened.updateSavedWordNote("kindness", "A better personal reminder.")
+        assertEquals("A better personal reminder.", reopened.savedWordNote("kindness"))
+    }
+
+    @Test
     fun invalidPackEntryRollsBackEarlierRowsInSameImport() {
         val db = openDatabase()
         val failure = runCatching {
