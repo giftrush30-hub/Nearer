@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.graphics.Color
 import android.graphics.Typeface
@@ -79,6 +80,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.ui.PlayerView
 import java.io.File
+import java.io.FileOutputStream
 import java.util.UUID
 
 private data class StudioVideoClip(
@@ -88,7 +90,8 @@ private data class StudioVideoClip(
     val inMs: Long = 0L,
     val outMs: Long = durationMs,
     val isImage: Boolean = false,
-    val playbackSpeed: Float = 1f
+    val playbackSpeed: Float = 1f,
+    val isFreezeFrame: Boolean = false
 ) {
     val sourceDurationMs: Long get() = (outMs - inMs).coerceAtLeast(0L)
     val timelineDurationMs: Long get() =
@@ -144,7 +147,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     val clips = remember(context, projectId) {
         mutableStateListOf<StudioVideoClip>().apply {
-            addAll(restoredProject.clips.map { saved -> StudioVideoClip(Uri.parse(saved.uri), saved.name, saved.durationMs, saved.inMs, saved.outMs, saved.isImage, saved.playbackSpeed) })
+            addAll(restoredProject.clips.map { saved -> StudioVideoClip(Uri.parse(saved.uri), saved.name, saved.durationMs, saved.inMs, saved.outMs, saved.isImage, saved.playbackSpeed, saved.isFreezeFrame) })
         }
     }
     var backgroundAudio by remember(context, projectId) { mutableStateOf(restoredProject.backgroundAudioUri?.let { Uri.parse(it) }) }
@@ -153,6 +156,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     var backgroundAudioUnavailable by remember(context, projectId) { mutableStateOf(false) }
     var pendingRelinkClipIndex by remember { mutableStateOf<Int?>(null) }
     var exported by remember { mutableStateOf<File?>(null) }
+    var freezingClipIndex by remember { mutableStateOf<Int?>(null) }
 
     // Check persisted document permissions away from the UI thread. Missing media stays in
     // the project; it is never silently removed or replaced during recovery.
@@ -172,9 +176,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         unavailableClipUris = unavailable
         backgroundAudioUnavailable = audioMissing
     }
-    LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed) }, backgroundAudio?.toString(), backgroundName) {
+    LaunchedEffect(projectId, clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed, it.isFreezeFrame) }, backgroundAudio?.toString(), backgroundName) {
         val project = StudioVideoProjectState(
-            clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed) },
+            clips = clips.map { StudioVideoClipState(it.uri.toString(), it.name, it.durationMs, it.inMs, it.outMs, it.isImage, it.playbackSpeed, it.isFreezeFrame) },
             backgroundAudioUri = backgroundAudio?.toString(),
             backgroundAudioName = backgroundName
         )
@@ -448,7 +452,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             StudioVideoClipState(
                 uri = clip.uri.toString(), name = clip.name, durationMs = clip.durationMs,
                 inMs = clip.inMs, outMs = clip.outMs, isImage = clip.isImage,
-                playbackSpeed = clip.playbackSpeed
+                playbackSpeed = clip.playbackSpeed, isFreezeFrame = clip.isFreezeFrame
             )
         },
         backgroundAudioUri = backgroundAudio?.toString(),
@@ -507,7 +511,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             StudioVideoClip(
                 uri = Uri.parse(saved.uri), name = saved.name, durationMs = saved.durationMs,
                 inMs = saved.inMs, outMs = saved.outMs, isImage = saved.isImage,
-                playbackSpeed = saved.playbackSpeed
+                playbackSpeed = saved.playbackSpeed, isFreezeFrame = saved.isFreezeFrame
             )
         })
         backgroundAudio = snapshot.backgroundAudioUri?.let(Uri::parse)
@@ -694,7 +698,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             "The selected visual effects cannot be rendered: ${compiledVisualEffects.errors.joinToString(" ")}"
         }
         addAll(compiledVisualEffects.effects)
-        if (photoMotionEnabled && sourceClip?.isImage == true) {
+        if (photoMotionEnabled && sourceClip?.isImage == true && !sourceClip.isFreezeFrame) {
             add(StudioPhotoMotionEffect(StudioPhotoMotionPlanner.kenBurnsZoomIn(sourceClip.timelineDurationMs.coerceAtLeast(1L))))
         }
         if (meshWarpEnabled) add(
@@ -858,7 +862,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         } else {
             useCompositionPreview = false
             previewSceneFingerprint = null
-            val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage }) || remembered3DModelUri != null) && !compositionPreviewFailed)
+            val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage && !it.isFreezeFrame }) || remembered3DModelUri != null) && !compositionPreviewFailed)
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
                     (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
@@ -1876,6 +1880,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text("${index + 1}. ${clip.name}", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    if (clip.isFreezeFrame) Text("FREEZE FRAME · STILL IMAGE", color = Mint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                     Text("${formatStudioTimelineTime(clip.timelineDurationMs)} selected / ${formatStudioTimelineTime(clip.durationMs)} source", color = Mint, fontSize = 9.sp)
                                 }
                                 Text("↑", color = Mint, modifier = Modifier.clickable(enabled = index > 0 && !videoTrackLocked) {
@@ -1955,6 +1960,94 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     steps = 14,
                                     enabled = !videoTrackLocked
                                 )
+                                Button(
+                                    onClick = {
+                                        val sourcePositionMs = StudioFreezeFramePlanner.sourcePositionMs(
+                                            clips.map { saved -> StudioVideoClipState(
+                                                saved.uri.toString(), saved.name, saved.durationMs, saved.inMs, saved.outMs,
+                                                saved.isImage, saved.playbackSpeed, saved.isFreezeFrame
+                                            ) },
+                                            index,
+                                            previewTimelinePositionMs
+                                        )
+                                        if (sourcePositionMs == null) {
+                                            message = "NeaRer could not find a video frame to capture from this clip."
+                                        } else {
+                                            freezingClipIndex = index
+                                            val selectedClip = clip
+                                            exportScope.launch {
+                                                val captured = runCatching {
+                                                    withContext(Dispatchers.IO) {
+                                                        val retriever = MediaMetadataRetriever()
+                                                        try {
+                                                            retriever.setDataSource(context, selectedClip.uri)
+                                                            val frame = retriever.getFrameAtTime(
+                                                                sourcePositionMs * 1_000L,
+                                                                MediaMetadataRetriever.OPTION_CLOSEST
+                                                            ) ?: error("This video frame could not be decoded.")
+                                                            try {
+                                                                check(frame.allocationByteCount <= 64 * 1024 * 1024) {
+                                                                    "This frame is too large to save safely on this phone."
+                                                                }
+                                                                val directory = File(context.filesDir, "studio-exports/freeze-frames")
+                                                                check(directory.isDirectory || directory.mkdirs()) {
+                                                                    "NeaRer could not prepare storage for the still frame."
+                                                                }
+                                                                val destination = File(directory, "freeze-frame-${UUID.randomUUID()}.png")
+                                                                val temporary = File.createTempFile("freeze-frame-", ".tmp", directory)
+                                                                try {
+                                                                    FileOutputStream(temporary).use { output ->
+                                                                        check(frame.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                                                                            "NeaRer could not encode the still frame."
+                                                                        }
+                                                                        output.fd.sync()
+                                                                    }
+                                                                    StudioAtomicFilePublisher.publishPrepared(temporary, destination)
+                                                                    check(destination.isFile && destination.length() > 0L) {
+                                                                        "NeaRer could not finish saving the still frame."
+                                                                    }
+                                                                    destination
+                                                                } finally {
+                                                                    if (temporary.exists()) temporary.delete()
+                                                                }
+                                                            } finally {
+                                                                frame.recycle()
+                                                            }
+                                                        } finally {
+                                                            runCatching { retriever.release() }
+                                                        }
+                                                    }
+                                                }
+                                                captured.onSuccess { file ->
+                                                    if (clips.size < 12) {
+                                                        clips.add(
+                                                            StudioVideoClip(
+                                                                Uri.fromFile(file), "Freeze frame · ${selectedClip.name}",
+                                                                30_000L, isImage = true, isFreezeFrame = true
+                                                            )
+                                                        )
+                                                        exported = null
+                                                        message = "Freeze frame added to the end of your movie. Use the arrows to move it into place and the sliders to set its length."
+                                                    } else {
+                                                        file.delete()
+                                                        message = "Your movie already has the maximum of 12 clips. Remove one before adding a freeze frame."
+                                                    }
+                                                }.onFailure { error ->
+                                                    message = error.message ?: "NeaRer could not create that freeze frame."
+                                                }
+                                                freezingClipIndex = null
+                                            }
+                                        }
+                                    },
+                                    enabled = !videoTrackLocked && clips.size < 12 && freezingClipIndex == null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                                ) {
+                                    Text(
+                                        if (freezingClipIndex == index) "CAPTURING FRAME…" else "CREATE FREEZE FRAME",
+                                        fontWeight = FontWeight.Bold, fontSize = 10.sp
+                                    )
+                                }
                             }
                             Text("IN  ·  ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.inMs.toFloat(), onValueChange = { value ->
@@ -1977,7 +2070,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
                 Button(
                     onClick = { photoMotionEnabled = !photoMotionEnabled; exported = null },
-                    enabled = clips.any { it.isImage },
+                    enabled = clips.any { it.isImage && !it.isFreezeFrame },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (photoMotionEnabled) Mint else Panel,
