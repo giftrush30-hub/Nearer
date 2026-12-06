@@ -2347,26 +2347,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
                 val compositionBuilder = Composition.Builder(sequences)
-                val exportScene = if (remembered3DModelUri != null) {
-                    withContext(Dispatchers.IO) {
-                        StudioFilamentMovieSceneLoader.loadRemembered(
-                            context = context,
-                            durationMs = exportDurationMs,
-                            frameRate = StudioMovieFrameRateResolver.resolve(
-                                context,
-                                clips.firstOrNull { !it.isImage }?.uri,
-                                hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
-                            ),
-                            projectId = projectId
-                        )
-                    }
-                } else null
-                if (exportScene != null) {
-                    val parityErrors = StudioMovieSceneParityPolicy.validate(
-                        previewSceneFingerprint.takeIf { useCompositionPreview }, exportScene
-                    )
-                    check(parityErrors.isEmpty()) { parityErrors.joinToString(" ") }
-                }
+                var exportScene: StudioFilamentMovieScene? = null
                 when {
                     crossfadeComposition != null -> compositionBuilder
                         .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
@@ -2407,6 +2388,26 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                     exportJob = exportScope.launch {
                         try {
+                            exportScene = if (remembered3DModelUri != null) {
+                                withContext(Dispatchers.IO) {
+                                    StudioFilamentMovieSceneLoader.loadRemembered(
+                                        context = context,
+                                        durationMs = exportDurationMs,
+                                        frameRate = StudioMovieFrameRateResolver.resolve(
+                                            context,
+                                            clips.firstOrNull { !it.isImage }?.uri,
+                                            hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
+                                        ),
+                                        projectId = projectId
+                                    )
+                                }
+                            } else null
+                            exportScene?.let { scene ->
+                                val parityErrors = StudioMovieSceneParityPolicy.validate(
+                                    previewSceneFingerprint.takeIf { useCompositionPreview }, scene
+                                )
+                                check(parityErrors.isEmpty()) { parityErrors.joinToString(" ") }
+                            }
                             val result = StudioOfflineMovieExportCoordinator.export(
                                 context = context,
                                 request = StudioOfflineMovieExportRequest(
