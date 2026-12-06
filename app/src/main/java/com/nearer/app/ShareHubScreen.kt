@@ -760,11 +760,14 @@ internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> 
 @Composable
 internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryItem>, onBack: () -> Unit) {
     var search by remember(transfers) { mutableStateOf("") }
-    val visibleTransfers = remember(transfers, search) {
-        if (search.isBlank()) transfers else transfers.filter {
-            it.fileName.contains(search.trim(), ignoreCase = true) ||
-                it.source.contains(search.trim(), ignoreCase = true) ||
-                it.direction.contains(search.trim(), ignoreCase = true)
+    var directionFilter by remember(transfers) { mutableStateOf("All") }
+    val visibleTransfers = remember(transfers, search, directionFilter) {
+        transfers.filter { item ->
+            (directionFilter == "All" || item.direction == directionFilter) &&
+                (search.isBlank() ||
+                    item.fileName.contains(search.trim(), ignoreCase = true) ||
+                    item.source.contains(search.trim(), ignoreCase = true) ||
+                    item.direction.contains(search.trim(), ignoreCase = true))
         }
     }
     val receivedCount = transfers.count { it.direction == "Received" }
@@ -799,6 +802,20 @@ internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryIte
                     }
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("All", "Sent", "Received").forEach { option ->
+                    Surface(
+                        modifier = Modifier.weight(1f).clickable { directionFilter = option },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (directionFilter == option) ShareGold.copy(alpha = 0.16f) else SharePanel
+                    ) {
+                        Text(option, color = if (directionFilter == option) ShareGold else ShareMuted,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+            }
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
@@ -827,7 +844,10 @@ internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryIte
                                 Text(entry.timeLabel, color = ShareMuted, fontSize = 10.sp)
                             }
                             Text(entry.fileName, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                            Text("${entry.sizeLabel} · ${entry.result}", color = ShareMuted, fontSize = 10.sp, maxLines = 2)
+                            val resultLooksComplete = entry.result.contains("saved", ignoreCase = true) ||
+                                entry.result.contains("complete", ignoreCase = true) ||
+                                entry.result.contains("success", ignoreCase = true)
+                            Text("${entry.sizeLabel} · ${entry.result}", color = if (resultLooksComplete) ShareMint else ShareMuted, fontSize = 10.sp, maxLines = 2)
                             Text(entry.source, color = if (received) ShareMint else ShareGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
