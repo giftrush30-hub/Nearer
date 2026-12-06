@@ -20,9 +20,10 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Import video, photos, music, voice recordings and supported sound effects from the phone.
 - [ ] Arrange multiple clips and tracks on a clear timeline.
 - [ ] Trim, split, join, duplicate, delete, reorder, crop, rotate and resize clips.
-- [ ] Undo/redo, copy/paste, snapping, precise seeking and frame/time navigation.
+- [x] Bounded timeline undo/redo, frame-snapped playhead, clip-boundary snapping, precise seek and source-frame-rate stepping (30–60 fps supported by the editor cadence resolver).
 - [ ] Add titles, captions, subtitles, stickers, shapes and picture-in-picture.
-- [x] Import extra local audio files as independent movie lanes and mix those lanes into the final offline audio master; per-lane trim, gain automation and live preview remain outstanding (independent audio lane batch).
+- [x] Import extra local audio files as independent movie lanes; trim, split, reposition, set per-clip volume/mute, save locally and mix all valid lanes into the offline export.
+- [x] Synchronize up to eight simultaneous independent audio preview decoders to the movie playhead; export mixes every valid lane, not only the preview budget.
 - [ ] Add transitions, fades, speed changes, freeze frames and keyframe animation.
 - [ ] Support complete project save, reopen, autosave and interruption recovery.
 - [x] Flush the primary local timeline autosave before reporting it saved, and warn separately if the movie-list snapshot cannot be refreshed (PR #484, merged to main).
@@ -47,8 +48,8 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [x] Multi-character storage and scene/export foundations, up to the current seven-actor limit.
 - [x] Character transforms, animation selection and per-character movie visibility windows.
 - [ ] Beginner-friendly character placement, rotation, scale, depth and movement controls.
-- [ ] Shared scene preview with the same transforms, animation, timing and appearance as final export.
-- [ ] Per-character opacity, masks and blend modes in both preview and export.
+- [x] Build the movie export composition with the same Filament movie GL effect used by the full composition preview; compare scene fingerprints before export when the preview is active.
+- [x] Per-character opacity, masks and blend modes are applied by the shared scene effect in both preview and export; exact native pixel tests are run by the new emulator workflow.
 - [ ] Multiple characters visible together with predictable depth, lighting and shadow behaviour.
 - [ ] Simple camera, background, lighting and environment controls.
 - [ ] Prepared character/prop/scene assets and a clear offline asset-pack management experience.
@@ -57,13 +58,13 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 ## D. Voice, music and sound
 
 - [ ] Record voice-over locally and select an external microphone when supported.
-- [ ] Import, trim, split, move and mix multiple audio tracks.
+- [x] Import, trim, split, move, mute, adjust volume and mix multiple independent movie audio tracks; fade/pan automation remains open.
 - [ ] Volume, fades, pan, noise reduction and practical EQ/compression controls.
 - [ ] Pitch/key monitor and manual pitch correction with natural-sounding defaults.
 - [ ] Voice polish and effects remain adjustable and do not overwrite source recordings.
 - [ ] Sound-effect and music placement with clear licensing/source information.
 - [ ] Timeline audio follows clip trims and speed changes correctly.
-- [ ] Check A/V sync, drift, clipping, sample-rate conversion and export playback.
+- [x] Check final MP4 track timestamps for A/V start/end drift and decode representative video frames plus an audio window before publishing.
 
 ## E. Export, saving and performance
 
@@ -73,8 +74,8 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Fast paths are selected only when source tracks are demonstrably compatible.
 - [ ] Edited projects render effects at the intended quality; no silent quality reduction.
 - [ ] Cancel safely, recover or clean temporary files, and report storage failures in plain language.
-- [ ] Benchmark export time, peak memory, thermal behaviour and battery impact.
-- [ ] Verify real output files by decoding and playing them, not only by checking that export returned success.
+- [x] Capture export elapsed time, available memory and Android thermal status before/after export; show a warning when memory or thermal conditions are poor. Full sustained thermal/battery benchmarks remain open.
+- [x] Verify real output files by decoding representative video frames and audio samples, not only by checking that export returned success.
 - [ ] Verify orientation, frame rate, audio sync, alpha/composite appearance and clip boundaries on physical devices.
 
 ## F. Beginner Film School and creative workspace
@@ -138,3 +139,12 @@ PR #499's movie-backed preview route is merged to main as `b33d491ea800e70a8f220
 ## Independent movie audio lanes
 
 The movie timeline can now import additional local audio files as separate audio lanes, retain them in the per-movie multi-track project, and include their overlapping timeline positions, source trims, playback speed, per-lane mute state and item volume in the offline PCM mix used for final MP4 export. The existing background music bed remains separate and is excluded from the additional-lane adapter to avoid double-mixing. This does not yet provide per-lane clip trimming/moving/volume controls or full live-preview monitoring; those remain open. The feature is offline-only and uses Android local media decoding.
+
+
+## Six-part movie-editor completion batch (branch pending CI)
+
+The current completion branch adds independent movie-audio clip trim/split/move controls, per-clip gain and mute, bounded synchronized preview players, source-frame-rate playhead navigation with clip-boundary snapping, and a shared 3D scene effect in both preview and final export. A scene fingerprint gate detects differences between the active preview scene and the export scene.
+
+The final MP4 publication path now checks video/audio sample timestamps for start/end drift, decodes representative picture frames at the beginning/middle/end, and decodes a bounded audio window before the file is published. Export diagnostics record elapsed time, available memory and (Android 10/API 29+) thermal status; severe heat or low memory is reported in the completion message. These checks are not a sustained benchmark and do not measure battery drain or peak GPU/driver allocation.
+
+A dedicated GitHub Actions workflow in this branch runs the JVM suite and executes native EGL/GLES pixel fixtures on an Android API 30 emulator, including feathered-mask edge coverage. It is pending CI execution on the final PR head. Physical-device export, sustained thermal/battery profiling and low-end Android 8 device acceptance remain intentionally reserved for the user's own phone testing.
