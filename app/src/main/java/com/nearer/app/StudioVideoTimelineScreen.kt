@@ -2040,7 +2040,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             }
                                         }
                                     },
-                                    enabled = !videoTrackLocked && clips.size < 12 && freezingClipIndex == null,
+                                    enabled = !videoTrackLocked && !exporting && clips.size < 12 && freezingClipIndex == null,
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
                                 ) {
@@ -2049,6 +2049,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                         fontWeight = FontWeight.Bold, fontSize = 10.sp
                                     )
                                 }
+                                Text("Uses the playhead if it is on this clip; otherwise it captures the middle.", color = Muted, fontSize = 8.sp)
                             }
                             Text("IN  ·  ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.inMs.toFloat(), onValueChange = { value ->
