@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.VideoEncoderSettings
@@ -60,7 +61,10 @@ internal data class StudioOfflineMovieExportResult(
     val videoSamples: Long,
     val audioSamples: Long,
     val bytes: Long,
-    val warnings: List<String>
+    val warnings: List<String>,
+    val elapsedMs: Long = 0L,
+    val availableMemoryBytes: Long = 0L,
+    val thermalStatus: Int? = null
 )
 
 /**
@@ -80,6 +84,8 @@ internal object StudioOfflineMovieExportCoordinator {
         onProgress: (String, Int?) -> Unit = { _, _ -> }
     ): StudioOfflineMovieExportResult {
         val coroutineContext = currentCoroutineContext()
+        val exportStartedAtMs = SystemClock.elapsedRealtime()
+        val initialDeviceSnapshot = StudioMovieExportDeviceDiagnostics.capture(context)
         require(request.clips.isNotEmpty()) { "Add at least one video clip before exporting." }
         require(request.minimumDurationMs in 0L..StudioRenderPlanBuilder.MAX_DURATION_MS)
         require(request.outputFile.absoluteFile != request.workingDirectory.absoluteFile)
@@ -308,6 +314,22 @@ internal object StudioOfflineMovieExportCoordinator {
                 StudioAtomicFilePublisher.publishPrepared(staged, request.outputFile)
                 rendered.copy(file = request.outputFile, bytes = request.outputFile.length())
             }
+            val finalDeviceSnapshot = StudioMovieExportDeviceDiagnostics.capture(context)
+            val elapsedMs = (SystemClock.elapsedRealtime() - exportStartedAtMs).coerceAtLeast(0L)
+            val deviceWarnings = (
+                StudioMovieExportPerformancePolicy.warnings(
+                    initialDeviceSnapshot.thermalStatus,
+                    initialDeviceSnapshot.availableMemoryBytes,
+                    muxed.durationUs / 1_000L
+                ) + StudioMovieExportPerformancePolicy.warnings(
+                    finalDeviceSnapshot.thermalStatus,
+                    finalDeviceSnapshot.availableMemoryBytes,
+                    muxed.durationUs / 1_000L
+                )
+            ).distinct()
+            val speedWarning = if (elapsedMs > (muxed.durationUs / 1_000L).coerceAtLeast(1L) * 2L) {
+                listOf("This export took more than twice the finished movie's running time on this phone.")
+            } else emptyList()
             progress("Movie export complete", 100)
             return StudioOfflineMovieExportResult(
                 file = muxed.file,
@@ -315,7 +337,11 @@ internal object StudioOfflineMovieExportCoordinator {
                 videoSamples = muxed.videoSamples,
                 audioSamples = muxed.audioSamples,
                 bytes = muxed.bytes,
-                warnings = cuePlan.warnings + if (request.transmuxVideo && !useVideoTransmux) listOf("Fast video joining was disabled because the selected visual effects must be rendered into the frames.") else emptyList()
+                warnings = cuePlan.warnings + deviceWarnings + speedWarning +
+                    if (request.transmuxVideo && !useVideoTransmux) listOf("Fast video joining was disabled because the selected visual effects must be rendered into the frames.") else emptyList(),
+                elapsedMs = elapsedMs,
+                availableMemoryBytes = finalDeviceSnapshot.availableMemoryBytes,
+                thermalStatus = finalDeviceSnapshot.thermalStatus
             )
         } finally {
             videoOnly.delete()
