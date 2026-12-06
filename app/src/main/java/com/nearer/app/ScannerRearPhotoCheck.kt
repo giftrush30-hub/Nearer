@@ -102,6 +102,9 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
                 }
             }
             Text(purpose.instruction, color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+            if (!permitted) {
+                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("ALLOW CAMERA") }
+            }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AndroidView(factory = { PreviewView(it).also { v -> v.scaleType = PreviewView.ScaleType.FILL_CENTER; previewView = v } }, modifier = Modifier.fillMaxSize())
                 Surface(color = NeaRerPalette.Midnight.copy(alpha = 0.65f), shape = RoundedCornerShape(12.dp)) {
