@@ -127,3 +127,10 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - Word/content validation completed successfully for the original-language lexicons, Bible-pack tooling, BSB word alignment and Princeton WordNet offline dictionary.
 - Subsequent group-policy/test commits were added after that checkpoint. They require a fresh exact-head CI run; the earlier passing jobs do not validate those later commits.
 - No merge, physical-phone test, or release readiness is claimed.
+
+## Inbound group identity hardening — 2026-12-06
+
+- Inbound `group_created`, `group_join`, `group_removed`, `group_read_receipt` and `group_message` authorization now uses normalized stable NeaRer peer identities instead of case-sensitive raw-string comparisons.
+- Group removal additionally rejects missing or malformed owner/member identities before comparing them, so two absent values cannot accidentally compare as a valid match.
+- This closes a consistency gap between the already-normalized owner/member checks used by outbound group management and the inbound control-packet validation path.
+- Exact-head CI is required for these latest changes. No merge or physical-phone test is claimed.
