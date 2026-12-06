@@ -145,6 +145,7 @@ internal fun ScannerHealthAudioCheck(onClose: () -> Unit) {
     val context = LocalContext.current
     var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     var recording by remember { mutableStateOf(false) }
+    var recordingLimitReached by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Record a short cough or voice sample only if you are comfortable.") }
     var keptMediaId by remember { mutableStateOf<String?>(null) }
     var savedAudio by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
@@ -162,22 +163,30 @@ internal fun ScannerHealthAudioCheck(onClose: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(if (recording) "Recording now — finish within 20 seconds" else "Ready when you are", color = NeaRerPalette.Gold, fontSize = 16.sp)
                     Text(message, color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
-                    if (!recording) {
+                    if (!recording && !recordingLimitReached) {
                         Button(onClick = {
-                            val engine = ScannerHealthAudioRecorder(context)
-                            if (engine.start("cough-voice")) { recorder = engine; recording = true; message = "Recording started. Speak normally or record one natural cough. Stop when ready." }
+                            val engine = ScannerHealthAudioRecorder(context) {
+                                Handler(Looper.getMainLooper()).post {
+                                    recording = false
+                                    recordingLimitReached = true
+                                    message = "The 20-second recording limit was reached. Choose whether to keep or discard it."
+                                }
+                            }
+                            if (engine.start("cough-voice")) { recorder = engine; recording = true; recordingLimitReached = false; message = "Recording started. Speak normally or record one natural cough. It will stop automatically after 20 seconds." }
                             else message = "The microphone could not start. Check microphone permission and try again."
                         }, enabled = permission && keptMediaId == null, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("START RECORDING") }
                     } else {
-                        Button(onClick = {
-                            val file = recorder?.finish(keep = false)
-                            recorder = null; recording = false
-                            file?.delete()
-                            message = "Recording discarded. Nothing was kept."
-                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("DISCARD RECORDING") }
+                        if (recording) {
+                            Button(onClick = {
+                                val file = recorder?.finish(keep = false)
+                                recorder = null; recording = false; recordingLimitReached = false
+                                file?.delete()
+                                message = "Recording discarded. Nothing was kept."
+                            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("DISCARD RECORDING") }
+                        }
                         Button(onClick = {
                             val file = recorder?.finish(keep = true)
-                            recorder = null; recording = false
+                            recorder = null; recording = false; recordingLimitReached = false
                             if (file != null && ScannerHealthAudioRules.acceptableDuration(file.length() * 8L / 96L)) {
                                 val saved = mediaStore.save(file, "cough-voice")
                                 file.delete()
