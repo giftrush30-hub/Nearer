@@ -807,17 +807,26 @@ internal fun FileCentreScreen(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("YOUR FILES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text("Your files, all in one place.", color = White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp)
-                Text("${items.size} items on this phone • Tap to add to your send basket", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        Surface(modifier = Modifier.fillMaxWidth(), color = Midnight, shape = RoundedCornerShape(24.dp)) {
+            Row(modifier = Modifier.padding(horizontal = 17.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("YOUR FILES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text("Find it. Choose it. Share it.", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 26.sp)
+                    Text("${items.size} items available on this phone", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("Tap any file to add it to your send basket.", color = Color(0xFFD8C58C), fontSize = 10.sp, lineHeight = 15.sp)
+                }
+                Surface(color = Gold.copy(alpha = 0.13f), shape = RoundedCornerShape(15.dp)) {
+                    Text(if (gridMode) "▦" else "☷", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                }
             }
-            Button(
-                onClick = { gridMode = !gridMode },
-                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text(if (gridMode) "List" else "Grid") }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(modifier = Modifier.weight(1f).clickable { gridMode = true }, color = if (gridMode) Mint.copy(alpha = 0.16f) else Panel, shape = RoundedCornerShape(12.dp)) {
+                Text("Grid view", color = if (gridMode) Mint else Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            Surface(modifier = Modifier.weight(1f).clickable { gridMode = false }, color = if (!gridMode) Mint.copy(alpha = 0.16f) else Panel, shape = RoundedCornerShape(12.dp)) {
+                Text("List view", color = if (!gridMode) Mint else Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
         if (activeTransferName.isNotBlank()) {
             ShareTransferProgressCard(
@@ -900,7 +909,7 @@ internal fun FileCentreScreen(
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Search files…", color = Muted) },
+            placeholder = { Text("Search photos, videos, apps or files…", color = Muted, fontSize = 12.sp) },
             shape = RoundedCornerShape(14.dp)
         )
         Row(modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -927,7 +936,7 @@ internal fun FileCentreScreen(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Sort:", color = Muted, fontSize = 10.sp)
+            Text("SHOW FIRST", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
             listOf("Recent", "Name", "Largest").forEach { mode ->
                 FilterChip(selected = sortMode == mode, onClick = { sortMode = mode }, label = { Text(mode, fontSize = 10.sp) })
             }
@@ -935,7 +944,7 @@ internal fun FileCentreScreen(
         val selectableVisibleIds = visible.filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
         val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selected }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${selectableVisibleIds.size} items you can share", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            Text("${selectableVisibleIds.size} files available", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
             Button(
                 onClick = {
                     if (allVisibleSelected) selected.removeAll(selectableVisibleIds.toSet())
@@ -1061,10 +1070,11 @@ internal fun FileCentreScreen(
             }
         }
         if (selectedItems.isNotEmpty()) {
-            Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}", color = White, fontWeight = FontWeight.Bold)
-                    Text("Your send basket", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Surface(color = Midnight, shape = RoundedCornerShape(21.dp)) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("YOUR SEND BASKET", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}", color = White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Ready when you are. You can remove anything before sending.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
