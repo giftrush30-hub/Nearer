@@ -378,6 +378,12 @@ class NearbyTransportService : Service() {
             // Activity is attached, restoreReceivedFiles() discovers it on rebind.
         }
 
+        override fun onOutgoingTransferRestored(
+            id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean
+        ) {
+            uiListener?.onOutgoingTransferRestored(id, payloadId, name, sizeBytes, paused)
+        }
+
         override fun onFileStatus(message: String) {
             uiListener?.onFileStatus(message)
         }
@@ -466,6 +472,10 @@ class NearbyTransportService : Service() {
         )
     }
 
+    @OptIn(
+        androidx.media3.common.util.UnstableApi::class,
+        androidx.media3.common.util.ExperimentalApi::class
+    )
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val openApp = PendingIntent.getActivity(
             this,

@@ -95,7 +95,12 @@ internal fun PremiumChatsScreen(
     outgoingProgress: Float,
     incomingTransferName: String?,
     incomingProgress: Float,
-    onCancelTransfer: () -> Unit
+    onCancelTransfer: () -> Unit,
+    transferPaused: Boolean = false,
+    canPauseTransfer: Boolean = false,
+    canResumeTransfer: Boolean = false,
+    onPauseTransfer: () -> Unit = {},
+    onResumeTransfer: () -> Unit = {}
 ) {
     fun formatTransferRate(bytesPerSecond: Long): String {
         val safeRate = bytesPerSecond.coerceAtLeast(0L)
@@ -670,76 +675,110 @@ internal fun PremiumChatsScreen(
                     }
 
                     if (chatReady && directConversation) incomingTransferName?.let { incomingName ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Receiving $incomingName", color = White, fontSize = 11.sp)
-                            Text(
-                                "NOW  ${formatTransferRate(incomingRateBytesPerSecond)}   •   AVG  ${formatTransferRate(incomingAverageRateBytesPerSecond)}",
-                                color = NeaRerPalette.Mint,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text("Peak ${formatTransferRate(incomingPeakRateBytesPerSecond)}", color = Muted, fontSize = 10.sp)
-                            LinearProgressIndicator(
-                                progress = { incomingProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = NeaRerPalette.Mint,
-                                trackColor = NeaRerPalette.Border
-                            )
+                        Surface(shape = RoundedCornerShape(17.dp), color = NeaRerPalette.Panel, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("↓", color = NeaRerPalette.Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text("Receiving your file", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                                    Text("${(incomingProgress.coerceIn(0f, 1f) * 100).toInt()}%", color = NeaRerPalette.Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(incomingName, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                LinearProgressIndicator(
+                                    progress = { incomingProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = NeaRerPalette.Mint,
+                                    trackColor = NeaRerPalette.Border
+                                )
+                                Text("Current ${formatTransferRate(incomingRateBytesPerSecond)}  ·  Average ${formatTransferRate(incomingAverageRateBytesPerSecond)}", color = NeaRerPalette.Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                     if (chatReady && directConversation && outgoingTransferId != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("Sending file…", color = White, fontSize = 11.sp)
-                            Text(
-                                "NOW  ${formatTransferRate(outgoingRateBytesPerSecond)}   •   AVG  ${formatTransferRate(outgoingAverageRateBytesPerSecond)}",
-                                color = Gold,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text("Peak ${formatTransferRate(outgoingPeakRateBytesPerSecond)}", color = Muted, fontSize = 10.sp)
-                            LinearProgressIndicator(
-                                progress = { outgoingProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Gold,
-                                trackColor = NeaRerPalette.Border
-                            )
-                            Button(
-                                onClick = onCancelTransfer,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
-                            ) { Text("Cancel transfer") }
+                        Surface(shape = RoundedCornerShape(17.dp), color = NeaRerPalette.Panel, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("↑", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text("Sending your file", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                                    Text("${(outgoingProgress.coerceIn(0f, 1f) * 100).toInt()}%", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { outgoingProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Gold,
+                                    trackColor = NeaRerPalette.Border
+                                )
+                                Text("Current ${formatTransferRate(outgoingRateBytesPerSecond)}  ·  Average ${formatTransferRate(outgoingAverageRateBytesPerSecond)}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Peak ${formatTransferRate(outgoingPeakRateBytesPerSecond)}", color = Muted, fontSize = 10.sp)
+                                if (transferPaused) {
+                                    Text("Paused safely. Your saved progress is kept.", color = NeaRerPalette.Gold, fontSize = 10.sp)
+                                }
+                                if (canPauseTransfer || canResumeTransfer) {
+                                    Button(
+                                        onClick = if (canResumeTransfer) onResumeTransfer else onPauseTransfer,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (canResumeTransfer) Gold else NeaRerPalette.Midnight,
+                                            contentColor = if (canResumeTransfer) NeaRerPalette.Midnight else White
+                                        )
+                                    ) { Text(if (canResumeTransfer) "Continue transfer" else "Pause transfer") }
+                                }
+                                Button(
+                                    onClick = onCancelTransfer,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
+                                ) { Text("Cancel transfer") }
+                            }
                         }
                     }
 
-                    if (chatReady && directConversation) receivedFiles.take(3).forEach { fileItem ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { onOpenFile(fileItem) },
-                            shape = RoundedCornerShape(13.dp),
-                            color = NeaRerPalette.Panel
-                        ) {
-                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("↓", color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text(fileItem.displayName, color = White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 9.dp))
-                                if (fileItem.file.extension.lowercase() in setOf("m4a", "mp3", "aac", "ogg", "3gp")) {
-                                    InlineVoiceNotePlayer(fileItem.file)
+                    if (chatReady && directConversation && receivedFiles.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("RECEIVED FILES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                                Text("Saved on this phone", color = Muted, fontSize = 9.sp)
+                            }
+                            receivedFiles.take(3).forEach { fileItem ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).clickable { onOpenFile(fileItem) },
+                                    shape = RoundedCornerShape(15.dp),
+                                    color = NeaRerPalette.Panel
+                                ) {
+                                    Row(modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(shape = RoundedCornerShape(11.dp), color = NeaRerPalette.Midnight) {
+                                            Text("↓", color = Gold, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                                        }
+                                        Column(modifier = Modifier.weight(1f).padding(start = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(fileItem.displayName, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${formatTransferBytes(fileItem.file.length())} · Ready to open", color = Muted, fontSize = 10.sp)
+                                        }
+                                        if (fileItem.file.extension.lowercase() in setOf("m4a", "mp3", "aac", "ogg", "3gp")) {
+                                            InlineVoiceNotePlayer(fileItem.file)
+                                        } else {
+                                            Text("Open  ›", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
-                                Text("Open", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
 
                     if (chatReady && directConversation && transferHistory.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("RECENT FILE ACTIVITY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            transferHistory.take(3).forEach { record ->
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (record.direction == "Sent") "↑" else "↓", color = NeaRerPalette.Mint, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                    Column(modifier = Modifier.weight(1f).padding(start = 9.dp)) {
-                                        Text(record.fileName, color = White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${formatTransferBytes(record.bytes)} · ${record.status}", color = Muted, fontSize = 9.sp)
+                            Surface(shape = RoundedCornerShape(15.dp), color = NeaRerPalette.Panel, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    transferHistory.take(3).forEach { record ->
+                                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(if (record.direction == "Sent") "↑" else "↓", color = if (record.status.contains("complete", true) || record.status.contains("saved", true)) NeaRerPalette.Mint else Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                            Column(modifier = Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(record.fileName, color = White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("${formatTransferBytes(record.bytes)} · ${record.status}", color = Muted, fontSize = 9.sp)
+                                            }
+                                            Text(record.timeLabel, color = Muted, fontSize = 9.sp)
+                                        }
                                     }
-                                    Text(record.timeLabel, color = Muted, fontSize = 9.sp)
                                 }
                             }
                         }

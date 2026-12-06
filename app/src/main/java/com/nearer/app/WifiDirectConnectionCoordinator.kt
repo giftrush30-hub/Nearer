@@ -98,14 +98,22 @@ internal class WifiDirectConnectionCoordinator(
             return
         }
         publish(State.DISCOVERING, "Searching for nearby Wi-Fi Direct devices…")
-        manager?.discoverPeers(active, actionListener("Discovery started.") { "Could not start discovery." })
+        try {
+            manager?.discoverPeers(active, actionListener("Discovery started.") { "Could not start discovery." })
+        } catch (_: SecurityException) {
+            fail("Wi-Fi Direct permission was revoked. Allow nearby-device access and try again.")
+        }
     }
 
     /** Call on the receiving phone when the user explicitly chooses to host a group. */
     fun createGroup() {
         val active = requireReady() ?: return
         publish(State.GROUP_CREATING, "Creating a temporary Wi-Fi Direct group…")
-        manager?.createGroup(active, actionListener("Group creation requested.") { "Could not create a Wi-Fi Direct group." })
+        try {
+            manager?.createGroup(active, actionListener("Group creation requested.") { "Could not create a Wi-Fi Direct group." })
+        } catch (_: SecurityException) {
+            fail("Wi-Fi Direct permission was revoked. Allow nearby-device access and try again.")
+        }
     }
 
     /** Connects to a peer returned by this coordinator; both users must initiate compatible flows. */
@@ -115,7 +123,11 @@ internal class WifiDirectConnectionCoordinator(
         if (groupOwnerIntent !in 0..15) { fail("Group-owner preference must be between 0 and 15."); return }
         val config = WifiP2pConfig().apply { this.deviceAddress = deviceAddress; this.groupOwnerIntent = groupOwnerIntent }
         publish(State.CONNECTING, "Negotiating a direct Wi-Fi connection…")
-        manager?.connect(active, config, actionListener("Connection request sent.") { "Could not connect to the selected peer." })
+        try {
+            manager?.connect(active, config, actionListener("Connection request sent.") { "Could not connect to the selected peer." })
+        } catch (_: SecurityException) {
+            fail("Wi-Fi Direct permission was revoked. Allow nearby-device access and try again.")
+        }
     }
 
     fun refreshConnectionInfo() { requestConnectionInfo() }
