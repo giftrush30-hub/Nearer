@@ -50,6 +50,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @Composable
 internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
@@ -130,8 +131,16 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
     DisposableEffect(Unit) {
         onDispose {
             try { providerFuture.get().unbindAll() } catch (_: Exception) { }
-            pages.forEach { it.delete() }
+            val temporaryPages = pages.toList()
             executor.shutdown()
+            Thread({
+                try {
+                    executor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+                temporaryPages.forEach { it.delete() }
+            }, "nearer-scanner-page-cleanup").start()
         }
     }
 
@@ -169,14 +178,13 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                pages.forEachIndexed { index, _ ->
-                    Button(
-                        onClick = { selectedPageIndex = index },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selectedPageIndex == index) NeaRerPalette.Gold else NeaRerPalette.Panel,
-                            contentColor = if (selectedPageIndex == index) NeaRerPalette.Midnight else NeaRerPalette.TextPrimary
-                        )
-                    ) { Text("PAGE ${index + 1}") }
+                pages.forEachIndexed { index, page ->
+                    ScannerDocumentPageThumbnail(
+                        file = page,
+                        pageNumber = index + 1,
+                        selected = selectedPageIndex == index,
+                        onClick = { selectedPageIndex = index }
+                    )
                 }
             }
         }
@@ -222,7 +230,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                 busy = true
                 status = "Putting ${pages.size} page(s) into one PDF…"
                 val folder = File(context.filesDir, "scanner/documents").apply { mkdirs() }
-                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
                 val pdf = File(folder, "document_$stamp.pdf")
                 val pageFiles = pages.toList()
                 executor.execute {
