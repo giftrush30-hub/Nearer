@@ -5775,7 +5775,7 @@ private fun NeaRerHome(
                 }
                 if (shareSection == "Received") {
                     NeaRerReceivedFilesScreen(
-                        files = receivedFiles,
+                        files = receivedFiles.toList(),
                         onBack = { shareSection = "Hub" },
                         onOpenFile = onOpenFile
                     )
