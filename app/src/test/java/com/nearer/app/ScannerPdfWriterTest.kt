@@ -3,6 +3,7 @@ package com.nearer.app
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,6 +14,18 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class ScannerPdfWriterTest {
+    @Test
+    fun sampledDecodeFactorBoundsLargeCameraImages() {
+        assertEquals(1, ScannerPdfWriter.sampleSizeFor(2400, 1800))
+        assertEquals(2, ScannerPdfWriter.sampleSizeFor(4800, 3600))
+        assertEquals(4, ScannerPdfWriter.sampleSizeFor(12000, 8000))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsInvalidImageDimensionsForSampling() {
+        ScannerPdfWriter.sampleSizeFor(0, 1200)
+    }
+
     @Test
     fun writesPdfIntoRequestedLocalFile() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -29,6 +42,7 @@ class ScannerPdfWriterTest {
             output.delete()
         }
     }
+
     @Test
     fun writesMultiplePagesIntoOnePdf() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -76,5 +90,4 @@ class ScannerPdfWriterTest {
             image.delete()
         }
     }
-
 }
