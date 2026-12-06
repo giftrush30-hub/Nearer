@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -264,11 +266,17 @@ internal fun NeaRerOnboarding(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Nea", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Text("R", color = Color(0xFFFFD12D), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Text("er", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.weight(1f))
-                Text("LET’S GET TO KNOW YOU", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer", modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)))
+                    Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                        Text("Nea", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                        Text("R", color = Color(0xFFFFD12D), fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                        Text("er", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                    }
+                }
+                Surface(color = Color(0xFF1B2C43), shape = RoundedCornerShape(50)) {
+                    Text("💛  YOU’RE WELCOME", color = Color(0xFFB9CBE1), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+                }
             }
             Spacer(Modifier.height(28.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
@@ -276,9 +284,12 @@ internal fun NeaRerOnboarding(
                     Box(modifier = Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (index <= page) Color(0xFFFFD12D) else Color(0xFF26374D)))
                 }
             }
-            Spacer(Modifier.height(26.dp))
-            Text("STEP ${page + 1} OF ${pages.size}", color = Color(0xFFFFD12D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(24.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("STEP ${page + 1} OF ${pages.size}", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                Text(pages[page], color = Color(0xFF8FA4BE), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
+            Spacer(Modifier.height(10.dp))
             Text(
                 when (page) {
                     0 -> "Hey there! 👋 Welcome to NeaRer."
@@ -287,7 +298,7 @@ internal fun NeaRerOnboarding(
                     3 -> "Let’s add your look! 🎨"
                     else -> "You’re all set! 🎉"
                 },
-                color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 33.sp, letterSpacing = (-0.35).sp
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -305,22 +316,31 @@ internal fun NeaRerOnboarding(
             when (page) {
                 0 -> {
                     Box(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF142A45)).padding(vertical = 30.dp, horizontal = 20.dp),
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF1D3858), Color(0xFF14263D), Color(0xFF17243A))))
+                            .border(1.dp, Color(0x44FFD12D), RoundedCornerShape(28.dp))
+                            .padding(vertical = 28.dp, horizontal = 20.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer logo", modifier = Modifier.size(76.dp).clip(RoundedCornerShape(20.dp)))
-                            Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer logo", modifier = Modifier.size(84.dp).clip(RoundedCornerShape(23.dp)))
+                            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                Text("Nea", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                                Text("R", color = Color(0xFFFFD12D), fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                                Text("er", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                            }
                             NeaRerWelcomeArtwork()
-                            Text("ONE APP, MANY POSSIBILITIES", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Chat 💬  Share 📁  Create 🎬  Play 🎮  Learn 📚", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
+                            Text("GOOD PEOPLE. GREAT CONNECTIONS.", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, textAlign = TextAlign.Center)
+                            Text("Chat 💬   Share 📁   Create 🎬   Play 🎮   Learn 📚", color = Color(0xFFD1DDED), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+                            Text("Your space to connect, create and feel at home. 🏡", color = Color(0xFF9FB2CC), fontSize = 12.sp, textAlign = TextAlign.Center)
                         }
                     }
                 }
                 1 -> {
                     OutlinedTextField(
                         value = displayName,
-                        onValueChange = { displayName = it.take(40) },
+                        onValueChange = { displayName = it.take(24) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         label = { Text("Your display name") },
@@ -338,7 +358,9 @@ internal fun NeaRerOnboarding(
                         shape = RoundedCornerShape(16.dp)
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("Your phone number is optional and stays private on this device. Your NeaRer ID remains your main identity.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Surface(color = Color(0xFF172A43), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text("🔒  Your number is optional. Your NeaRer ID is your main identity, and your number is kept on this device.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Start, lineHeight = 18.sp, modifier = Modifier.padding(14.dp))
+                    }
                 }
                 2 -> {
                     val question = NeaRerOnboardingQuestions[questionIndex]
@@ -382,7 +404,7 @@ internal fun NeaRerOnboarding(
                     if (selectedPhotoBitmap != null) {
                         Image(selectedPhotoBitmap.asImageBitmap(), contentDescription = "Your chosen profile photo", modifier = Modifier.size(112.dp).clip(CircleShape))
                         Spacer(Modifier.height(10.dp))
-                        Text("Lovely choice! 💛", color = Color(0xFFB9D7FF), fontSize = 13.sp)
+                        Text("Looking good! 💛", color = Color(0xFFFFD12D), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     } else {
                         NeaRerAvatarBadge(avatarId, Modifier.size(112.dp))
                     }
@@ -412,7 +434,10 @@ internal fun NeaRerOnboarding(
                 }
                 4 -> {
                     Box(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF142A45)).padding(vertical = 28.dp, horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF203B5B), Color(0xFF14263D))))
+                            .border(1.dp, Color(0x55FFD12D), RoundedCornerShape(24.dp))
+                            .padding(vertical = 28.dp, horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -422,7 +447,7 @@ internal fun NeaRerOnboarding(
                                 NeaRerAvatarBadge(avatarId, Modifier.size(64.dp))
                             }
                             Spacer(Modifier.height(10.dp))
-                            Text("✦ YOUR NEARER ID ✦", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                            Text("🎉  YOUR NEARER ID  🎉", color = Color(0xFFFFD12D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                             Spacer(Modifier.height(8.dp))
                             Text(cleanName.ifBlank { "NeaRer friend" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
@@ -432,13 +457,14 @@ internal fun NeaRerOnboarding(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("Your ID helps people find and recognise you nearby. It is not a password or a recovery key.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                    Text("This is yours! Share it with people you want to connect with on NeaRer. 💛", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
+                    Text("Your ID is not a password or a recovery key.", color = Color(0xFF8195AF), fontSize = 11.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = { clipboard.setText(AnnotatedString(publicId)) },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)),
                         shape = RoundedCornerShape(14.dp)
-                    ) { Text("Copy my NeaRer ID") }
+                    ) { Text("📋  Copy my NeaRer ID") }
                 }
             }
 
@@ -474,7 +500,7 @@ internal fun NeaRerOnboarding(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Color(0xFF152238)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (page == 4) "Let’s go! 🎉" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question →" else "Continue", fontWeight = FontWeight.Bold)
+                    Text(if (page == 4) "Let’s go! 🎉" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question  →" else if (page == 0) "Let’s get started 💛" else "Continue  →", fontWeight = FontWeight.Bold)
                 }
             }
             if (page == 2) {
@@ -496,7 +522,7 @@ internal fun NeaRerOnboarding(
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("No data needed to get started. You’re welcome here! 💛", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("No data needed to get started. You’re welcome here! 💛", color = Color(0xFF8FA4BE), fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         }
     }
