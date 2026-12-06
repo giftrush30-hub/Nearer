@@ -158,3 +158,13 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - Mark-read, retry-send and apply-receipt decisions compare stable peer IDs through the shared normalizer, so harmless case differences are accepted while malformed identities are rejected.
 - Added JVM policy coverage for control characters, timestamp boundaries, normalized peer IDs and invalid actor identities.
 - This is policy/input hardening; it does not change the transport acknowledgement protocol or prove remote receipt delivery. Exact-head CI is still required.
+
+
+## Mainline integration audit — 2026-12-06 (latest check)
+
+- Audited the current PR head `e308b768de177490c87aeae3444f6aa0f5ee586d` against `main` at `8174ab8b2338d7e91aad8579d69e195c34c25389`.
+- The branch is 243 commits ahead and 5 commits behind `main`; the merge base is `b4d420cbb2f112fb7969207ac92340021f6521d6`. The earlier note that this branch had zero commits behind main is no longer current.
+- Four files changed on both sides since the merge base and require a deliberate three-way merge: `MainActivity.kt`, `NearbyConnectionsTransport.kt`, `NearbyTransportService.kt` and `PremiumChatsScreen.kt`. These overlap current Share transfer/recovery and Chats UI/transport work; replacing either side wholesale would risk losing functionality.
+- The other 38 changed paths on the Chats branch do not overlap the five mainline commits by path, but they still require integrated build/test validation after conflict resolution.
+- No pull-request or push workflow run was returned for this exact head during this audit. Earlier CI results do not validate this head. No merge, APK, emulator run or physical-device validation is claimed.
+- The branch remains open and unmerged. Do not mark Chats complete until the four-file integration is resolved, exact-head Android/JVM/manifest checks pass, and the outstanding profile sync, recipient-bound expiry, unified sent/received media and group-admin protocol work is addressed.
