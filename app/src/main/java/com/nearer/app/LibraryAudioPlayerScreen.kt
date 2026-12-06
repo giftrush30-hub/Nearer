@@ -51,8 +51,10 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
     var timerMinutes by remember(uri) { mutableStateOf(readRemainingTimerMinutes(context)) }
     var isSeeking by remember(uri) { mutableStateOf(false) }
     var connectionError by remember(uri) { mutableStateOf<String?>(null) }
+    var connectionAttempt by remember(uri) { mutableStateOf(0) }
 
-    DisposableEffect(uri) {
+    DisposableEffect(uri, connectionAttempt) {
+        connectionError = null
         val token = SessionToken(context, ComponentName(context, LibraryAudioPlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
         val executor = ContextCompat.getMainExecutor(context)
@@ -123,6 +125,9 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Let's try that again", color = White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(connectionError!!, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Button(onClick = { controller = null; connectionAttempt++ }, colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                        Text("Try again", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
