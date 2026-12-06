@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import android.graphics.PointF
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -33,8 +34,7 @@ internal object ScannerFaceActionCheck {
                 if (l == null || r == null) ScannerActionState.NEEDS_CLEARER_VIEW
                 else if (l <= 0.25f && r <= 0.25f) ScannerActionState.READY else ScannerActionState.KEEP_GOING
             }
-            // The current face detector has no dependable mouth-open classifier.
-            ScannerFaceAction.OPEN_MOUTH -> ScannerActionState.NEEDS_CLEARER_VIEW
+            ScannerFaceAction.OPEN_MOUTH -> signal.mouthOpen?.let { if (it) ScannerActionState.READY else ScannerActionState.KEEP_GOING } ?: ScannerActionState.NEEDS_CLEARER_VIEW
         }
     }
 }
@@ -109,4 +109,18 @@ internal object ScannerPulseCapturePolicy {
 
     fun shouldFinish(elapsedSeconds: Float, sampleCount: Int, hasEstimate: Boolean): Boolean =
         hasEstimate || elapsedSeconds >= MAX_CAPTURE_SECONDS || sampleCount >= MAX_SAMPLES
+}
+
+
+/** Conservative geometric cue for live guidance only; not a medical or identity measurement. */
+internal object ScannerFaceMouthCheck {
+    fun isOpen(upperLipTop: List<PointF>?, lowerLipBottom: List<PointF>?, faceHeight: Float): Boolean? {
+        if (upperLipTop == null || lowerLipBottom == null || upperLipTop.size < 3 ||
+            lowerLipBottom.size < 3 || !faceHeight.isFinite() || faceHeight <= 0f
+        ) return null
+        val upperY = upperLipTop.map { it.y }.average().toFloat()
+        val lowerY = lowerLipBottom.map { it.y }.average().toFloat()
+        if (!upperY.isFinite() || !lowerY.isFinite()) return null
+        return (lowerY - upperY) / faceHeight >= 0.04f
+    }
 }
