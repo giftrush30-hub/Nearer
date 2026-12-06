@@ -2,6 +2,8 @@ package com.nearer.app
 
 /** Small, deterministic rules shared by the Chats group screens and their tests. */
 internal object CommunityGroupPolicy {
+    private fun peerId(value: String?): String? = ChatPrivacyPolicy.normalizePeerId(value)
+
     fun normalizeName(value: String?): String? {
         val name = value?.trim()?.replace(Regex("\\s+"), " ") ?: return null
         return name.takeIf { it.isNotBlank() && it.length <= 32 }
@@ -12,24 +14,34 @@ internal object CommunityGroupPolicy {
         return code.takeIf { it.length == 6 }
     }
 
-    fun canManageGroup(group: CommunityGroup, peerId: String?): Boolean =
-        peerId?.takeIf { it.isNotBlank() } != null &&
-            group.ownerPeerId.isNotBlank() &&
-            group.ownerPeerId == peerId
+    /** Owner checks use normalized stable identities, never display names or temporary endpoints. */
+    fun canManageGroup(group: CommunityGroup, peerId: String?): Boolean {
+        val actor = peerId(peerId) ?: return false
+        val owner = peerId(group.ownerPeerId) ?: return false
+        return actor == owner
+    }
 
-    fun isMember(group: CommunityGroup, peerId: String?): Boolean =
-        peerId?.takeIf { it.isNotBlank() } != null &&
-            peerId in group.memberPeerIds
+    fun isMember(group: CommunityGroup, peerId: String?): Boolean {
+        val candidate = peerId(peerId) ?: return false
+        return group.memberPeerIds.any { peerId(it) == candidate }
+    }
 
-    /** Returns a new roster only when the recorded owner removes a non-owner member. */
+    /**
+     * Returns a new roster only when the recorded owner removes a non-owner member.
+     * Stable IDs are compared case-insensitively after normalization; the owner's
+     * identity can never be removed through this path.
+     */
     fun removeMember(group: CommunityGroup, actorPeerId: String?, targetPeerId: String?): CommunityGroup? {
-        val actor = actorPeerId?.trim()?.uppercase(java.util.Locale.ROOT) ?: return null
-        val target = targetPeerId?.trim()?.uppercase(java.util.Locale.ROOT) ?: return null
-        if (!canManageGroup(group, actor) || target.isBlank() || target == group.ownerPeerId) return null
-        val index = group.memberPeerIds.indexOf(target)
+        val actor = peerId(actorPeerId) ?: return null
+        val target = peerId(targetPeerId) ?: return null
+        val owner = peerId(group.ownerPeerId) ?: return null
+        if (actor != owner || target == owner) return null
+        val index = group.memberPeerIds.indexOfFirst { peerId(it) == target }
         if (index < 0) return null
-        val ids = group.memberPeerIds.filterNot { it == target }
-        val names = group.members.toMutableList().also { if (index in it.indices) it.removeAt(index) }
+        val ids = group.memberPeerIds.filterNot { peerId(it) == target }
+        val names = group.members.toMutableList().also {
+            if (index in it.indices) it.removeAt(index)
+        }
         return group.copy(members = names, memberPeerIds = ids)
     }
 }
