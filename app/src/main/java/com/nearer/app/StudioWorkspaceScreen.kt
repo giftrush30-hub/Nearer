@@ -140,8 +140,8 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             else -> StudioAudioEditorScreen(uri = asset.uri, title = asset.name, onBack = { editingAsset = null })
         }
     } else Column(
-        modifier = Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -149,84 +149,130 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("‹  BACK", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("YOUR CREATIVE SPACE", color = Gold, fontSize = 10.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp))
+            Surface(color = Panel, shape = RoundedCornerShape(50.dp)) {
+                Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(color = Mint, shape = RoundedCornerShape(50.dp), modifier = Modifier.heightIn(min = 7.dp)) {}
+                    Text("WORKS OFFLINE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+                }
+            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Studio", color = White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Your ideas belong here.", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("Make movies, create sound and edit pictures — all in one friendly place. Your projects stay on this phone.",
+
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)) {
+            Text("Your creative space", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+            Text("What would you like to make today?", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Choose a studio to get started. Your original files stay safe on this phone.",
                 color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         }
 
-        Text("CHOOSE YOUR STUDIO", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("YOUR STUDIOS", color = White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Text("4 CREATIVE SPACES", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+        }
+
+        // Movie Studio is the main creation path, with a stronger gold treatment.
         Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("🎬  MOVIE STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(color = Midnight, shape = RoundedCornerShape(13.dp)) {
+                        Text("▶", color = Gold, fontSize = 21.sp, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("MOVIE STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        Text("Video editing and movie making", color = Muted, fontSize = 11.sp)
+                    }
+                    Surface(color = Midnight, shape = RoundedCornerShape(50.dp)) {
+                        Text("CREATE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
+                }
                 Text("Bring your story to life.", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("Join videos and photos, add music, voice, words and effects, then export your finished movie.",
+                Text("Join your videos and photos. Add music, voice, titles and effects, then save your finished movie.",
                     color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 Button(
                     onClick = { videoProjects = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(15.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                ) { Text("＋  OPEN MOVIE STUDIO", fontWeight = FontWeight.ExtraBold) }
+                ) { Text("OPEN MOVIE STUDIO  ›", fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp) }
                 if (selectedVideoProjectId != null) {
                     Button(
                         onClick = { videoTimeline = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(15.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
                     ) { Text("CONTINUE YOUR LAST MOVIE", fontWeight = FontWeight.Bold) }
                 }
             }
         }
 
+        // Audio is a full workspace in its own right, not a movie-editor sub-tool.
         Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("🎵  AUDIO STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
+                        Text("♫", color = Mint, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("AUDIO STUDIO", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        Text("Recording, editing and mixing", color = Muted, fontSize = 11.sp)
+                    }
+                }
                 Text("Make your sound yours.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("Record your voice, edit audio, arrange tracks, mix music and shape your sound.",
                     color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 Button(
                     onClick = { mixingAudio = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
-                ) { Text("♫  OPEN AUDIO STUDIO", fontWeight = FontWeight.ExtraBold) }
-                StudioHomeAction("●", "Record your voice", "Start a new voice or sound recording") { recordingAudio = true }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
+                ) { Text("OPEN AUDIO STUDIO  ›", fontWeight = FontWeight.ExtraBold) }
+                StudioHomeAction("●", "Record a sound", "Start a voice or music recording") { recordingAudio = true }
             }
         }
 
         Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("📸  PHOTO STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
+                        Text("▧", color = Gold, fontSize = 21.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("PHOTO STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        Text("Photo editing", color = Muted, fontSize = 11.sp)
+                    }
+                }
                 Text("Give your pictures a fresh look.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Crop, adjust and edit your pictures with the photo editor already available in Studio.",
+                Text("Crop, adjust colours and edit your pictures with the photo editor already in Studio.",
                     color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 Button(
                     onClick = { picker.launch(arrayOf("image/*")) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
-                ) { Text("▧  CHOOSE A PHOTO TO EDIT", fontWeight = FontWeight.Bold) }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                ) { Text("CHOOSE A PHOTO  ›", fontWeight = FontWeight.ExtraBold) }
             }
         }
 
         Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()) {
-                    Text("🎨  GRAPHICS STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
+                        Text("✦", color = Gold, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("GRAPHICS STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        Text("Designs, flyers and posters", color = Muted, fontSize = 11.sp)
+                    }
                     Surface(color = Midnight, shape = RoundedCornerShape(50.dp)) {
                         Text("COMING SOON", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                     }
                 }
-                Text("Your ideas will become designs.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Flyers, posters, invitations, business adverts, banners and more. We're preparing a dedicated design space for you.",
+                Text("Turn your ideas into designs.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Create flyers, posters, invitations, business adverts, banners and more. We're preparing a dedicated design space.",
                     color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
             }
         }
