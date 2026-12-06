@@ -234,9 +234,9 @@ internal fun NeaRerShareHub(
             var selectedGroupPeers by remember(connectedPeers.keys) { mutableStateOf(emptySet<String>()) }
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("SHARE WITH A GROUP", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("Send to more than one phone.", color = ShareWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Choose the phones that are already connected. You can see how each phone is doing.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    Text("Share with a group", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("One share. More people.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Pick the people you want to share with. Each person gets their own chance to accept, and their own progress.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                     connectedPeers.toList().sortedBy { it.second }.forEach { (endpointId, peerName) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
@@ -263,7 +263,7 @@ internal fun NeaRerShareHub(
         if (groupProgress.isNotEmpty()) {
             Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("PHONE PROGRESS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Your group share", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     groupProgress.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -354,7 +354,7 @@ internal fun NeaRerShareHub(
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     rowItems.forEach { (symbol, label, category) ->
                         Surface(
-                            modifier = Modifier.weight(1f).height(86.dp).clickable { onOpenFiles(category) },
+                            modifier = Modifier.weight(1f).height(92.dp).clickable { onOpenFiles(category) },
                             shape = RoundedCornerShape(17.dp), color = SharePanel
                         ) {
                             Column(Modifier.padding(horizontal = 11.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -415,9 +415,9 @@ internal fun NeaRerShareHub(
 
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("SEND TO A COMPUTER", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Send files to a computer using its browser.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("NeaRer makes a temporary Wi-Fi link. Open the page on a computer to get files from this phone. No internet or mobile data is needed.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Share with a computer", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Your phone can share with a computer too.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Create a temporary local link, then open it in the computer’s browser. This route can work without internet or mobile data.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
                     onClick = onPickOpenSendFiles,
                     modifier = Modifier.fillMaxWidth(),
@@ -425,14 +425,15 @@ internal fun NeaRerShareHub(
                     colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
                 ) { Text(if (openSendSession == null) "Choose files for computer" else "Replace shared files", fontWeight = FontWeight.Bold) }
                 if (openSendSession != null) {
-                    Text("WI-FI FOR THIS SHARE", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("1 · CONNECT THE COMPUTER", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(openSendSession.ssid, color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     openSendSession.password?.let { Text("Password: $it", color = ShareMuted, fontSize = 12.sp) }
-                    Text("Scan to join Wi-Fi", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Join this temporary Wi-Fi", color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     OpenSendQrImage(OpenSendQrCode.wifiPayload(openSendSession.ssid, openSendSession.password), Modifier.align(Alignment.CenterHorizontally))
-                    Text("On the computer, join this Wi-Fi, then scan the web address code or type the address below.", color = ShareMuted, fontSize = 11.sp)
+                    Text("2 · OPEN THE SHARE PAGE", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("On the computer, scan this page code or type the address shown below.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
                     OpenSendQrImage(openSendSession.downloadUrl, Modifier.align(Alignment.CenterHorizontally))
-                    Text(openSendSession.downloadUrl, color = ShareMint, fontSize = 10.sp)
+                    Text(openSendSession.downloadUrl, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text("${openSendSession.fileCount} file(s) • ${formatShareBytes(openSendSession.totalBytes)}", color = ShareMuted, fontSize = 11.sp)
                     Button(
                         onClick = onStopOpenSend,
@@ -442,8 +443,8 @@ internal fun NeaRerShareHub(
                     ) { Text("Stop sharing and close access") }
                 }
                 if (openSendNotice.isNotBlank()) Text(openSendNotice, color = ShareMuted, fontSize = 11.sp)
-                Text("Some phones can join Wi-Fi from the first code. If that does not work, use the network name, password and web address shown here.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
-                Text("Anyone with this Wi-Fi password and web address can download the files you chose. Share only with people you trust. Stop sharing when they finish.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("If scanning does not work, enter the Wi-Fi name, password and web address manually.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Keep these details private. Anyone who has both the Wi-Fi access and web address may be able to download your selected files. Stop sharing as soon as you finish.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
 
@@ -574,7 +575,7 @@ internal fun ShareTransferProgressCard(
                 color = ShareGold,
                 trackColor = ShareMidnight
             )
-            ShareTransferFlowAnimation(incoming = incoming)
+            ShareTransferFlowAnimation(incoming = incoming, active = !paused && progress < 1f && !status.contains("saved", ignoreCase = true))
             Text(
                 when {
                     paused -> "Your saved progress is safe. Continue when you are ready."
@@ -608,7 +609,7 @@ internal fun ShareTransferProgressCard(
 
 
 @Composable
-private fun ShareTransferFlowAnimation(incoming: Boolean) {
+private fun ShareTransferFlowAnimation(incoming: Boolean, active: Boolean) {
     val flow = rememberInfiniteTransition(label = "share-data-flow")
     val phase by flow.animateFloat(
         initialValue = 0f,
@@ -633,10 +634,11 @@ private fun ShareTransferFlowAnimation(incoming: Boolean) {
         repeat(3) { index ->
             val step = (phase + index * 0.34f) % 1f
             val travel = if (incoming) 1f - step else step
+            val position = if (active) start + (end - start) * travel else start + (end - start) * (index + 1) / 4f
             drawCircle(
-                color = ShareGold.copy(alpha = 0.35f + (1f - step) * 0.65f),
-                radius = (2.2f + (1f - step) * 1.2f).dp.toPx(),
-                center = Offset(start + (end - start) * travel, centerY)
+                color = ShareGold.copy(alpha = if (active) 0.35f + (1f - step) * 0.65f else 0.55f),
+                radius = 2.6f.dp.toPx(),
+                center = Offset(position, centerY)
             )
         }
     }
