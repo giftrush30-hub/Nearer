@@ -36,6 +36,7 @@ internal object ChatPrivacyPolicy {
     /** Keep a short, single-line profile description without control characters. */
     fun normalizeAbout(value: String?): String =
         value.orEmpty()
+            .map { if (it.isWhitespace()) ' ' else it }
             .filterNot { Character.isISOControl(it) }
             .replace(Regex("\\s+"), " ")
             .trim()
