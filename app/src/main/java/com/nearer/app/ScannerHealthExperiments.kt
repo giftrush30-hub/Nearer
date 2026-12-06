@@ -57,7 +57,9 @@ internal fun ScannerPulseCheck(onClose: () -> Unit) {
     var view by remember { mutableStateOf<PreviewView?>(null) }
     var message by remember { mutableStateOf("Rest your hand. Gently cover the rear camera lens with your fingertip.") }
     var estimate by remember { mutableStateOf<ScannerPulseEstimate?>(null) }
-    var cameraReady by remember { mutableStateOf(false) }\n    var savedPulseNote by remember { mutableStateOf(false) }\n    val healthRecordStore = remember(context) { ScannerHealthRecordStore(File(context.filesDir, "health-records")) }
+    var cameraReady by remember { mutableStateOf(false) }
+    var savedPulseNote by remember { mutableStateOf(false) }
+    val healthRecordStore = remember(context) { ScannerHealthRecordStore(File(context.filesDir, "health-records")) }
     val executor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
     val analyzer = remember { ScannerPulseFrameAnalyzer(onEstimate = { result ->
