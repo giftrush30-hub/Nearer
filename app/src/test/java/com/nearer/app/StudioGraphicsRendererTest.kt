@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.graphics.Color
+import android.graphics.Paint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,6 +41,23 @@ class StudioGraphicsRendererTest {
                 bitmap.recycle()
             }
         }
+    }
+
+    @Test fun wrapsLongUnbrokenTextInsteadOfDrawingPastCanvasEdge() {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 18f }
+        val text = "BusinessNameThatHasNoSpacesAndMustStayInsideThePoster"
+        val lines = StudioGraphicsRenderer.wrapLines(text, paint, 90f)
+        assertTrue(lines.size > 1)
+        assertEquals(text, lines.joinToString(""))
+        assertTrue(lines.all { paint.measureText(it) <= 90f })
+    }
+
+    @Test fun wrapsOrdinaryWordsWithoutLosingTheirContent() {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 18f }
+        val text = "A simple event for everyone"
+        val lines = StudioGraphicsRenderer.wrapLines(text, paint, 100f)
+        assertEquals(text.replace(" ", ""), lines.joinToString("").replace(" ", ""))
+        assertTrue(lines.all { paint.measureText(it) <= 100f })
     }
 
     @Test fun rejectsUnsafeCanvasDimensions() {
