@@ -2,9 +2,9 @@ name: Android validation and APK
 
 on:
   push:
-    branches: [main, integration/nearer-complete-app, phase-1-smartconnect, fix/studio-native-capture-privacy, studio/five-parts-main-sync, 'feature/**']
+    branches: [main, integration/nearer-complete-app, phase-1-smartconnect, fix/studio-native-capture-privacy, studio/five-parts-main-sync]
   pull_request:
-    branches: [main, integration/nearer-complete-app, feature/messaging-people-chat-inbox, 'feature/**']
+    branches: [main, integration/nearer-complete-app, feature/messaging-people-chat-inbox]
   workflow_dispatch:
     inputs:
       build_apk:
@@ -30,12 +30,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Unit tests and manifest processing do not compile native code.
-      # Keep the large NDK/CMake downloads out of the normal validation path.
-      - name: Set up Android SDK for JVM validation
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,6 +42,9 @@ jobs:
 
       - name: Run JVM tests and validate Android manifest (no APK)
         run: gradle --no-daemon --stacktrace testDebugUnitTest processDebugManifest
+
+      - name: Compile Android instrumentation sources without building an APK
+        run: gradle --no-daemon --stacktrace compileDebugAndroidTestKotlin
 
       - name: Run Android lint (diagnostic; existing baseline is not yet clean)
         run: gradle --no-daemon --stacktrace lintDebug
@@ -59,12 +60,6 @@ jobs:
             app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
           if-no-files-found: warn
           retention-days: 7
-
-      - name: Set up native Android build tools for APK
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'ndk;27.2.12479018 cmake;3.22.1'
 
       - name: Build installable debug APK
         if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
