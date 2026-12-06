@@ -3267,32 +3267,52 @@ class MainActivity : ComponentActivity() {
         if (index < 0) return
         val group = communityGroups[index]
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
-        val updated = CommunityGroupPolicy.removeMember(group, localPeerId, peerId)
+        val normalizedTarget = ChatPrivacyPolicy.normalizePeerId(peerId)
+        val normalizedLocal = ChatPrivacyPolicy.normalizePeerId(localPeerId)
+        if (normalizedTarget == null || normalizedLocal == null) {
+            communityNotice = "This member does not have a valid NeaRer identity. Nothing was changed."
+            return
+        }
+        val updated = CommunityGroupPolicy.removeMember(group, localPeerId, normalizedTarget)
         if (updated == null) {
             communityNotice = "Only the group owner can remove a member, and the owner cannot remove themselves."
             return
         }
+
+        // Save the owner's new roster first, then commit the private removal notice.
+        // If the durable outbox refuses the exact recipient, restore the old roster
+        // and do not publish a conflicting roster to the remaining members.
         communityGroups[index] = updated
         if (!persistCommunityData()) {
             communityGroups[index] = group
             communityNotice = "The member change could not be saved. Nothing was changed."
             return
         }
+
         val removalPacket = JSONObject()
             .put("type", "group_removed")
             .put("code", code)
-            .put("ownerPeerId", localPeerId)
-            .put("memberPeerId", peerId)
+            .put("ownerPeerId", normalizedLocal)
+            .put("memberPeerId", normalizedTarget)
         val removalQueued = nearbyTransport?.sendDurableToPeerIds(
             "NR_COMMUNITY:$removalPacket",
-            setOf(peerId)
+            setOf(normalizedTarget)
         ) == true
-        sendGroupMembers(code, updated.memberPeerIds.toSet())
-        communityNotice = if (removalQueued) {
-            "Member removed. The private removal notice is safely queued for that NeaRer ID, even if the person is offline. The remaining members' updated roster is queued too."
-        } else {
-            "Member removed on this phone. NeaRer could not queue a private notice for that ID; the updated group is saved locally."
+        if (!removalQueued) {
+            communityGroups[index] = group
+            val restored = persistCommunityData()
+            communityNotice = if (restored) {
+                "NeaRer could not safely queue the private removal notice. The original group roster was restored; reconnect with this member and try again."
+            } else {
+                "The removal notice could not be queued, and the old roster could not be confirmed on disk. Keep NeaRer open and retry after checking the group."
+            }
+            return
         }
+
+        // Publish the smaller roster only after the removed identity has a durable
+        // private notice waiting in its own recipient-bound outbox.
+        sendGroupMembers(code, updated.memberPeerIds.toSet())
+        communityNotice = "Member removed. The private removal notice is safely queued for that NeaRer ID, even if the person is offline. The remaining members' updated roster is queued too."
     }
 
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null) {
