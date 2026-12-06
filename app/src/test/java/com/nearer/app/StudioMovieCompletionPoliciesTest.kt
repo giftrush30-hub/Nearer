@@ -67,4 +67,8 @@ class StudioMovieExportPerformancePolicyTest {
     @Test fun doesNotWarnForHealthyDiagnosticSnapshot() {
         assertTrue(StudioMovieExportPerformancePolicy.warnings(1, 512L * 1024L * 1024L, 10_000L).isEmpty())
     }
+    @Test fun reportsWhenExportTakesMoreThanTwiceMovieDuration() {
+        assertEquals(1, StudioMovieExportPerformancePolicy.slowExportWarnings(25_000L, 10_000L).size)
+        assertTrue(StudioMovieExportPerformancePolicy.slowExportWarnings(15_000L, 10_000L).isEmpty())
+    }
 }
