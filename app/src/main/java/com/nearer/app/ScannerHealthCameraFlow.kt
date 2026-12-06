@@ -52,7 +52,6 @@ import com.google.mlkit.vision.face.FaceDetectorOptions
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 private data class HealthCameraPrompt(val title: String, val instruction: String, val captureLabel: String)
 
@@ -101,7 +100,8 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
             onDispose { }
         } else {
             val providerFuture = ProcessCameraProvider.getInstance(context)
-            var provider: ProcessCameraProvider? = null\n            var effectActive = true
+            var provider: ProcessCameraProvider? = null
+            var effectActive = true
             val previewUseCase = Preview.Builder().build()
             val captureUseCase = ImageCapture.Builder()
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
