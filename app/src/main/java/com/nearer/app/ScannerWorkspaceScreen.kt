@@ -162,7 +162,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("CAPTURE A PAGE AS PDF", fontWeight = FontWeight.Bold) }
+                ) { Text("SCAN PAGES TO PDF", fontWeight = FontWeight.Bold) }
                 Text(
                     "Capture several pages, remove or rotate the last page, make one PDF, and export it using your phone’s file picker.",
                     color = NeaRerPalette.TextMuted,
