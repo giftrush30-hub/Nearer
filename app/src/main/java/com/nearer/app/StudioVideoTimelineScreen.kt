@@ -973,6 +973,85 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
 
     val activePreviewPlayer: Player = if (useCompositionPreview) compositionPlayer else player
+    val movieClipDurations = remember(clips.toList()) { clips.map { it.timelineDurationMs } }
+    val movieDurationForScrub = remember(movieClipDurations) {
+        StudioMovieTimelineNavigation.durationMs(movieClipDurations)
+    }
+    var previewTimelinePositionMs by remember(projectId) { mutableStateOf(0L) }
+
+    fun currentMoviePositionMs(): Long {
+        if (activePreviewPlayer === compositionPlayer) {
+            return activePreviewPlayer.currentPosition.coerceIn(0L, movieDurationForScrub)
+        }
+        val index = activePreviewPlayer.currentMediaItemIndex
+        if (index < 0) return 0L
+        val before = movieClipDurations.take(index).sum()
+        return (before + activePreviewPlayer.currentPosition).coerceIn(0L, movieDurationForScrub)
+    }
+
+    fun seekMovieTimeline(requestedMs: Long) {
+        if (movieClipDurations.isEmpty()) return
+        val location = StudioMovieTimelineNavigation.locate(requestedMs, movieClipDurations) ?: return
+        if (activePreviewPlayer === compositionPlayer) {
+            compositionPlayer.seekTo(0, location.moviePositionMs)
+        } else {
+            player.seekTo(location.clipIndex, location.clipPositionMs)
+        }
+        previewTimelinePositionMs = location.moviePositionMs
+    }
+
+    LaunchedEffect(activePreviewPlayer, movieClipDurations) {
+        while (true) {
+            previewTimelinePositionMs = currentMoviePositionMs()
+            delay(80L)
+        }
+    }
+
+    // Extra local audio lanes are previewed by bounded, independent platform players and
+    // continuously aligned to the movie playhead. Export still mixes every valid lane.
+    val previewAudioCues = remember(multiTrackProject) {
+        StudioMoviePreviewAudioPolicy.cues(multiTrackProject.tracks)
+    }
+    LaunchedEffect(activePreviewPlayer, previewAudioCues) {
+        val lanePlayers = previewAudioCues.map { cue ->
+            ExoPlayer.Builder(context).build().also { lanePlayer ->
+                lanePlayer.setMediaItem(
+                    MediaItem.Builder().setUri(Uri.parse(cue.sourceUri))
+                        .setClippingConfiguration(
+                            MediaItem.ClippingConfiguration.Builder()
+                                .setStartPositionMs(cue.sourceInMs)
+                                .setEndPositionMs(cue.sourceOutMs)
+                                .build()
+                        ).build()
+                )
+                lanePlayer.setPlaybackSpeed(cue.playbackSpeed)
+                lanePlayer.volume = cue.volume
+                lanePlayer.prepare()
+            }
+        }
+        try {
+            while (true) {
+                val moviePosition = currentMoviePositionMs()
+                previewAudioCues.forEachIndexed { index, cue ->
+                    val lanePlayer = lanePlayers[index]
+                    val sourcePosition = StudioMoviePreviewAudioPolicy.sourcePositionMs(cue, moviePosition)
+                    if (sourcePosition == null || !activePreviewPlayer.isPlaying) {
+                        lanePlayer.playWhenReady = false
+                    } else if (lanePlayer.playbackState == Player.STATE_READY) {
+                        val relativePosition = (sourcePosition - cue.sourceInMs).coerceAtLeast(0L)
+                        if (kotlin.math.abs(lanePlayer.currentPosition - relativePosition) > 120L) {
+                            lanePlayer.seekTo(relativePosition)
+                        }
+                        lanePlayer.volume = cue.volume.coerceIn(0f, 1f)
+                        lanePlayer.playWhenReady = true
+                    }
+                }
+                delay(40L)
+            }
+        } finally {
+            lanePlayers.forEach { it.release() }
+        }
+    }
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selected ->
         selected.forEach { uri ->
@@ -1620,6 +1699,49 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         if (clips.isNotEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("MOVIE PLAYHEAD", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("${formatStudioTimelineTime(previewTimelinePositionMs)} / ${formatStudioTimelineTime(movieDurationForScrub)}",
+                            color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                        val total = movieDurationForScrub.coerceAtLeast(1L).toFloat()
+                        val y = size.height * 0.62f
+                        for (tick in 0..20) {
+                            val x = size.width * tick / 20f
+                            val major = tick % 5 == 0
+                            drawLine(
+                                color = if (major) Gold else Muted,
+                                start = androidx.compose.ui.geometry.Offset(x, y - if (major) 9.dp.toPx() else 4.dp.toPx()),
+                                end = androidx.compose.ui.geometry.Offset(x, y + 4.dp.toPx()),
+                                strokeWidth = if (major) 1.5.dp.toPx() else 1.dp.toPx()
+                            )
+                        }
+                        val playheadX = size.width * (previewTimelinePositionMs / total).coerceIn(0f, 1f)
+                        drawLine(Gold, androidx.compose.ui.geometry.Offset(playheadX, 0f),
+                            androidx.compose.ui.geometry.Offset(playheadX, size.height), strokeWidth = 2.dp.toPx())
+                    }
+                    Slider(
+                        value = previewTimelinePositionMs.coerceIn(0L, movieDurationForScrub.coerceAtLeast(1L)).toFloat(),
+                        onValueChange = { seekMovieTimeline(it.toLong()) },
+                        valueRange = 0f..movieDurationForScrub.coerceAtLeast(1L).toFloat()
+                    )
+                    val previewFps = 30
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, -1, movieDurationForScrub)) },
+                            modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+                            Text("− 1 FRAME", fontSize = 9.sp)
+                        }
+                        Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, 1, movieDurationForScrub)) },
+                            modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                            Text("+ 1 FRAME", fontSize = 9.sp)
+                        }
+                    }
+                    Text("Frame stepping is currently set to 30 fps in the editor preview.", color = Muted, fontSize = 9.sp)
+                }
+            }
             Box(Modifier.fillMaxWidth().height(190.dp)) {
                 AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = activePreviewPlayer; useController = true } },
                     update = { it.player = activePreviewPlayer }, modifier = Modifier.fillMaxSize())
@@ -1896,6 +2018,68 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             enabled = maxStartMs > 0L,
                                             valueRange = 0f..maxStartMs.coerceAtLeast(1L).toFloat()
                                         )
+                                        Text("TRIM START · ${audioItem.sourceInMs / 1_000L}s", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.sourceInMs.toFloat(),
+                                            onValueChange = { sourceIn ->
+                                                val safeIn = sourceIn.toLong().coerceIn(0L, (audioItem.sourceOutMs - 1L).coerceAtLeast(0L))
+                                                val updated = StudioMultiTrackEditor.trimItem(
+                                                    multiTrackProject, track.id, audioItem.id, safeIn, audioItem.sourceOutMs
+                                                )
+                                                if (updated != null) { multiTrackProject = updated; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio trim could not be saved." }
+                                            },
+                                            enabled = audioItem.sourceOutMs - audioItem.sourceInMs > 1L,
+                                            valueRange = 0f..(audioItem.sourceOutMs - 1L).coerceAtLeast(1L).toFloat()
+                                        )
+                                        Text("TRIM END · ${audioItem.sourceOutMs / 1_000L}s", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.sourceOutMs.toFloat(),
+                                            onValueChange = { sourceOut ->
+                                                val safeOut = sourceOut.toLong().coerceIn(audioItem.sourceInMs + 1L, audioItem.sourceOutMs)
+                                                val updated = StudioMultiTrackEditor.trimItem(
+                                                    multiTrackProject, track.id, audioItem.id, audioItem.sourceInMs, safeOut
+                                                )
+                                                if (updated != null) { multiTrackProject = updated; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio trim could not be saved." }
+                                            },
+                                            enabled = audioItem.sourceOutMs - audioItem.sourceInMs > 1L,
+                                            valueRange = (audioItem.sourceInMs + 1L).toFloat()..audioItem.sourceOutMs.toFloat()
+                                        )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = {
+                                                    val midpoint = audioItem.sourceInMs + (audioItem.sourceOutMs - audioItem.sourceInMs) / 2L
+                                                    val split = StudioMultiTrackEditor.splitItem(multiTrackProject, track.id, audioItem.id, midpoint)
+                                                    if (split != null) {
+                                                        multiTrackProject = split
+                                                        exported = null
+                                                        exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(split) }) message = "The split audio clips could not be saved." }
+                                                    }
+                                                },
+                                                enabled = audioItem.sourceOutMs - audioItem.sourceInMs > 1L,
+                                                modifier = Modifier.weight(1f),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                                            ) { Text("SPLIT CLIP", fontSize = 9.sp) }
+                                            Button(
+                                                onClick = {
+                                                    val removed = StudioMultiTrackEditor.removeItem(multiTrackProject, track.id, audioItem.id)
+                                                    if (removed != null) {
+                                                        multiTrackProject = removed
+                                                        exported = null
+                                                        exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(removed) }) message = "The audio clip removal could not be saved." }
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Muted)
+                                            ) { Text("REMOVE CLIP", fontSize = 9.sp) }
+                                        }
                                         Text("VOLUME · ${(audioItem.volume.coerceIn(0f, 1f) * 100).toInt()}%", color = Muted, fontSize = 9.sp)
                                         Slider(
                                             value = audioItem.volume.coerceIn(0f, 1f),
