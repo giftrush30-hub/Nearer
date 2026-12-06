@@ -134,3 +134,10 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - Group removal additionally rejects missing or malformed owner/member identities before comparing them, so two absent values cannot accidentally compare as a valid match.
 - This closes a consistency gap between the already-normalized owner/member checks used by outbound group management and the inbound control-packet validation path.
 - Exact-head CI is required for these latest changes. No merge or physical-phone test is claimed.
+
+
+## Stable peer identity input hardening — 2026-12-06
+
+- `ChatPrivacyPolicy.normalizePeerId` now rejects ISO control characters in addition to whitespace, blank values and overlong IDs. Protocol identity comparisons and profile/contact-request policy therefore cannot accept embedded NUL, DEL or other control characters as stable peer identifiers.
+- Added JVM policy coverage for case normalization, surrounding whitespace, embedded NUL, DEL, newline and overlong identities.
+- This is defensive input validation; it does not add profile sync, remote disappearing-message deletion, or a unified sent/received media catalogue.
