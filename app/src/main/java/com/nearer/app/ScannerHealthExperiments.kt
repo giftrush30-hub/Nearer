@@ -57,7 +57,7 @@ internal fun ScannerPulseCheck(onClose: () -> Unit) {
     var view by remember { mutableStateOf<PreviewView?>(null) }
     var message by remember { mutableStateOf("Rest your hand. Gently cover the rear camera lens with your fingertip.") }
     var estimate by remember { mutableStateOf<ScannerPulseEstimate?>(null) }
-    var cameraReady by remember { mutableStateOf(false) }
+    var cameraReady by remember { mutableStateOf(false) }\n    var savedPulseNote by remember { mutableStateOf(false) }\n    val healthRecordStore = remember(context) { ScannerHealthRecordStore(File(context.filesDir, "health-records")) }
     val executor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
     val analyzer = remember { ScannerPulseFrameAnalyzer(onEstimate = { result ->
@@ -113,9 +113,17 @@ internal fun ScannerPulseCheck(onClose: () -> Unit) {
                 }
             }
             Text(message, color = NeaRerPalette.Mint, fontSize = 13.sp)
-            estimate?.beatsPerMinute?.let {
-                Text("Rough estimate: $it beats per minute", color = NeaRerPalette.Gold, fontSize = 22.sp)
+            estimate?.beatsPerMinute?.let { bpm ->
+                Text("Rough estimate: $bpm beats per minute", color = NeaRerPalette.Gold, fontSize = 22.sp)
                 Text("This is experimental and not a medical reading. It is not an ECG and cannot check blood pressure or oxygen.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                Button(onClick = {
+                    savedPulseNote = healthRecordStore.save(ScannerHealthRecord(
+                        examination = "Experimental camera pulse estimate",
+                        notes = "$bpm beats per minute",
+                        observations = "Estimated from a short fingertip camera signal. Not clinically validated and not a diagnosis."
+                    ))
+                    message = if (savedPulseNote) "Estimate saved privately in your health notes." else "Could not save this estimate."
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("SAVE ESTIMATE PRIVATELY") }
             }
             Button(onClick = { analyzer.reset(); estimate = null; message = "Measuring again. Keep still and cover the lens gently." }, enabled = cameraReady, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("TRY AGAIN") }
             Button(onClick = onClose, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("CLOSE") }
