@@ -172,7 +172,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }.getOrDefault(false)
         val unavailable = withContext(Dispatchers.IO) { clipUris.filterNot(::hasReadableSource).toSet() }
-        val audioMissing = audioUri != null && withContext(Dispatchers.IO) { !hasReadableSource(audioUri) }
+        val audioMissing = audioUri?.let { source -> withContext(Dispatchers.IO) { !hasReadableSource(source) } } ?: false
         unavailableClipUris = unavailable
         backgroundAudioUnavailable = audioMissing
     }
