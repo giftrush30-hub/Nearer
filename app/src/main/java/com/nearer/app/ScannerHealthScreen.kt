@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.util.Locale
+import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 @Composable
@@ -70,6 +71,12 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
     var breathCount by remember { mutableIntStateOf(0) }
     var breathResult by remember { mutableIntStateOf(-1) }
     var symptomNote by remember { mutableStateOf("") }
+    var privateHealthNote by remember { mutableStateOf("") }
+    var savedHealthRecords by remember { mutableStateOf<List<ScannerHealthRecord>>(emptyList()) }
+    var recordMessage by remember { mutableStateOf("") }
+    val healthRecordStore = remember(context) { ScannerHealthRecordStore(File(context.filesDir, "health-records")) }
+
+    LaunchedEffect(healthRecordStore) { savedHealthRecords = healthRecordStore.list() }
 
     LaunchedEffect(breathing) {
         if (breathing) {
@@ -78,7 +85,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                 secondsLeft -= 1
             }
             breathing = false
-            breathResult = ScannerBreathingRate.breathsPerMinute(breathCount) ?: -1
+            breathResult = ScannerBreathingTools.perMinute(breathCount, 30) ?: -1
         }
     }
 
@@ -158,7 +165,41 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
             }
             Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Still being developed or validated", color = NeaRerPalette.Gold, fontSize = 13.sp)
+                    Text("My private health notes", color = NeaRerPalette.Gold, fontSize = 16.sp)
+                    Text("Write down what you noticed or what you want to discuss with a health professional. Notes stay on this phone and are encrypted.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedTextField(
+                        value = privateHealthNote, onValueChange = { privateHealthNote = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Your note") },
+                        placeholder = { Text("For example: when it started and how I feel…") }, minLines = 2
+                    )
+                    Button(
+                        onClick = {
+                            val note = privateHealthNote.trim()
+                            if (note.isNotEmpty()) {
+                                val saved = healthRecordStore.save(ScannerHealthRecord(examination = "Personal health note", notes = note))
+                                savedHealthRecords = healthRecordStore.list()
+                                recordMessage = if (saved) "Saved privately on this phone." else "Could not save this note. Please try again."
+                                if (saved) privateHealthNote = ""
+                            }
+                        },
+                        enabled = privateHealthNote.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                    ) { Text("SAVE MY NOTE") }
+                    if (recordMessage.isNotBlank()) Text(recordMessage, color = NeaRerPalette.Mint, fontSize = 11.sp)
+                    savedHealthRecords.forEach { record ->
+                        Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(record.examination, color = NeaRerPalette.Gold, fontSize = 12.sp)
+                                Text(record.notes, color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
+                                Text(record.status, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                                Button(
+                                    onClick = { healthRecordStore.delete(record.id); savedHealthRecords = healthRecordStore.list() },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+                                ) { Text("DELETE NOTE") }
+                            }
+                        }
+                    }
+                                        Text("Still being developed or validated", color = NeaRerPalette.Gold, fontSize = 13.sp)
                     Text("Camera-and-flash pulse estimation, guided cough and voice capture, automatic face/skin observations, eye movement, tremor, posture, balance and circulation checks are not available yet. These require more work and safety testing. They will not be presented as medical results until their safety and accuracy are properly checked.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
