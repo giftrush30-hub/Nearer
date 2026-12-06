@@ -39,15 +39,15 @@ internal object StudioMultiTrackAudioCueAdapter {
                     item.sourceOutMs <= item.sourceInMs ||
                     item.timelineEndMs > StudioRenderPlanBuilder.MAX_DURATION_MS) {
                     errors += "${track.name}: an audio clip has an invalid trim or timeline position."
-                    return@forEach
+                    return@itemLoop
                 }
                 if (!item.volume.isFinite() || item.volume !in 0f..1f) {
                     errors += "${track.name}: audio volume must be between 0% and 100% for movie export."
-                    return@forEach
+                    return@itemLoop
                 }
                 if (!item.playbackSpeed.isFinite() || item.playbackSpeed !in 0.25f..4f) {
                     errors += "${track.name}: audio speed must be between 0.25x and 4x."
-                    return@forEach
+                    return@itemLoop
                 }
                 cues += StudioAudioMixCue(
                     id = "lane:${track.id}:${item.id}",
