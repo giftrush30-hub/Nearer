@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -165,6 +167,22 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("Your design stays on this phone. Nothing is uploaded.") }
     var exportedFile by remember { mutableStateOf<File?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    val saveCopyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { destination ->
+        val source = exportedFile
+        if (destination != null && source != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val output = context.contentResolver.openOutputStream(destination)
+                            ?: error("The selected save location is unavailable.")
+                        source.inputStream().use { input -> output.use { input.copyTo(it) } }
+                    }.isSuccess
+                }
+                status = if (saved) "A copy of your PNG was saved to the folder you chose."
+                    else "Could not save the PNG there. Choose another folder and try again."
+            }
+        }
+    }
     val preview = remember(template, palette, title, subtitle, body, footer) {
         val previewHeight = if (template == StudioGraphicsTemplate.POSTER) 450 else 320
         val previewWidth = (previewHeight * template.ratio).toInt().coerceAtLeast(320)
@@ -272,6 +290,11 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
 
         Text(status, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         exportedFile?.let { file ->
+            Button(
+                onClick = { saveCopyLauncher.launch("NeaRer_Graphic_Design.png") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
+            ) { Text("SAVE A COPY TO YOUR PHONE", fontWeight = FontWeight.Bold) }
             Button(
                 onClick = {
                     runCatching {
