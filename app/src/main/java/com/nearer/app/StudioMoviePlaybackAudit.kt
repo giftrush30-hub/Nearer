@@ -20,7 +20,7 @@ internal object StudioMoviePlaybackAudit {
     private const val TIMEOUT_US = 10_000L
     private const val MAX_IDLE_POLLS = 500
 
-    fun validate(file: File): StudioMoviePlaybackAuditResult {
+    fun validate(file: File, requireAudioTrack: Boolean = true): StudioMoviePlaybackAuditResult {
         require(file.isFile && file.length() > 0L) { "The final movie is missing or empty." }
         val extractor = MediaExtractor()
         val videoDuration: Long
@@ -32,15 +32,16 @@ internal object StudioMoviePlaybackAudit {
             } ?: error("The final movie has no video track.")
             val audio = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: error("The final movie has no audio track.")
+            }
+            require(audio != null || !requireAudioTrack) { "The final movie has no audio track." }
             videoDuration = extractor.getTrackFormat(video).durationUs()
-            audioDuration = extractor.getTrackFormat(audio).durationUs()
+            audioDuration = audio?.let { extractor.getTrackFormat(it).durationUs() } ?: 0L
         } finally { extractor.release() }
-        require(videoDuration > 0L && audioDuration > 0L) { "The final movie's audio or video duration could not be read." }
+        require(videoDuration > 0L && (!requireAudioTrack || audioDuration > 0L)) { "The final movie's audio or video duration could not be read." }
         val frames = decodeVideoCheckpoints(file, videoDuration)
-        val audioBuffers = decodeAudioWindow(file, audioDuration)
+        val audioBuffers = if (audioDuration > 0L) decodeAudioWindow(file, audioDuration) else 0
         require(frames > 0) { "Android could not decode a video frame from the final movie." }
-        require(audioBuffers > 0) { "Android could not decode audio from the final movie." }
+        if (requireAudioTrack) require(audioBuffers > 0) { "Android could not decode audio from the final movie." }
         return StudioMoviePlaybackAuditResult(frames, audioBuffers, videoDuration, audioDuration)
     }
 
