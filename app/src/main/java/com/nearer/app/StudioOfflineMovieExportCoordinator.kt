@@ -136,6 +136,7 @@ internal object StudioOfflineMovieExportCoordinator {
                     } finally { retriever.release() }
                     val validationErrors = StudioExportOutputValidator.validate(facts, request.minimumDurationMs)
                     check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
+                    StudioMoviePlaybackAudit.validate(temporary, requireAudioTrack = false)
                     Pair(facts.durationMs, temporary.length())
                 }
             }
