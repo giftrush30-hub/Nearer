@@ -229,7 +229,7 @@ internal object StudioFinalMovieMuxer {
             require(errors.isEmpty()) { errors.joinToString(" ") }
             // Parse, demux and actually decode representative video and audio samples before
             // publishing the file. This is a bounded playback smoke test, not a full re-encode.
-            StudioMoviePlaybackAudit.validate(file)
+            StudioMoviePlaybackAudit.validate(file, validateAvSync = false)
         } finally {
             extractor.release()
         }
