@@ -949,3 +949,15 @@ The actual Share Hub and chat surfaces now have a further presentation pass:
 ### Evidence boundary after this pass
 
 The two Compose files were updated on the Share design branch and their resulting source was fetched back for inspection. This confirms the source edits, not a successful Android build, screenshot review, accessibility audit or physical-phone visual sign-off. Share remains a draft PR and must not be described as merged to main or release-ready.
+## 36. Live transfer cards — in-chat presentation
+
+The in-chat send and receive states now use matching compact cards rather than loose progress text:
+
+- A clear direction marker and plain-language heading distinguish sending from receiving.
+- The file name is shown on incoming transfers, and the live percentage is displayed beside the heading.
+- Progress bars are clamped to the 0–100% display range so unexpected values cannot visually overrun the track.
+- Current and average transfer rates remain available as supporting detail; peak rate remains visible for outgoing transfers.
+- Pause/Continue and Cancel remain grouped with the outgoing transfer they affect. Paused copy stays explicit.
+- Incoming and outgoing cards use the existing NeaRer panel, mint and gold palette.
+
+This is a presentation-only change. It does not change transport progress, transfer persistence, pause/resume behavior, cancellation semantics or completion verification. The displayed percentage is the current progress value supplied by the existing transfer state; it is not an independent verification of saved receipt.
