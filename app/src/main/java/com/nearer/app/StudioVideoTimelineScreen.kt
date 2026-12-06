@@ -2029,7 +2029,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                         clips.add(
                                                             StudioVideoClip(
                                                                 Uri.fromFile(file), "Freeze frame · ${selectedClip.name}",
-                                                                30_000L, isImage = true, isFreezeFrame = true
+                                                                30_000L, outMs = 3_000L, isImage = true, isFreezeFrame = true
                                                             )
                                                         )
                                                         exported = null
