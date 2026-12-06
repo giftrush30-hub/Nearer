@@ -668,3 +668,98 @@ History should make it easy to answer three questions: what happened, who was in
 ### Design-only implementation boundary
 
 This batch is visual design work: hierarchy, typography, card treatments, labels, empty-state direction and interaction presentation. It must not be described as completing transport logic, identity security, persistence, permissions, navigation wiring, test coverage or physical-device validation. Those are separate engineering/release tasks.
+
+
+## 25. The complete send journey — one calm, guided path
+
+The sender should always understand what happens next. Keep the journey in this order:
+
+1. **Choose files** — the File Centre opens in the category the user selected. Keep the send basket visible and persistent.
+2. **Review your selection** — show file names, type, individual size where available, total size, and a clear remove action. Explain that the original files are not changed.
+3. **Choose who receives it** — nearby phones are the easiest route. Group sharing is a deliberate secondary choice. Computer sharing stays in its own clearly labelled route.
+4. **Wait for the other person** — show the selected recipient's name and a simple waiting state. Never show a progress bar before the recipient accepts.
+5. **Confirm the share** — the sender sees the recipient and file summary. The receiver sees who is sending, what is being offered and the total size before accepting.
+6. **Send** — show real progress, not decorative motion. For multiple files, show the current file and the overall batch state.
+7. **Finish clearly** — distinguish “Saved on their phone” from “Sent” or “Request delivered”. A completion screen must be backed by a verified receipt.
+8. **Next step** — offer “Send more”, “View received files” or “Back to Share”, according to the direction of the transfer.
+
+The primary action should be one clear button at each stage. Do not place several equally bright buttons side by side. Back navigation should preserve a valid selection, but a cancelled or expired session must be described honestly.
+
+## 26. Nearby discovery — visual states and trust
+
+Design the nearby panel as a friendly invitation, not a technical scanner.
+
+- **Ready:** quiet radar illustration, “Ready to find nearby phones”, and one obvious “Find nearby phones” action.
+- **Looking:** soft expanding rings and a short line: “Looking for phones nearby…”. Animate only while discovery is genuinely active.
+- **Found:** each phone appears as a distinct rounded row with a readable device name, a simple device symbol and a “Connect” action. Avoid exposing raw endpoint IDs.
+- **Connecting:** keep the chosen phone visible and say “Connecting to [device]…”. Do not imply that the other person has accepted a file offer.
+- **Connected:** show a restrained mint status and “Ready to share”. Do not use a green success treatment for a connection that is only tentative.
+- **Nothing found:** “No phones found yet” with practical hints: keep both phones nearby, keep NeaRer open, and try again.
+- **Connection lost:** freeze the discovery/transfer illusion and explain that the phone is no longer connected. Offer a genuine retry action only where the existing state owner supports it.
+- **Permission needed:** name the permission in ordinary words, explain why it is needed, and offer the Android permission action. Never disguise a permission block as an empty nearby list.
+
+A nearby phone is not automatically trusted. Keep the sender/receiver confirmation step visible and separate from discovery.
+
+## 27. Group sharing — one person at a time, one clear overview
+
+The group experience has two levels:
+
+**Before sending**
+- Show a heading such as “Share with a group” and explain that each person can accept or decline.
+- List connected people with readable names, selection controls and a visible selected count.
+- Keep “Choose files” disabled until at least one person is selected.
+- Before starting, show the final recipient list and the file summary. Let the sender remove a person from the list.
+
+**During sending**
+- Give each person an individual card with their name, current state, progress and relevant action.
+- Use distinct plain-language states: “Waiting for them”, “Declined”, “Connecting”, “Sending”, “Paused”, “Saved” and “Not sent”.
+- One person's failure must not make the whole group look failed. One person's success must not imply that everyone received the files.
+- Keep a compact group summary above the individual rows: for example, “2 of 3 people saved the files” only when those results are confirmed.
+- Never make the user guess which recipient a Pause, Continue or Retry action affects.
+
+**After sending**
+- Present a per-person result list and an honest overall summary.
+- A declined or disconnected person remains visibly separate from recipients whose files were saved.
+- Offer a retry only for recipients and transfer states that the existing implementation can safely retry.
+
+## 28. Phone-to-computer — a guided, security-conscious presentation
+
+Keep this as a separate route within Share, not a competing home-screen action.
+
+The screen should teach the user in two numbered steps:
+
+1. **Connect the computer:** show the temporary Wi-Fi name, password when present, and a large scannable Wi-Fi code. Include a manual fallback.
+2. **Open the share page:** show the local web address as readable text and a separate large page code. Explain that the computer must be able to reach the phone over the temporary Wi-Fi or supported local network.
+
+Before opening access, show which files are being shared and how many. While the session is active, keep a prominent “Stop sharing” action and a clear active-session indicator. After stopping, return to a calm closed state.
+
+Security copy must be readable and visible before the user shares: people with the required network access and page address may be able to download the selected files. Do not call the route private, encrypted, authenticated or secure unless the actual implementation has been reviewed and proves those properties. QR codes are a convenience, not a security boundary. Never imply that the computer route works over the public internet.
+
+## 29. Empty, loading, blocked and recovery states — final screen coverage
+
+Every Share destination needs a designed state for each condition that can occur:
+
+| Area | Empty / first use | Loading / waiting | Problem / recovery |
+|---|---|---|---|
+| File Centre | No matching files; explain how to add or locate files | “Looking through selected files…” only while loading | Permission or storage issue with a clear Android/settings route |
+| Nearby | No phones found with practical hints | Discovery indicator tied to real discovery | Connection lost, permission blocked, retry only when supported |
+| Send basket | “No files chosen yet” and a route back to categories | Preparing selected files | Missing or moved source file; ask the user to choose it again |
+| Recipient approval | Explain that no request has arrived yet | Waiting for the other person | Declined, expired or cancelled request shown distinctly |
+| Transfer | No active transfer | Actual measured progress | Paused, interrupted, failed or verification issue with honest next steps |
+| Group share | No recipients selected | Separate waiting/progress per person | One recipient failing must not hide other outcomes |
+| Computer share | No active computer session | Creating/opening a session only while that is true | Session stopped, expired, unsupported Wi-Fi or permission issue |
+| Received Files | “Files you receive will appear here” | Reading the local received-file list | File missing, unavailable or unable to open; preserve delete vs history distinctions |
+| History | “Your recent shares will appear here” | Loading saved local history | History unavailable is not the same as no history |
+
+### Final visual quality gate
+
+- Every important action is easy to tap and has a clear verb.
+- Every screen has one obvious heading and one obvious next action.
+- Selected, disabled, waiting, active, paused, complete and failed states are visually distinct.
+- Text remains readable on smaller Android phones and does not depend on colour alone.
+- Gold is reserved for primary actions and meaningful emphasis; mint is reserved for confirmed positive states.
+- Empty states teach the next step instead of showing a blank panel.
+- Motion stops or becomes still when the related activity stops.
+- No screen promises a capability that its underlying state does not confirm.
+
+This is a design specification and presentation pass. It does not certify transport security, cross-device compatibility, QR/session behaviour, file persistence, permissions, or release readiness.
