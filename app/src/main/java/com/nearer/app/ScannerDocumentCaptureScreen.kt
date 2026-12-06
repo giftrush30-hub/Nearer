@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +60,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var savedPath by remember { mutableStateOf<String?>(null) }
     val pages = remember { mutableStateListOf<File>() }
+    var selectedPageIndex by remember { mutableIntStateOf(-1) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val previewView = remember {
         PreviewView(context).apply {
@@ -149,6 +153,23 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
             }
         }
         Text("Pages added: ${pages.size}", color = NeaRerPalette.Gold, fontSize = 13.sp)
+        if (pages.isNotEmpty()) {
+            Text("Tap a page number to choose which page to edit or move.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                pages.forEachIndexed { index, _ ->
+                    Button(
+                        onClick = { selectedPageIndex = index },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedPageIndex == index) NeaRerPalette.Gold else NeaRerPalette.Panel,
+                            contentColor = if (selectedPageIndex == index) NeaRerPalette.Midnight else NeaRerPalette.TextPrimary
+                        )
+                    ) { Text("PAGE ${index + 1}") }
+                }
+            }
+        }
         Text(status, color = NeaRerPalette.TextMuted, fontSize = 12.sp)
         savedPath?.let {
             Text("Your PDF is saved privately on this phone.", color = NeaRerPalette.Mint, fontSize = 12.sp)
@@ -168,7 +189,8 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                         ContextCompat.getMainExecutor(context).execute {
                             pages.add(photo)
-                            status = "Page ${pages.size} added. Turn to the next page or save your PDF."
+                            selectedPageIndex = pages.lastIndex
+                            status = "Page ${pages.size} added. You can choose and rearrange pages before saving."
                             busy = false
                         }
                     }
@@ -203,6 +225,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                         pageFiles.forEach { it.delete() }
                         ContextCompat.getMainExecutor(context).execute {
                             pages.clear()
+                            selectedPageIndex = -1
                             savedPath = pdf.absolutePath
                             status = "Done. Your ${pageFiles.size}-page PDF is ready."
                             busy = false
@@ -233,14 +256,14 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
 
         Button(
             onClick = {
-                val last = pages.lastOrNull() ?: return@Button
+                val page = pages.getOrNull(selectedPageIndex) ?: return@Button
                 busy = true
-                status = "Turning the last page…"
+                status = "Turning page ${selectedPageIndex + 1}…"
                 executor.execute {
                     try {
-                        ScannerPdfWriter.rotateImageFile(last)
+                        ScannerPdfWriter.rotateImageFile(page)
                         ContextCompat.getMainExecutor(context).execute {
-                            status = "Last page turned. It will appear this way in your PDF."
+                            status = "Page ${selectedPageIndex + 1} turned. It will appear this way in your PDF."
                             busy = false
                         }
                     } catch (_: Exception) {
@@ -254,20 +277,58 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
             enabled = pages.isNotEmpty() && !busy,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
-        ) { Text("ROTATE LAST PAGE") }
+        ) { Text("ROTATE SELECTED PAGE") }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    val index = selectedPageIndex
+                    if (index > 0 && index < pages.size) {
+                        val page = pages.removeAt(index)
+                        pages.add(index - 1, page)
+                        selectedPageIndex = index - 1
+                        status = "Page ${selectedPageIndex + 1} moved earlier."
+                    }
+                },
+                enabled = selectedPageIndex > 0 && selectedPageIndex < pages.size && !busy,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+            ) { Text("MOVE EARLIER") }
+            Button(
+                onClick = {
+                    val index = selectedPageIndex
+                    if (index >= 0 && index < pages.lastIndex) {
+                        val page = pages.removeAt(index)
+                        pages.add(index + 1, page)
+                        selectedPageIndex = index + 1
+                        status = "Page ${selectedPageIndex + 1} moved later."
+                    }
+                },
+                enabled = selectedPageIndex >= 0 && selectedPageIndex < pages.lastIndex && !busy,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+            ) { Text("MOVE LATER") }
+        }
 
         Button(
             onClick = {
-                pages.lastOrNull()?.let { last ->
-                    last.delete()
-                    pages.remove(last)
-                    status = "Last page removed. You have ${pages.size} page(s) left."
+                val index = selectedPageIndex
+                val page = pages.getOrNull(index)
+                if (page != null) {
+                    page.delete()
+                    pages.removeAt(index)
+                    selectedPageIndex = when {
+                        pages.isEmpty() -> -1
+                        index >= pages.size -> pages.lastIndex
+                        else -> index
+                    }
+                    status = "Page removed. You have ${pages.size} page(s) left."
                 }
             },
-            enabled = pages.isNotEmpty() && !busy,
+            enabled = selectedPageIndex in pages.indices && !busy,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
-        ) { Text("REMOVE LAST PAGE") }
+        ) { Text("REMOVE SELECTED PAGE") }
 
         Button(
             onClick = onBack,
