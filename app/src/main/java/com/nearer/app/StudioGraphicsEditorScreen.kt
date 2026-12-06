@@ -135,7 +135,7 @@ internal object StudioGraphicsRenderer {
             return if (actual.isFinite() && actual > 0f) actual
             else text.codePointCount(0, text.length) * paint.textSize * 0.55f
         }
-        value.trim().split(Regex("\\\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+        value.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
             if (measuredWidth(word) <= maxWidth) {
                 val previous = lines.lastOrNull()
                 val candidate = if (previous.isNullOrEmpty()) word else "$previous $word"
