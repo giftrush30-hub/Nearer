@@ -61,7 +61,9 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var status by remember { mutableStateOf("Place the page on a flat surface. Fit all four edges inside the frame.") }
     var busy by remember { mutableStateOf(false) }
-    var savedPath by remember { mutableStateOf<String?>(null) }
+    var selectedExportPath by remember { mutableStateOf<String?>(null) }
+    val savedDocuments = remember { mutableStateListOf<File>() }
+    val documentFolder = remember { File(context.filesDir, "scanner/documents") }
     val pages = remember { mutableStateListOf<File>() }
     var selectedPageIndex by remember { mutableIntStateOf(-1) }
     val executor = remember { Executors.newSingleThreadExecutor() }
@@ -73,7 +75,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
     }
     val providerFuture = remember { ProcessCameraProvider.getInstance(context) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destination: Uri? ->
-        val sourcePath = savedPath
+        val sourcePath = selectedExportPath
         if (destination != null && sourcePath != null) {
             busy = true
             status = "Copying your PDF to the folder you chose…"
@@ -99,6 +101,11 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         cameraAllowed = it
         if (!it) status = "Camera permission was not given. You can allow it in Android settings and try again."
+    }
+
+    LaunchedEffect(Unit) {
+        savedDocuments.clear()
+        savedDocuments.addAll(ScannerDocumentLibrary.listDocuments(documentFolder))
     }
 
     LaunchedEffect(cameraAllowed) {
@@ -174,16 +181,12 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
             }
         }
         Text(status, color = NeaRerPalette.TextMuted, fontSize = 12.sp)
-        savedPath?.let {
-            Text("Your PDF is saved privately on this phone.", color = NeaRerPalette.Mint, fontSize = 12.sp)
-            Text(it.substringAfterLast('/'), color = NeaRerPalette.TextPrimary, fontSize = 11.sp)
-        }
         Button(
             onClick = {
                 val capture = imageCapture ?: return@Button
                 busy = true
                 status = "Taking page ${pages.size + 1}…"
-                savedPath = null
+                selectedExportPath = null
                 val folder = File(context.filesDir, "scanner/documents").apply { mkdirs() }
                 val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
                 val photo = File(folder, "page_$stamp.jpg")
@@ -229,8 +232,9 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                         ContextCompat.getMainExecutor(context).execute {
                             pages.clear()
                             selectedPageIndex = -1
-                            savedPath = pdf.absolutePath
-                            status = "Done. Your ${pageFiles.size}-page PDF is ready."
+                            savedDocuments.removeAll { it.absolutePath == pdf.absolutePath }
+                            savedDocuments.add(0, pdf)
+                            status = "Done. Your ${pageFiles.size}-page PDF is ready and saved privately on this phone."
                             busy = false
                         }
                     } catch (_: Exception) {
@@ -247,15 +251,47 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Mint, contentColor = NeaRerPalette.Midnight)
         ) { Text("SAVE ALL PAGES AS ONE PDF") }
 
-        Button(
-            onClick = {
-                val currentPdf = savedPath ?: return@Button
-                exportLauncher.launch(File(currentPdf).name)
-            },
-            enabled = savedPath != null && !busy,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-        ) { Text("EXPORT PDF TO YOUR PHONE") }
+
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("MY SCANNED DOCUMENTS", color = NeaRerPalette.Gold, fontSize = 13.sp)
+                Text("PDFs stay in this app until you export or delete them.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                if (savedDocuments.isEmpty()) {
+                    Text("Your saved PDFs will appear here.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                } else {
+                    savedDocuments.forEach { document ->
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(document.nameWithoutExtension, color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
+                            Text(ScannerDocumentLibrary.describeSize(document.length()), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Button(
+                                    onClick = {
+                                        selectedExportPath = document.absolutePath
+                                        exportLauncher.launch(document.name)
+                                    },
+                                    enabled = !busy && document.isFile,
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                                ) { Text("EXPORT") }
+                                Button(
+                                    onClick = {
+                                        if (ScannerDocumentLibrary.deleteDocument(document)) {
+                                            savedDocuments.remove(document)
+                                            status = "Document deleted from this phone."
+                                        } else {
+                                            status = "We could not delete that document. Please try again."
+                                        }
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)
+                                ) { Text("DELETE") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         Button(
             onClick = {
