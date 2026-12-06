@@ -55,7 +55,7 @@ internal object StudioVideoProjectCodec {
                 .put("outMs", clip.outMs.coerceAtLeast(0L))
                 .put("isImage", clip.isImage)
                 .put("playbackSpeed", clip.playbackSpeed.coerceIn(0.25f, 4f))
-                .put("isFreezeFrame", clip.isFreezeFrame))
+                .put("isFreezeFrame", clip.isFreezeFrame && clip.isImage))
         }
         return root.put("clips", clips).toString()
     }
@@ -86,7 +86,7 @@ internal object StudioVideoProjectCodec {
                     if (duration <= 500L) continue
                     val inMs = item.optLong("inMs", 0L).coerceIn(0L, duration - 500L)
                     val outMs = item.optLong("outMs", duration).coerceIn(inMs + 500L, duration)
-                    add(StudioVideoClipState(uri, item.optString("name", "Video clip"), duration, inMs, outMs, item.optBoolean("isImage", false), item.optDouble("playbackSpeed", 1.0).toFloat().coerceIn(0.25f, 4f), item.optBoolean("isFreezeFrame", false)))
+                    add(StudioVideoClipState(uri, item.optString("name", "Video clip"), duration, inMs, outMs, item.optBoolean("isImage", false), item.optDouble("playbackSpeed", 1.0).toFloat().coerceIn(0.25f, 4f), item.optBoolean("isFreezeFrame", false) && item.optBoolean("isImage", false)))
                 }
             }.take(12)
             StudioVideoProjectLoadResult(
