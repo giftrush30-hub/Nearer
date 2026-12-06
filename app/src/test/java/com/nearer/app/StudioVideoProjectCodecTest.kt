@@ -32,6 +32,14 @@ class StudioVideoProjectCodecTest {
         val clips = (1..15).map { StudioVideoClipState("content://video/$it", "Clip $it", 1_000L, 0L, 1_000L) }
         assertEquals(12, StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(StudioVideoProjectState(clips, null, ""))).clips.size)
     }
+    @Test fun versionThreeProjectsDefaultToNormalPhotosNotFreezeFrames() {
+        val legacy = """{"version":3,"clips":[{"uri":"content://image/photo.jpg","name":"Photo","durationMs":5000,"inMs":0,"outMs":5000,"isImage":true,"playbackSpeed":1.0}]}"""
+        val restored = StudioVideoProjectCodec.decodeResult(legacy)
+        assertEquals(StudioVideoProjectLoadStatus.READY, restored.status)
+        assertTrue(restored.project.clips.single().isImage)
+        assertFalse(restored.project.clips.single().isFreezeFrame)
+    }
+
     @Test fun distinguishesNewProjectsFromUnsupportedAndCorruptSavedProjects() {
         val empty = StudioVideoProjectCodec.decodeResult(null)
         assertEquals(StudioVideoProjectLoadStatus.EMPTY, empty.status)
