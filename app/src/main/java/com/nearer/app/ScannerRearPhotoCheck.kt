@@ -148,7 +148,6 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
                         Text(item.second.replaceFirstChar { it.uppercase() }, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         Button(onClick = {
                             selectedPreviewId = item.first
-                            previewBitmap?.recycle()
                             previewBitmap = null
                             previewFile?.delete()
                             previewFile = null
@@ -177,8 +176,7 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
                         }, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("VIEW") }
                         Button(onClick = {
                             if (selectedPreviewId == item.first) {
-                                previewBitmap?.recycle()
-                                previewBitmap = null
+                                            previewBitmap = null
                                 previewFile?.delete()
                                 previewFile = null
                                 selectedPreviewId = null
@@ -190,6 +188,7 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
                 }
             }
             previewBitmap?.let { bitmap ->
+                DisposableEffect(bitmap) { onDispose { if (!bitmap.isRecycled) bitmap.recycle() } }
                 Text("PRIVATE PHOTO PREVIEW", color = NeaRerPalette.Gold, fontSize = 10.sp)
                 Image(bitmap = bitmap.asImageBitmap(), contentDescription = "Privately saved health photo", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(190.dp))
                 Button(onClick = {
@@ -209,7 +208,7 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
     DisposableEffect(Unit) {
         onDispose {
             executor.shutdown()
-            previewBitmap?.recycle()
+            selectedPreviewId = null
             previewFile?.delete()
         }
     }
