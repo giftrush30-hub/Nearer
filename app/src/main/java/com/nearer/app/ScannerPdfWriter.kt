@@ -48,7 +48,8 @@ internal object ScannerPdfWriter {
             rotated.recycle()
         }
     }
-\n    /** Loads each source separately and releases it immediately after drawing. */
+
+    /** Loads each source separately and releases it immediately after drawing. */
     fun writeImageFiles(imageFiles: List<File>, destination: File) {
         require(imageFiles.isNotEmpty()) { "Add at least one page first." }
         val document = PdfDocument()
