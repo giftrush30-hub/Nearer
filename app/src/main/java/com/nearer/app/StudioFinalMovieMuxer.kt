@@ -212,9 +212,11 @@ internal object StudioFinalMovieMuxer {
             val audioFormat = extractor.getTrackFormat(audioTracks.single())
             val videoAudit = inspectTrackSamples(extractor, videoTracks.single(), videoFormat)
             val audioAudit = inspectTrackSamples(extractor, audioTracks.single(), audioFormat)
-            val frameRate = if (videoFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) {
-                runCatching { videoFormat.getInteger(MediaFormat.KEY_FRAME_RATE) }.getOrDefault(30)
-            } else 30
+            val frameRate = StudioMovieFrameRateResolver.normalize(
+                if (videoFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                    runCatching { videoFormat.getInteger(MediaFormat.KEY_FRAME_RATE) }.getOrNull()
+                } else null
+            )
             val errors = StudioMp4TrackSampleValidator.validate(videoAudit, "video/") +
                 StudioMp4TrackSampleValidator.validate(audioAudit, "audio/") +
                 StudioMp4AvSyncPolicy.validate(
