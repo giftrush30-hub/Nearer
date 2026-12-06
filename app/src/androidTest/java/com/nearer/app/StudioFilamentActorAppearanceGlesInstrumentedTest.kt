@@ -73,6 +73,41 @@ class StudioFilamentActorAppearanceGlesInstrumentedTest {
     }
 
     @Test
+    fun featheredMaskProducesSoftEdgeAndFullCoverageAtItsCentre() = withGlContext {
+        val compositor = StudioFilamentActorAppearanceGlCompositor(3, 1)
+        val actorTexture = texture(
+            3, 1,
+            byteArrayOf(
+                255.toByte(), 0, 0, 255.toByte(),
+                255.toByte(), 0, 0, 255.toByte(),
+                255.toByte(), 0, 0, 255.toByte()
+            )
+        )
+        try {
+            clear(byteArrayOf(0, 0, 0, 255.toByte()))
+            val actor = movieActor(1f, StudioVisualBlendMode.NORMAL).copy(
+                mask = StudioFilamentActorMask(
+                    enabled = true,
+                    centerX = 0.5f,
+                    centerY = 0.5f,
+                    radiusX = 0.5f,
+                    radiusY = 1f,
+                    feather = 0.5f
+                )
+            )
+            compositor.composite(actorTexture, actor)
+            val edge = readPixel(0)
+            val centre = readPixel(1)
+            assertTrue("The mask centre should retain full actor coverage.", centre[0] >= 245)
+            assertTrue("The feathered edge should be partially covered.", edge[0] in 80..240)
+            assertEquals(255, edge[3])
+        } finally {
+            compositor.close()
+            GLES20.glDeleteTextures(1, intArrayOf(actorTexture), 0)
+        }
+    }
+
+    @Test
     fun zeroMaskCoverageLeavesTheBackdropUnchanged() = withGlContext {
         val compositor = StudioFilamentActorAppearanceGlCompositor(1, 1)
         val actorTexture = texture(1, 1, byteArrayOf(255.toByte(), 0, 0, 255.toByte()))
@@ -147,10 +182,10 @@ class StudioFilamentActorAppearanceGlesInstrumentedTest {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
     }
 
-    private fun readPixel(): IntArray {
+    private fun readPixel(x: Int = 0): IntArray {
         GLES20.glFinish()
         val pixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
-        GLES20.glReadPixels(0, 0, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixel)
+        GLES20.glReadPixels(x, 0, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixel)
         check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Could not read the GLES fixture pixel." }
         return IntArray(4) { pixel.get(it).toInt() and 0xFF }
     }
@@ -206,7 +241,7 @@ class StudioFilamentActorAppearanceGlesInstrumentedTest {
             check(context != EGL14.EGL_NO_CONTEXT) { "Could not create the GLES2 fixture context." }
             surface = EGL14.eglCreatePbufferSurface(
                 display, config,
-                intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0
+                intArrayOf(EGL14.EGL_WIDTH, 3, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0
             )
             check(surface != EGL14.EGL_NO_SURFACE) { "Could not create the EGL fixture surface." }
             check(EGL14.eglMakeCurrent(display, surface, surface, context)) {

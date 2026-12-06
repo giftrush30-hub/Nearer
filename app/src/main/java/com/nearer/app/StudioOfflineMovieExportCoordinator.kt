@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.VideoEncoderSettings
@@ -49,7 +50,9 @@ internal data class StudioOfflineMovieExportRequest(
     val allowTrimOptimization: Boolean = false,
     val expectedVideoHeight: Int? = null,
     /** Optional locally imported 3D scene, composited by Media3 during final video rendering. */
-    val filamentScene: StudioFilamentMovieScene? = null
+    val filamentScene: StudioFilamentMovieScene? = null,
+    /** Additional independent audio lanes from the movie timeline. */
+    val audioTracks: List<StudioTimelineTrack> = emptyList()
 )
 
 internal data class StudioOfflineMovieExportResult(
@@ -58,7 +61,10 @@ internal data class StudioOfflineMovieExportResult(
     val videoSamples: Long,
     val audioSamples: Long,
     val bytes: Long,
-    val warnings: List<String>
+    val warnings: List<String>,
+    val elapsedMs: Long = 0L,
+    val availableMemoryBytes: Long = 0L,
+    val thermalStatus: Int? = null
 )
 
 /**
@@ -78,6 +84,8 @@ internal object StudioOfflineMovieExportCoordinator {
         onProgress: (String, Int?) -> Unit = { _, _ -> }
     ): StudioOfflineMovieExportResult {
         val coroutineContext = currentCoroutineContext()
+        val exportStartedAtMs = SystemClock.elapsedRealtime()
+        val initialDeviceSnapshot = StudioMovieExportDeviceDiagnostics.capture(context)
         require(request.clips.isNotEmpty()) { "Add at least one video clip before exporting." }
         require(request.minimumDurationMs in 0L..StudioRenderPlanBuilder.MAX_DURATION_MS)
         require(request.outputFile.absoluteFile != request.workingDirectory.absoluteFile)
@@ -128,6 +136,7 @@ internal object StudioOfflineMovieExportCoordinator {
                     } finally { retriever.release() }
                     val validationErrors = StudioExportOutputValidator.validate(facts, request.minimumDurationMs)
                     check(validationErrors.isEmpty()) { validationErrors.joinToString(" ") }
+                    StudioMoviePlaybackAudit.validate(temporary, requireAudioTrack = false)
                     Pair(facts.durationMs, temporary.length())
                 }
             }
@@ -135,7 +144,10 @@ internal object StudioOfflineMovieExportCoordinator {
             return StudioOfflineMovieExportResult(
                 file = request.outputFile, durationMs = result.first,
                 videoSamples = 0L, audioSamples = 0L, bytes = result.second,
-                warnings = listOf("Fast save copied the original MP4 unchanged; no effects or edits were rendered.")
+                warnings = listOf("Fast save copied the original MP4 unchanged; no effects or edits were rendered."),
+                elapsedMs = (SystemClock.elapsedRealtime() - exportStartedAtMs).coerceAtLeast(0L),
+                availableMemoryBytes = StudioMovieExportDeviceDiagnostics.capture(context).availableMemoryBytes,
+                thermalStatus = StudioMovieExportDeviceDiagnostics.capture(context).thermalStatus
             )
         }
 
@@ -177,10 +189,20 @@ internal object StudioOfflineMovieExportCoordinator {
                 require(source.durationMs > 0L) { "Could not determine the background music duration." }
                 StudioMovieMusicInput(uri, source.durationMs, request.musicGain)
             }
-            val cuePlan = StudioMovieAudioCuePlanner.build(clipInputs, music, request.musicMuted)
+            val baseCuePlan = StudioMovieAudioCuePlanner.build(clipInputs, music, request.musicMuted)
+            val laneCuePlan = StudioMultiTrackAudioCueAdapter.build(
+                request.audioTracks,
+                maximumDurationMs = request.minimumDurationMs.takeIf { it > 0L }
+            )
+            val cuePlan = baseCuePlan.copy(
+                cues = baseCuePlan.cues + laneCuePlan.cues,
+                durationMs = maxOf(baseCuePlan.durationMs, laneCuePlan.durationMs),
+                warnings = baseCuePlan.warnings,
+                errors = (baseCuePlan.errors + laneCuePlan.errors).distinct()
+            )
             require(cuePlan.isValid) { cuePlan.errors.joinToString(" ") }
             val movieDurationMs = maxOf(cuePlan.durationMs, request.minimumDurationMs)
-            progress("Mixing original clip audio and music", 0)
+            progress("Mixing original clip audio, music and extra audio lanes", 0)
 
             val mixed = withContext(Dispatchers.IO) {
                 StudioOfflinePcmMixPipeline.render(
@@ -299,6 +321,22 @@ internal object StudioOfflineMovieExportCoordinator {
                 StudioAtomicFilePublisher.publishPrepared(staged, request.outputFile)
                 rendered.copy(file = request.outputFile, bytes = request.outputFile.length())
             }
+            val finalDeviceSnapshot = StudioMovieExportDeviceDiagnostics.capture(context)
+            val elapsedMs = (SystemClock.elapsedRealtime() - exportStartedAtMs).coerceAtLeast(0L)
+            val deviceWarnings = (
+                StudioMovieExportPerformancePolicy.warnings(
+                    initialDeviceSnapshot.thermalStatus,
+                    initialDeviceSnapshot.availableMemoryBytes,
+                    muxed.durationUs / 1_000L
+                ) + StudioMovieExportPerformancePolicy.warnings(
+                    finalDeviceSnapshot.thermalStatus,
+                    finalDeviceSnapshot.availableMemoryBytes,
+                    muxed.durationUs / 1_000L
+                )
+            ).distinct()
+            val speedWarning = StudioMovieExportPerformancePolicy.slowExportWarnings(
+                elapsedMs, muxed.durationUs / 1_000L
+            )
             progress("Movie export complete", 100)
             return StudioOfflineMovieExportResult(
                 file = muxed.file,
@@ -306,7 +344,11 @@ internal object StudioOfflineMovieExportCoordinator {
                 videoSamples = muxed.videoSamples,
                 audioSamples = muxed.audioSamples,
                 bytes = muxed.bytes,
-                warnings = cuePlan.warnings + if (request.transmuxVideo && !useVideoTransmux) listOf("Fast video joining was disabled because the selected visual effects must be rendered into the frames.") else emptyList()
+                warnings = cuePlan.warnings + deviceWarnings + speedWarning +
+                    if (request.transmuxVideo && !useVideoTransmux) listOf("Fast video joining was disabled because the selected visual effects must be rendered into the frames.") else emptyList(),
+                elapsedMs = elapsedMs,
+                availableMemoryBytes = finalDeviceSnapshot.availableMemoryBytes,
+                thermalStatus = finalDeviceSnapshot.thermalStatus
             )
         } finally {
             videoOnly.delete()

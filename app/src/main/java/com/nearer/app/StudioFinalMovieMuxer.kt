@@ -212,9 +212,24 @@ internal object StudioFinalMovieMuxer {
             val audioFormat = extractor.getTrackFormat(audioTracks.single())
             val videoAudit = inspectTrackSamples(extractor, videoTracks.single(), videoFormat)
             val audioAudit = inspectTrackSamples(extractor, audioTracks.single(), audioFormat)
+            val frameRate = StudioMovieFrameRateResolver.normalize(
+                if (videoFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                    runCatching { videoFormat.getInteger(MediaFormat.KEY_FRAME_RATE) }.getOrNull()
+                } else null
+            )
             val errors = StudioMp4TrackSampleValidator.validate(videoAudit, "video/") +
-                StudioMp4TrackSampleValidator.validate(audioAudit, "audio/")
+                StudioMp4TrackSampleValidator.validate(audioAudit, "audio/") +
+                StudioMp4AvSyncPolicy.validate(
+                    videoAudit.firstPresentationTimeUs,
+                    videoAudit.lastPresentationTimeUs,
+                    audioAudit.firstPresentationTimeUs,
+                    audioAudit.lastPresentationTimeUs,
+                    frameRate
+                )
             require(errors.isEmpty()) { errors.joinToString(" ") }
+            // Parse, demux and actually decode representative video and audio samples before
+            // publishing the file. This is a bounded playback smoke test, not a full re-encode.
+            StudioMoviePlaybackAudit.validate(file, validateAvSync = false)
         } finally {
             extractor.release()
         }

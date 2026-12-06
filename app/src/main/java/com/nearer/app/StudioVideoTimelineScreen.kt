@@ -483,7 +483,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         transitionDurationMs = transitionDurationMs,
         selectedParticlePreset = selectedParticlePreset,
         movieVocalProfile = movieVocalProfile,
-        exportQuality = exportQuality
+        exportQuality = exportQuality,
+        multiTrackProject = multiTrackProject
     )
 
     val timelineHistory = remember(context, projectId) { StudioTimelineUndoHistory<StudioTimelineUndoSnapshot>(40) }
@@ -544,6 +545,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         selectedParticlePreset = snapshot.selectedParticlePreset
         movieVocalProfile = snapshot.movieVocalProfile
         exportQuality = snapshot.exportQuality
+        snapshot.multiTrackProject?.let { savedProject ->
+            multiTrackProject = savedProject
+            exportScope.launch {
+                val saved = withContext(Dispatchers.IO) { multiTrackStore.write(savedProject) }
+                if (!saved) message = "The restored audio lanes could not be saved."
+            }
+        }
         timelineHistoryBaseline = snapshot
         timelineHistoryRevision++
         exported = null
@@ -606,7 +614,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             textItems = textItems,
             effectItems = effectItems
         )
-        val withVideoLock = StudioMultiTrackEditor.setLocked(synchronized, "video-main", videoTrackLocked) ?: synchronized
+        // Keep user-added independent audio lanes when the generated picture/title lanes refresh.
+        val preservedAudioLanes = multiTrackProject.tracks.filter {
+            it.kind == StudioTrackKind.AUDIO && it.id != "audio-music"
+        }
+        val withPreservedAudio = synchronized.copy(
+            tracks = synchronized.tracks + preservedAudioLanes,
+            durationMs = maxOf(synchronized.durationMs, preservedAudioLanes.flatMap { it.items }.maxOfOrNull { it.timelineEndMs } ?: 0L)
+        )
+        val withVideoLock = StudioMultiTrackEditor.setLocked(withPreservedAudio, "video-main", videoTrackLocked) ?: withPreservedAudio
         multiTrackProject = withVideoLock
         val saved = withContext(Dispatchers.IO) { multiTrackStore.write(withVideoLock) }
         if (!saved) message = "Your movie is still editable, but the multi-track backup could not be saved. Check phone storage and try again."
@@ -773,11 +789,23 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     var useCompositionPreview by remember(context, projectId) { mutableStateOf(false) }
     var compositionPreviewFailed by remember(context, projectId) { mutableStateOf(false) }
+    var previewSceneFingerprint by remember(context, projectId) { mutableStateOf<String?>(null) }
+    var previewFrameRate by remember(context, projectId) { mutableStateOf(StudioMovieFrameRateResolver.DEFAULT_FRAME_RATE) }
 
     val remembered3DModelUri = context.getSharedPreferences(
         if (projectId == "workspace") "nearer_studio_3d_scene" else "nearer_studio_3d_scene_$projectId",
         android.content.Context.MODE_PRIVATE
     ).getString("model_uri", null)
+
+    LaunchedEffect(clips.toList()) {
+        previewFrameRate = withContext(Dispatchers.IO) {
+            StudioMovieFrameRateResolver.resolve(
+                context,
+                clips.firstOrNull { !it.isImage }?.uri,
+                hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
+            )
+        }
+    }
 
     fun speedProviderForClip(speed: Float): SpeedProvider = object : SpeedProvider {
         override fun getSpeed(timeUs: Long): Float = speed.coerceIn(0.25f, 4f)
@@ -826,7 +854,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         if (clips.isEmpty()) {
             player.clearMediaItems()
             useCompositionPreview = false
+            previewSceneFingerprint = null
         } else {
+            useCompositionPreview = false
+            previewSceneFingerprint = null
             val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage }) || remembered3DModelUri != null) && !compositionPreviewFailed)
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
@@ -913,9 +944,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         )
                     }
                     if (scene != null) {
+                        previewSceneFingerprint = StudioMovieSceneParityPolicy.fingerprint(scene)
                         compositionBuilder.setEffects(
                             Effects(emptyList(), listOf(StudioFilamentMovieGlEffect(scene)))
                         )
+                    } else {
+                        previewSceneFingerprint = null
                     }
                 }
                 when {
@@ -965,6 +999,87 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
 
     val activePreviewPlayer: Player = if (useCompositionPreview) compositionPlayer else player
+    val movieClipDurations = remember(clips.toList()) { clips.map { it.timelineDurationMs } }
+    val movieDurationForScrub = remember(movieClipDurations, transitionStyle, transitionDurationMs) {
+        if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
+            (StudioCrossfadeCompositionPlanner.plan(movieClipDurations, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
+        } else StudioMovieTimelineNavigation.durationMs(movieClipDurations)
+    }
+    var previewTimelinePositionMs by remember(projectId) { mutableStateOf(0L) }
+
+    fun currentMoviePositionMs(): Long {
+        if (activePreviewPlayer === compositionPlayer) {
+            return activePreviewPlayer.currentPosition.coerceIn(0L, movieDurationForScrub)
+        }
+        val index = activePreviewPlayer.currentMediaItemIndex
+        if (index < 0) return if (activePreviewPlayer.playbackState == Player.STATE_ENDED) movieDurationForScrub else 0L
+        val before = movieClipDurations.take(index).sum()
+        return (before + activePreviewPlayer.currentPosition).coerceIn(0L, movieDurationForScrub)
+    }
+
+    fun seekMovieTimeline(requestedMs: Long) {
+        if (movieClipDurations.isEmpty()) return
+        val location = StudioMovieTimelineNavigation.locate(requestedMs, movieClipDurations) ?: return
+        if (activePreviewPlayer === compositionPlayer) {
+            compositionPlayer.seekTo(0, location.moviePositionMs)
+        } else {
+            player.seekTo(location.clipIndex, location.clipPositionMs)
+        }
+        previewTimelinePositionMs = location.moviePositionMs
+    }
+
+    LaunchedEffect(activePreviewPlayer, movieClipDurations) {
+        while (true) {
+            previewTimelinePositionMs = currentMoviePositionMs()
+            delay(80L)
+        }
+    }
+
+    // Extra local audio lanes are previewed by bounded, independent platform players and
+    // continuously aligned to the movie playhead. Export still mixes every valid lane.
+    val previewAudioCues = remember(multiTrackProject) {
+        StudioMoviePreviewAudioPolicy.cues(multiTrackProject.tracks)
+    }
+    LaunchedEffect(activePreviewPlayer, previewAudioCues) {
+        val lanePlayers = previewAudioCues.map { cue ->
+            ExoPlayer.Builder(context).build().also { lanePlayer ->
+                lanePlayer.setMediaItem(
+                    MediaItem.Builder().setUri(Uri.parse(cue.sourceUri))
+                        .setClippingConfiguration(
+                            MediaItem.ClippingConfiguration.Builder()
+                                .setStartPositionMs(cue.sourceInMs)
+                                .setEndPositionMs(cue.sourceOutMs)
+                                .build()
+                        ).build()
+                )
+                lanePlayer.setPlaybackSpeed(cue.playbackSpeed)
+                lanePlayer.volume = cue.volume
+                lanePlayer.prepare()
+            }
+        }
+        try {
+            while (true) {
+                val moviePosition = currentMoviePositionMs()
+                previewAudioCues.forEachIndexed { index, cue ->
+                    val lanePlayer = lanePlayers[index]
+                    val sourcePosition = StudioMoviePreviewAudioPolicy.sourcePositionMs(cue, moviePosition)
+                    if (sourcePosition == null || !activePreviewPlayer.isPlaying) {
+                        lanePlayer.playWhenReady = false
+                    } else if (lanePlayer.playbackState == Player.STATE_READY) {
+                        val relativePosition = (sourcePosition - cue.sourceInMs).coerceAtLeast(0L)
+                        if (kotlin.math.abs(lanePlayer.currentPosition - relativePosition) > 120L) {
+                            lanePlayer.seekTo(relativePosition)
+                        }
+                        lanePlayer.volume = cue.volume.coerceIn(0f, 1f)
+                        lanePlayer.playWhenReady = true
+                    }
+                }
+                delay(40L)
+            }
+        } finally {
+            lanePlayers.forEach { it.release() }
+        }
+    }
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selected ->
         selected.forEach { uri ->
@@ -1011,6 +1126,56 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             exported = null
         }.onFailure { message = "Could not access background audio: ${it.message}" }
     }
+    val additionalAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                .onFailure { message = "Could not keep access to that audio file: ${it.message}" }
+            if (runCatching { context.contentResolver.getType(uri).orEmpty().startsWith("audio/") }.getOrDefault(false)) {
+                exportScope.launch {
+                    runCatching {
+                        val durationMs = withContext(Dispatchers.IO) {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(context, uri)
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            } finally { runCatching { retriever.release() } }
+                        }
+                        require(durationMs > 0L) { "NeaRer could not read the audio duration." }
+                        val name = withContext(Dispatchers.IO) {
+                            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            }
+                        } ?: "Audio track"
+                        val laneNumber = multiTrackProject.tracks.count { it.kind == StudioTrackKind.AUDIO && it.id != "audio-music" } + 1
+                        val lane = StudioTimelineTrack(
+                            id = "audio-${UUID.randomUUID()}",
+                            name = name.take(80).ifBlank { "Audio $laneNumber" },
+                            kind = StudioTrackKind.AUDIO,
+                            items = listOf(StudioTimelineItem(
+                                id = "audio-item-${UUID.randomUUID()}",
+                                sourceUri = uri.toString(),
+                                timelineStartMs = 0L,
+                                sourceInMs = 0L,
+                                sourceOutMs = durationMs
+                            ))
+                        )
+                        val updated = multiTrackProject.copy(
+                            tracks = multiTrackProject.tracks + lane,
+                            durationMs = maxOf(multiTrackProject.durationMs, durationMs)
+                        )
+                        multiTrackProject = updated
+                        val saved = withContext(Dispatchers.IO) { multiTrackStore.write(updated) }
+                        require(saved) { "The new audio lane could not be saved on this phone." }
+                        exported = null
+                        message = "Added $name as a separate audio lane."
+                    }.onFailure { message = "Could not add that audio lane: ${it.message ?: "unsupported audio"}" }
+                }
+            } else {
+                message = "Choose an audio file such as MP3, M4A or WAV."
+            }
+        }
+    }
+
     val replacementBackgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -1562,6 +1727,52 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         if (clips.isNotEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("MOVIE PLAYHEAD", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("${formatStudioTimelineTime(previewTimelinePositionMs)} / ${formatStudioTimelineTime(movieDurationForScrub)}",
+                            color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                        val total = movieDurationForScrub.coerceAtLeast(1L).toFloat()
+                        val y = size.height * 0.62f
+                        for (tick in 0..20) {
+                            val x = size.width * tick / 20f
+                            val major = tick % 5 == 0
+                            drawLine(
+                                color = if (major) Gold else Muted,
+                                start = androidx.compose.ui.geometry.Offset(x, y - if (major) 9.dp.toPx() else 4.dp.toPx()),
+                                end = androidx.compose.ui.geometry.Offset(x, y + 4.dp.toPx()),
+                                strokeWidth = if (major) 1.5.dp.toPx() else 1.dp.toPx()
+                            )
+                        }
+                        val playheadX = size.width * (previewTimelinePositionMs / total).coerceIn(0f, 1f)
+                        drawLine(Gold, androidx.compose.ui.geometry.Offset(playheadX, 0f),
+                            androidx.compose.ui.geometry.Offset(playheadX, size.height), strokeWidth = 2.dp.toPx())
+                    }
+                    Slider(
+                        value = previewTimelinePositionMs.coerceIn(0L, movieDurationForScrub.coerceAtLeast(1L)).toFloat(),
+                        onValueChange = {
+                            val snapSegments = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) listOf(movieDurationForScrub) else movieClipDurations
+                            seekMovieTimeline(StudioMovieTimelineNavigation.snapToFrame(it.toLong(), previewFrameRate, snapSegments))
+                        },
+                        valueRange = 0f..movieDurationForScrub.coerceAtLeast(1L).toFloat()
+                    )
+                    val previewFps = previewFrameRate
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, -1, movieDurationForScrub)) },
+                            modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+                            Text("− 1 FRAME", fontSize = 9.sp)
+                        }
+                        Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, 1, movieDurationForScrub)) },
+                            modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                            Text("+ 1 FRAME", fontSize = 9.sp)
+                        }
+                    }
+                    Text("Frame stepping uses the source video cadence (${previewFrameRate} fps); nearby clip joins snap into place.", color = Muted, fontSize = 9.sp)
+                }
+            }
             Box(Modifier.fillMaxWidth().height(190.dp)) {
                 AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = activePreviewPlayer; useController = true } },
                     update = { it.player = activePreviewPlayer }, modifier = Modifier.fillMaxSize())
@@ -1777,7 +1988,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Text("MULTI-TRACK LAYERS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("${multiTrackProject.tracks.size} LANES", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("Your picture, music, words and visual adjustments are kept on separate editing lanes.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Your picture, music, words and visual adjustments are kept on separate editing lanes. Extra audio lanes play in sync during preview (up to eight simultaneous clips) and are all included in export.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Button(
+                    onClick = { additionalAudioPicker.launch(arrayOf("audio/*")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                ) { Text("＋ ADD ANOTHER AUDIO TRACK", fontWeight = FontWeight.Bold, fontSize = 10.sp) }
                 multiTrackProject.tracks.forEach { track ->
                     Surface(color = Midnight, shape = RoundedCornerShape(11.dp)) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1785,10 +2001,140 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 Text(track.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Text("${track.items.size} item(s)", color = Mint, fontSize = 9.sp)
                             }
-                            if (track.kind == StudioTrackKind.AUDIO && backgroundAudio != null) {
+                            if (track.kind == StudioTrackKind.AUDIO) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    Text(if (musicMuted) "UNMUTE MUSIC" else "MUTE MUSIC", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable { musicMuted = !musicMuted }.padding(5.dp))
+                                    if (track.id == "audio-music") {
+                                        Text(if (musicMuted) "UNMUTE MUSIC" else "MUTE MUSIC", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable { musicMuted = !musicMuted }.padding(5.dp))
+                                    } else {
+                                        Text(if (track.muted) "UNMUTE LANE" else "MUTE LANE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable {
+                                                val updated = multiTrackProject.copy(tracks = multiTrackProject.tracks.map {
+                                                    if (it.id == track.id) it.copy(muted = !it.muted) else it
+                                                })
+                                                multiTrackProject = updated
+                                                exportScope.launch {
+                                                    val saved = withContext(Dispatchers.IO) { multiTrackStore.write(updated) }
+                                                    if (!saved) message = "The audio lane mute change could not be saved."
+                                                }
+                                                exported = null
+                                            }.padding(5.dp))
+                                    }
+                                }
+                            }
+                            if (track.kind == StudioTrackKind.AUDIO && track.id != "audio-music") {
+                                track.items.forEach { audioItem ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("POSITION · ${audioItem.timelineStartMs / 1_000L}s", color = Muted, fontSize = 9.sp)
+                                        val movieLengthMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
+                                            (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
+                                        } else clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
+                                        val maxStartMs = (movieLengthMs - audioItem.durationMs).coerceAtLeast(0L)
+                                        Slider(
+                                            value = audioItem.timelineStartMs.coerceIn(0L, maxStartMs).toFloat(),
+                                            onValueChange = { position ->
+                                                val updated = StudioMultiTrackEditor.moveItem(
+                                                    multiTrackProject, track.id, audioItem.id, position.toLong()
+                                                )
+                                                if (updated != null) {
+                                                    multiTrackProject = updated
+                                                    exported = null
+                                                }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch {
+                                                    val saved = withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }
+                                                    if (!saved) message = "The audio position change could not be saved."
+                                                }
+                                            },
+                                            enabled = maxStartMs > 0L,
+                                            valueRange = 0f..maxStartMs.coerceAtLeast(1L).toFloat()
+                                        )
+                                        Text("TRIM START · ${audioItem.sourceInMs / 1_000L}s", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.sourceInMs.toFloat(),
+                                            onValueChange = { sourceIn ->
+                                                val safeIn = sourceIn.toLong().coerceIn(0L, (audioItem.sourceOutMs - 1L).coerceAtLeast(0L))
+                                                val updated = StudioMultiTrackEditor.trimItem(
+                                                    multiTrackProject, track.id, audioItem.id, safeIn, audioItem.sourceOutMs
+                                                )
+                                                if (updated != null) { multiTrackProject = updated; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio trim could not be saved." }
+                                            },
+                                            enabled = audioItem.sourceOutMs - audioItem.sourceInMs > 1L,
+                                            valueRange = audioItem.sourceInMs.toFloat()..(audioItem.sourceOutMs - 1L).coerceAtLeast(audioItem.sourceInMs + 1L).toFloat()
+                                        )
+                                        Text("TRIM END · ${audioItem.sourceOutMs / 1_000L}s", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.sourceOutMs.toFloat(),
+                                            onValueChange = { sourceOut ->
+                                                val safeOut = sourceOut.toLong().coerceIn(audioItem.sourceInMs + 1L, audioItem.sourceOutMs)
+                                                val updated = StudioMultiTrackEditor.trimItem(
+                                                    multiTrackProject, track.id, audioItem.id, audioItem.sourceInMs, safeOut
+                                                )
+                                                if (updated != null) { multiTrackProject = updated; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio trim could not be saved." }
+                                            },
+                                            enabled = audioItem.sourceOutMs - audioItem.sourceInMs > 1L,
+                                            valueRange = (audioItem.sourceInMs + 1L).toFloat()..audioItem.sourceOutMs.toFloat()
+                                        )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = {
+                                                    val midpoint = audioItem.sourceInMs + (audioItem.sourceOutMs - audioItem.sourceInMs) / 2L
+                                                    val split = StudioMultiTrackEditor.splitItem(multiTrackProject, track.id, audioItem.id, midpoint)
+                                                    if (split != null) {
+                                                        multiTrackProject = split
+                                                        exported = null
+                                                        exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(split) }) message = "The split audio clips could not be saved." }
+                                                    }
+                                                },
+                                                enabled = audioItem.sourceOutMs - audioItem.sourceInMs > 1L,
+                                                modifier = Modifier.weight(1f),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                                            ) { Text("SPLIT CLIP", fontSize = 9.sp) }
+                                            Button(
+                                                onClick = {
+                                                    val removed = StudioMultiTrackEditor.removeItem(multiTrackProject, track.id, audioItem.id)
+                                                    if (removed != null) {
+                                                        multiTrackProject = removed
+                                                        exported = null
+                                                        exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(removed) }) message = "The audio clip removal could not be saved." }
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Muted)
+                                            ) { Text("REMOVE CLIP", fontSize = 9.sp) }
+                                        }
+                                        Text("VOLUME · ${(audioItem.volume.coerceIn(0f, 1f) * 100).toInt()}%", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.volume.coerceIn(0f, 1f),
+                                            onValueChange = { volume ->
+                                                val updated = StudioMultiTrackEditor.setItemVolume(
+                                                    multiTrackProject, track.id, audioItem.id, volume
+                                                )
+                                                if (updated != null) {
+                                                    multiTrackProject = updated
+                                                    exported = null
+                                                }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch {
+                                                    val saved = withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }
+                                                    if (!saved) message = "The audio volume change could not be saved."
+                                                }
+                                            },
+                                            valueRange = 0f..1f
+                                        )
+                                    }
                                 }
                             }
                             if (track.kind == StudioTrackKind.VIDEO) {
@@ -2009,6 +2355,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
                 val compositionBuilder = Composition.Builder(sequences)
+                var exportScene: StudioFilamentMovieScene? = null
                 when {
                     crossfadeComposition != null -> compositionBuilder
                         .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
@@ -2049,6 +2396,26 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                     exportJob = exportScope.launch {
                         try {
+                            exportScene = if (remembered3DModelUri != null) {
+                                withContext(Dispatchers.IO) {
+                                    StudioFilamentMovieSceneLoader.loadRemembered(
+                                        context = context,
+                                        durationMs = exportDurationMs,
+                                        frameRate = StudioMovieFrameRateResolver.resolve(
+                                            context,
+                                            clips.firstOrNull { !it.isImage }?.uri,
+                                            hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
+                                        ),
+                                        projectId = projectId
+                                    )
+                                }
+                            } else null
+                            exportScene?.let { scene ->
+                                val parityErrors = StudioMovieSceneParityPolicy.validate(
+                                    previewSceneFingerprint.takeIf { useCompositionPreview }, scene
+                                )
+                                check(parityErrors.isEmpty()) { parityErrors.joinToString(" ") }
+                            }
                             val result = StudioOfflineMovieExportCoordinator.export(
                                 context = context,
                                 request = StudioOfflineMovieExportRequest(
@@ -2056,6 +2423,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     clips = audioClips,
                                     musicUri = backgroundAudio?.toString(),
                                     musicMuted = musicMuted,
+                                    audioTracks = multiTrackProject.tracks,
                                     outputFile = pending,
                                     workingDirectory = outputDirectory,
                                     minimumDurationMs = timelineCursor,
@@ -2068,7 +2436,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || meshWarpEnabled || clip.playbackSpeed != 1f || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
                                                 hasCaptions = captionLayers.isNotEmpty(),
                                                 hasParticleEffects = selectedParticlePreset != null,
-                                                hasMusic = backgroundAudio != null && !musicMuted,
+                                                hasMusic = (backgroundAudio != null && !musicMuted) ||
+                                                    multiTrackProject.tracks.any { track ->
+                                                        track.kind == StudioTrackKind.AUDIO && track.id != "audio-music" &&
+                                                            !track.muted && track.items.isNotEmpty()
+                                                    },
                                                 hasReplacementBackground = replacementBackground != null,
                                                 hasTransition = transitionStyle != StudioVideoTransitionStyle.CUT
                                             )
@@ -2078,18 +2450,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     transmuxVideo = allowVideoTransmux,
                                     allowTrimOptimization = allowTrimOptimization,
                                     expectedVideoHeight = exportQuality.targetHeight,
-                                    filamentScene = withContext(Dispatchers.IO) {
-                                        StudioFilamentMovieSceneLoader.loadRemembered(
-                                            context = context,
-                                            durationMs = timelineCursor,
-                                            frameRate = StudioMovieFrameRateResolver.resolve(
-                                                context,
-                                                clips.firstOrNull { !it.isImage }?.uri,
-                                                hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
-                                            ),
-                                            projectId = projectId
-                                        )
-                                    }
+                                    filamentScene = exportScene
                                 ),
                                 onProgress = { stage, percent ->
                                     val warnings = capabilityAssessment?.warnings.orEmpty()
@@ -2104,7 +2465,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             } else if (StudioExportFiles.publish(pending, finalOutput)) {
                                 exported = finalOutput
                                 exportProgress = 100
-                                message = "Film export complete · ${result.bytes / (1024L * 1024L)} MB. Original clips remain unchanged."
+                                message = "Film export complete · ${result.bytes / (1024L * 1024L)} MB · ${(result.elapsedMs / 1_000L)}s. Original clips remain unchanged."
                                 val exportWarnings = result.warnings + capabilityAssessment?.warnings.orEmpty()
                                 if (exportWarnings.isNotEmpty()) message += " " + exportWarnings.joinToString(" ")
                             } else {
