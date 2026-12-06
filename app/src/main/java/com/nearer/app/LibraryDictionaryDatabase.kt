@@ -103,6 +103,16 @@ internal class LibraryDictionaryDatabase(context: Context) :
     fun removeSavedWord(headword: String) {
         writableDatabase.delete("saved_words", "headword=?", arrayOf(headword))
     }
+    fun savedWordNote(headword: String): String =
+        readableDatabase.query("saved_words", arrayOf("note"), "headword=?", arrayOf(headword), null, null, null).use {
+            if (it.moveToFirst()) it.getString(0) else ""
+        }
+
+    fun updateSavedWordNote(headword: String, note: String) {
+        require(note.length <= 2_000) { "Keep your note under 2,000 characters." }
+        writableDatabase.update("saved_words", ContentValues().apply { put("note", note) }, "headword=?", arrayOf(headword))
+    }
+
     fun savedWords(): List<String> {
         val out = mutableListOf<String>()
         readableDatabase.query("saved_words", arrayOf("headword"), null, null, null, null, "headword COLLATE NOCASE").use {
