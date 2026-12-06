@@ -1,0 +1,151 @@
+package com.nearer.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun ScannerHealthScreen(onBack: () -> Unit) {
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var stepIndex by remember { mutableIntStateOf(0) }
+    var breathing by remember { mutableStateOf(false) }
+    var secondsLeft by remember { mutableIntStateOf(30) }
+    var breathCount by remember { mutableIntStateOf(0) }
+    var breathResult by remember { mutableIntStateOf(-1) }
+
+    LaunchedEffect(breathing) {
+        if (breathing) {
+            while (secondsLeft > 0) {
+                delay(1_000)
+                secondsLeft -= 1
+            }
+            breathing = false
+            breathResult = ScannerBreathingRate.breathsPerMinute(breathCount) ?: -1
+        }
+    }
+
+    val selected = ScannerHealthGuides.find(selectedId.orEmpty())
+    Column(
+        modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("HEALTH SCANNER", color = NeaRerPalette.Gold, fontSize = 11.sp)
+        Text("Let's check in with you", color = NeaRerPalette.TextPrimary, fontSize = 25.sp)
+        Text(
+            "I'll guide you one step at a time. You can pause or go back whenever you want.",
+            color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp
+        )
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("A friendly reminder", color = NeaRerPalette.Gold, fontSize = 13.sp)
+                Text(
+                    "NeaRer can help you notice and record things. It cannot diagnose illness or replace a health professional. Never delay urgent care for a phone check.",
+                    color = NeaRerPalette.TextPrimary, fontSize = 12.sp, lineHeight = 18.sp
+                )
+            }
+        }
+
+        if (selected == null) {
+            Text("CHOOSE A GUIDED CHECK", color = NeaRerPalette.Gold, fontSize = 10.sp)
+            ScannerHealthGuides.guides.forEach { guide ->
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(guide.title, color = NeaRerPalette.TextPrimary, fontSize = 16.sp)
+                        Text(guide.introduction, color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                        Button(
+                            onClick = { selectedId = guide.id; stepIndex = 0 },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                        ) { Text("START THIS CHECK") }
+                    }
+                }
+            }
+            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Breathing count", color = NeaRerPalette.TextPrimary, fontSize = 16.sp)
+                    Text("If you are resting and feel comfortable, watch the rise and fall of your chest or belly. Tap once for each breath during the 30-second count.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text(if (breathing) "Time left: $secondsLeft seconds" else "Breaths counted: $breathCount", color = NeaRerPalette.Gold, fontSize = 18.sp)
+                    if (breathing) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { breathCount = (breathCount + 1).coerceAtMost(60) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("COUNT A BREATH +1") }
+                            Button(onClick = { breathing = false }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("STOP") }
+                        }
+                    } else {
+                        Button(
+                            onClick = { breathCount = 0; secondsLeft = 30; breathResult = -1; breathing = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                        ) { Text("START 30-SECOND COUNT") }
+                    }
+                    if (breathResult >= 0) {
+                        Text("Estimated count: $breathResult breaths per minute", color = NeaRerPalette.Mint, fontSize = 15.sp)
+                        Text("This is a manually counted estimate, not a diagnosis. Repeat when resting if the count was interrupted.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    }
+                }
+            }
+            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Still being developed or validated", color = NeaRerPalette.Gold, fontSize = 13.sp)
+                    Text("Camera-and-flash pulse estimation, guided cough and voice capture, eye-movement tracking, automatic face/skin observations and circulation checks are not available yet. They will not be presented as medical results until their safety and accuracy are properly checked.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        } else {
+            Text(selected.title, color = NeaRerPalette.TextPrimary, fontSize = 22.sp)
+            Text("STEP ${stepIndex + 1} OF ${selected.steps.size}", color = NeaRerPalette.Gold, fontSize = 11.sp)
+            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(selected.steps[stepIndex], color = NeaRerPalette.TextPrimary, fontSize = 17.sp, lineHeight = 25.sp)
+                    Text(selected.boundary, color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { stepIndex = (stepIndex - 1).coerceAtLeast(0) },
+                    enabled = stepIndex > 0,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+                ) { Text("BACK") }
+                Button(
+                    onClick = {
+                        if (stepIndex < selected.steps.lastIndex) stepIndex += 1 else { selectedId = null; stepIndex = 0 }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text(if (stepIndex == selected.steps.lastIndex) "FINISH" else "NEXT STEP") }
+            }
+            Button(
+                onClick = { selectedId = null; stepIndex = 0 },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+            ) { Text("PAUSE AND RETURN") }
+        }
+        Spacer(Modifier.size(4.dp))
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) {
+            Text("BACK TO ALL SCANNERS")
+        }
+    }
+}
