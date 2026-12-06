@@ -10,7 +10,8 @@ class ScannerHealthAssessmentToolsTest {
     @Test fun faceActionsRequireTheirOwnSignals() {
         assertEquals(ScannerActionState.READY, ScannerFaceActionCheck.evaluate(ScannerFaceAction.SMILE, ScannerFaceSignals(0f, smileProbability = 0.9f)))
         assertEquals(ScannerActionState.KEEP_GOING, ScannerFaceActionCheck.evaluate(ScannerFaceAction.SMILE, ScannerFaceSignals(0f, smileProbability = 0.2f)))
-        assertEquals(ScannerActionState.NEEDS_CLEARER_VIEW, ScannerFaceActionCheck.evaluate(ScannerFaceAction.OPEN_MOUTH, ScannerFaceSignals(0f, mouthOpen = true)))
+        assertEquals(ScannerActionState.READY, ScannerFaceActionCheck.evaluate(ScannerFaceAction.OPEN_MOUTH, ScannerFaceSignals(0f, mouthOpen = true)))
+        assertEquals(ScannerActionState.KEEP_GOING, ScannerFaceActionCheck.evaluate(ScannerFaceAction.OPEN_MOUTH, ScannerFaceSignals(0f, mouthOpen = false)))
     }
     @Test fun eyeAndHeadActionsUseConservativeThresholds() {
         assertEquals(ScannerActionState.READY, ScannerFaceActionCheck.evaluate(ScannerFaceAction.CLOSE_EYES, ScannerFaceSignals(0f, leftEyeOpenProbability = 0.1f, rightEyeOpenProbability = 0.2f)))
