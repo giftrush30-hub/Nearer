@@ -127,11 +127,19 @@ internal object StudioGraphicsRenderer {
     internal fun wrapLines(value: String, paint: Paint, maxWidth: Float): List<String> {
         require(maxWidth > 0f)
         val lines = mutableListOf<String>()
-        value.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
-            if (paint.measureText(word) <= maxWidth) {
+        // Some headless Android test runtimes return zero for Paint.measureText.
+        // Use a conservative glyph-width estimate only in that case; real devices
+        // continue to use the actual platform font metrics.
+        fun measuredWidth(text: String): Float {
+            val actual = paint.measureText(text)
+            return if (actual.isFinite() && actual > 0f) actual
+            else text.codePointCount(0, text.length) * paint.textSize * 0.55f
+        }
+        value.trim().split(Regex("\\\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+            if (measuredWidth(word) <= maxWidth) {
                 val previous = lines.lastOrNull()
                 val candidate = if (previous.isNullOrEmpty()) word else "$previous $word"
-                if (previous != null && paint.measureText(candidate) <= maxWidth) {
+                if (previous != null && measuredWidth(candidate) <= maxWidth) {
                     lines[lines.lastIndex] = candidate
                 } else {
                     lines += word
@@ -140,7 +148,7 @@ internal object StudioGraphicsRenderer {
                 var remaining = word
                 while (remaining.isNotEmpty()) {
                     var end = remaining.length
-                    while (end > 1 && paint.measureText(remaining.substring(0, end)) > maxWidth) end--
+                    while (end > 1 && measuredWidth(remaining.substring(0, end)) > maxWidth) end--
                     // Keep UTF-16 surrogate pairs together when splitting emoji or other
                     // supplementary characters.
                     if (end < remaining.length && end > 0 &&
