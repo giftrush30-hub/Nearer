@@ -1969,7 +1969,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             ) },
                                             index,
                                             previewTimelinePositionMs,
-                                            crossfadeOverlapMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) transitionDurationMs else 0
+                                            crossfadeOverlapMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE && !compositionPreviewFailed) transitionDurationMs else 0
                                         )
                                         if (sourcePositionMs == null) {
                                             message = "NeaRer could not find a video frame to capture from this clip."
