@@ -895,6 +895,7 @@ class MainActivity : ComponentActivity() {
     private var pendingExternalShareUris by mutableStateOf<List<Uri>>(emptyList())
     private var chatNotice by mutableStateOf("Messages are sent directly between connected phones.")
     private var activityResumed by mutableStateOf(false)
+    private var chatExpirySweepJob: kotlinx.coroutines.Job? = null
     private var nearbyConnectionEpoch by mutableStateOf(0)
     private var readReceiptsEnabled by mutableStateOf(true)
     private var startupDiagnosticsLoaded by mutableStateOf(false)
@@ -1323,6 +1324,13 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         activityResumed = true
         purgeExpiredChatMessages()
+        chatExpirySweepJob?.cancel()
+        chatExpirySweepJob = lifecycleScope.launch {
+            while (activityResumed) {
+                kotlinx.coroutines.delay(30_000L)
+                if (activityResumed) purgeExpiredChatMessages()
+            }
+        }
         nearbyServiceBinder?.replayPendingMessages()
         (selectedMeshRecipientId ?: hybridConnectedStableId)?.let(::sendPendingReadReceipts)
         // Retry any local community receipt write that failed during a previous
@@ -1351,6 +1359,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         activityResumed = false
+        chatExpirySweepJob?.cancel()
+        chatExpirySweepJob = null
         if (communityDataDirty) persistCommunityData()
         super.onPause()
     }
