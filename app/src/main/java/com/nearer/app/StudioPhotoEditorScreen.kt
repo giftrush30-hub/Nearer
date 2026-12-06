@@ -9,6 +9,8 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +63,22 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
     var message by remember { mutableStateOf("Your original photo is kept unchanged.") }
     var exported by remember { mutableStateOf<File?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    val saveCopyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { destination ->
+        val editedFile = exported
+        if (destination != null && editedFile != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val output = context.contentResolver.openOutputStream(destination)
+                            ?: error("The selected save location is unavailable.")
+                        editedFile.inputStream().use { input -> output.use { input.copyTo(it) } }
+                    }.isSuccess
+                }
+                message = if (saved) "A copy of your edited photo was saved to the location you chose."
+                    else "Could not save the photo there. Choose another folder and try again."
+            }
+        }
+    }
 
     LaunchedEffect(uri) {
         source = withContext(Dispatchers.IO) {
@@ -193,6 +211,11 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         }
         Text(message, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         exported?.let { file ->
+            Button(onClick = { saveCopyLauncher.launch("NeaRer_Edited_Photo.jpg") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
+                Text("SAVE A COPY TO YOUR PHONE")
+            }
             Button(onClick = {
                 runCatching {
                     val outUri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
