@@ -32,7 +32,7 @@ import android.graphics.Bitmap
 import java.util.concurrent.Executors
 
 @Composable
-internal fun ScannerColorScreen(onBack: () -> Unit) {
+internal fun ScannerColorScreen(onBack: () -> Unit, departmentId: String = "fashion") {
     val context = LocalContext.current
     val executor = remember { Executors.newSingleThreadExecutor() }
     var palette by remember { mutableStateOf<ScannerColorPalette?>(null) }
@@ -62,7 +62,7 @@ internal fun ScannerColorScreen(onBack: () -> Unit) {
                         if (result.colors.isNotEmpty()) {
                             ScannerHistoryStore.record(
                                 context,
-                                "fashion",
+                                departmentId,
                                 "Photo colours sampled",
                                 result.colors.joinToString(" · ") { "#%06X".format(it and 0xffffff) }
                             )
