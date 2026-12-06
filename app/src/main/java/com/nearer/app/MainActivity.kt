@@ -3311,16 +3311,21 @@ class MainActivity : ComponentActivity() {
 
         // Publish the smaller roster only after the removed identity has a durable
         // private notice waiting in its own recipient-bound outbox.
-        sendGroupMembers(code, updated.memberPeerIds.toSet())
-        communityNotice = "Member removed. The private removal notice is safely queued for that NeaRer ID, even if the person is offline. The remaining members' updated roster is queued too."
+        val rosterQueued = sendGroupMembers(code, updated.memberPeerIds.toSet())
+        communityNotice = if (rosterQueued) {
+            "Member removed. The private removal notice and the updated roster are safely queued for the intended NeaRer IDs."
+        } else {
+            "Member removed and the private notice is safely queued. The updated roster could not be queued to every remaining member yet; NeaRer will retry when those trusted members reconnect."
+        }
     }
 
-    private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null) {
-        val group = communityGroups.firstOrNull { it.code == code } ?: return
+    private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null): Boolean {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return false
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
-        if (group.ownerPeerId != localPeerId) return
-        val recipients = allowedChatRecipients((targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId)
-        if (recipients.isEmpty()) return
+        if (group.ownerPeerId != localPeerId) return false
+        val requested = (targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId
+        val recipients = allowedChatRecipients(requested)
+        if (recipients.isEmpty()) return requested.isEmpty()
         val packet = JSONObject()
             .put("type", "group_members")
             .put("code", code)
@@ -3329,7 +3334,9 @@ class MainActivity : ComponentActivity() {
             .put("memberPeerIds", JSONArray(group.memberPeerIds))
         // A roster contains private membership metadata. Send only to authenticated
         // stable identities already recorded in this group's member roster.
-        nearbyTransport?.sendDurableToPeerIds("NR_COMMUNITY:$packet", recipients)
+        // A successful result means every requested trusted recipient was queued.
+        return recipients == requested &&
+            nearbyTransport?.sendDurableToPeerIds("NR_COMMUNITY:$packet", recipients) == true
     }
 
     private fun syncCommunityRostersForPeer(peerId: String) {
@@ -3458,10 +3465,20 @@ class MainActivity : ComponentActivity() {
                     if (i >= 0 && senderId != null && senderId == claimedOwner &&
                         communityGroups[i].ownerPeerId == senderId && targetId == localId &&
                         TrustedPeerKeyStore.hasPinnedPeer(this, senderId)) {
+                        // Do not discard local history until the membership change is
+                        // durably committed. If storage fails, restore the in-memory
+                        // group and messages so the user is not left in a half-removed state.
+                        val previousGroup = communityGroups[i]
+                        val previousMessages = communityMessages.filter { it.groupCode == code }
                         communityGroups.removeAt(i)
                         communityMessages.removeAll { it.groupCode == code }
-                        persistCommunityData()
-                        communityNotice = "The group owner removed this phone from the group."
+                        if (persistCommunityData()) {
+                            communityNotice = "The group owner removed this phone from the group. The change is saved on this phone."
+                        } else {
+                            communityGroups.add(i.coerceIn(0, communityGroups.size), previousGroup)
+                            communityMessages.addAll(previousMessages)
+                            communityNotice = "The removal notice was verified, but this phone could not save the change. The group and its history were restored; free some storage and reopen NeaRer before trying again."
+                        }
                     }
                 }
                 "group_members" -> {
