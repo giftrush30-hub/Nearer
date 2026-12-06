@@ -12,21 +12,25 @@ internal object StudioFreezeFramePlanner {
         if (clip.isImage) return null
         val clipTiming = StudioEditedClipTimingPlanner.plan(clip.inMs, clip.outMs, clip.playbackSpeed)
             ?: return null
-        val timelineStartMs = if (crossfadeOverlapMs > 0 && clips.size > 1) {
-            val crossfade = StudioCrossfadeCompositionPlanner.plan(
-                clips.map { previous ->
-                    StudioEditedClipTimingPlanner.plan(previous.inMs, previous.outMs, previous.playbackSpeed)
-                        ?.timelineDurationMs ?: return null
-                },
-                crossfadeOverlapMs
-            )
-            if (!crossfade.isValid) return null
-            crossfade.clips.getOrNull(clipIndex)?.startUs?.div(1_000L) ?: return null
-        } else {
-            clips.take(clipIndex).sumOf { previous ->
-                StudioEditedClipTimingPlanner.plan(previous.inMs, previous.outMs, previous.playbackSpeed)
-                    ?.timelineDurationMs ?: 0L
+        val timelineStartMs: Long
+        if (crossfadeOverlapMs > 0 && clips.size > 1) {
+            val durations = ArrayList<Long>(clips.size)
+            clips.forEach { previous ->
+                val timing = StudioEditedClipTimingPlanner.plan(previous.inMs, previous.outMs, previous.playbackSpeed)
+                    ?: return null
+                durations += timing.timelineDurationMs
             }
+            val crossfade = StudioCrossfadeCompositionPlanner.plan(durations, crossfadeOverlapMs)
+            if (!crossfade.isValid) return null
+            timelineStartMs = crossfade.clips.getOrNull(clipIndex)?.startUs?.div(1_000L) ?: return null
+        } else {
+            var accumulated = 0L
+            clips.take(clipIndex).forEach { previous ->
+                val timing = StudioEditedClipTimingPlanner.plan(previous.inMs, previous.outMs, previous.playbackSpeed)
+                    ?: return null
+                accumulated += timing.timelineDurationMs
+            }
+            timelineStartMs = accumulated
         }
         val localPositionMs = if (
             moviePositionMs >= timelineStartMs &&
