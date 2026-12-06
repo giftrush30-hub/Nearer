@@ -483,7 +483,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         transitionDurationMs = transitionDurationMs,
         selectedParticlePreset = selectedParticlePreset,
         movieVocalProfile = movieVocalProfile,
-        exportQuality = exportQuality
+        exportQuality = exportQuality,
+        multiTrackProject = multiTrackProject
     )
 
     val timelineHistory = remember(context, projectId) { StudioTimelineUndoHistory<StudioTimelineUndoSnapshot>(40) }
@@ -544,6 +545,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         selectedParticlePreset = snapshot.selectedParticlePreset
         movieVocalProfile = snapshot.movieVocalProfile
         exportQuality = snapshot.exportQuality
+        snapshot.multiTrackProject?.let { savedProject ->
+            multiTrackProject = savedProject
+            exportScope.launch {
+                val saved = withContext(Dispatchers.IO) { multiTrackStore.write(savedProject) }
+                if (!saved) message = "The restored audio lanes could not be saved."
+            }
+        }
         timelineHistoryBaseline = snapshot
         timelineHistoryRevision++
         exported = null
