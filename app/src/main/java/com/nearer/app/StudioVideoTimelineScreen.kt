@@ -1984,18 +1984,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                             retriever.setDataSource(context, selectedClip.uri)
                                                             val sourceWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
                                                             val sourceHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
-                                                            if (sourceWidth != null && sourceHeight != null && sourceWidth > 0 && sourceHeight > 0) {
-                                                                val estimatedBytes = sourceWidth.toLong() * sourceHeight.toLong() * 4L
-                                                                check(estimatedBytes <= 64L * 1024L * 1024L) {
-                                                                    "This video frame is too large to capture safely on this phone."
-                                                                }
+                                                            check(StudioFreezeFramePlanner.isSafeDimensions(sourceWidth, sourceHeight)) {
+                                                                "This video frame is too large to capture safely on this phone."
                                                             }
                                                             val frame = retriever.getFrameAtTime(
                                                                 sourcePositionMs * 1_000L,
                                                                 MediaMetadataRetriever.OPTION_CLOSEST
                                                             ) ?: error("This video frame could not be decoded.")
                                                             try {
-                                                                check(frame.allocationByteCount.toLong() <= 64L * 1024L * 1024L) {
+                                                                check(StudioFreezeFramePlanner.isSafeAllocation(frame.allocationByteCount)) {
                                                                     "This frame is too large to save safely on this phone."
                                                                 }
                                                                 val directory = File(context.filesDir, "studio-exports/freeze-frames")
