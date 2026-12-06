@@ -606,7 +606,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             textItems = textItems,
             effectItems = effectItems
         )
-        val withVideoLock = StudioMultiTrackEditor.setLocked(synchronized, "video-main", videoTrackLocked) ?: synchronized
+        // Keep user-added independent audio lanes when the generated picture/title lanes refresh.
+        val preservedAudioLanes = multiTrackProject.tracks.filter {
+            it.kind == StudioTrackKind.AUDIO && it.id != "audio-music"
+        }
+        val withPreservedAudio = synchronized.copy(
+            tracks = synchronized.tracks + preservedAudioLanes,
+            durationMs = maxOf(synchronized.durationMs, preservedAudioLanes.flatMap { it.items }.maxOfOrNull { it.timelineEndMs } ?: 0L)
+        )
+        val withVideoLock = StudioMultiTrackEditor.setLocked(withPreservedAudio, "video-main", videoTrackLocked) ?: withPreservedAudio
         multiTrackProject = withVideoLock
         val saved = withContext(Dispatchers.IO) { multiTrackStore.write(withVideoLock) }
         if (!saved) message = "Your movie is still editable, but the multi-track backup could not be saved. Check phone storage and try again."
@@ -1011,6 +1019,56 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             exported = null
         }.onFailure { message = "Could not access background audio: ${it.message}" }
     }
+    val additionalAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                .onFailure { message = "Could not keep access to that audio file: ${it.message}" }
+            if (runCatching { context.contentResolver.getType(uri).orEmpty().startsWith("audio/") }.getOrDefault(false)) {
+                exportScope.launch {
+                    runCatching {
+                        val durationMs = withContext(Dispatchers.IO) {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(context, uri)
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            } finally { runCatching { retriever.release() } }
+                        }
+                        require(durationMs > 0L) { "NeaRer could not read the audio duration." }
+                        val name = withContext(Dispatchers.IO) {
+                            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            }
+                        } ?: "Audio track"
+                        val laneNumber = multiTrackProject.tracks.count { it.kind == StudioTrackKind.AUDIO && it.id != "audio-music" } + 1
+                        val lane = StudioTimelineTrack(
+                            id = "audio-${UUID.randomUUID()}",
+                            name = name.take(80).ifBlank { "Audio $laneNumber" },
+                            kind = StudioTrackKind.AUDIO,
+                            items = listOf(StudioTimelineItem(
+                                id = "audio-item-${UUID.randomUUID()}",
+                                sourceUri = uri.toString(),
+                                timelineStartMs = 0L,
+                                sourceInMs = 0L,
+                                sourceOutMs = durationMs
+                            ))
+                        )
+                        val updated = multiTrackProject.copy(
+                            tracks = multiTrackProject.tracks + lane,
+                            durationMs = maxOf(multiTrackProject.durationMs, durationMs)
+                        )
+                        multiTrackProject = updated
+                        val saved = withContext(Dispatchers.IO) { multiTrackStore.write(updated) }
+                        require(saved) { "The new audio lane could not be saved on this phone." }
+                        exported = null
+                        message = "Added $name as a separate audio lane."
+                    }.onFailure { message = "Could not add that audio lane: ${it.message ?: "unsupported audio"}" }
+                }
+            } else {
+                message = "Choose an audio file such as MP3, M4A or WAV."
+            }
+        }
+    }
+
     val replacementBackgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -1778,6 +1836,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Text("${multiTrackProject.tracks.size} LANES", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Your picture, music, words and visual adjustments are kept on separate editing lanes.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Button(
+                    onClick = { additionalAudioPicker.launch(arrayOf("audio/*")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                ) { Text("＋ ADD ANOTHER AUDIO TRACK", fontWeight = FontWeight.Bold, fontSize = 10.sp) }
                 multiTrackProject.tracks.forEach { track ->
                     Surface(color = Midnight, shape = RoundedCornerShape(11.dp)) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1785,10 +1848,25 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 Text(track.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Text("${track.items.size} item(s)", color = Mint, fontSize = 9.sp)
                             }
-                            if (track.kind == StudioTrackKind.AUDIO && backgroundAudio != null) {
+                            if (track.kind == StudioTrackKind.AUDIO) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    Text(if (musicMuted) "UNMUTE MUSIC" else "MUTE MUSIC", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable { musicMuted = !musicMuted }.padding(5.dp))
+                                    if (track.id == "audio-music") {
+                                        Text(if (musicMuted) "UNMUTE MUSIC" else "MUTE MUSIC", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable { musicMuted = !musicMuted }.padding(5.dp))
+                                    } else {
+                                        Text(if (track.muted) "UNMUTE LANE" else "MUTE LANE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable {
+                                                val updated = multiTrackProject.copy(tracks = multiTrackProject.tracks.map {
+                                                    if (it.id == track.id) it.copy(muted = !it.muted) else it
+                                                })
+                                                multiTrackProject = updated
+                                                exportScope.launch {
+                                                    val saved = withContext(Dispatchers.IO) { multiTrackStore.write(updated) }
+                                                    if (!saved) message = "The audio lane mute change could not be saved."
+                                                }
+                                                exported = null
+                                            }.padding(5.dp))
+                                    }
                                 }
                             }
                             if (track.kind == StudioTrackKind.VIDEO) {
