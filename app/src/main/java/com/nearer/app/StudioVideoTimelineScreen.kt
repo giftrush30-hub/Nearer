@@ -992,8 +992,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
 
     val activePreviewPlayer: Player = if (useCompositionPreview) compositionPlayer else player
     val movieClipDurations = remember(clips.toList()) { clips.map { it.timelineDurationMs } }
-    val movieDurationForScrub = remember(movieClipDurations) {
-        StudioMovieTimelineNavigation.durationMs(movieClipDurations)
+    val movieDurationForScrub = remember(movieClipDurations, transitionStyle, transitionDurationMs) {
+        if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
+            (StudioCrossfadeCompositionPlanner.plan(movieClipDurations, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
+        } else StudioMovieTimelineNavigation.durationMs(movieClipDurations)
     }
     var previewTimelinePositionMs by remember(projectId) { mutableStateOf(0L) }
 
@@ -1002,7 +1004,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             return activePreviewPlayer.currentPosition.coerceIn(0L, movieDurationForScrub)
         }
         val index = activePreviewPlayer.currentMediaItemIndex
-        if (index < 0) return 0L
+        if (index < 0) return if (activePreviewPlayer.playbackState == Player.STATE_ENDED) movieDurationForScrub else 0L
         val before = movieClipDurations.take(index).sum()
         return (before + activePreviewPlayer.currentPosition).coerceIn(0L, movieDurationForScrub)
     }
@@ -1743,7 +1745,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                     Slider(
                         value = previewTimelinePositionMs.coerceIn(0L, movieDurationForScrub.coerceAtLeast(1L)).toFloat(),
-                        onValueChange = { seekMovieTimeline(StudioMovieTimelineNavigation.snapToFrame(it.toLong(), previewFrameRate, movieClipDurations)) },
+                        onValueChange = {
+                            val snapSegments = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) listOf(movieDurationForScrub) else movieClipDurations
+                            seekMovieTimeline(StudioMovieTimelineNavigation.snapToFrame(it.toLong(), previewFrameRate, snapSegments))
+                        },
                         valueRange = 0f..movieDurationForScrub.coerceAtLeast(1L).toFloat()
                     )
                     val previewFps = previewFrameRate
