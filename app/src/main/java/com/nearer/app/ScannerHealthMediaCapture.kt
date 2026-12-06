@@ -38,15 +38,27 @@ internal class ScannerPulseFrameAnalyzer(
             val meanRed = meanRed(buffer, image.width, image.height, plane.rowStride, plane.pixelStride)
             if (!meanRed.isFinite()) return
             if (firstTimestamp == 0L) firstTimestamp = image.imageInfo.timestamp
+            if (samples.size >= ScannerPulseCapturePolicy.MAX_SAMPLES) {
+                finished.set(true)
+                return
+            }
             samples += meanRed
             val elapsedNs = image.imageInfo.timestamp - firstTimestamp
             val elapsedSeconds = elapsedNs / 1_000_000_000f
-            if (elapsedSeconds >= targetSeconds && elapsedNs - lastEstimateAt >= 2_000_000_000L) {
+            val shouldEvaluate = elapsedSeconds >= targetSeconds &&
+                (elapsedNs - lastEstimateAt >= 2_000_000_000L ||
+                    elapsedSeconds >= ScannerPulseCapturePolicy.MAX_CAPTURE_SECONDS)
+            if (shouldEvaluate) {
                 lastEstimateAt = elapsedNs
                 val fps = (samples.size / elapsedSeconds).coerceIn(1f, 60f)
                 val result = ScannerPulseEstimator.estimate(samples.toList(), fps)
                 onEstimate(result)
-                if (result.beatsPerMinute != null) finished.set(true)
+                if (ScannerPulseCapturePolicy.shouldFinish(elapsedSeconds, samples.size, result.beatsPerMinute != null)) {
+                    finished.set(true)
+                }
+            } else if (ScannerPulseCapturePolicy.shouldFinish(elapsedSeconds, samples.size, false)) {
+                finished.set(true)
+                onEstimate(ScannerPulseEstimator.estimate(samples.toList(), (samples.size / elapsedSeconds).coerceIn(1f, 60f)))
             }
         } finally {
             image.close()
