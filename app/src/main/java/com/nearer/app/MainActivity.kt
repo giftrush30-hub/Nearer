@@ -5937,7 +5937,7 @@ private fun NeaRerHome(
             if (selectedTab == "Share" && shareSection == "Hub") {
                 NeaRerShareHub(
                     apps = shareableApps,
-                    recentTransfers = unifiedTransferHistory.take(3).map { "${it.fileName} • ${AndroidFileCatalog.formatSize(it.bytes)} • ${it.result}" },
+                    recentTransfers = unifiedTransferHistory.take(3).map { "${it.direction} · ${it.fileName} • ${AndroidFileCatalog.formatSize(it.bytes)} • ${it.result}" },
                     onOpenFiles = { category -> requestedShareCategory = category; selectedTab = "Share"; shareSection = "Files" },
                     onOpenReceive = { selectedTab = "Nearby"; onFindNearby() },
                     appsLoading = appsLoading,
