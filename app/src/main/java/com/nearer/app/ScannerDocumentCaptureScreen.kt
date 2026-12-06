@@ -286,9 +286,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                 onClick = {
                     val index = selectedPageIndex
                     if (index > 0 && index < pages.size) {
-                        val page = pages.removeAt(index)
-                        pages.add(index - 1, page)
-                        selectedPageIndex = index - 1
+                        selectedPageIndex = ScannerPageOrder.moveEarlier(pages, index)
                         status = "Page ${selectedPageIndex + 1} moved earlier."
                     }
                 },
@@ -300,9 +298,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                 onClick = {
                     val index = selectedPageIndex
                     if (index >= 0 && index < pages.lastIndex) {
-                        val page = pages.removeAt(index)
-                        pages.add(index + 1, page)
-                        selectedPageIndex = index + 1
+                        selectedPageIndex = ScannerPageOrder.moveLater(pages, index)
                         status = "Page ${selectedPageIndex + 1} moved later."
                     }
                 },
