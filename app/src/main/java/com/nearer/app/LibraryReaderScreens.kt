@@ -51,6 +51,7 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var error by remember(uri) { mutableStateOf("") }
+    var pageInput by remember(uri) { mutableStateOf("") }
 
     LaunchedEffect(uri, pageIndex) {
         readingPrefs.edit().putInt(lastPageKey, pageIndex).apply()
@@ -119,6 +120,45 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
             Text(if (pageCount == 0) "— / —" else "${pageIndex + 1} / $pageCount", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Button(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageCount > 0 && pageIndex < pageCount - 1 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("NEXT") }
+        }
+        if (pageCount > 0) {
+            Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("GO TO A PAGE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextField(
+                            value = pageInput,
+                            onValueChange = { value -> pageInput = value.filter { it.isDigit() }.take(6) },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            placeholder = { Text("Page 1 to $pageCount") },
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Midnight,
+                                unfocusedContainerColor = Midnight,
+                                focusedTextColor = White,
+                                unfocusedTextColor = White,
+                                cursorColor = Mint,
+                                focusedIndicatorColor = Mint,
+                                unfocusedIndicatorColor = Midnight
+                            )
+                        )
+                        Button(
+                            onClick = {
+                                val requested = pageInput.toIntOrNull()
+                                if (requested != null && requested in 1..pageCount) {
+                                    pageIndex = requested - 1
+                                    pageInput = ""
+                                } else {
+                                    error = "Enter a page number from 1 to $pageCount."
+                                }
+                            },
+                            enabled = !loading && pageInput.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                        ) { Text("GO") }
+                    }
+                    Text("Jump straight to any page in this document.", color = Muted, fontSize = 10.sp)
+                }
+            }
         }
         LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "page:$pageIndex")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
