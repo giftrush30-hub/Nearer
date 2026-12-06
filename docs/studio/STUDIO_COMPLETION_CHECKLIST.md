@@ -58,7 +58,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 ## D. Voice, music and sound
 
 - [ ] Record voice-over locally and select an external microphone when supported.
-- [x] Import, trim, split, move, mute, adjust volume and mix multiple independent movie audio tracks; fade/pan automation remains open.
+- [x] Import, trim, split, move, mute, adjust volume and mix multiple independent movie audio tracks; fade-in/fade-out and stereo-pan controls are available on each audio clip; pan is applied to export while the synchronized preview remains centred.
 - [ ] Volume, fades, pan, noise reduction and practical EQ/compression controls.
 - [ ] Pitch/key monitor and manual pitch correction with natural-sounding defaults.
 - [ ] Voice polish and effects remain adjustable and do not overwrite source recordings.
@@ -138,13 +138,13 @@ PR #499's movie-backed preview route is merged to main as `b33d491ea800e70a8f220
 
 ## Independent movie audio lanes
 
-The movie timeline can now import additional local audio files as separate audio lanes, retain them in the per-movie multi-track project, and include their overlapping timeline positions, source trims, playback speed, per-lane mute state and item volume in the offline PCM mix used for final MP4 export. The existing background music bed remains separate and is excluded from the additional-lane adapter to avoid double-mixing. This does not yet provide per-lane clip trimming/moving/volume controls or full live-preview monitoring; those remain open. The feature is offline-only and uses Android local media decoding.
+The movie timeline imports additional local audio files as separate lanes and stores them in each movie's multi-track project. Each clip supports move, source trim, split, mute, volume and fade-in/fade-out controls. The synchronized preview applies the same fade envelope as the offline PCM mix used for final MP4 export. Up to eight extra clips can be monitored simultaneously in preview; export is not limited by that preview cap. The legacy background music bed remains separate to avoid double-mixing. Timeline preview stereo pan parity and physical-device listening/A/V acceptance remain open. The feature is offline-only and uses Android local media decoding.
 
 
-## Six-part movie-editor completion batch (branch pending CI)
+## PR #510 six-part movie-editor completion batch (merged to main)
 
-The current completion branch adds independent movie-audio clip trim/split/move controls, per-clip gain and mute, bounded synchronized preview players, source-frame-rate playhead navigation with clip-boundary snapping, and a shared 3D scene effect in both preview and final export. A scene fingerprint gate detects differences between the active preview scene and the export scene.
+PR #510 is merged into main as `1520d7ccbe31788dd766ced4dbf251965c21164b`. It integrates independent movie-audio clip trim/split/move controls, per-clip gain and mute, bounded synchronized preview players, source-frame-rate playhead navigation with clip-boundary snapping, and a shared 3D scene effect in both preview and final export. A scene fingerprint gate detects differences between the active preview scene and the export scene.
 
-The final MP4 publication path now checks video/audio sample timestamps for start/end drift, decodes representative picture frames at the beginning/middle/end, and decodes a bounded audio window before the file is published. Export diagnostics record elapsed time, available memory and (Android 10/API 29+) thermal status; severe heat or low memory is reported in the completion message. These checks are not a sustained benchmark and do not measure battery drain or peak GPU/driver allocation.
+The final MP4 publication path checks video/audio sample timestamps for start/end drift, decodes representative picture frames at the beginning/middle/end, and decodes a bounded audio window before the file is published. Export diagnostics record elapsed time, available memory and (Android 10/API 29+) thermal status; severe heat or low memory is reported in the completion message. These checks are not a sustained benchmark and do not measure battery drain or peak GPU/driver allocation.
 
-A dedicated GitHub Actions workflow in this branch runs the Studio JVM suite only; it does not start an Android emulator. Android instrumentation sources are compiled by the standard Android validation workflow, but the EGL/GLES pixel fixtures (including feathered-mask edge coverage) have not been executed on a runtime. Native rendering appearance, physical-device export, sustained thermal/battery profiling and low-end Android 8 device acceptance remain reserved for physical-device testing.
+Studio JVM, Android manifest/build validation, Library SQLite/Robolectric and Word checks passed for the merged batch. Emulator smoke and APK build/upload were skipped. Android instrumentation sources are compiled by standard validation, but EGL/GLES pixel fixtures (including feathered-mask edge coverage) have not been executed on an Android runtime. Native rendering appearance, physical-device export, sustained thermal/battery profiling and low-end Android 8 device acceptance remain reserved for physical-device testing.

@@ -46,6 +46,18 @@ class StudioMoviePreviewAudioPolicyTest {
         assertNull(StudioMoviePreviewAudioPolicy.sourcePositionMs(cue, 1_500L))
         assertNull(StudioMoviePreviewAudioPolicy.sourcePositionMs(cue, 400L))
     }
+    @Test fun previewCuesRetainFadeInAndFadeOutSettings() {
+        val source = track().copy(items = listOf(
+            StudioTimelineItem("cue", "content://local/sfx", 500L, 1_000L, 3_000L,
+                playbackSpeed = 2f, fadeInMs = 400L, fadeOutMs = 600L)
+        ))
+        val cue = StudioMoviePreviewAudioPolicy.cues(listOf(source)).single()
+        assertEquals(400L, cue.fadeInMs)
+        assertEquals(600L, cue.fadeOutMs)
+        val startGain = studioAudioGainAtFrame(0L, 48_000L, cue.volume, 19_200L, 28_800L)
+        assertEquals(0f, startGain, 0f)
+    }
+
     @Test fun mutedLanesAreNotOpenedForPreview() {
         assertTrue(StudioMoviePreviewAudioPolicy.cues(listOf(track(muted = true))).isEmpty())
     }
