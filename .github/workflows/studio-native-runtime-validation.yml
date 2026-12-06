@@ -47,4 +47,4 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.StudioFilamentActorAppearanceGlesInstrumentedTest
+          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.StudioFilamentActorAppearanceGlesInstrumentedTest,com.nearer.app.StudioMovieExportDiagnosticsInstrumentedTest
