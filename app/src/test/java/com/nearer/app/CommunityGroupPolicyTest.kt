@@ -77,6 +77,33 @@ class CommunityGroupPolicyTest {
         assertEquals(listOf("Owner"), removed?.members)
     }
 
+    @Test fun removalDoesNotGuessNameAlignmentWhenLegacyRosterListsDiffer() {
+        val group = CommunityGroup(
+            code = "123456", name = "Class",
+            members = listOf("Owner", "Old display label", "Another label"),
+            ownerPeerId = "PEER_OWNER",
+            memberPeerIds = listOf("PEER_OWNER", "PEER_MEMBER")
+        )
+        val updated = CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MEMBER")
+        assertEquals(listOf("PEER_OWNER"), updated?.memberPeerIds)
+        // The identity list is authoritative; mismatched legacy labels are preserved
+        // rather than deleting a possibly unrelated person's name.
+        assertEquals(group.members, updated?.members)
+    }
+
+    @Test fun removalDropsAllCaseVariantsOfTheSameStableIdentity() {
+        val group = CommunityGroup(
+            code = "123456", name = "Class",
+            members = listOf("Owner", "Member", "Duplicate"),
+            ownerPeerId = "PEER_OWNER",
+            memberPeerIds = listOf("PEER_OWNER", "peer_member", "PEER_MEMBER")
+        )
+        val updated = CommunityGroupPolicy.removeMember(group, "peer_owner", "PEER_MEMBER")
+        assertEquals(listOf("PEER_OWNER"), updated?.memberPeerIds)
+        // With duplicate identity rows the label list cannot be safely aligned.
+        assertEquals(group.members, updated?.members)
+    }
+
     @Test fun malformedStableIdsCannotManageOrRemoveGroupMembers() {
         val group = CommunityGroup(
             code = "123456", name = "Class", members = listOf("Owner", "Member"),
