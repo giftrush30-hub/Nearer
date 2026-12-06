@@ -22,6 +22,13 @@ internal class ScannerPulseFrameAnalyzer(
     private var lastEstimateAt = 0L
     private val finished = AtomicBoolean(false)
 
+    companion object {
+        fun createAnalysisUseCase(): ImageAnalysis = ImageAnalysis.Builder()
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+    }
+
     @Synchronized
     override fun analyze(image: ImageProxy) {
         try {
