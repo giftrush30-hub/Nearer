@@ -52,6 +52,7 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
     var loading by remember(uri) { mutableStateOf(true) }
     var error by remember(uri) { mutableStateOf("") }
     var pageInput by remember(uri) { mutableStateOf("") }
+    var pageInputError by remember(uri) { mutableStateOf("") }
 
     LaunchedEffect(uri, pageIndex) {
         readingPrefs.edit().putInt(lastPageKey, pageIndex).apply()
@@ -148,15 +149,20 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                                 if (requested != null && requested in 1..pageCount) {
                                     pageIndex = requested - 1
                                     pageInput = ""
+                                    pageInputError = ""
                                 } else {
-                                    error = "Enter a page number from 1 to $pageCount."
+                                    pageInputError = "Enter a page number from 1 to $pageCount."
                                 }
                             },
                             enabled = !loading && pageInput.isNotBlank(),
                             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
                         ) { Text("GO") }
                     }
-                    Text("Jump straight to any page in this document.", color = Muted, fontSize = 10.sp)
+                    Text(
+                        pageInputError.ifBlank { "Jump straight to any page in this document." },
+                        color = if (pageInputError.isBlank()) Muted else Gold,
+                        fontSize = 10.sp
+                    )
                 }
             }
         }
