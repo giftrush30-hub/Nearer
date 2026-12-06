@@ -251,3 +251,24 @@ The Studio home should feel like a polished creative product, while remaining ca
 - Ensure every action is a real route into the existing feature; no decorative control should look interactive if it does nothing.
 
 The current implementation uses a distinct gold-led Movie Studio card, separate Audio and Photo cards, a non-interactive Graphics Coming Soon card, an unobtrusive offline indicator, and secondary Film School/3D destinations. It remains pending CI and device review.
+
+
+## 13. Graphics Studio — first offline release
+
+The first native Graphics Studio release is a real local editor, not a Coming Soon placeholder.
+
+### Included in the first release
+- Poster, square social post and wide banner canvas sizes.
+- Editable main heading, short supporting line, details and footer/contact line.
+- Four ready-made colour palettes, including NeaRer royal navy and gold.
+- Live preview and full-resolution PNG export from the same drawing renderer.
+- Export runs away from the UI thread, writes to a temporary file, syncs it and atomically publishes the completed PNG.
+- Share action uses the app's existing FileProvider; no storage permission or internet connection is needed.
+- Text lengths and export dimensions are bounded to avoid unbounded memory use.
+
+### Deliberately not claimed yet
+- Imported photo layers, sticker library, freeform shape/layer editing, logo tools, multi-page documents, or advanced typography controls.
+- Gallery indexing is not guaranteed; exported PNGs are stored in NeaRer app storage and can be shared to another app.
+- Physical-device visual review and long-session memory testing remain outstanding.
+
+The home card must now open this working first release. Describe it accurately as a starter graphics editor rather than promising the full future design suite.
