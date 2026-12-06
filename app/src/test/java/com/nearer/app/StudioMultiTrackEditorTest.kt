@@ -129,6 +129,32 @@ class StudioMultiTrackEditorTest {
         assertNull(StudioMultiTrackEditor.setItemVolume(project(), "video-main", "clip-a", 0.5f))
     }
 
+    @Test fun audioFadeControlsAreBoundedAndRemainAttachedToTheClip() {
+        val source = project()
+        val faded = StudioMultiTrackEditor.setItemFades(source, "audio-music", "music", 1_500L, 2_500L)!!
+        val item = faded.tracks.first { it.id == "audio-music" }.items.single()
+        assertEquals(1_500L, item.fadeInMs)
+        assertEquals(2_500L, item.fadeOutMs)
+        assertNull(StudioMultiTrackEditor.setItemFades(faded, "audio-music", "music", 10_001L, 0L))
+        assertNull(StudioMultiTrackEditor.setItemFades(faded, "video-main", "clip-a", 100L, 0L))
+        val shortened = StudioMultiTrackEditor.trimItem(faded, "audio-music", "music", 0L, 2_000L)!!
+            .tracks.first { it.id == "audio-music" }.items.single()
+        assertEquals(2_000L, shortened.fadeInMs)
+        assertEquals(2_000L, shortened.fadeOutMs)
+    }
+
+    @Test fun splittingAudioKeepsOuterFadesAndRemovesFadeAtTheCut() {
+        val audio = StudioTimelineTrack("voice", "Voice", StudioTrackKind.AUDIO, items = listOf(
+            StudioTimelineItem("take", "content://voice/take", 0L, 0L, 8_000L, fadeInMs = 1_000L, fadeOutMs = 1_500L)
+        ))
+        val split = StudioMultiTrackEditor.splitItem(StudioMultiTrackProject(listOf(audio), 8_000L), "voice", "take", 4_000L)!!
+            .tracks.single().items
+        assertEquals(1_000L, split[0].fadeInMs)
+        assertEquals(0L, split[0].fadeOutMs)
+        assertEquals(0L, split[1].fadeInMs)
+        assertEquals(1_500L, split[1].fadeOutMs)
+    }
+
     @Test fun tracksCanBeRenamedAndReorderedSafely() {
         val renamed = StudioMultiTrackEditor.renameTrack(project(), "audio-music", "Dialogue")!!
         assertEquals("Dialogue", renamed.tracks[1].name)
