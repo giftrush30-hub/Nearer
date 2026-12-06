@@ -149,3 +149,12 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - Delete event message IDs now reject embedded ISO control characters as well as blank/oversized values.
 - Added JVM policy coverage for case-normalized peer identity matching and malformed actor/conversation IDs and message IDs.
 - This strengthens validation only; it does not add a remote deletion acknowledgement protocol or guarantee deletion from offline recipients.
+
+
+## Read-receipt validation hardening — 2026-12-06
+
+- Direct read-receipt message IDs now reject ISO control characters as well as blank and oversized values.
+- Receipt packet timestamps now validate future clock skew without an overflow-prone `now + tolerance` calculation.
+- Mark-read, retry-send and apply-receipt decisions compare stable peer IDs through the shared normalizer, so harmless case differences are accepted while malformed identities are rejected.
+- Added JVM policy coverage for control characters, timestamp boundaries, normalized peer IDs and invalid actor identities.
+- This is policy/input hardening; it does not change the transport acknowledgement protocol or prove remote receipt delivery. Exact-head CI is still required.
