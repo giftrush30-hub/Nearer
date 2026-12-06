@@ -52,6 +52,16 @@ class StudioMultiTrackAudioCueAdapterTest {
         assertTrue(result.errors.any { it.contains("local") })
     }
 
+    @Test fun clipsLongAudioLaneAtMovieEndWithoutExtendingExport() {
+        val tracks = listOf(StudioTimelineTrack("fx", "Effects", StudioTrackKind.AUDIO, items = listOf(
+            StudioTimelineItem("long", "content://effects/long", 8_000L, 0L, 10_000L)
+        )))
+        val result = StudioMultiTrackAudioCueAdapter.build(tracks, maximumDurationMs = 10_000L)
+        assertTrue(result.isValid)
+        assertEquals(2_000L, result.cues.single().sourceOutMs)
+        assertEquals(10_000L, result.durationMs)
+    }
+
     @Test fun ignoresNonAudioLanes() {
         val tracks = listOf(
             StudioTimelineTrack("titles", "Titles", StudioTrackKind.TEXT, items = listOf(
