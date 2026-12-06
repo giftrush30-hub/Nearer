@@ -75,6 +75,8 @@ internal object StudioMultiTrackAudioCueAdapter {
                     sourceInMs = item.sourceInMs,
                     sourceOutMs = boundedSourceOutMs,
                     gain = item.volume,
+                    fadeInMs = item.fadeInMs,
+                    fadeOutMs = item.fadeOutMs,
                     muted = track.muted,
                     playbackSpeed = item.playbackSpeed
                 )
