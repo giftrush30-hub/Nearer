@@ -33,6 +33,16 @@ class StudioMultiTrackAudioCueAdapterTest {
         assertTrue(StudioAudioMixPlanner.samplesAt(listOf(cue), 6_000L - 1L, 48_000).single().gain < 0.01f)
     }
 
+    @Test fun carriesStereoPanIntoTheOfflinePcmMix() {
+        val tracks = listOf(StudioTimelineTrack("voice", "Voice", StudioTrackKind.AUDIO, items = listOf(
+            StudioTimelineItem("line", "content://voice/line", 0L, 0L, 2_000L, pan = -0.7f)
+        )))
+        val cue = StudioMultiTrackAudioCueAdapter.build(tracks).cues.single()
+        val sample = StudioAudioMixPlanner.samplesAt(listOf(cue), 500L, 48_000).single()
+        assertEquals(-0.7f, cue.pan, 0.001f)
+        assertTrue(sample.leftFactor > sample.rightFactor)
+    }
+
     @Test fun respectsMutedLanesAndExcludesLegacyMusicBed() {
         val tracks = listOf(
             StudioTimelineTrack("audio-music", "Background music", StudioTrackKind.AUDIO, items = listOf(
