@@ -759,6 +759,16 @@ internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> 
 
 @Composable
 internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryItem>, onBack: () -> Unit) {
+    var search by remember(transfers) { mutableStateOf("") }
+    val visibleTransfers = remember(transfers, search) {
+        if (search.isBlank()) transfers else transfers.filter {
+            it.fileName.contains(search.trim(), ignoreCase = true) ||
+                it.source.contains(search.trim(), ignoreCase = true) ||
+                it.direction.contains(search.trim(), ignoreCase = true)
+        }
+    }
+    val receivedCount = transfers.count { it.direction == "Received" }
+    val sentCount = transfers.size - receivedCount
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Button(onClick = onBack, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = SharePanel, contentColor = ShareWhite)) { Text("←  Back to Share") }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -775,8 +785,36 @@ internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryIte
                 }
             }
         } else {
-            Text("${transfers.size} recent record(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            transfers.forEach { entry ->
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = SharePanel) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("SENT", color = ShareGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("$sentCount", color = ShareWhite, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+                Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = SharePanel) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("RECEIVED", color = ShareMint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("$receivedCount", color = ShareWhite, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                placeholder = { Text("Search by file name or sharing type", color = ShareMuted) },
+                label = { Text("Search history") }
+            )
+            Text("Showing ${visibleTransfers.size} of ${transfers.size} records", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (visibleTransfers.isEmpty()) {
+                Surface(shape = RoundedCornerShape(18.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                    Text("No transfer matches that search. Try another file name.", color = ShareMuted, fontSize = 12.sp, modifier = Modifier.padding(17.dp))
+                }
+            }
+            visibleTransfers.forEach { entry ->
                 val received = entry.direction == "Received"
                 Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
