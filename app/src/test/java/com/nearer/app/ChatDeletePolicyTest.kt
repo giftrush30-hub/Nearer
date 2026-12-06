@@ -22,13 +22,13 @@ class ChatDeletePolicyTest {
 
     @Test fun incomingDeleteMatchesNormalizedStablePeerIdentity() {
         assertTrue(ChatDeletePolicy.canApplyIncoming(false, " peer_a ", "PEER_A", false))
-        assertFalse(ChatDeletePolicy.canApplyIncoming(false, "PEER_A", "PEER\\u0000A", false))
-        assertFalse(ChatDeletePolicy.canApplyIncoming(false, "PEER\\nA", "PEER_A", false))
+        assertFalse(ChatDeletePolicy.canApplyIncoming(false, "PEER_A", "PEER\u0000A", false))
+        assertFalse(ChatDeletePolicy.canApplyIncoming(false, "PEER\nA", "PEER_A", false))
     }
 
     @Test fun rejectsControlCharactersInMessageIds() {
-        assertFalse(ChatDeletePolicy.isValidPacket(1, "message\\u0000id", 10L))
-        assertFalse(ChatDeletePolicy.isValidPacket(1, "message\\u007fid", 10L))
+        assertFalse(ChatDeletePolicy.isValidPacket(1, "message\u0000id", 10L))
+        assertFalse(ChatDeletePolicy.isValidPacket(1, "message\u007fid", 10L))
     }
 
     @Test fun validatesDeleteEventShape() {
