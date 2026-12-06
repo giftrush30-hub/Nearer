@@ -1,0 +1,285 @@
+package com.nearer.app
+
+import android.speech.tts.TextToSpeech
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.util.Locale
+import java.io.File
+import java.util.concurrent.atomic.AtomicReference
+
+@Composable
+internal fun ScannerHealthScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var showGuidedCamera by remember { mutableStateOf(false) }
+    var showPulseCheck by remember { mutableStateOf(false) }
+    var showAudioCheck by remember { mutableStateOf(false) }
+    var showRearPhotoCheck by remember { mutableStateOf(false) }
+    var offlineVoiceReady by remember { mutableStateOf(false) }
+    var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
+    DisposableEffect(context) {
+        val holder = AtomicReference<TextToSpeech?>(null)
+        val engine = TextToSpeech(context) { status ->
+            val tts = holder.get()
+            if (status == TextToSpeech.SUCCESS && tts != null) {
+                val voice = tts.voices.orEmpty().firstOrNull {
+                    !it.isNetworkConnectionRequired && it.locale.language == Locale.getDefault().language
+                } ?: tts.voices.orEmpty().firstOrNull { !it.isNetworkConnectionRequired }
+                if (voice != null) {
+                    tts.voice = voice
+                    tts.setSpeechRate(0.94f)
+                    offlineVoiceReady = true
+                }
+            }
+        }
+        holder.set(engine)
+        speechEngine = engine
+        onDispose {
+            holder.getAndSet(null)?.let { it.stop(); it.shutdown() }
+            speechEngine = null
+            offlineVoiceReady = false
+        }
+    }
+    var stepIndex by remember { mutableIntStateOf(0) }
+    var breathing by remember { mutableStateOf(false) }
+    var secondsLeft by remember { mutableIntStateOf(30) }
+    var breathCount by remember { mutableIntStateOf(0) }
+    var breathResult by remember { mutableIntStateOf(-1) }
+    var symptomNote by remember { mutableStateOf("") }
+    var privateHealthNote by remember { mutableStateOf("") }
+    var savedHealthRecords by remember { mutableStateOf<List<ScannerHealthRecord>>(emptyList()) }
+    var recordMessage by remember { mutableStateOf("") }
+    val healthRecordStore = remember(context) { ScannerHealthRecordStore(File(context.filesDir, "health-records")) }
+
+    LaunchedEffect(healthRecordStore) { savedHealthRecords = healthRecordStore.list() }
+
+    LaunchedEffect(breathing) {
+        if (breathing) {
+            while (secondsLeft > 0) {
+                delay(1_000)
+                secondsLeft -= 1
+            }
+            breathing = false
+            breathResult = ScannerBreathingTools.perMinute(breathCount, 30) ?: -1
+        }
+    }
+
+    val selected = ScannerHealthGuides.find(selectedId.orEmpty())
+    Column(
+        modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("HEALTH SCANNER", color = NeaRerPalette.Gold, fontSize = 11.sp)
+        Button(
+            onClick = { showGuidedCamera = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+        ) { Text("START GUIDED CAMERA EXAMINATION") }
+        Text("MORE PHONE-BASED CHECKS", color = NeaRerPalette.Gold, fontSize = 10.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { showRearPhotoCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("PHOTO CHECK", fontSize = 10.sp) }
+            Button(onClick = { showPulseCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("PULSE TEST", fontSize = 10.sp) }
+            Button(onClick = { showAudioCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("SOUND TEST", fontSize = 10.sp) }
+        }
+        Text("Let's check in with you", color = NeaRerPalette.TextPrimary, fontSize = 25.sp)
+        Text(
+            "I'll guide you one step at a time. You can pause or go back whenever you want.",
+            color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp
+        )
+        Button(
+            onClick = {
+                val words = selected?.steps?.getOrNull(stepIndex)
+                    ?: "Welcome to NeaRer Health Scanner. Choose a guided check or try the manual breathing count. These tools do not diagnose illness."
+                speechEngine?.speak(words, TextToSpeech.QUEUE_FLUSH, null, "health-guidance")
+            },
+            enabled = offlineVoiceReady,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+        ) { Text(if (offlineVoiceReady) "HEAR THE INSTRUCTIONS" else "OFFLINE VOICE NOT AVAILABLE") }
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("A friendly reminder", color = NeaRerPalette.Gold, fontSize = 13.sp)
+                Text(
+                    "NeaRer can help you notice things and think about what you are experiencing. It cannot diagnose illness or replace a health professional. Never delay urgent care for a phone check.",
+                    color = NeaRerPalette.TextPrimary, fontSize = 12.sp, lineHeight = 18.sp
+                )
+            }
+        }
+
+        if (selected == null) {
+            Text("CHOOSE A GUIDED CHECK", color = NeaRerPalette.Gold, fontSize = 10.sp)
+            ScannerHealthGuides.guides.forEach { guide ->
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(guide.title, color = NeaRerPalette.TextPrimary, fontSize = 16.sp)
+                        Text(guide.introduction, color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                        Button(
+                            onClick = { selectedId = guide.id; stepIndex = 0 },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                        ) { Text("START THIS CHECK") }
+                    }
+                }
+            }
+            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Breathing count", color = NeaRerPalette.TextPrimary, fontSize = 16.sp)
+                    Text("If you are resting and feel comfortable, watch the rise and fall of your chest or belly. Tap once for each breath during the 30-second count.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text(if (breathing) "Time left: $secondsLeft seconds" else "Breaths counted: $breathCount", color = NeaRerPalette.Gold, fontSize = 18.sp)
+                    if (breathing) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { breathCount = (breathCount + 1).coerceAtMost(60) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("COUNT A BREATH +1") }
+                            Button(onClick = { breathing = false }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("STOP") }
+                        }
+                    } else {
+                        Button(
+                            onClick = { breathCount = 0; secondsLeft = 30; breathResult = -1; breathing = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                        ) { Text("START 30-SECOND COUNT") }
+                    }
+                    if (breathResult >= 0) {
+                        Text("Estimated count: $breathResult breaths per minute", color = NeaRerPalette.Mint, fontSize = 15.sp)
+                        Text("This is a manually counted estimate, not a diagnosis. Repeat when resting if the count was interrupted.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        Button(onClick = {
+                            val saved = healthRecordStore.save(ScannerHealthRecord(
+                                examination = "Manual breathing count",
+                                notes = "$breathResult breaths per minute",
+                                observations = "Counted by the user over 30 seconds. Personal estimate, not a diagnosis."
+                            ))
+                            savedHealthRecords = healthRecordStore.list()
+                            recordMessage = if (saved) "Breathing note saved privately." else "Could not save the breathing note."
+                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("SAVE THIS RESULT PRIVATELY") }
+                    }
+                }
+            }
+            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("My private health notes", color = NeaRerPalette.Gold, fontSize = 16.sp)
+                    Text("Write down what you noticed or what you want to discuss with a health professional. Notes stay on this phone and are encrypted.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedTextField(
+                        value = privateHealthNote, onValueChange = { privateHealthNote = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Your note") },
+                        placeholder = { Text("For example: when it started and how I feel…") }, minLines = 2
+                    )
+                    Button(
+                        onClick = {
+                            val note = privateHealthNote.trim()
+                            if (note.isNotEmpty()) {
+                                val saved = healthRecordStore.save(ScannerHealthRecord(examination = "Personal health note", notes = note))
+                                savedHealthRecords = healthRecordStore.list()
+                                recordMessage = if (saved) "Saved privately on this phone." else "Could not save this note. Please try again."
+                                if (saved) privateHealthNote = ""
+                            }
+                        },
+                        enabled = privateHealthNote.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                    ) { Text("SAVE MY NOTE") }
+                    if (recordMessage.isNotBlank()) Text(recordMessage, color = NeaRerPalette.Mint, fontSize = 11.sp)
+                    savedHealthRecords.forEach { record ->
+                        Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(record.examination, color = NeaRerPalette.Gold, fontSize = 12.sp)
+                                Text(record.notes, color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
+                                Text(record.status, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                                Button(
+                                    onClick = { healthRecordStore.delete(record.id); savedHealthRecords = healthRecordStore.list() },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+                                ) { Text("DELETE NOTE") }
+                            }
+                        }
+                    }
+                                        Text("Still being developed or validated", color = NeaRerPalette.Gold, fontSize = 13.sp)
+                    Text("The pulse camera, photo capture and sound recording are experimental tools. They do not diagnose illness. Automatic skin or wound analysis, eye movement, tremor, posture, balance and circulation screening still need research and safety testing. We will not present them as medical results until their accuracy is properly checked.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        } else {
+            Text(selected.title, color = NeaRerPalette.TextPrimary, fontSize = 22.sp)
+            Text("STEP ${stepIndex + 1} OF ${selected.steps.size}", color = NeaRerPalette.Gold, fontSize = 11.sp)
+            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(selected.steps[stepIndex], color = NeaRerPalette.TextPrimary, fontSize = 17.sp, lineHeight = 25.sp)
+                    Text(selected.boundary, color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+            if (selected.id == "symptoms") {
+                OutlinedTextField(
+                    value = symptomNote,
+                    onValueChange = { symptomNote = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Your note (optional)") },
+                    placeholder = { Text("Write what you have noticed, in your own words…") },
+                    minLines = 3
+                )
+                Text("Save only what you choose. Your note is encrypted and kept on this phone.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                Button(onClick = {
+                    val note = symptomNote.trim()
+                    if (note.isNotEmpty()) {
+                        val saved = healthRecordStore.save(ScannerHealthRecord(examination = selected.title, notes = note))
+                        savedHealthRecords = healthRecordStore.list()
+                        recordMessage = if (saved) "Your note was saved privately." else "Could not save your note."
+                        if (saved) symptomNote = ""
+                    }
+                }, enabled = symptomNote.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("SAVE NOTE PRIVATELY") }
+                if (recordMessage.isNotBlank()) Text(recordMessage, color = NeaRerPalette.Mint, fontSize = 11.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { stepIndex = (stepIndex - 1).coerceAtLeast(0) },
+                    enabled = stepIndex > 0,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+                ) { Text("BACK") }
+                Button(
+                    onClick = {
+                        if (stepIndex < selected.steps.lastIndex) stepIndex += 1 else { selectedId = null; stepIndex = 0 }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text(if (stepIndex == selected.steps.lastIndex) "FINISH" else "NEXT STEP") }
+            }
+            Button(
+                onClick = { selectedId = null; stepIndex = 0 },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+            ) { Text("PAUSE AND RETURN") }
+        }
+        Spacer(Modifier.size(4.dp))
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) {
+            Text("BACK TO ALL SCANNERS")
+        }
+    }
+
+    if (showGuidedCamera) ScannerHealthCameraFlow(onClose = { showGuidedCamera = false })
+    if (showRearPhotoCheck) ScannerRearPhotoCheck(onClose = { showRearPhotoCheck = false })
+    if (showPulseCheck) ScannerPulseCheck(onClose = { showPulseCheck = false })
+    if (showAudioCheck) ScannerHealthAudioCheck(onClose = { showAudioCheck = false })
+}
