@@ -169,6 +169,15 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                     if (breathResult >= 0) {
                         Text("Estimated count: $breathResult breaths per minute", color = NeaRerPalette.Mint, fontSize = 15.sp)
                         Text("This is a manually counted estimate, not a diagnosis. Repeat when resting if the count was interrupted.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        Button(onClick = {
+                            val saved = healthRecordStore.save(ScannerHealthRecord(
+                                examination = "Manual breathing count",
+                                notes = "$breathResult breaths per minute",
+                                observations = "Counted by the user over 30 seconds. Personal estimate, not a diagnosis."
+                            ))
+                            savedHealthRecords = healthRecordStore.list()
+                            recordMessage = if (saved) "Breathing note saved privately." else "Could not save the breathing note."
+                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("SAVE THIS RESULT PRIVATELY") }
                     }
                 }
             }
@@ -230,7 +239,17 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                     placeholder = { Text("Write what you have noticed, in your own words…") },
                     minLines = 3
                 )
-                Text("This note stays only on this screen for now. It is not saved to a health record.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                Text("Save only what you choose. Your note is encrypted and kept on this phone.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                Button(onClick = {
+                    val note = symptomNote.trim()
+                    if (note.isNotEmpty()) {
+                        val saved = healthRecordStore.save(ScannerHealthRecord(examination = selected.title, notes = note))
+                        savedHealthRecords = healthRecordStore.list()
+                        recordMessage = if (saved) "Your note was saved privately." else "Could not save your note."
+                        if (saved) symptomNote = ""
+                    }
+                }, enabled = symptomNote.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("SAVE NOTE PRIVATELY") }
+                if (recordMessage.isNotBlank()) Text(recordMessage, color = NeaRerPalette.Mint, fontSize = 11.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
