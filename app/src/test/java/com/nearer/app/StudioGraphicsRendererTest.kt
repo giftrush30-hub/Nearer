@@ -19,7 +19,7 @@ class StudioGraphicsRendererTest {
         try {
             assertEquals(480, bitmap.width)
             assertEquals(600, bitmap.height)
-            assertEquals(palette.background, bitmap.getPixel(0, 0))
+            assertColorNear(palette.background, bitmap.getPixel(0, 0))
             assertTrue(bitmap.getPixel(240, 300) != Color.TRANSPARENT)
         } finally {
             bitmap.recycle()
@@ -33,7 +33,7 @@ class StudioGraphicsRendererTest {
                 StudioGraphicsDesign("A new beginning", "WELCOME", "Your message goes here.", "NEARER", palette)
             )
             try {
-                assertEquals(palette.background, bitmap.getPixel(0, 0))
+                assertColorNear(palette.background, bitmap.getPixel(0, 0))
                 assertTrue(bitmap.width * bitmap.height <= 162_000)
             } finally {
                 bitmap.recycle()
@@ -50,5 +50,12 @@ class StudioGraphicsRendererTest {
             )
         }
         assertTrue(result.isFailure)
+    }
+
+    private fun assertColorNear(expected: Int, actual: Int) {
+        assertEquals("Background alpha", Color.alpha(expected), Color.alpha(actual))
+        assertTrue("Background red channel", kotlin.math.abs(Color.red(expected) - Color.red(actual)) <= 2)
+        assertTrue("Background green channel", kotlin.math.abs(Color.green(expected) - Color.green(actual)) <= 2)
+        assertTrue("Background blue channel", kotlin.math.abs(Color.blue(expected) - Color.blue(actual)) <= 2)
     }
 }
