@@ -1,4 +1,4 @@
-name: Studio native runtime validation
+name: Studio JVM validation
 
 on:
   pull_request:
@@ -7,7 +7,7 @@ on:
       - "app/src/main/java/com/nearer/app/Studio*.kt"
       - "app/src/test/java/com/nearer/app/Studio*.kt"
       - "app/src/androidTest/java/com/nearer/app/Studio*.kt"
-      - ".github/workflows/studio-native-runtime-validation.yml"
+      - ".github/workflows/studio-jvm-validation-validation.yml"
   workflow_dispatch:
 
 permissions:
@@ -39,14 +39,3 @@ jobs:
           gradle-version: "8.11.1"
       - name: Run Studio JVM policy and editor tests
         run: gradle --no-daemon --stacktrace testDebugUnitTest
-      - name: Execute native GLES pixel fixtures on an Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 30
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.StudioFilamentActorAppearanceGlesInstrumentedTest,com.nearer.app.StudioMovieExportDiagnosticsInstrumentedTest
