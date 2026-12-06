@@ -166,9 +166,11 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
     var exportedFile by remember { mutableStateOf<File?>(null) }
     var exporting by remember { mutableStateOf(false) }
     val preview = remember(template, palette, title, subtitle, body, footer) {
+        val previewHeight = if (template == StudioGraphicsTemplate.POSTER) 450 else 320
+        val previewWidth = (previewHeight * template.ratio).toInt().coerceAtLeast(320)
         StudioGraphicsRenderer.render(
-            360,
-            (360f / template.ratio).toInt().coerceIn(320, 900),
+            previewWidth,
+            previewHeight,
             StudioGraphicsDesign(title, subtitle, body, footer, palette)
         )
     }
