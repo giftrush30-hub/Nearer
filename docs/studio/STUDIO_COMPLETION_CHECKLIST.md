@@ -92,7 +92,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 
 These are separate capabilities and must not be represented as delivered by the movie editor itself:
 
-- [ ] Graphics/design workspace with beginner-friendly creation and export tools.
+- [ ] Complete graphics/design workspace with layers, stickers, freeform layouts and advanced typography. The offline starter editor for text-led posters, square social posts and banners with PNG export is implemented in PR #520; advanced design tools remain open.
 - [ ] PDF and book reader integration with clear hand-off to NeaRer Library.
 - [ ] Movie centre for organising locally stored finished videos.
 - [ ] Clear sharing hand-off to NeaRer Share without duplicating its transfer engine.
