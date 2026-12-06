@@ -22,6 +22,17 @@ class StudioMultiTrackAudioCueAdapterTest {
         assertEquals(3_000L, result.durationMs)
     }
 
+    @Test fun passesFadeEnvelopesIntoTheOfflineAudioMix() {
+        val tracks = listOf(StudioTimelineTrack("voice", "Voice", StudioTrackKind.AUDIO, items = listOf(
+            StudioTimelineItem("line", "content://voice/line", 0L, 0L, 6_000L, fadeInMs = 750L, fadeOutMs = 1_250L)
+        )))
+        val cue = StudioMultiTrackAudioCueAdapter.build(tracks).cues.single()
+        assertEquals(750L, cue.fadeInMs)
+        assertEquals(1_250L, cue.fadeOutMs)
+        assertTrue(StudioAudioMixPlanner.samplesAt(listOf(cue), 0L, 48_000).single().gain == 0f)
+        assertTrue(StudioAudioMixPlanner.samplesAt(listOf(cue), 6_000L - 1L, 48_000).single().gain < 0.01f)
+    }
+
     @Test fun respectsMutedLanesAndExcludesLegacyMusicBed() {
         val tracks = listOf(
             StudioTimelineTrack("audio-music", "Background music", StudioTrackKind.AUDIO, items = listOf(
