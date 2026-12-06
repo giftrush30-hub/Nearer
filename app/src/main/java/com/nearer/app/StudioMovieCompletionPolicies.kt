@@ -138,4 +138,9 @@ internal object StudioMovieExportPerformancePolicy {
             }
             if (outputDurationMs <= 0L) add("The movie duration could not be measured for export diagnostics.")
         }
+
+    fun slowExportWarnings(elapsedMs: Long, outputDurationMs: Long): List<String> =
+        if (elapsedMs > 0L && outputDurationMs > 0L && elapsedMs > outputDurationMs * 2L) {
+            listOf("This export took more than twice the finished movie's running time on this phone.")
+        } else emptyList()
 }
