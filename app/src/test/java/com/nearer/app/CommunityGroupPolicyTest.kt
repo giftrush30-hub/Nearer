@@ -63,4 +63,28 @@ class CommunityGroupPolicyTest {
         assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_OWNER"))
         assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MISSING"))
     }
+
+    @Test fun ownerAndMemberChecksNormalizeStableIds() {
+        val group = CommunityGroup(
+            code = "123456", name = "Class", members = listOf("Owner", "Member"),
+            ownerPeerId = "peer_owner", memberPeerIds = listOf("peer_owner", "peer_member")
+        )
+        assertTrue(CommunityGroupPolicy.canManageGroup(group, "PEER_OWNER"))
+        assertTrue(CommunityGroupPolicy.isMember(group, "Peer_Member"))
+        assertFalse(CommunityGroupPolicy.canManageGroup(group, "PEER_MEMBER"))
+        val removed = CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MEMBER")
+        assertEquals(listOf("PEER_OWNER"), removed?.memberPeerIds)
+        assertEquals(listOf("Owner"), removed?.members)
+    }
+
+    @Test fun malformedStableIdsCannotManageOrRemoveGroupMembers() {
+        val group = CommunityGroup(
+            code = "123456", name = "Class", members = listOf("Owner", "Member"),
+            ownerPeerId = "PEER_OWNER", memberPeerIds = listOf("PEER_OWNER", "PEER_MEMBER")
+        )
+        assertFalse(CommunityGroupPolicy.canManageGroup(group, "PEER OWNER"))
+        assertFalse(CommunityGroupPolicy.isMember(group, "PEER\\nMEMBER"))
+        assertNull(CommunityGroupPolicy.removeMember(group, "PEER OWNER", "PEER_MEMBER"))
+        assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", ""))
+    }
 }
