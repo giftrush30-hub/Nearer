@@ -89,9 +89,13 @@ internal fun ScannerPulseCheck(onClose: () -> Unit) {
                     provider = future.get()
                     preview.setSurfaceProvider(view?.surfaceProvider)
                     val camera = provider!!.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                    if (camera.cameraInfo.hasFlashUnit()) camera.cameraControl.enableTorch(true)
-                    else message = "This camera has no flash. Pulse capture needs a supported flash, so use the manual check instead."
-                    cameraReady = true
+                    if (camera.cameraInfo.hasFlashUnit()) {
+                        camera.cameraControl.enableTorch(true)
+                        cameraReady = true
+                    } else {
+                        cameraReady = false
+                        message = "This camera has no flash. Pulse capture needs a supported flash, so use the manual check instead."
+                    }
                 }.onFailure { message = "The rear camera could not start. Please close and try again." }
             }, ContextCompat.getMainExecutor(context))
             onDispose {
@@ -113,6 +117,9 @@ internal fun ScannerPulseCheck(onClose: () -> Unit) {
                 Surface(color = NeaRerPalette.Midnight.copy(alpha = 0.78f), shape = RoundedCornerShape(14.dp)) {
                     Text("Cover the camera lens gently", color = NeaRerPalette.TextPrimary, modifier = Modifier.padding(14.dp))
                 }
+            }
+            if (!permission) {
+                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("ALLOW CAMERA") }
             }
             Text(message, color = NeaRerPalette.Mint, fontSize = 13.sp)
             estimate?.beatsPerMinute?.let { bpm ->
