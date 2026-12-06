@@ -5,15 +5,28 @@ internal object StudioFreezeFramePlanner {
     fun sourcePositionMs(
         clips: List<StudioVideoClipState>,
         clipIndex: Int,
-        moviePositionMs: Long
+        moviePositionMs: Long,
+        crossfadeOverlapMs: Int = 0
     ): Long? {
         val clip = clips.getOrNull(clipIndex) ?: return null
         if (clip.isImage) return null
         val clipTiming = StudioEditedClipTimingPlanner.plan(clip.inMs, clip.outMs, clip.playbackSpeed)
             ?: return null
-        val timelineStartMs = clips.take(clipIndex).sumOf { previous ->
-            StudioEditedClipTimingPlanner.plan(previous.inMs, previous.outMs, previous.playbackSpeed)
-                ?.timelineDurationMs ?: 0L
+        val timelineStartMs = if (crossfadeOverlapMs > 0 && clips.size > 1) {
+            val crossfade = StudioCrossfadeCompositionPlanner.plan(
+                clips.map { previous ->
+                    StudioEditedClipTimingPlanner.plan(previous.inMs, previous.outMs, previous.playbackSpeed)
+                        ?.timelineDurationMs ?: return null
+                },
+                crossfadeOverlapMs
+            )
+            if (!crossfade.isValid) return null
+            crossfade.clips.getOrNull(clipIndex)?.startUs?.div(1_000L) ?: return null
+        } else {
+            clips.take(clipIndex).sumOf { previous ->
+                StudioEditedClipTimingPlanner.plan(previous.inMs, previous.outMs, previous.playbackSpeed)
+                    ?.timelineDurationMs ?: 0L
+            }
         }
         val localPositionMs = if (
             moviePositionMs >= timelineStartMs &&
