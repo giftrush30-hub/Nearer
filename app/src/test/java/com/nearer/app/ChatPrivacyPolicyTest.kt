@@ -117,8 +117,8 @@ class ChatPrivacyPolicyTest {
     }
 
     @Test fun aboutTextIsSingleLineBoundedAndFreeOfControlCharacters() {
-        assertEquals("Hello NeaRer friends", ChatPrivacyPolicy.normalizeAbout("  Hello\\nNeaRer\\t friends  "))
-        assertEquals("", ChatPrivacyPolicy.normalizeAbout("\\u0000\\n\\t"))
+        assertEquals("Hello NeaRer friends", ChatPrivacyPolicy.normalizeAbout("  Hello\nNeaRer\t friends  "))
+        assertEquals("", ChatPrivacyPolicy.normalizeAbout("\u0000\n\t"))
         assertEquals(ChatPrivacyPolicy.MAX_ABOUT_LENGTH,
             ChatPrivacyPolicy.normalizeAbout("A".repeat(200)).length)
     }
