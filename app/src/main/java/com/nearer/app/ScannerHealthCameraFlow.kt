@@ -57,6 +57,13 @@ import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+private fun ScannerActionState.toGuidanceText(): String = when (this) {
+    ScannerActionState.READY -> "Good — that action is visible"
+    ScannerActionState.KEEP_GOING -> "Almost there — follow the instruction gently"
+    ScannerActionState.NOT_DETECTED -> "Action not detected yet"
+    ScannerActionState.NEEDS_CLEARER_VIEW -> "Move into steady light and face the camera"
+}
+
 private data class HealthCameraPrompt(val title: String, val instruction: String, val captureLabel: String)
 
 private val healthCameraPrompts = listOf(
@@ -128,12 +135,27 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                     detector.process(InputImage.fromMediaImage(mediaImage, frame.imageInfo.rotationDegrees))
                         .addOnSuccessListener { faces ->
                             val face = faces.singleOrNull()
-                            val guidance = ScannerFaceGuidance.message(
-                                faceCount = faces.size,
-                                headYawDegrees = face?.headEulerAngleY ?: 0f,
-                                leftEyeOpenProbability = face?.leftEyeOpenProbability,
-                                rightEyeOpenProbability = face?.rightEyeOpenProbability
-                            )
+                            val signals = face?.let {
+                                ScannerFaceSignals(
+                                    yawDegrees = it.headEulerAngleY,
+                                    smileProbability = it.smilingProbability,
+                                    leftEyeOpenProbability = it.leftEyeOpenProbability,
+                                    rightEyeOpenProbability = it.rightEyeOpenProbability
+                                )
+                            }
+                            val guidance = when {
+                                faces.size != 1 -> ScannerFaceGuidance.message(faceCount = faces.size)
+                                promptIndex == 0 -> ScannerFaceActionCheck.evaluate(ScannerFaceAction.LOOK_FORWARD, signals).toGuidanceText()
+                                promptIndex == 1 -> if (kotlin.math.abs(face?.headEulerAngleY ?: 0f) >= 18f) "Head turn seen · return gently to centre" else "Turn your head a little to either side"
+                                promptIndex == 2 -> ScannerFaceActionCheck.evaluate(ScannerFaceAction.SMILE, signals).toGuidanceText()
+                                promptIndex == 4 -> ScannerFaceActionCheck.evaluate(ScannerFaceAction.OPEN_EYES, signals).toGuidanceText()
+                                else -> ScannerFaceGuidance.message(
+                                    faceCount = faces.size,
+                                    headYawDegrees = face?.headEulerAngleY ?: 0f,
+                                    leftEyeOpenProbability = face?.leftEyeOpenProbability,
+                                    rightEyeOpenProbability = face?.rightEyeOpenProbability
+                                )
+                            }
                             Handler(Looper.getMainLooper()).post { liveGuidance = guidance }
                         }
                         .addOnFailureListener {
