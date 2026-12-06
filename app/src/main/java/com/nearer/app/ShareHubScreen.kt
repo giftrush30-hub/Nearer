@@ -388,8 +388,9 @@ internal fun NeaRerShareHub(
                 } else {
                     recentTransfers.take(3).forEach { item ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("↗", color = ShareGold, fontSize = 16.sp)
-                            Text(item, color = ShareMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 9.dp))
+                            val received = item.startsWith("Received", ignoreCase = true)
+                            Text(if (received) "↙" else "↗", color = if (received) ShareMint else ShareGold, fontSize = 16.sp)
+                            Text(item, color = ShareMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 9.dp), maxLines = 2)
                         }
                     }
                 }
