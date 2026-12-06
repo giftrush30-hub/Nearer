@@ -21,7 +21,7 @@ Date: 2026-12-06
 - Multi-page document capture and local PDF assembly.
 - Guided Health screens, front-camera face guidance and rear-camera photo capture.
 - Experimental fingertip pulse capture and cough/voice recording.
-- Encrypted local Health text records and encrypted media save/list/delete.
+- Encrypted local Health text records and media vault with explicit save/delete, in-app photo preview and audio playback through short-lived decrypted cache files.
 - Scanner JVM tests and Health Scanner roadmap/implementation documentation.
 - Optional camera hardware declaration, CAMERA permission, CameraX 1.4.2 and bundled ML Kit face detection 16.1.7.
 
@@ -51,7 +51,16 @@ A fresh full validation is required for the latest merge commit `afefefb`. The A
 
 - No diagnostic classifier for skin, wounds, eye, mouth, cough or voice.
 - Fingertip pulse estimator remains experimental and clinically unvalidated.
-- Private media currently supports encrypted save/list/delete; in-app photo viewing and audio playback remain unfinished.
+- Saved photo and audio preview/playback now exist through temporary decrypted cache files; verify cleanup and behaviour on real devices before release.
 - No phone-only blood pressure, oxygen saturation, glucose, malaria, HIV, ECG or internal-organ imaging claims.
 - No physical-device, camera/flash/microphone, clinical, low-light, or Android 7/8 compatibility testing is claimed.
 - The Scanner integration is not yet merged into `main`.
+
+
+## Latest Scanner reliability batch
+
+- Fixed the face-mouth guidance point type mismatch that prevented Kotlin compilation.
+- Added private in-app preview for encrypted saved health photos. Preview decoding is downsampled to a maximum 1,600-pixel longest edge to reduce memory pressure on older phones.
+- Temporary decrypted preview files are deleted when the preview closes or the screen is disposed; the encrypted original remains in the private vault until the user deletes it.
+- Audio recordings have a hard 20-second capture limit and encrypted in-app playback with temporary cache cleanup.
+- These changes require fresh CI on the latest commit. No emulator, APK build, or physical-device test is claimed.
