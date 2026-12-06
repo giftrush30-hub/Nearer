@@ -242,6 +242,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                             selectedPageIndex = -1
                             savedDocuments.removeAll { it.absolutePath == pdf.absolutePath }
                             savedDocuments.add(0, pdf)
+                            ScannerHistoryStore.record(context, "documents", "PDF created", "${pageFiles.size} page(s)")
                             status = "Done. Your ${pageFiles.size}-page PDF is ready and saved privately on this phone."
                             busy = false
                         }
