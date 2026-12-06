@@ -153,7 +153,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
             Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Still being developed or validated", color = NeaRerPalette.Gold, fontSize = 13.sp)
-                    Text("Camera-and-flash pulse estimation, guided cough and voice capture, eye-movement tracking, automatic face/skin observations and circulation checks are not available yet. They will not be presented as medical results until their safety and accuracy are properly checked.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("Camera-and-flash pulse estimation, guided cough and voice capture, automatic face/skin observations, eye movement, tremor, posture, balance and circulation checks are not available yet. These require more work and safety testing. They will not be presented as medical results until their safety and accuracy are properly checked.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         } else {
