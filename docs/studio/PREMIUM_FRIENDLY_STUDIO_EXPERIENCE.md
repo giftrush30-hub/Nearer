@@ -263,7 +263,7 @@ The first native Graphics Studio release is a real local editor, not a Coming So
 - Four ready-made colour palettes, including NeaRer royal navy and gold.
 - Live preview and full-resolution PNG export from the same drawing renderer.
 - Export runs away from the UI thread, writes to a temporary file, syncs it and atomically publishes the completed PNG.
-- Share action uses the app's existing FileProvider; no storage permission or internet connection is needed.
+- A document-picker action saves a copy to a folder chosen by the user; sharing also uses the app's existing FileProvider. No broad storage permission or internet connection is needed.
 - Text lengths and export dimensions are bounded to avoid unbounded memory use.
 
 ### Deliberately not claimed yet
