@@ -54,6 +54,22 @@ class StudioMultiTrackCodecTest {
         assertTrue(StudioMultiTrackCodec.decode("""{"version":9,"tracks":[]}""").tracks.isEmpty())
     }
 
+    @Test fun roundTripsIndependentAudioFadeEnvelopesAndKeepsLegacyDefaults() {
+        val item = StudioTimelineItem(
+            "voice", "content://audio/voice", 0L, 0L, 8_000L,
+            fadeInMs = 1_250L, fadeOutMs = 2_000L
+        )
+        val project = StudioMultiTrackProject(
+            listOf(StudioTimelineTrack("voice", "Voice", StudioTrackKind.AUDIO, items = listOf(item))),
+            8_000L
+        )
+        assertEquals(item, StudioMultiTrackCodec.decode(StudioMultiTrackCodec.encode(project)).tracks.single().items.single())
+        val legacy = """{"version":2,"durationMs":1000,"tracks":[{"id":"a","name":"Audio","kind":"AUDIO","items":[{"id":"x","sourceUri":"content://audio/a","timelineStartMs":0,"sourceInMs":0,"sourceOutMs":1000}]}]}"""
+        val restoredLegacy = StudioMultiTrackCodec.decode(legacy).tracks.single().items.single()
+        assertEquals(0L, restoredLegacy.fadeInMs)
+        assertEquals(0L, restoredLegacy.fadeOutMs)
+    }
+
     @Test fun capsTrackAndItemCountsAndDerivesSafeDuration() {
         val many = (1..40).map { index ->
             StudioTimelineTrack("track-$index", "Track $index", StudioTrackKind.VIDEO)
