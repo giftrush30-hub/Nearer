@@ -334,9 +334,9 @@ internal object StudioOfflineMovieExportCoordinator {
                     muxed.durationUs / 1_000L
                 )
             ).distinct()
-            val speedWarning = if (elapsedMs > (muxed.durationUs / 1_000L).coerceAtLeast(1L) * 2L) {
-                listOf("This export took more than twice the finished movie's running time on this phone.")
-            } else emptyList()
+            val speedWarning = StudioMovieExportPerformancePolicy.slowExportWarnings(
+                elapsedMs, muxed.durationUs / 1_000L
+            )
             progress("Movie export complete", 100)
             return StudioOfflineMovieExportResult(
                 file = muxed.file,
