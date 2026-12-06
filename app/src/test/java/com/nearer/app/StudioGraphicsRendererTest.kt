@@ -2,6 +2,7 @@ package com.nearer.app
 
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,7 +45,7 @@ class StudioGraphicsRendererTest {
     }
 
     @Test fun wrapsLongUnbrokenTextInsteadOfDrawingPastCanvasEdge() {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 18f }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 18f; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL) }
         val text = "BusinessNameThatHasNoSpacesAndMustStayInsideThePoster"
         val lines = StudioGraphicsRenderer.wrapLines(text, paint, 90f)
         assertTrue(lines.size > 1)
