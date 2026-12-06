@@ -5386,8 +5386,25 @@ private fun NeaRerHome(
     }
     val unifiedTransferHistory = remember(transferHistory, fastShare.history) {
         (transferHistory.map { UnifiedTransferHistoryEntry(it.direction, it.fileName, it.bytes, it.status, it.timestamp, "Nearby") } +
-            fastShare.history.map { UnifiedTransferHistoryEntry("Fast Share", it.fileName, it.bytesTransferred, it.result, it.timestampMillis, it.direction) })
+            fastShare.history.map { UnifiedTransferHistoryEntry(it.direction, it.fileName, it.bytesTransferred, it.result, it.timestampMillis, "Fast Share") })
             .sortedByDescending { it.timestamp }
+    }
+    val shareHistoryItems = remember(unifiedTransferHistory) {
+        unifiedTransferHistory.map { entry ->
+            val normalizedDirection = when (entry.direction.trim().lowercase()) {
+                "received", "receive", "incoming", "inbound", "download", "downloaded" -> "Received"
+                else -> "Sent"
+            }
+            ShareTransferHistoryItem(
+                direction = normalizedDirection,
+                fileName = entry.fileName,
+                sizeLabel = AndroidFileCatalog.formatSize(entry.bytes),
+                result = entry.result,
+                timeLabel = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                    .format(java.util.Date(entry.timestamp)),
+                source = entry.source
+            )
+        }
     }
     var pendingFastShareUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     val fastSharePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -5765,7 +5782,7 @@ private fun NeaRerHome(
                 }
                 if (shareSection == "History") {
                     NeaRerTransferHistoryScreen(
-                        transfers = unifiedTransferHistory.map { "${it.direction} · ${it.fileName} • ${AndroidFileCatalog.formatSize(it.bytes)} • ${it.result}" },
+                        transfers = shareHistoryItems,
                         onBack = { shareSection = "Hub" }
                     )
                 }
@@ -5951,7 +5968,7 @@ private fun NeaRerHome(
             if (selectedTab == "Share" && shareSection == "Hub") {
                 NeaRerShareHub(
                     apps = shareableApps,
-                    recentTransfers = unifiedTransferHistory.take(3).map { "${it.direction} · ${it.fileName} • ${AndroidFileCatalog.formatSize(it.bytes)} • ${it.result}" },
+                    recentTransfers = shareHistoryItems.take(3).map { "${it.direction} · ${it.fileName} • ${it.sizeLabel} • ${it.result}" },
                     receivedFiles = receivedFiles.toList(),
                     onOpenReceivedFiles = { shareSection = "Received" },
                     onOpenTransferHistory = { shareSection = "History" },
