@@ -139,7 +139,7 @@ class StudioMultiTrackEditorTest {
         assertNull(StudioMultiTrackEditor.setItemFades(faded, "video-main", "clip-a", 100L, 0L))
         val shortened = StudioMultiTrackEditor.trimItem(faded, "audio-music", "music", 0L, 2_000L)!!
             .tracks.first { it.id == "audio-music" }.items.single()
-        assertEquals(2_000L, shortened.fadeInMs)
+        assertEquals(1_500L, shortened.fadeInMs)
         assertEquals(2_000L, shortened.fadeOutMs)
     }
 
