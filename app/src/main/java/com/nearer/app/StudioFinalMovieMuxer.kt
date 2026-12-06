@@ -191,22 +191,66 @@ internal object StudioFinalMovieMuxer {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(file.absolutePath)
-            val hasVideo = (0 until extractor.trackCount).any {
+            val videoTracks = (0 until extractor.trackCount).filter {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
             }
-            val hasAudio = (0 until extractor.trackCount).any {
+            val audioTracks = (0 until extractor.trackCount).filter {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            }
+            require(videoTracks.size == 1 && audioTracks.size == 1) {
+                "The finished MP4 must contain exactly one video track and one audio track."
             }
             val durationUs = (0 until extractor.trackCount).mapNotNull { index ->
                 val format = extractor.getTrackFormat(index)
                 if (format.containsKey(MediaFormat.KEY_DURATION)) runCatching { format.getLong(MediaFormat.KEY_DURATION) }.getOrNull() else null
             }.maxOrNull() ?: 0L
-            require(hasVideo && hasAudio && durationUs > 0L) {
-                "The finished MP4 is missing a media track or a valid duration."
-            }
+            require(durationUs > 0L) { "The finished MP4 does not report a valid duration." }
+
+            // Walk both final tracks after muxing, not only the pre-mux inputs. This catches a
+            // malformed container index or a damaged track timeline before the file is published.
+            val videoFormat = extractor.getTrackFormat(videoTracks.single())
+            val audioFormat = extractor.getTrackFormat(audioTracks.single())
+            val videoAudit = inspectTrackSamples(extractor, videoTracks.single(), videoFormat)
+            val audioAudit = inspectTrackSamples(extractor, audioTracks.single(), audioFormat)
+            val errors = StudioMp4TrackSampleValidator.validate(videoAudit, "video/") +
+                StudioMp4TrackSampleValidator.validate(audioAudit, "audio/")
+            require(errors.isEmpty()) { errors.joinToString(" ") }
         } finally {
             extractor.release()
         }
+    }
+
+    private fun inspectTrackSamples(
+        extractor: MediaExtractor,
+        trackIndex: Int,
+        format: MediaFormat
+    ): StudioMp4TrackSampleSummary {
+        val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+        extractor.selectTrack(trackIndex)
+        var count = 0L
+        var firstPtsUs = -1L
+        var lastPtsUs = -1L
+        var strictlyIncreasing = true
+        try {
+            var ptsUs = extractor.sampleTime
+            while (ptsUs >= 0L) {
+                if (count == 0L) firstPtsUs = ptsUs
+                else if (ptsUs <= lastPtsUs) strictlyIncreasing = false
+                lastPtsUs = ptsUs
+                count++
+                extractor.advance()
+                ptsUs = extractor.sampleTime
+            }
+        } finally {
+            extractor.unselectTrack(trackIndex)
+        }
+        return StudioMp4TrackSampleSummary(
+            mimeType = mime,
+            sampleCount = count,
+            firstPresentationTimeUs = firstPtsUs,
+            lastPresentationTimeUs = lastPtsUs,
+            timestampsStrictlyIncreasing = strictlyIncreasing
+        )
     }
 
     private fun MediaFormat.getLongOrZero(key: String): Long =
