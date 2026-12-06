@@ -146,8 +146,8 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                                     leftEyeOpenProbability = it.leftEyeOpenProbability,
                                     rightEyeOpenProbability = it.rightEyeOpenProbability,
                                     mouthOpen = ScannerFaceMouthCheck.isOpen(
-                                        it.getContour(FaceContour.UPPER_LIP_TOP)?.points,
-                                        it.getContour(FaceContour.LOWER_LIP_BOTTOM)?.points,
+                                        it.getContour(FaceContour.UPPER_LIP_TOP)?.points?.map { point -> ScannerFacePoint(point.x, point.y) },
+                                        it.getContour(FaceContour.LOWER_LIP_BOTTOM)?.points?.map { point -> ScannerFacePoint(point.x, point.y) },
                                         it.boundingBox.height().toFloat()
                                     )
                                 )
