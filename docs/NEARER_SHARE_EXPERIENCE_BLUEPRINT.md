@@ -763,3 +763,176 @@ Every Share destination needs a designed state for each condition that can occur
 - No screen promises a capability that its underlying state does not confirm.
 
 This is a design specification and presentation pass. It does not certify transport security, cross-device compatibility, QR/session behaviour, file persistence, permissions, or release readiness.
+
+
+## 30. Receive landing — final screen composition
+
+Build the screen from top to bottom in this order:
+
+1. **Top bar:** back action, “Receive files”, and a compact “How it works” help action.
+2. **Welcome panel:** a simple receiving illustration, “Ready to receive?”, and one sentence explaining that the user decides what gets saved.
+3. **Current state:** one large, readable state label. Only one state is primary at a time:
+   - Ready: “Ready when you are”.
+   - Waiting: “Waiting for someone to send a request”.
+   - Request: “Review this request”.
+   - Receiving: “Receiving [file name]”.
+   - Checking: “Checking your file”.
+   - Finished: “File saved on this phone”.
+   - Attention: “We need your attention”.
+4. **Safety reminder:** “You can say no. Nothing is saved until you accept.”
+5. **Recent activity:** at most a few recent received items, with a separate link to the full Received Files library.
+6. **Help footer:** short, collapsible help for keeping both phones nearby and keeping NeaRer open when the current route requires it.
+
+Do not display a permanent scanning radar when Receive is idle. A quiet still illustration is more honest and less tiring.
+
+## 31. Incoming request — approval and decline details
+
+The request must be understandable in a quick glance.
+
+**Request card hierarchy**
+- Friendly title: “Someone wants to share with you”.
+- Sender: readable display name; if unavailable, say “Nearby phone” rather than exposing an internal identifier.
+- File list: names and file types, with a clear count for multi-file offers.
+- Total size: formatted in familiar units.
+- Safety note: “NeaRer checks files before saving them.”
+- Two clear actions: “Accept” and “Decline”.
+
+**After the decision**
+- While accepting: disable repeat taps and show “Accepting request…”.
+- If acceptance succeeds: “You accepted. Getting the transfer ready…”.
+- If the decision cannot be sent: keep the failure distinct from a decline and explain that the sender may need to try again.
+- If declined: “You declined this request. Nothing was saved.”
+- If the request expires or the sender cancels: explain that the request is no longer available.
+- If another request arrives while one is open, never silently replace the first request.
+
+Do not show an install action inside a generic file request. App installation is a separate, explicit Android review step after the app package has been received and checked.
+
+## 32. Received Files — finished library and item details
+
+**Library top area**
+- Title and a short description: “Files people have sent to this phone”.
+- Search field with a clear empty-search result.
+- Category filters: All, Photos, Videos, Music, Apps and Documents; show a category only when the data model can identify it reliably.
+- Sort control: Newest first, Oldest first, Name and Size only when each sort is actually supported.
+- A compact storage summary only when the app has accurate values.
+
+**File cards**
+- Thumbnail for a real image/video preview, otherwise a consistent type icon.
+- Full readable filename, size and received date.
+- Small sender label only when a reliable sender name was saved.
+- One clear tap target to open the item detail. Avoid tiny secondary icon clusters.
+
+**Item detail**
+- Large preview or file-type illustration.
+- Filename, type, size and received date.
+- Sender attribution only when known.
+- Main action: “Open file”.
+- Secondary actions: “Share a copy” and “Save to Downloads” only when those operations are supported.
+- Destructive action: “Delete from this phone”, visually separated from normal actions.
+- If Android cannot open the type, explain that another app may be needed; do not call the file damaged unless verification actually failed.
+
+**Empty and unavailable**
+- Empty: “Nothing received yet” and “Files people send you will appear here.”
+- No search match: “No files match that search.”
+- Missing file: “This file is no longer on your phone.”
+- Cannot open: “We couldn't open this file. It may need another app.”
+- Storage failure: “We couldn't save this file. Free up some space and ask the sender to try again.” Use only when low storage is the confirmed cause.
+
+## 33. Transfer history — clear outcomes, not a second file browser
+
+**History overview**
+- Title: “Sharing history”.
+- Filters: All, Sent, Received and Needs attention.
+- A compact date grouping such as Today, Yesterday and Earlier.
+- Each row shows direction, filename or bundle label, other person when known, date/time and one plain-language outcome.
+- Keep history rows compact and scannable. The actual received-file library remains the place to browse content.
+
+**Outcome language**
+- “Saved on their phone” only when the sender has a verified completion receipt.
+- “Saved on this phone” only after the receiver has saved and verified the file.
+- “Waiting for approval” while a request is pending.
+- “Paused” when the transfer is genuinely paused.
+- “Not sent” when it failed before successful completion.
+- “Stopped” when the user cancelled.
+- “Needs attention” when the app cannot determine a safe final outcome.
+
+**History detail**
+- Direction and other person, when known.
+- File names and sizes.
+- Start date/time and completion date/time when available.
+- Final outcome and a short explanation.
+- A route to open the local received file only if it still exists.
+- “Remove from history” is separate from “Delete file from this phone”.
+
+**Clear history confirmation**
+- Title: “Clear sharing history?”
+- Explain: “This removes the activity list only. Files already received stay on your phone.”
+- Actions: “Keep history” and “Clear history”.
+- Never place a destructive history action beside the normal Open or Share action.
+
+## 34. Final Share design audit — screen-by-screen acceptance list
+
+Use this as the final review checklist. A check is earned only after the screen is inspected in the actual app at phone size.
+
+### Share home
+- [ ] First visit explains Send and Receive without a long tutorial.
+- [ ] Returning visit does not falsely show discovery as active.
+- [ ] Active transfer is visible without overwhelming the home screen.
+- [ ] Group progress keeps each recipient independent.
+- [ ] Recent activity has a useful empty state and does not pretend to be a file library.
+- [ ] Small-screen layout does not clip cards or force horizontal scrolling.
+
+### File selection and send review
+- [ ] All six categories have consistent icon, label and tap treatment.
+- [ ] Search, sort, grid/list and empty results are clear.
+- [ ] Selection count and total size are understandable.
+- [ ] Removing one item is easy and does not accidentally clear the whole basket.
+- [ ] Review shows the exact files and intended recipient before sending.
+- [ ] Missing or moved files have a recovery explanation.
+
+### Nearby and connection
+- [ ] Ready, looking, found, connecting, connected, empty, blocked and lost states are distinct.
+- [ ] No motion implies discovery or connection when inactive.
+- [ ] Device names are readable and internal IDs are not exposed.
+- [ ] Connection is not confused with consent to receive files.
+
+### Send and receive
+- [ ] Sender and receiver see a clear summary before transfer begins.
+- [ ] Accept and Decline are equally understandable.
+- [ ] Waiting for approval is not shown as transfer progress.
+- [ ] Receiving, verifying, saved, paused, failed and stopped states are visually distinct.
+- [ ] Completion wording matches the actual verified result.
+- [ ] Low-storage, permission and source-file failures explain what to do next.
+
+### Group sharing
+- [ ] Recipient selection is clear and the selected count is visible.
+- [ ] Each recipient has independent approval and result.
+- [ ] One failed recipient does not mask successful recipients.
+- [ ] Group summary counts only confirmed results.
+- [ ] Pause, Continue and Retry clearly identify the affected person.
+
+### Received Files and history
+- [ ] Received Files shows only content actually received or explicitly selected by the user.
+- [ ] Search, filters, sorting and empty results are designed.
+- [ ] Item details distinguish open, share, save and delete.
+- [ ] Missing content has no misleading preview/open affordance.
+- [ ] History is activity, not a duplicate storage browser.
+- [ ] Clearing history never implies that received files are deleted.
+
+### Computer sharing
+- [ ] The two QR codes have separate labels and purposes.
+- [ ] Manual network and web-address fallback is readable.
+- [ ] Access warning is visible before the user shares.
+- [ ] Active session and Stop sharing are prominent.
+- [ ] Stopped/expired session does not look active.
+
+### Visual and accessibility
+- [ ] Navy, gold, mint and error colours follow their documented roles.
+- [ ] Text contrast is sufficient and state is never communicated by colour alone.
+- [ ] Tap targets are comfortable on a small Android phone.
+- [ ] Motion respects paused, stopped, failed and reduced-motion states.
+- [ ] Copy uses everyday language and avoids raw technical terms.
+- [ ] Back navigation and destructive confirmations are consistent.
+
+### Evidence boundary
+This checklist defines the design acceptance standard. It is not evidence that every destination is currently wired, rendered or tested. Actual-app screenshots, small-screen inspection, accessibility checks and device validation must be recorded separately before the Share design can be called visually signed off.
