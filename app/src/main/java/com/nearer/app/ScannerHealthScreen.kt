@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference
 @Composable
 internal fun ScannerHealthScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    var selectedId by remember { mutableStateOf<String?>(null) }\n    var showGuidedCamera by remember { mutableStateOf(false) }
     var offlineVoiceReady by remember { mutableStateOf(false) }
     var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(context) {
@@ -86,7 +86,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("HEALTH SCANNER", color = NeaRerPalette.Gold, fontSize = 11.sp)
+        Text("HEALTH SCANNER", color = NeaRerPalette.Gold, fontSize = 11.sp)\n        Button(\n            onClick = { showGuidedCamera = true },\n            modifier = Modifier.fillMaxWidth(),\n            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)\n        ) { Text("START GUIDED CAMERA EXAMINATION") }
         Text("Let's check in with you", color = NeaRerPalette.TextPrimary, fontSize = 25.sp)
         Text(
             "I'll guide you one step at a time. You can pause or go back whenever you want.",
