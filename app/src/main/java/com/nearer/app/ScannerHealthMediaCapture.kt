@@ -96,9 +96,10 @@ internal class ScannerPulseFrameAnalyzer(
  * Short cough/voice recordings remain in cache by default. The UI must ask for microphone permission
  * and explain the purpose before start; finish(keep=true) is the explicit user keep action.
  */
-internal class ScannerHealthAudioRecorder(private val context: Context) {
+internal class ScannerHealthAudioRecorder(private val context: Context, private val onMaximumDurationReached: () -> Unit = {}) {
     private var recorder: MediaRecorder? = null
     private var output: File? = null
+    @Volatile private var maximumDurationReached = false
 
     fun start(label: String): Boolean {
         if (recorder != null) return false
@@ -111,6 +112,13 @@ internal class ScannerHealthAudioRecorder(private val context: Context) {
             mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             mediaRecorder.setAudioEncodingBitRate(96_000)
             mediaRecorder.setAudioSamplingRate(44_100)
+            mediaRecorder.setMaxDuration(20_000)
+            mediaRecorder.setOnInfoListener { _, what, _ ->
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
+                    maximumDurationReached = true
+                    onMaximumDurationReached()
+                }
+            }
             mediaRecorder.setOutputFile(file.absolutePath)
             mediaRecorder.prepare()
             mediaRecorder.start()
@@ -130,11 +138,13 @@ internal class ScannerHealthAudioRecorder(private val context: Context) {
     fun finish(keep: Boolean): File? {
         val active = recorder ?: return null
         val file = output
-        val valid = runCatching { active.stop(); true }.getOrDefault(false)
+        val stoppedNormally = runCatching { active.stop(); true }.getOrDefault(false)
+        val valid = stoppedNormally || maximumDurationReached
         active.reset()
         active.release()
         recorder = null
         output = null
+        maximumDurationReached = false
         if (!valid || !keep || file == null || !file.exists() || file.length() == 0L) {
             file?.delete()
             return null
