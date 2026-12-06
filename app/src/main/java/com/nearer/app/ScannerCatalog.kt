@@ -8,6 +8,7 @@ package com.nearer.app
  */
 internal enum class ScannerAvailability {
     AVAILABLE_OFFLINE,
+    GUIDED_AVAILABLE_OFFLINE,
     OFFLINE_FIRST_PLANNED,
     COMING_SOON,
     NEEDS_VALIDATION
@@ -22,7 +23,7 @@ internal data class ScannerDepartment(
 
 internal object ScannerCatalog {
     val departments: List<ScannerDepartment> = listOf(
-        ScannerDepartment("health", "Health", "Guided phone-only health checks and personal measurements.", ScannerAvailability.NEEDS_VALIDATION),
+        ScannerDepartment("health", "Health", "Guided self-checks and simple breathing counts, with medical measurements clearly limited.", ScannerAvailability.GUIDED_AVAILABLE_OFFLINE),
         ScannerDepartment("documents", "Documents", "Capture pages, create a PDF and export it from your phone.", ScannerAvailability.AVAILABLE_OFFLINE),
         ScannerDepartment("objects", "Objects and products", "Read QR codes and supported barcodes with your camera.", ScannerAvailability.AVAILABLE_OFFLINE),
         ScannerDepartment("nature", "Nature", "Explore and keep records of plants, insects and natural objects.", ScannerAvailability.COMING_SOON),
