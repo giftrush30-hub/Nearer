@@ -846,7 +846,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         if (clips.isEmpty()) {
             player.clearMediaItems()
             useCompositionPreview = false
+            previewSceneFingerprint = null
         } else {
+            useCompositionPreview = false
+            previewSceneFingerprint = null
             val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage }) || remembered3DModelUri != null) && !compositionPreviewFailed)
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
@@ -2353,7 +2356,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         )
                     }
                     if (exportScene != null) {
-                        val parityErrors = StudioMovieSceneParityPolicy.validate(previewSceneFingerprint, exportScene)
+                        val parityErrors = StudioMovieSceneParityPolicy.validate(previewSceneFingerprint.takeIf { useCompositionPreview }, exportScene)
                         check(parityErrors.isEmpty()) { parityErrors.joinToString(" ") }
                         compositionBuilder.setEffects(
                             Effects(emptyList(), listOf(StudioFilamentMovieGlEffect(exportScene)))
@@ -2460,7 +2463,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             } else if (StudioExportFiles.publish(pending, finalOutput)) {
                                 exported = finalOutput
                                 exportProgress = 100
-                                message = "Film export complete · ${result.bytes / (1024L * 1024L)} MB. Original clips remain unchanged."
+                                message = "Film export complete · ${result.bytes / (1024L * 1024L)} MB · ${(result.elapsedMs / 1_000L)}s. Original clips remain unchanged."
                                 val exportWarnings = result.warnings + capabilityAssessment?.warnings.orEmpty()
                                 if (exportWarnings.isNotEmpty()) message += " " + exportWarnings.joinToString(" ")
                             } else {
