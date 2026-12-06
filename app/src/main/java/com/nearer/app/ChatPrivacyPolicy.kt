@@ -38,6 +38,7 @@ internal object ChatPrivacyPolicy {
         value.orEmpty()
             .map { if (it.isWhitespace()) ' ' else it }
             .filterNot { Character.isISOControl(it) }
+            .joinToString("")
             .replace(Regex("\\s+"), " ")
             .trim()
             .take(MAX_ABOUT_LENGTH)
