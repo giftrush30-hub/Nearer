@@ -2134,6 +2134,35 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             },
                                             valueRange = 0f..1f
                                         )
+                                        val fadeLimitMs = audioItem.durationMs.coerceAtMost(5_000L).coerceAtLeast(1L)
+                                        Text("FADE IN · ${audioItem.fadeInMs / 1_000f}s", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.fadeInMs.coerceIn(0L, fadeLimitMs).toFloat(),
+                                            onValueChange = { value ->
+                                                StudioMultiTrackEditor.setItemFades(
+                                                    multiTrackProject, track.id, audioItem.id, value.toLong(), audioItem.fadeOutMs.coerceAtMost(audioItem.durationMs)
+                                                )?.let { multiTrackProject = it; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio fade-in could not be saved." }
+                                            },
+                                            valueRange = 0f..fadeLimitMs.toFloat()
+                                        )
+                                        Text("FADE OUT · ${audioItem.fadeOutMs / 1_000f}s", color = Muted, fontSize = 9.sp)
+                                        Slider(
+                                            value = audioItem.fadeOutMs.coerceIn(0L, fadeLimitMs).toFloat(),
+                                            onValueChange = { value ->
+                                                StudioMultiTrackEditor.setItemFades(
+                                                    multiTrackProject, track.id, audioItem.id, audioItem.fadeInMs.coerceAtMost(audioItem.durationMs), value.toLong()
+                                                )?.let { multiTrackProject = it; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio fade-out could not be saved." }
+                                            },
+                                            valueRange = 0f..fadeLimitMs.toFloat()
+                                        )
                                     }
                                 }
                             }
