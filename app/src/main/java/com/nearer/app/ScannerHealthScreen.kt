@@ -135,6 +135,22 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
         }
 
         if (selected == null) {
+            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("CHOOSE AN AREA TO CHECK", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                    Text("Start with the area you want to look at. These are guided observations, not diagnoses.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { selectedId = "face-skin"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("FACE", fontSize = 9.sp) }
+                        Button(onClick = { selectedId = "eyes"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("EYES", fontSize = 9.sp) }
+                        Button(onClick = { selectedId = "mouth"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("MOUTH", fontSize = 9.sp) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { selectedId = "wound"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("SKIN / WOUND", fontSize = 9.sp) }
+                        Button(onClick = { selectedId = "movement"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("MOVEMENT", fontSize = 9.sp) }
+                        Button(onClick = { breathCount = 0; secondsLeft = 30; breathResult = -1; breathing = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("BREATHING", fontSize = 9.sp) }
+                    }
+                }
+            }
             Text("CHOOSE A GUIDED CHECK", color = NeaRerPalette.Gold, fontSize = 10.sp)
             ScannerHealthGuides.guides.forEach { guide ->
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
