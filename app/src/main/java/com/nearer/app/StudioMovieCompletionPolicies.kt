@@ -133,7 +133,7 @@ internal object StudioMovieExportPerformancePolicy {
             if (availableMemoryBytes < 128L * 1024L * 1024L) {
                 add("This phone has very little free memory. Close other apps before exporting.")
             }
-            if (thermalStatus != null && thermalStatus >= 4) {
+            if (thermalStatus != null && thermalStatus >= 3) {
                 add("This phone is hot. Let it cool before a long movie export.")
             }
             if (outputDurationMs <= 0L) add("The movie duration could not be measured for export diagnostics.")
