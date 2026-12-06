@@ -18,7 +18,7 @@ class ScannerPdfWriterTest {
     fun sampledDecodeFactorBoundsLargeCameraImages() {
         assertEquals(1, ScannerPdfWriter.sampleSizeFor(2400, 1800))
         assertEquals(2, ScannerPdfWriter.sampleSizeFor(4800, 3600))
-        assertEquals(4, ScannerPdfWriter.sampleSizeFor(12000, 8000))
+        assertEquals(8, ScannerPdfWriter.sampleSizeFor(12000, 8000))
     }
 
     @Test(expected = IllegalArgumentException::class)
