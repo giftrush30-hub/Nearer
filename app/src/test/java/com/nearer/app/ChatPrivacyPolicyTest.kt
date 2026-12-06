@@ -116,6 +116,14 @@ class ChatPrivacyPolicyTest {
         assertNull(ChatPrivacyPolicy.expiresAtMillis(-1L, ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS))
     }
 
+    @Test fun peerIdentityNormalizationRejectsControlCharactersAndKeepsStableCaseFolding() {
+        assertEquals("PEER-123", ChatPrivacyPolicy.normalizePeerId(" peer-123 "))
+        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\\u0000-123"))
+        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\\u007F-123"))
+        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\\n123"))
+        assertNull(ChatPrivacyPolicy.normalizePeerId("A".repeat(129)))
+    }
+
     @Test fun aboutTextIsSingleLineBoundedAndFreeOfControlCharacters() {
         assertEquals("Hello NeaRer friends", ChatPrivacyPolicy.normalizeAbout("  Hello\nNeaRer\t friends  "))
         assertEquals("", ChatPrivacyPolicy.normalizeAbout("\u0000\n\t"))
