@@ -115,4 +115,11 @@ class ChatPrivacyPolicyTest {
         assertEquals(Long.MAX_VALUE, ChatPrivacyPolicy.expiresAtMillis(Long.MAX_VALUE - 5L, ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS))
         assertNull(ChatPrivacyPolicy.expiresAtMillis(-1L, ChatPrivacyPolicy.ExpiryDuration.AFTER_24_HOURS))
     }
+
+    @Test fun aboutTextIsSingleLineBoundedAndFreeOfControlCharacters() {
+        assertEquals("Hello NeaRer friends", ChatPrivacyPolicy.normalizeAbout("  Hello\\nNeaRer\\t friends  "))
+        assertEquals("", ChatPrivacyPolicy.normalizeAbout("\\u0000\\n\\t"))
+        assertEquals(ChatPrivacyPolicy.MAX_ABOUT_LENGTH,
+            ChatPrivacyPolicy.normalizeAbout("A".repeat(200)).length)
+    }
 }
