@@ -522,7 +522,7 @@ internal fun NeaRerOnboarding(
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("Made for real connections. Made to feel like home. 🏡💛", color = Color(0xFF8FA4BE), fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("No data needed to get started. You’re welcome here! 💛", color = Color(0xFF8FA4BE), fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         }
     }
