@@ -2066,7 +2066,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio trim could not be saved." }
                                             },
                                             enabled = audioItem.sourceOutMs - audioItem.sourceInMs > 1L,
-                                            valueRange = 0f..(audioItem.sourceOutMs - 1L).coerceAtLeast(1L).toFloat()
+                                            valueRange = audioItem.sourceInMs.toFloat()..(audioItem.sourceOutMs - 1L).coerceAtLeast(audioItem.sourceInMs + 1L).toFloat()
                                         )
                                         Text("TRIM END · ${audioItem.sourceOutMs / 1_000L}s", color = Muted, fontSize = 9.sp)
                                         Slider(
