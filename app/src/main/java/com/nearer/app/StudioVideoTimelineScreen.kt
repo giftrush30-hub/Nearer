@@ -1872,6 +1872,29 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             if (track.kind == StudioTrackKind.AUDIO && track.id != "audio-music") {
                                 track.items.forEach { audioItem ->
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("POSITION · ${"%.1f".format(audioItem.timelineStartMs / 1_000f)}s", color = Muted, fontSize = 9.sp)
+                                        val movieLengthMs = clips.sumOf { it.timelineDurationMs }.coerceAtLeast(1L)
+                                        val maxStartMs = (movieLengthMs - audioItem.durationMs).coerceAtLeast(0L)
+                                        Slider(
+                                            value = audioItem.timelineStartMs.coerceIn(0L, maxStartMs).toFloat(),
+                                            onValueChange = { position ->
+                                                val updated = StudioMultiTrackEditor.moveItem(
+                                                    multiTrackProject, track.id, audioItem.id, position.toLong()
+                                                )
+                                                if (updated != null) {
+                                                    multiTrackProject = updated
+                                                    exported = null
+                                                }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch {
+                                                    val saved = withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }
+                                                    if (!saved) message = "The audio position change could not be saved."
+                                                }
+                                            },
+                                            valueRange = 0f..maxStartMs.toFloat()
+                                        )
                                         Text("VOLUME · ${(audioItem.volume.coerceIn(0f, 1f) * 100).toInt()}%", color = Muted, fontSize = 9.sp)
                                         Slider(
                                             value = audioItem.volume.coerceIn(0f, 1f),
