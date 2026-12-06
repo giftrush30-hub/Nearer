@@ -155,6 +155,16 @@ class StudioMultiTrackEditorTest {
         assertEquals(1_500L, split[1].fadeOutMs)
     }
 
+    @Test fun audioPanIsBoundedAndStoredPerClip() {
+        val source = project()
+        val left = StudioMultiTrackEditor.setItemPan(source, "audio-music", "music", -0.65f)!!
+        assertEquals(-0.65f, left.tracks.first { it.id == "audio-music" }.items.single().pan, 0.001f)
+        val right = StudioMultiTrackEditor.setItemPan(left, "audio-music", "music", 0.8f)!!
+        assertEquals(0.8f, right.tracks.first { it.id == "audio-music" }.items.single().pan, 0.001f)
+        assertNull(StudioMultiTrackEditor.setItemPan(right, "audio-music", "music", 1.1f))
+        assertNull(StudioMultiTrackEditor.setItemPan(right, "video-main", "clip-a", 0.5f))
+    }
+
     @Test fun tracksCanBeRenamedAndReorderedSafely() {
         val renamed = StudioMultiTrackEditor.renameTrack(project(), "audio-music", "Dialogue")!!
         assertEquals("Dialogue", renamed.tracks[1].name)
