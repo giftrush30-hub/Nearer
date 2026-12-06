@@ -1985,7 +1985,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                             val sourceWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
                                                             val sourceHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
                                                             check(StudioFreezeFramePlanner.isSafeDimensions(sourceWidth, sourceHeight)) {
-                                                                "This video frame is too large to capture safely on this phone."
+                                                                "NeaRer could not verify that this frame fits safely on this phone."
                                                             }
                                                             val frame = retriever.getFrameAtTime(
                                                                 sourcePositionMs * 1_000L,
