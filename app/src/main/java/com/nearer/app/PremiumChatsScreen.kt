@@ -165,6 +165,7 @@ internal fun PremiumChatsScreen(
         PremiumSharedMediaScreen(
             files = receivedFiles,
             conversations = meshRecipients,
+            transferHistory = transferHistory,
             onBack = { mediaConversationId = null },
             onOpenFile = onOpenFile,
             initialConversationId = selectedMeshRecipientId
@@ -2158,6 +2159,7 @@ private fun PremiumSavedMessagesScreen(
 private fun PremiumSharedMediaScreen(
     files: List<ReceivedFile>,
     conversations: List<MeshRecipient>,
+    transferHistory: List<NearbyTransferRecord>,
     onBack: () -> Unit,
     onOpenFile: (ReceivedFile) -> Unit,
     initialConversationId: String? = null
@@ -2193,6 +2195,28 @@ private fun PremiumSharedMediaScreen(
                 conversations.forEach { peer ->
                     TextButton(onClick = { selectedConversationId = peer.peerId }) {
                         Text((if (selectedConversationId == peer.peerId) "✓ " else "") + peer.displayName, color = if (selectedConversationId == peer.peerId) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+
+            if (transferHistory.isNotEmpty()) {
+                Text("RECENT TRANSFER ACTIVITY · ALL CHATS", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Column(
+                    modifier = Modifier.fillMaxWidth().height(116.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    transferHistory.take(8).forEach { record ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(if (record.direction == "Sent") "↑" else "↓", color = NeaRerPalette.SignatureBlue, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(record.fileName, color = NeaRerPalette.LightTextPrimary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${record.direction} · ${formatTransferBytes(record.bytes)} · ${record.status} · ${record.timeLabel}", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp)
+                            }
+                        }
                     }
                 }
             }
