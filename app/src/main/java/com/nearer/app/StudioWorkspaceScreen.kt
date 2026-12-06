@@ -337,10 +337,6 @@ private fun StudioDestinationCard(
                         fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                     Text(subtitle, color = Muted, fontSize = 11.sp)
                 }
-                Surface(color = Midnight, shape = RoundedCornerShape(50.dp)) {
-                    Text("READY", color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                }
             }
             Text(headline, color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text(description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
