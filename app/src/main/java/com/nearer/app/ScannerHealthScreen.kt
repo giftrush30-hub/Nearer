@@ -218,7 +218,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                         }
                     }
                                         Text("Still being developed or validated", color = NeaRerPalette.Gold, fontSize = 13.sp)
-                    Text("Camera-and-flash pulse estimation, guided cough and voice capture, automatic face/skin observations, eye movement, tremor, posture, balance and circulation checks are not available yet. These require more work and safety testing. They will not be presented as medical results until their safety and accuracy are properly checked.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("The pulse camera, photo capture and sound recording are experimental tools. They do not diagnose illness. Automatic skin or wound analysis, eye movement, tremor, posture, balance and circulation screening still need research and safety testing. We will not present them as medical results until their accuracy is properly checked.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         } else {
