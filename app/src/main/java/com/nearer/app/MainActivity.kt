@@ -5179,7 +5179,7 @@ private fun NeaRerHome(
         }
     }
     BackHandler(enabled = selectedTab == "Share" && (shareSection == "Received" || shareSection == "History")) { shareSection = "Hub" }
-    BackHandler(enabled = selectedTab == "Fast Share" || selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") { selectedTab = "More" }
+    BackHandler(enabled = selectedTab == "Fast Share" || selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub" || selectedTab == "Scanner") { selectedTab = "More" }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
     var showRoyalLudo by remember { mutableStateOf(false) }
     BackHandler(enabled = showRoyalLudo) { showRoyalLudo = false }
@@ -6176,6 +6176,10 @@ private fun NeaRerHome(
             }
             }
 
+            if (selectedTab == "Scanner") {
+                ScannerWorkspaceScreen(onBack = { selectedTab = "More" })
+            }
+
             if (selectedTab == "Wallet") {
                 WalletComingSoonScreen(onBack = { selectedTab = "More" })
             }
@@ -6218,6 +6222,7 @@ private fun NeaRerHome(
                         Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
+                            "Scanner" to "Explore health, documents, objects, sound and more",
                             "Fast Share" to "Send files to another phone nearby",
                             "Games & Communities" to "Join a group or play with friends",
                             "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
@@ -6230,6 +6235,7 @@ private fun NeaRerHome(
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
+                                    "Scanner" -> selectedTab = "Scanner"
                                     "Fast Share" -> selectedTab = "Fast Share"
                                     "Games & Communities" -> selectedTab = "Games"
                                     "Wallet" -> selectedTab = "Wallet"
@@ -6245,7 +6251,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies"
+                                val isAvailable = space.first == "Scanner" || space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies"
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
