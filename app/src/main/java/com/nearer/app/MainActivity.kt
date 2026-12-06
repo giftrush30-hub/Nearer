@@ -5743,7 +5743,7 @@ private fun NeaRerHome(
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
                     Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Hub" to "Home", "Files" to "Choose files").forEach { option ->
-                            val active = shareSection == option.first
+                            val active = shareSection == option.first || (option.first == "Hub" && shareSection in setOf("Received", "History"))
                             Surface(
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).clickable { shareSection = option.first },
                                 color = if (active) Mint.copy(alpha = 0.18f) else Panel,
