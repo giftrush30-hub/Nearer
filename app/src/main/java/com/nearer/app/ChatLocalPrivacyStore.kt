@@ -44,6 +44,16 @@ internal object ChatLocalPrivacyStore {
         blockedPeerIds = blockedPeerIds
     )
 
+    fun profileAbout(context: Context): String =
+        ChatPrivacyPolicy.normalizeAbout(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("profile_about", null)
+        )
+
+    fun saveProfileAbout(context: Context, value: String): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("profile_about", ChatPrivacyPolicy.normalizeAbout(value))
+            .commit()
+
     fun expiryDuration(context: Context): ChatPrivacyPolicy.ExpiryDuration {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("default_expiry", ChatPrivacyPolicy.ExpiryDuration.OFF.name)
