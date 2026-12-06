@@ -38,6 +38,8 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
     val database = remember(context) { LibraryDictionaryDatabase(context) }
     DisposableEffect(database) { onDispose { database.close() } }
     var query by remember { mutableStateOf("") }
+    var selectedSavedWord by remember { mutableStateOf<String?>(null) }
+    var savedWordNote by remember { mutableStateOf("") }
     var refresh by remember { mutableStateOf(0) }
     val results = remember(query, refresh) { database.search(query) }
     val saved = remember(refresh) { database.savedWords() }
@@ -95,12 +97,48 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
         Text("WORDS YOU SAVED", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         if (saved.isEmpty()) Text("Save a word and it will be waiting for you here.", color = Muted, fontSize = 11.sp)
         saved.forEach { word ->
-            Row(Modifier.fillMaxWidth().clickable { query = word }.padding(vertical = 5.dp),
+            Row(Modifier.fillMaxWidth().clickable {
+                query = word
+                selectedSavedWord = word
+                savedWordNote = database.savedWordNote(word)
+            }.padding(vertical = 5.dp),
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(word, color = White, fontSize = 13.sp)
                 Text("Remove", color = Muted, fontSize = 11.sp, modifier = Modifier.clickable {
-                    database.removeSavedWord(word); refresh++
+                    database.removeSavedWord(word)
+                    if (selectedSavedWord == word) selectedSavedWord = null
+                    refresh++
                 })
+            }
+        }
+        selectedSavedWord?.let { word ->
+            Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("A note about $word", color = White, fontWeight = FontWeight.Bold)
+                    Text("Write a short reminder or an example. It stays on this phone.", color = Muted, fontSize = 11.sp)
+                    TextField(
+                        value = savedWordNote,
+                        onValueChange = { if (it.length <= 2_000) savedWordNote = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Add your note") },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Midnight,
+                            unfocusedContainerColor = Midnight,
+                            focusedTextColor = White,
+                            unfocusedTextColor = White,
+                            cursorColor = Mint,
+                            focusedIndicatorColor = Mint,
+                            unfocusedIndicatorColor = Midnight
+                        )
+                    )
+                    Button(onClick = {
+                        database.updateSavedWordNote(word, savedWordNote)
+                        refresh++
+                        Toast.makeText(context, "Your note is saved.", Toast.LENGTH_SHORT).show()
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                        Text("Save note")
+                    }
+                }
             }
         }
         if (history.isNotEmpty()) {
