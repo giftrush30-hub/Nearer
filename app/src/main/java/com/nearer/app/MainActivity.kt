@@ -5178,6 +5178,7 @@ private fun NeaRerHome(
             folderPreferencesLoaded = true
         }
     }
+    BackHandler(enabled = selectedTab == "Share" && (shareSection == "Received" || shareSection == "History")) { shareSection = "Hub" }
     BackHandler(enabled = selectedTab == "Fast Share" || selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") { selectedTab = "More" }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
     var showRoyalLudo by remember { mutableStateOf(false) }
@@ -5755,6 +5756,19 @@ private fun NeaRerHome(
                         }
                     }
                 }
+                if (shareSection == "Received") {
+                    NeaRerReceivedFilesScreen(
+                        files = receivedFiles,
+                        onBack = { shareSection = "Hub" },
+                        onOpenFile = onOpenFile
+                    )
+                }
+                if (shareSection == "History") {
+                    NeaRerTransferHistoryScreen(
+                        transfers = unifiedTransferHistory.map { "${it.direction} · ${it.fileName} • ${AndroidFileCatalog.formatSize(it.bytes)} • ${it.result}" },
+                        onBack = { shareSection = "Hub" }
+                    )
+                }
                 if (shareSection == "Files") {
                     FileCentreScreen(
                         connected = chatReady || usingNearbyConnections,
@@ -5938,6 +5952,9 @@ private fun NeaRerHome(
                 NeaRerShareHub(
                     apps = shareableApps,
                     recentTransfers = unifiedTransferHistory.take(3).map { "${it.direction} · ${it.fileName} • ${AndroidFileCatalog.formatSize(it.bytes)} • ${it.result}" },
+                    receivedFiles = receivedFiles.toList(),
+                    onOpenReceivedFiles = { shareSection = "Received" },
+                    onOpenTransferHistory = { shareSection = "History" },
                     onOpenFiles = { category -> requestedShareCategory = category; selectedTab = "Share"; shareSection = "Files" },
                     onOpenReceive = { selectedTab = "Nearby"; onFindNearby() },
                     appsLoading = appsLoading,
