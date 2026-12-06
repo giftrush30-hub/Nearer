@@ -205,7 +205,7 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
         if (searchQuery.isNotBlank()) {
             var from = 0
             while (from < source.length && found.size < 2_000) {
-                val next = source.indexOf(searchQuery, fromIndex = from, ignoreCase = true)
+                val next = source.indexOf(searchQuery, startIndex = from, ignoreCase = true)
                 if (next < 0) break
                 found += next
                 from = next + searchQuery.length.coerceAtLeast(1)
@@ -236,7 +236,7 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
             }
         }
     }
-    val highlightedText = remember(content, matches, selectedMatchIndex) {
+    val highlightedText = remember(content, searchQuery, matches, selectedMatchIndex) {
         val source = content.orEmpty()
         buildAnnotatedString {
             var cursor = 0
