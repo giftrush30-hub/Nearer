@@ -20,9 +20,9 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Import video, photos, music, voice recordings and supported sound effects from the phone.
 - [ ] Arrange multiple clips and tracks on a clear timeline.
 - [ ] Trim, split, join, duplicate, delete, reorder, crop, rotate and resize clips.
-- [x] Bounded timeline undo/redo, frame-snapped playhead, clip-boundary snapping, precise seek and source-frame-rate stepping (30–60 fps supported by the editor cadence resolver).
+- [x] Bounded timeline undo/redo, frame-snapped playhead, clip-boundary snapping, precise seek and source-frame-rate stepping (24–60 fps supported by the editor cadence resolver).
 - [ ] Add titles, captions, subtitles, stickers, shapes and picture-in-picture.
-- [x] Import extra local audio files as independent movie lanes; trim, split, reposition, set per-clip volume/mute, save locally and mix all valid lanes into the offline export.
+- [x] Import extra local audio files as independent movie lanes; trim, split, reposition, set per-clip volume/mute, save locally, include them in the bounded undo/redo snapshots and mix all valid lanes into the offline export.
 - [x] Synchronize up to eight simultaneous independent audio preview decoders to the movie playhead; export mixes every valid lane, not only the preview budget.
 - [ ] Add transitions, fades, speed changes, freeze frames and keyframe animation.
 - [ ] Support complete project save, reopen, autosave and interruption recovery.
