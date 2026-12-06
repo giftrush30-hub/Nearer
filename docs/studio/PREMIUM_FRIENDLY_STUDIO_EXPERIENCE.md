@@ -213,7 +213,7 @@ The Studio home must present separate creative destinations with equal clarity. 
 2. Separate Movie Studio card with the main movie creation action and continue-last-movie action when available.
 3. Separate Audio Studio card with its own open action and voice-recording shortcut.
 4. Separate Photo Studio card that opens the existing photo picker/editor flow.
-5. Graphics Studio card with a visible, non-interactive Coming Soon label and a short honest description.
+5. Graphics Studio card that opens the offline starter editor and honestly describes its current capabilities.
 6. Secondary destinations for Film School and supported 3D scenes.
 7. Local Studio files list and offline reassurance.
 
@@ -221,7 +221,7 @@ The layout is a vertically scrollable set of readable cards designed for narrow 
 
 ### Graphics Studio launch honesty
 
-Until the dedicated graphics editor is implemented and validated, its card must remain informational and visibly marked **Coming Soon**. It must not open a fake editor, dead-end screen, external website or empty canvas. The Coming Soon label must not be mistaken for a working feature.
+The first offline graphics editor is now implemented for text-led posters, square posts and banners. Keep the card actionable, but do not present future photo layers, stickers, freeform layouts or advanced typography as available.
 
 ### Acceptance additions
 
