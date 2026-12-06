@@ -227,6 +227,9 @@ internal object StudioFinalMovieMuxer {
     ): StudioMp4TrackSampleSummary {
         val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
         extractor.selectTrack(trackIndex)
+        // Each track audit starts from the beginning. The previous track walk may have
+        // advanced the shared extractor cursor to end-of-stream.
+        extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         var count = 0L
         var firstPtsUs = -1L
         var lastPtsUs = -1L
