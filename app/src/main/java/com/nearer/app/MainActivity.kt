@@ -1266,24 +1266,53 @@ class MainActivity : ComponentActivity() {
                 pendingHyperTransferOffer?.let { pending ->
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { decideHyperTransferOffer(false) },
+                        shape = RoundedCornerShape(26.dp),
                         containerColor = Panel,
-                        title = { Text("File request", color = Gold, fontWeight = FontWeight.Bold) },
+                        title = {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("↓", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Text("Someone wants to share with you", color = White, fontWeight = FontWeight.Bold)
+                            }
+                        },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${connectedNearbyPeers[pending.endpointId] ?: pending.peerId} wants to send you a file:", color = White)
-                                Text(pending.offer.name, color = Mint, fontWeight = FontWeight.SemiBold)
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
-                                    "${android.text.format.Formatter.formatShortFileSize(this@MainActivity, pending.offer.sizeBytes)} • NeaRer will check the file before saving it",
-                                    color = Muted
+                                    "From ${connectedNearbyPeers[pending.endpointId] ?: pending.peerId}",
+                                    color = Muted,
+                                    fontSize = 13.sp
                                 )
-                                Text("Only accept files from people you know. The file is not saved until you approve.", color = Muted)
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Midnight,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(pending.offer.name, color = White, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            android.text.format.Formatter.formatShortFileSize(this@MainActivity, pending.offer.sizeBytes),
+                                            color = Gold,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Text("NeaRer checks the file before saving it.", color = White, fontSize = 13.sp)
+                                Text("Only accept files from someone you trust. Nothing is saved until you approve.", color = Muted, fontSize = 12.sp)
                             }
                         },
                         confirmButton = {
-                            Button(onClick = { decideHyperTransferOffer(true) }) { Text("Accept") }
+                            Button(
+                                onClick = { decideHyperTransferOffer(true) },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                            ) { Text("Accept file", fontWeight = FontWeight.Bold) }
                         },
                         dismissButton = {
-                            Button(onClick = { decideHyperTransferOffer(false) }) { Text("Decline") }
+                            Button(
+                                onClick = { decideHyperTransferOffer(false) },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = White)
+                            ) { Text("Decline") }
                         }
                     )
                 }
