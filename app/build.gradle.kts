@@ -94,7 +94,7 @@ dependencies {
     val cameraXVersion = "1.4.2"
     implementation("androidx.camera:camera-camera2:$cameraXVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
-    implementation("androidx.camera:camera-view:$cameraXVersion")
+    implementation("androidx.camera:camera-view:$cameraXVersion")\n    // Bundled face model is available offline after installation; used for framing guidance only.\n    implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.android.gms:play-services-nearby:19.5.1")
     implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.documentfile:documentfile:1.0.1")
