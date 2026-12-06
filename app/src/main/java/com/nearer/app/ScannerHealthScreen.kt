@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,13 +26,39 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 @Composable
 internal fun ScannerHealthScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     var selectedId by remember { mutableStateOf<String?>(null) }
+    var offlineVoiceReady by remember { mutableStateOf(false) }
+    var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
+    DisposableEffect(context) {
+        val engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val voice = speechEngine?.voices.orEmpty().firstOrNull {
+                    !it.isNetworkConnectionRequired && it.locale.language == Locale.getDefault().language
+                } ?: speechEngine?.voices.orEmpty().firstOrNull { !it.isNetworkConnectionRequired }
+                if (voice != null) {
+                    speechEngine?.voice = voice
+                    speechEngine?.setSpeechRate(0.94f)
+                    offlineVoiceReady = true
+                }
+            }
+        }
+        speechEngine = engine
+        onDispose {
+            speechEngine?.stop()
+            speechEngine?.shutdown()
+            speechEngine = null
+            offlineVoiceReady = false
+        }
+    }
     var stepIndex by remember { mutableIntStateOf(0) }
     var breathing by remember { mutableStateOf(false) }
     var secondsLeft by remember { mutableIntStateOf(30) }
@@ -59,6 +87,16 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
             "I'll guide you one step at a time. You can pause or go back whenever you want.",
             color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp
         )
+        Button(
+            onClick = {
+                val words = selected?.steps?.getOrNull(stepIndex)
+                    ?: "Welcome to NeaRer Health Scanner. Choose a guided check or try the manual breathing count. These tools do not diagnose illness."
+                speechEngine?.speak(words, TextToSpeech.QUEUE_FLUSH, null, "health-guidance")
+            },
+            enabled = offlineVoiceReady,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+        ) { Text(if (offlineVoiceReady) "HEAR THE INSTRUCTIONS" else "OFFLINE VOICE NOT AVAILABLE") }
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("A friendly reminder", color = NeaRerPalette.Gold, fontSize = 13.sp)
