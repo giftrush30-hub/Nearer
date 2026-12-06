@@ -961,3 +961,6 @@ The in-chat send and receive states now use matching compact cards rather than l
 - Incoming and outgoing cards use the existing NeaRer panel, mint and gold palette.
 
 This is a presentation-only change. It does not change transport progress, transfer persistence, pause/resume behavior, cancellation semantics or completion verification. The displayed percentage is the current progress value supplied by the existing transfer state; it is not an independent verification of saved receipt.
+## 37. Share Hub activity direction
+
+Recent activity now retains the record direction in its display text. Sent and received entries use distinct directional marks and the existing gold/mint colour roles, so a user can tell which way a file moved without opening chat. The activity remains a compact preview of the latest records, not a full history browser.
