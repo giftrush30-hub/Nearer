@@ -48,9 +48,9 @@ class StudioGraphicsRendererTest {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 18f; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL) }
         val text = "BusinessNameThatHasNoSpacesAndMustStayInsideThePoster"
         val lines = StudioGraphicsRenderer.wrapLines(text, paint, 90f)
-        assertTrue(lines.size > 1)
-        assertEquals(text, lines.joinToString(""))
-        assertTrue(lines.all { paint.measureText(it) <= 90f })
+        assertTrue("Expected a long business name to wrap, got $lines", lines.size > 1)
+        assertEquals("Wrapped text lost characters: $lines", text, lines.joinToString(""))
+        assertTrue("A wrapped line exceeds the width: $lines", lines.all { paint.measureText(it) <= 90f })
     }
 
     @Test fun wrapsOrdinaryWordsWithoutLosingTheirContent() {
