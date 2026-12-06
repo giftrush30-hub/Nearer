@@ -92,7 +92,17 @@ internal fun ScannerSoundScreen(onBack: () -> Unit) {
                             }
                             check(offset > rate / 2) { "There was not enough sound to measure. Try again." }
                             val result = ScannerSoundAnalyzer.analyze(samples.copyOf(offset), rate)
-                            main.post { reading = result; status = "Reading complete. Your sound stayed on this phone."; busy = false }
+                            main.post {
+                                reading = result
+                                status = "Reading complete. Your sound stayed on this phone."
+                                ScannerHistoryStore.record(
+                                    context,
+                                    "sound",
+                                    "Sound reading",
+                                    "${"%.1f".format(result.levelDbfs)} dBFS · ${result.estimatedFrequencyHz?.toInt()?.let { "$it Hz" } ?: "pitch unclear"}"
+                                )
+                                busy = false
+                            }
                         } catch (error: Exception) {
                             main.post { status = error.message ?: "We could not read that sound. Please try again."; busy = false }
                         } finally {
