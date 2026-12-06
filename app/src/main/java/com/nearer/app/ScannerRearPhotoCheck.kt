@@ -145,5 +145,6 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
             Button(onClick = onClose, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("CLOSE") }
         }
     }
-    DisposableEffect(Unit) { onDispose { executor.shutdown() } }\n    DisposableEffect(pendingPhoto) { onDispose { pendingPhoto?.delete() } }
+    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
+    DisposableEffect(pendingPhoto) { onDispose { pendingPhoto?.delete() } }
 }
