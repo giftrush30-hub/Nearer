@@ -40,7 +40,7 @@ internal object StudioFreezeFramePlanner {
         } else {
             clipTiming.timelineDurationMs / 2L
         }
-        val sourcePosition = clip.inMs + (localPositionMs * clip.playbackSpeed).toLong()
+        val sourcePosition = clip.inMs + (localPositionMs.toDouble() * clip.playbackSpeed.toDouble()).toLong()
         return sourcePosition.coerceIn(clip.inMs, (clip.outMs - 1L).coerceAtLeast(clip.inMs))
     }
 }
