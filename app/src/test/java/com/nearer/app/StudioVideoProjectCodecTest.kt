@@ -32,6 +32,18 @@ class StudioVideoProjectCodecTest {
         val clips = (1..15).map { StudioVideoClipState("content://video/$it", "Clip $it", 1_000L, 0L, 1_000L) }
         assertEquals(12, StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(StudioVideoProjectState(clips, null, ""))).clips.size)
     }
+    @Test fun freezeFrameFlagIsIgnoredForVideoClips() {
+        val invalid = StudioVideoProjectState(
+            clips = listOf(StudioVideoClipState(
+                "content://video/a", "Video", 2_000L, 0L, 2_000L,
+                isImage = false, isFreezeFrame = true
+            )),
+            backgroundAudioUri = null,
+            backgroundAudioName = ""
+        )
+        assertFalse(StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(invalid)).clips.single().isFreezeFrame)
+    }
+
     @Test fun versionThreeProjectsDefaultToNormalPhotosNotFreezeFrames() {
         val legacy = """{"version":3,"clips":[{"uri":"content://image/photo.jpg","name":"Photo","durationMs":5000,"inMs":0,"outMs":5000,"isImage":true,"playbackSpeed":1.0}]}"""
         val restored = StudioVideoProjectCodec.decodeResult(legacy)
@@ -80,8 +92,8 @@ class StudioVideoProjectCodecTest {
         val restored = StudioVideoProjectCodec.decode(StudioVideoProjectCodec.encode(project))
         assertEquals(project, restored)
         assertTrue(restored.clips.first().isImage)
-        assertEquals(2f, restored.clips[1].playbackSpeed, 0.0001f)
-        assertTrue(restored.clips[2].isFreezeFrame)
+        assertTrue(restored.clips[1].isFreezeFrame)
+        assertEquals(2f, restored.clips[2].playbackSpeed, 0.0001f)
 
         val legacy = """{"version":1,"clips":[{"uri":"content://video/a","name":"Old clip","durationMs":2000,"inMs":0,"outMs":2000}]}"""
         val migrated = StudioVideoProjectCodec.decodeResult(legacy)
