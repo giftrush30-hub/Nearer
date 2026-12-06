@@ -30,6 +30,10 @@ class ScannerCatalogTest {
         assertNotNull(ScannerCatalog.findDepartment("sound"))
     }
 
+    @Test fun healthShowsGuidedChecksWithoutClaimingMedicalValidation() {
+        assertEquals(ScannerAvailability.GUIDED_AVAILABLE_OFFLINE, ScannerCatalog.findDepartment("health")?.availability)
+    }
+
     @Test fun implementedToolsAreMarkedAvailableOffline() {
         listOf("documents", "objects", "sound", "fashion", "art").forEach { id ->
             assertEquals(ScannerAvailability.AVAILABLE_OFFLINE, ScannerCatalog.findDepartment(id)?.availability)
