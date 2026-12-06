@@ -42,9 +42,14 @@ internal object CommunityGroupPolicy {
         // Display names are a parallel legacy list, not identity authority. Remove
         // the matching label only when the two lists are demonstrably aligned;
         // otherwise preserve labels rather than accidentally deleting another person.
-        val names = if (group.members.size == group.memberPeerIds.size) {
+        val normalizedRosterIds = group.memberPeerIds.mapNotNull(::peerId)
+        val names = if (
+            group.members.size == group.memberPeerIds.size &&
+            normalizedRosterIds.size == group.memberPeerIds.size &&
+            normalizedRosterIds.distinct().size == normalizedRosterIds.size
+        ) {
             group.members.filterIndexed { memberIndex, _ ->
-                peerId(group.memberPeerIds[memberIndex]) != target
+                normalizedRosterIds[memberIndex] != target
             }
         } else group.members
         return group.copy(members = names, memberPeerIds = ids)
