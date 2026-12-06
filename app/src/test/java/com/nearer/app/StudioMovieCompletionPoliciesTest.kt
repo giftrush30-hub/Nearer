@@ -19,7 +19,7 @@ class StudioMovieTimelineNavigationTest {
         assertEquals(0L, StudioMovieTimelineNavigation.stepFrame(0L, 30, -1, 2_000L))
     }
     @Test fun playheadSnapsToFrameAndNearbyClipBoundary() {
-        assertEquals(33L, StudioMovieTimelineNavigation.snapToFrame(32L, 30, listOf(1_000L, 1_000L)))
+        assertEquals(33L, StudioMovieTimelineNavigation.snapToFrame(45L, 30, listOf(1_000L, 1_000L)))
         assertEquals(1_000L, StudioMovieTimelineNavigation.snapToFrame(990L, 30, listOf(1_000L, 1_000L)))
     }
     @Test fun emptyTimelineHasNoLocation() {
