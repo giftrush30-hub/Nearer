@@ -2347,8 +2347,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
                 val compositionBuilder = Composition.Builder(sequences)
-                if (remembered3DModelUri != null) {
-                    val exportScene = withContext(Dispatchers.IO) {
+                val exportScene = if (remembered3DModelUri != null) {
+                    withContext(Dispatchers.IO) {
                         StudioFilamentMovieSceneLoader.loadRemembered(
                             context = context,
                             durationMs = exportDurationMs,
@@ -2360,13 +2360,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             projectId = projectId
                         )
                     }
-                    if (exportScene != null) {
-                        val parityErrors = StudioMovieSceneParityPolicy.validate(previewSceneFingerprint.takeIf { useCompositionPreview }, exportScene)
-                        check(parityErrors.isEmpty()) { parityErrors.joinToString(" ") }
-                        compositionBuilder.setEffects(
-                            Effects(emptyList(), listOf(StudioFilamentMovieGlEffect(exportScene)))
-                        )
-                    }
+                } else null
+                if (exportScene != null) {
+                    val parityErrors = StudioMovieSceneParityPolicy.validate(
+                        previewSceneFingerprint.takeIf { useCompositionPreview }, exportScene
+                    )
+                    check(parityErrors.isEmpty()) { parityErrors.joinToString(" ") }
                 }
                 when {
                     crossfadeComposition != null -> compositionBuilder
@@ -2416,6 +2415,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     musicUri = backgroundAudio?.toString(),
                                     musicMuted = musicMuted,
                                     audioTracks = multiTrackProject.tracks,
+                                    filamentScene = exportScene,
                                     outputFile = pending,
                                     workingDirectory = outputDirectory,
                                     minimumDurationMs = timelineCursor,
