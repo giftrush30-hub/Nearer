@@ -136,7 +136,7 @@ internal fun ScannerHealthAudioCheck(onClose: () -> Unit) {
     var recorder by remember { mutableStateOf<ScannerHealthAudioRecorder?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
     LaunchedEffect(Unit) { savedAudio = mediaStore.list().filter { it.second == "cough-voice" }; if (!permission) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
-    DisposableEffect(Unit) { onDispose { recorder?.cancel() } }
+    DisposableEffect(recorder) { onDispose { recorder?.cancel() } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("COUGH & VOICE RECORDING", color = NeaRerPalette.Gold, fontSize = 11.sp)
