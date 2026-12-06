@@ -96,12 +96,12 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
         if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    DisposableEffect(hasPermission, previewView, lifecycleOwner) {
-        if (!hasPermission || previewView == null) {
+    DisposableEffect(hasPermission, previewView, lifecycleOwner, finished) {
+        if (!hasPermission || previewView == null || finished) {
             onDispose { }
         } else {
             val providerFuture = ProcessCameraProvider.getInstance(context)
-            var provider: ProcessCameraProvider? = null
+            var provider: ProcessCameraProvider? = null\n            var effectActive = true
             val previewUseCase = Preview.Builder().build()
             val captureUseCase = ImageCapture.Builder()
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
@@ -122,14 +122,13 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                 } else {
                     detector.process(InputImage.fromMediaImage(mediaImage, frame.imageInfo.rotationDegrees))
                         .addOnSuccessListener { faces ->
-                            val guidance = when {
-                                faces.isEmpty() -> "Move into the camera view"
-                                faces.size > 1 -> "Only one person should be in view"
-                                abs(faces.first().headEulerAngleY) > 15f -> "Look gently towards the camera"
-                                faces.first().leftEyeOpenProbability?.let { it < 0.35f } == true ||
-                                    faces.first().rightEyeOpenProbability?.let { it < 0.35f } == true -> "Open both eyes normally"
-                                else -> "Face detected · hold comfortably still"
-                            }
+                            val face = faces.singleOrNull()
+                            val guidance = ScannerFaceGuidance.message(
+                                faceCount = faces.size,
+                                headYawDegrees = face?.headEulerAngleY ?: 0f,
+                                leftEyeOpenProbability = face?.leftEyeOpenProbability,
+                                rightEyeOpenProbability = face?.rightEyeOpenProbability
+                            )
                             Handler(Looper.getMainLooper()).post { liveGuidance = guidance }
                         }
                         .addOnFailureListener {
