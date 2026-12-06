@@ -2424,7 +2424,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     musicUri = backgroundAudio?.toString(),
                                     musicMuted = musicMuted,
                                     audioTracks = multiTrackProject.tracks,
-                                    filamentScene = exportScene,
                                     outputFile = pending,
                                     workingDirectory = outputDirectory,
                                     minimumDurationMs = timelineCursor,
