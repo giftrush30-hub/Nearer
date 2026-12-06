@@ -164,6 +164,7 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
     var footer by remember { mutableStateOf("YOUR NAME  •  YOUR BUSINESS  •  YOUR STORY") }
     var status by remember { mutableStateOf("Your design stays on this phone. Nothing is uploaded.") }
     var exportedFile by remember { mutableStateOf<File?>(null) }
+    var exporting by remember { mutableStateOf(false) }
     val preview = remember(template, palette, title, subtitle, body, footer) {
         StudioGraphicsRenderer.render(
             360,
@@ -225,16 +226,19 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
 
         Button(
             onClick = {
+                if (exporting) return@Button
+                exporting = true
                 status = "Preparing your full-size design…"
+                val selectedTemplate = template
+                val design = StudioGraphicsDesign(title, subtitle, body, footer, palette)
                 scope.launch {
-                    val result = withContext(Dispatchers.IO) {
+                    val result = runCatching { withContext(Dispatchers.IO) {
                         val directory = File(context.filesDir, "studio-exports/graphics")
                         check(directory.isDirectory || directory.mkdirs()) { "Could not create the Studio export folder." }
                         val destination = File(directory, "nearer-design-${System.currentTimeMillis()}.png")
                         val temporary = File.createTempFile("graphics-", ".tmp", directory)
                         val bitmap = StudioGraphicsRenderer.render(
-                            template.width, template.height,
-                            StudioGraphicsDesign(title, subtitle, body, footer, palette)
+                            selectedTemplate.width, selectedTemplate.height, design
                         )
                         try {
                             FileOutputStream(temporary).use { stream ->
@@ -248,19 +252,21 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
                         }
                         check(destination.isFile && destination.length() > 0L) { "The PNG export is empty." }
                         destination
-                    }
+                    } }
                     result.onSuccess {
                         exportedFile = it
                         status = "Your design is saved as a full-size PNG in NeaRer Studio."
                     }.onFailure {
                         status = "Could not save this design: ${it.message ?: "storage error"}"
                     }
+                    exporting = false
                 }
             },
+            enabled = !exporting,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
             shape = RoundedCornerShape(14.dp)
-        ) { Text("SAVE DESIGN AS PNG", fontWeight = FontWeight.ExtraBold) }
+        ) { Text(if (exporting) "SAVING DESIGN…" else "SAVE DESIGN AS PNG", fontWeight = FontWeight.ExtraBold) }
 
         Text(status, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         exportedFile?.let { file ->
