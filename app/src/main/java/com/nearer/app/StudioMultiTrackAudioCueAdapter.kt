@@ -25,15 +25,15 @@ internal object StudioMultiTrackAudioCueAdapter {
         }
 
         val cues = mutableListOf<StudioAudioMixCue>()
-        audioTracks.forEach { track ->
+        audioTracks.forEach trackLoop@ { track ->
             if (track.items.size > StudioMovieAudioCuePlanner.MAX_CUES) {
                 errors += "${track.name}: this audio lane contains too many clips."
             }
-            track.items.forEach { item ->
+            track.items.forEach itemLoop@ { item ->
                 val uri = item.sourceUri
                 if (uri.isNullOrBlank()) {
                     errors += "${track.name}: an audio clip is missing its source file."
-                    return@forEach
+                    return@itemLoop
                 }
                 if (item.timelineStartMs < 0L || item.sourceInMs < 0L ||
                     item.sourceOutMs <= item.sourceInMs ||
