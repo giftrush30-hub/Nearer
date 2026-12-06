@@ -232,3 +232,22 @@ Until the dedicated graphics editor is implemented and validated, its card must 
 - [ ] Film School and the existing 3D scene route remain reachable.
 - [ ] The home remains vertically scrollable and usable on a small phone.
 - [ ] Existing local asset persistence and editor routing are preserved.
+
+
+## 12. Premium, welcoming Studio home visual treatment
+
+The Studio home should feel like a polished creative product, while remaining calm and easy for a first-time user.
+
+- Start with a warm, direct question: **“What would you like to make today?”**
+- Show a small **Works offline** indicator; do not make it a loud banner.
+- Use one prominent Movie Studio card, then equally clear Audio Studio and Photo Studio cards. Give each a compact icon tile, a plain-language purpose line and one obvious action.
+- Use the established Midnight/navy foundation, warm text, restrained Gold emphasis and Mint for secondary accents. Do not introduce a new brand palette or redesign the NeaRer logo.
+- Use consistent rounded corners, generous but phone-conscious spacing, readable line lengths and buttons with comfortable touch height.
+- Keep each card's information order consistent: icon and workspace name, short purpose, friendly benefit statement, then action.
+- Graphics Studio remains an informational card only. Its Coming Soon status is visible at a glance, with no click action and no fake editor.
+- Keep secondary tools below the four main creative spaces so they do not compete for attention.
+- Keep the screen vertically scrollable and avoid tiny multi-column grids on narrow phones.
+- Use short, human labels: “Choose a photo”, “Record a sound”, “Open Audio Studio”, not technical jargon.
+- Ensure every action is a real route into the existing feature; no decorative control should look interactive if it does nothing.
+
+The current implementation uses a distinct gold-led Movie Studio card, separate Audio and Photo cards, a non-interactive Graphics Coming Soon card, an unobtrusive offline indicator, and secondary Film School/3D destinations. It remains pending CI and device review.
