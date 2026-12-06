@@ -152,6 +152,17 @@ internal object StudioMultiTrackEditor {
         })
     }
 
+    fun setItemPan(project: StudioMultiTrackProject, trackId: String, itemId: String, pan: Float): StudioMultiTrackProject? {
+        if (!pan.isFinite() || pan !in -1f..1f) return null
+        val track = project.tracks.firstOrNull { it.id == trackId } ?: return null
+        if (track.locked || track.kind != StudioTrackKind.AUDIO || track.items.none { it.id == itemId }) return null
+        return project.copy(tracks = project.tracks.map { lane ->
+            if (lane.id != trackId) lane else lane.copy(items = lane.items.map {
+                if (it.id == itemId) it.copy(pan = pan) else it
+            })
+        })
+    }
+
     fun setItemFades(
         project: StudioMultiTrackProject,
         trackId: String,
