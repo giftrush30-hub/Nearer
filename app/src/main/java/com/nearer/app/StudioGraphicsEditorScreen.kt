@@ -89,7 +89,7 @@ internal object StudioGraphicsRenderer {
         val scale = minOf(width / 1080f, height / 1080f)
         val palette = design.palette
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-        canvas.drawColor(palette.background)
+        bitmap.eraseColor(palette.background)
 
         paint.color = palette.accent
         paint.style = Paint.Style.STROKE
