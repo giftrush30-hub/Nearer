@@ -52,6 +52,16 @@ private val ShareMint = NeaRerPalette.Mint
 private val ShareWhite = Color(0xFFF6F8FC)
 private val ShareMuted = Color(0xFFA8B6C9)
 
+internal data class ShareTransferHistoryItem(
+    val direction: String,
+    val fileName: String,
+    val sizeLabel: String,
+    val result: String,
+    val timeLabel: String,
+    val source: String
+)
+
+
 
 @Composable
 internal fun ShareConnectionRadar(
@@ -748,7 +758,7 @@ internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> 
 }
 
 @Composable
-internal fun NeaRerTransferHistoryScreen(transfers: List<String>, onBack: () -> Unit) {
+internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryItem>, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Button(onClick = onBack, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = SharePanel, contentColor = ShareWhite)) { Text("←  Back to Share") }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -767,15 +777,20 @@ internal fun NeaRerTransferHistoryScreen(transfers: List<String>, onBack: () -> 
         } else {
             Text("${transfers.size} recent record(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             transfers.forEach { entry ->
-                val received = entry.startsWith("Received", ignoreCase = true)
+                val received = entry.direction == "Received"
                 Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                         Surface(shape = RoundedCornerShape(12.dp), color = ShareMidnight) {
                             Text(if (received) "↙" else "↗", color = if (received) ShareMint else ShareGold, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(if (received) "Received" else "Sent", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(entry.substringAfter("·", entry), color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(entry.direction, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text(entry.timeLabel, color = ShareMuted, fontSize = 10.sp)
+                            }
+                            Text(entry.fileName, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                            Text("${entry.sizeLabel} · ${entry.result}", color = ShareMuted, fontSize = 10.sp, maxLines = 2)
+                            Text(entry.source, color = if (received) ShareMint else ShareGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
