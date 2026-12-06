@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -257,13 +258,14 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
         Button(
             onClick = {
                 val page = pages.getOrNull(selectedPageIndex) ?: return@Button
+                val pageNumber = selectedPageIndex + 1
                 busy = true
-                status = "Turning page ${selectedPageIndex + 1}…"
+                status = "Turning page $pageNumber…"
                 executor.execute {
                     try {
                         ScannerPdfWriter.rotateImageFile(page)
                         ContextCompat.getMainExecutor(context).execute {
-                            status = "Page ${selectedPageIndex + 1} turned. It will appear this way in your PDF."
+                            status = "Page $pageNumber turned. It will appear this way in your PDF."
                             busy = false
                         }
                     } catch (_: Exception) {
@@ -274,7 +276,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                     }
                 }
             },
-            enabled = pages.isNotEmpty() && !busy,
+            enabled = selectedPageIndex in pages.indices && !busy,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
         ) { Text("ROTATE SELECTED PAGE") }
