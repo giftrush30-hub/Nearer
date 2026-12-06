@@ -1,6 +1,6 @@
 # NeaRer Studio — Premium, Friendly Experience Blueprint
 
-Status: design specification for review. This document does not claim that the Android screens have been implemented or visually tested.
+Status: living product and implementation blueprint. Implementation notes below distinguish shipped code from remaining design and device-validation work; physical-device visual acceptance is not claimed.
 
 ## Product promise
 
