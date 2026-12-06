@@ -440,6 +440,133 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     var videoTrackLocked by remember(context, projectId) {
         mutableStateOf(multiTrackProject.tracks.firstOrNull { it.id == "video-main" }?.locked ?: false)
     }
+
+    // One history snapshot covers the clip sequence and every layer whose indices/timing
+    // depend on that sequence. A short debounce groups slider drags into one undo step.
+    fun buildTimelineUndoSnapshot() = StudioTimelineUndoSnapshot(
+        clips = clips.map { clip ->
+            StudioVideoClipState(
+                uri = clip.uri.toString(), name = clip.name, durationMs = clip.durationMs,
+                inMs = clip.inMs, outMs = clip.outMs, isImage = clip.isImage,
+                playbackSpeed = clip.playbackSpeed
+            )
+        },
+        backgroundAudioUri = backgroundAudio?.toString(),
+        backgroundAudioName = backgroundName,
+        musicMuted = musicMuted,
+        videoTrackLocked = videoTrackLocked,
+        brightness = brightness,
+        contrast = contrast,
+        saturation = saturation,
+        chromaKeyEnabled = chromaKeyEnabled,
+        chromaKeyColor = chromaKeyColor,
+        chromaTolerance = chromaTolerance,
+        chromaSoftness = chromaSoftness,
+        chromaDespill = chromaDespill,
+        replacementBackgroundUri = replacementBackground?.toString(),
+        backgroundLayout = backgroundLayout,
+        manualMaskEnabled = manualMaskEnabled,
+        maskCenterX = maskCenterX,
+        maskCenterY = maskCenterY,
+        maskRadiusX = maskRadiusX,
+        maskRadiusY = maskRadiusY,
+        maskFeather = maskFeather,
+        subjectScale = subjectScale,
+        subjectRotation = subjectRotation,
+        meshWarpEnabled = meshWarpEnabled,
+        meshWarpPins = meshWarpPins.toList(),
+        meshWarpKeyframes = meshWarpKeyframes.value.mapValues { (_, frames) -> frames.toList() },
+        photoMotionEnabled = photoMotionEnabled,
+        textOverlay = textOverlay,
+        captionLayers = captionLayers.toList(),
+        transitionStyle = transitionStyle,
+        transitionDurationMs = transitionDurationMs,
+        selectedParticlePreset = selectedParticlePreset,
+        movieVocalProfile = movieVocalProfile,
+        exportQuality = exportQuality
+    )
+
+    val timelineHistory = remember(context, projectId) { StudioTimelineUndoHistory<StudioTimelineUndoSnapshot>(40) }
+    var timelineHistoryBaseline by remember(projectId) { mutableStateOf(buildTimelineUndoSnapshot()) }
+    var timelineHistoryRevision by remember(projectId) { mutableStateOf(0) }
+    val currentTimelineUndoSnapshot = buildTimelineUndoSnapshot()
+
+    LaunchedEffect(projectId, currentTimelineUndoSnapshot) {
+        delay(350L)
+        if (currentTimelineUndoSnapshot != timelineHistoryBaseline) {
+            timelineHistory.record(timelineHistoryBaseline, currentTimelineUndoSnapshot)
+            timelineHistoryBaseline = currentTimelineUndoSnapshot
+            timelineHistoryRevision++
+        }
+    }
+
+    fun restoreTimelineUndoSnapshot(snapshot: StudioTimelineUndoSnapshot) {
+        clips.clear()
+        clips.addAll(snapshot.clips.map { saved ->
+            StudioVideoClip(
+                uri = Uri.parse(saved.uri), name = saved.name, durationMs = saved.durationMs,
+                inMs = saved.inMs, outMs = saved.outMs, isImage = saved.isImage,
+                playbackSpeed = saved.playbackSpeed
+            )
+        })
+        backgroundAudio = snapshot.backgroundAudioUri?.let(Uri::parse)
+        backgroundName = snapshot.backgroundAudioName
+        musicMuted = snapshot.musicMuted
+        videoTrackLocked = snapshot.videoTrackLocked
+        brightness = snapshot.brightness
+        contrast = snapshot.contrast
+        saturation = snapshot.saturation
+        chromaKeyEnabled = snapshot.chromaKeyEnabled
+        chromaKeyColor = snapshot.chromaKeyColor
+        chromaTolerance = snapshot.chromaTolerance
+        chromaSoftness = snapshot.chromaSoftness
+        chromaDespill = snapshot.chromaDespill
+        replacementBackground = snapshot.replacementBackgroundUri?.let(Uri::parse)
+        backgroundLayout = snapshot.backgroundLayout
+        manualMaskEnabled = snapshot.manualMaskEnabled
+        maskCenterX = snapshot.maskCenterX
+        maskCenterY = snapshot.maskCenterY
+        maskRadiusX = snapshot.maskRadiusX
+        maskRadiusY = snapshot.maskRadiusY
+        maskFeather = snapshot.maskFeather
+        subjectScale = snapshot.subjectScale
+        subjectRotation = snapshot.subjectRotation
+        meshWarpEnabled = snapshot.meshWarpEnabled
+        meshWarpPins.clear()
+        meshWarpPins.addAll(snapshot.meshWarpPins)
+        meshWarpKeyframes.value = snapshot.meshWarpKeyframes
+        photoMotionEnabled = snapshot.photoMotionEnabled
+        textOverlay = snapshot.textOverlay
+        captionLayers.clear()
+        captionLayers.addAll(snapshot.captionLayers)
+        transitionStyle = snapshot.transitionStyle
+        transitionDurationMs = snapshot.transitionDurationMs
+        selectedParticlePreset = snapshot.selectedParticlePreset
+        movieVocalProfile = snapshot.movieVocalProfile
+        exportQuality = snapshot.exportQuality
+        timelineHistoryBaseline = snapshot
+        timelineHistoryRevision++
+        exported = null
+    }
+
+    fun undoTimelineEdit() {
+        val current = buildTimelineUndoSnapshot()
+        // Include an edit still inside the debounce window before stepping backwards.
+        if (current != timelineHistoryBaseline) {
+            timelineHistory.record(timelineHistoryBaseline, current)
+            timelineHistoryBaseline = current
+        }
+        val previous = timelineHistory.undo(current) ?: return
+        restoreTimelineUndoSnapshot(previous)
+        message = "Undid the last movie edit. You can redo it."
+    }
+
+    fun redoTimelineEdit() {
+        val current = buildTimelineUndoSnapshot()
+        val next = timelineHistory.redo(current) ?: return
+        restoreTimelineUndoSnapshot(next)
+        message = "Restored the movie edit."
+    }
     LaunchedEffect(projectId, clips.toList(), backgroundAudio?.toString(), musicMuted, videoTrackLocked, captionLayers.toList(), brightness, contrast, saturation, textOverlay, selectedParticlePreset) {
         delay(250L)
         var videoCursor = 0L
@@ -941,6 +1068,26 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Text("Arrange up to 12 clips in sequence. Trim each one, preview the ordered reel and optionally add a looping music bed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Text("● TIMELINE AUTO-SAVED ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Text("Start with the simple movie tools. Extra effects and technical controls are optional.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Surface(color = Panel, shape = RoundedCornerShape(13.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(9.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = { undoTimelineEdit() },
+                    enabled = timelineHistoryRevision >= 0 && (timelineHistory.canUndo || currentTimelineUndoSnapshot != timelineHistoryBaseline),
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint, disabledContainerColor = Midnight, disabledContentColor = Muted)
+                ) { Text("↶ UNDO", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                Button(
+                    onClick = { redoTimelineEdit() },
+                    enabled = timelineHistoryRevision >= 0 && currentTimelineUndoSnapshot == timelineHistoryBaseline && timelineHistory.canRedo,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold, disabledContainerColor = Midnight, disabledContentColor = Muted)
+                ) { Text("REDO ↷", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("QUICK LOOKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)

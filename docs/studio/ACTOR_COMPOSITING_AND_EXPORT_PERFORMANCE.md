@@ -63,3 +63,12 @@ The shared-scene renderer now saves the active texture unit and that unit's 2D b
 ## Movie-backed preview route (PRs #499 and #500)
 
 The selected movie's 3D setup screen now offers a direct route into its full timeline preview. That path uses the timeline composition player and attaches `StudioFilamentMovieGlEffect`, the same composition effect used during export. The standalone ModelViewer remains a character placement/movement setup viewport; it does not itself render the actor opacity, mask and blend-mode compositor. If the composition player cannot prepare or later fails, the timeline warns that its ordinary clip player does not show the saved 3D composition and preserves the scene/settings. This makes the full movie preview available for practical appearance review, but captured native GPU pixels and decoded MP4 comparisons are still needed before claiming visual parity.
+
+
+## Final MP4 sample audit
+
+After the final mux, NeaRer reopens the staged MP4 with Android `MediaExtractor`, requires exactly one video and one audio track, and walks the sample presentation timestamps in each track. Empty tracks, invalid timestamps, duplicate/out-of-order timestamps and unexpected track types prevent the staged file from being published. This confirms container parsing and demux sample continuity; it is not a codec decode, frame-visual, or A/V playback test.
+
+## Native GLES fixture status
+
+PR #505 adds an EGL ES2 pbuffer instrumentation fixture that executes the production actor appearance shader and compares pixel output against the CPU reference for all seven blend modes, premultiplied actor RGB over transparent output, and zero mask coverage. CI compiles the instrumentation Kotlin sources without assembling an APK. The fixture still needs execution on an Android runtime and representative physical devices before native pixel correctness can be claimed.
