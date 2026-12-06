@@ -465,8 +465,12 @@ class MainActivity : ComponentActivity() {
                             "group_join" -> group != null && CommunityGroupPolicy.canManageGroup(group, nearbyTransport?.localIdentityId()) &&
                                 CommunityGroupPolicy.isMember(group, senderPeerId)
                             "group_removed" -> group == null &&
-                                ChatPrivacyPolicy.normalizePeerId(senderPeerId) == ChatPrivacyPolicy.normalizePeerId(packet.optString("ownerPeerId")) &&
-                                ChatPrivacyPolicy.normalizePeerId(packet.optString("memberPeerId")) == ChatPrivacyPolicy.normalizePeerId(nearbyTransport?.localIdentityId()) &&
+                                ChatPrivacyPolicy.normalizePeerId(senderPeerId)?.let {
+                                    it == ChatPrivacyPolicy.normalizePeerId(packet.optString("ownerPeerId"))
+                                } == true &&
+                                ChatPrivacyPolicy.normalizePeerId(nearbyTransport?.localIdentityId())?.let {
+                                    it == ChatPrivacyPolicy.normalizePeerId(packet.optString("memberPeerId"))
+                                } == true &&
                                 TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, senderPeerId)
                             "group_members" -> {
                                 val packetOwnerId = packet.optString("ownerPeerId")
