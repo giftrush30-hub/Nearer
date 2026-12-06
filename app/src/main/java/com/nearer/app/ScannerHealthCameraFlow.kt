@@ -13,6 +13,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -92,6 +96,7 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
     val executor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
 
     LaunchedEffect(Unit) {
+        context.cacheDir.listFiles()?.filter { it.name.startsWith("health-check-") }?.forEach { it.delete() }
         if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
@@ -235,6 +240,14 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxSize()
                     )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawOval(
+                            color = NeaRerPalette.Gold,
+                            topLeft = Offset(size.width * 0.20f, size.height * 0.07f),
+                            size = Size(size.width * 0.60f, size.height * 0.82f),
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+                    }
                     Surface(color = NeaRerPalette.Midnight.copy(alpha = 0.35f), shape = RoundedCornerShape(28.dp)) {
                         Text("Keep your face comfortably in view", color = NeaRerPalette.TextPrimary, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), fontSize = 12.sp)
                     }
