@@ -1,0 +1,136 @@
+# NeaRer Scanner — product and engineering roadmap
+
+**Status:** offline multi-purpose foundation with first local tools implemented  
+**Product promise:** One phone. One scanner. Many possibilities.  
+**First-release constraints:** offline-first, no AI, no cloud dependency, no external equipment.
+
+## Product shape
+
+NeaRer Scanner is one shared scanning department with multiple focused tools. It is not a health-only feature and it is not eleven disconnected mini-apps. A person can start from a universal scan entry or choose a department. Each tool uses the shared guidance, capture, processing, result, and local-history patterns.
+
+### Departments
+
+1. **Health** — guided face, eye, mouth, skin, wound, pulse, breathing, cough, voice, movement, tremor, posture and circulation checks. A phone-only screening/measurement aid, never a replacement for a clinician or medical device.
+2. **Documents** — document capture, crop, perspective correction, clean-up, page ordering, PDF creation, and local text recognition when a suitable offline engine is bundled.
+3. **Objects and products** — QR/barcode reading, object photos, colour/shape/size observations, and user-created labels/catalogues. General object identity lookup is advanced recognition, not a guaranteed offline feature.
+4. **Nature** — plant/leaf/insect/rock capture, measurements and personal observation records. Species and disease identification are Coming Soon until reliable offline datasets/models and validation exist.
+5. **Vehicles and machines** — visible condition/photo records, labels/serial numbers where legible, and basic sound recording/measurement. No claims of mechanical fault diagnosis from a phone microphone.
+6. **Space and measurement** — camera-assisted dimensions and room/object capture. Absolute dimensions require a known reference or supported depth capability; 3D reconstruction is device- and scene-dependent.
+7. **Sound** — recording, waveform, duration, level and basic frequency/pitch analysis. Identifying a specific machine, animal or song is advanced recognition.
+8. **Learning** — QR/barcode, document capture, equation/page capture and offline reference tools. Automatic equation solving or broad diagram interpretation is not part of the no-AI promise.
+9. **Fashion and materials** — colour sampling, pattern/texture capture and side-by-side comparison. Exact fabric/material identification is Coming Soon.
+10. **Art and collectibles** — photo capture, crop, dimensions, condition notes and personal catalogue. Authenticity, valuation and artist/item identification are not promised.
+11. **Human interaction** — gesture, posture, movement and sign-language capture/learning aids. Full sign-language translation and emotion/intent inference are not promised.
+
+Departments are a product taxonomy, not a claim that every proposed scanner is implemented. Each capability must carry an honest availability state and device requirements.
+
+## Shared experience
+
+Every scanner uses the same beginner-friendly flow:
+
+1. **Welcome:** say what this scanner can help with in one short sentence.
+2. **Explain:** tell the user what to point at or do, why, and what is needed.
+3. **Prepare:** request only the relevant permission, only when the user starts that tool.
+4. **Guide:** live framing, simple voice/text prompts, clear progress, pause/repeat/retake controls.
+5. **Capture:** show quality feedback and avoid silently accepting unusable input.
+6. **Process:** do bounded work off the UI thread; show honest progress and allow cancellation.
+7. **Explain results:** state what was observed/measured, confidence or quality limits, and what cannot be concluded.
+8. **Save:** user-controlled local history with delete/export controls.
+
+Language rules: short sentences, familiar words, no unexplained technical or medical terms, no frightening wording, and no false certainty. Voice prompts must have text equivalents and a repeat button. Offline voice can use bundled recordings or Android text-to-speech where an installed offline voice is available; the app must not promise offline speech if the device lacks one.
+
+## Offline/no-AI capability policy
+
+- **Available offline** means the feature has a deterministic, non-AI implementation, no network call, and its required data/code ships with the app or is created locally.
+- **Coming soon** means it is visible but not usable yet because it needs an offline model, licensed dataset, further research, or additional engineering.
+- **Needs validation** means a prototype or measurement may exist, but accuracy, supported devices, lighting, skin-tone coverage, or real-world safety has not been established.
+- Internet and AI are separate: a future AI model may run fully on-device. The first release still uses no AI and no network dependency.
+
+Do not add a feature to the Available list merely because it is theoretically possible. Verify the actual implementation and dependencies first.
+
+### Important safety and technical limits
+
+- Camera-based pulse is a signal estimate under suitable conditions, not an ECG or diagnosis.
+- Phone-only blood pressure, oxygen saturation, blood glucose, infectious-disease tests, internal-organ imaging and similar medical claims are excluded unless independently validated for the exact method and devices.
+- A phone camera cannot see inside the body like X-ray, CT, MRI or ultrasound.
+- Health outputs must distinguish an observation from a diagnosis, show capture quality and limitations, and explain when to seek professional help.
+- Medical models and measurement methods require independent clinical validation across devices, lighting conditions and a broad range of skin tones before release.
+- Sound level from an uncalibrated phone is an estimate, not a certified meter.
+- Camera measurements need a known scale/reference and must disclose error margins.
+- Do not upload images/audio or use cloud services. Local storage must be opt-in where content is sensitive, with clear deletion controls and protected storage.
+
+## Engineering architecture
+
+Keep the shared engine small and modular:
+
+- **Catalogue/policy:** departments, feature descriptions, availability states, permissions and capability requirements.
+- **Capture adapters:** CameraX camera capture, Android audio recording, and motion sensors. Request permissions just in time.
+- **Processing adapters:** isolated deterministic algorithms with bounded memory/CPU use and explicit cancellation.
+- **Guided session:** state machine for introduction, preparation, capture, review, result and interruption/recovery.
+- **Result model:** measurement/observation, units, capture quality, limitations, timestamp, source feature and schema version.
+- **Local repository:** versioned records and user-owned media; avoid retaining raw face/voice data unless explicitly requested.
+- **Presentation:** shared live scan frame, progress, voice/text guidance, simple result cards and local history.
+
+Do not build a giant scanner class or put camera/audio/sensor work inside the main activity. Do not add permissions or dependencies until a concrete feature requires them. Use existing app design tokens and Compose conventions. Avoid adding heavy recognition libraries to the base APK without measuring size and device impact.
+
+### Working tools in the current development branch
+
+- The Objects and Products department now has a live CameraX preview and frame-analysis path.
+- ZXing decodes QR codes and supported common barcode formats directly from camera luminance frames on the phone. No AI model or network request is used by this code reader.
+- Camera permission is requested only when the user opens the reader. The camera hardware is optional at install time.
+- The reader includes a torch control, scan-again action, readable result and a simple gold scan frame.
+- The Sound department has an early guided five-second microphone measurement. PCM samples are processed locally to estimate relative digital level, peak and rough pitch; these are not calibrated sound-pressure readings or machine-fault diagnosis.
+- Automated decoder tests create a QR code in memory and verify the decoded text, plus empty/invalid-frame handling.
+- The Fashion and Materials and Art departments now share an early photo colour tool. The user chooses a photo through Android’s system picker; NeaRer samples a downscaled copy locally and returns up to five common colours as hex swatches. The selected photo is not copied into NeaRer’s library. This is colour sampling, not exact fabric/material identification or colour calibration.
+- The Documents department has a multi-page capture path: CameraX captures pages one at a time, the user can select pages, move a selected page earlier or later, remove or rotate the selected page, and NeaRer combines the pages into one PDF in NeaRer's private app storage. The user can export the PDF through Android's system file picker. Temporary page images are removed after a successful save or when the capture screen closes. Tests cover single-page and multi-page PDF output, empty-document rejection and page rotation. Automatic edge detection, perspective correction, image cleanup, preview thumbnails and an in-app document library remain outstanding.
+- These are first implementations, not a claim that the departments are complete. Camera focus, torch, rotation, device compatibility, low-storage handling, airplane-mode behaviour and actual printed-page quality still require physical-device testing. The completed PDF can be exported through Android’s system file picker. Actual camera focus, page quality and export behaviour still need physical-device testing.
+
+## First implementation sequence
+
+### Batch 1 — foundation
+- Define catalogue and availability policy.
+- Add tests for stable department IDs, unique entries, user-facing copy and status classification.
+- Audit existing camera, microphone, QR/barcode and sensor support before adding dependencies.
+- Create a feature-by-feature offline feasibility and permission matrix.
+
+### Batch 2 — universal experience
+- Add Scanner home and department navigation.
+- Add shared beginner-friendly guided-session state machine.
+- Add permission rationale, cancellation, retry and lifecycle handling.
+- Add offline voice/text instruction provider with a graceful no-voice fallback.
+
+### Batch 3 — first real offline tools
+Prioritise QR/barcode (existing ZXing dependency), document image capture/crop, colour/shape observation, and basic sound level and rough pitch measurement (early offline tool now implemented), and photo colour sampling for Fashion and Art (early offline tool now implemented). Select OCR only after choosing and bundling a genuinely offline non-AI engine. Health tools are implemented separately with stricter safety gates.
+
+### Batch 4 — health guided examination
+The first guided self-check experience is now present in the development branch. It includes plain-language, step-by-step guidance for face/skin observations, eyes, mouth/tongue, wound observation, movement/steadiness and symptom reflection. It also includes a manual 30-second breathing count with a simple breaths-per-minute estimate. These are user observations, not medical diagnoses or validated clinical screening.
+
+The complete health brainstorm remains in scope and must not be discarded:
+- Guided face/body examination with an interactive body map, friendly spoken/text prompts, camera framing, pause/repeat/retake and capture-quality feedback.
+- Visible skin changes, face symmetry, eye appearance/sclera and lower eyelid/conjunctiva observations, mouth and tongue, and wound photo records with user-controlled comparisons over time.
+- Camera-and-flash fingertip pulse estimation, breathing observation/counting, cough and voice/audio capture.
+- Movement, tremor, balance, posture, facial symmetry, eye movement and circulation/capillary-refill ideas, each subject to feasibility and safety validation.
+- User-reported symptoms, locally controlled personal health records, examination notes, reports and comparisons with earlier records.
+- The OPay-like guided face/body interaction is an additional capture experience, not a replacement for any earlier health ideas.
+
+Next health work must implement camera/audio/sensor methods only after checking feasibility and safety, and must distinguish a simple observation from a clinical measurement. Phone-only blood pressure, oxygen saturation, blood glucose, infectious-disease tests, internal-organ imaging, ECG and similar unsupported claims remain excluded. No external medical equipment or attachments are to be required.
+
+### Batch 5 — more departments
+Add nature, object, space, vehicle, fashion, art and learning tools one at a time, each with its own feasibility decision, tests, device requirements and truthful status.
+
+## Definition of done for each scanner
+
+- Works with airplane mode enabled after installation.
+- No unexpected network requests.
+- No AI/model inference in the first release.
+- Uses only ordinary built-in phone hardware.
+- Requests only the permissions it needs, at the moment they are needed.
+- Has clear instructions, accessible text, optional voice, pause/retry/cancel.
+- Handles denied permissions, unsupported hardware, poor capture quality, rotation, backgrounding and low storage.
+- Saves locally only with clear user control.
+- Has unit tests for policies/algorithms and device tests for camera/audio/sensors.
+- No unsupported accuracy, diagnosis, compatibility or speed claims.
+
+## Current status and boundaries
+
+The current draft PR contains the multi-department Scanner catalogue and workspace. Implemented local tools are marked Available Offline; other departments retain conservative planned, coming-soon or validation states. It also contains a live CameraX QR/barcode reader using ZXing, multi-page document capture-to-PDF with page selection, reordering, rotation, removal and system export, a guided five-second sound measurement tool, and photo colour sampling for Fashion and Art. These tools process locally without AI or network requests. Sound readings are rough microphone estimates, and colour sampling is not material identification or calibrated colour matching. The Scanner is still incomplete: automatic document edge finding, perspective correction, cleanup, OCR, preview thumbnails, an in-app document library, scan history, advanced guided health capture (camera/audio/sensors), locally saved health records and several advanced department tools remain outstanding. The current guided health self-check screen and manual breathing count do not constitute clinical screening. No physical-phone validation or release readiness is claimed.
