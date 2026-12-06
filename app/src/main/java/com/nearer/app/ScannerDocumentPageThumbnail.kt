@@ -92,7 +92,7 @@ internal fun ScannerDocumentPageThumbnail(
                     bitmap = bitmap!!.asImageBitmap(),
                     contentDescription = "Preview of page $pageNumber",
                     modifier = Modifier.fillMaxWidth().height(76.dp),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
             } else {
                 Box(
