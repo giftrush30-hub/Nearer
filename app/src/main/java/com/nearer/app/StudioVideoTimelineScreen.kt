@@ -2040,7 +2040,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             }
                                         }
                                     },
-                                    enabled = !videoTrackLocked && !exporting && clips.size < 12 && freezingClipIndex == null,
+                                    enabled = !videoTrackLocked && !exporting && clips.size < 12 && freezingClipIndex == null && clip.uri.toString() !in unavailableClipUris,
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
                                 ) {
