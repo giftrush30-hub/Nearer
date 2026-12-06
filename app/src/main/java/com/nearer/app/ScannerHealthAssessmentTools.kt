@@ -115,7 +115,7 @@ internal data class ScannerFacePoint(val x: Float, val y: Float)
 
 /** Conservative geometric cue for live guidance only; not a medical or identity measurement. */
 internal object ScannerFaceMouthCheck {
-    fun isOpen(upperLipTop: List<ScannerFacePoint>?, lowerLipBottom: List<PointF>?, faceHeight: Float): Boolean? {
+    fun isOpen(upperLipTop: List<ScannerFacePoint>?, lowerLipBottom: List<ScannerFacePoint>?, faceHeight: Float): Boolean? {
         if (upperLipTop == null || lowerLipBottom == null || upperLipTop.size < 3 ||
             lowerLipBottom.size < 3 || !faceHeight.isFinite() || faceHeight <= 0f
         ) return null
