@@ -203,7 +203,7 @@ The Studio home must present separate creative destinations with equal clarity. 
 - **Movie Studio:** the existing video-project library, timeline editor, effects, titles, transitions, sound lanes and movie export.
 - **Audio Studio:** the existing dedicated audio mixer/recorder/editor. Keep recording, editing and multitrack mixing accessible from its own entry point.
 - **Photo Studio:** open a selected picture in the existing photo editor. Do not confuse photo editing with poster/flyer design.
-- **Graphics Studio:** display a clearly labelled **Coming Soon** destination only. Do not imply that flyer, poster, logo or banner creation already works. Planned scope includes flyers, posters, invitations, business adverts, banners, cards, typography, shapes, layers and export.
+- **Graphics Studio:** provide an offline starter editor for posters, square social posts and banners, with editable text, ready-made colour palettes and PNG export. Do not imply that photo layers, stickers, freeform layers or advanced typography are already implemented.
 - **Film School:** practical lessons remain accessible outside the movie editor.
 - **Characters and 3D scenes:** retain the existing supported scene preview route without presenting unfinished movie-render integration as complete.
 
@@ -228,7 +228,7 @@ Until the dedicated graphics editor is implemented and validated, its card must 
 - [ ] Movie Studio and Audio Studio are visibly separate first-class destinations.
 - [ ] The Audio Studio card opens the existing audio mixer; recording remains separately accessible.
 - [ ] Photo Studio opens the existing photo-selection flow and retains the existing photo editor.
-- [ ] Graphics Studio is visibly labelled Coming Soon and is not clickable.
+- [ ] Graphics Studio opens the offline starter editor and clearly identifies advanced tools that are not included yet.
 - [ ] Film School and the existing 3D scene route remain reachable.
 - [ ] The home remains vertically scrollable and usable on a small phone.
 - [ ] Existing local asset persistence and editor routing are preserved.
@@ -244,13 +244,13 @@ The Studio home should feel like a polished creative product, while remaining ca
 - Use the established Midnight/navy foundation, warm text, restrained Gold emphasis and Mint for secondary accents. Do not introduce a new brand palette or redesign the NeaRer logo.
 - Use consistent rounded corners, generous but phone-conscious spacing, readable line lengths and buttons with comfortable touch height.
 - Keep each card's information order consistent: icon and workspace name, short purpose, friendly benefit statement, then action.
-- Graphics Studio remains an informational card only. Its Coming Soon status is visible at a glance, with no click action and no fake editor.
+- Graphics Studio opens the working starter editor. Keep the current capabilities clear and do not imply that future photo-layer, sticker or advanced layout tools are ready.
 - Keep secondary tools below the four main creative spaces so they do not compete for attention.
 - Keep the screen vertically scrollable and avoid tiny multi-column grids on narrow phones.
 - Use short, human labels: “Choose a photo”, “Record a sound”, “Open Audio Studio”, not technical jargon.
 - Ensure every action is a real route into the existing feature; no decorative control should look interactive if it does nothing.
 
-The current implementation uses a distinct gold-led Movie Studio card, separate Audio and Photo cards, a non-interactive Graphics Coming Soon card, an unobtrusive offline indicator, and secondary Film School/3D destinations. It remains pending CI and device review.
+The current implementation uses a distinct gold-led Movie Studio card, separate Audio and Photo cards, a working starter Graphics Studio, an unobtrusive offline indicator, and secondary Film School/3D destinations. It remains pending CI and device review.
 
 
 ## 13. Graphics Studio — first offline release
