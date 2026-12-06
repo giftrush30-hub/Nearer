@@ -99,3 +99,14 @@ internal object ScannerHealthAudioRules {
     fun recordingNotice(kind: String): String =
         "$kind recording is saved only when you choose to keep it. Sound alone cannot diagnose an illness."
 }
+
+
+/** Hard bounds for the experimental camera pulse capture; bad signals must never record forever. */
+internal object ScannerPulseCapturePolicy {
+    const val MIN_ANALYSIS_SECONDS = 15f
+    const val MAX_CAPTURE_SECONDS = 25f
+    const val MAX_SAMPLES = 1_500
+
+    fun shouldFinish(elapsedSeconds: Float, sampleCount: Int, hasEstimate: Boolean): Boolean =
+        hasEstimate || elapsedSeconds >= MAX_CAPTURE_SECONDS || sampleCount >= MAX_SAMPLES
+}
