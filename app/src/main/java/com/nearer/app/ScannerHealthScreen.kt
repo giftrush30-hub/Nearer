@@ -40,6 +40,9 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var selectedId by remember { mutableStateOf<String?>(null) }
     var showGuidedCamera by remember { mutableStateOf(false) }
+    var showPulseCheck by remember { mutableStateOf(false) }
+    var showAudioCheck by remember { mutableStateOf(false) }
+    var showRearPhotoCheck by remember { mutableStateOf(false) }
     var offlineVoiceReady by remember { mutableStateOf(false) }
     var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(context) {
@@ -100,6 +103,12 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
         ) { Text("START GUIDED CAMERA EXAMINATION") }
+        Text("MORE PHONE-BASED CHECKS", color = NeaRerPalette.Gold, fontSize = 10.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { showRearPhotoCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("PHOTO CHECK", fontSize = 10.sp) }
+            Button(onClick = { showPulseCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("PULSE TEST", fontSize = 10.sp) }
+            Button(onClick = { showAudioCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("SOUND TEST", fontSize = 10.sp) }
+        }
         Text("Let's check in with you", color = NeaRerPalette.TextPrimary, fontSize = 25.sp)
         Text(
             "I'll guide you one step at a time. You can pause or go back whenever you want.",
@@ -250,7 +259,8 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
         }
     }
 
-    if (showGuidedCamera) {
-        ScannerHealthCameraFlow(onClose = { showGuidedCamera = false })
-    }
+    if (showGuidedCamera) ScannerHealthCameraFlow(onClose = { showGuidedCamera = false })
+    if (showRearPhotoCheck) ScannerRearPhotoCheck(onClose = { showRearPhotoCheck = false })
+    if (showPulseCheck) ScannerPulseCheck(onClose = { showPulseCheck = false })
+    if (showAudioCheck) ScannerHealthAudioCheck(onClose = { showAudioCheck = false })
 }
