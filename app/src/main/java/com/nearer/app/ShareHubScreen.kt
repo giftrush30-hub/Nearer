@@ -369,13 +369,23 @@ internal fun NeaRerShareHub(
             }
         }
 
-        if (recentTransfers.isNotEmpty()) {
-            Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Recent sharing", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("On this phone", color = ShareMuted, fontSize = 10.sp)
+                }
+                if (recentTransfers.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recent sharing", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("On this phone", color = ShareMuted, fontSize = 10.sp)
+                        Surface(shape = RoundedCornerShape(12.dp), color = ShareMidnight) {
+                            Text("↗", color = ShareGold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+                        }
+                        Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Your sharing activity will appear here", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Send or receive a file to get started.", color = ShareMuted, fontSize = 10.sp)
+                        }
                     }
+                } else {
                     recentTransfers.take(3).forEach { item ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("↗", color = ShareGold, fontSize = 16.sp)
