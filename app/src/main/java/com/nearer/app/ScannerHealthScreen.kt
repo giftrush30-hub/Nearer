@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 
 @Composable
 internal fun ScannerHealthScreen(onBack: () -> Unit) {
@@ -39,22 +40,24 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
     var offlineVoiceReady by remember { mutableStateOf(false) }
     var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(context) {
+        val holder = AtomicReference<TextToSpeech?>(null)
         val engine = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val voice = speechEngine?.voices.orEmpty().firstOrNull {
+            val tts = holder.get()
+            if (status == TextToSpeech.SUCCESS && tts != null) {
+                val voice = tts.voices.orEmpty().firstOrNull {
                     !it.isNetworkConnectionRequired && it.locale.language == Locale.getDefault().language
-                } ?: speechEngine?.voices.orEmpty().firstOrNull { !it.isNetworkConnectionRequired }
+                } ?: tts.voices.orEmpty().firstOrNull { !it.isNetworkConnectionRequired }
                 if (voice != null) {
-                    speechEngine?.voice = voice
-                    speechEngine?.setSpeechRate(0.94f)
+                    tts.voice = voice
+                    tts.setSpeechRate(0.94f)
                     offlineVoiceReady = true
                 }
             }
         }
+        holder.set(engine)
         speechEngine = engine
         onDispose {
-            speechEngine?.stop()
-            speechEngine?.shutdown()
+            holder.getAndSet(null)?.let { it.stop(); it.shutdown() }
             speechEngine = null
             offlineVoiceReady = false
         }
