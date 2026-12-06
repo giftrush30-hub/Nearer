@@ -186,7 +186,10 @@ internal object StudioOfflineMovieExportCoordinator {
                 StudioMovieMusicInput(uri, source.durationMs, request.musicGain)
             }
             val baseCuePlan = StudioMovieAudioCuePlanner.build(clipInputs, music, request.musicMuted)
-            val laneCuePlan = StudioMultiTrackAudioCueAdapter.build(request.audioTracks)
+            val laneCuePlan = StudioMultiTrackAudioCueAdapter.build(
+                request.audioTracks,
+                maximumDurationMs = request.minimumDurationMs.takeIf { it > 0L }
+            )
             val cuePlan = baseCuePlan.copy(
                 cues = baseCuePlan.cues + laneCuePlan.cues,
                 durationMs = maxOf(baseCuePlan.durationMs, laneCuePlan.durationMs),
