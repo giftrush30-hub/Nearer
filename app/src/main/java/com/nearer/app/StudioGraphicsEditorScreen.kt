@@ -84,7 +84,7 @@ internal object StudioGraphicsRenderer {
         require(width in 320..2400 && height in 320..2400) { "Design dimensions are outside the safe export range." }
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val scale = width / 1080f
+        val scale = minOf(width / 1080f, height / 1080f)
         val palette = design.palette
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
         canvas.drawColor(palette.background)
@@ -102,17 +102,17 @@ internal object StudioGraphicsRenderer {
 
         val left = width * .105f
         val maxTextWidth = width * .79f
-        var y = height * .30f
-        drawWrapped(canvas, design.title.ifBlank { "Your big idea starts here" }, left, y,
-            maxTextWidth, 76f * scale, palette.foreground, Paint.Align.LEFT, Paint.FAKE_BOLD_TEXT_FLAG)
+        var y = height * .27f
+        y += drawWrapped(canvas, design.title.ifBlank { "Your big idea starts here" }, left, y,
+            maxTextWidth, 70f * scale, palette.foreground, Paint.Align.LEFT, Paint.FAKE_BOLD_TEXT_FLAG)
         y += 28f * scale
-        drawWrapped(canvas, design.subtitle, left, y, maxTextWidth, 38f * scale,
+        y += drawWrapped(canvas, design.subtitle, left, y, maxTextWidth, 34f * scale,
             palette.accent, Paint.Align.LEFT, Paint.FAKE_BOLD_TEXT_FLAG)
-        y += 62f * scale
-        drawWrapped(canvas, design.body, left, y, maxTextWidth, 31f * scale,
+        y += 42f * scale
+        drawWrapped(canvas, design.body, left, y, maxTextWidth, 28f * scale,
             palette.foreground, Paint.Align.LEFT, 0)
         val footer = design.footer.ifBlank { "MADE WITH NEARER STUDIO" }
-        drawWrapped(canvas, footer.uppercase(), left, height * .84f, maxTextWidth, 25f * scale,
+        drawWrapped(canvas, footer.uppercase(), left, height * .84f, maxTextWidth, 23f * scale,
             palette.accent, Paint.Align.LEFT, Paint.FAKE_BOLD_TEXT_FLAG)
         return bitmap
     }
@@ -128,7 +128,7 @@ internal object StudioGraphicsRenderer {
         align: Paint.Align,
         extraFlags: Int
     ) {
-        if (value.isBlank()) return
+        if (value.isBlank()) return 0f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             this.color = color
             this.textSize = textSize
@@ -148,6 +148,7 @@ internal object StudioGraphicsRenderer {
         safeLines.forEachIndexed { index, line ->
             canvas.drawText(line, x, startY + index * lineHeight, paint)
         }
+        return safeLines.size * lineHeight
     }
 }
 
@@ -165,8 +166,8 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
     var exportedFile by remember { mutableStateOf<File?>(null) }
     val preview = remember(template, palette, title, subtitle, body, footer) {
         StudioGraphicsRenderer.render(
-            540,
-            (540f / template.ratio).toInt().coerceIn(320, 900),
+            360,
+            (360f / template.ratio).toInt().coerceIn(320, 900),
             StudioGraphicsDesign(title, subtitle, body, footer, palette)
         )
     }
@@ -230,17 +231,20 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
                         val directory = File(context.filesDir, "studio-exports/graphics")
                         check(directory.isDirectory || directory.mkdirs()) { "Could not create the Studio export folder." }
                         val destination = File(directory, "nearer-design-${System.currentTimeMillis()}.png")
+                        val temporary = File.createTempFile("graphics-", ".tmp", directory)
                         val bitmap = StudioGraphicsRenderer.render(
                             template.width, template.height,
                             StudioGraphicsDesign(title, subtitle, body, footer, palette)
                         )
                         try {
-                            FileOutputStream(destination).use { stream ->
+                            FileOutputStream(temporary).use { stream ->
                                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) { "Could not encode the PNG image." }
                                 stream.fd.sync()
                             }
+                            StudioAtomicFilePublisher.publishPrepared(temporary, destination)
                         } finally {
                             bitmap.recycle()
+                            if (temporary.exists()) temporary.delete()
                         }
                         check(destination.isFile && destination.length() > 0L) { "The PNG export is empty." }
                         destination
