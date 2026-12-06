@@ -101,6 +101,8 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
     var captureBusy by remember { mutableStateOf(false) }
     var capturedCount by remember { mutableIntStateOf(0) }
     var finished by remember { mutableStateOf(false) }
+    var summarySaved by remember { mutableStateOf(false) }
+    val healthRecordStore = remember(context) { ScannerHealthRecordStore(File(context.filesDir, "health-records")) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     val executor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
@@ -254,9 +256,21 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Guided capture complete", color = NeaRerPalette.Gold, fontSize = 19.sp)
                         Text("$capturedCount guided captures were completed. Temporary camera files were deleted after capture.", color = NeaRerPalette.TextPrimary, fontSize = 14.sp)
-                        Text("NeaRer has not analysed these images for illness. No diagnosis, medical measurement or saved health report was created. Automatic examination models still need development and clinical validation.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("NeaRer has not analysed these images for illness. No diagnosis or medical measurement was made. You may save a simple note that records which guided steps you completed; no face images are included.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                         Button(
-                            onClick = { promptIndex = 0; capturedCount = 0; finished = false },
+                            onClick = {
+                                summarySaved = healthRecordStore.save(ScannerHealthRecord(
+                                    examination = "Guided face movement self-check",
+                                    notes = "$capturedCount of ${healthCameraPrompts.size} guided steps captured",
+                                    observations = "Guidance and capture only. Temporary images were deleted. No disease analysis or diagnosis was performed."
+                                ))
+                            },
+                            enabled = !summarySaved,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+                        ) { Text(if (summarySaved) "SESSION NOTE SAVED PRIVATELY" else "SAVE SESSION NOTE PRIVATELY") }
+                        Button(
+                            onClick = { promptIndex = 0; capturedCount = 0; summarySaved = false; finished = false },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                         ) { Text("START AGAIN") }
