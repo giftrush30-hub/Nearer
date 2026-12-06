@@ -163,16 +163,16 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     LaunchedEffect(projectId, clips.map { it.uri.toString() }, backgroundAudio?.toString()) {
         val clipUris = clips.map { it.uri.toString() }
         val audioUri = backgroundAudio?.toString()
-        val unavailable = withContext(Dispatchers.IO) {
-            clipUris.filterNot { raw ->
-                runCatching { context.contentResolver.openFileDescriptor(Uri.parse(raw), "r")?.use { true } ?: false }
-                    .getOrDefault(false)
-            }.toSet()
-        }
-        val audioMissing = audioUri != null && !withContext(Dispatchers.IO) {
-            runCatching { context.contentResolver.openFileDescriptor(Uri.parse(audioUri), "r")?.use { true } ?: false }
-                .getOrDefault(false)
-        }
+        fun hasReadableSource(raw: String): Boolean = runCatching {
+            val uri = Uri.parse(raw)
+            if (uri.scheme == "file") {
+                File(uri.path.orEmpty()).isFile
+            } else {
+                context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+            }
+        }.getOrDefault(false)
+        val unavailable = withContext(Dispatchers.IO) { clipUris.filterNot(::hasReadableSource).toSet() }
+        val audioMissing = audioUri != null && !withContext(Dispatchers.IO) { !hasReadableSource(audioUri) }
         unavailableClipUris = unavailable
         backgroundAudioUnavailable = audioMissing
     }
