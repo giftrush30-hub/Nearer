@@ -130,10 +130,12 @@ internal fun ScannerHealthAudioCheck(onClose: () -> Unit) {
     var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     var recording by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Record a short cough or voice sample only if you are comfortable.") }
-    var keptFile by remember { mutableStateOf<File?>(null) }
+    var keptMediaId by remember { mutableStateOf<String?>(null) }
+    var savedAudio by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    val mediaStore = remember(context) { ScannerHealthPrivateMediaStore(File(context.filesDir, "health-private-media")) }
     var recorder by remember { mutableStateOf<ScannerHealthAudioRecorder?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
-    LaunchedEffect(Unit) { if (!permission) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+    LaunchedEffect(Unit) { savedAudio = mediaStore.list().filter { it.second == "cough-voice" }; if (!permission) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
     DisposableEffect(Unit) { onDispose { recorder?.cancel() } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -149,7 +151,7 @@ internal fun ScannerHealthAudioCheck(onClose: () -> Unit) {
                             val engine = ScannerHealthAudioRecorder(context)
                             if (engine.start("cough-voice")) { recorder = engine; recording = true; message = "Recording started. Speak normally or record one natural cough. Stop when ready." }
                             else message = "The microphone could not start. Check microphone permission and try again."
-                        }, enabled = permission && keptFile == null, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("START RECORDING") }
+                        }, enabled = permission && keptMediaId == null, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("START RECORDING") }
                     } else {
                         Button(onClick = {
                             val file = recorder?.finish(keep = false)
@@ -161,14 +163,22 @@ internal fun ScannerHealthAudioCheck(onClose: () -> Unit) {
                             val file = recorder?.finish(keep = true)
                             recorder = null; recording = false
                             if (file != null && ScannerHealthAudioRules.acceptableDuration(file.length() * 8L / 96L)) {
-                                val saved = File(context.filesDir, "health-audio-${System.currentTimeMillis()}.m4a")
-                                file.copyTo(saved, overwrite = true); file.delete(); keptFile = saved
-                                message = "Saved privately on this phone. You can delete it below."
+                                val saved = mediaStore.save(file, "cough-voice")
+                                file.delete()
+                                if (saved != null) {
+                                    keptMediaId = saved
+                                    savedAudio = mediaStore.list().filter { it.second == "cough-voice" }
+                                    message = "Saved encrypted on this phone. You can delete it below."
+                                } else message = "Could not save securely. The recording was discarded."
                             } else { file?.delete(); message = "That recording was too short or incomplete, so it was discarded." }
                         }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("KEEP THIS RECORDING") }
                     }
-                    keptFile?.let { file ->
-                        Button(onClick = { file.delete(); keptFile = null; message = "Saved recording deleted." }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("DELETE SAVED RECORDING") }
+                    keptMediaId?.let { id ->
+                        Button(onClick = { mediaStore.delete(id); keptMediaId = null; savedAudio = mediaStore.list().filter { it.second == "cough-voice" }; message = "Saved recording deleted." }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("DELETE SAVED RECORDING") }
+                    }
+                    savedAudio.forEach { item ->
+                        Text("Encrypted audio record: ${item.first.take(8)}…", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                        Button(onClick = { mediaStore.delete(item.first); savedAudio = mediaStore.list().filter { it.second == "cough-voice" }; if (keptMediaId == item.first) keptMediaId = null }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("DELETE THIS RECORD") }
                     }
                 }
             }
