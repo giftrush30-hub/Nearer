@@ -20,11 +20,17 @@ internal object StudioMoviePlaybackAudit {
     private const val TIMEOUT_US = 10_000L
     private const val MAX_IDLE_POLLS = 500
 
-    fun validate(file: File, requireAudioTrack: Boolean = true): StudioMoviePlaybackAuditResult {
+    fun validate(
+        file: File,
+        requireAudioTrack: Boolean = true,
+        validateAvSync: Boolean = true
+    ): StudioMoviePlaybackAuditResult {
         require(file.isFile && file.length() > 0L) { "The final movie is missing or empty." }
         val extractor = MediaExtractor()
         val videoDuration: Long
         val audioDuration: Long
+        val frameRate: Int
+        var hasAudio = false
         try {
             extractor.setDataSource(file.absolutePath)
             val video = (0 until extractor.trackCount).firstOrNull {
@@ -34,15 +40,54 @@ internal object StudioMoviePlaybackAudit {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             }
             require(audio != null || !requireAudioTrack) { "The final movie has no audio track." }
-            videoDuration = extractor.getTrackFormat(video).durationUs()
+            val videoFormat = extractor.getTrackFormat(video)
+            videoDuration = videoFormat.durationUs()
             audioDuration = audio?.let { extractor.getTrackFormat(it).durationUs() } ?: 0L
+            hasAudio = audio != null
+            frameRate = StudioMovieFrameRateResolver.normalize(
+                if (videoFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                    runCatching { videoFormat.getInteger(MediaFormat.KEY_FRAME_RATE) }.getOrNull()
+                } else null
+            )
         } finally { extractor.release() }
         require(videoDuration > 0L && (!requireAudioTrack || audioDuration > 0L)) { "The final movie's audio or video duration could not be read." }
+        if (validateAvSync && hasAudio) {
+            val videoRange = sampleRange(file, "video/") ?: error("The final movie has no readable video sample range.")
+            val audioRange = sampleRange(file, "audio/") ?: error("The final movie has no readable audio sample range.")
+            val syncErrors = StudioMp4AvSyncPolicy.validate(
+                videoRange.first, videoRange.second, audioRange.first, audioRange.second, frameRate
+            )
+            require(syncErrors.isEmpty()) { syncErrors.joinToString(" ") }
+        }
         val frames = decodeVideoCheckpoints(file, videoDuration)
         val audioBuffers = if (audioDuration > 0L) decodeAudioWindow(file, audioDuration) else 0
         require(frames > 0) { "Android could not decode a video frame from the final movie." }
         if (requireAudioTrack) require(audioBuffers > 0) { "Android could not decode audio from the final movie." }
         return StudioMoviePlaybackAuditResult(frames, audioBuffers, videoDuration, audioDuration)
+    }
+
+    private fun sampleRange(file: File, mimePrefix: String): Pair<Long, Long>? {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            val track = (0 until extractor.trackCount).firstOrNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith(mimePrefix) == true
+            } ?: return null
+            extractor.selectTrack(track)
+            extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            var first = -1L
+            var last = -1L
+            var count = 0L
+            var pts = extractor.sampleTime
+            while (pts >= 0L) {
+                if (count == 0L) first = pts
+                last = pts
+                count++
+                extractor.advance()
+                pts = extractor.sampleTime
+            }
+            return if (count > 0L) first to last else null
+        } finally { extractor.release() }
     }
 
     private fun decodeVideoCheckpoints(file: File, durationUs: Long): Int {
