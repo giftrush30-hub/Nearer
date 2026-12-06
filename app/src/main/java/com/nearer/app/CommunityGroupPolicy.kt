@@ -39,9 +39,14 @@ internal object CommunityGroupPolicy {
         val index = group.memberPeerIds.indexOfFirst { peerId(it) == target }
         if (index < 0) return null
         val ids = group.memberPeerIds.filterNot { peerId(it) == target }
-        val names = group.members.toMutableList().also {
-            if (index in it.indices) it.removeAt(index)
-        }
+        // Display names are a parallel legacy list, not identity authority. Remove
+        // the matching label only when the two lists are demonstrably aligned;
+        // otherwise preserve labels rather than accidentally deleting another person.
+        val names = if (group.members.size == group.memberPeerIds.size) {
+            group.members.filterIndexed { memberIndex, _ ->
+                peerId(group.memberPeerIds[memberIndex]) != target
+            }
+        } else group.members
         return group.copy(members = names, memberPeerIds = ids)
     }
 }
