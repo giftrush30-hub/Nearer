@@ -188,3 +188,7 @@ Keep lessons short, offline and practical. Teach one action at a time, then let 
 - [ ] No AI or cloud dependency is introduced.
 - [ ] Export success is reported only after the output passes validation.
 - [ ] Real-device performance and playback are measured before release.
+
+## Implementation progress
+
+The first Android UI implementation batch now applies the home hierarchy and My Movies guidance in `StudioWorkspaceScreen.kt` and `StudioVideoProjectsScreen.kt`. The home screen uses a single prominent Make a movie action, groups secondary creative tools, keeps Film School easy to find, and exposes continuation only for a movie currently selected in this workspace. The movie list now scrolls on phone screens, uses plain-language project actions, shows the last-updated time, and explains the empty state. These screens are still awaiting successful latest-head CI and device review.
