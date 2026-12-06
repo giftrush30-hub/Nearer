@@ -1,6 +1,5 @@
 package com.nearer.app
 
-import android.graphics.PointF
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.PI
@@ -19,9 +18,9 @@ class ScannerHealthAssessmentToolsTest {
         assertEquals(ScannerActionState.NEEDS_CLEARER_VIEW, ScannerFaceActionCheck.evaluate(ScannerFaceAction.LOOK_FORWARD, null))
     }
     @Test fun mouthGuidanceUsesLipContoursAndRejectsMissingData() {
-        val upper = listOf(PointF(1f, 40f), PointF(2f, 41f), PointF(3f, 40f))
-        val closedLower = listOf(PointF(1f, 42f), PointF(2f, 42f), PointF(3f, 42f))
-        val openLower = listOf(PointF(1f, 52f), PointF(2f, 52f), PointF(3f, 52f))
+        val upper = listOf(ScannerFacePoint(1f, 40f), ScannerFacePoint(2f, 41f), ScannerFacePoint(3f, 40f))
+        val closedLower = listOf(ScannerFacePoint(1f, 42f), ScannerFacePoint(2f, 42f), ScannerFacePoint(3f, 42f))
+        val openLower = listOf(ScannerFacePoint(1f, 52f), ScannerFacePoint(2f, 52f), ScannerFacePoint(3f, 52f))
         assertEquals(false, ScannerFaceMouthCheck.isOpen(upper, closedLower, 100f))
         assertEquals(true, ScannerFaceMouthCheck.isOpen(upper, openLower, 100f))
         assertNull(ScannerFaceMouthCheck.isOpen(null, openLower, 100f))
