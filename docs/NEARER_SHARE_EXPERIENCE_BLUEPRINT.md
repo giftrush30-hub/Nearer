@@ -977,3 +977,14 @@ The Share Hub now links to a full Transfer History destination backed by the exi
 ## 40. Current implementation and validation boundary
 
 The Received Files and Transfer History destinations are now wired into Share navigation and use existing app state. The Share Hub exposes both destinations and the received-file count. This is a UI/navigation integration only: no transport protocol, transfer persistence, or receipt semantics were changed. CI must complete against the latest commit before build validation can be claimed. Visual inspection on a physical Android phone, narrow-screen review, accessibility review, and real transfer testing remain separate release checks.
+
+
+## 41. Received Files and History usability pass
+
+The Received Files destination now supports filename search, reports how many results match, and distinguishes an empty library from a search with no matches. File actions remain disabled when the underlying local file is missing. The screen receives a fresh snapshot of the received-file list so changes in the app's state can be reflected in the search results.
+
+The Transfer History destination now uses structured display records rather than parsing a preformatted text string. Each record shows its normalized sent/received direction, file name, size, recorded outcome, source (Nearby or Fast Share), and recorded date/time. Search can filter by file name, direction, or source, and summary counts show sent versus received records.
+
+## 42. History direction correction
+
+The unified history adapter now keeps Fast Share's direction in the direction field and labels its source separately as Fast Share. This corrects the earlier reversed mapping that could make the UI display an incoming Fast Share record as sent. Direction normalization recognizes the app's recorded incoming/received values; any unknown direction currently falls back to Sent, so future new direction labels must be added to the normalization mapping before release. The history display does not alter transfer records or claim delivery beyond their recorded result.
