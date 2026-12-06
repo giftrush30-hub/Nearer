@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     var selectedDepartmentId by remember { mutableStateOf<String?>(null) }
     var showCodeReader by remember { mutableStateOf(false) }
+    var showHealthScanner by remember { mutableStateOf(false) }
     var showDocumentCapture by remember { mutableStateOf(false) }
     var showSoundScanner by remember { mutableStateOf(false) }
     var showColorScanner by remember { mutableStateOf(false) }
@@ -84,6 +85,8 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
             ScannerColorScreen(onBack = { showColorScanner = false })
         } else if (showCodeReader) {
             ScannerCodeReaderScreen(onBack = { showCodeReader = false })
+        } else if (showHealthScanner) {
+            ScannerHealthScreen(onBack = { showHealthScanner = false })
         } else if (selected == null) {
             Text("One phone. Many possibilities.", color = NeaRerPalette.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text(
@@ -147,6 +150,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                     Text(
                         when (selected.availability) {
                             ScannerAvailability.AVAILABLE_OFFLINE -> "This tool is available on your phone and processes its scan locally, without an internet connection."
+                            ScannerAvailability.GUIDED_AVAILABLE_OFFLINE -> "Guided self-checks and a manual breathing count are available offline. Medical screening and automatic measurements are not yet validated."
                             ScannerAvailability.OFFLINE_FIRST_PLANNED -> "This scanner is planned to work on your phone without internet or AI. Its tools are still being built."
                             ScannerAvailability.COMING_SOON -> "This scanner needs more development or advanced recognition. It will appear here when it is ready."
                             ScannerAvailability.NEEDS_VALIDATION -> "We are checking which phone features can do this safely and reliably before making promises."
@@ -156,6 +160,15 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                         lineHeight = 21.sp
                     )
                 }
+            }
+            if (selected.id == "health") {
+                Button(
+                    onClick = { showHealthScanner = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("START A GUIDED HEALTH CHECK", fontWeight = FontWeight.Bold) }
+                Text("Friendly step-by-step self-checks, plus a manual breathing count. No diagnosis and no external equipment.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             }
             if (selected.id == "documents") {
                 Button(
@@ -254,6 +267,7 @@ private fun ScannerDepartmentCard(
 
 private fun scannerStatusLabel(status: ScannerAvailability): String = when (status) {
     ScannerAvailability.AVAILABLE_OFFLINE -> "AVAILABLE OFFLINE"
+    ScannerAvailability.GUIDED_AVAILABLE_OFFLINE -> "GUIDED CHECKS AVAILABLE"
     ScannerAvailability.OFFLINE_FIRST_PLANNED -> "IN DEVELOPMENT"
     ScannerAvailability.COMING_SOON -> "COMING SOON"
     ScannerAvailability.NEEDS_VALIDATION -> "NEEDS TESTING"
@@ -261,6 +275,7 @@ private fun scannerStatusLabel(status: ScannerAvailability): String = when (stat
 
 private fun scannerStatusColor(status: ScannerAvailability): Color = when (status) {
     ScannerAvailability.AVAILABLE_OFFLINE -> NeaRerPalette.Mint
+    ScannerAvailability.GUIDED_AVAILABLE_OFFLINE -> NeaRerPalette.Gold
     ScannerAvailability.OFFLINE_FIRST_PLANNED -> NeaRerPalette.Gold
     ScannerAvailability.COMING_SOON -> NeaRerPalette.TextMuted
     ScannerAvailability.NEEDS_VALIDATION -> NeaRerPalette.Mint
