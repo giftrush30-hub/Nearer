@@ -28,8 +28,29 @@ internal object StudioMovieTimelineNavigation {
         require(frameRate in 1..240)
         require(direction == -1 || direction == 1)
         require(durationMs >= 0L)
-        val frameMs = (1_000L + frameRate / 2L) / frameRate
+        val frameMs = (1_000.0 / frameRate).let { kotlin.math.round(it).toLong().coerceAtLeast(1L) }
         return (positionMs + direction * frameMs).coerceIn(0L, durationMs)
+    }
+
+    /** Snap to the nearest frame, preferring a nearby clip boundary within half a frame. */
+    fun snapToFrame(positionMs: Long, frameRate: Int, clipDurationsMs: List<Long>): Long {
+        require(frameRate in 1..240)
+        if (clipDurationsMs.isEmpty() || clipDurationsMs.any { it <= 0L }) return 0L
+        val total = durationMs(clipDurationsMs)
+        val bounded = positionMs.coerceIn(0L, total)
+        val frameMs = 1_000.0 / frameRate
+        val nearestFrame = kotlin.math.round(bounded / frameMs).let { kotlin.math.round(it * frameMs).toLong() }
+            .coerceIn(0L, total)
+        val halfFrame = kotlin.math.ceil(frameMs / 2.0).toLong()
+        var boundary = 0L
+        val boundaries = buildList {
+            add(0L)
+            clipDurationsMs.forEach { duration -> boundary = Math.addExact(boundary, duration); add(boundary) }
+        }
+        val nearestBoundary = boundaries.minByOrNull { kotlin.math.abs(it - bounded) }
+        return if (nearestBoundary != null && kotlin.math.abs(nearestBoundary - bounded) <= halfFrame) {
+            nearestBoundary
+        } else nearestFrame
     }
 }
 
