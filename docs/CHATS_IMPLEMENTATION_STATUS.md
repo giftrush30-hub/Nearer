@@ -110,3 +110,20 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - The received-file catalogue remains separate from ChatMessage history. The gallery currently lists received files; sent-file history and a unified attachment row in each message are not yet implemented.
 - Profile photo/About sharing is still not implemented by Nearby transport. The shared privacy gate checks verified identity, blocked state and the saved visibility rule, but no photo/About packet is sent. No About value currently exists. Do not describe this as completed cross-device privacy enforcement.
 - Decoder correctness and device codec support must be confirmed by exact-head Android CI and physical-phone testing. No physical-phone result is claimed.
+## Group reliability hardening — 2026-12-06
+
+- Owner-side member removal now commits the reduced local roster before queuing the private removal control packet. If the private packet cannot be durably queued, the original roster is restored. The owner then checks whether the updated roster was queued to the remaining intended recipients and reports queue failure separately; queue acceptance is not remote acknowledgement.
+- The group_members sender now returns an outcome so callers can distinguish a queued roster from a failed or filtered delivery. The owner retries roster sync when a known member reconnects.
+- Incoming group removal now preserves the previous group and its local messages if the removal cannot be persisted, rather than leaving the in-memory UI half-removed.
+- Incoming group_created, group_join and group_members changes restore the previous roster if local persistence fails. Join handling avoids duplicate stable identities and reports a failed roster queue separately.
+- Group member removal no longer guesses which display-name row belongs to a peer when the legacy name and identity lists differ in size or contain duplicate normalized IDs. Stable peer IDs remain authoritative; ambiguous legacy labels are preserved.
+- Added JVM tests for mismatched legacy name/identity lists and duplicate normalized identity rows.
+- These changes are on feature/chats-inbox-redesign, not main.
+
+## Exact-head validation checkpoint — 2026-12-06
+
+- At commit b2b131dc0538269b9e9c4a4ae089d7cebcb7c637, Android JVM tests/manifest validation and Android instrumentation-source compilation completed successfully; Android lint and debug APK build were still running when inspected.
+- At the same checkpoint, the standalone SQLite/Robolectric JVM workflow completed successfully.
+- Word/content validation completed successfully for the original-language lexicons, Bible-pack tooling, BSB word alignment and Princeton WordNet offline dictionary.
+- Subsequent group-policy/test commits were added after that checkpoint. They require a fresh exact-head CI run; the earlier passing jobs do not validate those later commits.
+- No merge, physical-phone test, or release readiness is claimed.
