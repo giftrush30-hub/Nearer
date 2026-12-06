@@ -58,7 +58,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 ## D. Voice, music and sound
 
 - [ ] Record voice-over locally and select an external microphone when supported.
-- [x] Import, trim, split, move, mute, adjust volume and mix multiple independent movie audio tracks; fade/pan automation remains open.
+- [x] Import, trim, split, move, mute, adjust volume and mix multiple independent movie audio tracks; fade-in/fade-out controls are available on each audio clip. Stereo pan automation remains open.
 - [ ] Volume, fades, pan, noise reduction and practical EQ/compression controls.
 - [ ] Pitch/key monitor and manual pitch correction with natural-sounding defaults.
 - [ ] Voice polish and effects remain adjustable and do not overwrite source recordings.
@@ -138,7 +138,7 @@ PR #499's movie-backed preview route is merged to main as `b33d491ea800e70a8f220
 
 ## Independent movie audio lanes
 
-The movie timeline can now import additional local audio files as separate audio lanes, retain them in the per-movie multi-track project, and include their overlapping timeline positions, source trims, playback speed, per-lane mute state and item volume in the offline PCM mix used for final MP4 export. The existing background music bed remains separate and is excluded from the additional-lane adapter to avoid double-mixing. This does not yet provide per-lane clip trimming/moving/volume controls or full live-preview monitoring; those remain open. The feature is offline-only and uses Android local media decoding.
+The movie timeline imports additional local audio files as separate lanes and stores them in each movie's multi-track project. Each clip supports move, source trim, split, mute, volume and fade-in/fade-out controls. The synchronized preview applies the same fade envelope as the offline PCM mix used for final MP4 export. Up to eight extra clips can be monitored simultaneously in preview; export is not limited by that preview cap. The legacy background music bed remains separate to avoid double-mixing. Stereo pan automation and physical-device listening/A/V acceptance remain open. The feature is offline-only and uses Android local media decoding.
 
 
 ## Six-part movie-editor completion batch (branch pending CI)
