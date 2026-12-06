@@ -251,7 +251,7 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
         Text("1. CHOOSE A SIZE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StudioGraphicsTemplate.entries.forEach { option ->
-                Button(onClick = { template = option; exportedFile = null },
+                Button(onClick = { template = option; exportedFile = null }, enabled = !exporting,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (template == option) Mint else Panel,
                         contentColor = if (template == option) Midnight else White
@@ -261,18 +261,18 @@ internal fun StudioGraphicsEditorScreen(onBack: () -> Unit) {
 
         Text("2. WRITE YOUR MESSAGE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(value = title, onValueChange = { title = it.take(100); exportedFile = null },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Main heading") }, minLines = 2, maxLines = 3)
+            modifier = Modifier.fillMaxWidth(), enabled = !exporting, label = { Text("Main heading") }, minLines = 2, maxLines = 3)
         OutlinedTextField(value = subtitle, onValueChange = { subtitle = it.take(80); exportedFile = null },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Short line") }, singleLine = true)
+            modifier = Modifier.fillMaxWidth(), enabled = !exporting, label = { Text("Short line") }, singleLine = true)
         OutlinedTextField(value = body, onValueChange = { body = it.take(240); exportedFile = null },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Details") }, minLines = 3, maxLines = 5)
+            modifier = Modifier.fillMaxWidth(), enabled = !exporting, label = { Text("Details") }, minLines = 3, maxLines = 5)
         OutlinedTextField(value = footer, onValueChange = { footer = it.take(80); exportedFile = null },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Name or contact line") }, singleLine = true)
+            modifier = Modifier.fillMaxWidth(), enabled = !exporting, label = { Text("Name or contact line") }, singleLine = true)
 
         Text("3. PICK YOUR COLOURS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StudioGraphicsPalettes.all.forEach { option ->
-                Button(onClick = { palette = option; exportedFile = null },
+                Button(onClick = { palette = option; exportedFile = null }, enabled = !exporting,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (palette == option) Mint else Panel,
                         contentColor = if (palette == option) Midnight else White
