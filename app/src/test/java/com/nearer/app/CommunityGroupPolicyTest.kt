@@ -83,7 +83,7 @@ class CommunityGroupPolicyTest {
             ownerPeerId = "PEER_OWNER", memberPeerIds = listOf("PEER_OWNER", "PEER_MEMBER")
         )
         assertFalse(CommunityGroupPolicy.canManageGroup(group, "PEER OWNER"))
-        assertFalse(CommunityGroupPolicy.isMember(group, "PEER\\nMEMBER"))
+        assertFalse(CommunityGroupPolicy.isMember(group, "PEER\nMEMBER"))
         assertNull(CommunityGroupPolicy.removeMember(group, "PEER OWNER", "PEER_MEMBER"))
         assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", ""))
     }
