@@ -2170,6 +2170,27 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             },
                                             valueRange = 0f..fadeLimitMs.toFloat()
                                         )
+                                        Text(
+                                            "STEREO PAN · " + when {
+                                                audioItem.pan < -0.01f -> "L ${(-audioItem.pan * 100).toInt()}%"
+                                                audioItem.pan > 0.01f -> "R ${(audioItem.pan * 100).toInt()}%"
+                                                else -> "CENTRE"
+                                            },
+                                            color = Muted, fontSize = 9.sp
+                                        )
+                                        Slider(
+                                            value = audioItem.pan,
+                                            onValueChange = { value ->
+                                                StudioMultiTrackEditor.setItemPan(multiTrackProject, track.id, audioItem.id, value)
+                                                    ?.let { multiTrackProject = it; exported = null }
+                                            },
+                                            onValueChangeFinished = {
+                                                val snapshot = multiTrackProject
+                                                exportScope.launch { if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) message = "The audio pan setting could not be saved." }
+                                            },
+                                            valueRange = -1f..1f
+                                        )
+                                        Text("Stereo pan is applied to the exported movie mix; this preview remains centred.", color = Muted, fontSize = 8.sp)
                                     }
                                 }
                             }
