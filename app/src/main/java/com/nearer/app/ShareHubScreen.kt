@@ -707,7 +707,7 @@ internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> 
                 }
             }
         } else {
-            Text("\${files.size} file(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("${files.size} file(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             files.forEach { item ->
                 val exists = item.file.exists() && item.file.isFile
                 Surface(shape = RoundedCornerShape(17.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
@@ -745,7 +745,7 @@ internal fun NeaRerTransferHistoryScreen(transfers: List<String>, onBack: () -> 
                 }
             }
         } else {
-            Text("\${transfers.size} recent record(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("${transfers.size} recent record(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             transfers.forEach { entry ->
                 val received = entry.startsWith("Received", ignoreCase = true)
                 Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
