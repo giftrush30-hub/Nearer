@@ -141,3 +141,11 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - `ChatPrivacyPolicy.normalizePeerId` now rejects ISO control characters in addition to whitespace, blank values and overlong IDs. Protocol identity comparisons and profile/contact-request policy therefore cannot accept embedded NUL, DEL or other control characters as stable peer identifiers.
 - Added JVM policy coverage for case normalization, surrounding whitespace, embedded NUL, DEL, newline and overlong identities.
 - This is defensive input validation; it does not add profile sync, remote disappearing-message deletion, or a unified sent/received media catalogue.
+
+
+## Delete-for-everyone event validation hardening — 2026-12-06
+
+- Incoming delete-for-everyone events now compare the conversation peer and authenticated actor through the shared stable peer-ID normalizer, rather than raw case-sensitive strings. Invalid identities (including whitespace/control characters) are rejected.
+- Delete event message IDs now reject embedded ISO control characters as well as blank/oversized values.
+- Added JVM policy coverage for case-normalized peer identity matching and malformed actor/conversation IDs and message IDs.
+- This strengthens validation only; it does not add a remote deletion acknowledgement protocol or guarantee deletion from offline recipients.
