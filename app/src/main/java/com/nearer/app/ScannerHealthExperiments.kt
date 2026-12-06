@@ -150,10 +150,21 @@ internal fun ScannerHealthAudioCheck(onClose: () -> Unit) {
     var keptMediaId by remember { mutableStateOf<String?>(null) }
     var savedAudio by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     val mediaStore = remember(context) { ScannerHealthPrivateMediaStore(File(context.filesDir, "health-private-media")) }
+    var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var playbackFile by remember { mutableStateOf<File?>(null) }
     var recorder by remember { mutableStateOf<ScannerHealthAudioRecorder?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
     LaunchedEffect(Unit) { savedAudio = mediaStore.list().filter { it.second == "cough-voice" }; if (!permission) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
     DisposableEffect(recorder) { onDispose { recorder?.cancel() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { activePlayer?.stop() }
+            activePlayer?.release()
+            activePlayer = null
+            playbackFile?.delete()
+            playbackFile = null
+        }
+    }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("COUGH & VOICE RECORDING", color = NeaRerPalette.Gold, fontSize = 11.sp)
@@ -201,9 +212,63 @@ internal fun ScannerHealthAudioCheck(onClose: () -> Unit) {
                     keptMediaId?.let { id ->
                         Button(onClick = { mediaStore.delete(id); keptMediaId = null; savedAudio = mediaStore.list().filter { it.second == "cough-voice" }; message = "Saved recording deleted." }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("DELETE SAVED RECORDING") }
                     }
+                    if (activePlayer != null) {
+                        Button(onClick = {
+                            runCatching { activePlayer?.stop() }
+                            activePlayer?.release()
+                            activePlayer = null
+                            playbackFile?.delete()
+                            playbackFile = null
+                            message = "Playback stopped."
+                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("STOP PLAYBACK") }
+                    }
                     savedAudio.forEach { item ->
                         Text("Encrypted audio record: ${item.first.take(8)}…", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
-                        Button(onClick = { mediaStore.delete(item.first); savedAudio = mediaStore.list().filter { it.second == "cough-voice" }; if (keptMediaId == item.first) keptMediaId = null }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("DELETE THIS RECORD") }
+                        Button(onClick = {
+                            runCatching { activePlayer?.stop() }
+                            activePlayer?.release()
+                            activePlayer = null
+                            playbackFile?.delete()
+                            playbackFile = mediaStore.decryptToCache(item.first, context.cacheDir)
+                            val preview = playbackFile
+                            if (preview == null) {
+                                message = "This recording could not be opened securely."
+                            } else {
+                                val player = MediaPlayer()
+                                runCatching {
+                                    player.setDataSource(preview.absolutePath)
+                                    player.setOnCompletionListener {
+                                        it.release()
+                                        activePlayer = null
+                                        playbackFile?.delete()
+                                        playbackFile = null
+                                        message = "Playback finished."
+                                    }
+                                    player.prepare()
+                                    player.start()
+                                    activePlayer = player
+                                    message = "Playing your private recording on this phone."
+                                }.onFailure {
+                                    player.release()
+                                    preview.delete()
+                                    playbackFile = null
+                                    message = "This recording could not be played."
+                                }
+                            }
+                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("PLAY RECORDING") }
+                        Button(onClick = {
+                            if (activePlayer != null && playbackFile?.name?.contains(item.first) == true) {
+                                runCatching { activePlayer?.stop() }
+                                activePlayer?.release()
+                                activePlayer = null
+                                playbackFile?.delete()
+                                playbackFile = null
+                            }
+                            mediaStore.delete(item.first)
+                            savedAudio = mediaStore.list().filter { it.second == "cough-voice" }
+                            if (keptMediaId == item.first) keptMediaId = null
+                            message = "Saved recording deleted."
+                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("DELETE THIS RECORD") }
                     }
                 }
             }
