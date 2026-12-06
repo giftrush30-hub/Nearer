@@ -192,3 +192,62 @@ Keep lessons short, offline and practical. Teach one action at a time, then let 
 ## Implementation progress
 
 The first Android UI implementation batch now applies the home hierarchy and My Movies guidance in `StudioWorkspaceScreen.kt` and `StudioVideoProjectsScreen.kt`. The home screen uses a single prominent Make a movie action, groups secondary creative tools, keeps Film School easy to find, and exposes continuation only for a movie currently selected in this workspace. The movie list now scrolls on phone screens, uses plain-language project actions, shows the last-updated time, and explains the empty state. These screens are still awaiting successful latest-head CI and device review.
+
+
+## 11. Studio is a complete creative centre — not a movie-only destination
+
+The Studio home must present separate creative destinations with equal clarity. Do not make Audio Studio feel like a sub-tool hidden inside Movie Studio.
+
+### First-class destinations
+
+- **Movie Studio:** the existing video-project library, timeline editor, effects, titles, transitions, sound lanes and movie export.
+- **Audio Studio:** the existing dedicated audio mixer/recorder/editor. Keep recording, editing and multitrack mixing accessible from its own entry point.
+- **Photo Studio:** open a selected picture in the existing photo editor. Do not confuse photo editing with poster/flyer design.
+- **Graphics Studio:** display a clearly labelled **Coming Soon** destination only. Do not imply that flyer, poster, logo or banner creation already works. Planned scope includes flyers, posters, invitations, business adverts, banners, cards, typography, shapes, layers and export.
+- **Film School:** practical lessons remain accessible outside the movie editor.
+- **Characters and 3D scenes:** retain the existing supported scene preview route without presenting unfinished movie-render integration as complete.
+
+### Home screen hierarchy
+
+1. Welcome and short explanation of Studio.
+2. Separate Movie Studio card with the main movie creation action and continue-last-movie action when available.
+3. Separate Audio Studio card with its own open action and voice-recording shortcut.
+4. Separate Photo Studio card that opens the existing photo picker/editor flow.
+5. Graphics Studio card with a visible, non-interactive Coming Soon label and a short honest description.
+6. Secondary destinations for Film School and supported 3D scenes.
+7. Local Studio files list and offline reassurance.
+
+The layout is a vertically scrollable set of readable cards designed for narrow Android screens. Keep the navy-and-gold identity, generous spacing, plain language and clear touch targets. Avoid crowding the first screen with a grid of tiny icons.
+
+### Graphics Studio launch honesty
+
+Until the dedicated graphics editor is implemented and validated, its card must remain informational and visibly marked **Coming Soon**. It must not open a fake editor, dead-end screen, external website or empty canvas. The Coming Soon label must not be mistaken for a working feature.
+
+### Acceptance additions
+
+- [ ] Movie Studio and Audio Studio are visibly separate first-class destinations.
+- [ ] The Audio Studio card opens the existing audio mixer; recording remains separately accessible.
+- [ ] Photo Studio opens the existing photo-selection flow and retains the existing photo editor.
+- [ ] Graphics Studio is visibly labelled Coming Soon and is not clickable.
+- [ ] Film School and the existing 3D scene route remain reachable.
+- [ ] The home remains vertically scrollable and usable on a small phone.
+- [ ] Existing local asset persistence and editor routing are preserved.
+
+
+## 12. Premium, welcoming Studio home visual treatment
+
+The Studio home should feel like a polished creative product, while remaining calm and easy for a first-time user.
+
+- Start with a warm, direct question: **“What would you like to make today?”**
+- Show a small **Works offline** indicator; do not make it a loud banner.
+- Use one prominent Movie Studio card, then equally clear Audio Studio and Photo Studio cards. Give each a compact icon tile, a plain-language purpose line and one obvious action.
+- Use the established Midnight/navy foundation, warm text, restrained Gold emphasis and Mint for secondary accents. Do not introduce a new brand palette or redesign the NeaRer logo.
+- Use consistent rounded corners, generous but phone-conscious spacing, readable line lengths and buttons with comfortable touch height.
+- Keep each card's information order consistent: icon and workspace name, short purpose, friendly benefit statement, then action.
+- Graphics Studio remains an informational card only. Its Coming Soon status is visible at a glance, with no click action and no fake editor.
+- Keep secondary tools below the four main creative spaces so they do not compete for attention.
+- Keep the screen vertically scrollable and avoid tiny multi-column grids on narrow phones.
+- Use short, human labels: “Choose a photo”, “Record a sound”, “Open Audio Studio”, not technical jargon.
+- Ensure every action is a real route into the existing feature; no decorative control should look interactive if it does nothing.
+
+The current implementation uses a distinct gold-led Movie Studio card, separate Audio and Photo cards, a non-interactive Graphics Coming Soon card, an unobtrusive offline indicator, and secondary Film School/3D destinations. It remains pending CI and device review.
