@@ -111,9 +111,9 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                     ) {
                         Text("◎", color = NeaRerPalette.Gold, fontSize = 54.sp, fontWeight = FontWeight.Light)
                     }
-                    Text("Your Scanner is taking shape", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Your first Scanner tools are ready", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "The first tools are being built to work on your phone, without internet or AI.",
+                        "Start with documents, QR and barcodes, sound readings or photo colours. More scanners are being built.",
                         color = NeaRerPalette.TextMuted,
                         fontSize = 12.sp,
                         lineHeight = 18.sp
@@ -146,6 +146,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                     Text(scannerStatusLabel(selected.availability), color = scannerStatusColor(selected.availability), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
                         when (selected.availability) {
+                            ScannerAvailability.AVAILABLE_OFFLINE -> "This tool is available on your phone and processes its scan locally, without an internet connection."
                             ScannerAvailability.OFFLINE_FIRST_PLANNED -> "This scanner is planned to work on your phone without internet or AI. Its tools are still being built."
                             ScannerAvailability.COMING_SOON -> "This scanner needs more development or advanced recognition. It will appear here when it is ready."
                             ScannerAvailability.NEEDS_VALIDATION -> "We are checking which phone features can do this safely and reliably before making promises."
@@ -252,12 +253,14 @@ private fun ScannerDepartmentCard(
 }
 
 private fun scannerStatusLabel(status: ScannerAvailability): String = when (status) {
+    ScannerAvailability.AVAILABLE_OFFLINE -> "AVAILABLE OFFLINE"
     ScannerAvailability.OFFLINE_FIRST_PLANNED -> "IN DEVELOPMENT"
     ScannerAvailability.COMING_SOON -> "COMING SOON"
     ScannerAvailability.NEEDS_VALIDATION -> "NEEDS TESTING"
 }
 
 private fun scannerStatusColor(status: ScannerAvailability): Color = when (status) {
+    ScannerAvailability.AVAILABLE_OFFLINE -> NeaRerPalette.Mint
     ScannerAvailability.OFFLINE_FIRST_PLANNED -> NeaRerPalette.Gold
     ScannerAvailability.COMING_SOON -> NeaRerPalette.TextMuted
     ScannerAvailability.NEEDS_VALIDATION -> NeaRerPalette.Mint
