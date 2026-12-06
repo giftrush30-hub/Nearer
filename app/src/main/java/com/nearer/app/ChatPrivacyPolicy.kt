@@ -31,6 +31,16 @@ internal object ChatPrivacyPolicy {
         AFTER_90_DAYS(90L * 24L * 60L * 60L * 1000L)
     }
 
+    const val MAX_ABOUT_LENGTH = 120
+
+    /** Keep a short, single-line profile description without control characters. */
+    fun normalizeAbout(value: String?): String =
+        value.orEmpty()
+            .filterNot { Character.isISOControl(it) }
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(MAX_ABOUT_LENGTH)
+
     fun normalizePeerId(peerId: String?): String? {
         val value = peerId?.trim()?.uppercase(java.util.Locale.ROOT) ?: return null
         if (value.isBlank() || value.length > 128 || value.any(Char::isWhitespace)) return null
