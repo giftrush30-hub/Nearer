@@ -45,7 +45,11 @@ internal object ChatPrivacyPolicy {
 
     fun normalizePeerId(peerId: String?): String? {
         val value = peerId?.trim()?.uppercase(java.util.Locale.ROOT) ?: return null
-        if (value.isBlank() || value.length > 128 || value.any(Char::isWhitespace)) return null
+        // Stable IDs are protocol identifiers, not display text. Reject invisible
+        // control bytes as well as whitespace so malformed packet identities cannot
+        // compare equal after normalization or leak into persisted request metadata.
+        if (value.isBlank() || value.length > 128 ||
+            value.any { it.isWhitespace() || Character.isISOControl(it) }) return null
         return value
     }
 
