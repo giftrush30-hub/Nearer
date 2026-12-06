@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -41,6 +42,10 @@ class NearbyTransportService : Service() {
 
         fun sendHyperTransferTcpFile(endpointId: String, uri: android.net.Uri, displayName: String): Long? {
             val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
+            if (!mayAcceptIncomingPeer(peerId)) {
+                uiListener?.onFileStatus("File sharing is unavailable because this person is blocked or not verified.")
+                return null
+            }
             return hyperTransferTcpManager?.sendFile(endpointId, peerId, uri, displayName)
         }
 
@@ -50,6 +55,7 @@ class NearbyTransportService : Service() {
 
         internal fun sendHyperTransferTcpOffer(endpointId: String, offer: HyperTransferTcpOfferCodec.Offer): Boolean {
             val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
+            if (!mayAcceptIncomingPeer(peerId)) return false
             if (hyperTransferApprovals.recordOutgoingOffer(endpointId, peerId, offer) != HyperTransferApprovalLedger.OfferResult.ADDED) return false
             val sent = nearbyTransport.sendHyperTransferTcpOffer(endpointId, offer)
             if (!sent) hyperTransferApprovals.removeOffer(endpointId, peerId, offer.transferId, HyperTransferApprovalLedger.Direction.OUTGOING)
@@ -58,6 +64,7 @@ class NearbyTransportService : Service() {
 
         fun respondToHyperTransferTcpOffer(endpointId: String, transferId: String, accepted: Boolean): Boolean {
             val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
+            if (!mayAcceptIncomingPeer(peerId)) return false
             return hyperTransferTcpManager?.decideIncoming(endpointId, peerId, transferId, accepted) == true
         }
 
@@ -128,6 +135,15 @@ class NearbyTransportService : Service() {
 
         fun replayPendingMessages() {
             replayInboxEntries()
+        }
+
+        /** Discard encrypted inbox entries for a declined or blocked contact request. */
+        fun discardPendingMessages(peerId: String) {
+            val normalized = BlockedPeerPolicy.normalize(peerId) ?: return
+            inbox.snapshot().filter { BlockedPeerPolicy.normalize(it.peerId) == normalized }.forEach { entry ->
+                inbox.remove(entry.peerId, entry.messageId)
+                inFlightMessageIds.remove(inboxKey(entry.peerId, entry.messageId))
+            }
         }
     }
 
@@ -255,6 +271,10 @@ class NearbyTransportService : Service() {
         ) {
             if (body.startsWith("NR_TYPING:")) {
                 val peerId = nearbyTransport.stableIdentityForEndpoint(id)
+                if (!mayAcceptIncomingPeer(peerId)) {
+                    releaseRejectedIncomingMessage(peerId, messageId)
+                    return
+                }
                 val listener = uiListener
                 if (listener != null && peerId.isNotBlank()) {
                     runCatching {
@@ -269,8 +289,9 @@ class NearbyTransportService : Service() {
                 return
             }
             val peerId = nearbyTransport.stableIdentityForEndpoint(id)
-            if (peerId.isBlank()) {
-                nearbyTransport.releasePendingIncomingMessage(messageId)
+            if (!mayAcceptIncomingPeer(peerId)) {
+                releaseRejectedIncomingMessage(peerId, messageId)
+                uiListener?.onStatus("A message from an unverified or blocked person was rejected before it entered the inbox.")
                 return
             }
             val entry = NearbyIncomingMessageInbox.Entry(
@@ -286,8 +307,9 @@ class NearbyTransportService : Service() {
                 return
             }
             // Notify only after durable inbox commit. The text remains generic for lock-screen privacy.
-            if (ChatNotificationPolicy.isUserVisibleMessageBody(body)) {
-                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true)
+            if (ChatNotificationPolicy.isUserVisibleMessageBody(body) &&
+                !ChatContactRequestStore.shouldCreateRequest(applicationContext, peerId)) {
+                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, conversationId = notificationConversationId(entry))
             }
             // The encrypted inbox is the durable delivery boundary; acknowledge only after it commits.
             val dedupeCommitted = runCatching { acknowledge() }.getOrDefault(false)
@@ -311,6 +333,11 @@ class NearbyTransportService : Service() {
             replyToSender: String?,
             acknowledge: () -> Boolean
         ) {
+            if (!mayAcceptIncomingPeer(originPeerId)) {
+                releaseRejectedIncomingMessage(originPeerId, messageId)
+                uiListener?.onStatus("A message from an unverified or blocked person was rejected before it entered the inbox.")
+                return
+            }
             if (body.startsWith("NR_TYPING:")) {
                 val listener = uiListener
                 if (listener != null) {
@@ -338,8 +365,9 @@ class NearbyTransportService : Service() {
                 return
             }
             // Mesh control packets are durable protocol events, not user-visible alerts.
-            if (ChatNotificationPolicy.isUserVisibleMessageBody(body)) {
-                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true)
+            if (ChatNotificationPolicy.isUserVisibleMessageBody(body) &&
+                !ChatContactRequestStore.shouldCreateRequest(applicationContext, originPeerId)) {
+                PrivateMessageNotification.show(applicationContext, messageId, isNewInboxEntry, inboxPersisted = true, conversationId = notificationConversationId(entry))
             }
             // The encrypted inbox is the durable delivery boundary; acknowledge only after it commits.
             val dedupeCommitted = runCatching { acknowledge() }.getOrDefault(false)
@@ -369,10 +397,26 @@ class NearbyTransportService : Service() {
             incoming: Boolean,
             snapshot: TransferSpeedSnapshot
         ) {
+            val peerId = nearbyTransport.stableIdentityForEndpoint(id)
+            val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+                .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+            if (BlockedPeerPolicy.isBlocked(peerId, blockedIds)) {
+                nearbyTransport.cancelFile(payloadId)
+                uiListener?.onFileStatus("File transfer stopped because this person is blocked.")
+                return
+            }
             uiListener?.onFileTransferUpdate(id, payloadId, name, transferred, total, incoming, snapshot)
         }
 
         override fun onFileReceived(id: String, name: String, file: File) {
+            val peerId = nearbyTransport.stableIdentityForEndpoint(id)
+            val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+                .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+            if (BlockedPeerPolicy.isBlocked(peerId, blockedIds)) {
+                file.delete()
+                uiListener?.onFileStatus("A completed file from a blocked person was deleted.")
+                return
+            }
             uiListener?.onFileReceived(id, name, file)
             // The file is already in NeaRer's private received directory. If no
             // Activity is attached, restoreReceivedFiles() discovers it on rebind.
@@ -385,6 +429,10 @@ class NearbyTransportService : Service() {
         override fun onIncomingHyperTransferOffer(
             id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer
         ) {
+            if (!mayAcceptIncomingPeer(peerId)) {
+                uiListener?.onFileStatus("A HyperTransfer offer from an unverified or blocked person was rejected.")
+                return
+            }
             when (hyperTransferApprovals.recordIncomingOffer(id, peerId, offer)) {
                 HyperTransferApprovalLedger.OfferResult.ADDED -> hyperTransferTcpManager?.receiveOffer(id, peerId, offer)
                 HyperTransferApprovalLedger.OfferResult.DUPLICATE ->
@@ -448,13 +496,17 @@ class NearbyTransportService : Service() {
             },
             listener = object : HyperTransferTcpSessionManager.Listener {
                 override fun onIncomingOffer(endpointId: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer) {
+                    if (!mayAcceptIncomingPeer(peerId)) {
+                        uiListener?.onFileStatus("A HyperTransfer offer from an unverified or blocked person was rejected.")
+                        return
+                    }
                     uiListener?.onIncomingHyperTransferOffer(endpointId, peerId, offer)
                 }
                 override fun onProgress(
                     endpointId: String, payloadId: Long, name: String, transferred: Long,
                     total: Long, incoming: Boolean, speed: TransferSpeedSnapshot
                 ) {
-                    serviceListener.onFileTransferUpdate(endpointId, payloadId, name, transferred, total, incoming, speed)
+                    handleHyperTransferTcpProgress(endpointId, payloadId, name, transferred, total, incoming, speed)
                 }
                 override fun onReceived(endpointId: String, name: String, file: File) {
                     serviceListener.onFileReceived(endpointId, name, file)
@@ -547,6 +599,45 @@ class NearbyTransportService : Service() {
                 nearbyTransport.acknowledgePersistedIncomingMessage(entry.peerId, entry.messageId)
             }
             dispatchInboxEntry(entry, dedupeCommitted)
+        }
+    }
+
+    private fun handleHyperTransferTcpProgress(
+        endpointId: String,
+        payloadId: Long,
+        name: String,
+        transferred: Long,
+        total: Long,
+        incoming: Boolean,
+        snapshot: TransferSpeedSnapshot
+    ) {
+        val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
+        val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        if (BlockedPeerPolicy.isBlocked(peerId, blockedIds)) {
+            hyperTransferTcpManager?.cancel(payloadId)
+            uiListener?.onFileStatus("HyperTransfer stopped because this person is blocked.")
+            return
+        }
+        uiListener?.onFileTransferUpdate(endpointId, payloadId, name, transferred, total, incoming, snapshot)
+    }
+
+    private fun notificationConversationId(entry: NearbyIncomingMessageInbox.Entry): String =
+        ChatNotificationPolicy.conversationId(entry.peerId, entry.body)
+
+    private fun mayAcceptIncomingPeer(peerId: String?): Boolean {
+        val normalized = BlockedPeerPolicy.normalize(peerId) ?: return false
+        val blockedIds = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        return TrustedPeerKeyStore.hasPinnedPeer(this, normalized) &&
+            !BlockedPeerPolicy.isBlocked(normalized, blockedIds)
+    }
+
+    private fun releaseRejectedIncomingMessage(peerId: String?, messageId: String) {
+        if (BlockedPeerPolicy.normalize(peerId) == null) {
+            nearbyTransport.releasePendingIncomingMessage(messageId)
+        } else {
+            nearbyTransport.releasePendingIncomingMessage(peerId.orEmpty(), messageId)
         }
     }
 

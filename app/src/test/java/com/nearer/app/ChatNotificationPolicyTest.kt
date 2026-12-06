@@ -30,4 +30,22 @@ class ChatNotificationPolicyTest {
         assertTrue(first > 0)
         assertTrue(ChatNotificationPolicy.notificationId("another-message") >= 0)
     }
+
+    @Test fun groupNotificationsUseGroupCodeNotIndividualSender() {
+        val body = "NR_COMMUNITY:" + org.json.JSONObject()
+            .put("type", "group_message")
+            .put("code", "123456")
+            .put("id", "message-1")
+            .toString()
+        assertEquals("group:123456", ChatNotificationPolicy.conversationId("PEER12345678", body))
+    }
+
+    @Test fun directAndNonMessageCommunityEventsKeepPeerConversationId() {
+        assertEquals("PEER12345678", ChatNotificationPolicy.conversationId("PEER12345678", "hello"))
+        val control = "NR_COMMUNITY:" + org.json.JSONObject()
+            .put("type", "group_members")
+            .put("code", "123456")
+            .toString()
+        assertEquals("PEER12345678", ChatNotificationPolicy.conversationId("PEER12345678", control))
+    }
 }

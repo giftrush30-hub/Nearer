@@ -74,6 +74,29 @@ class CommunityIngressPolicyTest {
         assertFalse(CommunityIngressPolicy.isValid(duplicated, sender))
     }
 
+    @Test fun validatesOwnerAuthorizedGroupRemovalNoticeShape() {
+        val valid = packet("group_removed") {
+            put("code", "123456")
+            put("ownerPeerId", sender)
+            put("memberPeerId", "ABCDEF")
+        }
+        assertTrue(CommunityIngressPolicy.isValid(valid, sender))
+
+        val spoofedOwner = packet("group_removed") {
+            put("code", "123456")
+            put("ownerPeerId", "ABCDEF")
+            put("memberPeerId", "FEDCBA")
+        }
+        assertFalse(CommunityIngressPolicy.isValid(spoofedOwner, sender))
+
+        val invalidCode = packet("group_removed") {
+            put("code", "12x456")
+            put("ownerPeerId", sender)
+            put("memberPeerId", "ABCDEF")
+        }
+        assertFalse(CommunityIngressPolicy.isValid(invalidCode, sender))
+    }
+
     @Test fun rejectsUnknownAndOversizedPackets() {
         assertFalse(CommunityIngressPolicy.isValid(packet("admin_override"), sender))
         assertFalse(CommunityIngressPolicy.isValid("x".repeat(24 * 1024 + 1), sender))

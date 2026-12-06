@@ -10,6 +10,32 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class StudioVideoProjectPreferencesTest {
+    @Test fun duplicatePreservesShapeWarpPointIdsUsedBySavedAnimationKeys() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sourceId = "shape-warp-source"
+        val targetId = "shape-warp-copy"
+        val source = context.getSharedPreferences("nearer_studio_mesh_warp_${sourceId}", Context.MODE_PRIVATE)
+        source.edit()
+            .putInt("pin_count", 1)
+            .putString("pin_0_id", "manual-shape-warp-stable-id")
+            .putInt("keyframe_count", 1)
+            .putInt("keyframe_0_clip", 0)
+            .putLong("keyframe_0_time", 500L)
+            .putInt("keyframe_0_pin_count", 1)
+            .putString("keyframe_0_pin_0_id", "manual-shape-warp-stable-id")
+            .commit()
+
+        StudioVideoProjectPreferences.copy(context, sourceId, targetId)
+
+        val copied = context.getSharedPreferences("nearer_studio_mesh_warp_${targetId}", Context.MODE_PRIVATE)
+        assertEquals("manual-shape-warp-stable-id", copied.getString("pin_0_id", null))
+        assertEquals(
+            copied.getString("pin_0_id", null),
+            copied.getString("keyframe_0_pin_0_id", null)
+        )
+    }
+
+
     @Test fun registryIncludesEveryProjectScopedMovieEditorSetting() {
         val names = StudioVideoProjectPreferences.groups.map { it.first }.toSet()
         assertTrue(names.containsAll(setOf(
@@ -51,31 +77,6 @@ class StudioVideoProjectPreferencesTest {
         assertEquals(2, context.getSharedPreferences("nearer_studio_mesh_warp_${targetId}", Context.MODE_PRIVATE).getInt("pin_count", 0))
         assertEquals(0.25f, context.getSharedPreferences("nearer_studio_mesh_warp_${targetId}", Context.MODE_PRIVATE).getFloat("pin_1_offset_x", 0f), 0.0001f)
         assertEquals(StudioVocalProfile.WARM_CONDENSER.name, context.getSharedPreferences("nearer_studio_movie_vocal_style_${targetId}", Context.MODE_PRIVATE).getString("profile", null))
-    }
-
-    @Test fun duplicatePreservesShapeWarpPointIdsUsedBySavedAnimationKeys() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val sourceId = "shape-warp-source"
-        val targetId = "shape-warp-copy"
-        val source = context.getSharedPreferences("nearer_studio_mesh_warp_${sourceId}", Context.MODE_PRIVATE)
-        source.edit()
-            .putInt("pin_count", 1)
-            .putString("pin_0_id", "manual-shape-warp-stable-id")
-            .putInt("keyframe_count", 1)
-            .putInt("keyframe_0_clip", 0)
-            .putLong("keyframe_0_time", 500L)
-            .putInt("keyframe_0_pin_count", 1)
-            .putString("keyframe_0_pin_0_id", "manual-shape-warp-stable-id")
-            .commit()
-
-        StudioVideoProjectPreferences.copy(context, sourceId, targetId)
-
-        val copied = context.getSharedPreferences("nearer_studio_mesh_warp_${targetId}", Context.MODE_PRIVATE)
-        assertEquals("manual-shape-warp-stable-id", copied.getString("pin_0_id", null))
-        assertEquals(
-            copied.getString("pin_0_id", null),
-            copied.getString("keyframe_0_pin_0_id", null)
-        )
     }
 
     @Test fun duplicateCopiesPhotoMotionSettings() {
