@@ -6,7 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
-import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageCaptureException\nimport androidx.camera.core.ImageAnalysis\nimport com.google.mlkit.vision.common.InputImage\nimport com.google.mlkit.vision.face.FaceDetection\nimport com.google.mlkit.vision.face.FaceDetectorOptions
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -77,7 +77,7 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
     }
     var promptIndex by remember { mutableIntStateOf(0) }
     var cameraReady by remember { mutableStateOf(false) }
-    var cameraError by remember { mutableStateOf<String?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }\n    var liveGuidance by remember { mutableStateOf("Position your face in the camera view.") }
     var captureBusy by remember { mutableStateOf(false) }
     var capturedCount by remember { mutableIntStateOf(0) }
     var finished by remember { mutableStateOf(false) }
@@ -120,7 +120,7 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
             }, ContextCompat.getMainExecutor(context))
             onDispose {
                 try {
-                    provider?.unbind(previewUseCase, captureUseCase)
+                    provider?.unbind(previewUseCase, captureUseCase, analysisUseCase)
                 } catch (_: Exception) { }
                 cameraReady = false
                 imageCapture = null
@@ -181,7 +181,7 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                         Text("Keep your face comfortably in view", color = NeaRerPalette.TextPrimary, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), fontSize = 12.sp)
                     }
                 }
-                Text(if (cameraReady) "Camera ready · $capturedCount of ${healthCameraPrompts.size} steps captured" else cameraError ?: "Starting camera…", color = if (cameraReady) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 12.sp)
+                Text(if (cameraReady) "$liveGuidance · $capturedCount of ${healthCameraPrompts.size} steps captured" else cameraError ?: "Starting camera…", color = if (cameraReady) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 12.sp)
                 Button(
                     onClick = {
                         val capture = imageCapture ?: return@Button
