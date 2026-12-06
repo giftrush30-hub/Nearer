@@ -35,6 +35,12 @@ class ScannerHealthAssessmentToolsTest {
         assertTrue(estimate.beatsPerMinute!! in 65..79)
         assertEquals(ScannerPulseQuality.ESTIMATE_ONLY, estimate.quality)
     }
+    @Test fun pulseCaptureAlwaysStopsAtTimeOrSampleLimit() {
+        assertFalse(ScannerPulseCapturePolicy.shouldFinish(14.9f, 500, false))
+        assertTrue(ScannerPulseCapturePolicy.shouldFinish(25f, 700, false))
+        assertTrue(ScannerPulseCapturePolicy.shouldFinish(20f, 1_500, false))
+        assertTrue(ScannerPulseCapturePolicy.shouldFinish(16f, 500, true))
+    }
     @Test fun audioCaptureGateRejectsVeryShortAndVeryLongRecordings() {
         assertFalse(ScannerHealthAudioRules.acceptableDuration(200))
         assertTrue(ScannerHealthAudioRules.acceptableDuration(5_000))
