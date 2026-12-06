@@ -1,0 +1,194 @@
+# NeaRer Studio — Premium, Friendly Experience Blueprint
+
+Status: design specification for review. This document does not claim that the Android screens have been implemented or visually tested.
+
+## Product promise
+
+**Make a good movie without needing to know how movie editing works.**
+
+Studio should feel like a welcoming creative room: polished and capable, but never intimidating. Keep the first screen calm and focused. Reveal advanced controls only when the person asks for them.
+
+Non-negotiable product constraints:
+- Offline-first. Core editing, lessons, project files and export must work without an account, cloud service or internet connection.
+- No AI features in the film studio.
+- Preserve original source media. Editing is non-destructive until export.
+- Fast, dependable saving and export; clear progress and recovery if interrupted.
+- No artificial file-size limits and no silent compression of a user's source media.
+- Keep older Android devices in mind. Offer a lighter preview/rendering path when needed rather than making the whole app feel slow.
+- Every action must use everyday language and have an obvious way back or undo.
+
+## 1. Studio home
+
+### First screen hierarchy
+1. **Welcome header:** “What would you like to create today?” Keep the NeaRer mark and a small local/offline indicator unobtrusive.
+2. **Primary action:** one large “Make a movie” card. Supporting line: “Start with your videos and photos.”
+3. **Continue creating:** show the most recently edited project with thumbnail, project name, last-saved time and a clear Continue button. Hide this section when there are no projects.
+4. **My movies:** a simple route to all saved projects.
+5. **Creative tools:** a compact grouped entry to sound, visual effects, characters and movie worlds. Do not put every tool on the home screen.
+6. **Film School:** a friendly learning entry with “Learn as you make” wording and visible lesson progress.
+
+### Home screen rules
+- No crowded dashboard, charts, technical labels, tool grids or multiple competing primary buttons.
+- Use one clear hero action, then resume work, then browse.
+- A new user sees a short welcome hint; returning users see their latest project first.
+- Use small, purposeful motion only: gentle card press, short preview thumbnail motion where safe, and clear save feedback. Respect Android reduced-motion/accessibility settings where available.
+- Do not use a large permanent blue panel. Use the established NeaRer navy foundation, warm white text/surfaces and restrained gold highlights.
+
+## 2. My Movies
+
+Present saved work as a clean gallery, not a file manager.
+
+Each project tile:
+- Large, locally generated thumbnail (or a neutral placeholder if no thumbnail is available).
+- Project title, last edited date and duration when known.
+- One obvious action: Open.
+- Secondary actions inside a simple menu: Rename, Make a copy, Export, Delete.
+- Confirm destructive deletion and explain that exported videos are separate from editable projects.
+
+Useful states:
+- Empty: “Your movies will appear here” with a Make a movie action.
+- Saving: “Saving your changes…” followed by “Saved on this phone”.
+- Recovery: “We found an unfinished edit. Would you like to continue?”
+- Missing media: explain which source item cannot be found and offer Relink or Remove from project.
+- Low storage: warn before export and explain how much space is needed when calculable.
+
+Projects, thumbnails, autosave data and recovery records stay on the device. Never imply cloud backup.
+
+## 3. Movie Editor — the main work area
+
+### Layout
+- **Top bar:** Back, editable project name, save state, Undo, Redo, Export.
+- **Preview:** large, stable viewing area with play/pause, current time and fit/fill controls.
+- **Timeline:** clear time ruler and labelled lanes. Video, Text, Music and Voice should never be represented only by cryptic icons.
+- **Context tools:** show tools for the selected clip or item only. Do not expose every possible control at once.
+- **Bottom tool strip:** a small set of beginner actions, with labels and icons.
+
+### Beginner mode
+Show only the actions most people need:
+- Trim — “Shorten this clip”
+- Split — “Cut it into two parts”
+- Music — “Add a song”
+- Voice — “Record your voice”
+- Text — “Add words”
+- Looks — “Change the appearance”
+- Transitions — “Choose how clips change”
+- Export — “Save finished movie”
+
+Use a single, consistent action pattern: choose item → choose action → see preview → Apply or Cancel. Undo must remain easy to find.
+
+### Advanced mode
+An explicit switch reveals professional controls without changing the beginner layout:
+- Multiple video, overlay, text, music and voice lanes.
+- Fine trim and frame stepping.
+- Clip volume, fades, speed and pitch-preserving options where supported.
+- Colour controls, curves and keyframes.
+- Masks, blend modes and shape/warp controls.
+- Detailed transition and effect parameters.
+- Audio mixing, track mute/solo, fades and timing.
+- Export resolution, frame rate, quality and audio settings.
+
+Do not label the beginner experience “Basic” or “Limited”. It is the recommended way to work; Advanced is an optional deeper toolset.
+
+## 4. Make the timeline understandable
+
+- Give every lane a visible name and distinct but restrained visual treatment.
+- Keep the playhead visible and easy to drag.
+- Tapping a clip selects it; the selected clip receives a clear outline and contextual controls.
+- Long-press opens a small action menu; avoid relying on hidden gestures for essential actions.
+- Provide visible snapping/alignment feedback when clips meet.
+- When the timeline is crowded, allow horizontal scrolling and pinch zoom without shrinking controls to unusable sizes.
+- Provide a clear “Add” action for video, photo, text, music and voice. Explain where imported items come from.
+- Prevent accidental movement while the user is trying to scrub. Keep selection and playback gestures distinct.
+
+## 5. Creative workspaces
+
+Keep these as destinations under Creative tools, not six equal-weight home-screen buttons.
+
+### Visual Effects
+Browse effects by plain-language groups such as Light, Colour, Background, Motion and Atmosphere. Show a small preview, effect name and one-sentence explanation. Start with a sensible preset; put fine controls behind “Adjust”.
+
+### Character Studio
+Choose a ready-made character, appearance and supported movement. Explain what can be changed before opening detailed controls. Make it possible to place a character into a scene without requiring users to build a 3D model from scratch.
+
+### Movie World
+Choose ready-made locations, rooms, streets, landscapes and scene objects. Keep scene building guided: choose a place → add a subject → choose a movement → preview.
+
+### Sound Studio
+Separate simple tasks (add music, record voice, clean voice, adjust volume) from advanced mixing. Show a clear level meter and avoid unexplained audio engineering terms.
+
+### Film School
+Keep lessons short, offline and practical. Teach one action at a time, then let the user try it in their current project. Lessons should explain terms in everyday language and never block editing.
+
+## 6. Export that feels dependable and fast
+
+- One prominent “Export” action, followed by a simple choice: Recommended or More settings.
+- Recommended uses a device-appropriate preset and explains the expected result in plain language.
+- More settings exposes resolution, frame rate, quality and audio options.
+- Show estimated file size only when it can be calculated credibly; label estimates as estimates.
+- Use staged export and validate the finished file before reporting success.
+- Keep the app responsive and show meaningful progress. Do not fake percentage progress.
+- Allow safe cancellation. If the app is interrupted, retain the project and offer recovery.
+- After success, show “Your movie is ready” with Play, Share and Open folder actions.
+- Never claim a render will be instant. Optimize for the fastest reliable export on the actual device.
+
+## 7. Visual design system
+
+- **Identity:** retain the approved NeaRer logo and navy-and-gold identity; do not redesign the logo.
+- **Colour:** deep navy for structure, warm white/light neutral surfaces for readable work areas, gold for primary emphasis and selected states. Use accent colours sparingly for timeline lanes.
+- **Typography:** clean Android sans-serif with familiar hierarchy. Use short labels and natural sentences.
+- **Shape:** consistent rounded cards and controls, not excessive pill buttons.
+- **Spacing:** generous enough to distinguish tasks, compact enough for a phone screen.
+- **Icons:** familiar and consistent; always pair less-obvious icons with text.
+- **Feedback:** subtle pressed/selected states, clear focus, visible save state and readable error messages.
+- **Accessibility:** scalable text, sufficient contrast, touch targets sized for fingers, screen-reader labels and no meaning conveyed by colour alone.
+
+## 8. First-time journey
+
+1. User opens Studio and sees “Make a movie”.
+2. Tapping it opens a simple media picker with Videos and Photos, plus a plain explanation that files stay on this phone.
+3. User selects items and taps “Add”.
+4. A starter timeline appears with a short hint: “Tap a clip to edit it”.
+5. The first selected clip offers Trim, Split and Looks; no advanced controls are shown.
+6. A gentle prompt offers Music or Text after the first edit.
+7. The project saves automatically and visibly.
+8. Export offers the Recommended setting first.
+9. Film School remains available at any time without forcing a lesson.
+
+## 9. Performance and reliability requirements
+
+- Keep editing responsive on lower-memory Android devices; avoid loading every workspace and asset at once.
+- Generate thumbnails asynchronously and cache them locally with bounded storage.
+- Use proxy/low-resolution preview only when needed, while preserving original media for final export.
+- Do not silently reduce export quality. Tell users when a lighter preview is being used.
+- Save edits safely and frequently without blocking touch interaction.
+- Use atomic project writes, recovery checkpoints and validation before replacing a good project file.
+- Handle low storage, missing source media, unsupported formats, rotation, backgrounding and process death with clear recovery paths.
+- Measure export duration, memory use, dropped preview frames, heat and battery on real supported devices before release.
+
+## 10. Delivery sequence
+
+1. Align Studio home and navigation with this hierarchy.
+2. Build My Movies empty, populated, saving, recovery and missing-media states.
+3. Refine the Movie Editor beginner layout and contextual controls.
+4. Add the explicit Advanced mode without removing existing capabilities.
+5. Bring Creative tools under one consistent visual and navigation system.
+6. Improve Film School entry points and in-editor teaching.
+7. Validate save/recovery/export and performance on representative Android hardware.
+
+## Acceptance checklist
+
+- [ ] A first-time user can identify how to start a movie within a few seconds.
+- [ ] Home has one clear primary action and no tool clutter.
+- [ ] A returning user can reopen the last project immediately.
+- [ ] Every essential timeline lane has a plain-language label.
+- [ ] Beginner mode never exposes the full professional control set by default.
+- [ ] Advanced controls remain available without fragmenting the editor into confusing separate apps.
+- [ ] Saving and recovery states are visible and honest.
+- [ ] All core workflows work offline.
+- [ ] No AI or cloud dependency is introduced.
+- [ ] Export success is reported only after the output passes validation.
+- [ ] Real-device performance and playback are measured before release.
+
+## Implementation progress
+
+The first Android UI implementation batch now applies the home hierarchy and My Movies guidance in `StudioWorkspaceScreen.kt` and `StudioVideoProjectsScreen.kt`. The home screen uses a single prominent Make a movie action, groups secondary creative tools, keeps Film School easy to find, and exposes continuation only for a movie currently selected in this workspace. The movie list now scrolls on phone screens, uses plain-language project actions, shows the last-updated time, and explains the empty state. These screens are still awaiting successful latest-head CI and device review.

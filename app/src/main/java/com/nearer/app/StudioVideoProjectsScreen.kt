@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.UUID
+import java.text.DateFormat
+import java.util.Date
 
 
 
@@ -154,15 +158,15 @@ internal fun StudioVideoProjectsScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Midnight).padding(18.dp),
+        modifier = Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("‹  BACK TO STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("MY MOVIES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
-        Text("Your movie projects", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Each movie keeps its own clips, trims, captions, colour and transitions. Everything is saved on this phone.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("My movies", color = White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Pick up where you stopped, or start a new movie. Your edits are kept on this phone, and your original media stays untouched.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         if (catalogueProtected) {
             Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -184,13 +188,13 @@ internal fun StudioVideoProjectsScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-        ) { Text("＋  CREATE NEW MOVIE", fontWeight = FontWeight.Bold) }
+        ) { Text("＋  MAKE A NEW MOVIE", fontWeight = FontWeight.Bold) }
 
         if (projects.isEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Your first movie starts here", color = White, fontWeight = FontWeight.Bold)
-                    Text("Create a project, then add your video clips. You can return to this screen to manage every movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("Your movie shelf is ready", color = White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Your saved movies will appear here. Start one now, then come back whenever you want to continue editing.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         } else {
@@ -198,22 +202,22 @@ internal fun StudioVideoProjectsScreen(
                 Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text(project.title, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("VIDEO PROJECT  ·  SAVED ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("SAVED ON THIS PHONE  ·  ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(project.updatedAtMs))}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         Button(onClick = { onOpenProject(project.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                            Text("OPEN MOVIE", fontWeight = FontWeight.Bold)
+                            Text("CONTINUE EDITING", fontWeight = FontWeight.Bold)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("RENAME", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) {
                                 name = project.title; renameTarget = project.id; nameDialog = true
                             }.padding(8.dp))
-                            Text("DUPLICATE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) {
+                            Text("MAKE A COPY", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) {
                                 val duplicateId = UUID.randomUUID().toString()
                                 if (store.upsert(project.copy(id = duplicateId, title = "${project.title} copy".take(80), updatedAtMs = System.currentTimeMillis()))) {
                                     StudioVideoProjectPreferences.copy(context, project.id, duplicateId)
                                 }
                                 refresh()
                             }.padding(8.dp))
-                            Text("DELETE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) { deleteTarget = project }.padding(8.dp))
+                            Text("DELETE PROJECT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) { deleteTarget = project }.padding(8.dp))
                         }
                     }
                 }
