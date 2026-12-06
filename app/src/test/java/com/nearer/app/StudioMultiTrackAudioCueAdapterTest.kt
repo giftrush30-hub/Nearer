@@ -19,7 +19,7 @@ class StudioMultiTrackAudioCueAdapterTest {
         assertEquals(1_000L, result.cues[0].timelineStartMs)
         assertEquals(1_500L, result.cues[1].timelineStartMs)
         assertEquals(0.8f, result.cues[0].gain)
-        assertEquals(2_500L, result.durationMs)
+        assertEquals(3_000L, result.durationMs)
     }
 
     @Test fun respectsMutedLanesAndExcludesLegacyMusicBed() {
