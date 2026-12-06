@@ -59,6 +59,14 @@ internal fun ScannerColorScreen(onBack: () -> Unit) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         palette = result
                         status = if (result.colors.isEmpty()) "No clear colours were found. Try another photo." else "Here are the main colours we found."
+                        if (result.colors.isNotEmpty()) {
+                            ScannerHistoryStore.record(
+                                context,
+                                "fashion",
+                                "Photo colours sampled",
+                                result.colors.joinToString(" · ") { "#%06X".format(it and 0xffffff) }
+                            )
+                        }
                         busy = false
                     }
                 } catch (error: Exception) {
