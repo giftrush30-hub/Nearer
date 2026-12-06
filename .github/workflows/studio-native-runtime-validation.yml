@@ -1,0 +1,50 @@
+name: Studio native runtime validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/src/main/java/com/nearer/app/Studio*.kt"
+      - "app/src/test/java/com/nearer/app/Studio*.kt"
+      - "app/src/androidTest/java/com/nearer/app/Studio*.kt"
+      - ".github/workflows/studio-native-runtime-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-native-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  studio-native-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Run Studio JVM policy and editor tests
+        run: gradle --no-daemon --stacktrace testDebugUnitTest
+      - name: Execute native GLES pixel fixtures on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.StudioFilamentActorAppearanceGlesInstrumentedTest
