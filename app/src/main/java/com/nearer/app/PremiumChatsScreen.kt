@@ -675,59 +675,61 @@ internal fun PremiumChatsScreen(
                     }
 
                     if (chatReady && directConversation) incomingTransferName?.let { incomingName ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Receiving $incomingName", color = White, fontSize = 11.sp)
-                            Text(
-                                "NOW  ${formatTransferRate(incomingRateBytesPerSecond)}   •   AVG  ${formatTransferRate(incomingAverageRateBytesPerSecond)}",
-                                color = NeaRerPalette.Mint,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text("Peak ${formatTransferRate(incomingPeakRateBytesPerSecond)}", color = Muted, fontSize = 10.sp)
-                            LinearProgressIndicator(
-                                progress = { incomingProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = NeaRerPalette.Mint,
-                                trackColor = NeaRerPalette.Border
-                            )
+                        Surface(shape = RoundedCornerShape(17.dp), color = NeaRerPalette.Panel, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("↓", color = NeaRerPalette.Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text("Receiving your file", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                                    Text("${(incomingProgress.coerceIn(0f, 1f) * 100).toInt()}%", color = NeaRerPalette.Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(incomingName, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                LinearProgressIndicator(
+                                    progress = { incomingProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = NeaRerPalette.Mint,
+                                    trackColor = NeaRerPalette.Border
+                                )
+                                Text("Current ${formatTransferRate(incomingRateBytesPerSecond)}  ·  Average ${formatTransferRate(incomingAverageRateBytesPerSecond)}", color = NeaRerPalette.Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                     if (chatReady && directConversation && outgoingTransferId != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("Sending file…", color = White, fontSize = 11.sp)
-                            Text(
-                                "NOW  ${formatTransferRate(outgoingRateBytesPerSecond)}   •   AVG  ${formatTransferRate(outgoingAverageRateBytesPerSecond)}",
-                                color = Gold,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text("Peak ${formatTransferRate(outgoingPeakRateBytesPerSecond)}", color = Muted, fontSize = 10.sp)
-                            LinearProgressIndicator(
-                                progress = { outgoingProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Gold,
-                                trackColor = NeaRerPalette.Border
-                            )
-                            if (transferPaused) {
-                                Text("Paused safely. Your saved progress is kept.", color = NeaRerPalette.Gold, fontSize = 10.sp)
-                            }
-                            if (canPauseTransfer || canResumeTransfer) {
+                        Surface(shape = RoundedCornerShape(17.dp), color = NeaRerPalette.Panel, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("↑", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text("Sending your file", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                                    Text("${(outgoingProgress.coerceIn(0f, 1f) * 100).toInt()}%", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { outgoingProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Gold,
+                                    trackColor = NeaRerPalette.Border
+                                )
+                                Text("Current ${formatTransferRate(outgoingRateBytesPerSecond)}  ·  Average ${formatTransferRate(outgoingAverageRateBytesPerSecond)}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Peak ${formatTransferRate(outgoingPeakRateBytesPerSecond)}", color = Muted, fontSize = 10.sp)
+                                if (transferPaused) {
+                                    Text("Paused safely. Your saved progress is kept.", color = NeaRerPalette.Gold, fontSize = 10.sp)
+                                }
+                                if (canPauseTransfer || canResumeTransfer) {
+                                    Button(
+                                        onClick = if (canResumeTransfer) onResumeTransfer else onPauseTransfer,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (canResumeTransfer) Gold else NeaRerPalette.Midnight,
+                                            contentColor = if (canResumeTransfer) NeaRerPalette.Midnight else White
+                                        )
+                                    ) { Text(if (canResumeTransfer) "Continue transfer" else "Pause transfer") }
+                                }
                                 Button(
-                                    onClick = if (canResumeTransfer) onResumeTransfer else onPauseTransfer,
+                                    onClick = onCancelTransfer,
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (canResumeTransfer) Gold else NeaRerPalette.Panel,
-                                        contentColor = if (canResumeTransfer) NeaRerPalette.Midnight else White
-                                    )
-                                ) { Text(if (canResumeTransfer) "Continue transfer" else "Pause transfer") }
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
+                                ) { Text("Cancel transfer") }
                             }
-                            Button(
-                                onClick = onCancelTransfer,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
-                            ) { Text("Cancel transfer") }
                         }
                     }
 
