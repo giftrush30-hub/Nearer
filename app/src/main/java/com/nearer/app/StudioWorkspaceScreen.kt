@@ -98,6 +98,11 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             }
         }
         persistAssets()
+        // Photo Studio should open the selected picture directly, not make users
+        // hunt for it again in the local files list.
+        selected.firstOrNull()?.let { uri ->
+            assets.firstOrNull { it.uri == uri && it.kind == "PHOTO" }?.let { editingAsset = it }
+        }
     }
 
     if (threeDScene) {
