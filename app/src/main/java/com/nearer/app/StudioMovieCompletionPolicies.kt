@@ -28,8 +28,10 @@ internal object StudioMovieTimelineNavigation {
         require(frameRate in 1..240)
         require(direction == -1 || direction == 1)
         require(durationMs >= 0L)
-        val frameMs = (1_000.0 / frameRate).let { kotlin.math.round(it).toLong().coerceAtLeast(1L) }
-        return (positionMs + direction * frameMs).coerceIn(0L, durationMs)
+        val currentFrame = kotlin.math.round(positionMs.coerceAtLeast(0L) * frameRate / 1_000.0).toLong()
+        val finalFrame = kotlin.math.floor(durationMs * frameRate / 1_000.0).toLong().coerceAtLeast(0L)
+        val nextFrame = (currentFrame + direction).coerceIn(0L, finalFrame)
+        return kotlin.math.round(nextFrame * 1_000.0 / frameRate).toLong().coerceIn(0L, durationMs)
     }
 
     /** Snap to the nearest frame, preferring a nearby clip boundary within half a frame. */
