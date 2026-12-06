@@ -171,7 +171,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
-                    ) { Text("CONTINUE YOUR LAST MOVIE", fontWeight = FontWeight.Bold) }
+                    ) { Text("CONTINUE THIS MOVIE", fontWeight = FontWeight.Bold) }
                 }
             }
         }
