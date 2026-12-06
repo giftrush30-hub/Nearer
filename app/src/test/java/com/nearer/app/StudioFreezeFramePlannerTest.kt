@@ -5,6 +5,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StudioFreezeFramePlannerTest {
+    @Test fun rejectsFreezeFrameDimensionsAndAllocationsAboveTheMemoryBudget() {
+        assertTrue(StudioFreezeFramePlanner.isSafeDimensions(4_096, 4_096))
+        assertFalse(StudioFreezeFramePlanner.isSafeDimensions(4_097, 4_096))
+        assertFalse(StudioFreezeFramePlanner.isSafeDimensions(0, 1_080))
+        assertTrue(StudioFreezeFramePlanner.isSafeDimensions(null, null))
+        assertTrue(StudioFreezeFramePlanner.isSafeAllocation(64 * 1_024 * 1_024))
+        assertFalse(StudioFreezeFramePlanner.isSafeAllocation(64 * 1_024 * 1_024 + 1))
+        assertFalse(StudioFreezeFramePlanner.isSafeAllocation(0))
+    }
+
     @Test fun mapsMoviePlayheadToTheSelectedClipSourceTime() {
         val clips = listOf(
             StudioVideoClipState("file:///one.mp4", "One", 10_000L, 0L, 10_000L),
