@@ -3322,7 +3322,7 @@ class MainActivity : ComponentActivity() {
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null): Boolean {
         val group = communityGroups.firstOrNull { it.code == code } ?: return false
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
-        if (group.ownerPeerId != localPeerId) return false
+        if (!CommunityGroupPolicy.canManageGroup(group, localPeerId)) return false
         val requested = (targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId
         val recipients = allowedChatRecipients(requested)
         if (recipients.isEmpty()) return requested.isEmpty()
@@ -3343,7 +3343,7 @@ class MainActivity : ComponentActivity() {
         if (peerId.isBlank() || isBlockedChatPeer(peerId)) return
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
         communityGroups
-            .filter { it.ownerPeerId == localPeerId && peerId in it.memberPeerIds }
+            .filter { CommunityGroupPolicy.canManageGroup(it, localPeerId) && CommunityGroupPolicy.isMember(it, peerId) }
             .forEach { sendGroupMembers(it.code, setOf(peerId)) }
     }
 
@@ -3368,7 +3368,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val transport = nearbyTransport
-        if (transport == null || group.ownerPeerId.isBlank() || localPeerId !in group.memberPeerIds) {
+        if (transport == null || group.ownerPeerId.isBlank() || !CommunityGroupPolicy.isMember(group, localPeerId)) {
             communityNotice = "Secure group messaging needs a synced identity roster. The message is saved on this phone."
             return
         }
@@ -3448,7 +3448,7 @@ class MainActivity : ComponentActivity() {
                     val localId = nearbyTransport?.localIdentityId().orEmpty()
                     if (i >= 0 && senderId != null && TrustedPeerKeyStore.hasPinnedPeer(this, senderId)) {
                         val old = communityGroups[i]
-                        if (old.ownerPeerId == localId) {
+                        if (CommunityGroupPolicy.canManageGroup(old, localId)) {
                             val alreadyMember = CommunityGroupPolicy.isMember(old, senderId)
                             if (old.memberPeerIds.size >= 100 && !alreadyMember) {
                                 communityNotice = "This community has reached its 100-member identity roster limit."
