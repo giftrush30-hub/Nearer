@@ -61,7 +61,7 @@ class StudioMp4AvSyncPolicyTest {
 
 class StudioMovieExportPerformancePolicyTest {
     @Test fun warnsForLowMemoryAndSevereThermalState() {
-        val warnings = StudioMovieExportPerformancePolicy.warnings(4, 64L * 1024L * 1024L, 10_000L)
+        val warnings = StudioMovieExportPerformancePolicy.warnings(3, 64L * 1024L * 1024L, 10_000L)
         assertEquals(2, warnings.size)
     }
     @Test fun doesNotWarnForHealthyDiagnosticSnapshot() {
