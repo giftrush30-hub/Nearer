@@ -936,3 +936,16 @@ Use this as the final review checklist. A check is earned only after the screen 
 
 ### Evidence boundary
 This checklist defines the design acceptance standard. It is not evidence that every destination is currently wired, rendered or tested. Actual-app screenshots, small-screen inspection, accessibility checks and device validation must be recorded separately before the Share design can be called visually signed off.
+## 35. Latest presentation pass — received files and activity
+
+The actual Share Hub and chat surfaces now have a further presentation pass:
+
+- Share Hub's Recent sharing panel remains visible before the first transfer and explains, in plain language, where activity will appear. It does not fabricate a transfer row or imply that discovery is running.
+- In an active direct conversation, received items are grouped under “Received files” with a clear “Saved on this phone” caption, readable file names, actual file sizes and an obvious open action. Audio items retain their existing inline player.
+- Recent file activity is visually grouped into a quiet panel. Direction, file name, byte size, status and recorded time remain visible; completed/saved status uses the existing mint success colour while other states retain a neutral/gold treatment.
+- These are compact in-context previews, not a claim that a dedicated full Received Files browser or full Transfer History destination has been implemented. The complete standalone library/history designs remain specified in sections 22–24 and require separate navigation/render review.
+- No transfer, storage, discovery or history business logic was changed in this presentation pass.
+
+### Evidence boundary after this pass
+
+The two Compose files were updated on the Share design branch and their resulting source was fetched back for inspection. This confirms the source edits, not a successful Android build, screenshot review, accessibility audit or physical-phone visual sign-off. Share remains a draft PR and must not be described as merged to main or release-ready.
