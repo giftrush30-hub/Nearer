@@ -39,7 +39,9 @@ internal data class StudioTimelineUndoSnapshot(
     val transitionDurationMs: Int,
     val selectedParticlePreset: StudioParticlePreset?,
     val movieVocalProfile: StudioVocalProfile?,
-    val exportQuality: StudioExportQuality
+    val exportQuality: StudioExportQuality,
+    /** Includes independent movie audio lanes so their edits participate in undo/redo. */
+    val multiTrackProject: StudioMultiTrackProject? = null
 )
 
 /**
