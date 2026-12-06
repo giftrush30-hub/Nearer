@@ -2056,6 +2056,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     clips = audioClips,
                                     musicUri = backgroundAudio?.toString(),
                                     musicMuted = musicMuted,
+                                    audioTracks = multiTrackProject.tracks,
                                     outputFile = pending,
                                     workingDirectory = outputDirectory,
                                     minimumDurationMs = timelineCursor,
@@ -2068,7 +2069,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                                 hasVisualEdits = brightness != 0f || contrast != 0f || saturation != 0f || chromaKeyEnabled || manualMaskEnabled || meshWarpEnabled || clip.playbackSpeed != 1f || textOverlay.text.isNotBlank() || exportQuality != StudioExportQuality.ORIGINAL,
                                                 hasCaptions = captionLayers.isNotEmpty(),
                                                 hasParticleEffects = selectedParticlePreset != null,
-                                                hasMusic = backgroundAudio != null && !musicMuted,
+                                                hasMusic = (backgroundAudio != null && !musicMuted) ||
+                                                    multiTrackProject.tracks.any { track ->
+                                                        track.kind == StudioTrackKind.AUDIO && track.id != "audio-music" &&
+                                                            !track.muted && track.items.isNotEmpty()
+                                                    },
                                                 hasReplacementBackground = replacementBackground != null,
                                                 hasTransition = transitionStyle != StudioVideoTransitionStyle.CUT
                                             )
