@@ -49,7 +49,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [x] Character transforms, animation selection and per-character movie visibility windows.
 - [ ] Beginner-friendly character placement, rotation, scale, depth and movement controls.
 - [x] Build the movie export composition with the same Filament movie GL effect used by the full composition preview; compare scene fingerprints before export when the preview is active.
-- [x] Per-character opacity, masks and blend modes are applied by the shared scene effect in both preview and export; exact native pixel tests are run by the new emulator workflow.
+- [x] Per-character opacity, masks and blend modes are applied by the shared scene effect in both preview and export; native pixel fixtures are present, but have not been executed on a device.
 - [ ] Multiple characters visible together with predictable depth, lighting and shadow behaviour.
 - [ ] Simple camera, background, lighting and environment controls.
 - [ ] Prepared character/prop/scene assets and a clear offline asset-pack management experience.
@@ -147,4 +147,4 @@ The current completion branch adds independent movie-audio clip trim/split/move 
 
 The final MP4 publication path now checks video/audio sample timestamps for start/end drift, decodes representative picture frames at the beginning/middle/end, and decodes a bounded audio window before the file is published. Export diagnostics record elapsed time, available memory and (Android 10/API 29+) thermal status; severe heat or low memory is reported in the completion message. These checks are not a sustained benchmark and do not measure battery drain or peak GPU/driver allocation.
 
-A dedicated GitHub Actions workflow in this branch runs the JVM suite and executes native EGL/GLES pixel fixtures on an Android API 30 emulator, including feathered-mask edge coverage. It is pending CI execution on the final PR head. Physical-device export, sustained thermal/battery profiling and low-end Android 8 device acceptance remain intentionally reserved for the user's own phone testing.
+A dedicated GitHub Actions workflow in this branch runs the Studio JVM suite only; it does not start an Android emulator. Android instrumentation sources are compiled by the standard Android validation workflow, but the EGL/GLES pixel fixtures (including feathered-mask edge coverage) have not been executed on a runtime. Native rendering appearance, physical-device export, sustained thermal/battery profiling and low-end Android 8 device acceptance remain reserved for physical-device testing.
