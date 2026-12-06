@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -137,34 +138,74 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("‹  MORE", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("OFFLINE FILM STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("‹  BACK", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("YOUR CREATIVE SPACE", color = Gold, fontSize = 10.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Studio", color = White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Make something wonderful.", color = Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Create movies, shape pictures and make your own sound. Your work stays on this phone.",
+                color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         }
         Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("NEARER STUDIO", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Make a movie. Learn as you go. No data needed.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Start with a video, join a few clips, add sound and make your own movie. Your chosen files stay on this phone.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-                Button(onClick = { picker.launch(arrayOf("image/*", "video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                    Text("＋  Add videos, photos or sound", fontWeight = FontWeight.Bold)
+            Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("START CREATING", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Make a movie", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Bring your videos and photos together. Add music, words and beautiful effects.",
+                    color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                Button(
+                    onClick = { videoProjects = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                ) { Text("＋  MAKE A MOVIE", fontWeight = FontWeight.ExtraBold) }
+                if (selectedVideoProjectId != null) {
+                    Button(
+                        onClick = { videoTimeline = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
+                    ) { Text("CONTINUE THIS MOVIE", fontWeight = FontWeight.Bold) }
                 }
-                Button(onClick = { recordingAudio = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                    Text("●  Record a voice or sound", fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("YOUR CREATIVE TOOLS", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StudioHomeAction("▧", "Add videos and photos", "Choose clips or pictures for a project") {
+                    picker.launch(arrayOf("image/*", "video/*"))
                 }
-                Button(onClick = { mixingAudio = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
-                    Text("＋  Mix music and sound", fontWeight = FontWeight.Bold)
+                StudioHomeAction("♫", "Record your voice", "Make a narration or sound recording") { recordingAudio = true }
+                StudioHomeAction("♫", "Mix music and sound", "Balance music and other audio") { mixingAudio = true }
+                StudioHomeAction("◇", "Characters and 3D scenes", "Work with supported models and animations") { threeDScene = true }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { filmSchool = true }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("▶", color = Gold, fontSize = 22.sp)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Film School", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Friendly lessons that show you how, one step at a time.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
-                Button(onClick = { videoProjects = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
-                    Text("▤  Make or continue a movie", fontWeight = FontWeight.Bold)
-                }
-                Button(onClick = { threeDScene = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                    Text(if (selectedVideoProjectId != null) "◇  Edit this movie’s 3D characters" else "◇  Preview a 3D model or its built-in animations", fontWeight = FontWeight.Bold)
-                }
-                if (selectedVideoProjectId != null) Text("Your selected movie keeps its own characters, movement and scene settings.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-                Button(onClick = { filmSchool = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                    Text("▶  Teach me how to make movies", fontWeight = FontWeight.Bold)
-                }
+                Text("OPEN  ›", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -206,5 +247,28 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
         }
         Text("OFFLINE WORKSPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Text("Your original photos, videos and recordings stay unchanged. Finished movies are saved as separate files.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+    }
+}
+
+@Composable
+private fun StudioHomeAction(
+    symbol: String,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
+            Text(symbol, color = Gold, fontSize = 19.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+        Text("›", color = Mint, fontSize = 22.sp)
     }
 }
