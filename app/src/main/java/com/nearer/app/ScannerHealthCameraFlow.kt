@@ -53,6 +53,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceContour
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import java.io.File
 import java.util.concurrent.ExecutorService
@@ -126,6 +127,7 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
             val detectorOptions = FaceDetectorOptions.Builder()
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
                 .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+                .setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL)
                 .build()
             val detector = FaceDetection.getClient(detectorOptions)
 
@@ -142,7 +144,12 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                                     yawDegrees = it.headEulerAngleY,
                                     smileProbability = it.smilingProbability,
                                     leftEyeOpenProbability = it.leftEyeOpenProbability,
-                                    rightEyeOpenProbability = it.rightEyeOpenProbability
+                                    rightEyeOpenProbability = it.rightEyeOpenProbability,
+                                    mouthOpen = ScannerFaceMouthCheck.isOpen(
+                                        it.getContour(FaceContour.UPPER_LIP_TOP)?.points,
+                                        it.getContour(FaceContour.LOWER_LIP_BOTTOM)?.points,
+                                        it.boundingBox.height().toFloat()
+                                    )
                                 )
                             }
                             val guidance = when {
@@ -156,6 +163,7 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                                     if (left != null && right != null && left < 0.25f && right < 0.25f) "Eyes closed — now open them gently"
                                     else ScannerFaceActionCheck.evaluate(ScannerFaceAction.OPEN_EYES, signals).toGuidanceText()
                                 }
+                                currentPromptIndex == 5 -> ScannerFaceActionCheck.evaluate(ScannerFaceAction.OPEN_MOUTH, signals).toGuidanceText()
                                 else -> ScannerFaceGuidance.message(
                                     faceCount = faces.size,
                                     headYawDegrees = face?.headEulerAngleY ?: 0f,
