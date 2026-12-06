@@ -1,0 +1,225 @@
+package com.nearer.app
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+private data class HealthCameraPrompt(val title: String, val instruction: String, val captureLabel: String)
+
+private val healthCameraPrompts = listOf(
+    HealthCameraPrompt("Look straight ahead", "Sit comfortably. Keep your whole face inside the guide and look gently towards the camera.", "CAPTURE FACE"),
+    HealthCameraPrompt("Turn your head slowly", "Turn a little to your left, return to the middle, then turn a little to your right. Stop if you feel uncomfortable.", "CAPTURE POSITION"),
+    HealthCameraPrompt("Smile gently", "Show a natural smile, without forcing your face.", "CAPTURE SMILE"),
+    HealthCameraPrompt("Raise your eyebrows", "Lift your eyebrows gently, then relax your face.", "CAPTURE EXPRESSION"),
+    HealthCameraPrompt("Close and open your eyes", "Close both eyes gently, then open them normally. Do not press on your eyes.", "CAPTURE EYES"),
+    HealthCameraPrompt("Open your mouth", "Open your mouth comfortably so you can see your tongue and the inside of your mouth.", "CAPTURE MOUTH")
+)
+
+/**
+ * Guided camera capture only. Captures are written to app cache temporarily and deleted
+ * immediately after capture. This screen performs no medical inference and saves no
+ * health photographs or health record.
+ */
+@Composable
+internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    var permissionDenied by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasPermission = granted
+        permissionDenied = !granted
+    }
+    var promptIndex by remember { mutableIntStateOf(0) }
+    var cameraReady by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var captureBusy by remember { mutableStateOf(false) }
+    var capturedCount by remember { mutableIntStateOf(0) }
+    var finished by remember { mutableStateOf(false) }
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    val executor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
+
+    LaunchedEffect(Unit) {
+        if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    DisposableEffect(hasPermission, previewView, lifecycleOwner) {
+        if (!hasPermission || previewView == null) {
+            onDispose { }
+        } else {
+            val providerFuture = ProcessCameraProvider.getInstance(context)
+            var provider: ProcessCameraProvider? = null
+            val previewUseCase = Preview.Builder().build()
+            val captureUseCase = ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .build()
+            imageCapture = captureUseCase
+            providerFuture.addListener({
+                try {
+                    provider = providerFuture.get()
+                    previewUseCase.setSurfaceProvider(previewView?.surfaceProvider)
+                    provider?.unbindAll()
+                    provider?.bindToLifecycle(
+                        lifecycleOwner,
+                        CameraSelector.DEFAULT_FRONT_CAMERA,
+                        previewUseCase,
+                        captureUseCase
+                    )
+                    cameraReady = true
+                    cameraError = null
+                } catch (error: Exception) {
+                    cameraReady = false
+                    cameraError = "The front camera could not start on this phone. You can close this check and try again."
+                }
+            }, ContextCompat.getMainExecutor(context))
+            onDispose {
+                try {
+                    provider?.unbind(previewUseCase, captureUseCase)
+                } catch (_: Exception) { }
+                cameraReady = false
+                imageCapture = null
+            }
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Text("GUIDED HEALTH CAMERA", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                    Text("A step at a time", color = NeaRerPalette.TextPrimary, fontSize = 23.sp)
+                }
+                Button(onClick = onClose, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("CLOSE") }
+            }
+
+            if (!hasPermission) {
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Camera permission", color = NeaRerPalette.TextPrimary, fontSize = 18.sp)
+                        Text("NeaRer needs camera access only while this guided examination is open. Nothing is uploaded.", color = NeaRerPalette.TextMuted, fontSize = 13.sp)
+                        Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("ALLOW CAMERA") }
+                        if (permissionDenied) Text("Camera permission was not granted. You can still use the other guided checks.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                    }
+                }
+            } else if (finished) {
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Guided capture complete", color = NeaRerPalette.Gold, fontSize = 19.sp)
+                        Text("$capturedCount guided captures were completed. Temporary camera files were deleted after capture.", color = NeaRerPalette.TextPrimary, fontSize = 14.sp)
+                        Text("Important: NeaRer has not analysed these images for illness. No diagnosis, medical measurement or saved health report was created. The automatic examination models are still being developed and validated.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                        Button(onClick = { promptIndex = 0; capturedCount = 0; finished = false }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("START AGAIN") }
+                    }
+                }
+            } else {
+                val prompt = healthCameraPrompts[promptIndex]
+                Text("STEP ${promptIndex + 1} OF ${healthCameraPrompts.size}", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                Text(prompt.title, color = NeaRerPalette.TextPrimary, fontSize = 20.sp)
+                Text(prompt.instruction, color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AndroidView(
+                        factory = { viewContext ->
+                            PreviewView(viewContext).also {
+                                it.scaleType = PreviewView.ScaleType.FILL_CENTER
+                                previewView = it
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Surface(color = NeaRerPalette.Midnight.copy(alpha = 0.35f), shape = RoundedCornerShape(28.dp)) {
+                        Text("Keep your face comfortably in view", color = NeaRerPalette.TextPrimary, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp), fontSize = 12.sp)
+                    }
+                }
+                Text(if (cameraReady) "Camera ready · $capturedCount of ${healthCameraPrompts.size} steps captured" else cameraError ?: "Starting camera…", color = if (cameraReady) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 12.sp)
+                Button(
+                    onClick = {
+                        val capture = imageCapture ?: return@Button
+                        captureBusy = true
+                        val temporaryFile = File(context.cacheDir, "health-check-${System.nanoTime()}.jpg")
+                        val output = ImageCapture.OutputFileOptions.Builder(temporaryFile).build()
+                        capture.takePicture(output, executor, object : ImageCapture.OnImageSavedCallback {
+                            override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                                temporaryFile.delete()
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    captureBusy = false
+                                    capturedCount += 1
+                                    if (promptIndex == healthCameraPrompts.lastIndex) finished = true else promptIndex += 1
+                                }
+                            }
+                            override fun onError(exception: ImageCaptureException) {
+                                temporaryFile.delete()
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    captureBusy = false
+                                    cameraError = "We couldn't capture a clear image. Please try again in steady light."
+                                }
+                            }
+                        })
+                    },
+                    enabled = cameraReady && !captureBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text(if (captureBusy) "CAPTURING…" else prompt.captureLabel) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { if (promptIndex > 0) promptIndex -= 1 else onClose() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK") }
+                    Button(onClick = { if (promptIndex < healthCameraPrompts.lastIndex) promptIndex += 1 else finished = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("SKIP STEP") }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text("This is a guided camera experience, not a diagnosis. Stop if any movement feels uncomfortable.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { executor.shutdown() }
+    }
+}
