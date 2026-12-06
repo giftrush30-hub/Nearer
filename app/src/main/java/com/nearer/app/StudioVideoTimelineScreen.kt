@@ -2451,18 +2451,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     transmuxVideo = allowVideoTransmux,
                                     allowTrimOptimization = allowTrimOptimization,
                                     expectedVideoHeight = exportQuality.targetHeight,
-                                    filamentScene = withContext(Dispatchers.IO) {
-                                        StudioFilamentMovieSceneLoader.loadRemembered(
-                                            context = context,
-                                            durationMs = timelineCursor,
-                                            frameRate = StudioMovieFrameRateResolver.resolve(
-                                                context,
-                                                clips.firstOrNull { !it.isImage }?.uri,
-                                                hasSpeedAdjustedVideo = clips.any { !it.isImage && it.playbackSpeed != 1f }
-                                            ),
-                                            projectId = projectId
-                                        )
-                                    }
+                                    filamentScene = exportScene
                                 ),
                                 onProgress = { stage, percent ->
                                     val warnings = capabilityAssessment?.warnings.orEmpty()
