@@ -5,11 +5,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class ScannerDocumentLibraryTest {
     @Test
     fun listsOnlyPdfFilesNewestFirst() {
-        val directory = createTempDir(prefix = "scanner-library-")
+        val directory = Files.createTempDirectory("scanner-library-").toFile()
         try {
             val older = File(directory, "older.pdf").apply { writeText("pdf"); setLastModified(1_000L) }
             val newer = File(directory, "newer.PDF").apply { writeText("pdf"); setLastModified(2_000L) }
@@ -23,7 +24,7 @@ class ScannerDocumentLibraryTest {
 
     @Test
     fun deleteRemovesOnlyPdfDocuments() {
-        val directory = createTempDir(prefix = "scanner-library-delete-")
+        val directory = Files.createTempDirectory("scanner-library-delete-").toFile()
         try {
             val pdf = File(directory, "scan.pdf").apply { writeText("pdf") }
             val photo = File(directory, "page.jpg").apply { writeText("photo") }
