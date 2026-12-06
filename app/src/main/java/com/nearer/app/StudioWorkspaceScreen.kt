@@ -153,7 +153,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             Surface(color = Panel, shape = RoundedCornerShape(50.dp)) {
                 Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(color = Mint, shape = RoundedCornerShape(50.dp), modifier = Modifier.heightIn(min = 7.dp)) {}
+                    Text("●", color = Mint, fontSize = 8.sp)
                     Text("WORKS OFFLINE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
                 }
             }
