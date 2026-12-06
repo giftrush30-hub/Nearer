@@ -1835,7 +1835,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Text("MULTI-TRACK LAYERS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("${multiTrackProject.tracks.size} LANES", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("Your picture, music, words and visual adjustments are kept on separate editing lanes.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Your picture, music, words and visual adjustments are kept on separate editing lanes. Extra audio lanes are mixed into export; live preview currently monitors the main video and music bed.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Button(
                     onClick = { additionalAudioPicker.launch(arrayOf("audio/*")) },
                     modifier = Modifier.fillMaxWidth(),
