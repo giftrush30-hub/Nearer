@@ -5,8 +5,7 @@ internal object StudioFreezeFramePlanner {
     private const val MAX_DECODED_FRAME_BYTES = 64L * 1024L * 1024L
 
     fun isSafeDimensions(width: Int?, height: Int?): Boolean {
-        if (width == null || height == null) return true
-        if (width <= 0 || height <= 0) return false
+        if (width == null || height == null || width <= 0 || height <= 0) return false
         return width.toLong() * height.toLong() <= MAX_DECODED_FRAME_BYTES / 4L
     }
 
