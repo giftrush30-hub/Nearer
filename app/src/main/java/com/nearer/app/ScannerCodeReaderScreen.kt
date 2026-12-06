@@ -119,7 +119,10 @@ internal fun ScannerCodeReaderScreen(onBack: () -> Unit) {
                         if (!resultFound.get()) {
                             val decoded = decodeFrame(image)
                             if (decoded != null && resultFound.compareAndSet(false, true)) {
-                                mainHandler.post { result = decoded }
+                                mainHandler.post {
+                                    result = decoded
+                                    ScannerHistoryStore.record(context, "objects", "QR code scanned", decoded.format.replace('_', ' '))
+                                }
                             }
                         }
                     } finally {
