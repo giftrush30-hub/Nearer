@@ -9,7 +9,7 @@ class StudioFreezeFramePlannerTest {
         assertTrue(StudioFreezeFramePlanner.isSafeDimensions(4_096, 4_096))
         assertFalse(StudioFreezeFramePlanner.isSafeDimensions(4_097, 4_096))
         assertFalse(StudioFreezeFramePlanner.isSafeDimensions(0, 1_080))
-        assertTrue(StudioFreezeFramePlanner.isSafeDimensions(null, null))
+        assertFalse(StudioFreezeFramePlanner.isSafeDimensions(null, null))
         assertTrue(StudioFreezeFramePlanner.isSafeAllocation(64 * 1_024 * 1_024))
         assertFalse(StudioFreezeFramePlanner.isSafeAllocation(64 * 1_024 * 1_024 + 1))
         assertFalse(StudioFreezeFramePlanner.isSafeAllocation(0))
