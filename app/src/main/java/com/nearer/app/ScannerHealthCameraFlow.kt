@@ -92,7 +92,8 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
         hasPermission = granted
         permissionDenied = !granted
     }
-    var promptIndex by remember { mutableIntStateOf(0) }\n    val currentPromptIndex by rememberUpdatedState(promptIndex)
+    var promptIndex by remember { mutableIntStateOf(0) }
+    val currentPromptIndex by rememberUpdatedState(promptIndex)
     var cameraReady by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var liveGuidance by remember { mutableStateOf("Position your face in the camera view.") }
@@ -149,7 +150,12 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                                 currentPromptIndex == 0 -> ScannerFaceActionCheck.evaluate(ScannerFaceAction.LOOK_FORWARD, signals).toGuidanceText()
                                 currentPromptIndex == 1 -> if (kotlin.math.abs(face?.headEulerAngleY ?: 0f) >= 18f) "Head turn seen · return gently to centre" else "Turn your head a little to either side"
                                 currentPromptIndex == 2 -> ScannerFaceActionCheck.evaluate(ScannerFaceAction.SMILE, signals).toGuidanceText()
-                                currentPromptIndex == 4 -> {\n                                    val left = face?.leftEyeOpenProbability\n                                    val right = face?.rightEyeOpenProbability\n                                    if (left != null && right != null && left < 0.25f && right < 0.25f) \"Eyes closed — now open them gently\"\n                                    else ScannerFaceActionCheck.evaluate(ScannerFaceAction.OPEN_EYES, signals).toGuidanceText()\n                                }
+                                currentPromptIndex == 4 -> {
+                                    val left = face?.leftEyeOpenProbability
+                                    val right = face?.rightEyeOpenProbability
+                                    if (left != null && right != null && left < 0.25f && right < 0.25f) "Eyes closed — now open them gently"
+                                    else ScannerFaceActionCheck.evaluate(ScannerFaceAction.OPEN_EYES, signals).toGuidanceText()
+                                }
                                 else -> ScannerFaceGuidance.message(
                                     faceCount = faces.size,
                                     headYawDegrees = face?.headEulerAngleY ?: 0f,
