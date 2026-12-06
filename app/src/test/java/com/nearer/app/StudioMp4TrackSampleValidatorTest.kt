@@ -20,7 +20,8 @@ class StudioMp4TrackSampleValidatorTest {
         val errors = StudioMp4TrackSampleValidator.validate(
             StudioMp4TrackSampleSummary("video/avc", 0, -1L, -1L, true), "video/"
         )
-        assertEquals(3, errors.size)
+        // Empty track + one combined invalid-timestamp diagnostic.
+        assertEquals(2, errors.size)
     }
 
     @Test fun rejectsDuplicateOrOutOfOrderSamples() {
