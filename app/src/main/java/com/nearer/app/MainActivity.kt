@@ -1320,6 +1320,7 @@ class MainActivity : ComponentActivity() {
                     onMarkGroupRead = ::sendGroupReadReceipts,
                     onBroadcast = ::sendCommunityBroadcast,
                     onRemoveGroupMember = ::removeCommunityGroupMember,
+                    onChangeGroupAdminRole = ::changeCommunityAdminRole,
                     onGameInvite = ::inviteToGame,
                     onAcceptGameInvite = ::acceptGameInvite,
                     onRejectGameInvite = ::rejectGameInvite,
@@ -3775,6 +3776,43 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun changeCommunityAdminRole(code: String, peerId: String, makeAdmin: Boolean) {
+        val index = communityGroups.indexOfFirst { it.code == code }
+        if (index < 0) return
+        val group = communityGroups[index]
+        val localId = ChatPrivacyPolicy.normalizePeerId(nearbyTransport?.localIdentityId()) ?: return
+        val target = ChatPrivacyPolicy.normalizePeerId(peerId) ?: return
+        if (ChatPrivacyPolicy.normalizePeerId(group.ownerPeerId) != localId ||
+            target == localId ||
+            group.memberPeerIds.none { ChatPrivacyPolicy.normalizePeerId(it) == target } ||
+            !TrustedPeerKeyStore.hasPinnedPeer(this, target)
+        ) {
+            communityNotice = "Only the group owner can change admin roles for verified members."
+            return
+        }
+        val admins = group.adminPeerIds.mapNotNull(ChatPrivacyPolicy::normalizePeerId).toMutableSet()
+        if (makeAdmin) admins.add(target) else admins.remove(target)
+        val nextAdmins = admins.toList().sorted()
+        if (!CommunityAdminPolicy.validAdminRoster(group.ownerPeerId, nextAdmins, group.memberPeerIds.toSet())) {
+            communityNotice = "That admin change is not valid for this group roster."
+            return
+        }
+        communityGroups[index] = group.copy(adminPeerIds = nextAdmins)
+        if (!persistCommunityData()) {
+            communityGroups[index] = group
+            communityNotice = "The admin role could not be saved. Nothing was changed."
+            return
+        }
+        if (!sendGroupMembers(code)) {
+            communityGroups[index] = group
+            persistCommunityData()
+            communityNotice = "The updated admin role could not be safely queued for every group member. The previous role was restored."
+            return
+        }
+        communityNotice = if (makeAdmin) "Admin role granted. The verified group roster was queued for members."
+            else "Admin role removed. The verified group roster was queued for members."
+    }
+
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null): Boolean {
         val group = communityGroups.firstOrNull { it.code == code } ?: return false
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
@@ -5718,6 +5756,7 @@ private fun NeaRerHome(
     onMarkGroupRead: (String) -> Unit,
     onBroadcast: (String) -> Unit,
     onRemoveGroupMember: (String, String) -> Unit,
+    onChangeGroupAdminRole: (String, String, Boolean) -> Unit,
     onGameInvite: () -> Unit,
     onAcceptGameInvite: () -> Unit,
     onRejectGameInvite: () -> Unit,
@@ -6626,6 +6665,7 @@ private fun NeaRerHome(
                     onJoinGroup = onJoinGroup,
                     onSelectGroup = onSelectGroup,
                     onRemoveGroupMember = onRemoveGroupMember,
+                    onChangeGroupAdminRole = onChangeGroupAdminRole,
                     localPeerId = nearbyIdentityId,
                     profileAbout = profileAbout,
                     profileVisibility = profileVisibility,
