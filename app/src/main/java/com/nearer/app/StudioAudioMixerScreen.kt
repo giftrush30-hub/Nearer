@@ -451,6 +451,10 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                         previewPanProcessor.durationMs = if (track.durationMs > 0L) (track.clipEndMs - track.clipStartMs).coerceAtLeast(1L) else 0L
                                         previewPanProcessor.fadeInMs = track.fadeInMs
                                         previewPanProcessor.fadeOutMs = track.fadeOutMs
+                                        previewPanProcessor.lowGainDb = track.lowGainDb
+                                        previewPanProcessor.midGainDb = track.midGainDb
+                                        previewPanProcessor.highGainDb = track.highGainDb
+                                        previewPanProcessor.reverbMix = track.reverbMix
                                         val clipPreview = MediaItem.Builder().setUri(track.uri).apply {
                                             if (track.durationMs > 0L && track.clipEndMs > track.clipStartMs) {
                                                 setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
@@ -612,14 +616,14 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             )
                             if (effectsExpanded) {
                                 Text("Low sounds  ·  ${track.lowGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Slider(value = track.lowGainDb, onValueChange = { tracks[index] = track.copy(lowGainDb = it); exported = null }, valueRange = -12f..12f)
+                                Slider(value = track.lowGainDb, onValueChange = { tracks[index] = track.copy(lowGainDb = it); exported = null; if (previewUri == track.uri) previewPanProcessor.lowGainDb = it }, valueRange = -12f..12f)
                                 Text("Middle sounds  ·  ${track.midGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Slider(value = track.midGainDb, onValueChange = { tracks[index] = track.copy(midGainDb = it); exported = null }, valueRange = -12f..12f)
+                                Slider(value = track.midGainDb, onValueChange = { tracks[index] = track.copy(midGainDb = it); exported = null; if (previewUri == track.uri) previewPanProcessor.midGainDb = it }, valueRange = -12f..12f)
                                 Text("High sounds  ·  ${track.highGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Slider(value = track.highGainDb, onValueChange = { tracks[index] = track.copy(highGainDb = it); exported = null }, valueRange = -12f..12f)
+                                Slider(value = track.highGainDb, onValueChange = { tracks[index] = track.copy(highGainDb = it); exported = null; if (previewUri == track.uri) previewPanProcessor.highGainDb = it }, valueRange = -12f..12f)
                                 Text("Room echo  ·  ${(track.reverbMix * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Slider(value = track.reverbMix, onValueChange = { tracks[index] = track.copy(reverbMix = it); exported = null }, valueRange = 0f..0.35f)
-                                Text("This preview plays the selected part of your sound. Sound shaping, room effect, left/right balance, fades and speed changes are added to your finished mix.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
+                                Slider(value = track.reverbMix, onValueChange = { tracks[index] = track.copy(reverbMix = it); exported = null; if (previewUri == track.uri) previewPanProcessor.reverbMix = it }, valueRange = 0f..0.35f)
+                                Text("You can hear EQ, room echo, volume, fades and left/right balance while this clip plays. Speed automation is still applied when you export the mix.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
                             }
                             if (track.durationMs > 0L) {
                                 val minClip = StudioAudioClipRangePolicy.MIN_CLIP_MS.coerceAtMost(track.durationMs)
