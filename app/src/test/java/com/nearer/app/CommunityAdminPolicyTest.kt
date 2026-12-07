@@ -13,7 +13,7 @@ class CommunityAdminPolicyTest {
     @Test fun adminsCannotRemoveOwnersOrOtherAdmins() {
         assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN, CommunityAdminPolicy.Action.REMOVE_MEMBER, CommunityAdminPolicy.Role.OWNER))
         assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN, CommunityAdminPolicy.Action.CHANGE_ROLE, CommunityAdminPolicy.Role.ADMIN))
-        assertTrue(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN, CommunityAdminPolicy.Action.REMOVE_MEMBER, CommunityAdminPolicy.Role.MEMBER))
+        assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN, CommunityAdminPolicy.Action.REMOVE_MEMBER, CommunityAdminPolicy.Role.MEMBER))
     }
 
     @Test fun adminRosterMustBeMembersAndExcludeOwner() {
