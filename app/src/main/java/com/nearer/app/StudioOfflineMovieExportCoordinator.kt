@@ -114,7 +114,8 @@ internal object StudioOfflineMovieExportCoordinator {
             StudioFastExportPlanner.canCopyOriginal(
                 StudioFastExportConditions(
                     clipCount = request.clips.size,
-                    isFullLength = fastCopyClip.sourceInMs == 0L &&
+                    isFullLength = !fastCopyClip.isImage && fastCopyClip.sourceDurationMs > 0L &&
+                        fastCopyClip.sourceInMs == 0L &&
                         fastCopyClip.sourceOutMs == fastCopyClip.sourceDurationMs &&
                         fastCopyClip.timelineStartMs == 0L,
                     sourceMimeType = context.contentResolver.getType(Uri.parse(fastCopyClip.sourceUri)),
