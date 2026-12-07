@@ -192,13 +192,13 @@ internal fun NeaRerShareHub(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("NEARER  /  SHARE", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
-                        Text("Share anything.\nStay close.", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp)
+                        Text("Your world.\nOne easy share.", color = ShareWhite, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
                         Text("Send photos, videos, apps and more — with or without internet.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.15f)) {
                                 Text("●", color = ShareMint, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                             }
-                            Text("Nearby sharing  •  Your files stay yours", color = ShareMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                            Text(if (connectedPeers.isNotEmpty()) "${connectedPeers.size} nearby device(s) connected" else "Ready when you are  •  Your files stay yours", color = ShareMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -220,7 +220,7 @@ internal fun NeaRerShareHub(
                         shape = RoundedCornerShape(20.dp), color = ShareGold
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Surface(shape = RoundedCornerShape(13.dp), color = ShareMidnight.copy(alpha = 0.10f)) {
+                            Surface(shape = RoundedCornerShape(14.dp), color = ShareMidnight.copy(alpha = 0.10f)) {
                                 Text("↗", color = ShareMidnight, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -234,7 +234,7 @@ internal fun NeaRerShareHub(
                         shape = RoundedCornerShape(20.dp), color = SharePanel
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Surface(shape = RoundedCornerShape(13.dp), color = ShareWhite.copy(alpha = 0.09f)) {
+                            Surface(shape = RoundedCornerShape(14.dp), color = ShareWhite.copy(alpha = 0.09f)) {
                                 Text("↙", color = ShareMint, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
