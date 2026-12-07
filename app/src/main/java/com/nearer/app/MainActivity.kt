@@ -1947,7 +1947,6 @@ class MainActivity : ComponentActivity() {
         val blocked = blockedChatPeerIds()
         val revision = (prefs.getLong("profile_revision", 0L) + 1L).coerceAtLeast(1L)
         if (!prefs.edit().putLong("profile_revision", revision).commit()) return
-        val visibility = ChatLocalPrivacyStore.profileVisibility(this)
         val trusted = candidates.filter { TrustedPeerKeyStore.hasPinnedPeer(this, it) }.toSet()
         val photo = profilePhotoThumbnailBase64()
         val about = ChatLocalPrivacyStore.profileAbout(this)
@@ -4117,14 +4116,18 @@ class MainActivity : ComponentActivity() {
             return
         }
         pendingCommunityInvites.removeAll { it.code == code }
-        persistCommunityData()
-        communityNotice = "Joining " + invite.groupName + ". Waiting for the verified group roster."
+        if (!persistCommunityData()) {
+            pendingCommunityInvites.add(invite)
+            communityNotice = "Your join request was saved, but this phone could not save the invitation state. It will remain visible."
+        } else communityNotice = "Joining " + invite.groupName + ". Waiting for the verified group roster."
     }
 
     private fun declineCommunityInvite(code: String) {
         pendingCommunityInvites.removeAll { it.code == code }
-        persistCommunityData()
-        communityNotice = "Group invitation declined."
+        if (!persistCommunityData()) {
+            pendingCommunityInvites.add(invite)
+            communityNotice = "The invitation could not be saved as declined. It is still waiting."
+        } else communityNotice = "Group invitation declined."
     }
 
     private fun moderateCommunityMessage(code: String, messageId: String) {
