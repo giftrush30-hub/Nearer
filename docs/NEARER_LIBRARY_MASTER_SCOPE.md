@@ -174,3 +174,32 @@ These are code changes, not yet proof of successful exact-head CI or physical-de
 - Record device model, Android version, app version, free storage, commit SHA and reproducible failures.
 
 **Completion rule:** Library is complete only when P0 and P1 are implemented and tested, P2/deferred work is clearly scoped in-product without misleading placeholders, all rights and safety gates are respected, exact-head CI is green, and the owner-run physical acceptance checklist is recorded. A green build or generated APK alone is not completion.
+
+
+## 4. Premium reading and learning experience — December 2026
+
+The Library must feel like a welcoming reading room rather than a list of technical file controls.
+
+### Motion and book handling
+- Library's Bible and Dictionary shelves use clear book-cover treatments and open with a gentle horizontal entrance.
+- EPUB keeps Readium's animated directional page navigation and accessible table-of-contents controls.
+- PDF pages use a shaded curved-fold transition, direct page-number navigation and horizontal swipe, while retaining Previous/Next controls for accessibility and discoverability.
+- Bible chapter pages retain the existing curved page-turn effect. Horizontal swipe changes chapters in the expected reading direction, including RTL language handling; Previous/Next buttons remain available.
+- Motion is purposeful and short. It must not block reading, cause repeated animation loops, or be the only way to navigate.
+
+### Dictionary as a learning space
+- An opened word should feel like opening a page: headword, sourced pronunciation, part of speech, meaning, examples, source and licence are presented in a clear reading hierarchy.
+- Learners can save a word and attach a private note (maximum 2,000 characters) to remember how they understand it or how they want to use it.
+- Saved words and notes remain local. Missing definitions or pronunciation data must be stated honestly; never invent a meaning, example or audio pronunciation.
+- An installed rights-cleared offline dictionary dataset is required before the app can show a full range of definitions. A generated CI pack is not automatically bundled into the installed app.
+
+### Bible as a study space
+- Make translation comparison, verse bookmarks/highlights, private reflections, reading plans, audio and verified Hebrew/Greek word study discoverable in plain language.
+- Tapping a word opens an original-language study page only when installed source-token alignment supports that exact passage word.
+- Show provenance and copyright/licence notices. Missing or ambiguous lexical mappings must remain clearly unavailable rather than guessed.
+- Nigerian-language Bible editions remain a priority for discovery and rights clearance. A catalogue lead is not a downloadable or redistributable edition until permission is confirmed.
+
+### Visual and device acceptance
+- Use the NeaRer navy-and-gold identity consistently; reserve gold for meaningful emphasis and keep reading pages calm and high-contrast.
+- Review small-screen layouts, larger system text, TalkBack order, reduced-motion behaviour, RTL navigation, page rendering and memory cleanup.
+- CI success is not visual acceptance. A physical Android phone review remains required before calling the premium reading experience complete.
