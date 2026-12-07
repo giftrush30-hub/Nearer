@@ -420,6 +420,13 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
+                    val decodedExpiry = ChatExpiryEnvelope.decode(body, System.currentTimeMillis())
+                    if (decodedExpiry == null) {
+                        chatNotice = "A message with invalid expiry information was rejected."
+                        acknowledge()
+                        return@runOnUiThread
+                    }
+                    val contentBody = decodedExpiry.body
                     val stableSenderId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
                     if (BlockedPeerPolicy.normalize(stableSenderId) == null || isBlockedChatPeer(stableSenderId)) {
                         chatNotice = "A message from an unverified or blocked person was ignored."
@@ -433,8 +440,8 @@ class MainActivity : ComponentActivity() {
                         acknowledge()
                         return@runOnUiThread
                     }
-                    if (!body.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(stableSenderId)) {
-                        if (body.startsWith("NR_")) {
+                    if (!contentBody.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(stableSenderId)) {
+                        if (contentBody.startsWith("NR_")) {
                             chatNotice = "An update from an unknown person was ignored until their contact request is accepted."
                             acknowledge()
                             return@runOnUiThread
@@ -448,27 +455,27 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     var safelyStored = false
-                    if (body.startsWith("NR_TYPING:")) {
+                    if (contentBody.startsWith("NR_TYPING:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
-                        safelyStored = applyIncomingTyping(body.removePrefix("NR_TYPING:"), actorPeerId)
-                    } else if (body.startsWith("NR_DELETE:")) {
+                        safelyStored = applyIncomingTyping(contentBody.removePrefix("NR_TYPING:"), actorPeerId)
+                    } else if (contentBody.startsWith("NR_DELETE:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
-                        safelyStored = applyIncomingChatDelete(body.removePrefix("NR_DELETE:"), actorPeerId)
-                    } else if (body.startsWith("NR_DELETE_ACK:")) {
+                        safelyStored = applyIncomingChatDelete(contentBody.removePrefix("NR_DELETE:"), actorPeerId)
+                    } else if (contentBody.startsWith("NR_DELETE_ACK:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
-                        safelyStored = applyIncomingChatDeleteAcknowledgement(body.removePrefix("NR_DELETE_ACK:"), actorPeerId)
-                    } else if (body.startsWith("NR_READ_RECEIPT:")) {
+                        safelyStored = applyIncomingChatDeleteAcknowledgement(contentBody.removePrefix("NR_DELETE_ACK:"), actorPeerId)
+                    } else if (contentBody.startsWith("NR_READ_RECEIPT:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
-                        safelyStored = applyIncomingChatReadReceipt(body.removePrefix("NR_READ_RECEIPT:"), actorPeerId)
-                    } else if (body.startsWith("NR_REACTION:")) {
+                        safelyStored = applyIncomingChatReadReceipt(contentBody.removePrefix("NR_READ_RECEIPT:"), actorPeerId)
+                    } else if (contentBody.startsWith("NR_REACTION:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
-                        safelyStored = applyIncomingChatReaction(body.removePrefix("NR_REACTION:"), actorPeerId)
-                    } else if (body.startsWith("NR_EDIT:")) {
+                        safelyStored = applyIncomingChatReaction(contentBody.removePrefix("NR_REACTION:"), actorPeerId)
+                    } else if (contentBody.startsWith("NR_EDIT:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
-                        safelyStored = applyIncomingChatEdit(body.removePrefix("NR_EDIT:"), actorPeerId)
-                    } else if (body.startsWith("NR_COMMUNITY:")) {
+                        safelyStored = applyIncomingChatEdit(contentBody.removePrefix("NR_EDIT:"), actorPeerId)
+                    } else if (contentBody.startsWith("NR_COMMUNITY:")) {
                         val senderPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
-                        val communityBody = body.removePrefix("NR_COMMUNITY:")
+                        val communityBody = contentBody.removePrefix("NR_COMMUNITY:")
                         val packet = try { JSONObject(communityBody) } catch (_: Exception) { JSONObject() }
                         val type = packet.optString("type")
                         if (!CommunityIngressPolicy.isValid(communityBody, senderPeerId)) {
@@ -518,6 +525,9 @@ class MainActivity : ComponentActivity() {
                         }
                         safelyStored = accepted && persistCommunityData()
                         }
+                    } else if (decodedExpiry.alreadyExpired) {
+                        safelyStored = true
+                        chatNotice = "An expired message was discarded after reconnecting."
                     } else if (chatMessages.any { it.id == messageId }) {
                         safelyStored = true
                     } else {
@@ -526,13 +536,13 @@ class MainActivity : ComponentActivity() {
                             chatNotice = "A message with invalid reply details was rejected."
                         } else {
                             chatMessages.add(ChatMessage(
-                                messageId, body, outgoing = false, delivery = "Received",
+                                messageId, contentBody, outgoing = false, delivery = "Received",
                                 conversationId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty(),
                                 conversationName = senderName,
                                 replyToMessageId = replyToMessageId,
                                 replyToPreview = replyToPreview,
                                 replyToSender = replyToSender,
-                                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                                expiresAtMillis = decodedExpiry.expiresAtMillis ?: ChatPrivacyPolicy.expiresAtMillis(
                                     System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
                                 )
                             ))
@@ -569,13 +579,20 @@ class MainActivity : ComponentActivity() {
                         acknowledge()
                         return@runOnUiThread
                     }
+                    val decodedExpiry = ChatExpiryEnvelope.decode(body, System.currentTimeMillis())
+                    if (decodedExpiry == null) {
+                        chatNotice = "A message with invalid expiry information was rejected."
+                        acknowledge()
+                        return@runOnUiThread
+                    }
+                    val contentBody = decodedExpiry.body
                     if (!TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, originPeerId)) {
                         chatNotice = "A nearby message from an unverified person was rejected."
                         acknowledge()
                         return@runOnUiThread
                     }
-                    if (!body.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(originPeerId)) {
-                        if (body.startsWith("NR_")) {
+                    if (!contentBody.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(originPeerId)) {
+                        if (contentBody.startsWith("NR_")) {
                             chatNotice = "An update from an unknown person was ignored until their contact request is accepted."
                             acknowledge()
                             return@runOnUiThread
@@ -589,18 +606,21 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     var safelyStored = false
-                    if (body.startsWith("NR_TYPING:")) {
-                        safelyStored = applyIncomingTyping(body.removePrefix("NR_TYPING:"), originPeerId)
-                    } else if (body.startsWith("NR_DELETE:")) {
-                        safelyStored = applyIncomingChatDelete(body.removePrefix("NR_DELETE:"), originPeerId)
-                    } else if (body.startsWith("NR_DELETE_ACK:")) {
-                        safelyStored = applyIncomingChatDeleteAcknowledgement(body.removePrefix("NR_DELETE_ACK:"), originPeerId)
-                    } else if (body.startsWith("NR_READ_RECEIPT:")) {
-                        safelyStored = applyIncomingChatReadReceipt(body.removePrefix("NR_READ_RECEIPT:"), originPeerId)
-                    } else if (body.startsWith("NR_REACTION:")) {
-                        safelyStored = applyIncomingChatReaction(body.removePrefix("NR_REACTION:"), originPeerId)
-                    } else if (body.startsWith("NR_EDIT:")) {
-                        safelyStored = applyIncomingChatEdit(body.removePrefix("NR_EDIT:"), originPeerId)
+                    if (contentBody.startsWith("NR_TYPING:")) {
+                        safelyStored = applyIncomingTyping(contentBody.removePrefix("NR_TYPING:"), originPeerId)
+                    } else if (contentBody.startsWith("NR_DELETE:")) {
+                        safelyStored = applyIncomingChatDelete(contentBody.removePrefix("NR_DELETE:"), originPeerId)
+                    } else if (contentBody.startsWith("NR_DELETE_ACK:")) {
+                        safelyStored = applyIncomingChatDeleteAcknowledgement(contentBody.removePrefix("NR_DELETE_ACK:"), originPeerId)
+                    } else if (contentBody.startsWith("NR_READ_RECEIPT:")) {
+                        safelyStored = applyIncomingChatReadReceipt(contentBody.removePrefix("NR_READ_RECEIPT:"), originPeerId)
+                    } else if (contentBody.startsWith("NR_REACTION:")) {
+                        safelyStored = applyIncomingChatReaction(contentBody.removePrefix("NR_REACTION:"), originPeerId)
+                    } else if (contentBody.startsWith("NR_EDIT:")) {
+                        safelyStored = applyIncomingChatEdit(contentBody.removePrefix("NR_EDIT:"), originPeerId)
+                    } else if (decodedExpiry.alreadyExpired) {
+                        safelyStored = true
+                        chatNotice = "An expired message was discarded after reconnecting."
                     } else if (chatMessages.any { it.id == messageId }) {
                         safelyStored = true
                     } else {
@@ -609,11 +629,11 @@ class MainActivity : ComponentActivity() {
                             chatNotice = "A message with invalid reply details was rejected."
                         } else {
                             chatMessages.add(ChatMessage(
-                                messageId, body, outgoing = false, delivery = "Received",
+                                messageId, contentBody, outgoing = false, delivery = "Received",
                                 conversationId = originPeerId, conversationName = senderName,
                                 replyToMessageId = replyToMessageId, replyToPreview = replyToPreview,
                                 replyToSender = replyToSender,
-                                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                                expiresAtMillis = decodedExpiry.expiresAtMillis ?: ChatPrivacyPolicy.expiresAtMillis(
                                     System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
                                 )
                             ))
@@ -3115,6 +3135,14 @@ class MainActivity : ComponentActivity() {
             return
         }
         val id = UUID.randomUUID().toString()
+        val expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+            System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+        )
+        val wireBody = ChatExpiryEnvelope.encode(body, expiresAtMillis)
+        if (wireBody == null) {
+            chatNotice = "This message is too long to send with its expiry settings."
+            return
+        }
         val targetPeerId = selectedMeshRecipientId ?: hybridConnectedStableId
         if (isBlockedChatPeer(targetPeerId)) {
             chatNotice = "This person is blocked. Unblock them before sending a message."
@@ -3136,9 +3164,7 @@ class MainActivity : ComponentActivity() {
                 conversationName = meshRecipient.displayName,
                 replyToMessageId = replyQuote?.messageId, replyToPreview = replyQuote?.preview,
                 replyToSender = replyQuote?.sender,
-                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
-                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
-                )
+                expiresAtMillis = expiresAtMillis
             ))
             if (!persistMessages()) {
                 chatMessages.removeAll { it.id == id }
@@ -3146,12 +3172,12 @@ class MainActivity : ComponentActivity() {
                 return
             }
             trimChatMessages()
-            var sent = nearbyTransport?.sendMeshMessage(meshRecipient.peerId, body, id, replyQuote) == true
+            var sent = nearbyTransport?.sendMeshMessage(meshRecipient.peerId, wireBody, id, replyQuote) == true
             // Preserve the proven direct-chat path if the new recipient-encrypted route
             // cannot be used for a directly connected peer.
             if (!sent && meshRecipient.isDirect &&
                 meshRecipient.peerId == hybridConnectedStableId && hybridConnectedEndpoint != null) {
-                sent = nearbyTransport?.send(body, id, hybridConnectedEndpoint!!, replyQuote) == true
+                sent = nearbyTransport?.send(wireBody, id, hybridConnectedEndpoint!!, replyQuote) == true
             }
             if (!sent) {
                 val index = chatMessages.indexOfFirst { it.id == id }
@@ -3187,9 +3213,7 @@ class MainActivity : ComponentActivity() {
                 conversationName = nearbyTransport?.displayNameForEndpoint(targetEndpoint).orEmpty(),
                 replyToMessageId = replyQuote?.messageId, replyToPreview = replyQuote?.preview,
                 replyToSender = replyQuote?.sender,
-                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
-                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
-                )
+                expiresAtMillis = expiresAtMillis
             ))
             if (!persistMessages()) {
                 chatMessages.removeAll { it.id == id }
@@ -3197,7 +3221,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             trimChatMessages()
-            if (nearbyTransport?.send(body, id, targetEndpoint, replyQuote) != true) {
+            if (nearbyTransport?.send(wireBody, id, targetEndpoint, replyQuote) != true) {
                 val index = chatMessages.indexOfFirst { it.id == id }
                 if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Failed")
                 persistMessages()
