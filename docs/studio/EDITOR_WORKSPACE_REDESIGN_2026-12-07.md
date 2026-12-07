@@ -1,0 +1,101 @@
+# NeaRer Studio — professional editor workspace redesign
+
+Date: 7 December 2026
+Status: implementation batch in progress; not a claim of complete redesign or device validation.
+
+## Product decision
+
+Rebuild the editing experience around a professional, preview-first workspace inspired by the usability lessons of CapCut and VN, with NeaRer's own navy-and-gold identity. Do not copy their branding or exact screens.
+
+The core rule is: the media being edited must own the screen. Tools are secondary, contextual and organised into compact panels. No editing destination should be a long page of unrelated cards.
+
+## Non-negotiable constraints
+
+- Offline-first. No AI, cloud rendering, account requirement or online dependency for core editing.
+- Preserve the existing local project formats, media references, editing engines, export paths and recovery behaviour unless a separately tested migration is provided.
+- Never delete or overwrite original source media when saving an edit.
+- No silent reduction of source quality to force an export.
+- No APK build or physical-device claim as part of this source batch.
+- Beginner wording first; advanced controls remain available but are grouped and explained.
+- Design for narrow Android phones, system font scaling, portrait and landscape, touch targets and keyboard/system insets.
+- Every visible control must work and report busy, success and failure states honestly.
+
+## Shared editing shell
+
+Every editor should use the same visual grammar:
+
+1. Compact top bar: Back, project/media name, Undo, Redo, Save/Export.
+2. Dominant canvas: video/photo preview or audio waveform/arrangement.
+3. Playback/position row where relevant: play/pause, current time, total time, frame/position controls.
+4. Main editing surface: timeline or adjustment panel.
+5. Contextual tool strip: changes when the selected clip, layer, text, image or audio track changes.
+6. Advanced controls are optional and collapsible; do not mix them into the beginner's first view.
+
+Use the available screen height deliberately. Avoid putting the preview and the full tool catalogue into the same vertically scrolling column. If controls need more room, scroll the control panel independently while keeping the preview visible.
+
+## Movie Studio
+
+### Default view
+- Large preview with stable aspect ratio and fit-to-screen behaviour.
+- Clear play/pause, time readout and undo/redo.
+- A visible clip strip/timeline with horizontal scrolling and pinch/step zoom.
+- Primary actions: Add video/photo, Trim, Split, Text, Music, Save movie.
+- Track labels use plain words: Video, Photos, Words, Music, Voice and Effects.
+- Selection changes the bottom tool panel to the selected item's actions.
+- Landscape mode may allocate more width to the timeline; portrait remains usable.
+
+### Advanced view
+- Multi-track precision timeline, layer ordering, keyframes, masks, colour controls, motion tracking and supported compositing.
+- Advanced controls must not crowd the default workspace.
+- Unsupported preview/export parity must be disclosed before export.
+
+## Photo Studio
+
+- Photo preview occupies the largest available region and is never squeezed into a thumbnail-sized area.
+- Preserve the source aspect ratio using fit-inside by default; allow pinch zoom and a clear fit/reset action.
+- Keep quick looks compact.
+- Put Light, Colour, Crop, Detail and Effects in a scrollable lower tool panel that does not take preview space away unnecessarily.
+- Make before/after comparison, reset, save edited copy and share easy to find.
+- Use a separate copy for export and clearly say the original remains unchanged.
+- For small phones, cap the controls panel height and scroll the controls internally, not the whole editor.
+
+## Audio Studio
+
+- Show a prominent waveform/arrangement timeline, time ruler and playhead.
+- Each track has a readable name, waveform, mute/solo and level controls.
+- Track selection opens contextual trim, fade, volume, left/right position and optional effects.
+- Keep recording/import, play/pause and final mix export visible.
+- Equaliser, reverb, beat grid and tempo automation live under clearly explained advanced controls.
+- Distinguish live preview behaviour from export-only processing.
+
+## Studio home
+
+- A compact, balanced destination chooser for Movie, Audio and Photo, with Graphics clearly marked Coming Soon.
+- Do not turn the home into a long catalogue of repeated descriptive cards.
+- Recent projects and local media are accessible without burying the three primary destinations.
+- Film School and 3D remain discoverable as secondary destinations.
+
+## First implementation in this batch
+
+Photo Studio is being adjusted so the image preview receives more vertical space and the adjustment controls are constrained to a compact independently scrollable panel. This is an initial structural correction, not the full Photo Studio redesign.
+
+## Acceptance gates
+
+### Automated/source validation
+- Kotlin compilation and existing Studio unit tests pass on the exact PR head.
+- No project codec, media permission, autosave, export or file-provider regressions.
+- Photo preview and control layout modifiers compile and do not create unbounded measurement.
+- No Studio screen introduces network or AI dependencies.
+
+### Visual/device validation
+- Review at narrow phone widths and large system text.
+- Confirm preview is meaningfully large in portrait and landscape.
+- Confirm controls remain reachable without covering or collapsing the preview.
+- Test with large and small photos, high-resolution images, revoked URI permission and export failure.
+- Test video timeline gestures and playback on physical Android devices before calling the editor visually complete.
+
+### Integration
+- Audit all open Studio pull requests and Studio-named branches.
+- Compare each branch against current main; do not merge stale or duplicate branches blindly.
+- Reuse validated work only after checking its diff, CI and compatibility with the current project model.
+- Keep this redesign in a dedicated branch and open a reviewable PR; do not push directly to main.
