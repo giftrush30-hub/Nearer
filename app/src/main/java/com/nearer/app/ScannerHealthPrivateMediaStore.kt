@@ -17,7 +17,7 @@ internal class ScannerHealthPrivateMediaStore(private val directory: File) {
     companion object { private const val ALIAS = "nearer.health.media.v1" }
     fun save(source: File, kind: String): String? = runCatching {
         require(source.isFile && source.length() in 1..(20L * 1024L * 1024L))
-        directory.mkdirs()
+        check(directory.mkdirs() || directory.isDirectory)
         val id = UUID.randomUUID().toString()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -26,7 +26,9 @@ internal class ScannerHealthPrivateMediaStore(private val directory: File) {
             .put("id", id).put("kind", kind.take(32))
             .put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .put("data", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-        File(directory, "$id.media").writeText(envelope.toString(), Charsets.UTF_8)
+        ScannerAtomicFile.write(File(directory, "$id.media"), ".media.part") { output ->
+            output.write(envelope.toString().toByteArray(Charsets.UTF_8))
+        }
         id
     }.getOrNull()
 
@@ -49,11 +51,11 @@ internal class ScannerHealthPrivateMediaStore(private val directory: File) {
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
         val plain = cipher.doFinal(encrypted)
         require(plain.isNotEmpty() && plain.size <= 20 * 1024 * 1024)
-        cacheDirectory.mkdirs()
+        check(cacheDirectory.mkdirs() || cacheDirectory.isDirectory)
         val extension = if (kind == "cough-voice") "m4a" else "jpg"
-        File(cacheDirectory, "nearer-health-preview-$id.$extension").apply {
-            writeBytes(plain)
-        }
+        val preview = File(cacheDirectory, "nearer-health-preview-$id.$extension")
+        ScannerAtomicFile.write(preview, ".preview.part") { output -> output.write(plain) }
+        preview
     }.getOrNull()
 
     fun delete(id: String): Boolean {
