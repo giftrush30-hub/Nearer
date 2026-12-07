@@ -1237,13 +1237,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("‹  Studio", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("Movie Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Text("Let’s make your movie.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Put your videos and photos in order, trim the parts you want, add sound and preview your movie as you build it.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         Text("● Your edits are saved on this phone", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        Text("Start with the simple tools. You can explore extra effects whenever you feel ready.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("Start with the simple tools. Explore extra effects whenever you feel ready. Your original media stays untouched; your finished movie is saved separately.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Surface(color = Panel, shape = RoundedCornerShape(13.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(9.dp),
