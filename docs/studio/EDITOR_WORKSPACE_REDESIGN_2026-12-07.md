@@ -113,3 +113,23 @@ These are substantial structural improvements, but not the finished redesign. Th
 - Moved the actual Media3 movie preview above the playhead ruler, seek slider, and frame-step controls. The preview is now the first substantive editing surface after the compact Studio header, rather than showing navigation controls before the image.
 - Kept the timeline navigation and manual mask overlay attached to the same preview/player state; no media source, edit state, or export behavior was intentionally changed.
 - Latest commit: `889423c8c092d0b6c38199509d51e2eb54d6ed8b`. GitHub checks have been created for this commit; at the time of this note the non-emulator checks are queued, and emulator smoke is skipped. No APK or physical-device test was performed.
+
+
+## Major Movie Studio workspace pass
+
+- Replaced the single uninterrupted Movie Studio control catalogue with five focused tool sections: **Clips, Audio, Text, Effects and Export**. The section selector is horizontally scrollable for narrow phones and preserves the selected section while the project remains open.
+- Kept the existing project state and editing actions in their original controls; this is a presentation/organisation change, not a replacement editing engine. Clip arrangement and trim actions remain in Clips; independent audio lanes, music and recorded-sound polish remain in Audio; title and timed caption controls remain in Text; colour, keying, masking, mesh warp, motion tracking, transitions, particles and 3D status remain in Effects; quality, export progress, cancellation and sharing remain in Export.
+- The selected section defaults to Clips so a first-time editor lands on the most common workflow. The persistent preview and clip strip remain above the section selector in the current layout.
+
+## Older Studio branch audit — 2026-12-07
+
+- Audited PR #509 (independent movie audio lanes). Its original adapter/test and export wiring are already represented on current main, with later hardening such as duration bounds, fades and stereo pan. No wholesale cherry-pick is needed.
+- The substantive Movie Studio capabilities from PRs #510, #519, #523 and #527 are already merged to main (timeline/export completion, fades/pan, freeze-frame capture and independent audio-lane export coverage).
+- PR #535 is 55 commits behind current main and diverged. Its Movie Studio differences are plain-language labels and guidance already substantially represented by current main or this redesign; it does not contain a missing movie-editing engine feature to merge. Its audio/Film School/3D design refinements should be considered separately and selectively, not merged wholesale.
+- PR #532 is also stale/diverged and removes Scanner sources; it must not be merged as-is. Its small Studio presentation changes are superseded.
+- Closed, unmerged Studio design branches #520, #528, #529 and #530 are stale variants of earlier home/editor wording and layout work. The current mainline and this active workspace redesign supersede them; no feature-bearing Movie Studio implementation was found that should be copied blindly.
+
+## Validation status for the tabbed workspace
+
+- Latest tabbed-workspace commit: pending CI result. The tabs are Compose UI state only and do not alter the saved movie project format.
+- No APK build, emulator claim, or physical-device validation is made. The editor still needs visual review at narrow phone sizes, larger font settings, and with long project names / many tracks.
