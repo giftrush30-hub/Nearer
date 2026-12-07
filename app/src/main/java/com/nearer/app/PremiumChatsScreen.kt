@@ -874,12 +874,12 @@ private fun PremiumChatsInboxScreen(
                             )
                             Text(
                                 when {
-                                    id in mutedIds -> "MUTED"
+                                    ChatMutePolicy.isMuted(id, mutedIds) -> "MUTED"
                                     recipient?.isDirect == true -> "NEARBY"
                                     recipient != null -> "VIA OTHERS"
                                     else -> "SAVED"
                                 },
-                                color = if (id in mutedIds) Muted else if (recipient != null) NeaRerPalette.Mint else Muted,
+                                color = if (ChatMutePolicy.isMuted(id, mutedIds)) Muted else if (recipient != null) NeaRerPalette.Mint else Muted,
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold
                             )
