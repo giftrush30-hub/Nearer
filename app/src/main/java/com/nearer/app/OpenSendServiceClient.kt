@@ -32,8 +32,7 @@ internal class OpenSendServiceClient(context: Context) : Closeable {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val local = service as? OpenSendForegroundService.LocalBinder
             if (local == null) {
-                binding = false
-                stateCallback?.invoke(null, "NeaRer could not connect to its background sharing service.")
+                clearDeadBinding("NeaRer could not connect to its background sharing service.")
                 return
             }
             binder = local
@@ -50,9 +49,18 @@ internal class OpenSendServiceClient(context: Context) : Closeable {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            // Android may reconnect this binding automatically, so keep bound=true.
             binder = null
             binding = false
             stateCallback?.invoke(null, "The background sharing service disconnected. Reopen Share to reconnect.")
+        }
+
+        override fun onBindingDied(name: ComponentName?) {
+            clearDeadBinding("The background sharing connection ended. Reopen Share to reconnect.")
+        }
+
+        override fun onNullBinding(name: ComponentName?) {
+            clearDeadBinding("NeaRer's background sharing service did not provide a connection.")
         }
     }
 
@@ -87,6 +95,18 @@ internal class OpenSendServiceClient(context: Context) : Closeable {
         } catch (_: Exception) {
             OpenSendForegroundService.stop(appContext)
         }
+    }
+
+    @Synchronized
+    private fun clearDeadBinding(message: String) {
+        try { binder?.removeListener(listener) } catch (_: Exception) { }
+        if (bound) {
+            try { appContext.unbindService(connection) } catch (_: Exception) { }
+        }
+        binder = null
+        bound = false
+        binding = false
+        stateCallback?.invoke(null, message)
     }
 
     private fun ensureBound() {
