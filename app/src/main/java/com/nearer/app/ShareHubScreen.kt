@@ -1386,15 +1386,37 @@ private fun formatShareBytes(bytes: Long): String = when {
 @Composable
 internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> Unit, onOpenFile: (ReceivedFile) -> Unit) {
     var search by remember(files) { mutableStateOf("") }
-    val visibleFiles = remember(files, search) {
-        if (search.isBlank()) files else files.filter { it.displayName.contains(search.trim(), ignoreCase = true) }
+    var category by remember(files) { mutableStateOf("All") }
+    var sortMode by remember(files) { mutableStateOf("Newest") }
+    fun matchesCategory(item: ReceivedFile): Boolean {
+        if (category == "All") return true
+        if (category == "Apps") return item.isAppBundle
+        if (item.isAppBundle) return false
+        val extension = item.file.extension.lowercase()
+        return when (category) {
+            "Photos" -> extension in setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp")
+            "Videos" -> extension in setOf("mp4", "mkv", "webm", "3gp", "mov", "avi")
+            "Audio" -> extension in setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus")
+            "Documents" -> extension in setOf("pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "ppt", "pptx", "epub")
+            else -> true
+        }
+    }
+    val visibleFiles = remember(files, search, category, sortMode) {
+        files.filter { matchesCategory(it) && (search.isBlank() || it.displayName.contains(search.trim(), ignoreCase = true)) }
+            .let { items ->
+                when (sortMode) {
+                    "Name" -> items.sortedBy { it.displayName.lowercase() }
+                    "Largest" -> items.sortedByDescending { if (it.file.exists()) it.file.length() else -1L }
+                    else -> items.sortedByDescending { if (it.file.exists()) it.file.lastModified() else -1L }
+                }
+            }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Button(onClick = onBack, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = SharePanel, contentColor = ShareWhite)) { Text("←  Back to Share") }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("YOUR RECEIVED FILES", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             Text("Files on this phone.", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Open something you have received with NeaRer. These are files currently listed on this device.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Open files saved by NeaRer. They stay on this phone.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
         }
         if (files.isEmpty()) {
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
@@ -1414,14 +1436,44 @@ internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> 
                 placeholder = { Text("Search received files", color = ShareMuted) },
                 label = { Text("Find a file") }
             )
-            Text("Showing ${visibleFiles.size} of ${files.size} file(s)", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                listOf("All", "Photos", "Videos", "Audio", "Apps", "Documents").forEach { option ->
+                    Surface(
+                        modifier = Modifier.clickable { category = option },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (category == option) ShareGold.copy(alpha = 0.17f) else SharePanel
+                    ) {
+                        Text(option, color = if (category == option) ShareGold else ShareMuted,
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${visibleFiles.size} of ${files.size} files", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Sort", color = ShareMuted, fontSize = 10.sp)
+                listOf("Newest", "Name", "Largest").forEach { option ->
+                    TextButton(onClick = { sortMode = option }) {
+                        Text(option, color = if (sortMode == option) ShareGold else ShareMuted, fontSize = 10.sp,
+                            fontWeight = if (sortMode == option) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
             if (visibleFiles.isEmpty()) {
                 Surface(shape = RoundedCornerShape(18.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
-                    Text("No received file matches that name. Try a shorter search.", color = ShareMuted, fontSize = 12.sp, modifier = Modifier.padding(17.dp))
+                    Text("No files match this filter. Try another category or search.", color = ShareMuted, fontSize = 12.sp, modifier = Modifier.padding(17.dp))
                 }
             }
             visibleFiles.forEach { item ->
                 val exists = item.file.exists() && item.file.isFile
+                val fileSize = if (exists) formatShareBytes(item.file.length()) else "File is no longer available here"
+                val modified = if (exists && item.file.lastModified() > 0L) {
+                    java.text.SimpleDateFormat("d MMM yyyy · HH:mm", java.util.Locale.getDefault())
+                        .format(java.util.Date(item.file.lastModified()))
+                } else null
                 Surface(shape = RoundedCornerShape(17.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                         Surface(shape = RoundedCornerShape(12.dp), color = ShareMidnight) {
@@ -1429,7 +1481,8 @@ internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> 
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(item.displayName, color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                            Text(if (exists) formatShareBytes(item.file.length()) else "File is no longer available here", color = if (exists) ShareMuted else ShareGold, fontSize = 10.sp)
+                            Text(fileSize, color = if (exists) ShareMuted else ShareGold, fontSize = 10.sp)
+                            if (modified != null) Text(modified, color = ShareMuted, fontSize = 9.sp)
                         }
                         Button(onClick = { onOpenFile(item) }, enabled = exists, shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)) { Text("Open") }
                     }
