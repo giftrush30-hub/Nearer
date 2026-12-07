@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -265,41 +267,47 @@ internal fun NeaRerShareHub(
             var selectedGroupPeers by remember(connectedPeers.keys) { mutableStateOf(emptySet<String>()) }
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("SHARE WITH PEOPLE NEARBY", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-                    Text("One share. More people.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Choose who should receive these files. Each person can accept separately, and you can follow every transfer.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                    connectedPeers.toList().sortedBy { it.second }.forEach { (endpointId, peerName) ->
-                        val peerSelected = endpointId in selectedGroupPeers
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (peerSelected) ShareGold.copy(alpha = 0.10f) else ShareMidnight,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Text("Share with nearby people", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose the phones that should receive your files.", color = ShareMuted, fontSize = 11.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        connectedPeers.toList().sortedBy { it.second }.forEach { (endpointId, peerName) ->
+                            val peerSelected = endpointId in selectedGroupPeers
+                            Surface(
+                                modifier = Modifier.clickable {
+                                    selectedGroupPeers = if (peerSelected) selectedGroupPeers - endpointId
+                                    else selectedGroupPeers + endpointId
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (peerSelected) ShareGold.copy(alpha = 0.16f) else ShareMidnight
                             ) {
-                                Surface(shape = RoundedCornerShape(13.dp), color = SharePanel, modifier = Modifier.size(40.dp)) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Text(peerName.trim().firstOrNull()?.uppercase() ?: "N", color = ShareGold, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                    }
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Text(
+                                        peerName.trim().firstOrNull()?.uppercase() ?: "N",
+                                        color = ShareGold,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        peerName,
+                                        color = ShareWhite,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        if (peerSelected) "✓" else "+",
+                                        color = if (peerSelected) ShareMint else ShareMuted,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(peerName, color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.14f)) {
-                                            Text("●", color = ShareMint, fontSize = 7.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
-                                        }
-                                        Text("Connected and ready", color = ShareMint, fontSize = 10.sp)
-                                    }
-                                }
-                                Checkbox(
-                                    checked = peerSelected,
-                                    onCheckedChange = { checked ->
-                                        selectedGroupPeers = if (checked) selectedGroupPeers + endpointId else selectedGroupPeers - endpointId
-                                    }
-                                )
                             }
                         }
                     }
@@ -309,7 +317,7 @@ internal fun NeaRerShareHub(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                    ) { Text("Choose files to send", fontWeight = FontWeight.Bold) }
+                    ) { Text("Choose files for ${selectedGroupPeers.size} phone(s)", fontWeight = FontWeight.Bold) }
                 }
             }
         }
