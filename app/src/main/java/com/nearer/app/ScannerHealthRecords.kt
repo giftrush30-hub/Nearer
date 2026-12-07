@@ -31,7 +31,7 @@ internal class ScannerHealthRecordStore(private val directory: File) {
 
     fun save(record: ScannerHealthRecord): Boolean = runCatching {
         require(record.id.matches(Regex("[A-Za-z0-9-]{1,80}"))) { "Invalid record ID" }
-        directory.mkdirs()
+        check(directory.mkdirs() || directory.isDirectory)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val payload = JSONObject()
@@ -42,7 +42,9 @@ internal class ScannerHealthRecordStore(private val directory: File) {
         val envelope = JSONObject()
             .put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .put("data", Base64.encodeToString(cipher.doFinal(payload), Base64.NO_WRAP))
-        File(directory, "${record.id}.health").writeText(envelope.toString(), Charsets.UTF_8)
+        ScannerAtomicFile.write(File(directory, "${record.id}.health"), ".health.part") { output ->
+            output.write(envelope.toString().toByteArray(Charsets.UTF_8))
+        }
         true
     }.getOrDefault(false)
 

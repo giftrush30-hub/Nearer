@@ -3,9 +3,6 @@ package com.nearer.app
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 internal object ScannerDocumentCleanup {
     private const val MAX_EDGE = 2400
@@ -38,15 +35,8 @@ internal object ScannerDocumentCleanup {
                 for (x in row.indices) row[x] = adjustTextContrast(row[x])
                 output.setPixels(row, 0, source.width, 0, y, source.width, 1)
             }
-            val temp = File(file.parentFile, file.nameWithoutExtension + ".clean.part")
-            try {
-                FileOutputStream(temp).use { stream ->
-                    check(output.compress(Bitmap.CompressFormat.JPEG, 92, stream)) { "The improved page could not be saved." }
-                    stream.fd.sync()
-                }
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            } finally {
-                if (temp.exists()) temp.delete()
+            ScannerAtomicFile.write(file, ".clean.part") { stream ->
+                check(output.compress(Bitmap.CompressFormat.JPEG, 92, stream)) { "The improved page could not be saved." }
             }
         } finally {
             source.recycle()

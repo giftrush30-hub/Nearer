@@ -17,9 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,16 +60,12 @@ internal object ScannerDocumentCropper {
         } finally {
             source.recycle()
         }
-        val temporary = File(file.parentFile, file.nameWithoutExtension + ".crop.part")
         try {
-            FileOutputStream(temporary).use { output ->
+            ScannerAtomicFile.write(file, ".crop.part") { output ->
                 check(cropped.compress(Bitmap.CompressFormat.JPEG, 94, output)) { "The cropped page could not be saved." }
-                output.fd.sync()
             }
-            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } finally {
             cropped.recycle()
-            if (temporary.exists()) temporary.delete()
         }
     }
 }

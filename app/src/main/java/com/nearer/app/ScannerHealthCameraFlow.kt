@@ -340,12 +340,14 @@ internal fun ScannerHealthCameraFlow(onClose: () -> Unit) {
                 ) { Text(if (captureBusy) "CAPTURING…" else prompt.captureLabel) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
-                        onClick = { if (promptIndex > 0) promptIndex -= 1 else onClose() },
+                        onClick = { if (!captureBusy) { if (promptIndex > 0) promptIndex -= 1 else onClose() } },
+                        enabled = !captureBusy,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
                     ) { Text("BACK") }
                     Button(
-                        onClick = { if (promptIndex < healthCameraPrompts.lastIndex) promptIndex += 1 else finished = true },
+                        onClick = { if (!captureBusy) { if (promptIndex < healthCameraPrompts.lastIndex) promptIndex += 1 else finished = true } },
+                        enabled = !captureBusy,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
                     ) { Text("SKIP STEP") }
