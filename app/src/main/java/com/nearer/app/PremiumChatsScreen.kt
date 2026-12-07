@@ -879,7 +879,7 @@ private fun PremiumChatsInboxScreen(
                                     recipient != null -> "VIA OTHERS"
                                     else -> "SAVED"
                                 },
-                                color = if (recipient != null) NeaRerPalette.Mint else Muted,
+                                color = if (id in mutedIds) Muted else if (recipient != null) NeaRerPalette.Mint else Muted,
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold
                             )
