@@ -1027,6 +1027,7 @@ The current Share-only presentation work is isolated in draft PR #577:
 - six compact file-category tiles with consistent lightweight line icons;
 - recent transfers, received files and history shortcuts combined into one activity panel;
 - advanced folder, computer, app and NeaRer hand-off options grouped under one “More ways to share” disclosure;
+- expanded advanced options now open as a compact four-tile launcher (Phone folders, Computer, Share NeaRer, Share apps), with only the selected detail panel shown; active computer-sharing sessions remain visible;
 - File Centre categories grouped into common and secondary sets, with sorting collapsed until requested;
 - a compact file-selection header and persistent send basket, with a review step showing selected files and sizes before sending.
 
