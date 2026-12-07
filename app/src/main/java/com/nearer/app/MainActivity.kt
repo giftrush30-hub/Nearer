@@ -3855,7 +3855,7 @@ class MainActivity : ComponentActivity() {
                 ChatPrivacyPolicy.normalizePeerId(it) == normalizedTarget
             }) }
         if (updated == null) {
-            communityNotice = "Only the group owner can remove a member, and the owner cannot remove themselves."
+            communityNotice = "The owner can remove any member. An admin can remove ordinary members, but not the owner or another admin."
             return
         }
 
@@ -3870,9 +3870,10 @@ class MainActivity : ComponentActivity() {
         }
 
         val removalPacket = JSONObject()
-            .put("type", "group_removed")
+            .put("type", "group_member_removed")
             .put("code", code)
-            .put("ownerPeerId", normalizedLocal)
+            .put("ownerPeerId", group.ownerPeerId)
+            .put("actorPeerId", normalizedLocal)
             .put("memberPeerId", normalizedTarget)
         val removalQueued = nearbyTransport?.sendDurableToPeerIds(
             "NR_COMMUNITY:$removalPacket",
@@ -4129,7 +4130,8 @@ class MainActivity : ComponentActivity() {
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null): Boolean {
         val group = communityGroups.firstOrNull { it.code == code } ?: return false
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
-        if (!CommunityGroupPolicy.canManageGroup(group, localPeerId)) return false
+        val localRole = CommunityAdminPolicy.roleFor(localPeerId, group.ownerPeerId, group.adminPeerIds.toSet())
+        if (localRole != CommunityAdminPolicy.Role.OWNER && localRole != CommunityAdminPolicy.Role.ADMIN) return false
         val requested = (targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId
         val recipients = allowedChatRecipients(requested)
         if (recipients.isEmpty()) return requested.isEmpty()
@@ -4275,6 +4277,35 @@ class MainActivity : ComponentActivity() {
                                     communityNotice = "The join request could not be saved. The previous group roster was restored."
                                 }
                             }
+                        }
+                    }
+                }
+                "group_member_removed" -> {
+                    val i = communityGroups.indexOfFirst { it.code == code }
+                    val senderId = NeaRerIdentity.normalize(senderPeerId)
+                    val localId = nearbyTransport?.localIdentityId().orEmpty()
+                    val targetId = NeaRerIdentity.normalize(packet.optString("memberPeerId"))
+                    val ownerId = NeaRerIdentity.normalize(packet.optString("ownerPeerId"))
+                    val actorId = NeaRerIdentity.normalize(packet.optString("actorPeerId"))
+                    if (i >= 0 && senderId != null && senderId == actorId &&
+                        ownerId == NeaRerIdentity.normalize(communityGroups[i].ownerPeerId) &&
+                        targetId == NeaRerIdentity.normalize(localId) &&
+                        TrustedPeerKeyStore.hasPinnedPeer(this, senderId)
+                    ) {
+                        val group = communityGroups[i]
+                        val actorRole = CommunityAdminPolicy.roleFor(senderId, group.ownerPeerId, group.adminPeerIds.toSet())
+                        val targetRole = CommunityAdminPolicy.roleFor(localId, group.ownerPeerId, group.adminPeerIds.toSet())
+                        if (CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.REMOVE_MEMBER, targetRole)) {
+                            val previousMessages = communityMessages.filter { it.groupCode == code }
+                            val previousTools = communityTools.filter { it.groupCode == code }
+                            communityGroups.removeAt(i)
+                            communityMessages.removeAll { it.groupCode == code }
+                            communityTools.removeAll { it.groupCode == code }
+                            if (!persistCommunityData()) {
+                                communityGroups.add(i.coerceIn(0, communityGroups.size), group)
+                                communityMessages.addAll(previousMessages)
+                                communityTools.addAll(previousTools)
+                            } else communityNotice = "A group admin or owner removed this phone from the group."
                         }
                     }
                 }
