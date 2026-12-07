@@ -215,12 +215,13 @@ internal fun NeaRerAvatarBadge(
         modifier = modifier
             .graphicsLayer {
                 rotationZ = swayState.value
-                translationY = (breathState.value - 0.5f) * 0.8f
+                translationY = (breathState.value - 0.5f) * 1.2f
             }
             .clip(CircleShape)
     ) {
-        val eyeOpen = 1f - (blinkState.value * 0.97f)
+        val eyeOpen = (1f - blinkState.value).coerceIn(0f, 1f)
         val breath = breathState.value
+        val shoulderLift = (breath - 0.5f) * h * 0.008f
         val expression = expressionState.value
         val gazeOffset = if (animateMotion) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
         val w = size.width
@@ -254,17 +255,17 @@ internal fun NeaRerAvatarBadge(
         // Shoulders and neck use a natural bust crop rather than toy-like blocks.
         val shoulders = Path().apply {
             moveTo(w * 0.02f, h)
-            cubicTo(w * 0.05f, h * 0.78f, w * 0.27f, h * 0.70f, w * 0.39f, h * 0.70f)
-            lineTo(w * 0.61f, h * 0.70f)
-            cubicTo(w * 0.77f, h * 0.70f, w * 0.96f, h * 0.80f, w * 0.99f, h)
+            cubicTo(w * 0.05f, h * 0.78f - shoulderLift, w * 0.27f, h * 0.70f - shoulderLift, w * 0.39f, h * 0.70f - shoulderLift)
+            lineTo(w * 0.61f, h * 0.70f - shoulderLift)
+            cubicTo(w * 0.77f, h * 0.70f - shoulderLift, w * 0.96f, h * 0.80f - shoulderLift, w * 0.99f, h)
             close()
         }
         drawPath(shoulders, brush = Brush.verticalGradient(listOf(avatar.outfit.copy(red = (avatar.outfit.red + 0.10f).coerceAtMost(1f), green = (avatar.outfit.green + 0.10f).coerceAtMost(1f), blue = (avatar.outfit.blue + 0.10f).coerceAtMost(1f)), avatar.outfit, avatar.outfit.copy(red = (avatar.outfit.red * 0.72f), green = (avatar.outfit.green * 0.72f), blue = (avatar.outfit.blue * 0.72f))), startY = h * 0.70f, endY = h))
         val lapel = Path().apply {
-            moveTo(w * 0.34f, h * 0.76f)
+            moveTo(w * 0.34f, h * 0.76f - shoulderLift)
             lineTo(w * 0.50f, h * 0.91f)
-            lineTo(w * 0.66f, h * 0.76f)
-            cubicTo(w * 0.60f, h * 0.73f, w * 0.40f, h * 0.73f, w * 0.34f, h * 0.76f)
+            lineTo(w * 0.66f, h * 0.76f - shoulderLift)
+            cubicTo(w * 0.60f, h * 0.73f - shoulderLift, w * 0.40f, h * 0.73f - shoulderLift, w * 0.34f, h * 0.76f - shoulderLift)
             close()
         }
         drawPath(lapel, Color.White.copy(alpha = 0.12f))
@@ -280,8 +281,8 @@ internal fun NeaRerAvatarBadge(
         val neck = Path().apply {
             moveTo(w * 0.41f, h * 0.58f)
             lineTo(w * 0.59f, h * 0.58f)
-            lineTo(w * 0.62f, h * 0.76f)
-            cubicTo(w * 0.55f, h * 0.82f, w * 0.45f, h * 0.82f, w * 0.38f, h * 0.76f)
+            lineTo(w * 0.62f, h * 0.76f - shoulderLift)
+            cubicTo(w * 0.55f, h * 0.82f - shoulderLift, w * 0.45f, h * 0.82f - shoulderLift, w * 0.38f, h * 0.76f - shoulderLift)
             close()
         }
         drawPath(neck, skinShade)
@@ -620,8 +621,19 @@ internal fun NeaRerAvatarBadge(
             cubicTo(w * 0.595f, h * 0.435f + eyeHalfHeight, w * 0.545f, h * 0.435f + eyeHalfHeight, w * 0.525f, h * 0.435f)
             close()
         }
-        drawPath(leftEye, Color(0xFFFFF5EA))
-        drawPath(rightEye, Color(0xFFFFF5EA))
+        if (eyeOpen > 0.08f) {
+            drawPath(leftEye, Color(0xFFFFF5EA))
+            drawPath(rightEye, Color(0xFFFFF5EA))
+        } else {
+            // A fully closed lid line makes the blink read clearly instead of leaving pin-dot eyes.
+            val closedLid = Path().apply {
+                moveTo(w * 0.385f, h * 0.435f)
+                quadraticTo(w * 0.43f, h * 0.448f, w * 0.475f, h * 0.435f)
+                moveTo(w * 0.525f, h * 0.435f)
+                quadraticTo(w * 0.57f, h * 0.448f, w * 0.615f, h * 0.435f)
+            }
+            drawPath(closedLid, Color(0xFF49352F), style = Stroke(width = w * 0.012f))
+        }
         val irisSize = if (avatar.eyeShape == 1) 0.017f else 0.015f
         drawCircle(eyeColor, w * irisSize * eyeOpen, Offset(w * 0.438f + gazeOffset, h * 0.436f))
         drawCircle(eyeColor, w * irisSize * eyeOpen, Offset(w * 0.562f + gazeOffset, h * 0.436f))
