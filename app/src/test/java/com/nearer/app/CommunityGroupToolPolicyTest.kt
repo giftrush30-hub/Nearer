@@ -51,4 +51,11 @@ class CommunityGroupToolPolicyTest {
         assertNotNull(CommunityGroupToolPolicy.decode(CommunityGroupToolPolicy.encode(poll), members))
         assertNull(CommunityGroupToolPolicy.decode(CommunityGroupToolPolicy.encode(poll), setOf("ADMIN", member)))
     }
+    @Test fun groupInvitationsAreBoundToAuthenticatedSenderAndLocalRecipient() {
+        assertTrue(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "ADMIN", "NEW_PEER", "admin", "new_peer", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "ADMIN", "OTHER", "admin", "new_peer", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "ADMIN", "NEW_PEER", "spoofed", "new_peer", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("bad", "Book club", owner, "ADMIN", "NEW_PEER", "admin", "new_peer", 100L))
+    }
+
 }
