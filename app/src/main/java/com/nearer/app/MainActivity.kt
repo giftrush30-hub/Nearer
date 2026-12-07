@@ -1033,6 +1033,7 @@ class MainActivity : ComponentActivity() {
     private val communityDeliveryRefs = ConcurrentHashMap<String, CommunityDeliveryRef>()
     // Prevent community writes from replacing the persisted snapshot before async restore finishes.
     private var communityRestorePending = true
+    private var communityToolsRestorePending = true
     private var communityDataDirty = false
     private var selectedCommunityCode by mutableStateOf<String?>(null)
     private var communityNotice by mutableStateOf("Create or join a nearby group.")
@@ -3526,7 +3527,7 @@ class MainActivity : ComponentActivity() {
 
 
     private fun persistCommunityData(): Boolean {
-        if (communityRestorePending) {
+        if (communityRestorePending || communityToolsRestorePending) {
             communityDataDirty = true
             return false
         }
@@ -3627,6 +3628,10 @@ class MainActivity : ComponentActivity() {
             communityTools.addAll(restored.first)
             pendingCommunityInvites.clear()
             pendingCommunityInvites.addAll(restored.second)
+            communityToolsRestorePending = false
+            if (communityDataDirty && !persistCommunityData()) {
+                communityNotice = "Some group changes are waiting to be saved on this phone."
+            }
         }
     }
 
