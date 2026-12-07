@@ -29,7 +29,7 @@ internal fun ScannerMeasureScreen(onBack: () -> Unit) {
     var result by remember { mutableStateOf<ScannerReferenceMeasurement?>(null) }
     var message by remember { mutableStateOf("Measure both widths in the same photo, on the same flat surface.") }
     Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("SPACE & MEASUREMENT", color = NeaRerPalette.Gold, fontSize = 11.sp)
+        Text("SPACE & MEASURE", color = NeaRerPalette.Gold, fontSize = 11.sp)
         Text("Estimate a size from a photo", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
         Text("Use an object with a known size as a guide. Count its image width in pixels, then count the object you want to estimate. Both must be at the same distance from the camera.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
