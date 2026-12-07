@@ -12,7 +12,9 @@ internal object ChatProfileSyncPolicy {
         val displayName: String,
         val about: String?,
         val photoBase64: String?,
-        val revision: Long
+        val revision: Long,
+        val aboutVisible: Boolean = true,
+        val photoVisible: Boolean = true
     )
 
     fun encode(profile: Profile): String? {
@@ -29,6 +31,8 @@ internal object ChatProfileSyncPolicy {
             .put("displayName", name)
             .put("about", about ?: JSONObject.NULL)
             .put("photo", photo ?: JSONObject.NULL)
+            .put("aboutVisible", profile.aboutVisible)
+            .put("photoVisible", profile.photoVisible)
             .put("revision", profile.revision)
         return packet.toString().takeIf { it.length <= 3_900 }
     }
@@ -47,8 +51,10 @@ internal object ChatProfileSyncPolicy {
         if (photo != null && (photo.length !in 4..MAX_PHOTO_BASE64_LENGTH ||
                 !photo.matches(Regex("[A-Za-z0-9+/=]+")))) return null
         val revision = packet.optLong("revision", 0L)
-        if (revision <= 0L) return null
-        return Profile(owner, name, about, photo, revision)
+        if (revision <= 0L || !packet.has("aboutVisible") || !packet.has("photoVisible")) return null
+        return Profile(owner, name, about, photo, revision,
+            aboutVisible = packet.optBoolean("aboutVisible", false),
+            photoVisible = packet.optBoolean("photoVisible", false))
     }
 
     fun mayReplace(currentRevision: Long, incomingRevision: Long): Boolean =
