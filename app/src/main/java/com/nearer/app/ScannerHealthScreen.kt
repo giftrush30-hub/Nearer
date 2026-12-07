@@ -38,7 +38,7 @@ import java.util.concurrent.atomic.AtomicReference
 @Composable
 internal fun ScannerHealthScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    var guidedSession by remember { mutableStateOf(ScannerGuidedSessionState()) }
     var showGuidedCamera by remember { mutableStateOf(false) }
     var showPulseCheck by remember { mutableStateOf(false) }
     var showAudioCheck by remember { mutableStateOf(false) }
@@ -68,7 +68,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
             offlineVoiceReady = false
         }
     }
-    var stepIndex by remember { mutableIntStateOf(0) }
+    val stepIndex = guidedSession.stepIndex
     var breathing by remember { mutableStateOf(false) }
     var secondsLeft by remember { mutableIntStateOf(30) }
     var breathCount by remember { mutableIntStateOf(0) }
@@ -92,7 +92,12 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
         }
     }
 
-    val selected = ScannerHealthGuides.find(selectedId.orEmpty())
+    val selected = if (guidedSession.stage == ScannerGuidedSessionStage.ACTIVE) ScannerHealthGuides.find(guidedSession.guideId.orEmpty()) else null
+    val pausedGuide = if (guidedSession.stage == ScannerGuidedSessionStage.PAUSED) ScannerHealthGuides.find(guidedSession.guideId.orEmpty()) else null
+    fun startGuide(guideId: String) {
+        val guide = ScannerHealthGuides.find(guideId) ?: return
+        guidedSession = ScannerGuidedSessionReducer.reduce(guidedSession, ScannerGuidedSessionAction.Start(guide.id, guide.steps.size))
+    }
     Column(
         modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -135,18 +140,52 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
         }
 
         if (selected == null) {
+            if (pausedGuide != null) {
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("YOUR CHECK IS PAUSED", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                        Text(pausedGuide.title, color = NeaRerPalette.TextPrimary, fontSize = 16.sp)
+                        Text("You stopped at step ${stepIndex + 1} of ${pausedGuide.steps.size}. You can continue where you left off.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { guidedSession = ScannerGuidedSessionReducer.reduce(guidedSession, ScannerGuidedSessionAction.Resume) },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                            ) { Text("CONTINUE CHECK") }
+                            Button(
+                                onClick = { guidedSession = ScannerGuidedSessionReducer.reduce(guidedSession, ScannerGuidedSessionAction.Finish) },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)
+                            ) { Text("END CHECK") }
+                        }
+                    }
+                }
+            }
+            if (guidedSession.stage == ScannerGuidedSessionStage.COMPLETED) {
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("GUIDED CHECK COMPLETED", color = NeaRerPalette.Mint, fontSize = 11.sp)
+                        Text("You reached the end of the steps. This is a guided observation, not a medical diagnosis.", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
+                        Button(
+                            onClick = { guidedSession = ScannerGuidedSessionReducer.reduce(guidedSession, ScannerGuidedSessionAction.Finish) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                        ) { Text("BACK TO HEALTH CHECKS") }
+                    }
+                }
+            }
             Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("CHOOSE AN AREA TO CHECK", color = NeaRerPalette.Gold, fontSize = 11.sp)
                     Text("Start with the area you want to look at. These are guided observations, not diagnoses.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = { selectedId = "face-skin"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("FACE", fontSize = 9.sp) }
-                        Button(onClick = { selectedId = "eyes"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("EYES", fontSize = 9.sp) }
-                        Button(onClick = { selectedId = "mouth"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("MOUTH", fontSize = 9.sp) }
+                        Button(onClick = { startGuide("face-skin") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("FACE", fontSize = 9.sp) }
+                        Button(onClick = { startGuide("eyes") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("EYES", fontSize = 9.sp) }
+                        Button(onClick = { startGuide("mouth") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("MOUTH", fontSize = 9.sp) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = { selectedId = "wound"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("SKIN / WOUND", fontSize = 9.sp) }
-                        Button(onClick = { selectedId = "movement"; stepIndex = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("MOVEMENT", fontSize = 9.sp) }
+                        Button(onClick = { startGuide("wound") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("SKIN / WOUND", fontSize = 9.sp) }
+                        Button(onClick = { startGuide("movement") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("MOVEMENT", fontSize = 9.sp) }
                         Button(onClick = { breathCount = 0; secondsLeft = 30; breathResult = -1; breathing = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("BREATHING", fontSize = 9.sp) }
                     }
                 }
@@ -158,7 +197,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                         Text(guide.title, color = NeaRerPalette.TextPrimary, fontSize = 16.sp)
                         Text(guide.introduction, color = NeaRerPalette.TextMuted, fontSize = 12.sp)
                         Button(
-                            onClick = { selectedId = guide.id; stepIndex = 0 },
+                            onClick = { startGuide(guide.id) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                         ) { Text("START THIS CHECK") }
@@ -269,21 +308,21 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { stepIndex = (stepIndex - 1).coerceAtLeast(0) },
+                    onClick = { guidedSession = ScannerGuidedSessionReducer.reduce(guidedSession, ScannerGuidedSessionAction.Back) },
                     enabled = stepIndex > 0,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
                 ) { Text("BACK") }
                 Button(
                     onClick = {
-                        if (stepIndex < selected.steps.lastIndex) stepIndex += 1 else { selectedId = null; stepIndex = 0 }
+                        guidedSession = ScannerGuidedSessionReducer.reduce(guidedSession, ScannerGuidedSessionAction.Next)
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text(if (stepIndex == selected.steps.lastIndex) "FINISH" else "NEXT STEP") }
             }
             Button(
-                onClick = { selectedId = null; stepIndex = 0 },
+                onClick = { guidedSession = ScannerGuidedSessionReducer.reduce(guidedSession, ScannerGuidedSessionAction.Pause) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
             ) { Text("PAUSE AND RETURN") }
