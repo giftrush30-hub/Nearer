@@ -130,17 +130,19 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
     // Small, offline Compose animations: a natural blink, gentle breathing and a barely
     // perceptible head sway. They pause automatically when this composable leaves composition.
     val motion = rememberInfiniteTransition(label = "nearer-avatar-motion")
+    val avatarIndex = NeaRerAvatarChoices.indexOfFirst { it.id == avatarId }.coerceAtLeast(0)
+    val blinkCycle = 4_350 + (avatarIndex * 190)
     val blink by motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = keyframes {
-                durationMillis = 4_600
+                durationMillis = blinkCycle
                 0f at 0
-                0f at 4_020
-                1f at 4_110
-                0f at 4_200
-                0f at 4_600
+                0f at (blinkCycle - 580)
+                1f at (blinkCycle - 490)
+                0f at (blinkCycle - 400)
+                0f at blinkCycle
             }
         ),
         label = "avatar-blink"
@@ -175,6 +177,13 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
             blue = (avatar.skin.blue * 0.70f).coerceAtLeast(0f)
         )
         val ink = Color(0xFF251F25)
+        val eyeColor = when (avatar.id) {
+            "aurora", "bloom" -> Color(0xFF4A6C70)
+            "spark", "star" -> Color(0xFF493C63)
+            "wave", "leaf" -> Color(0xFF4A5947)
+            else -> Color(0xFF62483B)
+        }
+        val cheekTint = Color(0xFFD77D79).copy(alpha = 0.16f)
         val hairHighlight = Color.White.copy(alpha = 0.12f)
 
         drawRect(brush = Brush.linearGradient(listOf(avatar.tint, avatar.tint.copy(red = (avatar.tint.red * 0.72f).coerceAtLeast(0f), green = (avatar.tint.green * 0.72f).coerceAtLeast(0f), blue = (avatar.tint.blue * 0.78f).coerceAtLeast(0f))), start = Offset(0f, 0f), end = Offset(w, h)))
@@ -306,18 +315,25 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
         }
         drawPath(leftEye, Color(0xFFFFF5EA))
         drawPath(rightEye, Color(0xFFFFF5EA))
-        drawCircle(ink, w * 0.014f * eyeOpen, Offset(w * 0.438f, h * 0.436f))
-        drawCircle(ink, w * 0.014f * eyeOpen, Offset(w * 0.562f, h * 0.436f))
+        drawCircle(eyeColor, w * 0.014f * eyeOpen, Offset(w * 0.438f, h * 0.436f))
+        drawCircle(eyeColor, w * 0.014f * eyeOpen, Offset(w * 0.562f, h * 0.436f))
         if (eyeOpen > 0.18f) {
-            drawCircle(Color.White, w * 0.005f * eyeOpen, Offset(w * 0.442f, h * 0.431f))
-            drawCircle(Color.White, w * 0.005f * eyeOpen, Offset(w * 0.566f, h * 0.431f))
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.442f, h * 0.431f))
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.566f, h * 0.431f))
         }
 
+        // Slightly different brow shapes stop the set from feeling like one face recoloured.
+        val browLift = when (avatar.hairStyle) {
+            0 -> 0.375f
+            1 -> 0.382f
+            2 -> 0.390f
+            else -> 0.380f
+        }
         val brows = Path().apply {
             moveTo(w * 0.38f, h * 0.405f)
-            quadraticTo(w * 0.43f, h * 0.38f, w * 0.48f, h * 0.405f)
+            quadraticTo(w * 0.43f, h * browLift, w * 0.48f, h * 0.405f)
             moveTo(w * 0.52f, h * 0.405f)
-            quadraticTo(w * 0.57f, h * 0.38f, w * 0.62f, h * 0.405f)
+            quadraticTo(w * 0.57f, h * browLift, w * 0.62f, h * 0.405f)
         }
         drawPath(brows, avatar.hair.copy(alpha = 0.88f), style = Stroke(width = w * 0.014f))
         val nose = Path().apply {
@@ -326,9 +342,17 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
         }
         drawPath(nose, skinShade.copy(alpha = 0.75f), style = Stroke(width = w * 0.009f))
         drawLine(skinShade.copy(alpha = 0.65f), Offset(w * 0.485f, h * 0.505f), Offset(w * 0.50f, h * 0.508f), strokeWidth = w * 0.006f)
+        // Gentle cheek warmth gives the faces a little life without a glossy toy finish.
+        drawOval(cheekTint, Offset(w * 0.345f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
+        drawOval(cheekTint, Offset(w * 0.57f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
+        val smileDepth = when (avatar.id) {
+            "spark", "bloom" -> 0.558f
+            "wave", "leaf" -> 0.548f
+            else -> 0.553f
+        }
         val smile = Path().apply {
             moveTo(w * 0.455f, h * 0.540f)
-            quadraticTo(w * 0.50f, h * (0.552f + breath * 0.004f), w * 0.545f, h * 0.540f)
+            quadraticTo(w * 0.50f, h * (smileDepth + breath * 0.003f), w * 0.545f, h * 0.540f)
         }
         drawPath(smile, Color(0xFF9B4F55).copy(alpha = 0.92f), style = Stroke(width = w * 0.012f))
         drawLine(Color(0xFFFFC3B2).copy(alpha = 0.75f), Offset(w * 0.475f, h * 0.538f), Offset(w * 0.525f, h * 0.538f), strokeWidth = w * 0.004f)
