@@ -314,13 +314,13 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("‹  MORE", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("‹  MORE", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("YOUR PRIVATE COLLECTION", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("NEARER LIBRARY", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Everything worth keeping. All in one place.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Everything worth keeping. All in one place.", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text("Books, PDFs, documents and media you choose. NeaRer keeps your collection list and reading state on this phone. Local files work offline; cloud-backed files may still depend on their provider.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 if (collectionLoading) {
                     Text("Opening your saved collection…", color = Muted, fontSize = 11.sp)
@@ -341,7 +341,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                         }
                     }
                 }
-                Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !collectionLoading && !collectionLoadFailed, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !collectionLoading && !collectionLoadFailed, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
                     Text("＋  Add books & files", fontWeight = FontWeight.Bold)
                 }
             }
@@ -389,14 +389,14 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("AUDIO & AUDIOBOOKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Open an audio file from your collection for background playback, media controls and a sleep timer.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Text("Choose AUDIO in the collection below to play.", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("Choose AUDIO in the collection below to play.", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (continueReading.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("CONTINUE READING", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("RECENT", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("RECENT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 continueReading.forEach { entry ->
                     Surface(
@@ -409,12 +409,12 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("↗", color = Mint, fontSize = 17.sp)
+                            Text("↗", color = Gold, fontSize = 17.sp)
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(entry.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(entry.kind + " · Opened recently", color = Muted, fontSize = 9.sp)
                             }
-                            Text("OPEN", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("OPEN", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -426,29 +426,29 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             placeholder = { Text("Search your collection", color = Muted) },
-            leadingIcon = { Text("⌕", color = Mint, fontSize = 21.sp) },
+            leadingIcon = { Text("⌕", color = Gold, fontSize = 21.sp) },
             shape = RoundedCornerShape(14.dp),
-            colors = TextFieldDefaults.colors(focusedContainerColor = Panel, unfocusedContainerColor = Panel, focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint, focusedIndicatorColor = Mint, unfocusedIndicatorColor = Panel, focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted)
+            colors = TextFieldDefaults.colors(focusedContainerColor = Panel, unfocusedContainerColor = Panel, focusedTextColor = White, unfocusedTextColor = White, cursorColor = Gold, focusedIndicatorColor = Gold, unfocusedIndicatorColor = Panel, focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted)
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("ALL", "FAVOURITES").forEach { item ->
                 val active = if (item == "ALL") !showFavourites else showFavourites
-                Surface(color = if (active) Mint.copy(alpha = 0.18f) else Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.clickable { showFavourites = item == "FAVOURITES" }) {
-                    Text(item, color = if (active) Mint else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+                Surface(color = if (active) Gold.copy(alpha = 0.18f) else Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.clickable { showFavourites = item == "FAVOURITES" }) {
+                    Text(item, color = if (active) Gold else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
                 }
             }
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("ALL", "PDF", "BOOK", "WORD", "SHEET", "SLIDES", "TEXT", "IMAGE", "AUDIO", "VIDEO", "FILE").forEach { item ->
                 val active = filter == item
-                Surface(color = if (active) Mint else Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.clickable { filter = item }) {
+                Surface(color = if (active) Gold else Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.clickable { filter = item }) {
                     Text(item, color = if (active) Midnight else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp))
                 }
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (showFavourites) "YOUR FAVOURITES" else "YOUR COLLECTION", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text("${filtered.size} ITEMS", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("${filtered.size} ITEMS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
         if (filtered.isEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
@@ -489,7 +489,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                                     "AUDIO" -> "♫"
                                     "VIDEO" -> "▶"
                                     else -> "▤"
-                                }, color = Mint, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                }, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -512,7 +512,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                         val hasReadGrant = context.contentResolver.persistedUriPermissions.any { it.uri == entry.uri && it.isReadPermission }
                         Text(
                             if (!hasReadGrant) "RELINK" else if (entry.kind == "PDF" || (entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain"))) "READ" else "OPEN",
-                            color = if (hasReadGrant) Mint else Gold,
+                            color = if (hasReadGrant) Gold else Gold,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.clickable { openEntry(entry) }.padding(5.dp))
