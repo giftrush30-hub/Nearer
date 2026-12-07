@@ -1757,11 +1757,14 @@ private fun PremiumChatsInboxScreen(
                             )
                             val status = when {
                                 recipient?.isDirect == true -> "Nearby"
-                                recipient != null -> "Via others"
-                                else -> "Not connected"
+                                recipient != null -> "Via helpers"
+                                else -> "Offline"
                             }
-                            val preview = latest?.body?.takeIf { it.isNotBlank() }
-                                ?: if (recipient != null) "You can message this person nearby." else "Your saved conversation is here."
+                            val preview = latest?.body?.takeIf { it.isNotBlank() } ?: when {
+                                recipient?.isDirect == true -> "You can message this person nearby."
+                                recipient != null -> "You can reach this person through nearby helpers."
+                                else -> "Your saved messages are here."
+                            }
                             Surface(
                                 color = NeaRerPalette.LightSurface,
                                 shape = RoundedCornerShape(17.dp),
@@ -1791,7 +1794,7 @@ private fun PremiumChatsInboxScreen(
                                     }
                                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text(
-                                            latest?.timestamp?.let { java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it)) }.orEmpty(),
+                                            latest?.timestamp?.let { ChatInboxPolicy.formatTimestamp(it) }.orEmpty(),
                                             color = mutedInk,
                                             fontSize = 10.sp
                                         )
