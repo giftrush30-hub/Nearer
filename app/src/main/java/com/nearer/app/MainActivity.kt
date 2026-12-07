@@ -5475,7 +5475,7 @@ private fun NeaRerHome(
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().then(if (selectedTab == "Share" || selectedTab == "Share Hub" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = 20.dp, vertical = 18.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().then(if (selectedTab == "Share" || selectedTab == "Share Hub" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub" || selectedTab == "Chats") Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
             Row(
