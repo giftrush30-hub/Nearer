@@ -1,0 +1,48 @@
+name: Native screen preview validation
+
+on:
+  pull_request:
+    paths:
+      - "preview-web/**"
+      - ".github/workflows/native-preview-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "preview-web/**"
+      - ".github/workflows/native-preview-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-preview-manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Validate screen manifest and referenced captures
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const root = 'preview-web';
+          const manifest = JSON.parse(fs.readFileSync(path.join(root, 'screens.json'), 'utf8'));
+          if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.screens) || !manifest.screens.length) {
+            throw new Error('Invalid preview manifest schema');
+          }
+          const ids = new Set();
+          for (const screen of manifest.screens) {
+            if (!screen.id || ids.has(screen.id)) throw new Error('Missing or duplicate screen id: ' + screen.id);
+            ids.add(screen.id);
+            if (!screen.title || !screen.source || !screen.status) throw new Error('Incomplete screen record: ' + screen.id);
+            if (screen.image) {
+              const resolved = path.resolve(root, screen.image);
+              if (!resolved.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(resolved)) {
+                throw new Error('Capture path is unsafe or missing for ' + screen.id);
+              }
+            }
+          }
+          console.log('Validated ' + manifest.screens.length + ' screen records; ' + [...ids].length + ' unique ids.');
+          NODE
