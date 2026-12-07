@@ -126,4 +126,27 @@ class LudoDoubleDiceEngineTest {
         assertEquals(0, doubleSix.game.activePlayerIndex)
         assertTrue(doubleSix.game.message.contains("Roll again"))
     }
+
+    @Test fun combinedDiceCanReleaseATokenWhenNeitherDieWorksAlone() {
+        val rolled = LudoDoubleDiceEngine.roll(
+            LudoDoubleDiceState(game(listOf(-1, -1, -1, -1))),
+            PairRandom(listOf(1, 5))
+        )
+
+        assertEquals(setOf(LudoDieSlot.BOTH), LudoTwoDiceRules.playableDice(
+            rolled.game.activePlayer,
+            rolled.turn!!
+        ))
+        assertNull(LudoDoubleDiceEngine.selectDie(rolled, LudoDieSlot.FIRST).turn?.selected)
+        assertNull(LudoDoubleDiceEngine.selectDie(rolled, LudoDieSlot.SECOND).turn?.selected)
+
+        val combined = LudoDoubleDiceEngine.selectDie(rolled, LudoDieSlot.BOTH)
+        assertEquals(6, combined.game.dice)
+        assertEquals(listOf(0, 1, 2, 3), LudoDoubleDiceEngine.legalTokenIndexes(combined))
+
+        val moved = LudoDoubleDiceEngine.move(combined, 0)
+        assertEquals(0, moved.game.players[0].tokens[0])
+        assertNull(moved.turn)
+        assertEquals(1, moved.game.activePlayerIndex)
+    }
 }
