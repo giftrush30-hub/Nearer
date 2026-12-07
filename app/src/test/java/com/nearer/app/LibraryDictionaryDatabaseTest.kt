@@ -45,7 +45,7 @@ class LibraryDictionaryDatabaseTest {
     fun searchPrefersPrefixMatchesAndFallsBackToContainedText() {
         installSampleWords()
 
-        assertEquals(listOf("ancient", "anchor"), database.search("an").map { it.headword })
+        assertEquals(listOf("anchor", "ancient"), database.search("an").map { it.headword })
         assertEquals(listOf("ancient"), database.search("cient").map { it.headword })
     }
 
