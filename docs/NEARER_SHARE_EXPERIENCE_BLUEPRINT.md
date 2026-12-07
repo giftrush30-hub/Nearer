@@ -1048,3 +1048,15 @@ The Share home now receives the existing app-wide discovery map from MainActivit
 Selecting Connect calls the existing NearbyConnectionsTransport request path. First-time pairing still uses the existing authentication-code comparison and user approval flow. Previously trusted peers continue to use the existing trusted-key reconnect policy. Connected peers are excluded from the discovered-only list and remain available through the existing connected-recipient controls.
 
 This is a Share presentation and entry-point enhancement only: it does not create another discovery scanner, connection engine, identity store, or transfer protocol. The list is compact and capped to four visible peers, with a count for additional discoveries. The Share screen invokes the Activity-owned connection callback, so it does not access or own the Android transport service. The connected-recipient strip is available for one or more phones: a single connected phone is preselected for a quicker hand-off, while multi-phone selection offers Select all / Clear and a live selected-recipient count before the user chooses files. Exact-head Android/JVM validation remains pending; no APK build or physical two-phone validation is claimed.
+
+
+## 46. Compact discovery and send-basket presentation — 7 December 2026
+
+The Share presentation now treats nearby discovery as a truthful, always-visible status rather than a decorative green indicator:
+- The status dot and label use the same state colour: mint for connected, gold for active discovery, muted for paused discovery.
+- The nearby-phone area remains visible even when no peers have appeared. It explains whether NeaRer is searching or search is paused without inventing devices.
+- Discovered peers appear as a horizontal strip of compact connect cards rather than a tall list. Each card still invokes the existing authenticated Nearby connection request; discovery alone is never presented as a trusted connection.
+- The persistent File Centre send basket is now compact by default. Its summary keeps the selected count and known total size visible; the user can expand item chips to inspect/remove individual entries, clear the basket, or open the exact-file review dialog.
+- Basket contents remain persisted using the existing local preference store. The review dialog remains the final point where file names and sizes are checked before the existing preparation/send flow runs.
+
+These are presentation changes only. They do not create a second discovery service, change identity/trust policy, alter transport, claim transfer completion, or remove the existing file review and integrity controls. Exact-head CI and visual/device review remain required.
