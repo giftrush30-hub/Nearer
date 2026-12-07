@@ -3599,7 +3599,7 @@ class MainActivity : ComponentActivity() {
             val restored = withContext(Dispatchers.IO) {
                 val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
                 val tools = buildList {
-                    val array = JSONArray(prefs.getString("community_tools", "[]"))
+                    val array = runCatching { JSONArray(prefs.getString("community_tools", "[]")) }.getOrElse { JSONArray() }
                     for (i in 0 until array.length()) {
                         val item = array.optJSONObject(i) ?: continue
                         val group = groupSnapshot.firstOrNull { it.code == item.optString("groupCode") }
@@ -3608,7 +3608,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val invites = buildList {
-                    val array = JSONArray(prefs.getString("community_invites", "[]"))
+                    val array = runCatching { JSONArray(prefs.getString("community_invites", "[]")) }.getOrElse { JSONArray() }
                     for (i in 0 until array.length()) {
                         val item = array.optJSONObject(i) ?: continue
                         val invite = PendingCommunityInvite(
