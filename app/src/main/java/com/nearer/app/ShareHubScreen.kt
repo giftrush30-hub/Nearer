@@ -308,8 +308,29 @@ internal fun NeaRerShareHub(
             var selectedGroupPeers by remember(connectedPeers.keys) { mutableStateOf(emptySet<String>()) }
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Share with nearby people", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Choose the phones that should receive your files.", color = ShareMuted, fontSize = 11.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Share with nearby people", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (selectedGroupPeers.isEmpty()) "Choose one or more connected phones."
+                                else "${selectedGroupPeers.size} of ${connectedPeers.size} phones selected",
+                                color = ShareMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                selectedGroupPeers = if (selectedGroupPeers.size == connectedPeers.size) emptySet()
+                                else connectedPeers.keys
+                            }
+                        ) {
+                            Text(
+                                if (selectedGroupPeers.size == connectedPeers.size) "Clear" else "Select all",
+                                color = ShareGold,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -358,7 +379,13 @@ internal fun NeaRerShareHub(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                    ) { Text("Choose files for ${selectedGroupPeers.size} phone(s)", fontWeight = FontWeight.Bold) }
+                    ) {
+                        Text(
+                            if (selectedGroupPeers.size == 1) "Choose files for 1 phone"
+                            else "Choose files for ${selectedGroupPeers.size} phones",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
