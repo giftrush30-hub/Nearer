@@ -198,7 +198,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                         saved.forEach { word ->
                             Row(Modifier.fillMaxWidth().clickable {
                                 query = word
-                                selectedEntry = database.search(word).firstOrNull()
+                                selectedEntry = database.findExact(word)
                                 savedNote = database.savedWordNote(word)
                             }.padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("★  $word", color = White, fontSize = 13.sp)
