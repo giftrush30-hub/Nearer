@@ -1084,3 +1084,37 @@ The Receive action now stays inside the Share destination instead of sending the
 Connection approval remains global so a first-time request is not missed while the user is in Share. The workspace does not duplicate or bypass the authentication-code check, trust policy, transfer queue, receipt verification or received-file storage. It does not pretend a transfer is active while there is no incoming transfer. The legacy Nearby page remains available for its broader connection diagnostics and settings.
 
 Validation boundary: this UI batch is committed to the draft Share PR. Exact-head Android/JVM checks and visual/device testing must complete before merge; no APK build is requested or permitted.
+
+
+## 49. Additional Share branch sweep against current main — 7 December 2026
+
+A second focused sweep checked the saved-file, contact-export, OpenSend and Fast Share branches against the current main. These comparisons are evidence for selective reuse only; they are not a claim that every historical branch has been reviewed.
+
+### Received-file save and forward
+
+- share/received-files-save-forward-v3: 1 commit ahead and 1,189 behind main.
+- share/save-received-files-to-device-v2: 2 commits ahead and 1,190 behind.
+- share/save-received-files-to-downloads-v2: 1 commit ahead and 1,190 behind.
+
+The current main already contains the received-file forward action and the Android Downloads save implementation, wired into the app's received-file screen. The older branches contain earlier copies of the same MainActivity.kt implementation. Do not merge or cherry-pick these stale Activity snapshots.
+
+### Contacts export
+
+- feature/share-contacts-vcard is 6 commits ahead and 1,188 behind.
+- VCardFormatPolicy.kt and VCardFormatPolicyTest.kt have the same Git blob IDs on the branch and current main.
+
+The vCard formatting policy and tests are already integrated. No reapplication is needed.
+
+### Local browser / hotspot sharing
+
+- feature/share-nearer-app-bluetooth-hotspot is 48 commits ahead and 47 behind.
+- integration/share-offline-hotspot-clean-mainline is 15 commits ahead and 43 behind.
+
+Current main already contains the OpenSend hotspot, HTTP server, service client, address policy and associated tests. The branch's OpenSendHttpServer.kt and OpenSendHttpServerTest.kt blobs exactly match main; its older OpenSendHotspot.kt differs and should not be copied over the newer mainline version.
+
+### Fast Share
+
+- feature/fast-share-live-multi-transfer-progress is 21 commits ahead and 1,232 behind. Its FastShareTransferLedger.kt is byte-identical to main. Its older FastShareController.kt is materially shorter (629 lines versus 946 on main) and lacks current main's newer history-loading, upload-control and receive-side paths. Do not merge it wholesale.
+- feature/fast-share-browser-upload is 3 commits ahead and 1,182 behind. Main already has FastShareUploadReceiver.kt, but its current API and implementation differ from the older branch. Do not transplant the old receiver without a current-main security and integration review.
+
+**Outcome:** this sweep found no missing feature that should be copied wholesale into the current Share PR. The remaining task is to continue on the current Share branch, validate the latest head, and use physical devices for transport claims. Historical branches remain available as references, not merge candidates.
