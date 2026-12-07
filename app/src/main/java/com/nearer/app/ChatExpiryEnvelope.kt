@@ -4,7 +4,8 @@ package com.nearer.app
 internal data class DecodedChatExpiry(
     val body: String,
     val expiresAtMillis: Long?,
-    val alreadyExpired: Boolean
+    val alreadyExpired: Boolean,
+    val hasSenderPolicy: Boolean
 )
 
 internal object ChatExpiryEnvelope {
@@ -13,20 +14,19 @@ internal object ChatExpiryEnvelope {
 
     fun encode(body: String, expiresAtMillis: Long?): String? {
         if (body.isBlank() || body.length > MAX_BODY_LENGTH) return null
-        if (expiresAtMillis == null) return body
-        if (expiresAtMillis <= 0L) return null
-        return "$PREFIX$expiresAtMillis:$body".takeIf { it.length <= 3900 }
+        if (expiresAtMillis != null && expiresAtMillis <= 0L) return null
+        return PREFIX + (expiresAtMillis ?: 0L) + ":" + body.takeIf { it.length <= 3900 }
     }
 
     fun decode(raw: String, nowMillis: Long): DecodedChatExpiry? {
         if (raw.isBlank() || raw.length > 3900) return null
-        if (!raw.startsWith(PREFIX)) return DecodedChatExpiry(raw, null, false)
+        if (!raw.startsWith(PREFIX)) return DecodedChatExpiry(raw, null, false, false)
         val rest = raw.removePrefix(PREFIX)
         val separator = rest.indexOf(':')
         if (separator !in 1..16) return null
-        val expiry = rest.substring(0, separator).toLongOrNull()?.takeIf { it > 0L } ?: return null
+        val expiry = rest.substring(0, separator).toLongOrNull()?.takeIf { it >= 0L } ?: return null
         val body = rest.substring(separator + 1)
         if (body.isBlank() || body.length > MAX_BODY_LENGTH) return null
-        return DecodedChatExpiry(body, expiry, expiry <= nowMillis)
+        return DecodedChatExpiry(body, expiry.takeIf { it > 0L }, expiry > 0L && expiry <= nowMillis, true)
     }
 }
