@@ -66,16 +66,17 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
     var pageInput by remember(uri) { mutableStateOf("") }
     var pageInputError by remember(uri) { mutableStateOf("") }
     var lastAnimatedPage by remember(uri) { mutableStateOf(pageIndex) }
+    var renderedPageIndex by remember(uri) { mutableStateOf(-1) }
     var curlFromRight by remember(uri) { mutableStateOf(true) }
     val pageTurn = remember(uri) { Animatable(0f) }
 
-    LaunchedEffect(bitmap, pageIndex, loading) {
-        // Wait until the requested page has finished rendering. Starting the
-        // animation while the previous bitmap is still on screen makes the
-        // fold finish before the new page arrives on slower phones.
-        if (!loading && bitmap != null && pageIndex != lastAnimatedPage) {
-            curlFromRight = pageIndex > lastAnimatedPage
-            lastAnimatedPage = pageIndex
+    LaunchedEffect(renderedPageIndex) {
+        // Animate only after the requested PDF page is actually rendered.
+        // This keeps the fold visible on slower phones instead of animating
+        // the previous bitmap while the new page is still loading.
+        if (renderedPageIndex >= 0 && renderedPageIndex != lastAnimatedPage) {
+            curlFromRight = renderedPageIndex > lastAnimatedPage
+            lastAnimatedPage = renderedPageIndex
             pageTurn.snapTo(0f)
             pageTurn.animateTo(1f, tween(420))
             pageTurn.animateTo(0f, tween(180))
@@ -104,7 +105,7 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                             )
                             try {
                                 page.render(output, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                output to renderer.pageCount
+                                Triple(output, renderer.pageCount, safePage)
                             } catch (failure: Throwable) {
                                 output.recycle()
                                 throw failure
@@ -116,10 +117,11 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                 }
             }
         }
-        rendered.onSuccess { (image, count) ->
+        rendered.onSuccess { (image, count, renderedPage) ->
             bitmap = image
             pageCount = count
-            pageIndex = pageIndex.coerceIn(0, count - 1)
+            pageIndex = renderedPage
+            renderedPageIndex = renderedPage
         }.onFailure { error = it.message ?: "Unable to render this PDF." }
         loading = false
     }
