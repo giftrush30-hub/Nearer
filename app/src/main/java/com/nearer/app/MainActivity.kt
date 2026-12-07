@@ -238,6 +238,7 @@ class MainActivity : ComponentActivity() {
         override fun onBindingDied(name: ComponentName?) {
             nearbyServiceBinder = null
             transferGateway = null
+            messagingGateway = null
             nearbyServiceBound = false
             nearbyServiceBinding = false
             nearbyServiceStarted = false
