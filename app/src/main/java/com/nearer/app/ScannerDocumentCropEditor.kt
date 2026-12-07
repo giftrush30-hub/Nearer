@@ -21,6 +21,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Safe rectangular crop policy expressed as normalized edge insets. */
 internal data class ScannerCropInsets(
@@ -67,10 +69,7 @@ internal object ScannerDocumentCropper {
                 check(cropped.compress(Bitmap.CompressFormat.JPEG, 94, output)) { "The cropped page could not be saved." }
                 output.fd.sync()
             }
-            check(temporary.renameTo(file) || run {
-                check(file.delete()) { "The old page could not be replaced." }
-                temporary.renameTo(file)
-            }) { "The cropped page could not replace the original." }
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } finally {
             cropped.recycle()
             if (temporary.exists()) temporary.delete()
