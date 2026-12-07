@@ -84,27 +84,16 @@ class OpenSendSessionManager(context: Context) : Closeable {
         val candidates = try {
             NetworkInterface.getNetworkInterfaces().asSequence().toList()
                 .filter { it.isUp && !it.isLoopback }
-                .filter { it.name.startsWith("ap", true) || it.name.startsWith("softap", true) || it.name.startsWith("wlan", true) }
                 .flatMap { networkInterface ->
-                    val interfacePriority = when {
-                        networkInterface.name.startsWith("ap", true) || networkInterface.name.startsWith("softap", true) -> 0
-                        else -> 1
-                    }
                     networkInterface.inetAddresses.asSequence().toList()
                         .filterIsInstance<Inet4Address>()
-                        .filter { it.isSiteLocalAddress && !it.isLoopbackAddress }
-                        .map { address -> interfacePriority to address }
+                        .map { address -> OpenSendInterfaceAddress(networkInterface.name, address) }
                 }
-                .sortedWith(compareBy<Pair<Int, Inet4Address>>(
-                    { it.first },
-                    { if (it.second.hostAddress?.endsWith(".1") == true) 0 else 1 }
-                ))
-                .map { it.second }
                 .toList()
         } catch (_: Exception) { emptyList() }
 
-        return candidates.firstOrNull()
-            ?: error("Android started the hotspot, but NeaRer could not find its local Wi-Fi address. Try again after toggling Wi-Fi.")
+        return OpenSendHotspotAddressPolicy.select(candidates)
+            ?: error("Android started the hotspot, but NeaRer could not safely identify its local Wi-Fi address. Turn off any other hotspot, check Wi-Fi, then try again.")
     }
 
     @Synchronized
