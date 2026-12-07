@@ -37,6 +37,9 @@ internal object ScannerDocumentPerspective {
                 android.graphics.Color.blue(c) * 114) / 1000)
         }
         fun fallback() = detectBrightPageQuad(width, height, gray)
+        // Prefer the deterministic high-contrast sheet contour when it is clear;
+        // use Hough lines for low-contrast or textured scenes.
+        fallback()?.let { return it }
         val diag = hypot(width.toDouble(), height.toDouble()).roundToInt()
         val rhoSize = diag * 2 + 1
         val accumulator = IntArray(THETA_STEPS * rhoSize)
