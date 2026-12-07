@@ -248,6 +248,10 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                 ) { Text("FIND COLOURS IN A PHOTO", fontWeight = FontWeight.Bold) }
                 Text("Choose a photo to find its main colours. This helps compare clothing, fabric, paint and artwork; it does not identify the exact material.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             }
+            if (selected.id == "vehicles") {
+                Button(onClick = { showSoundScanner = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("TAKE A BASIC SOUND READING", fontWeight = FontWeight.Bold) }
+                Text("Record a rough sound level and pitch estimate near a machine. It cannot identify faults or replace a mechanic's inspection.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            }
             if (selected.id == "space") {
                 Button(onClick = { showMeasureScanner = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("ESTIMATE SIZE FROM A PHOTO", fontWeight = FontWeight.Bold) }
                 Text("Use a known-size object in the same photo as a guide. This is a rough estimate, not a measuring instrument.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
