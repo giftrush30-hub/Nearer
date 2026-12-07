@@ -1871,7 +1871,9 @@ class MainActivity : ComponentActivity() {
                     displayName = displayName,
                     about = if (aboutAllowed) about else null,
                     photoBase64 = if (photoAllowed) photo else null,
-                    revision = revision
+                    revision = revision,
+                    aboutVisible = aboutAllowed,
+                    photoVisible = photoAllowed
                 )
             ) ?: return@forEach
             transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))
@@ -1889,9 +1891,10 @@ class MainActivity : ComponentActivity() {
         val editor = prefs.edit()
             .putLong(revisionKey, profile.revision)
             .putString("profile_name_$peerId", profile.displayName)
-        profile.about?.let { editor.putString("profile_about_$peerId", it) }
+        if (profile.aboutVisible) editor.putString("profile_about_$peerId", profile.about.orEmpty())
+        else editor.remove("profile_about_$peerId")
         var photoPath: String? = null
-        if (profile.photoBase64 != null) {
+        if (profile.photoVisible && profile.photoBase64 != null) {
             val bytes = runCatching { Base64.getDecoder().decode(profile.photoBase64) }.getOrNull() ?: return false
             if (bytes.isEmpty() || bytes.size > 2_000) return false
             val folder = File(filesDir, "peer_profiles")
@@ -1907,19 +1910,23 @@ class MainActivity : ComponentActivity() {
                 photoPath = target.absolutePath
                 editor.putString("profile_photo_$peerId", photoPath)
                 if (!editor.commit()) false else {
-                    val updated = chatMessages.mapIndexed { index, message ->
+                    chatMessages.indices.forEach { index ->
+                        val message = chatMessages[index]
                         if (ChatPrivacyPolicy.normalizePeerId(message.conversationId) == peerId) {
                             chatMessages[index] = message.copy(conversationName = profile.displayName)
-                            index
-                        } else -1
-                    }.any { it >= 0 }
-                    if (updated) persistMessages()
+                        }
+                    }
+                    persistMessages()
                     true
                 }
             } catch (_: Exception) {
                 temporary.delete()
                 false
             }
+        }
+        if (profile.photoBase64 == null || !profile.photoVisible) {
+            prefs.getString("profile_photo_$peerId", null)?.let { old -> runCatching { File(old).delete() } }
+            editor.remove("profile_photo_$peerId")
         }
         if (!editor.commit()) return false
         chatMessages.indices.forEach { index ->
