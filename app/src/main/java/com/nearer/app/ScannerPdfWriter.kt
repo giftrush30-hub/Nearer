@@ -7,6 +7,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.charset.Charset
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Writes image-backed PDF pages locally.
@@ -156,10 +159,16 @@ internal object ScannerPdfWriter {
                     ).toByteArray(latin1))
                 output.fd.sync()
             }
-            if (destination.exists()) {
-                check(destination.delete()) { "The previous PDF could not be replaced." }
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    destination.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
-            check(temporary.renameTo(destination)) { "The finished PDF could not be saved." }
         } finally {
             if (temporary.exists()) temporary.delete()
         }
