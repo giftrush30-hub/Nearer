@@ -1,9 +1,9 @@
 package com.nearer.app
 
 /**
- * The current offline MP4 export pipeline renders the main video sequence and one optional
- * background-music bed. Reject additional saved media lanes until a multi-input renderer and
- * multi-track audio mixer are connected; never silently export a flattened/incomplete movie.
+ * Fails closed only for timeline content the current offline movie renderer cannot represent.
+ * The main picture lane is still the only supported video lane; independent audio lanes are
+ * mixed by StudioMultiTrackAudioCueAdapter and must not be rejected here.
  */
 internal object StudioMovieExportCoverageGuard {
     fun validate(project: StudioMultiTrackProject): List<String> {
@@ -14,12 +14,12 @@ internal object StudioMovieExportCoverageGuard {
         if (populatedVideoTracks.any { it.id != "video-main" } || populatedVideoTracks.size > 1) {
             errors += "This export path currently renders one main video lane. Additional video lanes are saved but must be rendered before export."
         }
-        val populatedAudioTracks = project.tracks.filter {
-            it.kind == StudioTrackKind.AUDIO && !it.muted && it.items.isNotEmpty()
-        }
-        if (populatedAudioTracks.any { it.id != "audio-music" }) {
-            errors += "This export path currently mixes original clip audio and one background-music lane. Additional audio lanes must be mixed before export."
-        }
+
+        // The offline PCM adapter now supports multiple independent audio lanes and clips,
+        // including per-clip trim, gain, fades and stereo pan. Reuse its exact validation
+        // rather than maintaining a stale one-lane restriction in the export preflight.
+        errors += StudioMultiTrackAudioCueAdapter.build(project.tracks).errors
+
         val musicTrack = project.tracks.firstOrNull { it.id == "audio-music" }
         if (musicTrack != null && !musicTrack.muted && musicTrack.items.size > 1) {
             errors += "The current export path supports one background-music item. Combine or render multiple music items before export."
