@@ -1943,7 +1943,7 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("nearer_chat_privacy", Context.MODE_PRIVATE)
         val previouslyShared = prefs.getStringSet("profile_shared_peer_ids", emptySet()).orEmpty()
         val connectedVerified = transport.connectedPeersSnapshot()
-            .mapNotNull { ChatPrivacyPolicy.normalizePeerId(it.peerId) }.toSet()
+            .mapNotNull { ChatPrivacyPolicy.normalizePeerId(it.stablePeerId) }.toSet()
         val candidates = (connectedVerified + previouslyShared.mapNotNull(ChatPrivacyPolicy::normalizePeerId)).toSet()
         val blocked = blockedChatPeerIds()
         val revision = (prefs.getLong("profile_revision", 0L) + 1L).coerceAtLeast(1L)
