@@ -1034,7 +1034,8 @@ internal fun FileCentreScreen(
                     Button(
                         onClick = { folderPicker.launch(null) },
                         colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                    ) { Text("Browse a folder") }                    if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
+                    ) { Text("Browse a folder") }
+                    if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
                         TextButton(onClick = { permissionLauncher.launch(AndroidFileCatalog.mediaPermissions()) }) {
                             Text("Also show photos, videos and music", color = Gold, fontSize = 10.sp)
                         }
