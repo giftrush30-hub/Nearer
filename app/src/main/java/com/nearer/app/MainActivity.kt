@@ -3864,6 +3864,169 @@ class MainActivity : ComponentActivity() {
             else "Admin role removed. The verified group roster was queued for members."
     }
 
+    private fun sendCommunityToolPacket(group: CommunityGroup, packet: JSONObject): Boolean {
+        val localId = ChatPrivacyPolicy.normalizePeerId(nearbyTransport?.localIdentityId()) ?: return false
+        val recipients = allowedChatRecipients(group.memberPeerIds.toSet() - localId)
+        if (recipients.isEmpty()) return true
+        return nearbyTransport?.sendDurableToPeerIds("NR_COMMUNITY:$packet", recipients) == true
+    }
+
+    private fun createCommunityPoll(code: String, title: String, rawOptions: String) {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return
+        val localId = nearbyTransport?.localIdentityId().orEmpty()
+        val role = CommunityAdminPolicy.roleFor(localId, group.ownerPeerId, group.adminPeerIds.toSet())
+        val tool = CommunityGroupToolPolicy.create(
+            UUID.randomUUID().toString(), code, "POLL", title,
+            rawOptions.lines().map { it.trim() }.filter { it.isNotBlank() },
+            null, localId, System.currentTimeMillis(), role
+        )
+        if (tool == null || communityTools.count { it.groupCode == code } >= CommunityGroupToolPolicy.MAX_TOOLS_PER_GROUP) {
+            communityNotice = "Only the group owner or an admin can create a poll. Add 2–6 different options."
+            return
+        }
+        communityTools.add(0, tool)
+        if (!persistCommunityData()) {
+            communityTools.removeAll { it.id == tool.id }
+            communityNotice = "The poll could not be saved on this phone. It was not shared."
+            return
+        }
+        val packet = JSONObject().put("type", "group_tool").put("code", code)
+            .put("tool", JSONObject(CommunityGroupToolPolicy.encode(tool)))
+        if (!sendCommunityToolPacket(group, packet)) {
+            communityTools.removeAll { it.id == tool.id }
+            persistCommunityData()
+            communityNotice = "The poll could not be queued for the group. It was not published."
+        } else communityNotice = "Poll shared with the group's verified members."
+    }
+
+    private fun createCommunityEvent(code: String, title: String, startsAtMillis: Long) {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return
+        val localId = nearbyTransport?.localIdentityId().orEmpty()
+        val role = CommunityAdminPolicy.roleFor(localId, group.ownerPeerId, group.adminPeerIds.toSet())
+        val tool = CommunityGroupToolPolicy.create(
+            UUID.randomUUID().toString(), code, "EVENT", title, emptyList(),
+            startsAtMillis, localId, System.currentTimeMillis(), role
+        )
+        if (tool == null || communityTools.count { it.groupCode == code } >= CommunityGroupToolPolicy.MAX_TOOLS_PER_GROUP) {
+            communityNotice = "Only the group owner or an admin can create an event. Choose a date within the next year."
+            return
+        }
+        communityTools.add(0, tool)
+        if (!persistCommunityData()) {
+            communityTools.removeAll { it.id == tool.id }
+            communityNotice = "The event could not be saved on this phone. It was not shared."
+            return
+        }
+        val packet = JSONObject().put("type", "group_tool").put("code", code)
+            .put("tool", JSONObject(CommunityGroupToolPolicy.encode(tool)))
+        if (!sendCommunityToolPacket(group, packet)) {
+            communityTools.removeAll { it.id == tool.id }
+            persistCommunityData()
+            communityNotice = "The event could not be queued for the group. It was not published."
+        } else communityNotice = "Event shared with the group's verified members."
+    }
+
+    private fun voteCommunityPoll(code: String, toolId: String, option: Int) {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return
+        val index = communityTools.indexOfFirst { it.id == toolId && it.groupCode == code }
+        if (index < 0) return
+        val localId = nearbyTransport?.localIdentityId().orEmpty()
+        val previous = communityTools[index]
+        val updated = CommunityGroupToolPolicy.vote(previous, localId, option,
+            CommunityGroupPolicy.isMember(group, localId)) ?: return
+        communityTools[index] = updated
+        if (!persistCommunityData()) {
+            communityTools[index] = previous
+            communityNotice = "Your vote could not be saved on this phone."
+            return
+        }
+        val packet = JSONObject().put("type", "group_tool_vote").put("code", code)
+            .put("toolId", toolId).put("voterPeerId", localId).put("option", option)
+        if (!sendCommunityToolPacket(group, packet)) {
+            communityTools[index] = previous
+            persistCommunityData()
+            communityNotice = "Your vote could not be queued for the group. Your previous vote was restored."
+        } else communityNotice = "Your vote was saved and queued for the group."
+    }
+
+    private fun rsvpCommunityEvent(code: String, toolId: String, answer: String) {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return
+        val index = communityTools.indexOfFirst { it.id == toolId && it.groupCode == code }
+        if (index < 0) return
+        val localId = nearbyTransport?.localIdentityId().orEmpty()
+        val previous = communityTools[index]
+        val updated = CommunityGroupToolPolicy.rsvp(previous, localId, answer,
+            CommunityGroupPolicy.isMember(group, localId)) ?: return
+        communityTools[index] = updated
+        if (!persistCommunityData()) {
+            communityTools[index] = previous
+            communityNotice = "Your event response could not be saved on this phone."
+            return
+        }
+        val packet = JSONObject().put("type", "group_tool_rsvp").put("code", code)
+            .put("toolId", toolId).put("rsvpPeerId", localId).put("answer", answer)
+        if (!sendCommunityToolPacket(group, packet)) {
+            communityTools[index] = previous
+            persistCommunityData()
+            communityNotice = "Your response could not be queued for the group. Your previous response was restored."
+        } else communityNotice = "Your event response was saved and queued for the group."
+    }
+
+    private fun closeCommunityGroupTool(code: String, toolId: String) {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return
+        val index = communityTools.indexOfFirst { it.id == toolId && it.groupCode == code }
+        if (index < 0) return
+        val localId = nearbyTransport?.localIdentityId().orEmpty()
+        val previous = communityTools[index]
+        val updated = CommunityGroupToolPolicy.close(previous, localId, group.ownerPeerId, group.adminPeerIds.toSet()) ?: return
+        communityTools[index] = updated
+        if (!persistCommunityData()) {
+            communityTools[index] = previous
+            communityNotice = "The poll or event could not be closed on this phone."
+            return
+        }
+        val packet = JSONObject().put("type", "group_tool_close").put("code", code)
+            .put("toolId", toolId).put("actorPeerId", localId)
+        if (!sendCommunityToolPacket(group, packet)) {
+            communityTools[index] = previous
+            persistCommunityData()
+            communityNotice = "The close request could not be queued. The tool remains open."
+        } else communityNotice = "The poll or event is now closed."
+    }
+
+    private fun inviteCommunityGroupMember(code: String, inviteePeerId: String) {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return
+        val localId = nearbyTransport?.localIdentityId().orEmpty()
+        if (!CommunityGroupToolPolicy.mayInvite(localId, group.ownerPeerId, group.adminPeerIds.toSet(),
+                inviteePeerId, group.memberPeerIds.toSet()) ||
+            !TrustedPeerKeyStore.hasPinnedPeer(this, inviteePeerId) || isBlockedChatPeer(inviteePeerId)
+        ) {
+            communityNotice = "Only the owner or an admin can invite a verified, unblocked person who is not already a member."
+            return
+        }
+        val packet = JSONObject().put("type", "group_invite").put("code", code)
+            .put("name", group.name).put("ownerPeerId", group.ownerPeerId)
+            .put("inviterPeerId", localId).put("inviteePeerId", inviteePeerId)
+            .put("createdAtMillis", System.currentTimeMillis())
+        val queued = nearbyTransport?.sendDurableToPeerIds("NR_COMMUNITY:$packet", setOf(inviteePeerId)) == true
+        communityNotice = if (queued) "Group invitation saved for the selected NeaRer contact."
+            else "The invitation could not be queued. Check that the person is still a trusted contact."
+    }
+
+    private fun acceptCommunityInvite(code: String) {
+        val invite = pendingCommunityInvites.firstOrNull { it.code == code } ?: return
+        joinCommunityGroup(code)
+        pendingCommunityInvites.removeAll { it.code == code }
+        persistCommunityData()
+        communityNotice = "Joining " + invite.groupName + ". Waiting for the verified group roster."
+    }
+
+    private fun declineCommunityInvite(code: String) {
+        pendingCommunityInvites.removeAll { it.code == code }
+        persistCommunityData()
+        communityNotice = "Group invitation declined."
+    }
+
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null): Boolean {
         val group = communityGroups.firstOrNull { it.code == code } ?: return false
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
