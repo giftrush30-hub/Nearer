@@ -1,0 +1,197 @@
+package com.nearer.app
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+internal data class ScannerDocumentCorners(
+    val topLeft: Pair<Float, Float>,
+    val topRight: Pair<Float, Float>,
+    val bottomRight: Pair<Float, Float>,
+    val bottomLeft: Pair<Float, Float>
+)
+
+internal object ScannerDocumentPerspective {
+    private const val MAX_ANALYSIS_EDGE = 360
+    private const val THETA_STEPS = 180
+
+    /** Finds four strong, near-straight page boundaries using a bounded Hough transform. */
+    fun detect(width: Int, height: Int, pixels: IntArray): ScannerDocumentCorners? {
+        if (width < 80 || height < 80 || pixels.size != width * height) return null
+        val gray = IntArray(pixels.size) { index ->
+            val c = pixels[index]
+            ((android.graphics.Color.red(c) * 299 +
+                android.graphics.Color.green(c) * 587 +
+                android.graphics.Color.blue(c) * 114) / 1000)
+        }
+        val diag = hypot(width.toDouble(), height.toDouble()).roundToInt()
+        val rhoSize = diag * 2 + 1
+        val accumulator = IntArray(THETA_STEPS * rhoSize)
+        val cosines = DoubleArray(THETA_STEPS) { cos(Math.toRadians(it.toDouble())) }
+        val sines = DoubleArray(THETA_STEPS) { sin(Math.toRadians(it.toDouble())) }
+        val edgePoints = ArrayList<Pair<Int, Int>>(width * height / 8)
+
+        for (y in 1 until height - 1 step 1) {
+            for (x in 1 until width - 1 step 1) {
+                val i = y * width + x
+                val gx = -gray[i - width - 1] + gray[i - width + 1] -
+                    2 * gray[i - 1] + 2 * gray[i + 1] -
+                    gray[i + width - 1] + gray[i + width + 1]
+                val gy = -gray[i - width - 1] - 2 * gray[i - width] - gray[i - width + 1] +
+                    gray[i + width - 1] + 2 * gray[i + width] + gray[i + width + 1]
+                val strength = abs(gx) + abs(gy)
+                if (strength >= 170) {
+                    edgePoints += x to y
+                }
+            }
+        }
+        if (edgePoints.size < 40) return null
+        val stride = max(1, edgePoints.size / 14_000)
+        edgePoints.forEachIndexed { index, point ->
+            if (index % stride == 0) {
+                for (theta in 0 until THETA_STEPS) {
+                    val rho = (point.first * cosines[theta] + point.second * sines[theta]).roundToInt() + diag
+                    if (rho in 0 until rhoSize) accumulator[theta * rhoSize + rho]++
+                }
+            }
+        }
+
+        data class Line(val theta: Int, val rho: Int, val votes: Int)
+        fun candidates(vertical: Boolean): List<Line> {
+            val result = ArrayList<Line>()
+            val angleRange = if (vertical) listOf(0..18, 162..179) else listOf(72..108)
+            for (range in angleRange) for (theta in range) {
+                for (rho in 0 until rhoSize) {
+                    val votes = accumulator[theta * rhoSize + rho]
+                    if (votes < max(12, min(width, height) / 13)) continue
+                    var peak = true
+                    for (dt in -2..2) for (dr in -5..5) {
+                        if (dt == 0 && dr == 0) continue
+                        val t = theta + dt
+                        val r = rho + dr
+                        if (t in 0 until THETA_STEPS && r in 0 until rhoSize &&
+                            accumulator[t * rhoSize + r] > votes) peak = false
+                    }
+                    if (peak) result += Line(theta, rho - diag, votes)
+                }
+            }
+            return result.sortedByDescending { it.votes }.take(36)
+        }
+
+        val verticalLines = candidates(true)
+        val horizontalLines = candidates(false)
+        fun linePointX(line: Line): Double {
+            val theta = Math.toRadians(line.theta.toDouble())
+            return line.rho / cos(theta)
+        }
+        fun linePointY(line: Line): Double {
+            val theta = Math.toRadians(line.theta.toDouble())
+            return line.rho / sin(theta).coerceAtLeast(0.0001)
+        }
+        fun bestPair(lines: List<Line>, vertical: Boolean): Pair<Line, Line>? {
+            var best: Pair<Line, Line>? = null
+            var bestScore = Double.NEGATIVE_INFINITY
+            for (i in lines.indices) for (j in i + 1 until lines.size) {
+                val a = lines[i]; val b = lines[j]
+                val av = if (vertical) linePointX(a) else linePointY(a)
+                val bv = if (vertical) linePointX(b) else linePointY(b)
+                val span = abs(av - bv)
+                val dimension = if (vertical) width else height
+                if (span < dimension * 0.35 || span > dimension * 1.12) continue
+                val score = (a.votes + b.votes).toDouble() + span / dimension * 20.0
+                if (score > bestScore) { bestScore = score; best = a to b }
+            }
+            return best
+        }
+        val vp = bestPair(verticalLines, true) ?: return null
+        val hp = bestPair(horizontalLines, false) ?: return null
+        val vertical = listOf(vp.first, vp.second).sortedBy { linePointX(it) }
+        val horizontal = listOf(hp.first, hp.second).sortedBy { linePointY(it) }
+
+        fun intersection(v: Line, h: Line): Pair<Float, Float>? {
+            val a = cosines[v.theta]; val b = sines[v.theta]
+            val c = cosines[h.theta]; val d = sines[h.theta]
+            val determinant = a * d - b * c
+            if (abs(determinant) < 0.15) return null
+            val x = (v.rho * d - b * h.rho) / determinant
+            val y = (a * h.rho - v.rho * c) / determinant
+            if (!x.isFinite() || !y.isFinite()) return null
+            return x.toFloat() to y.toFloat()
+        }
+        val corners = ScannerDocumentCorners(
+            intersection(vertical[0], horizontal[0]) ?: return null,
+            intersection(vertical[1], horizontal[0]) ?: return null,
+            intersection(vertical[1], horizontal[1]) ?: return null,
+            intersection(vertical[0], horizontal[1]) ?: return null
+        )
+        val points = listOf(corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft)
+        if (points.any { it.first !in -width * 0.08f..width * 1.08f || it.second !in -height * 0.08f..height * 1.08f }) return null
+        val area = abs(points.indices.sumOf { i ->
+            val a = points[i]; val b = points[(i + 1) % points.size]
+            (a.first.toDouble() * b.second - b.first.toDouble() * a.second)
+        }) / 2.0
+        if (area < width.toDouble() * height * 0.20) return null
+        return corners
+    }
+
+    fun straighten(file: File): Boolean {
+        require(file.isFile) { "The selected page is missing." }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "The page could not be opened." }
+        var sample = 1
+        while (max(bounds.outWidth / sample, bounds.outHeight / sample) > 2400) sample *= 2
+        val source = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }) ?: throw IllegalArgumentException("The page could not be opened.")
+        val analysisScale = min(1f, MAX_ANALYSIS_EDGE.toFloat() / max(source.width, source.height))
+        val analysis = if (analysisScale < 1f) Bitmap.createScaledBitmap(
+            source, (source.width * analysisScale).roundToInt().coerceAtLeast(1),
+            (source.height * analysisScale).roundToInt().coerceAtLeast(1), true
+        ) else source
+        val corners = try {
+            val pixels = IntArray(analysis.width * analysis.height)
+            analysis.getPixels(pixels, 0, analysis.width, 0, 0, analysis.width, analysis.height)
+            detect(analysis.width, analysis.height, pixels)
+        } finally {
+            if (analysis !== source) analysis.recycle()
+        } ?: run { source.recycle(); throw IllegalArgumentException("We could not find all four page edges. Try better light and keep the whole page in view.") }
+
+        val scaleX = source.width.toFloat() / (if (analysisScale < 1f) (source.width * analysisScale).roundToInt() else source.width)
+        val scaleY = source.height.toFloat() / (if (analysisScale < 1f) (source.height * analysisScale).roundToInt() else source.height)
+        val points = listOf(corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft)
+            .map { it.first * scaleX to it.second * scaleY }
+        val tl = points[0]; val tr = points[1]; val br = points[2]; val bl = points[3]
+        val outWidth = max(hypot((tr.first - tl.first).toDouble(), (tr.second - tl.second).toDouble()),
+            hypot((br.first - bl.first).toDouble(), (br.second - bl.second).toDouble())).roundToInt().coerceIn(200, 2400)
+        val outHeight = max(hypot((bl.first - tl.first).toDouble(), (bl.second - tl.second).toDouble()),
+            hypot((br.first - tr.first).toDouble(), (br.second - tr.second).toDouble())).roundToInt().coerceIn(200, 2400)
+        val output = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
+        try {
+            val sourcePoints = floatArrayOf(tl.first, tl.second, tr.first, tr.second, br.first, br.second, bl.first, bl.second)
+            val destinationPoints = floatArrayOf(0f, 0f, outWidth.toFloat(), 0f, outWidth.toFloat(), outHeight.toFloat(), 0f, outHeight.toFloat())
+            val matrix = Matrix()
+            check(matrix.setPolyToPoly(sourcePoints, 0, destinationPoints, 0, 4)) { "The page corners could not be corrected." }
+            Canvas(output).drawBitmap(source, matrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            ScannerAtomicFile.write(file, ".straighten.part") { stream ->
+                check(output.compress(Bitmap.CompressFormat.JPEG, 94, stream)) { "The corrected page could not be saved." }
+            }
+        } finally {
+            output.recycle()
+            source.recycle()
+        }
+        return true
+    }
+}
