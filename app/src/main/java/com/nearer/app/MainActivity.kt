@@ -561,6 +561,14 @@ class MainActivity : ComponentActivity() {
                                     ChatPrivacyPolicy.normalizePeerId(packet.optString("actorPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
                                     CommunityGroupToolPolicy.close(tool, senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet()) != null
                             }
+                            "group_message_delete" -> {
+                                val message = communityMessages.firstOrNull { it.groupCode == code && it.id == packet.optString("messageId") }
+                                val targetRole = message?.let { CommunityAdminPolicy.roleFor(it.senderPeerId, group?.ownerPeerId.orEmpty(), group?.adminPeerIds.orEmpty().toSet()) }
+                                val actorRole = group?.let { CommunityAdminPolicy.roleFor(senderPeerId, it.ownerPeerId, it.adminPeerIds.toSet()) }
+                                group != null && message != null &&
+                                    ChatPrivacyPolicy.normalizePeerId(packet.optString("actorPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                                    CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.MODERATE_MESSAGE, targetRole)
+                            }
                             "group_read_receipt" -> {
                                 group != null && ChatPrivacyPolicy.normalizePeerId(senderPeerId) == ChatPrivacyPolicy.normalizePeerId(packet.optString("readerPeerId")) &&
                                     CommunityGroupPolicy.isMember(group, senderPeerId)
@@ -4080,6 +4088,33 @@ class MainActivity : ComponentActivity() {
         communityNotice = "Group invitation declined."
     }
 
+    private fun moderateCommunityMessage(code: String, messageId: String) {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return
+        val index = communityMessages.indexOfFirst { it.groupCode == code && it.id == messageId }
+        if (index < 0) return
+        val localId = nearbyTransport?.localIdentityId().orEmpty()
+        val actorRole = CommunityAdminPolicy.roleFor(localId, group.ownerPeerId, group.adminPeerIds.toSet())
+        val targetRole = CommunityAdminPolicy.roleFor(communityMessages[index].senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet())
+        if (!CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.MODERATE_MESSAGE, targetRole)) {
+            communityNotice = "Only the group owner or an admin can moderate messages from members with a lower role."
+            return
+        }
+        val removed = communityMessages[index]
+        communityMessages.removeAt(index)
+        if (!persistCommunityData()) {
+            communityMessages.add(index.coerceIn(0, communityMessages.size), removed)
+            communityNotice = "The message could not be removed on this phone."
+            return
+        }
+        val packet = JSONObject().put("type", "group_message_delete").put("code", code)
+            .put("messageId", messageId).put("actorPeerId", localId)
+        if (!sendCommunityToolPacket(group, packet)) {
+            communityMessages.add(index.coerceIn(0, communityMessages.size), removed)
+            persistCommunityData()
+            communityNotice = "The moderation update could not be queued for the group. The message was restored."
+        } else communityNotice = "The group message was removed and the moderation update was queued."
+    }
+
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null): Boolean {
         val group = communityGroups.firstOrNull { it.code == code } ?: return false
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
@@ -4383,6 +4418,22 @@ class MainActivity : ComponentActivity() {
                         if (updated != null) {
                             communityTools[index] = updated
                             if (!persistCommunityData()) communityTools[index] = previous
+                        }
+                    }
+                }
+                "group_message_delete" -> {
+                    val group = communityGroups.firstOrNull { it.code == code }
+                    val index = communityMessages.indexOfFirst { it.groupCode == code && it.id == packet.optString("messageId") }
+                    if (group != null && index >= 0 &&
+                        ChatPrivacyPolicy.normalizePeerId(packet.optString("actorPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId)
+                    ) {
+                        val targetRole = CommunityAdminPolicy.roleFor(
+                            communityMessages[index].senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet()
+                        )
+                        val actorRole = CommunityAdminPolicy.roleFor(senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet())
+                        if (CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.MODERATE_MESSAGE, targetRole)) {
+                            val removed = communityMessages.removeAt(index)
+                            if (!persistCommunityData()) communityMessages.add(index.coerceIn(0, communityMessages.size), removed)
                         }
                     }
                 }
