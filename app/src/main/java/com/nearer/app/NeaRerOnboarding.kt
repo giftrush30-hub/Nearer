@@ -268,7 +268,7 @@ internal fun NeaRerOnboarding(
                 Text("R", color = Color(0xFFFFD12D), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Text("er", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.weight(1f))
-                Text("LET’S GET TO KNOW YOU", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("LET'S GET TO KNOW YOU", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             }
             Spacer(Modifier.height(28.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
@@ -312,7 +312,7 @@ internal fun NeaRerOnboarding(
                             Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer logo", modifier = Modifier.size(76.dp).clip(RoundedCornerShape(20.dp)))
                             Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                             NeaRerWelcomeArtwork()
-                            Text("ONE APP, MANY POSSIBILITIES", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("ONE APP. SO MUCH TO DO.", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text("Chat 💬  Share 📁  Create 🎬  Play 🎮  Learn 📚", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
                         }
                     }
@@ -323,7 +323,7 @@ internal fun NeaRerOnboarding(
                         onValueChange = { displayName = it.take(40) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Your display name") },
+                        label = { Text("The name people will see") },
                         placeholder = { Text("e.g. Gift, Daniel, Zee…") },
                         shape = RoundedCornerShape(16.dp)
                     )
@@ -338,7 +338,7 @@ internal fun NeaRerOnboarding(
                         shape = RoundedCornerShape(16.dp)
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("Your phone number is optional and stays private on this device. Your NeaRer ID remains your main identity.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Text("You don't have to add your phone number. It stays on this phone. People can find you with your NeaRer ID.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 2 -> {
                     val question = NeaRerOnboardingQuestions[questionIndex]
@@ -387,7 +387,7 @@ internal fun NeaRerOnboarding(
                         NeaRerAvatarBadge(avatarId, Modifier.size(112.dp))
                     }
                     Spacer(Modifier.height(18.dp))
-                    Text("PICK A FRIENDLY FACE 😊", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("CHOOSE AN AVATAR 😊", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.height(12.dp))
                     NeaRerAvatarChoices.chunked(4).forEach { rowChoices ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -428,11 +428,11 @@ internal fun NeaRerOnboarding(
                             Spacer(Modifier.height(8.dp))
                             Text(publicId.ifBlank { "Preparing your ID…" }, color = Color(0xFFFFD12D), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                             Spacer(Modifier.height(8.dp))
-                            Text("KEEP THIS ID SAFE", color = Color(0xFF9FB2CC), fontSize = 10.sp, letterSpacing = 1.5.sp)
+                            Text("KEEP YOUR ID", color = Color(0xFF9FB2CC), fontSize = 10.sp, letterSpacing = 1.5.sp)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("Your ID helps people find and recognise you nearby. It is not a password or a recovery key.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                    Text("People can use this ID to find you on NeaRer. It is not a password.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = { clipboard.setText(AnnotatedString(publicId)) },
@@ -496,7 +496,7 @@ internal fun NeaRerOnboarding(
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("No data needed to get started. You’re welcome here! 💛", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("You can start without mobile data. Welcome to NeaRer! 💛", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         }
     }
@@ -606,7 +606,7 @@ internal fun NeaRerProfileEditor(
                         Text("Remove profile photo", color = Color(0xFFFFC1B8))
                     }
                 }
-                Text("Your name, avatar and photo stay on this phone until you share or back them up.", color = Color(0xFF9FB2CC), fontSize = 11.sp, textAlign = TextAlign.Center)
+                Text("Your name, avatar and photo stay on this phone unless you choose to share or save a copy.", color = Color(0xFF9FB2CC), fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         },
         confirmButton = {
