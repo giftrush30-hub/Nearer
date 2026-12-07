@@ -1,3 +1,31 @@
+# Current Scanner integration status — 7 December 2026 (post-merge update)
+
+**This is the authoritative post-merge status. Older sections below are historical records of the pre-merge process and must not be read as current branch/CI status.**
+
+- Scanner integration PR: [#549](https://github.com/giftrush30-hub/Nearer/pull/549) — **merged** on 2026-12-07 11:26 UTC.
+- Merge commit on `main`: `09daf473ae2e8d856a3b178a308aa2547338a416`.
+- PR contribution: 60 commits, 57 files, 5,427 additions and 85 deletions.
+- Post-merge `main` was verified to point to the merge commit at audit time.
+- Exact PR-head validation completed successfully: Android JVM tests and manifest validation; Android instrumentation-source compilation; Android lint diagnostic job; Library SQLite/Robolectric JVM tests; and Word validation.
+- APK build and upload steps were skipped. No APK was produced or downloaded.
+- No emulator or physical-device test was performed or claimed.
+- PR #514 remains superseded; do not merge it.
+- Scanner navigation is wired into More. Current-main Chats scroll handling and newer Studio/onboarding/launcher work were preserved by building the integration from current main.
+- CameraX, bundled ML Kit face guidance, optional camera hardware declaration, and CAMERA permission are integrated.
+- The shared Scanner history store is consolidated; v1 summary/detail migration is retained, v2 metadata is written, and health/raw QR data is excluded.
+- Offline-first/no-cloud/no-AI first-release constraints remain. Guided Health capture is not a diagnostic classifier; fingertip pulse remains experimental and not clinically validated. Do not claim phone-only BP, SpO2, glucose, malaria, HIV, ECG or internal-organ imaging.
+- **Release status:** source integration and CI gates passed, but Scanner is not yet fully release-validated. Camera focus/torch/rotation, low-storage handling, PDF output quality, encrypted media lifecycle, battery/thermal behaviour and Android 7/8 compatibility still require targeted review and physical-device testing. The app currently has `minSdk = 26` (Android 8).
+
+## Post-merge next work
+
+1. Perform a focused post-merge source audit of camera permission timing/lifecycle, capture cancellation, private media deletion/cleanup, PDF failure recovery and history migration.
+2. Reconcile the catalogue's availability labels with actual implemented features; clearly mark research/prototype/coming-soon capabilities.
+3. Improve the Documents tool's missing automatic edge detection and perspective correction only after bounded-memory implementation and tests.
+4. Keep medical screening claims conservative; require Nigerian population/device/skin-tone clinical validation before adding disease classifiers.
+5. Do not build an APK or run emulator jobs unless the user explicitly changes those constraints. Physical-device validation remains a later, separately approved gate.
+
+---
+
 # Current Scanner integration status — 7 December 2026
 
 **Supersedes older branch-divergence and conflict notes below.**
