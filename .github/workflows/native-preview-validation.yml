@@ -1,0 +1,74 @@
+name: Native screen preview validation
+
+on:
+  pull_request:
+    paths:
+      - "preview-web/**"
+      - ".github/workflows/native-preview-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "preview-web/**"
+      - ".github/workflows/native-preview-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-preview-manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Validate screen inventory and native capture files
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const root = path.resolve('preview-web');
+          const manifest = JSON.parse(fs.readFileSync(path.join(root, 'screens.json'), 'utf8'));
+          if (manifest.schemaVersion !== 2 || !Array.isArray(manifest.screens) || !manifest.screens.length) {
+            throw new Error('Invalid preview manifest schema');
+          }
+          const ids = new Set();
+          const allowedSections = new Set(['Foundation','Share','Messaging','Studio','Library','Movies','Community','Wallet','Games','Tools']);
+          for (const screen of manifest.screens) {
+            if (!screen.id || ids.has(screen.id)) throw new Error('Missing or duplicate screen id: ' + screen.id);
+            ids.add(screen.id);
+            if (!screen.title || !screen.source || !screen.section || !allowedSections.has(screen.section) || !screen.captureHint) {
+              throw new Error('Incomplete or unknown screen metadata: ' + screen.id);
+            }
+            const source = path.resolve(screen.source);
+            if (!source.startsWith(path.resolve('app/src/main/java/com/nearer/app') + path.sep) || !fs.existsSync(source)) {
+              throw new Error('Native source file is missing or outside the app source tree: ' + screen.id);
+            }
+            if (screen.image === null) {
+              if (screen.status !== 'awaiting-native-capture') throw new Error('Uncaptured screen has invalid status: ' + screen.id);
+            } else {
+              if (typeof screen.image !== 'string' || !/^captures\/[A-Za-z0-9._/-]+\.(png|jpe?g|webp)$/i.test(screen.image) || screen.image.split('/').includes('..')) {
+                throw new Error('Unsafe capture path: ' + screen.id);
+              }
+              const image = path.resolve(root, screen.image);
+              if (!image.startsWith(root + path.sep) || !fs.existsSync(image)) throw new Error('Capture file missing: ' + screen.id);
+              if (screen.status !== 'verified-native-capture') throw new Error('Image is not marked as a verified native capture: ' + screen.id);
+              const size = fs.statSync(image).size;
+              if (!size || size > 15 * 1024 * 1024) throw new Error('Capture must be between 1 byte and 15 MB: ' + screen.id);
+            }
+          }
+          console.log('Validated ' + ids.size + ' screen records and all native source/capture paths.');
+          NODE
+
+      - name: Check browser preview JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('preview-web/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+          if (scripts.length !== 1) throw new Error('Expected exactly one inline preview script');
+          if (/<script\s+src=/i.test(html)) throw new Error('External scripts are not allowed in this static preview');
+          new vm.Script(scripts[0][1], { filename: 'preview-web/index.html' });
+          console.log('Preview JavaScript syntax is valid; no external scripts are loaded.');
+          NODE
