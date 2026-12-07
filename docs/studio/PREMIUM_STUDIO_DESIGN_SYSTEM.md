@@ -94,3 +94,44 @@ Technical controls may retain accurate terminology where needed, but pair it wit
 ## Current design pass
 
 The coordinated Studio design batch updates the home welcome and destination labels, Movie Studio introduction and optional-tool headings, Audio Studio welcome and project controls, and Photo Studio labels and save actions. This is a first shared-language and hierarchy pass, not a claim that every screen has received a complete visual redesign. Timeline density, control touch-target review, full preview/toolbar composition, Film School and 3D setup still need dedicated design and physical-device acceptance.
+
+
+## Second design batch — working-screen composition
+
+The next design pass makes the editor screens feel like guided creative workspaces rather than long lists of settings.
+
+### Movie Studio
+- Introduce a four-part beginner path: add media, arrange clips, preview, save.
+- Make the preview/playhead language describe the action in everyday terms.
+- Name the clip area as the place to arrange clips, not merely a technical timeline.
+- Keep the actual clip sequence, preview, trim controls, sound lanes and optional advanced tools available; the guide is explanatory and does not lock users into a wizard.
+- Keep all source-preservation and export-quality promises visible.
+
+### Audio Studio
+- Introduce a four-part path: add sound, arrange, mix, save.
+- Explain that each layer is one recording, instrument or sound.
+- Use friendly names for tone shaping while retaining exact technical values where they matter.
+- Keep beat alignment and detailed mixing controls available without making them the first thing a beginner must understand.
+- Continue to disclose which processing is applied during export versus live source preview.
+
+### Photo Studio
+- Put a short, friendly instruction directly beside the photo identity and preview.
+- Make quick looks feel like starting points, not one-tap irreversible filters.
+- Keep light and colour adjustments grouped and make the separate-copy save action explicit.
+- Preserve original photo pixels and do not silently downscale output.
+
+### Film School
+- Present lessons as short practical learning, not a technical manual.
+- Explain that a learner can try the skill in the relevant Studio workspace and return to the lesson.
+- Keep lesson progress, search, practice tasks and repeatability.
+
+### 3D scenes
+- Treat 3D as a guided creative workspace, not a professional 3D package by default.
+- The first path should be choose a model, place it in the scene, adjust size/position, preview motion, and save the scene.
+- Put actor depth, animation curves, keyframes, compositing and export controls behind clearly named advanced areas.
+- Explain preview/export parity honestly; never promise that a scene appears in a finished movie unless that exact path is supported and verified.
+- Keep device capability and memory limits visible before heavy scene operations, especially on older phones.
+
+## Scope and validation note
+
+This batch adds beginner workflow signposts to Movie and Audio, clearer Photo guidance, and a friendlier Film School introduction. It does not claim a complete redesign of every timeline, mixer control, 3D scene editor or physical-device experience. The Scanner build failure currently blocks whole-app Android and Studio JVM CI; Scanner source is outside this design batch and is intentionally left untouched. Studio-specific validation must still be distinguished from whole-app compilation.
