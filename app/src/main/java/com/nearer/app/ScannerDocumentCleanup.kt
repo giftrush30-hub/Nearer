@@ -3,9 +3,6 @@ package com.nearer.app
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 internal object ScannerDocumentCleanup {
     private const val MAX_EDGE = 2400
