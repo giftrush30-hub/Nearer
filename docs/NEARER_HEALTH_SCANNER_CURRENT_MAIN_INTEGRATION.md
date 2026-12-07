@@ -13,7 +13,7 @@
 - The three overlapping Scanner screens use the fuller guided wording and explicit capability limits. Shared motion/observation/reference analyzers already present on main are retained rather than duplicated.
 - Scanner blueprint and roadmap preserve the full brainstorm: all multi-purpose departments and the full phone-only Health examination catalogue. The guided face/body examination is additive, not a replacement.
 - Offline-first/no-cloud/no-AI first-release constraints remain. Health screening is not diagnosis; experimental pulse is not clinically validated; unsupported phone-only BP, SpO2, glucose, malaria, HIV, ECG and internal-organ imaging claims remain excluded.
-- Exact-head CI for the PR head has not returned any workflow runs or status checks yet. Do not interpret this as a pass.
+- Exact-head CI has now started: Android validation and Library SQLite JVM validation are in progress; Word validation completed successfully. The Word workflow's emulator smoke job was skipped. No combined commit status checks have been published yet, so this is not a pass.
 - No emulator test, APK build, or physical-phone test has been performed.
 
 ## Remaining release gates
