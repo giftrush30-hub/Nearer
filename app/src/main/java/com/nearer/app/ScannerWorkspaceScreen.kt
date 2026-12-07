@@ -53,9 +53,12 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     var showDocumentCapture by remember { mutableStateOf(false) }
     var showSoundScanner by remember { mutableStateOf(false) }
     var showColorScanner by remember { mutableStateOf(false) }
+    var showMotionScanner by remember { mutableStateOf(false) }
+    var showMeasureScanner by remember { mutableStateOf(false) }
+    var showObservationScanner by remember { mutableStateOf(false) }
     val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
-    LaunchedEffect(showDocumentCapture, showSoundScanner, showColorScanner, showCodeReader) {
-        if (!showDocumentCapture && !showSoundScanner && !showColorScanner && !showCodeReader) {
+    LaunchedEffect(showDocumentCapture, showSoundScanner, showColorScanner, showCodeReader, showMotionScanner, showMeasureScanner, showObservationScanner) {
+        if (!showDocumentCapture && !showSoundScanner && !showColorScanner && !showCodeReader && !showMotionScanner && !showMeasureScanner && !showObservationScanner) {
             recentActivity = ScannerHistoryStore.load(context)
         }
     }
@@ -94,6 +97,12 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
             ScannerColorScreen(onBack = { showColorScanner = false }, departmentId = selected?.id ?: "fashion")
         } else if (showCodeReader) {
             ScannerCodeReaderScreen(onBack = { showCodeReader = false })
+        } else if (showMotionScanner) {
+            ScannerMotionScreen(onBack = { showMotionScanner = false })
+        } else if (showMeasureScanner) {
+            ScannerMeasureScreen(onBack = { showMeasureScanner = false })
+        } else if (showObservationScanner && selected != null) {
+            ScannerObservationScreen(departmentId = selected.id, departmentTitle = selected.title, onBack = { showObservationScanner = false })
         } else if (showHealthScanner) {
             ScannerHealthScreen(onBack = { showHealthScanner = false })
         } else if (selected == null) {
@@ -236,6 +245,18 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text("FIND COLOURS IN A PHOTO", fontWeight = FontWeight.Bold) }
                 Text("Choose a photo to find its main colours. This helps compare clothing, fabric, paint and artwork; it does not identify the exact material.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            }
+            if (selected.id == "space") {
+                Button(onClick = { showMeasureScanner = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("ESTIMATE SIZE FROM A PHOTO", fontWeight = FontWeight.Bold) }
+                Text("Use a known-size object in the same photo as a guide. This is a rough estimate, not a measuring instrument.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            }
+            if (selected.id == "interaction") {
+                Button(onClick = { showMotionScanner = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("MEASURE PHONE MOVEMENT", fontWeight = FontWeight.Bold) }
+                Text("Read movement from your phone's accelerometer. This does not assess balance, walking ability or health.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            }
+            if (selected.id in setOf("nature", "vehicles", "learning", "objects", "art")) {
+                Button(onClick = { showObservationScanner = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("OPEN MY OBSERVATION NOTES", fontWeight = FontWeight.Bold) }
+                Text("Save your own descriptions and reminders privately on this phone. Automatic identification is not included.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             }
             if (selected.id == "objects") {
                 Button(
