@@ -90,6 +90,7 @@ class ScannerPdfWriterTest {
             image.delete()
         }
     }
+
     @Test
     fun streamedPdfReplacesAnExistingDestinationAndLeavesNoTemporaryFiles() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -114,25 +115,29 @@ class ScannerPdfWriterTest {
     }
 
     @Test
-    fun failedWritePreservesExistingPdfAndRemovesTemporaryFile() {
+    fun failedFinalReplacementPreservesExistingDestinationAndRemovesTemporaryFile() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val folder = File(context.cacheDir, "scanner-test/failed-stream")
-        folder.mkdirs()
-        val output = File(folder, "document.pdf")
-        output.writeText("keep this document")
-        val recycled = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
-        recycled.recycle()
+        val parent = File(context.cacheDir, "scanner-test/failed-stream")
+        parent.mkdirs()
+        val destination = File(parent, "document.pdf")
+        assertTrue(destination.mkdir())
+        val sentinel = File(destination, "keep.txt")
+        sentinel.writeText("keep this document")
+        val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
         try {
+            var failed = false
             try {
-                ScannerPdfWriter.writePages(listOf(recycled), output)
+                ScannerPdfWriter.writePages(listOf(bitmap), destination)
             } catch (_: Exception) {
-                // A failed page encode must not replace the previously saved document.
+                failed = true
             }
-            assertEquals("keep this document", output.readText())
-            assertTrue(folder.listFiles().orEmpty().none { it.name.endsWith(".part") })
+            assertTrue("Replacing a non-empty directory must fail", failed)
+            assertEquals("keep this document", sentinel.readText())
+            assertTrue(parent.listFiles().orEmpty().none { it.name.endsWith(".part") })
         } finally {
-            output.delete()
+            bitmap.recycle()
+            sentinel.delete()
+            destination.delete()
         }
     }
-
 }
