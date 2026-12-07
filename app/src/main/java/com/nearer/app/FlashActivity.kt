@@ -39,16 +39,16 @@ class FlashActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFFFD45A), background = Color(0xFF081426), surface = Color(0xFF142640))) {
                 LazyColumn(Modifier.fillMaxSize().background(Color(0xFF081426)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
-                        Text("NEARER FLASH  •  LONG-DISTANCE SIGNALS", color = Color(0xFFFFD45A), fontWeight = FontWeight.Bold)
+                        Text("NeaRer Flash • Send simple signals", color = Color(0xFFFFD45A), fontWeight = FontWeight.Bold)
                         Text("A message can travel farther.", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text("Send simple preset messages through cellular call signals. No mobile data required. Both phones need NeaRer and cellular coverage.", color = Color.LightGray)
-                        OutlinedTextField(value = recipientNumber, onValueChange = { recipientNumber = it }, label = { Text("Receiver phone number") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = recipientNumber, onValueChange = { recipientNumber = it }, label = { Text("Phone number of the person receiving it") }, modifier = Modifier.fillMaxWidth())
                     }
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142640))) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("RECEIVER SETUP", color = Color(0xFFFFD45A), fontWeight = FontWeight.Bold)
-                                OutlinedTextField(value = trustedNumber, onValueChange = { trustedNumber = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Trusted sender number") })
+                                Text("Set up the receiver", color = Color(0xFFFFD45A), fontWeight = FontWeight.Bold)
+                                OutlinedTextField(value = trustedNumber, onValueChange = { trustedNumber = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Phone number of the trusted sender") })
                                 Button(onClick = {
                                     if (trustedNumber.filter(Char::isDigit).length < 10) status = "Enter a valid trusted sender number."
                                     else {
@@ -57,19 +57,19 @@ class FlashActivity : ComponentActivity() {
                                             .putBoolean(FlashCallScreeningService.KEY_ENABLED, true).apply()
                                         status = "Trusted sender saved."
                                     }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("SAVE TRUSTED SENDER") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Save trusted sender") }
                                 Button(onClick = {
                                     if (Build.VERSION.SDK_INT >= 29 && roleManager?.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) == true)
                                         roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
                                     else status = "Android 10 or later is required for call screening."
-                                }, modifier = Modifier.fillMaxWidth()) { Text("ENABLE FLASH RECEIVER") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Turn on Flash receiver") }
                                 OutlinedButton(onClick = {
                                     getSharedPreferences(FlashCallScreeningService.PREFS, MODE_PRIVATE).edit()
                                         .putBoolean(FlashCallScreeningService.KEY_ENABLED, false).apply()
                                     status = "Flash receiving paused. Ordinary calls will pass through."
-                                }, modifier = Modifier.fillMaxWidth()) { Text("PAUSE FLASH RECEIVER") }
-                                Button(onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 740) }, modifier = Modifier.fillMaxWidth()) { Text("GRANT CONTACTS ACCESS") }
-                        if (Build.VERSION.SDK_INT >= 33) OutlinedButton(onClick = { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 741) }, modifier = Modifier.fillMaxWidth()) { Text("GRANT NOTIFICATION ACCESS") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Pause Flash receiver") }
+                                Button(onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 740) }, modifier = Modifier.fillMaxWidth()) { Text("Allow access to contacts") }
+                        if (Build.VERSION.SDK_INT >= 33) OutlinedButton(onClick = { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 741) }, modifier = Modifier.fillMaxWidth()) { Text("Allow notifications") }
                         Text(status, color = Color.LightGray)
                             }
                         }
@@ -87,7 +87,7 @@ class FlashActivity : ComponentActivity() {
                                 step += 1
                                 startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(recipientNumber))))
                             }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("OPEN DIALER FOR NEXT SIGNAL") }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Open phone app for next signal") }
                         Text("Place one call, hang up, return here and repeat. Finish the code within 2 minutes; wait 2 minutes before sending another message. Calls may cost airtime.", color = Color.LightGray)
                     }
                 }
