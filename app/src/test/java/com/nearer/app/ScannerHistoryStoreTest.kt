@@ -53,4 +53,15 @@ class ScannerHistoryStoreTest {
         assertEquals(null, decoded.quality)
     }
 
+
+    @Test
+    fun migratesMainlineVersionOneSummaryField() {
+        val legacy = """{"version":1,"entries":[{"id":"legacy-summary","departmentId":"sound","title":"Sound reading","summary":"rough level","createdAtMs":12}]}"""
+        val decoded = ScannerHistoryStore.decode(legacy).single()
+        assertEquals("legacy-summary", decoded.id)
+        assertEquals("rough level", decoded.detail)
+        assertEquals("rough level", decoded.summary)
+        assertEquals(null, decoded.measurementValue)
+    }
+
 }
