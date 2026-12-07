@@ -207,6 +207,11 @@ class BibleLocalDatabase(context: Context) : SQLiteOpenHelper(
             if(ownTransaction) db.setTransactionSuccessful()
         } finally { if(ownTransaction) db.endTransaction() }
     }
+    fun hasTranslation(translationId:String):Boolean =
+        readableDatabase.query("translations",arrayOf("id"),"id=?",arrayOf(translationId),null,null,null,"1").use {
+            it.moveToFirst()
+        }
+
     fun listTranslations():List<BibleTranslation> {
         val out=mutableListOf<BibleTranslation>()
         readableDatabase.query("translations",null,null,null,null,null,"language_name,name").use { c ->
