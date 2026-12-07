@@ -43,6 +43,7 @@ internal class OpenSendServiceClient(context: Context) : Closeable {
                 pendingFiles = null
                 runCatching { local.startSession(files) }
                     .onFailure { error ->
+                        OpenSendForegroundService.stop(appContext)
                         stateCallback?.invoke(null, error.localizedMessage ?: "Could not start local sharing.")
                     }
             }
@@ -79,7 +80,11 @@ internal class OpenSendServiceClient(context: Context) : Closeable {
             OpenSendForegroundService.start(appContext)
             binder?.let { local ->
                 pendingFiles = null
-                local.startSession(files)
+                runCatching { local.startSession(files) }
+                    .onFailure { error ->
+                        OpenSendForegroundService.stop(appContext)
+                        stateCallback?.invoke(null, error.localizedMessage ?: "Could not start local sharing.")
+                    }
             } ?: ensureBound()
         } catch (error: Exception) {
             pendingFiles = null
@@ -128,8 +133,13 @@ internal class OpenSendServiceClient(context: Context) : Closeable {
 
     @Synchronized
     override fun close() {
+        // If navigation happens before Android delivers the service binding,
+        // the queued files would otherwise be discarded while the started
+        // foreground service and its notification remain alive without a session.
+        val abandonedStart = pendingFiles != null && binder == null
         pendingFiles = null
         stateCallback = null
+        if (abandonedStart) OpenSendForegroundService.stop(appContext)
         if (bound) {
             try { binder?.removeListener(listener) } catch (_: Exception) { }
             try { appContext.unbindService(connection) } catch (_: Exception) { }
