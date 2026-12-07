@@ -23,6 +23,9 @@ class ChatInboxPolicyTest {
         assertEquals("Yesterday", ChatInboxPolicy.formatTimestamp(utc(2026, 12, 6), now, Locale.US, zone))
         assertEquals("Fri", ChatInboxPolicy.formatTimestamp(utc(2026, 12, 4), now, Locale.US, zone))
         assertEquals("30/11/26", ChatInboxPolicy.formatTimestamp(utc(2026, 11, 30), now, Locale.US, zone))
+        assertEquals("14:00", ChatInboxPolicy.formatTimestamp(
+            utc(2026, 12, 7, 14), now, Locale("en", "NG"), zone
+        ))
     }
 
     @Test fun searchFindsOlderMessagesNotOnlyLatestPreview() {
