@@ -348,6 +348,73 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
             }
         }
 
+        // Character-specific hair accents create visibly different silhouettes at avatar size.
+        when (avatar.hairStyle) {
+            1 -> {
+                // Long, softly tapered side locks.
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.255f, h * 0.34f)
+                        cubicTo(w * 0.22f, h * 0.49f, w * 0.22f, h * 0.66f, w * 0.18f, h * 0.77f)
+                        quadraticTo(w * 0.30f, h * 0.74f, w * 0.32f, h * 0.57f)
+                        close()
+                    },
+                    avatar.hair
+                )
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.745f, h * 0.34f)
+                        cubicTo(w * 0.78f, h * 0.49f, w * 0.78f, h * 0.66f, w * 0.82f, h * 0.77f)
+                        quadraticTo(w * 0.70f, h * 0.74f, w * 0.68f, h * 0.57f)
+                        close()
+                    },
+                    avatar.hair
+                )
+            }
+            2 -> {
+                // Small overlapping coils, kept inside the crown so they read as natural texture.
+                for (i in 0..6) {
+                    val x = w * (0.29f + i * 0.07f)
+                    val y = if (i % 2 == 0) h * 0.16f else h * 0.115f
+                    drawCircle(avatar.hair, w * 0.047f, Offset(x, y))
+                    drawArc(
+                        hairHighlight,
+                        startAngle = 205f,
+                        sweepAngle = 105f,
+                        useCenter = false,
+                        topLeft = Offset(x - w * 0.034f, y - w * 0.034f),
+                        size = Size(w * 0.068f, w * 0.068f),
+                        style = Stroke(width = w * 0.008f)
+                    )
+                }
+            }
+            3 -> {
+                // A gathered crown bun and a refined hairline.
+                drawCircle(avatar.hair, w * 0.105f, Offset(w * 0.57f, h * 0.075f))
+                drawCircle(hairHighlight, w * 0.052f, Offset(w * 0.55f, h * 0.045f))
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.29f, h * 0.37f)
+                        quadraticTo(w * 0.40f, h * 0.28f, w * 0.50f, h * 0.30f)
+                        quadraticTo(w * 0.61f, h * 0.27f, w * 0.71f, h * 0.37f)
+                    },
+                    hairHighlight.copy(alpha = 0.85f),
+                    style = Stroke(width = w * 0.012f)
+                )
+            }
+            else -> {
+                // A side-swept part and soft highlight on the short style.
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.35f, h * 0.19f)
+                        cubicTo(w * 0.43f, h * 0.13f, w * 0.55f, h * 0.13f, w * 0.65f, h * 0.20f)
+                    },
+                    hairHighlight,
+                    style = Stroke(width = w * 0.012f)
+                )
+            }
+        }
+
         // Quiet, carefully placed facial details keep the portraits mature and readable.
         val eyeHalfHeight = h * (if (avatar.hairStyle == 2) 0.027f else 0.032f) * eyeOpen
         val eyeTilt = when (avatar.id) {
@@ -394,7 +461,15 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
             moveTo(w * 0.50f, h * 0.445f)
             quadraticTo(w * 0.485f, h * 0.49f, w * 0.50f, h * 0.50f)
         }
-        drawPath(nose, skinShade.copy(alpha = 0.75f), style = Stroke(width = w * 0.009f))
+        drawPath(nose, skinShade.copy(alpha = 0.72f), style = Stroke(width = w * 0.009f))
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.505f, h * 0.454f)
+                quadraticTo(w * 0.512f, h * 0.478f, w * 0.505f, h * 0.490f)
+            },
+            skinLight.copy(alpha = 0.52f),
+            style = Stroke(width = w * 0.008f)
+        )
         drawLine(skinShade.copy(alpha = 0.65f), Offset(w * 0.485f, h * 0.505f), Offset(w * 0.50f, h * 0.508f), strokeWidth = w * 0.006f)
         // Gentle cheek warmth gives the faces a little life without a glossy toy finish.
         drawOval(cheekTint, Offset(w * 0.345f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
@@ -409,7 +484,12 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
             quadraticTo(w * 0.50f, h * (smileDepth + breath * 0.003f), w * 0.545f, h * 0.540f)
         }
         drawPath(smile, Color(0xFF9B4F55).copy(alpha = 0.92f), style = Stroke(width = w * 0.012f))
-        drawLine(Color(0xFFFFC3B2).copy(alpha = 0.75f), Offset(w * 0.475f, h * 0.538f), Offset(w * 0.525f, h * 0.538f), strokeWidth = w * 0.004f)
+        drawOval(
+            Color(0xFFB96C70).copy(alpha = 0.18f),
+            Offset(w * 0.465f, h * 0.535f),
+            Size(w * 0.07f, h * 0.022f)
+        )
+        drawLine(Color(0xFFFFD8C9).copy(alpha = 0.78f), Offset(w * 0.475f, h * 0.538f), Offset(w * 0.525f, h * 0.538f), strokeWidth = w * 0.004f)
 
         // A soft highlight and small accessories add personality without clutter.
         drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.35f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
