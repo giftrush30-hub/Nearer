@@ -11,11 +11,11 @@ internal data class DecodedChatExpiry(
 internal object ChatExpiryEnvelope {
     private const val PREFIX = "NR_EXPIRY_V1:"
     private const val MAX_BODY_LENGTH = 3500
+    private const val MAX_EXPIRY_HORIZON_MILLIS = 91L * 24L * 60L * 60L * 1000L
 
     fun encode(body: String, expiresAtMillis: Long?): String? {
         if (body.isBlank() || body.length > MAX_BODY_LENGTH) return null
         if (expiresAtMillis != null && expiresAtMillis <= 0L) return null
-        if (body.length > MAX_BODY_LENGTH) return null
         return PREFIX + (expiresAtMillis ?: 0L) + ":" + body
     }
 
@@ -26,6 +26,7 @@ internal object ChatExpiryEnvelope {
         val separator = rest.indexOf(':')
         if (separator !in 1..16) return null
         val expiry = rest.substring(0, separator).toLongOrNull()?.takeIf { it >= 0L } ?: return null
+        if (expiry > nowMillis && expiry - nowMillis > MAX_EXPIRY_HORIZON_MILLIS) return null
         val body = rest.substring(separator + 1)
         if (body.isBlank() || body.length > MAX_BODY_LENGTH) return null
         return DecodedChatExpiry(body, expiry.takeIf { it > 0L }, expiry > 0L && expiry <= nowMillis, true)
