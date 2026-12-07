@@ -45,10 +45,12 @@ class TransferFileNamePolicyTest {
     }
 
     @Test fun avoidsCollidingWithAnAlreadySuffixedName() {
+        val actual = TransferFileNamePolicy.uniqueNames(listOf("photo.jpg", "photo (2).jpg", "photo.jpg"))
         assertEquals(
             listOf("photo.jpg", "photo (2).jpg", "photo (3).jpg"),
-            TransferFileNamePolicy.uniqueNames(listOf("photo.jpg", "photo (2).jpg", "photo.jpg"))
+            actual
         )
+        assertEquals("All generated names must be unique", actual.size, actual.distinctBy { it.lowercase(java.util.Locale.ROOT) }.size)
     }
 
     @Test fun keepsGeneratedDuplicateNamesWithinTheLengthLimit() {
