@@ -1385,19 +1385,25 @@ private fun formatShareBytes(bytes: Long): String = when {
 
 @Composable
 internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> Unit, onOpenFile: (ReceivedFile) -> Unit) {
-    var search by remember(files) { mutableStateOf("") }
-    var category by remember(files) { mutableStateOf("All") }
-    var sortMode by remember(files) { mutableStateOf("Newest") }
+    var search by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("All") }
+    var sortMode by remember { mutableStateOf("Newest") }
+    val photoExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp")
+    val videoExtensions = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi")
+    val audioExtensions = setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus")
+    val documentExtensions = setOf("pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "ppt", "pptx", "epub")
+    val knownMediaExtensions = photoExtensions + videoExtensions + audioExtensions + documentExtensions
     fun matchesCategory(item: ReceivedFile): Boolean {
         if (category == "All") return true
         if (category == "Apps") return item.isAppBundle
         if (item.isAppBundle) return false
         val extension = item.file.extension.lowercase()
         return when (category) {
-            "Photos" -> extension in setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp")
-            "Videos" -> extension in setOf("mp4", "mkv", "webm", "3gp", "mov", "avi")
-            "Audio" -> extension in setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus")
-            "Documents" -> extension in setOf("pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "ppt", "pptx", "epub")
+            "Photos" -> extension in photoExtensions
+            "Videos" -> extension in videoExtensions
+            "Audio" -> extension in audioExtensions
+            "Documents" -> extension in documentExtensions
+            "Other" -> extension !in knownMediaExtensions
             else -> true
         }
     }
@@ -1440,7 +1446,7 @@ internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> 
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                listOf("All", "Photos", "Videos", "Audio", "Apps", "Documents").forEach { option ->
+                listOf("All", "Photos", "Videos", "Audio", "Apps", "Documents", "Other").forEach { option ->
                     Surface(
                         modifier = Modifier.clickable { category = option },
                         shape = RoundedCornerShape(12.dp),
