@@ -197,27 +197,6 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
         }
         StudioHomeAction("●", "Record audio", "Capture your voice or music") { recordingAudio = true }
 
-        Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
-                        Text("✦", color = Gold, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Graphics Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Designs, flyers and posters", color = Muted, fontSize = 11.sp)
-                    }
-                    Surface(color = Midnight, shape = RoundedCornerShape(50.dp)) {
-                        Text("Coming soon", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                    }
-                }
-                Text("Turn your ideas into designs.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Create flyers, posters, invitations, business adverts, banners and more. We're preparing a dedicated design space.",
-                    color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-            }
-        }
-
         Text("More creative tools", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
