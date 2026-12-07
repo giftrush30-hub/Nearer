@@ -486,8 +486,9 @@ class MainActivity : ComponentActivity() {
                             communityNotice = "An invalid or unauthenticated community packet was rejected before processing."
                         } else {
                         // Never mutate group/game state until packet shape and transport identity pass.
-                        handleCommunityPacket(senderName, senderPeerId, communityBody)
                         val code = packet.optString("code")
+                        val groupBefore = communityGroups.firstOrNull { it.code == code }
+                        handleCommunityPacket(senderName, senderPeerId, communityBody)
                         val group = communityGroups.firstOrNull { it.code == code }
                         val accepted = when (type) {
                             "group_created" -> group != null && CommunityGroupPolicy.canManageGroup(group, senderPeerId) &&
@@ -502,6 +503,20 @@ class MainActivity : ComponentActivity() {
                                     it == ChatPrivacyPolicy.normalizePeerId(packet.optString("memberPeerId"))
                                 } == true &&
                                 TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, senderPeerId)
+                            "group_member_removed" -> {
+                                val original = groupBefore
+                                val actorId = NeaRerIdentity.normalize(packet.optString("actorPeerId"))
+                                val ownerId = NeaRerIdentity.normalize(packet.optString("ownerPeerId"))
+                                val targetId = NeaRerIdentity.normalize(packet.optString("memberPeerId"))
+                                val actorRole = original?.let { CommunityAdminPolicy.roleFor(senderPeerId, it.ownerPeerId, it.adminPeerIds.toSet()) }
+                                val targetRole = original?.let { CommunityAdminPolicy.roleFor(nearbyTransport?.localIdentityId().orEmpty(), it.ownerPeerId, it.adminPeerIds.toSet()) }
+                                original != null && group == null &&
+                                    actorId == NeaRerIdentity.normalize(senderPeerId) &&
+                                    ownerId == NeaRerIdentity.normalize(original.ownerPeerId) &&
+                                    targetId == NeaRerIdentity.normalize(nearbyTransport?.localIdentityId()) &&
+                                    TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, senderPeerId) &&
+                                    CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.REMOVE_MEMBER, targetRole)
+                            }
                             "group_members" -> {
                                 val packetOwnerId = packet.optString("ownerPeerId")
                                 val packetIds = packet.optJSONArray("memberPeerIds")
