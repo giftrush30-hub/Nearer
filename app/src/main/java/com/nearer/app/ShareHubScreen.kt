@@ -470,12 +470,21 @@ internal fun NeaRerShareHub(
                 Text("Bring NeaRer to another phone.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Send the NeaRer installer directly. The other person does not need NeaRer to receive it.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
-                    onClick = onShareNeaRerViaHotspot,
-                    enabled = ownNeaRerApp != null && openSendSession == null,
+                    onClick = { if (ownNeaRerApp == null) onLoadApps() else onShareNeaRerViaHotspot() },
+                    enabled = openSendSession == null && !appsLoading,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                ) { Text("Share NeaRer over Wi-Fi hotspot", fontWeight = FontWeight.Bold) }
+                ) {
+                    Text(
+                        when {
+                            appsLoading -> "Finding NeaRer installer…"
+                            ownNeaRerApp == null -> "Find NeaRer installer"
+                            else -> "Share NeaRer over Wi-Fi hotspot"
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Text(
                     if (ownNeaRerApp == null) "Load installed apps below. This phone's installed NeaRer must be a single APK for direct installation."
                     else "No mobile data is used. The receiver joins your temporary Wi-Fi and downloads NeaRer in a browser.",
