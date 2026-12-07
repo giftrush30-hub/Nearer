@@ -296,11 +296,11 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("‹  Studio", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("Audio Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Text("Bring your sound together.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Record or add sounds, arrange them into layers, adjust each one and save your finished mix on this phone.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text("Add a voice recording, beat or music. Each layer is one sound you can arrange and adjust before saving your finished mix.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Your audio projects  ·  ${projects.size}/20", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
