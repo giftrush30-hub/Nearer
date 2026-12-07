@@ -216,8 +216,8 @@ internal fun NeaRerShareHub(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
-                        modifier = Modifier.weight(1f).height(108.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
-                        shape = RoundedCornerShape(20.dp), color = ShareGold
+                        modifier = Modifier.weight(1f).height(116.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
+                        shape = RoundedCornerShape(22.dp), color = ShareGold
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Surface(shape = RoundedCornerShape(14.dp), color = ShareMidnight.copy(alpha = 0.10f)) {
@@ -230,8 +230,8 @@ internal fun NeaRerShareHub(
                         }
                     }
                     Surface(
-                        modifier = Modifier.weight(1f).height(108.dp).clickable(onClick = onOpenReceive),
-                        shape = RoundedCornerShape(20.dp), color = SharePanel
+                        modifier = Modifier.weight(1f).height(116.dp).clickable(onClick = onOpenReceive),
+                        shape = RoundedCornerShape(22.dp), color = SharePanel
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Surface(shape = RoundedCornerShape(14.dp), color = ShareWhite.copy(alpha = 0.09f)) {
@@ -360,8 +360,8 @@ internal fun NeaRerShareHub(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Choose what to share", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Your original files stay just as they are.", color = ShareMuted, fontSize = 11.sp)
+                Text("Find it. Send it.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Choose a type to browse your phone. Your original files stay just as they are.", color = ShareMuted, fontSize = 12.sp, lineHeight = 17.sp)
             }
             val categories = listOf(
                 listOf(Triple("▧", "Photos", FileCentreCategory.PICTURES), Triple("▶", "Videos", FileCentreCategory.VIDEOS), Triple("♫", "Music", FileCentreCategory.MUSIC)),
@@ -371,8 +371,8 @@ internal fun NeaRerShareHub(
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     rowItems.forEach { (symbol, label, category) ->
                         Surface(
-                            modifier = Modifier.weight(1f).height(92.dp).clickable { onOpenFiles(category) },
-                            shape = RoundedCornerShape(17.dp), color = SharePanel
+                            modifier = Modifier.weight(1f).height(102.dp).clickable { onOpenFiles(category) },
+                            shape = RoundedCornerShape(20.dp), color = SharePanel
                         ) {
                             Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Surface(shape = RoundedCornerShape(11.dp), color = ShareMidnight.copy(alpha = 0.9f)) {
