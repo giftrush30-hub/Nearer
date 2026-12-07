@@ -34,7 +34,27 @@ class StudioMovieExportCoverageGuardTest {
         assertTrue(StudioMovieExportCoverageGuard.validate(project).any { it.contains("Additional video lanes") })
     }
 
-    @Test fun rejectsExtraAudioLanesAndMultipleMusicItems() {
+    @Test fun acceptsMultipleIndependentAudioLanesAndClips() {
+        val project = StudioMultiTrackProject(
+            tracks = listOf(
+                StudioTimelineTrack("audio-voice", "Voice", StudioTrackKind.AUDIO, items = listOf(
+                    StudioTimelineItem("voice-a", "content://media/audio/voice-a", 0L, 0L, 2_000L),
+                    StudioTimelineItem("voice-b", "content://media/audio/voice-b", 1_500L, 0L, 1_000L)
+                )),
+                StudioTimelineTrack("audio-effects", "Sound effects", StudioTrackKind.AUDIO, items = listOf(
+                    StudioTimelineItem("sfx", "content://media/audio/sfx", 500L, 0L, 500L)
+                ))
+            ),
+            durationMs = 2_500L
+        )
+
+        assertTrue(StudioMovieExportCoverageGuard.validate(project).isEmpty())
+        val audio = StudioMultiTrackAudioCueAdapter.build(project.tracks)
+        assertTrue(audio.isValid)
+        assertTrue(audio.cues.size == 3)
+    }
+
+    @Test fun rejectsMultipleMusicItemsWithoutRejectingSupportedIndependentAudioLanes() {
         val project = StudioMultiTrackProject(
             tracks = listOf(
                 StudioTimelineTrack("audio-music", "Music", StudioTrackKind.AUDIO, items = listOf(
@@ -49,8 +69,8 @@ class StudioMovieExportCoverageGuardTest {
         )
 
         val errors = StudioMovieExportCoverageGuard.validate(project)
-        assertTrue(errors.any { it.contains("Additional audio lanes") })
         assertTrue(errors.any { it.contains("one background-music item") })
+        assertFalse(errors.any { it.contains("Additional audio lanes") })
     }
 
     @Test fun rejectsOverlappingItemsInTheSingleMainVideoLane() {
