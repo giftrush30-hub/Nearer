@@ -121,8 +121,13 @@ private fun DrawShareConnectionRadar(
             )
         }
         drawCircle(if (connected) ShareMint else ShareGold, 6.dp.toPx(), center)
+        val peerDotColor = when {
+            connected -> ShareMint
+            phase >= 0f -> ShareGold
+            else -> ShareMuted
+        }
         drawCircle(
-            color = ShareMint.copy(alpha = 0.9f),
+            color = peerDotColor.copy(alpha = 0.9f),
             radius = 4.dp.toPx(),
             center = Offset(center.x + radius * 0.68f, center.y - radius * 0.48f)
         )
