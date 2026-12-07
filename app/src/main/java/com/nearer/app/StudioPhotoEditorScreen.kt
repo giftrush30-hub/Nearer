@@ -144,7 +144,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.weight(1.05f, fill = false)) {
             Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("Light and colour", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("BrightNESS  ${brightness.toInt()}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("BRIGHTNESS  ${brightness.toInt()}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Slider(value = brightness, onValueChange = { brightness = it; exported = null }, valueRange = -70f..70f, enabled = source != null)
                 Text("Contrast  ${String.format("%.2f", contrast)}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Slider(value = contrast, onValueChange = { contrast = it; exported = null }, valueRange = 0.5f..1.8f, enabled = source != null)
