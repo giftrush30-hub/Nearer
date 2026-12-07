@@ -23,6 +23,7 @@ import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
 import android.net.Uri
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.provider.OpenableColumns
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -419,6 +420,33 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
+                    val stableSenderId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                    if (BlockedPeerPolicy.normalize(stableSenderId) == null || isBlockedChatPeer(stableSenderId)) {
+                        chatNotice = "A message from an unverified or blocked person was ignored."
+                        // This callback is a replay from the service's already-acknowledged durable inbox.
+                        // Retire the stale entry without creating a chat row.
+                        acknowledge()
+                        return@runOnUiThread
+                    }
+                    if (!TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, stableSenderId)) {
+                        chatNotice = "A message from an unverified person was rejected."
+                        acknowledge()
+                        return@runOnUiThread
+                    }
+                    if (!body.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(stableSenderId)) {
+                        if (body.startsWith("NR_")) {
+                            chatNotice = "An update from an unknown person was ignored until their contact request is accepted."
+                            acknowledge()
+                            return@runOnUiThread
+                        }
+                        val request = ChatContactRequestStore.upsert(this@MainActivity, stableSenderId, senderName)
+                        if (request == null) {
+                            chatNotice = "The message is being held safely, but NeaRer couldn't save the contact request yet."
+                            return@runOnUiThread
+                        }
+                        chatNotice = "Message request from " + request.displayName + " · NR-" + request.peerId.takeLast(4) + ". Review it in Chats."
+                        return@runOnUiThread
+                    }
                     var safelyStored = false
                     if (body.startsWith("NR_TYPING:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
@@ -448,10 +476,18 @@ class MainActivity : ComponentActivity() {
                         val code = packet.optString("code")
                         val group = communityGroups.firstOrNull { it.code == code }
                         val accepted = when (type) {
-                            "group_created" -> group != null && group.ownerPeerId == senderPeerId &&
+                            "group_created" -> group != null && CommunityGroupPolicy.canManageGroup(group, senderPeerId) &&
                                 NeaRerIdentity.normalize(senderPeerId) == senderPeerId
-                            "group_join" -> group != null && group.ownerPeerId == nearbyTransport?.localIdentityId() &&
-                                senderPeerId in group.memberPeerIds
+                            "group_join" -> group != null && CommunityGroupPolicy.canManageGroup(group, nearbyTransport?.localIdentityId()) &&
+                                CommunityGroupPolicy.isMember(group, senderPeerId)
+                            "group_removed" -> group == null &&
+                                ChatPrivacyPolicy.normalizePeerId(senderPeerId)?.let {
+                                    it == ChatPrivacyPolicy.normalizePeerId(packet.optString("ownerPeerId"))
+                                } == true &&
+                                ChatPrivacyPolicy.normalizePeerId(nearbyTransport?.localIdentityId())?.let {
+                                    it == ChatPrivacyPolicy.normalizePeerId(packet.optString("memberPeerId"))
+                                } == true &&
+                                TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, senderPeerId)
                             "group_members" -> {
                                 val packetOwnerId = packet.optString("ownerPeerId")
                                 val packetIds = packet.optJSONArray("memberPeerIds")
@@ -465,12 +501,12 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             "group_read_receipt" -> {
-                                group != null && senderPeerId == packet.optString("readerPeerId") &&
-                                    senderPeerId in group.memberPeerIds
+                                group != null && ChatPrivacyPolicy.normalizePeerId(senderPeerId) == ChatPrivacyPolicy.normalizePeerId(packet.optString("readerPeerId")) &&
+                                    CommunityGroupPolicy.isMember(group, senderPeerId)
                             }
                             "group_message" -> {
                                 val id = packet.optString("id")
-                                group != null && CommunityRosterPolicy.mayAcceptGroupMessage(senderPeerId, group.memberPeerIds) &&
+                                group != null && CommunityGroupPolicy.isMember(group, senderPeerId) &&
                                     id.isNotBlank() && communityMessages.any { it.id == id && it.groupCode == code }
                             }
                             "broadcast", "ludo_invite", "ludo_accept", "ludo_reject", "ludo_action",
@@ -492,11 +528,18 @@ class MainActivity : ComponentActivity() {
                                 conversationName = senderName,
                                 replyToMessageId = replyToMessageId,
                                 replyToPreview = replyToPreview,
-                                replyToSender = replyToSender
+                                replyToSender = replyToSender,
+                                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                                )
                             ))
                             safelyStored = persistMessages()
                             if (safelyStored) {
                                 trimChatMessages()
+                                PrivateMessageNotification.show(
+                                    this@MainActivity, messageId, isNewMessage = true,
+                                    inboxPersisted = true, conversationId = stableSenderId
+                                )
                                 chatNotice = "New offline message received from $senderName."
                             } else {
                                 chatMessages.removeAll { it.id == messageId }
@@ -516,6 +559,32 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
+                    if (BlockedPeerPolicy.normalize(originPeerId) == null || isBlockedChatPeer(originPeerId)) {
+                        chatNotice = "A message from an unverified or blocked person was ignored."
+                        // This callback is a replay from the service's already-acknowledged durable inbox.
+                        // Retire the stale entry without creating a chat row.
+                        acknowledge()
+                        return@runOnUiThread
+                    }
+                    if (!TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, originPeerId)) {
+                        chatNotice = "A nearby message from an unverified person was rejected."
+                        acknowledge()
+                        return@runOnUiThread
+                    }
+                    if (!body.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(originPeerId)) {
+                        if (body.startsWith("NR_")) {
+                            chatNotice = "An update from an unknown person was ignored until their contact request is accepted."
+                            acknowledge()
+                            return@runOnUiThread
+                        }
+                        val request = ChatContactRequestStore.upsert(this@MainActivity, originPeerId, senderName)
+                        if (request == null) {
+                            chatNotice = "The message is being held safely, but NeaRer couldn't save the contact request yet."
+                            return@runOnUiThread
+                        }
+                        chatNotice = "Message request from " + request.displayName + " · NR-" + request.peerId.takeLast(4) + ". Review it in Chats."
+                        return@runOnUiThread
+                    }
                     var safelyStored = false
                     if (body.startsWith("NR_TYPING:")) {
                         safelyStored = applyIncomingTyping(body.removePrefix("NR_TYPING:"), originPeerId)
@@ -538,11 +607,18 @@ class MainActivity : ComponentActivity() {
                                 messageId, body, outgoing = false, delivery = "Received",
                                 conversationId = originPeerId, conversationName = senderName,
                                 replyToMessageId = replyToMessageId, replyToPreview = replyToPreview,
-                                replyToSender = replyToSender
+                                replyToSender = replyToSender,
+                                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                                )
                             ))
                             safelyStored = persistMessages()
                             if (safelyStored) {
                                 trimChatMessages()
+                                PrivateMessageNotification.show(
+                                    this@MainActivity, messageId, isNewMessage = true,
+                                    inboxPersisted = true, conversationId = originPeerId
+                                )
                                 chatNotice = "New offline message received from $senderName."
                             } else {
                                 chatMessages.removeAll { it.id == messageId }
@@ -562,6 +638,7 @@ class MainActivity : ComponentActivity() {
                         chatNotice = when (status) {
                             "Delivered" -> "Your message was received by the other NeaRer phone."
                             "Queued" -> "Not delivered yet. NeaRer saved it and will retry when this person reconnects."
+                            "Blocked" -> "Message not sent because this person is blocked."
                             else -> "Message delivery failed. Reconnect and try again."
                         }
                     }
@@ -571,7 +648,8 @@ class MainActivity : ComponentActivity() {
                         val communityIndex = communityMessages.indexOfFirst { it.id == ref.communityMessageId }
                         if (communityIndex >= 0) {
                             val previous = communityMessages[communityIndex]
-                            val updated = CommunityDeliveryPolicy.applyStatus(previous.deliveryByPeerId, ref.peerId, status)
+                            val communityStatus = if (status == "Blocked") "Failed" else status
+                            val updated = CommunityDeliveryPolicy.applyStatus(previous.deliveryByPeerId, ref.peerId, communityStatus)
                             if (updated != null) {
                                 communityMessages[communityIndex] = previous.copy(deliveryByPeerId = updated)
                                 if (status == "Delivered") communityDeliveryRefs.remove(messageId)
@@ -712,10 +790,13 @@ class MainActivity : ComponentActivity() {
             }
             override fun onFileReceived(id: String, name: String, file: File) {
                 val isAppBundle = isNeaRerAppBundle(file)
+                val senderPeerId = runCatching { nearbyTransport?.stableIdentityForEndpoint(id) }.getOrNull()
+                val voiceDurationMillis = readVoiceNoteDurationMillis(file, name)
+                val voiceWaveform = readVoiceNoteWaveform(file, name, voiceDurationMillis)
                 runOnUiThread {
                     incomingTransferName = null
                     incomingProgress = 0f
-                    val catalogSaved = rememberReceivedFile(name, file, isAppBundle)
+                    val catalogSaved = rememberReceivedFile(name, file, isAppBundle, senderPeerId, voiceDurationMillis, voiceWaveform)
                     recordNearbyTransfer("Received", name, file.length(), "Complete")
                     incomingRateBytesPerSecond = 0L
                     incomingAverageRateBytesPerSecond = 0L
@@ -914,6 +995,7 @@ class MainActivity : ComponentActivity() {
     private var pendingExternalShareUris by mutableStateOf<List<Uri>>(emptyList())
     private var chatNotice by mutableStateOf("Messages are sent directly between connected phones.")
     private var activityResumed by mutableStateOf(false)
+    private var chatExpirySweepJob: kotlinx.coroutines.Job? = null
     private var nearbyConnectionEpoch by mutableStateOf(0)
     private var readReceiptsEnabled by mutableStateOf(true)
     private var startupDiagnosticsLoaded by mutableStateOf(false)
@@ -1192,6 +1274,7 @@ class MainActivity : ComponentActivity() {
                     onSendGroupMessage = ::sendCommunityGroupMessage,
                     onMarkGroupRead = ::sendGroupReadReceipts,
                     onBroadcast = ::sendCommunityBroadcast,
+                    onRemoveGroupMember = ::removeCommunityGroupMember,
                     onGameInvite = ::inviteToGame,
                     onAcceptGameInvite = ::acceptGameInvite,
                     onRejectGameInvite = ::rejectGameInvite,
@@ -1395,6 +1478,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
+        purgeExpiredChatMessages()
+        chatExpirySweepJob?.cancel()
+        chatExpirySweepJob = lifecycleScope.launch {
+            while (activityResumed) {
+                kotlinx.coroutines.delay(30_000L)
+                if (activityResumed) purgeExpiredChatMessages()
+            }
+        }
         nearbyServiceBinder?.replayPendingMessages()
         (selectedMeshRecipientId ?: hybridConnectedStableId)?.let(::sendPendingReadReceipts)
         // Retry any local community receipt write that failed during a previous
@@ -1423,6 +1514,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         activityResumed = false
+        chatExpirySweepJob?.cancel()
+        chatExpirySweepJob = null
         if (communityDataDirty) persistCommunityData()
         super.onPause()
     }
@@ -2111,6 +2204,7 @@ class MainActivity : ComponentActivity() {
                                     readReceiptSentAt = item.optLong("readReceiptSentAt", 0L).coerceAtLeast(0L),
                                     deletedForEveryone = item.optBoolean("deletedForEveryone", false),
                                     deletedAt = item.optLong("deletedAt", 0L).coerceAtLeast(0L),
+                                    expiresAtMillis = if (item.isNull("expiresAtMillis")) null else item.optLong("expiresAtMillis", 0L).takeIf { it > 0L },
                                     reactions = item.optJSONObject("reactions")?.let { reactionObject ->
                                         buildMap {
                                             val keys = reactionObject.keys()
@@ -2137,9 +2231,13 @@ class MainActivity : ComponentActivity() {
             // Apply the snapshot on the main thread. Any live entries win for matching IDs.
             val merged = ChatHistoryRestorePolicy.merge(restored, chatMessages.toList())
             chatMessages.clear()
-            chatMessages.addAll(merged)
-            merged.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
+            val nowMillis = System.currentTimeMillis()
+            chatMessages.addAll(merged.filterNot { message ->
+                message.expiresAtMillis?.let { it <= nowMillis } == true
+            })
+            chatMessages.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
             chatHistoryRestorePending = false
+            if (chatMessages.size != merged.size) persistMessages()
             trimChatMessages()
         }
     }
@@ -2180,12 +2278,19 @@ class MainActivity : ComponentActivity() {
                                         val displayName = saved?.displayName
                                             ?: ReceivedFileCatalogPolicy.legacyDisplayName(canonical.name)
                                         val isBundle = saved?.isAppBundle ?: isNeaRerAppBundle(canonical)
+                                        val voiceDuration = saved?.voiceNoteDurationMillis ?: readVoiceNoteDurationMillis(canonical, displayName)
+                                        val voiceWaveform = saved?.voiceNoteWaveform
+                                            ?: voiceDuration?.let { VoiceNoteWaveformDecoder.decode(canonical, it) }
                                         val entry = ReceivedFileCatalogPolicy.create(
                                             displayName, canonical.name, canonical.length(),
-                                            canonical.lastModified(), isBundle
+                                            canonical.lastModified(), isBundle, saved?.conversationId,
+                                            voiceDuration, voiceWaveform
                                         ) ?: return@forEach
                                         repairedEntries.add(entry)
-                                        restoredFiles.add(ReceivedFile(entry.displayName, canonical, entry.isAppBundle))
+                                        restoredFiles.add(ReceivedFile(
+                                            entry.displayName, canonical, entry.isAppBundle, entry.conversationId,
+                                            entry.voiceNoteDurationMillis, entry.voiceNoteWaveform
+                                        ))
                                     }
                                 ReceivedFilesRestoreSnapshot(restoredFiles, repairedEntries)
                             }
@@ -2219,7 +2324,8 @@ class MainActivity : ComponentActivity() {
             val currentEntries = mergedFiles.mapNotNull { received ->
                 val file = received.file
                 ReceivedFileCatalogPolicy.create(
-                    received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle
+                    received.displayName, file.name, file.length(), file.lastModified(), received.isAppBundle,
+                    received.conversationId, received.voiceNoteDurationMillis, received.voiceNoteWaveform
                 )
             }
             val repairedEntries = ReceivedFileCatalogPolicy.reconcileRestoreEntries(
@@ -2236,14 +2342,40 @@ class MainActivity : ComponentActivity() {
      * received directory. Persisting the display name separately means UUID and
      * timestamp prefixes never leak into the user's file list after a restart.
      */
-    private fun rememberReceivedFile(displayName: String, file: File, isAppBundle: Boolean): Boolean {
+    private fun readVoiceNoteDurationMillis(file: File, displayName: String): Long? {
+        if (!displayName.startsWith("NeaRer_Voice_", ignoreCase = true) ||
+            !file.extension.equals("m4a", ignoreCase = true) || !file.isFile
+        ) return null
+        val retriever = MediaMetadataRetriever()
+        return runCatching {
+            retriever.setDataSource(file.absolutePath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                ?.takeIf { it in 1L..600_000L }
+        }.getOrNull().also { runCatching { retriever.release() } }
+    }
+
+    private fun readVoiceNoteWaveform(file: File, displayName: String, durationMillis: Long?): List<Float>? {
+        if (!displayName.startsWith("NeaRer_Voice_", ignoreCase = true)) return null
+        val duration = durationMillis ?: return null
+        return VoiceNoteWaveformDecoder.decode(file, duration)
+    }
+
+    private fun rememberReceivedFile(
+        displayName: String,
+        file: File,
+        isAppBundle: Boolean,
+        conversationId: String? = null,
+        voiceNoteDurationMillis: Long? = null,
+        voiceNoteWaveform: List<Float>? = null
+    ): Boolean {
         val folder = File(filesDir, "received")
         if (!folder.exists() && !folder.mkdirs()) return false
         val canonicalFolder = runCatching { folder.canonicalFile }.getOrNull() ?: return false
         val canonicalFile = runCatching { file.canonicalFile }.getOrNull() ?: return false
         if (!canonicalFile.isFile || canonicalFile.parentFile != canonicalFolder) return false
         val entry = ReceivedFileCatalogPolicy.create(
-            displayName, canonicalFile.name, canonicalFile.length(), canonicalFile.lastModified(), isAppBundle
+            displayName, canonicalFile.name, canonicalFile.length(), canonicalFile.lastModified(), isAppBundle,
+            conversationId, voiceNoteDurationMillis, voiceNoteWaveform
         ) ?: return false
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val previous = ReceivedFileCatalogPolicy.decode(preferences.getString("received_file_catalog_v1", null))
@@ -2255,7 +2387,7 @@ class MainActivity : ComponentActivity() {
         receivedFiles.removeAll { existing ->
             runCatching { existing.file.canonicalFile == canonicalFile }.getOrDefault(false)
         }
-        receivedFiles.add(0, ReceivedFile(entry.displayName, canonicalFile, entry.isAppBundle))
+        receivedFiles.add(0, ReceivedFile(entry.displayName, canonicalFile, entry.isAppBundle, entry.conversationId, entry.voiceNoteDurationMillis, entry.voiceNoteWaveform))
         while (receivedFiles.size > ReceivedFileCatalogPolicy.MAX_ENTRIES) {
             receivedFiles.removeAt(receivedFiles.lastIndex)
         }
@@ -2517,9 +2649,24 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7901)
-        } else {
-            chatNotice = "Message alerts are controlled by your Android notification settings."
+            chatNotice = "Allow notifications first. You can return here to adjust alert settings."
+            return
         }
+        val settingsIntent = if (Build.VERSION.SDK_INT >= 26) {
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                putExtra("app_package", packageName)
+                putExtra("app_uid", applicationInfo.uid)
+            }
+        } else {
+            Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+        }
+        runCatching { startActivity(settingsIntent) }
+            .onSuccess { chatNotice = "Choose NeaRer notification settings on your phone." }
+            .onFailure { chatNotice = "Open Android Settings, then Apps → NeaRer → Notifications to change alerts." }
     }
 
     private fun sendTypingIndicator(peerId: String?, typing: Boolean) {
@@ -2750,6 +2897,7 @@ class MainActivity : ComponentActivity() {
                 it.senderPeerId != localPeerId && it.readReceiptSentAt <= 0L
         }.groupBy { it.senderPeerId }
         pending.forEach { (authorPeerId, authorMessages) ->
+            if (isBlockedChatPeer(authorPeerId)) return@forEach
             authorMessages.chunked(ChatReadReceiptPolicy.MAX_MESSAGE_IDS).forEach { batch ->
                 val packet = JSONObject()
                     .put("type", "group_read_receipt")
@@ -2786,6 +2934,69 @@ class MainActivity : ComponentActivity() {
         return false
     }
 
+    private fun blockedChatPeerIds(): Set<String> =
+        getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+            .mapNotNull(BlockedPeerPolicy::normalize).toSet()
+
+    private fun isBlockedChatPeer(stablePeerId: String?): Boolean =
+        BlockedPeerPolicy.isBlocked(stablePeerId, blockedChatPeerIds())
+
+    private fun isUnknownChatPeer(stablePeerId: String?): Boolean {
+        val normalized = BlockedPeerPolicy.normalize(stablePeerId) ?: return false
+        val savedIds = getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
+            .getStringSet("saved_nearer_ids", emptySet()).orEmpty()
+        val trustedIds = savedIds + ChatContactRequestStore.acceptedPeerIds(this)
+        return ChatPrivacyPolicy.shouldCreateContactRequest(
+            peerId = normalized,
+            identityVerified = TrustedPeerKeyStore.hasPinnedPeer(this, normalized),
+            trustedPeerIds = trustedIds,
+            blockedPeerIds = blockedChatPeerIds()
+        )
+    }
+
+    internal fun acceptChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.accept(this, peerId)) {
+            chatNotice = "Contact accepted. NeaRer is adding the held message to your chat."
+            nearbyServiceBinder?.replayPendingMessages()
+        } else {
+            chatNotice = "That contact request is no longer waiting. Refresh Chats and try again."
+        }
+    }
+
+    internal fun declineChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.decline(this, peerId)) {
+            nearbyServiceBinder?.discardPendingMessages(peerId)
+            chatNotice = "Contact request declined. Its held messages were removed from this phone."
+        }
+    }
+
+    internal fun blockChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.block(this, peerId)) {
+            nearbyServiceBinder?.discardPendingMessages(peerId)
+            chatNotice = "This person is blocked. Their held messages were removed from this phone."
+        }
+    }
+
+    private fun allowedChatRecipients(peerIds: Set<String>): Set<String> {
+        val blocked = blockedChatPeerIds()
+        return peerIds.filterNot { BlockedPeerPolicy.isBlocked(it, blocked) }.toSet()
+    }
+
+    private fun purgeExpiredChatMessages() {
+        if (chatHistoryRestorePending) return
+        val now = System.currentTimeMillis()
+        val expired = chatMessages.filter { it.expiresAtMillis?.let { expiry -> expiry <= now } == true }
+        if (expired.isEmpty()) return
+        chatMessages.removeAll(expired.toSet())
+        if (!persistMessages()) {
+            chatMessages.addAll(expired)
+            chatNotice = "Some expired messages could not be removed from this phone yet."
+        } else {
+            chatNotice = "Expired messages were removed from this phone."
+        }
+    }
+
     private fun persistMessages(): Boolean {
         // Never replace durable history with a partial in-memory list during restore.
         if (chatHistoryRestorePending) return false
@@ -2809,6 +3020,7 @@ class MainActivity : ComponentActivity() {
                     .put("readReceiptSentAt", message.readReceiptSentAt)
                     .put("deletedForEveryone", message.deletedForEveryone)
                     .put("deletedAt", message.deletedAt)
+                    .put("expiresAtMillis", message.expiresAtMillis ?: JSONObject.NULL)
                     .put("reactions", JSONObject(message.reactions)))
             }
             // commit() is intentional here: a delivery receipt must follow the disk write,
@@ -2852,6 +3064,10 @@ class MainActivity : ComponentActivity() {
         }
         val id = UUID.randomUUID().toString()
         val targetPeerId = selectedMeshRecipientId ?: hybridConnectedStableId
+        if (isBlockedChatPeer(targetPeerId)) {
+            chatNotice = "This person is blocked. Unblock them before sending a message."
+            return
+        }
         val conversationIdForReply = targetPeerId ?: connectedDeviceName?.let { "direct:$it" }.orEmpty()
         val replyQuote = if (replyTarget != null) ChatReplyPolicy.createQuote(
             replyTarget, conversationIdForReply, if (replyTarget.outgoing) displayName else replyTarget.conversationName
@@ -2867,7 +3083,10 @@ class MainActivity : ComponentActivity() {
                 conversationId = meshRecipient.peerId,
                 conversationName = meshRecipient.displayName,
                 replyToMessageId = replyQuote?.messageId, replyToPreview = replyQuote?.preview,
-                replyToSender = replyQuote?.sender
+                replyToSender = replyQuote?.sender,
+                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                )
             ))
             if (!persistMessages()) {
                 chatMessages.removeAll { it.id == id }
@@ -2915,7 +3134,10 @@ class MainActivity : ComponentActivity() {
                 conversationId = nearbyTransport?.stableIdentityForEndpoint(targetEndpoint).orEmpty(),
                 conversationName = nearbyTransport?.displayNameForEndpoint(targetEndpoint).orEmpty(),
                 replyToMessageId = replyQuote?.messageId, replyToPreview = replyQuote?.preview,
-                replyToSender = replyQuote?.sender
+                replyToSender = replyQuote?.sender,
+                expiresAtMillis = ChatPrivacyPolicy.expiresAtMillis(
+                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                )
             ))
             if (!persistMessages()) {
                 chatMessages.removeAll { it.id == id }
@@ -3110,8 +3332,10 @@ class MainActivity : ComponentActivity() {
         return false
     }
 
-    private fun sendCommunityToPeerIds(body: String, targetPeerIds: Set<String>): Boolean =
-        nearbyTransport?.sendToPeerIds(body, targetPeerIds) == true
+    private fun sendCommunityToPeerIds(body: String, targetPeerIds: Set<String>): Boolean {
+        val allowed = allowedChatRecipients(targetPeerIds)
+        return allowed.isNotEmpty() && nearbyTransport?.sendToPeerIds(body, allowed) == true
+    }
 
     private fun sendCommunityToNames(body: String, targetNames: Set<String>): Boolean {
         if (nearbyTransport?.sendToNames(body, targetNames) == true) return true
@@ -3193,12 +3417,70 @@ class MainActivity : ComponentActivity() {
             "Group $code saved locally. Connect through NeaRer Nearby to request verified membership."
         }
     }
-    private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null) {
-        val group = communityGroups.firstOrNull { it.code == code } ?: return
+    private fun removeCommunityGroupMember(code: String, peerId: String) {
+        val index = communityGroups.indexOfFirst { it.code == code }
+        if (index < 0) return
+        val group = communityGroups[index]
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
-        if (group.ownerPeerId != localPeerId) return
-        val recipients = (targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId
-        if (recipients.isEmpty()) return
+        val normalizedTarget = ChatPrivacyPolicy.normalizePeerId(peerId)
+        val normalizedLocal = ChatPrivacyPolicy.normalizePeerId(localPeerId)
+        if (normalizedTarget == null || normalizedLocal == null) {
+            communityNotice = "This member does not have a valid NeaRer identity. Nothing was changed."
+            return
+        }
+        val updated = CommunityGroupPolicy.removeMember(group, localPeerId, normalizedTarget)
+        if (updated == null) {
+            communityNotice = "Only the group owner can remove a member, and the owner cannot remove themselves."
+            return
+        }
+
+        // Save the owner's new roster first, then commit the private removal notice.
+        // If the durable outbox refuses the exact recipient, restore the old roster
+        // and do not publish a conflicting roster to the remaining members.
+        communityGroups[index] = updated
+        if (!persistCommunityData()) {
+            communityGroups[index] = group
+            communityNotice = "The member change could not be saved. Nothing was changed."
+            return
+        }
+
+        val removalPacket = JSONObject()
+            .put("type", "group_removed")
+            .put("code", code)
+            .put("ownerPeerId", normalizedLocal)
+            .put("memberPeerId", normalizedTarget)
+        val removalQueued = nearbyTransport?.sendDurableToPeerIds(
+            "NR_COMMUNITY:$removalPacket",
+            setOf(normalizedTarget)
+        ) == true
+        if (!removalQueued) {
+            communityGroups[index] = group
+            val restored = persistCommunityData()
+            communityNotice = if (restored) {
+                "NeaRer could not safely queue the private removal notice. The original group roster was restored; reconnect with this member and try again."
+            } else {
+                "The removal notice could not be queued, and the old roster could not be confirmed on disk. Keep NeaRer open and retry after checking the group."
+            }
+            return
+        }
+
+        // Publish the smaller roster only after the removed identity has a durable
+        // private notice waiting in its own recipient-bound outbox.
+        val rosterQueued = sendGroupMembers(code, updated.memberPeerIds.toSet())
+        communityNotice = if (rosterQueued) {
+            "Member removed. The private removal notice and the updated roster are safely queued for the intended NeaRer IDs."
+        } else {
+            "Member removed and the private notice is safely queued. The updated roster could not be queued to every remaining member yet; NeaRer will retry when those trusted members reconnect."
+        }
+    }
+
+    private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null): Boolean {
+        val group = communityGroups.firstOrNull { it.code == code } ?: return false
+        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        if (!CommunityGroupPolicy.canManageGroup(group, localPeerId)) return false
+        val requested = (targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId
+        val recipients = allowedChatRecipients(requested)
+        if (recipients.isEmpty()) return requested.isEmpty()
         val packet = JSONObject()
             .put("type", "group_members")
             .put("code", code)
@@ -3207,14 +3489,16 @@ class MainActivity : ComponentActivity() {
             .put("memberPeerIds", JSONArray(group.memberPeerIds))
         // A roster contains private membership metadata. Send only to authenticated
         // stable identities already recorded in this group's member roster.
-        nearbyTransport?.sendToPeerIds("NR_COMMUNITY:$packet", recipients)
+        // A successful result means every requested trusted recipient was queued.
+        return recipients == requested &&
+            nearbyTransport?.sendDurableToPeerIds("NR_COMMUNITY:$packet", recipients) == true
     }
 
     private fun syncCommunityRostersForPeer(peerId: String) {
-        if (peerId.isBlank()) return
+        if (peerId.isBlank() || isBlockedChatPeer(peerId)) return
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
         communityGroups
-            .filter { it.ownerPeerId == localPeerId && peerId in it.memberPeerIds }
+            .filter { CommunityGroupPolicy.canManageGroup(it, localPeerId) && CommunityGroupPolicy.isMember(it, peerId) }
             .forEach { sendGroupMembers(it.code, setOf(peerId)) }
     }
 
@@ -3239,11 +3523,11 @@ class MainActivity : ComponentActivity() {
         }
 
         val transport = nearbyTransport
-        if (transport == null || group.ownerPeerId.isBlank() || localPeerId !in group.memberPeerIds) {
+        if (transport == null || group.ownerPeerId.isBlank() || !CommunityGroupPolicy.isMember(group, localPeerId)) {
             communityNotice = "Secure group messaging needs a synced identity roster. The message is saved on this phone."
             return
         }
-        val targetPeerIds = group.memberPeerIds.filter { it != localPeerId }.toSet()
+        val targetPeerIds = allowedChatRecipients(group.memberPeerIds.filter { it != localPeerId }.toSet())
         val localIndex = communityMessages.indexOfFirst { it.id == id }
         val previousDeliveryByPeerId = communityMessages.getOrNull(localIndex)?.deliveryByPeerId.orEmpty()
         val receipts = transport.sendDurableToPeerIdsWithReceipts("NR_COMMUNITY:$packet", targetPeerIds) { queuedCopies ->
@@ -3302,9 +3586,14 @@ class MainActivity : ComponentActivity() {
                             communityGroups[i] = old.copy(
                                 members = (old.members + sender).distinct(),
                                 ownerPeerId = owner,
-                                memberPeerIds = (old.memberPeerIds + senderId + localId).filter { it.isNotBlank() }.distinct()
+                                memberPeerIds = (old.memberPeerIds + senderId + localId)
+                                    .filter { it.isNotBlank() }
+                                    .distinctBy { ChatPrivacyPolicy.normalizePeerId(it) }
                             )
-                            persistCommunityData()
+                            if (!persistCommunityData()) {
+                                communityGroups[i] = old
+                                communityNotice = "The group announcement was verified, but the updated membership could not be saved. The previous group details were restored."
+                            }
                         }
                     }
                 }
@@ -3314,16 +3603,50 @@ class MainActivity : ComponentActivity() {
                     val localId = nearbyTransport?.localIdentityId().orEmpty()
                     if (i >= 0 && senderId != null && TrustedPeerKeyStore.hasPinnedPeer(this, senderId)) {
                         val old = communityGroups[i]
-                        if (old.ownerPeerId == localId) {
-                            if (old.memberPeerIds.size >= 100 && senderId !in old.memberPeerIds) {
+                        if (CommunityGroupPolicy.canManageGroup(old, localId)) {
+                            val alreadyMember = CommunityGroupPolicy.isMember(old, senderId)
+                            if (old.memberPeerIds.size >= 100 && !alreadyMember) {
                                 communityNotice = "This community has reached its 100-member identity roster limit."
                             } else {
                                 communityGroups[i] = old.copy(
-                                    members = (old.members + sender).distinct(),
-                                    memberPeerIds = (old.memberPeerIds + senderId).distinct()
+                                    members = if (alreadyMember) old.members else (old.members + sender).distinct(),
+                                    memberPeerIds = if (alreadyMember) old.memberPeerIds
+                                        else (old.memberPeerIds + senderId).distinctBy { ChatPrivacyPolicy.normalizePeerId(it) }
                                 )
-                                if (persistCommunityData()) sendGroupMembers(code)
+                                if (persistCommunityData()) {
+                                    if (!sendGroupMembers(code, setOf(senderId))) {
+                                        communityNotice = "The join request was saved, but the updated group roster could not be queued yet. It will be retried when the member reconnects."
+                                    }
+                                } else {
+                                    communityGroups[i] = old
+                                    communityNotice = "The join request could not be saved. The previous group roster was restored."
+                                }
                             }
+                        }
+                    }
+                }
+                "group_removed" -> {
+                    val i = communityGroups.indexOfFirst { it.code == code }
+                    val senderId = NeaRerIdentity.normalize(senderPeerId)
+                    val localId = nearbyTransport?.localIdentityId().orEmpty()
+                    val targetId = NeaRerIdentity.normalize(packet.optString("memberPeerId"))
+                    val claimedOwner = NeaRerIdentity.normalize(packet.optString("ownerPeerId"))
+                    if (i >= 0 && senderId != null && senderId == claimedOwner &&
+                        communityGroups[i].ownerPeerId == senderId && targetId == localId &&
+                        TrustedPeerKeyStore.hasPinnedPeer(this, senderId)) {
+                        // Do not discard local history until the membership change is
+                        // durably committed. If storage fails, restore the in-memory
+                        // group and messages so the user is not left in a half-removed state.
+                        val previousGroup = communityGroups[i]
+                        val previousMessages = communityMessages.filter { it.groupCode == code }
+                        communityGroups.removeAt(i)
+                        communityMessages.removeAll { it.groupCode == code }
+                        if (persistCommunityData()) {
+                            communityNotice = "The group owner removed this phone from the group. The change is saved on this phone."
+                        } else {
+                            communityGroups.add(i.coerceIn(0, communityGroups.size), previousGroup)
+                            communityMessages.addAll(previousMessages)
+                            communityNotice = "The removal notice was verified, but this phone could not save the change. The group and its history were restored; free some storage and reopen NeaRer before trying again."
                         }
                     }
                 }
@@ -3350,8 +3673,13 @@ class MainActivity : ComponentActivity() {
                                 ownerPeerId = owner.orEmpty(),
                                 memberPeerIds = validatedIds
                             )
-                            if (persistCommunityData() && firstCoordinator) {
-                                communityNotice = "Group identity roster anchored to $sender. Confirm this is the trusted person who shared the group code before sending private group messages."
+                            if (persistCommunityData()) {
+                                if (firstCoordinator) {
+                                    communityNotice = "Group identity roster anchored to $sender. Confirm this is the trusted person who shared the group code before sending private group messages."
+                                }
+                            } else {
+                                communityGroups[i] = old
+                                communityNotice = "A verified group roster arrived, but it could not be saved. Your previous roster was restored; reconnect to receive it again."
                             }
                         }
                     }
@@ -4201,6 +4529,11 @@ class MainActivity : ComponentActivity() {
             pendingGroupShareEndpoints.firstOrNull { it in connectedNearbyPeers }
                 ?.let { nearbyTransport?.stableIdentityForEndpoint(it) }
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
+        val targetPeerForBlockCheck = expectedPeerId ?: selectedMeshRecipientId
+        if (isBlockedChatPeer(targetPeerForBlockCheck)) {
+            chatNotice = "This person is blocked. Unblock them before sending files."
+            return
+        }
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
                 chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
@@ -4399,6 +4732,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         val expectedPeer = nearbyQueuePeerStableId
+        if (isBlockedChatPeer(expectedPeer)) {
+            chatNotice = "The file queue is paused because this person is blocked. Unblock them before resuming."
+            return
+        }
         val endpoint = hybridConnectedEndpoint
         if (!hybridConnected || endpoint == null) {
             chatNotice = "Connection lost. Your transfer is saved. Reconnect to continue."
@@ -4595,6 +4932,10 @@ class MainActivity : ComponentActivity() {
     /** Sends a legacy Wi-Fi Direct multi-select basket one file at a time. */
     private fun startNextDirectQueuedFile() {
         if (outgoingTransferId != null || !chatReady) return
+        if (isBlockedChatPeer(selectedMeshRecipientId ?: hybridConnectedStableId)) {
+            chatNotice = "The file queue is paused because this person is blocked. Unblock them before resuming."
+            return
+        }
         val uri = directFileQueue.currentOrNext()
         if (uri == null) {
             val total = directFileQueue.total
@@ -4627,6 +4968,10 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun sendFile(uri: Uri) {
+        if (isBlockedChatPeer(hybridConnectedStableId ?: selectedMeshRecipientId)) {
+            chatNotice = "This person is blocked. Unblock them before sending files."
+            return
+        }
         if (hybridConnected) {
             val endpoint = hybridConnectedEndpoint
             if (endpoint == null) {
@@ -5026,6 +5371,7 @@ private fun NeaRerHome(
     onSendGroupMessage: (String) -> Unit,
     onMarkGroupRead: (String) -> Unit,
     onBroadcast: (String) -> Unit,
+    onRemoveGroupMember: (String, String) -> Unit,
     onGameInvite: () -> Unit,
     onAcceptGameInvite: () -> Unit,
     onRejectGameInvite: () -> Unit,
@@ -5475,27 +5821,29 @@ private fun NeaRerHome(
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().then(if (selectedTab == "Share" || selectedTab == "Share Hub" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = 20.dp, vertical = 18.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().then(if (selectedTab == "Chats" || selectedTab == "Share" || selectedTab == "Share Hub" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (selectedTab == "Chats") 8.dp else 20.dp, vertical = if (selectedTab == "Chats") 8.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Nea", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
-                        Text("R", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
-                        Text("er", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+            if (selectedTab != "Chats") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Nea", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                            Text("R", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                            Text("er", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                        }
+                        Text("NeaRer You, NeaRer Everything", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.35.sp)
                     }
-                    Text("NeaRer You, NeaRer Everything", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.35.sp)
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.nearer_logo),
+                        contentDescription = "NeaRer logo",
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                    )
                 }
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.nearer_logo),
-                    contentDescription = "NeaRer logo",
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
-                )
             }
 
             // Keep the live transfer meter visible when the user navigates away
@@ -5924,6 +6272,19 @@ private fun NeaRerHome(
                     connectionMessage = connectionMessage,
                     usingNearbyConnections = usingNearbyConnections,
                     messages = messages,
+                    groups = groups,
+                    groupMessages = groupMessages,
+                    selectedGroupCode = selectedGroupCode,
+                    communityNotice = communityNotice,
+                    onCreateGroup = onCreateGroup,
+                    onJoinGroup = onJoinGroup,
+                    onSelectGroup = onSelectGroup,
+                    onRemoveGroupMember = onRemoveGroupMember,
+                    localPeerId = nearbyIdentityId,
+                    onSendGroupMessage = onSendGroupMessage,
+                    onBroadcast = onBroadcast,
+                    onMarkGroupRead = onMarkGroupRead,
+                    connectionEpoch = connectionEpoch,
                     chatNotice = chatNotice,
                     incomingRateBytesPerSecond = incomingRateBytesPerSecond,
                     incomingAverageRateBytesPerSecond = incomingAverageRateBytesPerSecond,
@@ -5947,7 +6308,8 @@ private fun NeaRerHome(
                     onReactToMessage = onReactToMessage,
                     onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
                     onBackToInbox = { onSelectMeshRecipient(null) },
-                    onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
+                    onChooseFiles = { mimeTypes -> chatAttachmentPicker.launch(mimeTypes) },
+                    onSendFiles = { uris -> onSendFiles(uris) },
                     onSendVoiceNote = { uri -> onSendFiles(listOf(uri)) },
                     receivedFiles = receivedFiles,
                     onOpenFile = onOpenFile,
@@ -6034,16 +6396,21 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Games") {
-            CommunityHub(groups, groupMessages, selectedGroupCode, communityNotice, incomingGameInvite,
-                activeGame, gameChatMessages, (usingNearbyConnections || chatReady), onCreateGroup, onJoinGroup, onSelectGroup,
-                onSendGroupMessage, onBroadcast, onGameInvite, onAcceptGameInvite,
-                onRejectGameInvite, onGameMove, onGameChat, onGameRematch, onEndGame, profileAvatarId,
-                onOpenRoyalLudo = { showRoyalLudo = true },
-                isCommunityVisible = activityResumed && selectedTab == "Games",
-                connectionEpoch = connectionEpoch,
-                readReceiptsEnabled = readReceiptsEnabled,
-                onMarkGroupRead = onMarkGroupRead)
-
+                CommunityHub(
+                    invite = incomingGameInvite,
+                    game = activeGame,
+                    gameChat = gameChatMessages,
+                    nearbyConnected = (usingNearbyConnections || chatReady),
+                    onInviteGame = onGameInvite,
+                    onAccept = onAcceptGameInvite,
+                    onReject = onRejectGameInvite,
+                    onMove = onGameMove,
+                    onGameChat = onGameChat,
+                    onGameRematch = onGameRematch,
+                    onEndGame = onEndGame,
+                    localAvatarId = profileAvatarId,
+                    onOpenRoyalLudo = { showRoyalLudo = true }
+                )
             }
 
             if (selectedTab == "Nearby") {
@@ -6444,107 +6811,56 @@ private fun NeaRerHome(
 
 @androidx.compose.runtime.Composable
 private fun CommunityHub(
-    groups: List<CommunityGroup>, messages: List<CommunityChatMessage>, selectedCode: String?, notice: String,
-    invite: GameInvite?, game: LudoNetworkMatch?, gameChat: List<String>, nearbyConnected: Boolean,
-    onCreate: (String) -> Unit, onJoin: (String) -> Unit, onSelect: (String) -> Unit,
-    onGroupMessage: (String) -> Unit, onBroadcast: (String) -> Unit, onInviteGame: () -> Unit,
-    onAccept: () -> Unit, onReject: () -> Unit, onMove: (String, Int) -> Unit, onGameChat: (String) -> Unit, onGameRematch: () -> Unit, onEndGame: () -> Unit,
+    invite: GameInvite?,
+    game: LudoNetworkMatch?,
+    gameChat: List<String>,
+    nearbyConnected: Boolean,
+    onInviteGame: () -> Unit,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+    onMove: (String, Int) -> Unit,
+    onGameChat: (String) -> Unit,
+    onGameRematch: () -> Unit,
+    onEndGame: () -> Unit,
     localAvatarId: String,
-    onOpenRoyalLudo: () -> Unit,
-    isCommunityVisible: Boolean,
-    connectionEpoch: Int,
-    readReceiptsEnabled: Boolean,
-    onMarkGroupRead: (String) -> Unit
+    onOpenRoyalLudo: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
-    var groupText by remember { mutableStateOf("") }
-    var broadcastText by remember { mutableStateOf("") }
-    var gameText by remember { mutableStateOf("") }
-    val selected = groups.firstOrNull { it.code == selectedCode }
-    LaunchedEffect(
-        selectedCode, messages.size, selected?.memberPeerIds,
-        isCommunityVisible, connectionEpoch, readReceiptsEnabled
-    ) {
-        if (isCommunityVisible && readReceiptsEnabled) selectedCode?.let(onMarkGroupRead)
-    }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("NEARER COMMUNITY", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("Groups and nearby broadcasts", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = Panel,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.75f))
-            ) {
-                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("ROYAL LUDO • DOUBLE DICE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    Text("A new animated Ludo board with two dice, computer opponents and a premium blue-and-gold look.", color = White, fontSize = 12.sp, lineHeight = 17.sp)
-                    Button(
-                        onClick = onOpenRoyalLudo,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                    ) { Text("PLAY ROYAL LUDO", fontWeight = FontWeight.Black) }
-                    Text("Offline play is ready here. The existing Classic Ludo below keeps its nearby multiplayer.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
-                }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("GAMES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text("Play together", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Enjoy games with friends nearby or play on this phone.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = Panel,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.75f))
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ROYAL LUDO · DOUBLE DICE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("A bright, easy-to-follow Ludo game with two dice and clear moves.", color = White, fontSize = 13.sp, lineHeight = 19.sp)
+                Button(
+                    onClick = onOpenRoyalLudo,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                ) { Text("PLAY ROYAL LUDO", fontWeight = FontWeight.Black) }
+                Text("Offline play is ready here. Nearby multiplayer still needs two-phone checks.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it.take(32) }, Modifier.weight(1f), singleLine = true, label = { Text("Group name") })
-                Button(onClick = { onCreate(name); name = "" }, enabled = name.isNotBlank()) { Text("Create") }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, Modifier.weight(1f), singleLine = true, label = { Text("6-digit code") })
-                Button(onClick = { onJoin(code); code = "" }, enabled = code.length == 6) { Text("Join") }
-            }
-            groups.forEach { group ->
-                Button(onClick = { onSelect(group.code) }, Modifier.fillMaxWidth()) { Text(group.name + " • " + group.code + " • " + group.members.size + " known") }
-            }
-            if (selected != null) {
-                Text("GROUP CHAT • " + selected.name, color = Mint, fontWeight = FontWeight.Bold)
-                Text("Share code " + selected.code + " with connected members.", color = Muted, fontSize = 10.sp)
-                Column(Modifier.fillMaxWidth().height(130.dp).verticalScroll(rememberScrollState())) {
-                    messages.filter { it.groupCode == selected.code }.takeLast(40).forEach { message ->
-                        Text(message.sender + ": " + message.body, color = White, fontSize = 12.sp)
-                        if (message.readByPeerId.isNotEmpty()) {
-                            Text("Read by ${message.readByPeerId.size}", color = Mint, fontSize = 9.sp)
-                        }
-                        if (message.deliveryByPeerId.isNotEmpty()) {
-                            val summary = CommunityDeliveryPolicy.summarize(message.deliveryByPeerId)
-                            val receiptText = buildList {
-                                add("${summary.delivered}/${summary.total} delivered")
-                                if (summary.queued > 0) add("${summary.queued} queued")
-                                if (summary.notVerified > 0) add("${summary.notVerified} not verified")
-                            }.joinToString(" • ")
-                            Text(receiptText, color = Muted, fontSize = 9.sp)
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(groupText, { groupText = it.take(1500) }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Group message") })
-                    Button(onClick = { onGroupMessage(groupText); groupText = "" }, enabled = groupText.isNotBlank()) { Text("Send") }
-                }
-            }
-            Text("BROADCAST TO CONNECTED PEOPLE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(broadcastText, { broadcastText = it.take(500) }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Announcement") })
-                Button(onClick = { onBroadcast(broadcastText); broadcastText = "" }, enabled = broadcastText.isNotBlank()) { Text("Send") }
-            }
-            Text("Only currently connected NeaRer devices receive these broadcasts.", color = Muted, fontSize = 10.sp)
-            Text(notice, color = Mint, fontSize = 10.sp)
         }
     }
     LudoGamePanel(game, invite, nearbyConnected, onInviteGame, onAccept, onReject, onMove, gameChat, onGameChat, onGameRematch, onEndGame, localAvatarId = localAvatarId)
 }
-private data class CommunityGroup(
+
+internal data class CommunityGroup(
     val code: String,
     val name: String,
     val members: List<String>,
     val ownerPeerId: String = "",
     val memberPeerIds: List<String> = emptyList()
 )
-private data class CommunityChatMessage(
+internal data class CommunityChatMessage(
     val id: String,
     val groupCode: String,
     val sender: String,
@@ -6587,7 +6903,8 @@ internal data class ChatMessage(
     val readAt: Long = 0L,
     val readReceiptSentAt: Long = 0L,
     val deletedForEveryone: Boolean = false,
-    val deletedAt: Long = 0L
+    val deletedAt: Long = 0L,
+    val expiresAtMillis: Long? = null
 )
 
 private fun isNeaRerAppBundle(file: File): Boolean {
@@ -6600,7 +6917,14 @@ private fun isNeaRerAppBundle(file: File): Boolean {
     }.getOrDefault(false)
 }
 
-internal data class ReceivedFile(val displayName: String, val file: File, val isAppBundle: Boolean = false)
+internal data class ReceivedFile(
+    val displayName: String,
+    val file: File,
+    val isAppBundle: Boolean = false,
+    val conversationId: String? = null,
+    val voiceNoteDurationMillis: Long? = null,
+    val voiceNoteWaveform: List<Float>? = null
+)
 
 private data class UnifiedTransferHistoryEntry(
     val direction: String,

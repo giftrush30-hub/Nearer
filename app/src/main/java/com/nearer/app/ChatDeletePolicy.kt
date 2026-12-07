@@ -16,8 +16,13 @@ internal object ChatDeletePolicy {
         actorPeerId: String,
         alreadyDeleted: Boolean
     ): Boolean =
-        !outgoing && !alreadyDeleted && actorPeerId.isNotBlank() && conversationId == actorPeerId
+        !outgoing && !alreadyDeleted &&
+            ChatPrivacyPolicy.normalizePeerId(conversationId) != null &&
+            ChatPrivacyPolicy.normalizePeerId(actorPeerId) != null &&
+            ChatPrivacyPolicy.normalizePeerId(conversationId) ==
+                ChatPrivacyPolicy.normalizePeerId(actorPeerId)
 
     fun isValidPacket(version: Int, messageId: String, deletedAt: Long): Boolean =
-        version == 1 && messageId.isNotBlank() && messageId.length <= 80 && deletedAt > 0L
+        version == 1 && messageId.isNotBlank() && messageId.length <= 80 &&
+            messageId.none { Character.isISOControl(it) } && deletedAt > 0L
 }
