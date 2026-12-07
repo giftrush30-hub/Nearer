@@ -27,6 +27,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -508,7 +513,11 @@ fun LudoGamePanel(
 
 @Composable
 private fun DiceFace(value: Int, rotation: Float) {
-    Canvas(Modifier.size(58.dp)) {
+    Canvas(
+        Modifier.size(58.dp).semantics {
+            contentDescription = if (value in 1..6) "Die showing $value" else "Die ready to roll"
+        }
+    ) {
         rotate(rotation) {
             val corner = androidx.compose.ui.geometry.CornerRadius(size.width * .2f)
             drawRoundRect(NeaRerPalette.Midnight.copy(alpha = .58f), topLeft = Offset(size.width * .04f, size.height * .07f), size = Size(size.width * .94f, size.height * .94f), cornerRadius = corner)
@@ -538,9 +547,25 @@ private fun LudoBoard(game: LudoGameState, legalMoves: List<Int>, stepDurationMs
             key(player.color, index) { rememberLudoAnimatedPosition(player.color, token, index, stepDurationMs) }
         }
     }
-    Canvas(modifier
-        .background(LudoNavy, RoundedCornerShape(20.dp))
-        .pointerInput(game, legalMoves) {
+    Canvas(
+        modifier
+            .background(LudoNavy, RoundedCornerShape(20.dp))
+            .semantics {
+                contentDescription = "Ludo game board. ${game.currentPlayer.name}'s turn."
+                stateDescription = when {
+                    game.isFinished -> "Game finished"
+                    game.diceValue == null -> "Waiting for a dice roll"
+                    legalMoves.isEmpty() -> "No legal token moves"
+                    else -> "${legalMoves.size} legal token moves"
+                }
+                customActions = legalMoves.map { index ->
+                    CustomAccessibilityAction("Move token ${index + 1}") {
+                        onMove(index)
+                        true
+                    }
+                }
+            }
+            .pointerInput(game, legalMoves) {
             detectTapGestures { tap ->
                 if (game.currentPlayer.isComputer || game.diceValue == null) return@detectTapGestures
                 val unit = size.width / 15f
