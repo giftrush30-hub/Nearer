@@ -110,22 +110,32 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
         savedDocuments.addAll(ScannerDocumentLibrary.listDocuments(documentFolder))
     }
 
-    LaunchedEffect(cameraAllowed) {
-        if (cameraAllowed) {
+    DisposableEffect(cameraAllowed, lifecycleOwner) {
+        if (!cameraAllowed) {
+            imageCapture = null
+            onDispose { }
+        } else {
+            var active = true
             providerFuture.addListener({
+                if (!active) return@addListener
                 try {
                     val provider = providerFuture.get()
-                    val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                    val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     val capture = ImageCapture.Builder()
                         .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                         .build()
                     provider.unbindAll()
                     provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
-                    imageCapture = capture
+                    if (active) imageCapture = capture
                 } catch (_: Exception) {
-                    status = "The camera could not start. Close other camera apps and try again."
+                    if (active) status = "The camera could not start. Close other camera apps and try again."
                 }
             }, ContextCompat.getMainExecutor(context))
+            onDispose {
+                active = false
+                imageCapture = null
+                if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
+            }
         }
     }
 
