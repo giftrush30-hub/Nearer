@@ -1240,6 +1240,81 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             Text("‹  Studio", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("Movie Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(if (clips.isEmpty()) "MOVIE PREVIEW" else "PREVIEW · ${clips.size} CLIPS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (clips.isNotEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("MOVIE PLAYHEAD", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("${formatStudioTimelineTime(previewTimelinePositionMs)} / ${formatStudioTimelineTime(movieDurationForScrub)}",
+                            color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                        val total = movieDurationForScrub.coerceAtLeast(1L).toFloat()
+                        val y = size.height * 0.62f
+                        for (tick in 0..20) {
+                            val x = size.width * tick / 20f
+                            val major = tick % 5 == 0
+                            drawLine(
+                                color = if (major) Gold else Muted,
+                                start = androidx.compose.ui.geometry.Offset(x, y - if (major) 9.dp.toPx() else 4.dp.toPx()),
+                                end = androidx.compose.ui.geometry.Offset(x, y + 4.dp.toPx()),
+                                strokeWidth = if (major) 1.5.dp.toPx() else 1.dp.toPx()
+                            )
+                        }
+                        val playheadX = size.width * (previewTimelinePositionMs / total).coerceIn(0f, 1f)
+                        drawLine(Gold, androidx.compose.ui.geometry.Offset(playheadX, 0f),
+                            androidx.compose.ui.geometry.Offset(playheadX, size.height), strokeWidth = 2.dp.toPx())
+                    }
+                    Slider(
+                        value = previewTimelinePositionMs.coerceIn(0L, movieDurationForScrub.coerceAtLeast(1L)).toFloat(),
+                        onValueChange = {
+                            val snapSegments = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) listOf(movieDurationForScrub) else movieClipDurations
+                            seekMovieTimeline(StudioMovieTimelineNavigation.snapToFrame(it.toLong(), previewFrameRate, snapSegments))
+                        },
+                        valueRange = 0f..movieDurationForScrub.coerceAtLeast(1L).toFloat()
+                    )
+                    val previewFps = previewFrameRate
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, -1, movieDurationForScrub)) },
+                            modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
+                            Text("− 1 FRAME", fontSize = 9.sp)
+                        }
+                        Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, 1, movieDurationForScrub)) },
+                            modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
+                            Text("+ 1 FRAME", fontSize = 9.sp)
+                        }
+                    }
+                    Text("Frame stepping uses the source video cadence (${previewFrameRate} fps); nearby clip joins snap into place.", color = Muted, fontSize = 9.sp)
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(238.dp)) {
+                AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = activePreviewPlayer; useController = true } },
+                    update = { it.player = activePreviewPlayer }, modifier = Modifier.fillMaxSize())
+                if (manualMaskEnabled) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val centerX = size.width * maskCenterX
+                        val centerY = size.height * maskCenterY
+                        val radiusX = size.width * maskRadiusX.coerceAtMost(minOf(maskCenterX, 1f - maskCenterX))
+                        val radiusY = size.height * maskRadiusY.coerceAtMost(minOf(maskCenterY, 1f - maskCenterY))
+                        drawOval(
+                            color = Gold,
+                            topLeft = androidx.compose.ui.geometry.Offset(centerX - radiusX, centerY - radiusY),
+                            size = androidx.compose.ui.geometry.Size(radiusX * 2f, radiusY * 2f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+                        )
+                        drawLine(Gold, androidx.compose.ui.geometry.Offset(centerX - 7.dp.toPx(), centerY), androidx.compose.ui.geometry.Offset(centerX + 7.dp.toPx(), centerY), strokeWidth = 1.dp.toPx())
+                        drawLine(Gold, androidx.compose.ui.geometry.Offset(centerX, centerY - 7.dp.toPx()), androidx.compose.ui.geometry.Offset(centerX, centerY + 7.dp.toPx()), strokeWidth = 1.dp.toPx())
+                    }
+                }
+            }
+        } else Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
+            Text("Your preview will appear here after you add video clips.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(18.dp))
+        }
         Text("Let’s make your movie.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Put your videos and photos in order, trim the parts you want, add sound and preview your movie as you build it.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         Text("● Your edits are saved on this phone", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -1736,76 +1811,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     )
                 }
             }
-        }
-        if (clips.isNotEmpty()) {
-            Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("MOVIE PLAYHEAD", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text("${formatStudioTimelineTime(previewTimelinePositionMs)} / ${formatStudioTimelineTime(movieDurationForScrub)}",
-                            color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
-                        val total = movieDurationForScrub.coerceAtLeast(1L).toFloat()
-                        val y = size.height * 0.62f
-                        for (tick in 0..20) {
-                            val x = size.width * tick / 20f
-                            val major = tick % 5 == 0
-                            drawLine(
-                                color = if (major) Gold else Muted,
-                                start = androidx.compose.ui.geometry.Offset(x, y - if (major) 9.dp.toPx() else 4.dp.toPx()),
-                                end = androidx.compose.ui.geometry.Offset(x, y + 4.dp.toPx()),
-                                strokeWidth = if (major) 1.5.dp.toPx() else 1.dp.toPx()
-                            )
-                        }
-                        val playheadX = size.width * (previewTimelinePositionMs / total).coerceIn(0f, 1f)
-                        drawLine(Gold, androidx.compose.ui.geometry.Offset(playheadX, 0f),
-                            androidx.compose.ui.geometry.Offset(playheadX, size.height), strokeWidth = 2.dp.toPx())
-                    }
-                    Slider(
-                        value = previewTimelinePositionMs.coerceIn(0L, movieDurationForScrub.coerceAtLeast(1L)).toFloat(),
-                        onValueChange = {
-                            val snapSegments = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) listOf(movieDurationForScrub) else movieClipDurations
-                            seekMovieTimeline(StudioMovieTimelineNavigation.snapToFrame(it.toLong(), previewFrameRate, snapSegments))
-                        },
-                        valueRange = 0f..movieDurationForScrub.coerceAtLeast(1L).toFloat()
-                    )
-                    val previewFps = previewFrameRate
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, -1, movieDurationForScrub)) },
-                            modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
-                            Text("− 1 FRAME", fontSize = 9.sp)
-                        }
-                        Button(onClick = { seekMovieTimeline(StudioMovieTimelineNavigation.stepFrame(previewTimelinePositionMs, previewFps, 1, movieDurationForScrub)) },
-                            modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                            Text("+ 1 FRAME", fontSize = 9.sp)
-                        }
-                    }
-                    Text("Frame stepping uses the source video cadence (${previewFrameRate} fps); nearby clip joins snap into place.", color = Muted, fontSize = 9.sp)
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(190.dp)) {
-                AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = activePreviewPlayer; useController = true } },
-                    update = { it.player = activePreviewPlayer }, modifier = Modifier.fillMaxSize())
-                if (manualMaskEnabled) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val centerX = size.width * maskCenterX
-                        val centerY = size.height * maskCenterY
-                        val radiusX = size.width * maskRadiusX.coerceAtMost(minOf(maskCenterX, 1f - maskCenterX))
-                        val radiusY = size.height * maskRadiusY.coerceAtMost(minOf(maskCenterY, 1f - maskCenterY))
-                        drawOval(
-                            color = Gold,
-                            topLeft = androidx.compose.ui.geometry.Offset(centerX - radiusX, centerY - radiusY),
-                            size = androidx.compose.ui.geometry.Size(radiusX * 2f, radiusY * 2f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
-                        )
-                        drawLine(Gold, androidx.compose.ui.geometry.Offset(centerX - 7.dp.toPx(), centerY), androidx.compose.ui.geometry.Offset(centerX + 7.dp.toPx(), centerY), strokeWidth = 1.dp.toPx())
-                        drawLine(Gold, androidx.compose.ui.geometry.Offset(centerX, centerY - 7.dp.toPx()), androidx.compose.ui.geometry.Offset(centerX, centerY + 7.dp.toPx()), strokeWidth = 1.dp.toPx())
-                    }
-                }
-            }
-        } else Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
-            Text("Your preview will appear here after you add video clips.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(18.dp))
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
