@@ -1,6 +1,5 @@
 package com.nearer.app
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -87,7 +86,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
             Surface(shape = RoundedCornerShape(50), color = NeaRerPalette.Mint.copy(alpha = 0.10f)) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(6.dp).background(NeaRerPalette.Mint, CircleShape))
-                    Text("WORKS OFFLINE", color = NeaRerPalette.Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("OFFLINE-FIRST", color = NeaRerPalette.Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -310,7 +309,7 @@ private fun scannerStatusColor(status: ScannerAvailability): Color = when (statu
     ScannerAvailability.GUIDED_AVAILABLE_OFFLINE -> NeaRerPalette.Gold
     ScannerAvailability.OFFLINE_FIRST_PLANNED -> NeaRerPalette.Gold
     ScannerAvailability.COMING_SOON -> NeaRerPalette.TextMuted
-    ScannerAvailability.NEEDS_VALIDATION -> NeaRerPalette.Mint
+    ScannerAvailability.NEEDS_VALIDATION -> NeaRerPalette.Gold
 }
 
 private fun scannerGlyph(id: String): String = when (id) {
