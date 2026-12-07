@@ -118,9 +118,9 @@ class ChatPrivacyPolicyTest {
 
     @Test fun peerIdentityNormalizationRejectsControlCharactersAndKeepsStableCaseFolding() {
         assertEquals("PEER-123", ChatPrivacyPolicy.normalizePeerId(" peer-123 "))
-        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\\u0000-123"))
-        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\\u007F-123"))
-        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\\n123"))
+        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\u0000-123"))
+        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\u007F-123"))
+        assertNull(ChatPrivacyPolicy.normalizePeerId("PEER\n123"))
         assertNull(ChatPrivacyPolicy.normalizePeerId("A".repeat(129)))
     }
 
