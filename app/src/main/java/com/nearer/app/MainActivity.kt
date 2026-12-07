@@ -5491,7 +5491,7 @@ class MainActivity : ComponentActivity() {
                             accepted.forEach { endpoint ->
                                 val recipientId = nearbyTransport?.stableIdentityForEndpoint(endpoint)
                                 if (!recipientId.isNullOrBlank()) {
-                                    recordSentMedia(sentMediaCandidates.map { it.copy(conversationId = recipientId) })
+                                    recordSentMedia(sentMediaCandidates.map { it.copy(id = UUID.randomUUID().toString(), conversationId = recipientId) })
                                 }
                             }
                             outgoingTransferId = "group:preparing"
