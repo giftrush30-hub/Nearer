@@ -5,7 +5,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioFilamentMultiActorFramePolicyTest {
-    private fun actor(id: String, bytes: ByteArray = byteArrayOf(1)) =
+    private fun emptyGlb(): ByteArray {
+        val json = """{"asset":{"version":"2.0"}}"""
+        val jsonBytes = json.toByteArray(Charsets.UTF_8)
+        val jsonLength = (jsonBytes.size + 3) / 4 * 4
+        val total = 12 + 8 + jsonLength
+        return java.nio.ByteBuffer.allocate(total).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            putInt(0x46546C67).putInt(2).putInt(total)
+            putInt(jsonLength).putInt(0x4E4F534A).put(jsonBytes)
+            repeat(jsonLength - jsonBytes.size) { put(0x20) }
+        }.array()
+    }
+
+    private fun actor(id: String, bytes: ByteArray = emptyGlb()) =
         StudioFilamentMovieActor(actorId = id, glbBytes = bytes, zIndex = 0)
 
     @Test

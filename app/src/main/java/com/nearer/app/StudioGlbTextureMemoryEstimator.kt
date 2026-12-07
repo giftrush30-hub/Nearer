@@ -22,6 +22,7 @@ internal data class StudioGlbTextureMemoryEstimate(
  * encodings fail closed rather than allowing an unbounded native allocation.
  */
 internal object StudioGlbTextureMemoryEstimator {
+    // Aggregate across the entire actor roster before any Filament asset is created.
     const val MAX_TOTAL_DECODED_BYTES = 192L * 1024L * 1024L
     private const val MAX_DIMENSION = 16_384
     private const val GLB_MAGIC = 0x46546C67

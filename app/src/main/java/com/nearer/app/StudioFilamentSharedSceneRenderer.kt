@@ -57,7 +57,12 @@ internal object StudioFilamentSharedScenePolicy {
             errors += "Every character needs a valid positive movie visibility window."
         }
         if (actors.any { it.glbBytes.isEmpty() }) errors += "Every 3D actor needs a locally available GLB model."
-        validateAggregateSourceBytes(actors.sumOf { it.glbBytes.size.toLong() })?.let(errors::add)
+        val sourceBudgetError = validateAggregateSourceBytes(actors.sumOf { it.glbBytes.size.toLong() })
+        sourceBudgetError?.let(errors::add)
+        // Fail before parsing or copying embedded image payloads from an oversized source roster.
+        if (sourceBudgetError == null) {
+            errors += StudioFilamentMultiActorFramePolicy.validateDecodedTextureMemory(actors)
+        }
         actors.forEach { actor ->
             StudioFilamentTransformPlanner.validate(actor.transform).forEach { errors += "${actor.actorId}: $it" }
         }

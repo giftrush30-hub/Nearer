@@ -26,7 +26,7 @@ The interactive editor preview now uses `StudioFilamentMultiActorPreviewSession`
 
 - The 3D overlay is SDR RGBA8 and rejects HDR input.
 - The current 3D overlay uses a single outstanding multi-actor frame lease and conservatively calls `glFinish()` before releasing textures. This bounds in-flight actor frames but may constrain throughput.
-- The 96 MiB aggregate GLB cap is a source-file import budget, not a decoded-texture or total GPU-memory bound.
+- The 96 MiB aggregate GLB cap is a source-file import budget. Before native loading, shared-scene validation also estimates embedded RGBA8 texture storage with a full mip-chain allowance and enforces a separate 192 MiB aggregate decoded-texture estimate. This remains an estimate, not a total Filament/driver GPU-memory bound.
 - The CPU pixel compositor remains a correctness/reference path for raster layers; it is not evidence that every editor operation runs on the GPU.
 - Independent per-layer layout controls and full preview parity remain incomplete.
 - Physical-phone export, alpha-edge inspection, A/V sync, sustained performance, memory/thermal behavior and cancellation testing remain required.

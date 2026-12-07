@@ -2418,7 +2418,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 hasParticleEffects = selectedParticlePreset != null,
                                 hasMusic = backgroundAudio != null && !musicMuted,
                                 hasReplacementBackground = replacementBackground != null,
-                                hasTransition = transitionStyle != StudioVideoTransitionStyle.CUT
+                                hasTransition = transitionStyle != StudioVideoTransitionStyle.CUT,
+                                hasAdditionalAudio = multiTrackProject.tracks.any { track ->
+                                    track.kind == StudioTrackKind.AUDIO && track.id != "audio-music" &&
+                                        !track.muted && track.items.isNotEmpty()
+                                },
+                                hasClipAudioProcessing = movieVocalProfile != null,
+                                has3DScene = remembered3DModelUri != null
                             )
                         )
                     } ?: true
