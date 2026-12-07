@@ -380,6 +380,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
     }
     var advancedTools by remember(context, projectId) { mutableStateOf(false) }
     var selectedEditorSection by remember(context, projectId) { mutableStateOf("Clips") }
+    var selectedTimelineClipIndex by remember(context, projectId) { mutableStateOf(0) }
     var exporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableStateOf<Int?>(null) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
@@ -1332,7 +1333,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         Surface(
                             color = if (isCurrent) Panel else Midnight,
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.clickable { seekMovieTimeline(clipStartMs) }
+                            modifier = Modifier.clickable {
+                                selectedTimelineClipIndex = index
+                                seekMovieTimeline(clipStartMs)
+                            }
                         ) {
                             Column(Modifier.width(112.dp).padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(if (clip.isImage) "PHOTO ${index + 1}" else "VIDEO ${index + 1}",
@@ -1923,6 +1927,95 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         }
         if (selectedEditorSection == "Clips") {
+        clips.getOrNull(selectedTimelineClipIndex)?.let { focusedClip ->
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("SELECTED CLIP · \${selectedTimelineClipIndex + 1}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(focusedClip.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                        Text(formatStudioTimelineTime(focusedClip.timelineDurationMs), color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = {
+                            val index = selectedTimelineClipIndex
+                            if (index > 0 && !videoTrackLocked) {
+                                val item = clips.removeAt(index); clips.add(index - 1, item)
+                                captionLayers.toList().let { moved -> captionLayers.clear(); captionLayers.addAll(remapStudioCaptionLayersForClipMove(moved, index, index - 1)) }
+                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.move(meshWarpKeyframes.value, index, index - 1)
+                                selectedTimelineClipIndex = index - 1
+                                exported = null
+                            }
+                        }, modifier = Modifier.weight(1f), enabled = selectedTimelineClipIndex > 0 && !videoTrackLocked,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
+                        ) { Text("Move left", fontSize = 9.sp) }
+                        Button(onClick = {
+                            val index = selectedTimelineClipIndex
+                            if (index < clips.lastIndex && !videoTrackLocked) {
+                                val item = clips.removeAt(index); clips.add(index + 1, item)
+                                captionLayers.toList().let { moved -> captionLayers.clear(); captionLayers.addAll(remapStudioCaptionLayersForClipMove(moved, index, index + 1)) }
+                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.move(meshWarpKeyframes.value, index, index + 1)
+                                selectedTimelineClipIndex = index + 1
+                                exported = null
+                            }
+                        }, modifier = Modifier.weight(1f), enabled = selectedTimelineClipIndex < clips.lastIndex && !videoTrackLocked,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)
+                        ) { Text("Move right", fontSize = 9.sp) }
+                        Button(onClick = {
+                            val index = selectedTimelineClipIndex
+                            val clip = clips.getOrNull(index)
+                            if (clip != null && !videoTrackLocked && clips.size < 12) {
+                                clips.add(index + 1, clip.copy())
+                                captionLayers.toList().let { copied -> captionLayers.clear(); captionLayers.addAll(duplicateStudioCaptionLayersForClip(copied, index)) }
+                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.duplicate(meshWarpKeyframes.value, index)
+                                selectedTimelineClipIndex = index + 1
+                                exported = null
+                            }
+                        }, modifier = Modifier.weight(1f), enabled = !videoTrackLocked && clips.size < 12,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                        ) { Text("Duplicate", fontSize = 9.sp) }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = {
+                            val index = selectedTimelineClipIndex
+                            val clip = clips.getOrNull(index)
+                            if (clip != null && !videoTrackLocked && clips.size < 12 && clip.outMs - clip.inMs >= 1_000L) {
+                                val splitOffsetMs = (clip.outMs - clip.inMs) / 2L
+                                val splitSourceMs = clip.inMs + splitOffsetMs
+                                clips[index] = clip.copy(outMs = splitSourceMs)
+                                clips.add(index + 1, clip.copy(inMs = splitSourceMs))
+                                captionLayers.toList().let { split -> captionLayers.clear(); captionLayers.addAll(splitStudioCaptionLayersForClip(split, index, splitOffsetMs)) }
+                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.split(meshWarpKeyframes.value, index, splitOffsetMs)
+                                selectedTimelineClipIndex = index + 1
+                                exported = null
+                            }
+                        }, modifier = Modifier.weight(1f),
+                            enabled = !videoTrackLocked && clips.size < 12 && focusedClip.outMs - focusedClip.inMs >= 1_000L,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                        ) { Text("Split in half", fontSize = 9.sp) }
+                        Button(onClick = {
+                            val index = selectedTimelineClipIndex
+                            if (index in clips.indices && !videoTrackLocked) {
+                                clips.removeAt(index)
+                                captionLayers.toList().let { remaining -> captionLayers.clear(); captionLayers.addAll(removeStudioCaptionLayersForClip(remaining, index)) }
+                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.remove(meshWarpKeyframes.value, index)
+                                selectedTimelineClipIndex = (index - 1).coerceAtLeast(0).coerceAtMost((clips.size - 1).coerceAtLeast(0))
+                                exported = null
+                            }
+                        }, modifier = Modifier.weight(1f), enabled = !videoTrackLocked,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                        ) { Text("Remove clip", fontSize = 9.sp) }
+                    }
+                    Text("Choose a clip in the timeline above, then use these quick actions. Your captions and shape keyframes move with the clip.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                }
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
