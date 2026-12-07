@@ -194,7 +194,7 @@ internal fun NeaRerAvatarBadge(
     ) {
         val eyeOpen = 1f - (blinkState.value * 0.97f)
         val breath = breathState.value
-        val gazeOffset = (gazeState.value - 0.5f) * size.width * 0.009f
+        val gazeOffset = if (animateMotion) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
         val w = size.width
         val h = size.height
         val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
