@@ -4103,7 +4103,19 @@ class MainActivity : ComponentActivity() {
 
     private fun acceptCommunityInvite(code: String) {
         val invite = pendingCommunityInvites.firstOrNull { it.code == code } ?: return
+        val localId = nearbyTransport?.localIdentityId().orEmpty()
+        if (ChatPrivacyPolicy.normalizePeerId(localId) == null) {
+            communityNotice = "Your secure NeaRer identity is not ready. The invitation is still waiting."
+            return
+        }
         joinCommunityGroup(code)
+        val joinedLocally = communityGroups.firstOrNull { it.code == code }?.let {
+            CommunityGroupPolicy.isMember(it, localId)
+        } == true
+        if (!joinedLocally) {
+            communityNotice = "The invitation could not be saved. It is still waiting for you to try again."
+            return
+        }
         pendingCommunityInvites.removeAll { it.code == code }
         persistCommunityData()
         communityNotice = "Joining " + invite.groupName + ". Waiting for the verified group roster."
