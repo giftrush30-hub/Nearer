@@ -224,6 +224,20 @@ internal fun PremiumChatsScreen(
     }
     val context = LocalContext.current
     val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
+    var remoteAbout by remember(selectedMeshRecipientId) { mutableStateOf("") }
+    var remotePhotoBitmap by remember(selectedMeshRecipientId) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(selectedMeshRecipientId, chatNotice) {
+        val peer = selectedMeshRecipientId
+        if (peer == null) {
+            remoteAbout = ""
+            remotePhotoBitmap = null
+        } else {
+            remoteAbout = chatPreferences.getString("profile_about_$peer", "").orEmpty()
+            val path = chatPreferences.getString("profile_photo_$peer", null)
+            val bitmap = withContext(Dispatchers.IO) { path?.let { BitmapFactory.decodeFile(it) } }
+            remotePhotoBitmap = bitmap?.asImageBitmap()
+        }
+    }
     var shareTyping by remember { mutableStateOf(chatPreferences.getBoolean("share_typing_indicators", true)) }
     var mutedConversationIds by remember(selectedMeshRecipientId) { mutableStateOf(chatPreferences.getStringSet("muted_conversations", emptySet()).orEmpty()) }
     var blockedPeerIds by remember(selectedMeshRecipientId) { mutableStateOf(chatPreferences.getStringSet("blocked_peer_ids", emptySet()).orEmpty()) }
@@ -438,6 +452,16 @@ internal fun PremiumChatsScreen(
                         Text(activeName?.take(1)?.uppercase() ?: "N", color = NeaRerPalette.Midnight, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                if (remotePhotoBitmap != null) {
+                    Image(bitmap = remotePhotoBitmap!!, contentDescription = "Contact profile photo",
+                        modifier = Modifier.size(36.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                } else {
+                    Surface(color = NeaRerPalette.Gold, shape = CircleShape, modifier = Modifier.size(36.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(activeName?.take(1)?.uppercase().orEmpty(), color = NeaRerPalette.Midnight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(activeName ?: "Your nearby circle", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -452,6 +476,9 @@ internal fun PremiumChatsScreen(
                         color = if (selectedPeerBlocked) Color(0xFFE6A0A0) else if (chatAvailable) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
                         fontSize = 11.sp
                     )
+                    if (remoteAbout.isNotBlank()) {
+                        Text(remoteAbout, color = NeaRerPalette.TextMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 TextButton(onClick = { mediaConversationId = selectedMeshRecipientId }) {
                     Text("Media", color = NeaRerPalette.Gold, fontSize = 11.sp)
