@@ -178,6 +178,7 @@ internal fun NeaRerShareHub(
     discoveredPeers: Map<String, String>,
     onConnectDiscoveredPeer: (String) -> Unit,
     nearbySearching: Boolean,
+    onStartNearbySearch: () -> Unit,
     groupProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
     onPauseGroupTransfer: (String) -> Unit,
