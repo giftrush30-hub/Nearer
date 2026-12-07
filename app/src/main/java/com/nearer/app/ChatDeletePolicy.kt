@@ -16,8 +16,31 @@ internal object ChatDeletePolicy {
         actorPeerId: String,
         alreadyDeleted: Boolean
     ): Boolean =
-        !outgoing && !alreadyDeleted && actorPeerId.isNotBlank() && conversationId == actorPeerId
+        !outgoing && !alreadyDeleted &&
+            ChatPrivacyPolicy.normalizePeerId(conversationId) != null &&
+            ChatPrivacyPolicy.normalizePeerId(actorPeerId) != null &&
+            ChatPrivacyPolicy.normalizePeerId(conversationId) ==
+                ChatPrivacyPolicy.normalizePeerId(actorPeerId)
+
+    /** An idempotent retry may be acknowledged only for the original sender's copy. */
+    fun canAcknowledgeIncoming(
+        outgoing: Boolean,
+        conversationId: String,
+        actorPeerId: String
+    ): Boolean =
+        !outgoing &&
+            ChatPrivacyPolicy.normalizePeerId(conversationId) != null &&
+            ChatPrivacyPolicy.normalizePeerId(actorPeerId) != null &&
+            ChatPrivacyPolicy.normalizePeerId(conversationId) ==
+                ChatPrivacyPolicy.normalizePeerId(actorPeerId)
 
     fun isValidPacket(version: Int, messageId: String, deletedAt: Long): Boolean =
-        version == 1 && messageId.isNotBlank() && messageId.length <= 80 && deletedAt > 0L
+        version == 1 && isValidMessageId(messageId) && deletedAt > 0L
+
+    fun isValidAcknowledgement(version: Int, messageId: String, acknowledgedAt: Long): Boolean =
+        version == 1 && isValidMessageId(messageId) && acknowledgedAt > 0L
+
+    private fun isValidMessageId(messageId: String): Boolean =
+        messageId.isNotBlank() && messageId.length <= 80 &&
+            messageId.none { Character.isISOControl(it) }
 }

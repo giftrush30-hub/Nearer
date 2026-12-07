@@ -9,7 +9,8 @@ import org.json.JSONObject
  */
 internal object CommunityIngressPolicy {
     private val groupTypes = setOf(
-        "group_created", "group_join", "group_members", "group_message", "group_read_receipt"
+        "group_created", "group_join", "group_members", "group_message", "group_read_receipt", "group_removed",
+        "group_invite", "group_tool", "group_tool_vote", "group_tool_rsvp", "group_tool_close", "group_message_delete", "group_member_removed"
     )
     private val ludoTypes = setOf(
         "ludo_invite", "ludo_accept", "ludo_reject", "ludo_action",
@@ -41,6 +42,33 @@ internal object CommunityIngressPolicy {
                 packet.optString("ownerPeerId") == stableId
             "group_join" -> packet.optString("code").matches(GROUP_CODE) &&
                 sender.isNotBlank()
+            "group_removed" -> packet.optString("code").matches(GROUP_CODE) &&
+                packet.optString("ownerPeerId") == stableId &&
+                NeaRerIdentity.normalize(packet.optString("memberPeerId")) != null
+            "group_member_removed" -> packet.optString("code").matches(GROUP_CODE) &&
+                NeaRerIdentity.normalize(packet.optString("ownerPeerId")) != null &&
+                packet.optString("actorPeerId") == stableId &&
+                NeaRerIdentity.normalize(packet.optString("memberPeerId")) != null
+            "group_invite" -> packet.optString("code").matches(GROUP_CODE) &&
+                packet.optString("ownerPeerId").isNotBlank() &&
+                packet.optString("inviterPeerId") == stableId &&
+                NeaRerIdentity.normalize(packet.optString("inviteePeerId")) != null &&
+                packet.optString("name").isNotBlank() && packet.optString("name").length <= 32 &&
+                packet.optLong("createdAtMillis", 0L) > 0L
+            "group_tool" -> packet.optString("code").matches(GROUP_CODE) &&
+                packet.optJSONObject("tool") != null && packet.optJSONObject("tool").toString().length <= 8_000
+            "group_tool_vote" -> packet.optString("code").matches(GROUP_CODE) &&
+                packet.optString("toolId").isNotBlank() && packet.optString("toolId").length <= 80 &&
+                packet.optString("voterPeerId") == stableId && packet.optInt("option", -1) in 0..5
+            "group_tool_rsvp" -> packet.optString("code").matches(GROUP_CODE) &&
+                packet.optString("toolId").isNotBlank() && packet.optString("toolId").length <= 80 &&
+                packet.optString("rsvpPeerId") == stableId && packet.optString("answer") in setOf("yes", "maybe", "no")
+            "group_tool_close" -> packet.optString("code").matches(GROUP_CODE) &&
+                packet.optString("toolId").isNotBlank() && packet.optString("toolId").length <= 80 &&
+                packet.optString("actorPeerId") == stableId
+            "group_message_delete" -> packet.optString("code").matches(GROUP_CODE) &&
+                packet.optString("messageId").isNotBlank() && packet.optString("messageId").length <= 80 &&
+                packet.optString("actorPeerId") == stableId
             "group_members" -> {
                 val ids = packet.optJSONArray("memberPeerIds")
                 val names = packet.optJSONArray("members")

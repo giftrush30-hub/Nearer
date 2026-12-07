@@ -492,6 +492,12 @@ internal object IncomingFilePayloadPolicy {
 
     private fun attemptOutgoingMessage(messageId: String) {
         val pending = pendingOutgoingMessages[messageId] ?: return
+        if (isBlockedPeer(pending.stablePeerId)) {
+            if (clearPendingOutgoingMessage(messageId)) {
+                listener.onMessageStatus(messageId, "Blocked")
+            }
+            return
+        }
         if (pending.attempts >= maxMessageAttempts) { pending.endpointId = ""; pending.attempts = 0; outgoingMessageTargets.remove(messageId); persistPendingOutbox(); listener.onMessageStatus(messageId, "Queued"); return }
         // Count unavailable-link attempts too, so a disconnected peer cannot cause
         // an endless retry loop.
@@ -721,6 +727,11 @@ internal object IncomingFilePayloadPolicy {
                         return
                     }
                     val peerId = synchronized(names) { stableIds[id].orEmpty() }
+                    if (BlockedPeerPolicy.normalize(peerId) == null || isBlockedPeer(peerId)) {
+                        runCatching { payload.close() }
+                        listener.onFileStatus("A file stream from an unverified or blocked person was rejected.")
+                        return
+                    }
                     val result = streamController.recordStreamPayload(id, peerId, payload.id, true)
                     if (result != NearbyStreamExchangeController.InputResult.STORED &&
                         result != NearbyStreamExchangeController.InputResult.DUPLICATE) {
@@ -740,6 +751,11 @@ internal object IncomingFilePayloadPolicy {
                         return
                     }
                     val incomingPeerId = synchronized(names) { stableIds[id].orEmpty() }
+                    if (BlockedPeerPolicy.normalize(incomingPeerId) == null || isBlockedPeer(incomingPeerId)) {
+                        try { payload.close() } catch (_: Exception) { }
+                        listener.onFileStatus("A file from an unverified or blocked person was rejected.")
+                        return
+                    }
                     val existingPeerId = incomingPeerIds[payload.id]
                     val meta = incomingMetadata[payload.id]
                     val expectedEndpoint = meta?.endpointId ?: incomingPayloadEndpoints[payload.id]
@@ -1893,6 +1909,10 @@ internal object IncomingFilePayloadPolicy {
     private fun handleHyperTransferControl(endpointId: String, controlBytes: ByteArray) {
         if (!authenticatedEndpoints.contains(endpointId)) return
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (NeaRerIdentity.normalize(peerId) == null || isBlockedPeer(peerId)) {
+            listener.onFileStatus("HyperTransfer controls from an unverified or blocked person were rejected.")
+            return
+        }
         if (HyperTransferTcpOfferCodec.isOffer(controlBytes)) {
             val offer = runCatching { HyperTransferTcpOfferCodec.decodeOffer(controlBytes) }.getOrNull()
             if (offer == null || NeaRerIdentity.normalize(peerId) == null) {
@@ -1935,7 +1955,7 @@ internal object IncomingFilePayloadPolicy {
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (!authenticatedEndpoints.contains(endpointId) ||
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
-            NeaRerIdentity.normalize(peerId) == null) return false
+            NeaRerIdentity.normalize(peerId) == null || isBlockedPeer(peerId)) return false
         return try {
             sendHyperTransferControl(
                 endpointId,
@@ -1958,7 +1978,7 @@ internal object IncomingFilePayloadPolicy {
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (!authenticatedEndpoints.contains(endpointId) ||
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
-            NeaRerIdentity.normalize(peerId) == null) return false
+            NeaRerIdentity.normalize(peerId) == null || isBlockedPeer(peerId)) return false
         return try {
             sendHyperTransferControl(
                 endpointId,
@@ -2230,6 +2250,12 @@ internal object IncomingFilePayloadPolicy {
         }
     }
 
+    private fun isBlockedPeer(stablePeerId: String?): Boolean {
+        val blockedIds = appContext.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+        return BlockedPeerPolicy.isBlocked(stablePeerId, blockedIds)
+    }
+
     private fun handleBytes(endpointId: String, bytes: ByteArray?) {
         try {
             val raw = bytes ?: return
@@ -2299,6 +2325,10 @@ internal object IncomingFilePayloadPolicy {
                     return
                 }
                 val incomingPeerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+                if (BlockedPeerPolicy.normalize(incomingPeerId) == null || isBlockedPeer(incomingPeerId)) {
+                    listener.onFileStatus("File details from an unverified or blocked person were rejected.")
+                    return
+                }
                 val previousPeerId = incomingPeerIds[payloadId].orEmpty()
                 if (previousPeerId.isNotBlank() && incomingPeerId.isNotBlank() && previousPeerId != incomingPeerId) {
                     listener.onFileStatus("A different nearby phone tried to replace this file's transfer details. The update was rejected.")
@@ -2348,6 +2378,10 @@ internal object IncomingFilePayloadPolicy {
                 val offset = envelope.optLong("offset", -1L)
                 val outgoing = outgoingFiles[payloadId] ?: return
                 val requesterStableId = synchronized(names) { stableIds[endpointId].orEmpty() }
+                if (isBlockedPeer(requesterStableId)) {
+                    listener.onFileStatus("A blocked person cannot resume a file transfer.")
+                    return
+                }
                 if (!outgoing.awaitingResume || requesterStableId.isBlank() ||
                     outgoing.stablePeerId != requesterStableId || offset < 0L || offset > outgoing.size) return
                 outgoing.endpointId = endpointId
@@ -2671,7 +2705,7 @@ internal object IncomingFilePayloadPolicy {
             return try {
                 val payload = envelope.toByteArray(Charsets.UTF_8)
                 val stablePeerId = synchronized(names) { stableIds[targetEndpointId].orEmpty() }
-                if (stablePeerId.isBlank()) return false
+                if (NeaRerIdentity.normalize(stablePeerId) == null || isBlockedPeer(stablePeerId)) return false
                 outgoingMessageTargets[messageId] = targetEndpointId
                 pendingOutgoingMessages[messageId] = PendingOutgoingMessage(targetEndpointId, stablePeerId, payload)
                 if (!persistPendingOutbox()) {
@@ -2686,7 +2720,12 @@ internal object IncomingFilePayloadPolicy {
                 false
             }
         }
-        val targets = synchronized(activeEndpoints) { activeEndpoints.filter { authenticatedEndpoints.contains(it) } }
+        val targets = synchronized(activeEndpoints) {
+            activeEndpoints.filter { endpoint ->
+                authenticatedEndpoints.contains(endpoint) &&
+                    !isBlockedPeer(synchronized(names) { stableIds[endpoint].orEmpty() })
+            }
+        }
         if (targets.isEmpty()) return false
         val clear = envelope.toByteArray(Charsets.UTF_8)
         var sent = false
@@ -2721,7 +2760,10 @@ internal object IncomingFilePayloadPolicy {
         if (body.isBlank() || targetNames.isEmpty()) return false
         val targets = synchronized(activeEndpoints) {
             activeEndpoints.filter { endpoint ->
-                authenticatedEndpoints.contains(endpoint) && synchronized(names) { names[endpoint]?.let { it in targetNames } == true }
+                authenticatedEndpoints.contains(endpoint) && synchronized(names) {
+                    val peerId = stableIds[endpoint].orEmpty()
+                    names[endpoint]?.let { it in targetNames } == true && !isBlockedPeer(peerId)
+                }
             }
         }
         if (targets.isEmpty()) return false
@@ -2772,7 +2814,9 @@ internal object IncomingFilePayloadPolicy {
         onReceiptMappingCommitted: ((Map<String, String>) -> Boolean)? = null
     ): Map<String, String> {
         if (body.isBlank() || body.length > 4000 || targetPeerIds.isEmpty()) return emptyMap()
-        return queueDurableFanout(body, targetPeerIds, onReceiptMappingCommitted)
+        val allowedPeerIds = targetPeerIds.filterNot(::isBlockedPeer).toSet()
+        if (allowedPeerIds.isEmpty()) return emptyMap()
+        return queueDurableFanout(body, allowedPeerIds, onReceiptMappingCommitted)
     }
 
     /**
@@ -2872,7 +2916,7 @@ internal object IncomingFilePayloadPolicy {
         val targets = synchronized(activeEndpoints) {
             activeEndpoints.filter { endpoint ->
                 authenticatedEndpoints.contains(endpoint) &&
-                    synchronized(names) { stableIds[endpoint]?.let { it in targetPeerIds } == true } &&
+                    synchronized(names) { stableIds[endpoint]?.let { it in targetPeerIds && !isBlockedPeer(it) } == true } &&
                     messageSessions[endpoint] != null
             }
         }
@@ -3265,6 +3309,10 @@ internal object IncomingFilePayloadPolicy {
 
     fun sendFile(endpointId: String, uri: Uri, displayName: String): Long? {
         val knownPeer = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (NeaRerIdentity.normalize(knownPeer) == null || isBlockedPeer(knownPeer)) {
+            listener.onFileStatus("File sharing is unavailable because this person is blocked or not verified.")
+            return null
+        }
         if (streamCapablePeers.contains(knownPeer)) {
             val streamId = sendHyperTransferStream(endpointId, uri, displayName)
             if (streamId != null) return streamId
@@ -3279,6 +3327,13 @@ internal object IncomingFilePayloadPolicy {
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
             NeaRerIdentity.normalize(peerId) == null) {
             listener.onFileStatus("Folder transfers require a securely connected nearby phone.")
+            return false
+        }
+        // Enforce the block list at the transport boundary as well as in the UI.
+        // This protects callers other than the Chats screen and closes races where
+        // a peer is blocked after a group selection was prepared.
+        if (isBlockedPeer(peerId)) {
+            listener.onFileStatus("Folder sharing was stopped because this person is blocked.")
             return false
         }
         if (sources.isEmpty() || sources.size > TransferBundleManifest.MAX_ITEMS) {
