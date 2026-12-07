@@ -18,6 +18,16 @@ import kotlin.math.roundToInt
 internal class StudioPreviewPanAudioProcessor : BaseAudioProcessor() {
     @Volatile
     var pan: Float = 0f
+    @Volatile
+    var gain: Float = 1f
+    @Volatile
+    var durationMs: Long = 0L
+    @Volatile
+    var fadeInMs: Long = 0L
+    @Volatile
+    var fadeOutMs: Long = 0L
+
+    private var frameCursor = 0L
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount !in 1..2) {
@@ -33,19 +43,31 @@ internal class StudioPreviewPanAudioProcessor : BaseAudioProcessor() {
         if (frames <= 0) return
 
         val output = replaceOutputBuffer(frames * 4)
-        val (leftGain, rightGain) = studioAudioPanFactors(pan)
-        repeat(frames) {
+        val (leftPan, rightPan) = studioAudioPanFactors(pan)
+        val sampleRate = inputAudioFormat.sampleRate
+        val totalFrames = studioAudioMillisecondsToFrames(durationMs, sampleRate)
+        val fadeInFrames = studioAudioMillisecondsToFrames(fadeInMs, sampleRate)
+        val fadeOutFrames = studioAudioMillisecondsToFrames(fadeOutMs, sampleRate)
+        repeat(frames) { frameInBuffer ->
+            val envelope = studioAudioGainAtFrame(
+                frameCursor + frameInBuffer, totalFrames, gain, fadeInFrames, fadeOutFrames
+            )
             if (channels == 1) {
                 val mono = inputBuffer.short.toInt()
-                output.putShort(applyPan(mono, leftGain))
-                output.putShort(applyPan(mono, rightGain))
+                output.putShort(applyPan(mono, envelope * leftPan))
+                output.putShort(applyPan(mono, envelope * rightPan))
             } else {
-                output.putShort(applyPan(inputBuffer.short.toInt(), leftGain))
-                output.putShort(applyPan(inputBuffer.short.toInt(), rightGain))
+                output.putShort(applyPan(inputBuffer.short.toInt(), envelope * leftPan))
+                output.putShort(applyPan(inputBuffer.short.toInt(), envelope * rightPan))
             }
         }
+        frameCursor += frames
         output.flip()
     }
+
+    override fun onFlush() { frameCursor = 0L }
+
+    override fun onReset() { frameCursor = 0L }
 
     private fun applyPan(sample: Int, gain: Float): Short =
         (sample * gain.coerceIn(0f, 1f))

@@ -447,6 +447,10 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                         finalMixSelected = false
                                         previewUri = track.uri
                                         previewPanProcessor.pan = track.pan
+                                        previewPanProcessor.gain = track.gain
+                                        previewPanProcessor.durationMs = if (track.durationMs > 0L) (track.clipEndMs - track.clipStartMs).coerceAtLeast(1L) else 0L
+                                        previewPanProcessor.fadeInMs = track.fadeInMs
+                                        previewPanProcessor.fadeOutMs = track.fadeOutMs
                                         val clipPreview = MediaItem.Builder().setUri(track.uri).apply {
                                             if (track.durationMs > 0L && track.clipEndMs > track.clipStartMs) {
                                                 setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
@@ -454,7 +458,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                             }
                                         }.build()
                                         previewPlayer.setMediaItem(clipPreview)
-                                        previewPlayer.volume = track.gain.coerceIn(0f, 1f)
+                                        previewPlayer.volume = 1f
                                         previewPlayer.prepare()
                                         previewPlayer.play()
                                     }
@@ -584,7 +588,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             Text("Volume  ·  ${(track.gain * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = track.gain, onValueChange = {
                                 tracks[index] = track.copy(gain = it); exported = null
-                                if (previewUri == track.uri) previewPlayer.volume = it
+                                if (previewUri == track.uri) previewPanProcessor.gain = it
                             }, valueRange = 0f..1f)
                             val clipDurationMs = if (track.durationMs > 0L) (track.clipEndMs - track.clipStartMs).coerceIn(1L, track.durationMs) else track.durationMs
                             val outputClipDurationMs = StudioTempoAutomationPolicy.outputDurationMs(track.tempoPoints, clipDurationMs)
@@ -594,7 +598,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                 tracks[index] = track.copy(pan = it); exported = null
                                 if (previewUri == track.uri) previewPanProcessor.pan = it
                             }, valueRange = -1f..1f)
-                            Text("Left and right sound balance is added when you save the finished mix", color = Muted, fontSize = 8.sp)
+                            Text("You can hear this balance in the clip preview and in your saved mix.", color = Muted, fontSize = 8.sp)
                             val trackKey = track.uri.toString()
                             val effectsExpanded = trackKey in expandedTrackEffects
                             Text(
@@ -669,11 +673,15 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             }, valueRange = 0f..StudioAudioBeatGridPolicy.MAX_TIMELINE_OFFSET_MS.toFloat())
                             Text("FADE IN / CROSSFADE IN  ·  ${String.format(Locale.US, "%.1f", track.fadeInMs / 1000f)}s", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = (track.fadeInMs / 1000f).coerceIn(0f, maxFade), onValueChange = {
-                                tracks[index] = track.copy(fadeInMs = (it * 1000f).toLong()); exported = null
+                                val nextFade = (it * 1000f).toLong()
+                                tracks[index] = track.copy(fadeInMs = nextFade); exported = null
+                                if (previewUri == track.uri) previewPanProcessor.fadeInMs = nextFade
                             }, valueRange = 0f..maxFade.coerceAtLeast(0.1f), enabled = track.durationMs > 0L)
                             Text("FADE OUT / CROSSFADE OUT  ·  ${String.format(Locale.US, "%.1f", track.fadeOutMs / 1000f)}s", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = (track.fadeOutMs / 1000f).coerceIn(0f, maxFade), onValueChange = {
-                                tracks[index] = track.copy(fadeOutMs = (it * 1000f).toLong()); exported = null
+                                val nextFade = (it * 1000f).toLong()
+                                tracks[index] = track.copy(fadeOutMs = nextFade); exported = null
+                                if (previewUri == track.uri) previewPanProcessor.fadeOutMs = nextFade
                             }, valueRange = 0f..maxFade.coerceAtLeast(0.1f), enabled = track.durationMs > 0L)
                             Text("EQUAL-POWER CROSSFADE: overlap two tracks, then match the outgoing fade-out and incoming fade-in durations.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
                             Text("Change speed while keeping the voice pitch natural", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
