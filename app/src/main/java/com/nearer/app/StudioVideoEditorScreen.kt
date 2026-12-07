@@ -81,7 +81,7 @@ internal fun StudioVideoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
     Column(Modifier.fillMaxSize().background(Midnight).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("VIDEO CUT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("TRIM VIDEO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Text(title, color = White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
         AndroidView(factory = { viewContext ->
@@ -89,26 +89,26 @@ internal fun StudioVideoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         }, update = { it.player = player }, modifier = Modifier.fillMaxWidth().height(220.dp))
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("EDIT RANGE", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("IN  ·  ${formatStudioTime(startMs)}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("CHOOSE THE PART TO KEEP", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("START  ·  ${formatStudioTime(startMs)}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Slider(value = startSeconds, onValueChange = { value ->
                     startMs = (value * 1000f).toLong().coerceAtMost((endMs - 500L).coerceAtLeast(0L))
                 }, valueRange = 0f..(durationSeconds - 0.5f).coerceAtLeast(0f), enabled = durationMs > 0L)
-                Text("OUT  ·  ${formatStudioTime(endMs)}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("END  ·  ${formatStudioTime(endMs)}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Slider(value = endSeconds, onValueChange = { value ->
                     endMs = (value * 1000f).toLong().coerceAtLeast(startMs + 500L).coerceAtMost(durationMs)
                 }, valueRange = (startSeconds + 0.5f).coerceAtMost(durationSeconds)..durationSeconds, enabled = durationMs > 0L)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { startMs = player.currentPosition.coerceAtMost((endMs - 500L).coerceAtLeast(0L)) },
                         modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
-                        Text("SET IN")
+                        Text("SET START")
                     }
                     Button(onClick = { endMs = player.currentPosition.coerceAtLeast(startMs + 500L).coerceAtMost(durationMs) },
                         modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                        Text("SET OUT")
+                        Text("SET END")
                     }
                 }
-                Text("Original video remains untouched. Export creates a separate trimmed MP4.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Your original video stays the same. The trimmed video is saved as a new file.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
         Button(onClick = {
@@ -170,7 +170,7 @@ internal fun StudioVideoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
             }
         }, enabled = !exportBusy && durationMs > 0L, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight), shape = RoundedCornerShape(14.dp)) {
-            Text(if (exportBusy) "EXPORTING…" else "EXPORT TRIMMED VIDEO", fontWeight = FontWeight.Bold)
+            Text(if (exportBusy) "EXPORTING…" else "SAVE TRIMMED VIDEO", fontWeight = FontWeight.Bold)
         }
         Text(exportMessage, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         exportedFile?.let { file ->
@@ -182,7 +182,7 @@ internal fun StudioVideoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                     context.startActivity(Intent.createChooser(send, "Share edited video"))
                 }.onFailure { exportMessage = "Could not share this export: ${it.message}" }
             }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
-                Text("SHARE EXPORTED VIDEO")
+                Text("SHARE SAVED VIDEO")
             }
         }
     }
