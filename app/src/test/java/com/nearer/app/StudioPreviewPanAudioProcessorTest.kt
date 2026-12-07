@@ -18,7 +18,7 @@ class StudioPreviewPanAudioProcessorTest {
         processor.configure(AudioProcessor.AudioFormat(48_000, channels, C.ENCODING_PCM_16BIT))
         processor.flush()
         val input = ByteBuffer.allocateDirect(samples.size * 2).order(ByteOrder.nativeOrder())
-        samples.forEach(input::putShort)
+        samples.forEach { input.putShort(it) }
         input.flip()
         processor.queueInput(input)
         val output = processor.output
