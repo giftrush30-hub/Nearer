@@ -551,7 +551,8 @@ class MainActivity : ComponentActivity() {
                                     code, packet.optString("name"), ownerId, packet.optString("inviterPeerId"),
                                     packet.optString("inviteePeerId"), senderPeerId,
                                     nearbyTransport?.localIdentityId().orEmpty(), packet.optLong("createdAtMillis", 0L)
-                                ) && inviterRole == CommunityAdminPolicy.Role.OWNER
+                                ) && inviterRole == CommunityAdminPolicy.Role.OWNER &&
+                                    pendingCommunityInvites.any { it.code == code && it.inviterPeerId == senderPeerId }
                             }
                             "group_tool" -> {
                                 val toolJson = packet.optJSONObject("tool")
@@ -561,13 +562,15 @@ class MainActivity : ComponentActivity() {
                                 group != null && tool != null && tool.groupCode == code &&
                                     ChatPrivacyPolicy.normalizePeerId(tool.creatorPeerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
                                     (role == CommunityAdminPolicy.Role.OWNER || role == CommunityAdminPolicy.Role.ADMIN) &&
-                                    tool.votes.isEmpty() && tool.rsvps.isEmpty()
+                                    tool.votes.isEmpty() && tool.rsvps.isEmpty() &&
+                                    communityTools.any { it.id == tool.id && it.groupCode == code }
                             }
                             "group_tool_vote" -> {
                                 val tool = communityTools.firstOrNull { it.id == packet.optString("toolId") && it.groupCode == code }
                                 group != null && tool != null &&
                                     ChatPrivacyPolicy.normalizePeerId(packet.optString("voterPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
                                     CommunityGroupPolicy.isMember(group, senderPeerId) &&
+                                    tool.votes[ChatPrivacyPolicy.normalizePeerId(senderPeerId)] == packet.optInt("option", -1) &&
                                     CommunityGroupToolPolicy.vote(tool, senderPeerId, packet.optInt("option", -1), true) != null
                             }
                             "group_tool_rsvp" -> {
@@ -575,12 +578,14 @@ class MainActivity : ComponentActivity() {
                                 group != null && tool != null &&
                                     ChatPrivacyPolicy.normalizePeerId(packet.optString("rsvpPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
                                     CommunityGroupPolicy.isMember(group, senderPeerId) &&
+                                    tool.rsvps[ChatPrivacyPolicy.normalizePeerId(senderPeerId)] == packet.optString("answer") &&
                                     CommunityGroupToolPolicy.rsvp(tool, senderPeerId, packet.optString("answer"), true) != null
                             }
                             "group_tool_close" -> {
                                 val tool = communityTools.firstOrNull { it.id == packet.optString("toolId") && it.groupCode == code }
                                 group != null && tool != null &&
                                     ChatPrivacyPolicy.normalizePeerId(packet.optString("actorPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                                    tool.closed &&
                                     CommunityGroupToolPolicy.close(tool, senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet()) != null
                             }
                             "group_message_delete" -> {
@@ -588,7 +593,8 @@ class MainActivity : ComponentActivity() {
                                 val actorRole = group?.let { CommunityAdminPolicy.roleFor(senderPeerId, it.ownerPeerId, it.adminPeerIds.toSet()) }
                                 group != null && messageBefore != null &&
                                     ChatPrivacyPolicy.normalizePeerId(packet.optString("actorPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
-                                    CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.MODERATE_MESSAGE, targetRole)
+                                    CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.MODERATE_MESSAGE, targetRole) &&
+                                    communityMessages.none { it.groupCode == code && it.id == packet.optString("messageId") }
                             }
                             "group_read_receipt" -> {
                                 group != null && ChatPrivacyPolicy.normalizePeerId(senderPeerId) == ChatPrivacyPolicy.normalizePeerId(packet.optString("readerPeerId")) &&
