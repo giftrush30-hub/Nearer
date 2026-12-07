@@ -1564,47 +1564,54 @@ private fun PremiumChatsInboxScreen(
                     }
                 }
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { showSavedMessages = true },
-                    color = NeaRerPalette.LightSurface,
-                    shape = RoundedCornerShape(13.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Saved messages", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Keep important messages together on this phone", color = mutedInk, fontSize = 10.sp)
+                    Surface(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { showSavedMessages = true },
+                        color = NeaRerPalette.LightSurface,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("▣", color = NeaRerPalette.SignatureBlue, fontSize = 19.sp)
+                            Text("Saved", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(savedMessageIds.size.toString(), color = mutedInk, fontSize = 9.sp)
                         }
-                        Text(savedMessageIds.size.toString(), color = NeaRerPalette.SignatureBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
                     }
-                }
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { showSharedMedia = true },
-                    color = NeaRerPalette.LightSurface,
-                    shape = RoundedCornerShape(13.dp)
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Shared media and files", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Open files saved on this phone", color = mutedInk, fontSize = 10.sp)
+                    Surface(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { showSharedMedia = true },
+                        color = NeaRerPalette.LightSurface,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("▧", color = NeaRerPalette.SignatureBlue, fontSize = 19.sp)
+                            Text("Shared files", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(receivedFiles.size.toString(), color = mutedInk, fontSize = 9.sp)
                         }
-                        Text(receivedFiles.size.toString(), color = NeaRerPalette.SignatureBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
                     }
-                }
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { showPrivacySettings = true },
-                    color = NeaRerPalette.LightSurface,
-                    shape = RoundedCornerShape(13.dp)
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Privacy and message expiry", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Choose who can see your profile and when new messages expire", color = mutedInk, fontSize = 10.sp)
+                    Surface(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { showPrivacySettings = true },
+                        color = NeaRerPalette.LightSurface,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("◇", color = NeaRerPalette.SignatureBlue, fontSize = 19.sp)
+                            Text("Privacy", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Your choices", color = mutedInk, fontSize = 9.sp, maxLines = 1)
                         }
-                        Text("›", color = NeaRerPalette.SignatureBlue, fontSize = 21.sp)
                     }
                 }
 
