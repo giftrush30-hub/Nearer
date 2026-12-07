@@ -315,6 +315,32 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                 val page = pages.getOrNull(selectedPageIndex) ?: return@Button
                 val pageNumber = selectedPageIndex + 1
                 busy = true
+                status = "Improving text on page $pageNumber…"
+                executor.execute {
+                    try {
+                        ScannerDocumentCleanup.improveTextContrast(page)
+                        ContextCompat.getMainExecutor(context).execute {
+                            status = "Text contrast improved on page $pageNumber. Review it before saving."
+                            busy = false
+                        }
+                    } catch (_: Exception) {
+                        ContextCompat.getMainExecutor(context).execute {
+                            status = "We could not improve this page. The original page has been kept."
+                            busy = false
+                        }
+                    }
+                }
+            },
+            enabled = selectedPageIndex in pages.indices && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+        ) { Text("IMPROVE TEXT CONTRAST") }
+
+        Button(
+            onClick = {
+                val page = pages.getOrNull(selectedPageIndex) ?: return@Button
+                val pageNumber = selectedPageIndex + 1
+                busy = true
                 status = "Turning page $pageNumber…"
                 executor.execute {
                     try {
