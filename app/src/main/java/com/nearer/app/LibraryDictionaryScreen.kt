@@ -80,7 +80,8 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                 (slideInHorizontally(initialOffsetX = { it / 2 }) + fadeIn()) togetherWith
                     (slideOutHorizontally(targetOffsetX = { -it / 4 }) + fadeOut())
             },
-            label = "dictionary-book-opening"
+            label = "dictionary-book-opening",
+            modifier = Modifier.weight(1f).fillMaxWidth()
         ) { entry ->
             if (entry != null) {
                 Column(
@@ -142,7 +143,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                     Text("A good way to learn: say the word, read its meaning, then make your own sentence.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Your Dictionary", color = White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Open a word like a page in a book. Learn its meaning, see it in use and keep the words you want to remember.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
                     TextField(
