@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -330,7 +332,14 @@ internal fun NeaRerShareHub(
                                                 )
                                             }
                                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                Text(peerName, color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                Text(
+                                            peerName,
+                                            color = ShareWhite,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                                 Text("Tap to connect", color = ShareGold, fontSize = 9.sp)
                                             }
                                         }
@@ -1040,6 +1049,7 @@ private fun ShareReceiveWorkspace(
                     ) {
                         connectedPeers.values.sorted().forEach { peerName ->
                             Surface(
+                                modifier = Modifier.widthIn(min = 132.dp, max = 176.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 color = ShareMint.copy(alpha = 0.10f)
                             ) {
@@ -1082,6 +1092,7 @@ private fun ShareReceiveWorkspace(
                     ) {
                         notConnectedPeers.forEach { (endpointId, peerName) ->
                             Surface(
+                                modifier = Modifier.widthIn(min = 148.dp, max = 188.dp),
                                 shape = RoundedCornerShape(15.dp),
                                 color = ShareMidnight
                             ) {
