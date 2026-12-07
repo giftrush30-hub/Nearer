@@ -949,8 +949,14 @@ internal fun NeaRerOnboarding(
                                                     if (updated.isEmpty()) answers.remove(question.id)
                                                     else answers[question.id] = updated.joinToString(" | ")
                                                 },
-                                                label = { Text(option, fontSize = 11.sp) },
-                                                modifier = Modifier.weight(1f)
+                                                label = { Text(option, fontSize = 11.sp, fontWeight = if (option in selectedOptions) FontWeight.SemiBold else FontWeight.Medium) },
+                                                modifier = Modifier.weight(1f),
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    containerColor = Color(0xFF1A2B42),
+                                                    labelColor = Color(0xFFDCE7F5),
+                                                    selectedContainerColor = Color(0xFF5A4A20),
+                                                    selectedLabelColor = Color(0xFFFFE39A)
+                                                )
                                             )
                                         }
                                         if (optionRow.size == 1) Spacer(Modifier.weight(1f))
