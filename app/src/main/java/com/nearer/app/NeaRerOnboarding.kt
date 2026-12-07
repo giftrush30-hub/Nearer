@@ -128,7 +128,11 @@ private fun NeaRerWelcomeArtwork() {
 }
 
 @Composable
-internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) {
+internal fun NeaRerAvatarBadge(
+    avatarId: String,
+    modifier: Modifier = Modifier,
+    animateMotion: Boolean = true
+) {
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
     // Small, offline Compose animations: a natural blink, gentle breathing and a barely
     // perceptible head sway. They pause automatically when this composable leaves composition.
@@ -139,8 +143,8 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
     // onboarding/profile screen for every animation frame on entry-level devices.
     val blinkState = motion.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
+        targetValue = if (animateMotion) 1f else 0f,
+        animationSpec = if (animateMotion) infiniteRepeatable(
             animation = keyframes {
                 durationMillis = blinkCycle
                 0f at 0
@@ -149,25 +153,25 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
                 0f at (blinkCycle - 400)
                 0f at blinkCycle
             }
-        ),
+        ) else tween(0),
         label = "avatar-blink-draw"
     )
     val swayState = motion.animateFloat(
-        initialValue = -0.38f,
-        targetValue = 0.38f,
-        animationSpec = infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = if (animateMotion) -0.38f else 0f,
+        targetValue = if (animateMotion) 0.38f else 0f,
+        animationSpec = if (animateMotion) infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse) else tween(0),
         label = "avatar-sway-layer"
     )
     val breathState = motion.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        targetValue = if (animateMotion) 1f else 0f,
+        animationSpec = if (animateMotion) infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse) else tween(0),
         label = "avatar-breath-draw"
     )
     val gazeState = motion.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
+        targetValue = if (animateMotion) 1f else 0f,
+        animationSpec = if (animateMotion) infiniteRepeatable(
             animation = keyframes {
                 durationMillis = 5_200
                 0f at 0
@@ -177,7 +181,7 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
                 0f at 2_460
                 0f at 5_200
             }
-        ),
+        ) else tween(0),
         label = "avatar-gaze"
     )
     Canvas(
@@ -958,7 +962,7 @@ internal fun NeaRerOnboarding(
                                         .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    NeaRerAvatarBadge(choice.id, Modifier.size(48.dp))
+                                    NeaRerAvatarBadge(choice.id, Modifier.size(48.dp), animateMotion = false)
                                     Spacer(Modifier.height(5.dp))
                                     Text(choice.label, color = Color(0xFFDCE7F5), fontSize = 10.sp)
                                 }
@@ -1149,7 +1153,7 @@ internal fun NeaRerProfileEditor(
                                     .padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                NeaRerAvatarBadge(choice.id, Modifier.size(42.dp))
+                                NeaRerAvatarBadge(choice.id, Modifier.size(42.dp), animateMotion = false)
                                 Text(choice.label, color = Color(0xFFDCE7F5), fontSize = 9.sp)
                             }
                         }
