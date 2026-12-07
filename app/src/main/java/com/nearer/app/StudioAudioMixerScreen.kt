@@ -339,8 +339,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Your audio projects  ·  ${projects.size}/20", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Text(currentProject.name, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("${tracks.size} audio layers · Saved on this phone", color = Muted, fontSize = 11.sp)
+                Text("Manage projects saved on this phone", color = Muted, fontSize = 10.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(onClick = { showProjectPicker = true }, modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("Open", fontSize = 10.sp) }
