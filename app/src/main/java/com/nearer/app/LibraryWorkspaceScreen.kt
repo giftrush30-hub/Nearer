@@ -1,6 +1,9 @@
 package com.nearer.app
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -281,7 +284,9 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     }
 
     if (showDictionary) {
-        LibraryDictionaryScreen(onBack = { showDictionary = false })
+        AnimatedVisibility(visible = true, enter = slideInHorizontally(initialOffsetX = { it / 2 }) + fadeIn()) {
+            LibraryDictionaryScreen(onBack = { showDictionary = false })
+        }
         return
     }
 
@@ -292,14 +297,18 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     }
 
     if (showBible) {
-        BibleWorkspaceScreen(onBack = { showBible = false })
+        AnimatedVisibility(visible = true, enter = slideInHorizontally(initialOffsetX = { it / 2 }) + fadeIn()) {
+            BibleWorkspaceScreen(onBack = { showBible = false })
+        }
         return
     }
 
     if (readingEntry != null) {
         val entry = readingEntry!!
-        if (entry.kind == "PDF") LibraryPdfReaderScreen(uri = entry.uri, title = entry.name, onBack = { readingEntry = null })
-        else LibraryTextReaderScreen(uri = entry.uri, title = entry.name, onBack = { readingEntry = null })
+        AnimatedVisibility(visible = true, enter = slideInHorizontally(initialOffsetX = { it / 2 }) + fadeIn()) {
+            if (entry.kind == "PDF") LibraryPdfReaderScreen(uri = entry.uri, title = entry.name, onBack = { readingEntry = null })
+            else LibraryTextReaderScreen(uri = entry.uri, title = entry.name, onBack = { readingEntry = null })
+        }
     } else Column(
         modifier = Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -337,20 +346,43 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("BIBLE & SCRIPTURE STUDY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Read offline, compare translations and explore original-language word studies.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Button(onClick = { showBible = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                    Text("Open NeaRer Word", fontWeight = FontWeight.Bold)
+        Text("OPEN A SHELF", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.weight(1f).clickable { showBible = true }) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(color = Midnight, shape = RoundedCornerShape(topStart = 7.dp, topEnd = 14.dp, bottomEnd = 7.dp, bottomStart = 7.dp),
+                        modifier = Modifier.fillMaxWidth().height(118.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("✦", color = Gold, fontSize = 20.sp)
+                            Column {
+                                Text("THE HOLY", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("BIBLE", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            Text("NEARER WORD", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
+                    }
+                    Text("Bible & Study", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Read, compare and understand Scripture", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("OPEN SHELF  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
-        }
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { showDictionary = true }) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("DICTIONARY & SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Search installed offline definitions and keep a private vocabulary list on this phone.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Text("OPEN DICTIONARY  ›", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.weight(1f).clickable { showDictionary = true }) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(color = Midnight, shape = RoundedCornerShape(topStart = 7.dp, topEnd = 14.dp, bottomEnd = 7.dp, bottomStart = 7.dp),
+                        modifier = Modifier.fillMaxWidth().height(118.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Text("Aa", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                            Column {
+                                Text("THE", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("WORD BOOK", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            Text("LEARN A LITTLE MORE", color = Muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("Dictionary", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Discover meanings and grow your words", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("OPEN SHELF  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
