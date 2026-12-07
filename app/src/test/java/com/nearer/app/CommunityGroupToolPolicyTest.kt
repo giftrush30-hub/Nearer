@@ -38,7 +38,8 @@ class CommunityGroupToolPolicyTest {
         )!!
         assertNotNull(CommunityGroupToolPolicy.close(poll, "ADMIN", owner, admins))
         assertNull(CommunityGroupToolPolicy.close(poll, member, owner, admins))
-        assertTrue(CommunityGroupToolPolicy.mayInvite("ADMIN", owner, admins, "NEW_PEER", members))
+        assertTrue(CommunityGroupToolPolicy.mayInvite(owner, owner, admins, "NEW_PEER", members))
+        assertFalse(CommunityGroupToolPolicy.mayInvite("ADMIN", owner, admins, "NEW_PEER", members))
         assertFalse(CommunityGroupToolPolicy.mayInvite(member, owner, admins, "NEW_PEER", members))
         assertFalse(CommunityGroupToolPolicy.mayInvite(owner, owner, admins, member, members))
     }
