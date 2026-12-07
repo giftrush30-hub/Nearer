@@ -161,6 +161,22 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
         animationSpec = infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "avatar-breath-draw"
     )
+    val gazeState = motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 5_200
+                0f at 0
+                0f at 1_700
+                1f at 1_920
+                1f at 2_180
+                0f at 2_460
+                0f at 5_200
+            }
+        ),
+        label = "avatar-gaze"
+    )
     Canvas(
         modifier = modifier
             .graphicsLayer {
@@ -171,6 +187,7 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
     ) {
         val eyeOpen = 1f - (blinkState.value * 0.97f)
         val breath = breathState.value
+        val gazeOffset = (gazeState.value - 0.5f) * size.width * 0.009f
         val w = size.width
         val h = size.height
         val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
@@ -436,11 +453,11 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
         }
         drawPath(leftEye, Color(0xFFFFF5EA))
         drawPath(rightEye, Color(0xFFFFF5EA))
-        drawCircle(eyeColor, w * 0.014f * eyeOpen, Offset(w * 0.438f, h * 0.436f))
-        drawCircle(eyeColor, w * 0.014f * eyeOpen, Offset(w * 0.562f, h * 0.436f))
+        drawCircle(eyeColor, w * 0.014f * eyeOpen, Offset(w * 0.438f + gazeOffset, h * 0.436f))
+        drawCircle(eyeColor, w * 0.014f * eyeOpen, Offset(w * 0.562f + gazeOffset, h * 0.436f))
         if (eyeOpen > 0.18f) {
-            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.442f, h * 0.431f))
-            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.566f, h * 0.431f))
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.442f + gazeOffset, h * 0.431f))
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.566f + gazeOffset, h * 0.431f))
         }
 
         // Slightly different brow shapes stop the set from feeling like one face recoloured.
