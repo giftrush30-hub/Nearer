@@ -602,7 +602,7 @@ internal fun PremiumChatsScreen(
                 Surface(
                     modifier = Modifier.size(9.dp),
                     shape = CircleShape,
-                    color = if (chatAvailable) NeaRerPalette.Mint else NeaRerPalette.Gold
+                    color = if (chatAvailable && !selectedPeerBlocked) NeaRerPalette.Mint else NeaRerPalette.Gold
                 ) {}
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
