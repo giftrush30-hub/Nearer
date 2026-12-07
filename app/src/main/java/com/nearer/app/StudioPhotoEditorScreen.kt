@@ -103,7 +103,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("PHOTO COLOUR LAB", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("Photo Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Text(title, color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -123,27 +123,27 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         }
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("QUICK LOOKS", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("Choose a starting look, then fine-tune the sliders below.", color = Muted, fontSize = 10.sp)
+                Text("Quick looks", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Start with a look you like, then make small changes below.", color = Muted, fontSize = 11.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Button(onClick = { brightness = 0f; contrast = 1f; saturation = 1f; warmth = 0f; rotation = 0; exported = null },
                         modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("ORIGINAL", fontSize = 8.sp) }
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("Original", fontSize = 10.sp) }
                     Button(onClick = { brightness = 16f; contrast = 1.08f; saturation = 1.08f; warmth = 0f; exported = null },
                         modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("BRIGHT", fontSize = 8.sp) }
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("Bright", fontSize = 10.sp) }
                     Button(onClick = { brightness = 4f; contrast = 1.04f; saturation = 1.12f; warmth = 20f; exported = null },
                         modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("WARM", fontSize = 8.sp) }
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("Warm", fontSize = 10.sp) }
                     Button(onClick = { brightness = 0f; contrast = 1.05f; saturation = 0f; warmth = 0f; exported = null },
                         modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("MONO", fontSize = 8.sp) }
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("B&W", fontSize = 10.sp) }
                 }
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.weight(1.05f, fill = false)) {
             Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("LIGHT & COLOUR", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Light and colour", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text("BRIGHTNESS  ${brightness.toInt()}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Slider(value = brightness, onValueChange = { brightness = it; exported = null }, valueRange = -70f..70f, enabled = source != null)
                 Text("CONTRAST  ${String.format("%.2f", contrast)}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -207,14 +207,14 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
             }
         }, enabled = source != null && !exporting, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight), shape = RoundedCornerShape(14.dp)) {
-            Text(if (exporting) "SAVING…" else "EXPORT EDITED PHOTO", fontWeight = FontWeight.Bold)
+            Text(if (exporting) "Saving your photo…" else "Save edited photo", fontWeight = FontWeight.Bold)
         }
         Text(message, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         exported?.let { file ->
             Button(onClick = { saveCopyLauncher.launch("NeaRer_Edited_Photo.jpg") },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
-                Text("SAVE A COPY TO YOUR PHONE")
+                Text("Save a copy to your phone")
             }
             Button(onClick = {
                 runCatching {
@@ -223,7 +223,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                         .putExtra(Intent.EXTRA_STREAM, outUri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share edited photo"))
                 }.onFailure { message = "Could not share this photo: ${it.message}" }
             }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
-                Text("SHARE EDITED PHOTO")
+                Text("Share edited photo")
             }
         }
     }
