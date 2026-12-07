@@ -1,0 +1,122 @@
+package com.nearer.app
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
+import androidx.core.content.ContextCompat
+import java.io.Closeable
+
+/**
+ * UI-side binding for the foreground OpenSend service.
+ *
+ * The service owns the hotspot reservation and HTTP server. This client only
+ * forwards state to the current screen and can detach without stopping an
+ * active transfer, allowing it to survive Activity recreation/backgrounding.
+ */
+internal class OpenSendServiceClient(context: Context) : Closeable {
+    private val appContext = context.applicationContext
+    private var binder: OpenSendForegroundService.LocalBinder? = null
+    private var bound = false
+    private var binding = false
+    private var pendingFiles: List<OpenSendFile>? = null
+    private var stateCallback: ((OpenSendSession?, String?) -> Unit)? = null
+
+    private val listener = object : OpenSendForegroundService.Listener {
+        override fun onOpenSendStateChanged(session: OpenSendSession?, message: String?) {
+            stateCallback?.invoke(session, message)
+        }
+    }
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val local = service as? OpenSendForegroundService.LocalBinder
+            if (local == null) {
+                binding = false
+                stateCallback?.invoke(null, "NeaRer could not connect to its background sharing service.")
+                return
+            }
+            binder = local
+            bound = true
+            binding = false
+            local.addListener(listener)
+            pendingFiles?.let { files ->
+                pendingFiles = null
+                runCatching { local.startSession(files) }
+                    .onFailure { error ->
+                        stateCallback?.invoke(null, error.localizedMessage ?: "Could not start local sharing.")
+                    }
+            }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            binder = null
+            bound = false
+            binding = false
+            stateCallback?.invoke(null, "The background sharing service disconnected. Reopen Share to reconnect.")
+        }
+    }
+
+    @Synchronized
+    fun attach(onStateChanged: (OpenSendSession?, String?) -> Unit) {
+        stateCallback = onStateChanged
+        ensureBound()
+    }
+
+    @Synchronized
+    fun start(files: List<OpenSendFile>, onStateChanged: (OpenSendSession?, String?) -> Unit) {
+        require(files.isNotEmpty()) { "Choose at least one file to share." }
+        stateCallback = onStateChanged
+        pendingFiles = files
+        try {
+            OpenSendForegroundService.start(appContext)
+            binder?.let { local ->
+                pendingFiles = null
+                local.startSession(files)
+            } ?: ensureBound()
+        } catch (error: Exception) {
+            pendingFiles = null
+            stateCallback?.invoke(null, error.localizedMessage ?: "Could not start background sharing.")
+        }
+    }
+
+    @Synchronized
+    fun stop() {
+        pendingFiles = null
+        try {
+            binder?.stopSession() ?: OpenSendForegroundService.stop(appContext)
+        } catch (_: Exception) {
+            OpenSendForegroundService.stop(appContext)
+        }
+    }
+
+    private fun ensureBound() {
+        if (bound || binding) return
+        binding = true
+        try {
+            val intent = Intent(appContext, OpenSendForegroundService::class.java)
+            val accepted = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            if (!accepted) {
+                binding = false
+                stateCallback?.invoke(null, "NeaRer could not connect to its background sharing service.")
+            }
+        } catch (error: Exception) {
+            binding = false
+            stateCallback?.invoke(null, error.localizedMessage ?: "Could not connect to background sharing.")
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        pendingFiles = null
+        stateCallback = null
+        if (bound) {
+            try { binder?.removeListener(listener) } catch (_: Exception) { }
+            try { appContext.unbindService(connection) } catch (_: Exception) { }
+        }
+        binder = null
+        bound = false
+        binding = false
+    }
+}
