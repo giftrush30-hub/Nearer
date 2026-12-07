@@ -181,6 +181,7 @@ internal fun NeaRerShareHub(
     onConnectDiscoveredPeer: (String) -> Unit,
     nearbySearching: Boolean,
     onStartNearbySearch: () -> Unit,
+    onStopNearbySearch: () -> Unit,
     groupProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
     onPauseGroupTransfer: (String) -> Unit,
@@ -226,6 +227,7 @@ internal fun NeaRerShareHub(
                 receivedFileCount = receivedFiles.size,
                 onOpenReceivedFiles = onOpenReceivedFiles,
                 onStartNearbySearch = onStartNearbySearch,
+                onStopNearbySearch = onStopNearbySearch,
                 onBack = { showReceiveScreen = false }
             )
         } else {
@@ -960,6 +962,7 @@ private fun ShareReceiveWorkspace(
     receivedFileCount: Int,
     onOpenReceivedFiles: () -> Unit,
     onStartNearbySearch: () -> Unit,
+    onStopNearbySearch: () -> Unit,
     onBack: () -> Unit
 ) {
     Column(
@@ -987,13 +990,19 @@ private fun ShareReceiveWorkspace(
                     fontSize = 12.sp,
                     lineHeight = 18.sp
                 )
-                if (!nearbySearching) {
-                    Button(
-                        onClick = onStartNearbySearch,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                    ) { Text("Find nearby phones", fontWeight = FontWeight.Bold) }
+                Button(
+                    onClick = if (nearbySearching) onStopNearbySearch else onStartNearbySearch,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (nearbySearching) SharePanel else ShareGold,
+                        contentColor = if (nearbySearching) ShareWhite else ShareMidnight
+                    )
+                ) {
+                    Text(
+                        if (nearbySearching) "Pause nearby search" else "Find nearby phones",
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ShareConnectionRadar(
