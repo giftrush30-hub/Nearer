@@ -289,20 +289,17 @@ internal fun ScannerCodeReaderScreen(onBack: () -> Unit) {
 
 private fun decodeFrame(image: ImageProxy): ScannerCodeResult? {
     val plane = image.planes.firstOrNull() ?: return null
-    val buffer = plane.buffer
-    val start = buffer.position()
     val width = image.width
     val height = image.height
-    val rowStride = plane.rowStride
-    val pixelStride = plane.pixelStride
-    val pixels = ByteArray(width * height)
-    for (row in 0 until height) {
-        for (column in 0 until width) {
-            val index = start + row * rowStride + column * pixelStride
-            if (index < buffer.limit()) {
-                pixels[row * width + column] = buffer.get(index)
-            }
-        }
-    }
-    return ScannerCodeDecoder.decodeLuminance(pixels, width, height)
+    val sample = ScannerCodeDecoder.sampleSizeFor(width, height)
+    val sampledWidth = (width + sample - 1) / sample
+    val sampledHeight = (height + sample - 1) / sample
+    val pixels = ScannerCodeDecoder.copySampledLuminance(
+        buffer = plane.buffer,
+        width = width,
+        height = height,
+        rowStride = plane.rowStride,
+        pixelStride = plane.pixelStride
+    ) ?: return null
+    return ScannerCodeDecoder.decodeLuminance(pixels, sampledWidth, sampledHeight)
 }
