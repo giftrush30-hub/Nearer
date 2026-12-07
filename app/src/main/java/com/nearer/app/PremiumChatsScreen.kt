@@ -681,13 +681,13 @@ private fun PremiumChatsInboxScreen(
         .groupBy { it.conversationId }
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
-    val preferences = remember { context.getSharedPreferences("nearer_chat_inbox", android.content.Context.MODE_PRIVATE) }
+    val inboxPreferences = remember(context) { ChatInboxPreferences(context) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
-    var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty().toSet()) }
-    var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty().toSet()) }
-    var favouriteIds by remember { mutableStateOf(preferences.getStringSet("favourite_conversations", emptySet()).orEmpty().toSet()) }
-    var mutedIds by remember { mutableStateOf(preferences.getStringSet("muted_conversations", emptySet()).orEmpty().toSet()) }
+    var pinnedIds by remember { mutableStateOf(inboxPreferences.pinnedIds()) }
+    var archivedIds by remember { mutableStateOf(inboxPreferences.archivedIds()) }
+    var favouriteIds by remember { mutableStateOf(inboxPreferences.favouriteIds()) }
+    var mutedIds by remember { mutableStateOf(inboxPreferences.mutedConversationIds()) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
 
     val conversationIds = ChatInboxPolicy.conversationIds(
@@ -700,7 +700,7 @@ private fun PremiumChatsInboxScreen(
         val isArchived = id in archivedIds
         val unread = ChatInboxStatePolicy.unreadCount(
             messages.filter { it.conversationId == id },
-            preferences.getLong("read_through_$id", 0L)
+            inboxPreferences.readThroughTimestamp(id)
         )
         when (selectedFilter) {
             "Archived" -> isArchived
@@ -712,34 +712,34 @@ private fun PremiumChatsInboxScreen(
 
     fun togglePinned(id: String) {
         pinnedIds = if (id in pinnedIds) pinnedIds - id else pinnedIds + id
-        preferences.edit().putStringSet("pinned_conversations", pinnedIds).apply()
+        inboxPreferences.savePinnedIds(pinnedIds)
     }
 
     fun toggleFavourite(id: String) {
         favouriteIds = ChatFavouritePolicy.toggle(favouriteIds, id)
-        preferences.edit().putStringSet("favourite_conversations", favouriteIds.toMutableSet()).apply()
+        inboxPreferences.saveFavouriteIds(favouriteIds)
         expandedConversationActions = null
     }
 
     fun toggleMuted(id: String) {
         mutedIds = ChatMutePolicy.toggle(mutedIds, id)
-        preferences.edit().putStringSet("muted_conversations", mutedIds.toMutableSet()).apply()
+        inboxPreferences.saveMutedConversationIds(mutedIds)
         expandedConversationActions = null
     }
 
     fun setArchived(id: String, archived: Boolean) {
         archivedIds = if (archived) archivedIds + id else archivedIds - id
-        preferences.edit().putStringSet("archived_conversations", archivedIds.toMutableSet()).apply()
+        inboxPreferences.saveArchivedIds(archivedIds)
         expandedConversationActions = null
     }
 
     fun markConversationRead(id: String) {
         val newestTimestamp = messages.filter { it.conversationId == id }.maxOfOrNull { it.timestamp } ?: System.currentTimeMillis()
-        preferences.edit().putLong("read_through_$id", newestTimestamp).apply()
+        inboxPreferences.saveReadThroughTimestamp(id, newestTimestamp)
     }
 
     fun markConversationUnread(id: String) {
-        preferences.edit().putLong("read_through_$id", 0L).apply()
+        inboxPreferences.saveReadThroughTimestamp(id, 0L)
         expandedConversationActions = null
     }
 
