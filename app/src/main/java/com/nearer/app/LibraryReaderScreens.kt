@@ -69,8 +69,11 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
     var curlFromRight by remember(uri) { mutableStateOf(true) }
     val pageTurn = remember(uri) { Animatable(0f) }
 
-    LaunchedEffect(bitmap, pageIndex) {
-        if (bitmap != null && pageIndex != lastAnimatedPage) {
+    LaunchedEffect(bitmap, pageIndex, loading) {
+        // Wait until the requested page has finished rendering. Starting the
+        // animation while the previous bitmap is still on screen makes the
+        // fold finish before the new page arrives on slower phones.
+        if (!loading && bitmap != null && pageIndex != lastAnimatedPage) {
             curlFromRight = pageIndex > lastAnimatedPage
             lastAnimatedPage = pageIndex
             pageTurn.snapTo(0f)
