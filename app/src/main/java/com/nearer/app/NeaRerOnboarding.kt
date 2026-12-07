@@ -304,8 +304,8 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
             else -> 0.125f
         }
         val face = Path().apply {
-            moveTo(w * 0.32f, h * 0.30f)
-            cubicTo(w * 0.34f, h * 0.18f, w * 0.66f, h * 0.18f, w * 0.68f, h * 0.30f)
+            moveTo(w * 0.29f, h * 0.30f)
+            cubicTo(w * 0.32f, h * 0.17f, w * 0.68f, h * 0.17f, w * 0.71f, h * 0.30f)
             lineTo(w * (0.50f + jawWidth), h * 0.51f)
             cubicTo(w * (0.50f + jawWidth * 0.78f), h * 0.62f, w * 0.56f, h * 0.67f, w * 0.50f, h * 0.68f)
             cubicTo(w * 0.44f, h * 0.67f, w * (0.50f - jawWidth * 0.78f), h * 0.62f, w * (0.50f - jawWidth), h * 0.51f)
@@ -522,6 +522,13 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
             },
             Color.White.copy(alpha = 0.14f),
             style = Stroke(width = w * 0.009f)
+        )
+        // Restrained champagne-gold rim ties the portrait back to NeaRer's royal identity.
+        drawCircle(
+            color = Color(0x99E6C779),
+            radius = w * 0.485f,
+            center = Offset(w * 0.5f, h * 0.5f),
+            style = Stroke(width = w * 0.012f)
         )
     }
 }
