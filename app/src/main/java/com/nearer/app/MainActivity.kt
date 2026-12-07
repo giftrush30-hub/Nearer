@@ -189,6 +189,7 @@ class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var nearbyTransport: NearbyConnectionsTransport? = null
     private var nearbyServiceBinder: NearbyTransportService.LocalBinder? = null
+    private var transferGateway: SharedTransferGateway? = null
     private var nearbyServiceBound = false
     private var nearbyServiceBinding = false
     private var nearbyServiceStarted = false
@@ -201,6 +202,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             nearbyServiceBinder = local
+            transferGateway = local.transferGateway()
             nearbyServiceBound = true
             nearbyServiceBinding = false
             nearbyTransport = local.transport()
@@ -216,6 +218,7 @@ class MainActivity : ComponentActivity() {
 
         override fun onServiceDisconnected(name: ComponentName?) {
             nearbyServiceBinder = null
+            transferGateway = null
             nearbyServiceBound = false
             nearbyServiceBinding = false
             nearbyServiceStarted = false
@@ -231,6 +234,7 @@ class MainActivity : ComponentActivity() {
 
         override fun onBindingDied(name: ComponentName?) {
             nearbyServiceBinder = null
+            transferGateway = null
             nearbyServiceBound = false
             nearbyServiceBinding = false
             nearbyServiceStarted = false
@@ -1205,12 +1209,12 @@ class MainActivity : ComponentActivity() {
                     groupShareProgress = groupShareProgress.values.toList(),
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onPauseGroupTransfer = { endpoint ->
-                        if (nearbyTransport?.pauseOutgoingHyperTransferForPeer(endpoint) == true) {
+                        if (transferGateway?.pauseForPeer(endpoint) == true) {
                             groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = true, canPause = false, status = "Sending paused") }
                         }
                     },
                     onResumeGroupTransfer = { endpoint ->
-                        if (nearbyTransport?.resumeOutgoingHyperTransferForPeer(endpoint) == true) {
+                        if (transferGateway?.resumeForPeer(endpoint) == true) {
                             groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = false, canPause = false, status = "Getting files ready") }
                         }
                     },
@@ -1224,11 +1228,11 @@ class MainActivity : ComponentActivity() {
                     activeOutgoingFileName = activeOutgoingFileName,
                     onPauseOutgoingTransfer = {
                         val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                        if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) outgoingTransferPaused = true
+                        if (payloadId != null && transferGateway?.pause(payloadId) == true) outgoingTransferPaused = true
                     },
                     onResumeOutgoingTransfer = {
                         val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                        if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) outgoingTransferPaused = false
+                        if (payloadId != null && transferGateway?.resume(payloadId) == true) outgoingTransferPaused = false
                     },
                     incomingTransferName = incomingTransferName,
                     incomingProgress = incomingProgress,
@@ -1428,6 +1432,7 @@ class MainActivity : ComponentActivity() {
         nearbyServiceBinder?.detachUiListener(nearbyListener)
         nearbyServiceBinder?.detachWifiDirectUiListener(wifiDirectUiListener)
         nearbyServiceBinder = null
+        transferGateway = null
         if (nearbyServiceBound) runCatching { unbindService(nearbyServiceConnection) }
         nearbyServiceBound = false
         nearbyServiceBinding = false
@@ -4086,7 +4091,7 @@ class MainActivity : ComponentActivity() {
         if (id.startsWith("nearby:")) {
             val payloadId = id.substringAfter("nearby:").toLongOrNull()
             val endpoint = hybridConnectedEndpoint
-            if (payloadId != null && endpoint != null) nearbyTransport?.cancelFile(payloadId)
+            if (payloadId != null && endpoint != null) transferGateway?.cancel(payloadId)
             outgoingTransferId = null
             outgoingProgress = 0f
             outgoingTransferPaused = false
@@ -4187,7 +4192,7 @@ class MainActivity : ComponentActivity() {
                         chatNotice = "Finish or pause the current transfer before sending another folder."
                         return@runOnUiThread
                     }
-                    val started = nearbyTransport?.sendBundle(endpoint, rootName, sources) == true
+                    val started = transferGateway?.sendBundle(endpoint, rootName, sources) == true
                     if (started) {
                         outgoingTransferId = "bundle:preparing"
                         outgoingProgress = 0f
@@ -4303,7 +4308,7 @@ class MainActivity : ComponentActivity() {
                             val status = if (endpoint in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
                             groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status, endpointId = endpoint)
                         }
-                        val results = nearbyTransport?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
+                        val results = transferGateway?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
                         val accepted = results.filterValues { it }.keys
                         endpoints.filter { it !in accepted }.forEach { endpoint ->
                             val previous = groupShareProgress[endpoint] ?: SharePeerProgress(
@@ -4334,7 +4339,7 @@ class MainActivity : ComponentActivity() {
                             chatNotice = "Your nearby connection changed. Reconnect and choose the files again."
                             return@runOnUiThread
                         }
-                        val started = nearbyTransport?.sendBundle(endpoint, "Shared files", bundleSources) == true
+                        val started = transferGateway?.sendBundle(endpoint, "Shared files", bundleSources) == true
                         if (started) {
                             outgoingTransferId = "bundle:preparing"
                             outgoingProgress = 0f
@@ -4454,7 +4459,7 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     groupShareProgress.clear()
-                    val payloadId = nearbyTransport?.sendFile(currentEndpoint, uri, fileName)
+                    val payloadId = transferGateway?.sendFile(currentEndpoint, uri, fileName)
                     if (payloadId != null) {
                         outgoingTransferId = "nearby:" + payloadId
                         outgoingProgress = 0f
@@ -4670,7 +4675,7 @@ class MainActivity : ComponentActivity() {
                 chatNotice = "Getting $fileName ready to send securely…"
                 return
             }
-            val payloadId = nearbyTransport?.sendFile(endpoint, uri, fileName)
+            val payloadId = transferGateway?.sendFile(endpoint, uri, fileName)
             if (payloadId != null) {
                 outgoingTransferId = "nearby:$payloadId"
                 outgoingProgress = 0f
