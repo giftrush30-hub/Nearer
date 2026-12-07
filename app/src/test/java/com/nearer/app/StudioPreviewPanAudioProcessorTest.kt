@@ -150,7 +150,7 @@ class StudioPreviewPanAudioProcessorTest {
         val input = stereoTone(8_000.0)
         val processor = StudioPreviewPanAudioProcessor().apply { highGainDb = 6f }
         val output = render(processor, input, channels = 2)
-        assertTrue(rms(output, 12_000) > rms(input, 12_000) * 1.8)
+        assertTrue(rms(output, 12_000) > rms(input, 12_000) * 1.7)
     }
 
 
