@@ -489,6 +489,9 @@ class MainActivity : ComponentActivity() {
                         // Never mutate group/game state until packet shape and transport identity pass.
                         val code = packet.optString("code")
                         val groupBefore = communityGroups.firstOrNull { it.code == code }
+                        val messageBefore = communityMessages.firstOrNull {
+                            it.groupCode == code && it.id == packet.optString("messageId")
+                        }
                         handleCommunityPacket(senderName, senderPeerId, communityBody)
                         val group = communityGroups.firstOrNull { it.code == code }
                         val accepted = when (type) {
@@ -581,10 +584,9 @@ class MainActivity : ComponentActivity() {
                                     CommunityGroupToolPolicy.close(tool, senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet()) != null
                             }
                             "group_message_delete" -> {
-                                val message = communityMessages.firstOrNull { it.groupCode == code && it.id == packet.optString("messageId") }
-                                val targetRole = message?.let { CommunityAdminPolicy.roleFor(it.senderPeerId, group?.ownerPeerId.orEmpty(), group?.adminPeerIds.orEmpty().toSet()) }
+                                val targetRole = messageBefore?.let { CommunityAdminPolicy.roleFor(it.senderPeerId, group?.ownerPeerId.orEmpty(), group?.adminPeerIds.orEmpty().toSet()) }
                                 val actorRole = group?.let { CommunityAdminPolicy.roleFor(senderPeerId, it.ownerPeerId, it.adminPeerIds.toSet()) }
-                                group != null && message != null &&
+                                group != null && messageBefore != null &&
                                     ChatPrivacyPolicy.normalizePeerId(packet.optString("actorPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
                                     CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.MODERATE_MESSAGE, targetRole)
                             }
