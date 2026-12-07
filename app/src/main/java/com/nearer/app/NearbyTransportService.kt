@@ -511,10 +511,10 @@ class NearbyTransportService : Service() {
             sdkInt = Build.VERSION.SDK_INT,
             locationServicesEnabled = locationServicesEnabled
         )
-        val notificationText = if (readyForDiscovery) "Nearby discovery and message recovery can continue while you use other apps." else "Nearby discovery is paused. Open NeaRer to review permissions, Bluetooth and Wi-Fi."
+        val notificationText = if (readyForDiscovery) "NeaRer can keep looking for nearby phones and receive saved messages while you use other apps." else "NeaRer has paused its search for nearby phones. Open the app to check permissions, Bluetooth and Wi-Fi."
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(if (readyForDiscovery) "NeaRer nearby is ready" else "NeaRer nearby is paused")
+            .setContentTitle(if (readyForDiscovery) "NeaRer nearby is on" else "NeaRer nearby is paused")
             .setContentText(notificationText)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
@@ -602,7 +602,7 @@ class NearbyTransportService : Service() {
                 "NeaRer nearby connection",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps your approved nearby connection available and protects incoming message recovery."
+                description = "Helps keep your approved nearby connection ready and receive messages while you use other apps."
             }
         )
     }
