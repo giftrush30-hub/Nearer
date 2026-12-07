@@ -993,3 +993,128 @@ The unified history adapter now keeps Fast Share's direction in the direction fi
 ## 43. Transfer History quick filters and outcome hierarchy
 
 The Transfer History screen now offers one-tap All, Sent and Received filters in addition to its filename/source search. The visible record count reflects both controls. Recorded outcomes that explicitly contain saved, complete or success receive the mint positive-state treatment; other outcomes remain neutral rather than being presented as successful. The filter does not change or delete transfer records.
+
+
+
+## 44. Current Share implementation audit — 7 December 2026
+
+This section updates the dated 4 December branch sweep above. Sections 12 and 13 remain useful as historical records, but some of their “not on main” statements were superseded by later integration.
+
+### Foundations now present on main
+
+PR #502 was merged after the earlier audit. The current main tree now contains:
+- `OutgoingHyperTransferStore.kt` and its JVM tests for durable outgoing-transfer records.
+- `VerifiedTransferReceiptStore.kt` and its tests for verified completion receipts.
+- `TransferBundleArchive.kt` and its archive/manifest tests.
+- `FileCentreIndexCache.kt`.
+- The existing Nearby transport's `TransferSpeedMeter` integration and measured progress snapshots.
+
+Do not re-merge PR #250 or old branches wholesale to retrieve those files. Review any remaining PR #250 commits individually against current main; only genuinely missing, safe changes may be reapplied.
+
+### Older branches reviewed against current main
+
+- `feature/instant-share-index-latest-main`: its `FileCentreIndexCache.kt` is byte-for-byte the same as current main. Its older File Centre UI is superseded by the current main implementation.
+- `feature/file-centre-bulk-selection` and `feature/file-centre-selection-polish`: both are far behind and their older File Centre code lacks current main's broader category model, persisted send basket, contact handling and approved-folder access. Do not merge.
+- `feature/live-transfer-speed-telemetry`: its older speed-meter algorithm is superseded by the bounded rolling-window implementation on main. Current MainActivity already receives measured speed snapshots and formats current rate/peak/ETA when enough samples exist. Do not cherry-pick the older implementation.
+- `feat/fast-share-retry-guidance`: its controller shape is older than the current Fast Share controller and conflicts with later browser upload, history and active-transfer features. Do not merge it wholesale.
+
+This is a focused comparison of the named candidates, not a claim that every historical Share branch has been fully audited.
+
+### Current presentation batch
+
+The current Share-only presentation work is isolated in draft PR #577:
+- compact Share home with short plain-language labels;
+- six compact file-category tiles with consistent lightweight line icons;
+- recent transfers, received files and history shortcuts combined into one activity panel;
+- advanced folder, computer, app and NeaRer hand-off options grouped under one “More ways to share” disclosure;
+- the expanded tools disclosure now presents a four-tile launcher and one focused detail panel at a time; a live nearby-search state drives the connection radar and short status label;
+- group-share recipients now appear as a horizontal selectable phone strip instead of a long vertical device list; the send action shows the selected recipient count;
+- expanded advanced options now open as a compact four-tile launcher (Phone folders, Computer, Share NeaRer, Share apps), with only the selected detail panel shown; active computer-sharing sessions remain visible;
+- File Centre categories grouped into common and secondary sets, with sorting collapsed until requested;
+- a compact file-selection header and persistent send basket, with a review step showing selected files and sizes before sending.
+
+Only Share home and File Centre presentation are changed by the code batch. The existing transfer engine, trust flow, approval, resume, measured throughput, receipt verification, received-file storage and local history are reused rather than duplicated.
+
+### Evidence and release boundary
+
+PR #577 is draft and not merged. Exact-head validation must pass before merge. Its Android PR validation is limited to JVM tests, manifest validation and lint; no APK build is requested or permitted. The automated workflow's APK step is skipped for pull requests. Physical two-phone tests, narrow-screen visual review, accessibility review, reduced-motion review, and OEM Wi-Fi/hotspot compatibility checks remain outstanding. No transfer-speed benchmark or physical-device success is claimed.
+
+
+
+## 45. Discovered nearby peers in Share — 7 December 2026
+
+The Share home now receives the existing app-wide discovery map from MainActivity. It shows a compact list of discovered, not-yet-connected NeaRer endpoints, with a direct Connect action. The list is derived from live discovery callbacks and the transport's replayed discovered-peer snapshot; it does not fabricate devices or treat discovery as an authenticated connection.
+
+Selecting Connect calls the existing NearbyConnectionsTransport request path. First-time pairing still uses the existing authentication-code comparison and user approval flow. Previously trusted peers continue to use the existing trusted-key reconnect policy. Connected peers are excluded from the discovered-only list and remain available through the existing connected-recipient controls.
+
+This is a Share presentation and entry-point enhancement only: it does not create another discovery scanner, connection engine, identity store, or transfer protocol. Discovered peers appear in a compact horizontal strip that can be swiped when several phones are nearby. The Share screen invokes the Activity-owned connection callback, so it does not access or own the Android transport service. The connected-recipient strip is available for one or more phones: a single connected phone is preselected for a quicker hand-off, while multi-phone selection offers Select all / Clear and a live selected-recipient count before the user chooses files. Exact-head Android/JVM validation remains pending; no APK build or physical two-phone validation is claimed.
+
+
+## 46. Compact discovery and send-basket presentation — 7 December 2026
+
+The Share presentation now treats nearby discovery as a truthful, always-visible status rather than a decorative green indicator:
+- The status dot and label use the same state colour: mint for connected, gold for active discovery, muted for paused discovery.
+- The nearby-phone area remains visible even when no peers have appeared. It explains whether NeaRer is searching or search is paused without inventing devices.
+- Discovered peers appear as a horizontal strip of compact connect cards rather than a tall list. Each card still invokes the existing authenticated Nearby connection request; discovery alone is never presented as a trusted connection.
+- The persistent File Centre send basket is now compact by default. Its summary keeps the selected count and known total size visible; the user can expand item chips to inspect/remove individual entries, clear the basket, or open the exact-file review dialog.
+- Basket contents remain persisted using the existing local preference store. The review dialog remains the final point where file names and sizes are checked before the existing preparation/send flow runs.
+
+These are presentation changes only. They do not create a second discovery service, change identity/trust policy, alter transport, claim transfer completion, or remove the existing file review and integrity controls. Exact-head CI and visual/device review remain required.
+
+
+## 47. Multi-phone progress and transfer-state clarity — 7 December 2026
+
+- The Share home and File Centre now summarize multi-phone transfer progress first, showing how many recipients have saved their files and whether any need attention.
+- Long group-transfer lists are collapsed to the first two recipients by default, with an explicit expand/collapse control for the full recipient list. This prevents group transfers from pushing the primary Share actions far down the screen.
+- The shared transfer-progress card now distinguishes a paused transfer from an active send/receive and labels a saved transfer as complete.
+- Completion copy is direction-aware: an incoming transfer says the files are saved on this phone; an outgoing transfer says they are saved on the other phone. This removes the previous ambiguous/wrong destination wording.
+- Connection interruption, failure and stopped states receive plain-language explanations rather than exposing raw transport status strings.
+- These are presentation and wording improvements over the existing transfer state. They do not claim that a transfer succeeded unless the underlying status reports it as saved, and they do not alter transport or recovery logic.
+
+
+## 48. First-class Receive workspace — 7 December 2026
+
+The Receive action now stays inside the Share destination instead of sending the user away to the separate Nearby page. It opens a focused receive workspace with:
+- an honest live discovery/connection state and a radar that reflects the Activity-owned search state;
+- a real “Find nearby phones” action when discovery is paused, wired to the existing Nearby search callback rather than a second scanner;
+- connected-phone status and a direct connect action for discovered, not-yet-connected NeaRer peers;
+- an incoming-transfer progress panel when an incoming file is actually active;
+- a shortcut to the existing received-files library, showing the locally saved item count.
+
+Connection approval remains global so a first-time request is not missed while the user is in Share. The workspace does not duplicate or bypass the authentication-code check, trust policy, transfer queue, receipt verification or received-file storage. It does not pretend a transfer is active while there is no incoming transfer. The legacy Nearby page remains available for its broader connection diagnostics and settings.
+
+Validation boundary: this UI batch is committed to the draft Share PR. Exact-head Android/JVM checks and visual/device testing must complete before merge; no APK build is requested or permitted.
+
+
+## 49. Additional Share branch sweep against current main — 7 December 2026
+
+A second focused sweep checked the saved-file, contact-export, OpenSend and Fast Share branches against the current main. These comparisons are evidence for selective reuse only; they are not a claim that every historical branch has been reviewed.
+
+### Received-file save and forward
+
+- share/received-files-save-forward-v3: 1 commit ahead and 1,189 behind main.
+- share/save-received-files-to-device-v2: 2 commits ahead and 1,190 behind.
+- share/save-received-files-to-downloads-v2: 1 commit ahead and 1,190 behind.
+
+The current main already contains the received-file forward action and the Android Downloads save implementation, wired into the app's received-file screen. The older branches contain earlier copies of the same MainActivity.kt implementation. Do not merge or cherry-pick these stale Activity snapshots.
+
+### Contacts export
+
+- feature/share-contacts-vcard is 6 commits ahead and 1,188 behind.
+- VCardFormatPolicy.kt and VCardFormatPolicyTest.kt have the same Git blob IDs on the branch and current main.
+
+The vCard formatting policy and tests are already integrated. No reapplication is needed.
+
+### Local browser / hotspot sharing
+
+- feature/share-nearer-app-bluetooth-hotspot is 48 commits ahead and 47 behind.
+- integration/share-offline-hotspot-clean-mainline is 15 commits ahead and 43 behind.
+
+Current main already contains the OpenSend hotspot, HTTP server, service client, address policy and associated tests. The branch's OpenSendHttpServer.kt and OpenSendHttpServerTest.kt blobs exactly match main; its older OpenSendHotspot.kt differs and should not be copied over the newer mainline version.
+
+### Fast Share
+
+- feature/fast-share-live-multi-transfer-progress is 21 commits ahead and 1,232 behind. Its FastShareTransferLedger.kt is byte-identical to main. Its older FastShareController.kt is materially shorter (629 lines versus 946 on main) and lacks current main's newer history-loading, upload-control and receive-side paths. Do not merge it wholesale.
+- feature/fast-share-browser-upload is 3 commits ahead and 1,182 behind. Main already has FastShareUploadReceiver.kt, but its current API and implementation differ from the older branch. Do not transplant the old receiver without a current-main security and integration review.
+
+**Outcome:** this sweep found no missing feature that should be copied wholesale into the current Share PR. The remaining task is to continue on the current Share branch, validate the latest head, and use physical devices for transport claims. Historical branches remain available as references, not merge candidates.
