@@ -29,7 +29,8 @@ object LudoRoomAuthority {
         guestName: String
     ): LudoRoomSnapshot? {
         if (roomId.isBlank() || roomId.length > 64 ||
-            hostPeerId.isBlank() || guestPeerId.isBlank() ||
+            hostPeerId.isBlank() || hostPeerId.length > 64 ||
+            guestPeerId.isBlank() || guestPeerId.length > 64 ||
             hostPeerId == guestPeerId || hostName.isBlank() || guestName.isBlank()) return null
         val initial = LudoEngine.newGame(hostName, playerCount = 2, computerOpponents = false)
         val players = initial.players.mapIndexed { index, player ->
@@ -56,6 +57,7 @@ object LudoRoomAuthority {
         action: LudoRoomAction,
         random: Random = Random.Default
     ): LudoRoomSnapshot? {
+        if (snapshot.sequence < 0L || snapshot.sequence == Long.MAX_VALUE) return null
         if (senderPeerId != snapshot.hostPeerId && senderPeerId != snapshot.guestPeerId) return null
         if (expectedSequence != snapshot.sequence || snapshot.game.isFinished) return null
         if (snapshot.game.game.activePlayer.id != senderPeerId) return null
