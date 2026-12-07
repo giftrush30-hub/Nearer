@@ -918,11 +918,19 @@ internal fun NeaRerOnboarding(
                             Text("Start with the name people know you by.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
                             OutlinedTextField(
                                 value = displayName,
-                                onValueChange = { displayName = it.take(40) },
+                                onValueChange = { displayName = it.take(24) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 label = { Text("Display name") },
                                 placeholder = { Text("e.g. Gift, Daniel, Zee…") },
+                                supportingText = {
+                                    Text(
+                                        "${cleanName.length}/24",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = TextAlign.End,
+                                        color = Color(0xFF9FB2CC)
+                                    )
+                                },
                                 shape = RoundedCornerShape(16.dp)
                             )
                             OutlinedTextField(
@@ -1227,15 +1235,29 @@ internal fun NeaRerProfileEditor(
                 NeaRerAvatarChoices.chunked(4).forEach { choices ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         choices.forEach { choice ->
+                            val isSelected = avatarId == choice.id && photoUri == null && (removePhoto || currentPhotoPath == null)
                             Column(
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                    .background(if (avatarId == choice.id && photoUri == null && (removePhoto || currentPhotoPath == null)) Color(0xFF263D5B) else Color(0xFF203047))
-                                    .clickable { avatarId = choice.id; photoUri = null; removePhoto = true }
-                                    .padding(vertical = 8.dp),
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSelected) Color(0xFF263D5B) else Color(0xFF203047))
+                                    .border(1.dp, if (isSelected) Color(0xFFFFD12D) else Color(0xFF344A64), RoundedCornerShape(14.dp))
+                                    .semantics { selected = isSelected }
+                                    .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null; removePhoto = true }
+                                    .padding(vertical = 9.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                NeaRerAvatarBadge(choice.id, Modifier.size(42.dp), animateMotion = false)
-                                Text(choice.label, color = Color(0xFFDCE7F5), fontSize = 9.sp)
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    NeaRerAvatarBadge(choice.id, Modifier.size(46.dp), animateMotion = false)
+                                    if (isSelected) {
+                                        Box(
+                                            modifier = Modifier.padding(1.dp).size(16.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("✓", color = Color(0xFF17263A), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(choice.label, color = if (isSelected) Color(0xFFFFE39A) else Color(0xFFDCE7F5), fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
                     }
