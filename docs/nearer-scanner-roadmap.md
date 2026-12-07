@@ -129,7 +129,7 @@ Add nature, object, space, vehicle, fashion, art and learning tools one at a tim
 - **Vehicle sound access:** the Vehicles and Machines department can open the existing rough microphone level/pitch reader. The output is not machine-fault diagnosis.
 - **Structured non-health result metadata:** recent activity can now retain an optional numeric value, unit, quality note and limitation alongside the privacy-minimal description. The history format is versioned and reads legacy version-1 records; Health entries and raw QR contents remain excluded.
 
-The newly added motion, size-estimate, observation encoding and structured-history paths have JVM tests. Document cleanup has pixel-transform tests. Camera, sensor and microphone behavior still requires physical-device validation. No OCR, species identification, object recognition, 3D reconstruction, sign-language translation, fault diagnosis, automatic perspective correction or medical diagnosis is claimed.
+The Space department's first size tool is a manual pixel-width calculator: users supply the known reference length and two pixel widths. It does not yet select a photo or find object edges automatically. The newly added motion, size-estimate, observation encoding and structured-history paths have JVM tests. Document cleanup has pixel-transform tests. Camera, sensor and microphone behavior still requires physical-device validation. No OCR, species identification, object recognition, 3D reconstruction, sign-language translation, fault diagnosis, automatic perspective correction or medical diagnosis is claimed.
 
 ## Definition of done for each scanner
 
