@@ -15,40 +15,40 @@ object LudoRoomStateCodec {
     fun encode(state: LudoDoubleDiceState): String? {
         if (!isStructurallyValid(state)) return null
         return try {
-        val root = JSONObject()
-            .put("version", VERSION)
-            .put("players", JSONArray().apply {
-                state.game.players.forEach { player ->
-                    put(JSONObject()
-                        .put("id", player.id)
-                        .put("name", player.name.take(24))
-                        .put("color", player.color.name)
-                        .put("computer", player.isComputer)
-                        .put("tokens", JSONArray(player.tokens))
-                    )
-                }
-            })
-            .put("activePlayerIndex", state.game.activePlayerIndex)
-            .put("dice", state.game.dice ?: JSONObject.NULL)
-            .put("legalTokenIndexes", JSONArray(state.game.legalTokenIndexes))
-            .put("winnerId", state.game.winnerId ?: JSONObject.NULL)
-            .put("message", state.game.message.take(120))
-            .put("turnNumber", state.game.turnNumber)
-            .put("consecutiveSixes", state.game.consecutiveSixes)
-            .put("lastAction", state.game.lastAction.take(120))
-            .put("extraTurnPending", state.extraTurnPending)
-        val turn = state.turn
-        if (turn == null) {
-            root.put("turn", JSONObject.NULL)
-        } else {
-            root.put("turn", JSONObject()
-                .put("first", turn.dice.first)
-                .put("second", turn.dice.second)
-                .put("remaining", JSONArray().apply { turn.remaining.forEach { put(it.name) } })
-                .put("selected", turn.selected?.name ?: JSONObject.NULL)
-            )
-        }
-        root.toString().takeIf { it.length <= MAX_BYTES }
+            val root = JSONObject()
+                .put("version", VERSION)
+                .put("players", JSONArray().apply {
+                    state.game.players.forEach { player ->
+                        put(JSONObject()
+                            .put("id", player.id)
+                            .put("name", player.name.take(24))
+                            .put("color", player.color.name)
+                            .put("computer", player.isComputer)
+                            .put("tokens", JSONArray(player.tokens))
+                        )
+                    }
+                })
+                .put("activePlayerIndex", state.game.activePlayerIndex)
+                .put("dice", state.game.dice ?: JSONObject.NULL)
+                .put("legalTokenIndexes", JSONArray(state.game.legalTokenIndexes))
+                .put("winnerId", state.game.winnerId ?: JSONObject.NULL)
+                .put("message", state.game.message.take(120))
+                .put("turnNumber", state.game.turnNumber)
+                .put("consecutiveSixes", state.game.consecutiveSixes)
+                .put("lastAction", state.game.lastAction.take(120))
+                .put("extraTurnPending", state.extraTurnPending)
+            val turn = state.turn
+            if (turn == null) {
+                root.put("turn", JSONObject.NULL)
+            } else {
+                root.put("turn", JSONObject()
+                    .put("first", turn.dice.first)
+                    .put("second", turn.dice.second)
+                    .put("remaining", JSONArray().apply { turn.remaining.forEach { put(it.name) } })
+                    .put("selected", turn.selected?.name ?: JSONObject.NULL)
+                )
+            }
+            root.toString().takeIf { it.length <= MAX_BYTES }
         } catch (_: Exception) { null }
     }
 
@@ -126,6 +126,8 @@ object LudoRoomStateCodec {
             game.players.map { it.id }.toSet().size != game.players.size ||
             game.players.map { it.color }.toSet().size != game.players.size ||
             game.activePlayerIndex !in game.players.indices ||
+            (game.dice != null && game.dice !in 1..12) ||
+            game.turnNumber < 1 || game.consecutiveSixes !in 0..2 ||
             game.players.any { player ->
                 player.id.isBlank() || player.id.length > 64 ||
                     player.name.isBlank() || player.name.length > 24 ||
