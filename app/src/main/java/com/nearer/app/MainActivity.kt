@@ -6107,6 +6107,7 @@ private fun NeaRerHome(
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
                     },
                     connectedPeers = connectedNearbyPeers,
+                    nearbySearching = hybridSearching,
                     groupProgress = groupShareProgress,
                     onPauseGroupTransfer = onPauseGroupTransfer,
                     onResumeGroupTransfer = onResumeGroupTransfer,
