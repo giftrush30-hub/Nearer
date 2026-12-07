@@ -27,8 +27,8 @@ internal object CommunityGroupPolicy {
     }
 
     /**
-     * Returns a new roster only when the owner or an admin removes a member
-     * whose role is lower than theirs. Stable IDs, never display names, authorize it.
+     * Returns a new roster only when the recorded owner removes a non-owner member.
+     * Stable IDs, never display names, authorize it.
      */
     fun removeMember(group: CommunityGroup, actorPeerId: String?, targetPeerId: String?): CommunityGroup? {
         val actor = peerId(actorPeerId) ?: return null
