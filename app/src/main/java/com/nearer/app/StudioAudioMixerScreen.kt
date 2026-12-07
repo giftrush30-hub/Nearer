@@ -57,6 +57,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.audio.ToInt16PcmAudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -162,7 +163,10 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
     val waveformByUri = remember { mutableStateMapOf<String, List<Float>>() }
     var waveformRequestUri by remember { mutableStateOf<String?>(null) }
     var waveformLoadingUri by remember { mutableStateOf<String?>(null) }
-    val previewPlayer = remember(context) { ExoPlayer.Builder(context).build() }
+    val previewPanProcessor = remember(context) { StudioPreviewPanAudioProcessor() }
+    val previewPlayer = remember(context, previewPanProcessor) {
+        ExoPlayer.Builder(context, StudioPreviewAudioRenderersFactory(context, previewPanProcessor)).build()
+    }
 
     LaunchedEffect(currentProjectId, tracks.map { it.uri.toString() }, waveformRequestUri) {
         val key = waveformRequestUri ?: return@LaunchedEffect
@@ -443,6 +447,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                     else {
                                         finalMixSelected = false
                                         previewUri = track.uri
+                                        previewPanProcessor.pan = track.pan
                                         val clipPreview = MediaItem.Builder().setUri(track.uri).apply {
                                             if (track.durationMs > 0L && track.clipEndMs > track.clipStartMs) {
                                                 setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
@@ -588,6 +593,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             Text("Left / right balance  ·  ${if (track.pan < -0.01f) "Left ${(-track.pan * 100).toInt()}%" else if (track.pan > 0.01f) "Right ${(track.pan * 100).toInt()}%" else "Middle"}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = track.pan, onValueChange = {
                                 tracks[index] = track.copy(pan = it); exported = null
+                                if (previewUri == track.uri) previewPanProcessor.pan = it
                             }, valueRange = -1f..1f)
                             Text("Left and right sound balance is added when you save the finished mix", color = Muted, fontSize = 8.sp)
                             val trackKey = track.uri.toString()
