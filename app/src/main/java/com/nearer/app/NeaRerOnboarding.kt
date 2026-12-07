@@ -12,6 +12,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -922,6 +925,7 @@ internal fun NeaRerOnboarding(
                                 value = displayName,
                                 onValueChange = { displayName = it.take(24) },
                                 modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                                 singleLine = true,
                                 label = { Text("Display name") },
                                 placeholder = { Text("e.g. Gift, Daniel, Zee…") },
@@ -939,6 +943,7 @@ internal fun NeaRerOnboarding(
                                 value = optionalPhoneNumber,
                                 onValueChange = { value -> optionalPhoneNumber = value.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' || it == '(' || it == ')' }.take(24) },
                                 modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                 singleLine = true,
                                 label = { Text("Phone number (optional)") },
                                 placeholder = { Text("e.g. +234 800 000 0000") },
@@ -1233,6 +1238,7 @@ internal fun NeaRerProfileEditor(
                     value = name,
                     onValueChange = { name = it.take(24) },
                     modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     singleLine = true,
                     label = { Text("Display name") },
                     supportingText = {
