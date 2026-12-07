@@ -382,6 +382,13 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
                     modifier=Modifier.weight(1f)
                 )
             }
+        } else if(busy && translations.isEmpty()) {
+            Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(color=Color(0xFFFFD12D))
+                Text("Preparing your offline Bible…",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold)
+                Text("NeaRer is checking its built-in Scripture library. No internet connection is needed.",
+                    color=Color(0xFFA8B6C9),fontSize=12.sp,lineHeight=18.sp)
+            }
         } else {
             Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("No Bible translation installed yet",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
