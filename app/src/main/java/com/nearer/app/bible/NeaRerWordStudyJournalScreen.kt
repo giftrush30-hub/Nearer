@@ -48,13 +48,13 @@ fun NeaRerWordStudyJournalScreen(
     var filter by remember { mutableStateOf("NOTES") }
     Column(modifier.fillMaxSize().background(Color(0xFF101A2B)).padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text("MY WORD JOURNAL",color=Color(0xFFFFD12D),fontSize=11.sp,fontWeight=FontWeight.Bold)
-        Text("Keep what you learn",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-        Text("Your notes, bookmarks and highlights stay on this device.",color=Color(0xFFA8B6C9),fontSize=12.sp)
+        Text("MY BIBLE NOTES",color=Color(0xFFFFD12D),fontSize=11.sp,fontWeight=FontWeight.Bold)
+        Text("Save what you learn",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+        Text("Your notes, saved pages and marked verses stay on this phone.",color=Color(0xFFA8B6C9),fontSize=12.sp)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick={filter="NOTES"}) { Text("STUDY NOTES",color=if(filter=="NOTES") Color(0xFF69E0C0) else Color.White) }
-            TextButton(onClick={filter="BOOKMARKS"}) { Text("BOOKMARKS",color=if(filter=="BOOKMARKS") Color(0xFF69E0C0) else Color.White) }
-            TextButton(onClick={filter="HIGHLIGHTS"}) { Text("HIGHLIGHTS",color=if(filter=="HIGHLIGHTS") Color(0xFF69E0C0) else Color.White) }
+            TextButton(onClick={filter="NOTES"}) { Text("MY NOTES",color=if(filter=="NOTES") Color(0xFF69E0C0) else Color.White) }
+            TextButton(onClick={filter="SAVED PAGES"}) { Text("SAVED PAGES",color=if(filter=="SAVED PAGES") Color(0xFF69E0C0) else Color.White) }
+            TextButton(onClick={filter="MARKED VERSES"}) { Text("MARKED VERSES",color=if(filter=="MARKED VERSES") Color(0xFF69E0C0) else Color.White) }
         }
         if(filter=="NOTES") {
             Surface(color=Color(0xFF1A2940)) {
@@ -62,13 +62,13 @@ fun NeaRerWordStudyJournalScreen(
                     OutlinedTextField(value=title,onValueChange={title=it},modifier=Modifier.fillMaxWidth(),
                         singleLine=true,label={Text("Note title")})
                     OutlinedTextField(value=body,onValueChange={body=it},modifier=Modifier.fillMaxWidth(),
-                        minLines=3,label={Text("What did you learn?")})
+                        minLines=3,label={Text("What did you learn or notice?")})
                     Button(onClick={
                         onSaveNote(BibleStudyNote(UUID.randomUUID().toString(),defaultTranslationId,defaultBookId,
                             defaultChapter,defaultVerse,title.trim().ifBlank{"My Bible study"},body.trim(),
                             0xFFFFD12D,System.currentTimeMillis()))
                         title="";body=""
-                    },enabled=body.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("Save private note") }
+                    },enabled=body.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("SAVE NOTE") }
                 }
             }
             LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -81,14 +81,14 @@ fun NeaRerWordStudyJournalScreen(
                                 TextButton(onClick={onDeleteNote(note.id)}) { Text("DELETE",color=Color(0xFFFFD12D)) }
                                 if(note.translationId!=null && note.bookId!=null && note.chapter!=null)
                                     TextButton(onClick={onOpenReference(note.translationId,note.bookId,note.chapter,note.verse)}) {
-                                        Text("OPEN PASSAGE",color=Color(0xFF69E0C0))
+                                        Text("READ THIS PART",color=Color(0xFF69E0C0))
                                     }
                             }
                         }
                     }
                 }
             }
-        } else if(filter=="BOOKMARKS") {
+        } else if(filter=="SAVED PAGES") {
             LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(bookmarks,key={it.id}) { mark ->
                     Surface(color=Color(0xFF1A2940)) {
@@ -96,7 +96,7 @@ fun NeaRerWordStudyJournalScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(mark.bookId+" "+mark.chapter+(mark.verse?.let{":$it"}?:""),
                                     color=Color.White,fontWeight=FontWeight.Bold)
-                                Text("Saved bookmark",color=Color(0xFFA8B6C9),fontSize=11.sp)
+                                Text("Saved page",color=Color(0xFFA8B6C9),fontSize=11.sp)
                             }
                             TextButton(onClick={onOpenReference(mark.translationId,mark.bookId,mark.chapter,mark.verse)}) {
                                 Text("OPEN",color=Color(0xFF69E0C0))
@@ -114,7 +114,7 @@ fun NeaRerWordStudyJournalScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(highlight.bookId+" "+highlight.chapter+":"+highlight.verse,
                                     color=Color.White,fontWeight=FontWeight.Bold)
-                                Text("Highlighted verse",color=Color(0xFFA8B6C9),fontSize=11.sp)
+                                Text("Marked verse",color=Color(0xFFA8B6C9),fontSize=11.sp)
                             }
                             TextButton(onClick={onOpenReference(highlight.translationId,highlight.bookId,highlight.chapter,highlight.verse)}) {
                                 Text("OPEN",color=Color(0xFF69E0C0))
