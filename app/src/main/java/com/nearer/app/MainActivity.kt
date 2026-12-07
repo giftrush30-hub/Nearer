@@ -4109,24 +4109,49 @@ class MainActivity : ComponentActivity() {
 
     private fun acceptCommunityInvite(code: String) {
         val invite = pendingCommunityInvites.firstOrNull { it.code == code } ?: return
-        val localId = nearbyTransport?.localIdentityId().orEmpty()
-        if (ChatPrivacyPolicy.normalizePeerId(localId) == null) {
+        val localId = ChatPrivacyPolicy.normalizePeerId(nearbyTransport?.localIdentityId()) ?: run {
             communityNotice = "Your secure NeaRer identity is not ready. The invitation is still waiting."
             return
         }
-        joinCommunityGroup(code)
-        val joinedLocally = communityGroups.firstOrNull { it.code == code }?.let {
-            CommunityGroupPolicy.isMember(it, localId)
-        } == true
-        if (!joinedLocally) {
-            communityNotice = "The invitation could not be saved. It is still waiting for you to try again."
+        val ownerId = ChatPrivacyPolicy.normalizePeerId(invite.ownerPeerId) ?: return
+        val previousGroups = communityGroups.toList()
+        val existingIndex = communityGroups.indexOfFirst { it.code == code }
+        if (existingIndex < 0) {
+            communityGroups.add(0, CommunityGroup(
+                code, invite.groupName, listOf(displayName, "Group owner"),
+                ownerId, listOf(localId, ownerId)
+            ))
+        } else {
+            val existing = communityGroups[existingIndex]
+            if (ChatPrivacyPolicy.normalizePeerId(existing.ownerPeerId) != ownerId) {
+                communityNotice = "This invitation does not match the owner identity already recorded for that group."
+                return
+            }
+            communityGroups[existingIndex] = existing.copy(
+                members = (existing.members + displayName).distinct(),
+                memberPeerIds = (existing.memberPeerIds + localId).distinctBy(ChatPrivacyPolicy::normalizePeerId)
+            )
+        }
+        if (!persistCommunityData()) {
+            communityGroups.clear()
+            communityGroups.addAll(previousGroups)
+            communityNotice = "The group invitation could not be saved. It is still waiting."
+            return
+        }
+        val joinPacket = JSONObject().put("type", "group_join").put("code", code).put("sender", displayName)
+        val queued = nearbyTransport?.sendDurableToPeerIds("NR_COMMUNITY:$joinPacket", setOf(ownerId)) == true
+        if (!queued) {
+            communityGroups.clear()
+            communityGroups.addAll(previousGroups)
+            persistCommunityData()
+            communityNotice = "The join request could not be queued for the group owner. The invitation is still waiting."
             return
         }
         pendingCommunityInvites.removeAll { it.code == code }
         if (!persistCommunityData()) {
             pendingCommunityInvites.add(invite)
-            communityNotice = "Your join request was saved, but this phone could not save the invitation state. It will remain visible."
-        } else communityNotice = "Joining " + invite.groupName + ". Waiting for the verified group roster."
+            communityNotice = "Your join request is queued. The invitation will remain visible until its status is saved."
+        } else communityNotice = "Joining " + invite.groupName + ". Your request is safely queued for the group owner."
     }
 
     private fun declineCommunityInvite(code: String) {
