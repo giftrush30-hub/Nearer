@@ -135,3 +135,12 @@ The next design pass makes the editor screens feel like guided creative workspac
 ## Scope and validation note
 
 This batch adds beginner workflow signposts to Movie and Audio, clearer Photo guidance, and a friendlier Film School introduction. It does not claim a complete redesign of every timeline, mixer control, 3D scene editor or physical-device experience. The Scanner build failure currently blocks whole-app Android and Studio JVM CI; Scanner source is outside this design batch and is intentionally left untouched. Studio-specific validation must still be distinguished from whole-app compilation.
+
+
+## Third design batch — working areas and learning cards
+
+- Audio layer controls now use familiar words for listening, volume, left/right sound position, bass, middle tones, treble and room effect. Detailed processing remains behind the existing per-layer expansion so the beginner path stays calm.
+- Film School lesson cards now use a full-width visual, clear lesson number/completion state, step count and practice cue. The lesson content, search, completion storage and repeatability remain intact.
+- The 3D scene workspace now explains the first-time path in four simple steps: choose, place, adjust and preview. It clarifies that this is the character setup preview and directs users to check the movie preview for the composited result before export. Memory and older-device cautions remain visible.
+
+This batch changes presentation and explanatory labels only; it does not claim to complete the GPU compositor, 3D-to-movie export parity, or physical-device validation.
