@@ -2857,7 +2857,12 @@ class MainActivity : ComponentActivity() {
         val index = chatMessages.indexOfFirst { it.id == messageId }
         if (index < 0) return sendChatDeleteAcknowledgement(messageId, actorPeerId)
         val message = chatMessages[index]
-        if (message.deletedForEveryone) return sendChatDeleteAcknowledgement(messageId, actorPeerId)
+        if (message.deletedForEveryone) {
+            return if (ChatDeletePolicy.canAcknowledgeIncoming(
+                    message.outgoing, message.conversationId, actorPeerId
+                )
+            ) sendChatDeleteAcknowledgement(messageId, actorPeerId) else false
+        }
         if (!ChatDeletePolicy.canApplyIncoming(
                 message.outgoing, message.conversationId, actorPeerId, message.deletedForEveryone
             )
