@@ -16,6 +16,17 @@ class CommunityAdminPolicyTest {
         assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN, CommunityAdminPolicy.Action.REMOVE_MEMBER, CommunityAdminPolicy.Role.MEMBER))
     }
 
+    @Test fun adminsCanModerateOrdinaryMemberMessagesButNotOwnerOrAdminMessages() {
+        assertTrue(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN,
+            CommunityAdminPolicy.Action.MODERATE_MESSAGE, CommunityAdminPolicy.Role.MEMBER))
+        assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN,
+            CommunityAdminPolicy.Action.MODERATE_MESSAGE, CommunityAdminPolicy.Role.ADMIN))
+        assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.MEMBER,
+            CommunityAdminPolicy.Action.MODERATE_MESSAGE, CommunityAdminPolicy.Role.MEMBER))
+        assertTrue(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.OWNER,
+            CommunityAdminPolicy.Action.MODERATE_MESSAGE, CommunityAdminPolicy.Role.ADMIN))
+    }
+
     @Test fun adminRosterMustBeMembersAndExcludeOwner() {
         assertTrue(CommunityAdminPolicy.validAdminRoster("owner", listOf("admin"), setOf("owner", "admin", "member")))
         assertFalse(CommunityAdminPolicy.validAdminRoster("owner", listOf("outsider"), setOf("owner", "member")))
