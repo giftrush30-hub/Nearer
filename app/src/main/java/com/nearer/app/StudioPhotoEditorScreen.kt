@@ -101,7 +101,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
 
     Column(Modifier.fillMaxSize().background(Midnight).padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            Text("‹  Studio", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("Photo Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
@@ -124,7 +124,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Quick looks", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Start with a look you like, then make small changes below.", color = Muted, fontSize = 11.sp)
+                Text("Start with a look you like, then make small changes below. Your original photo stays safe; saving creates a separate copy.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Button(onClick = { brightness = 0f; contrast = 1f; saturation = 1f; warmth = 0f; rotation = 0; exported = null },
                         modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
