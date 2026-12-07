@@ -162,7 +162,7 @@ internal object ScannerDocumentPerspective {
         while (max(bounds.outWidth / sample, bounds.outHeight / sample) > 2400) sample *= 2
         val source = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
             inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inPreferredConfig = Bitmap.Config.RGB_565
         }) ?: throw IllegalArgumentException("The page could not be opened.")
         val analysisScale = min(1f, MAX_ANALYSIS_EDGE.toFloat() / max(source.width, source.height))
         val analysis = if (analysisScale < 1f) Bitmap.createScaledBitmap(
@@ -186,7 +186,7 @@ internal object ScannerDocumentPerspective {
             hypot((br.first - bl.first).toDouble(), (br.second - bl.second).toDouble())).roundToInt().coerceIn(200, 2400)
         val outHeight = max(hypot((bl.first - tl.first).toDouble(), (bl.second - tl.second).toDouble()),
             hypot((br.first - tr.first).toDouble(), (br.second - tr.second).toDouble())).roundToInt().coerceIn(200, 2400)
-        val output = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
+        val output = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.RGB_565)
         try {
             val sourcePoints = floatArrayOf(tl.first, tl.second, tr.first, tr.second, br.first, br.second, bl.first, bl.second)
             val destinationPoints = floatArrayOf(0f, 0f, outWidth.toFloat(), 0f, outWidth.toFloat(), outHeight.toFloat(), 0f, outHeight.toFloat())
