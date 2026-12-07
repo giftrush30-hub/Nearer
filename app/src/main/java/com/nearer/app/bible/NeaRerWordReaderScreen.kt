@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.*
@@ -106,6 +108,21 @@ fun NeaRerWordReaderScreen(
                     end=Offset(if(curlFromRight) size.width else foldWidth,size.height)
                 ))
             }
+        }.pointerInput(state.chapter, state.hasPreviousChapter, state.hasNextChapter, state.isRightToLeft) {
+            var dragDistance = 0f
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { change, amount ->
+                    dragDistance += amount
+                    change.consume()
+                },
+                onDragEnd = {
+                    val readingDirectionDrag = if (state.isRightToLeft) -dragDistance else dragDistance
+                    if (readingDirectionDrag < -72f && state.hasNextChapter) onNextChapter()
+                    else if (readingDirectionDrag > 72f && state.hasPreviousChapter) onPreviousChapter()
+                    dragDistance = 0f
+                },
+                onDragCancel = { dragDistance = 0f }
+            )
         },shape=RoundedCornerShape(8.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFF6F0E3)),
             elevation=CardDefaults.cardElevation(7.dp)) {
             Column(Modifier.fillMaxSize().padding(18.dp)) {
@@ -168,6 +185,7 @@ fun NeaRerWordReaderScreen(
             OutlinedButton(onClick=onPreviousChapter,enabled=state.hasPreviousChapter){Text("← Previous")}
             Button(onClick=onNextChapter,enabled=state.hasNextChapter){Text("Next →")}
         }
+        Text("You can also swipe across the page to turn to another chapter.", color=Color(0xFFA8B6C9), fontSize=10.sp)
     }
     }
 }
