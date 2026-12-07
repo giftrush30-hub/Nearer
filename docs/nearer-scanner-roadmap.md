@@ -120,6 +120,17 @@ Next health work must implement camera/audio/sensor methods only after checking 
 ### Batch 5 — more departments
 Add nature, object, space, vehicle, fashion, art and learning tools one at a time, each with its own feasibility decision, tests, device requirements and truthful status.
 
+## Additional offline tools added in the next implementation batch
+
+- **Manual document cleanup:** selected pages can be converted to grayscale and have contrast increased using a bounded bitmap decode (maximum 2,400-pixel longest edge). Processing runs on the document worker executor and writes a temporary file before replacing the original. This is a simple text-contrast aid, not OCR, automatic border detection or perspective correction.
+- **Reference-based size estimator:** users enter a known reference length and the pixel widths of the reference and target from the same image. The app calculates a proportional estimate. It is not an automatic camera ruler; users must measure pixel widths themselves and keep both objects on the same plane.
+- **Movement observation:** a ten-second accelerometer capture computes the variation of phone movement. It does not assess a person's gait, balance, tremor or neurological health.
+- **Observation notebook:** Nature, Vehicles, Learning, Objects and Art can keep bounded, user-authored text observations locally. It does not identify species, products, faults, artwork authenticity or value. Health notes remain in the separate protected Health record store.
+- **Vehicle sound access:** the Vehicles and Machines department can open the existing rough microphone level/pitch reader. The output is not machine-fault diagnosis.
+- **Structured non-health result metadata:** recent activity can now retain an optional numeric value, unit, quality note and limitation alongside the privacy-minimal description. The history format is versioned and reads legacy version-1 records; Health entries and raw QR contents remain excluded.
+
+The newly added motion, size-estimate, observation encoding and structured-history paths have JVM tests. Document cleanup has pixel-transform tests. Camera, sensor and microphone behavior still requires physical-device validation. No OCR, species identification, object recognition, 3D reconstruction, sign-language translation, fault diagnosis, automatic perspective correction or medical diagnosis is claimed.
+
 ## Definition of done for each scanner
 
 - Works with airplane mode enabled after installation.
