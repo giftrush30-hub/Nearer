@@ -33,6 +33,9 @@ class OpenSendHotspot(context: Context) : Closeable {
 
     private val starting = AtomicBoolean(false)
 
+    @Volatile
+    private var activeAttempt: AtomicBoolean? = null
+
     fun start(
         onReady: (OpenSendHotspotCredentials) -> Unit,
         onUnavailable: (String) -> Unit
@@ -46,9 +49,11 @@ class OpenSendHotspot(context: Context) : Closeable {
         // the new attempt or replace its hotspot reservation.
         val resolved = AtomicBoolean(false)
         val wasStarted = AtomicBoolean(false)
+        activeAttempt = resolved
         val timeout = Runnable {
             if (resolved.compareAndSet(false, true)) {
                 starting.set(false)
+                activeAttempt = null
                 onUnavailable("Android is taking too long to prepare the sharing hotspot. Check Wi-Fi, then try again.")
             }
         }
@@ -56,6 +61,7 @@ class OpenSendHotspot(context: Context) : Closeable {
             if (!resolved.compareAndSet(false, true)) return
             mainHandler.removeCallbacks(timeout)
             starting.set(false)
+            activeAttempt = null
             onUnavailable(message)
         }
 
@@ -84,6 +90,7 @@ class OpenSendHotspot(context: Context) : Closeable {
                     }
                     mainHandler.removeCallbacks(timeout)
                     starting.set(false)
+                    activeAttempt = null
                     reservation = value
                     wasStarted.set(true)
 
@@ -141,6 +148,8 @@ class OpenSendHotspot(context: Context) : Closeable {
     }
 
     override fun close() {
+        activeAttempt?.set(true)
+        activeAttempt = null
         starting.set(false)
         try {
             reservation?.close()
