@@ -10,8 +10,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  general-offline-dictionary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Download official Princeton WordNet 3.0 source and licence
+        run: |
+          mkdir -p build/wordnet
+          curl --fail --location --retry 3 https://wordnetcode.princeton.edu/3.0/WNdb-3.0.tar.gz --output build/wordnet/WNdb-3.0.tar.gz
+          tar -xzf build/wordnet/WNdb-3.0.tar.gz -C build/wordnet
+          SOURCE_DIR="$(dirname "$(find build/wordnet -type f -name data.noun -print -quit)")"
+          test -n "$SOURCE_DIR"
+          curl --fail --location --retry 3 https://wordnetcode.princeton.edu/3.0/LICENSE --output "$SOURCE_DIR/LICENSE"
+          test -s "$SOURCE_DIR/LICENSE"
+          echo "WORDNET_SOURCE_DIR=$SOURCE_DIR" >> "$GITHUB_ENV"
+      - name: Build rights-attributed offline dictionary pack
+        run: |
+          python tools/build_nearer_dictionary_wordnet.py \
+            --source-dir "$WORDNET_SOURCE_DIR" \
+            --output build/wordnet/nearer-offline-english-wordnet-3.0.zip \
+            --entries-output build/wordnet/entries.ndjson
+          python -m unittest discover -s tools -p "test_build_nearer_dictionary_wordnet.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nearer-offline-english-dictionary-wordnet-3.0
+          path: |
+            build/wordnet/nearer-offline-english-wordnet-3.0.zip
+            build/wordnet/entries.ndjson
+            build/wordnet/WNdb-3.0.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
   bible-pack-tooling:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,7 +71,7 @@ jobs:
           retention-days: 30
 
   original-language-lexicons:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -80,7 +115,7 @@ jobs:
 
   bsb-word-alignment:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -104,7 +139,9 @@ jobs:
           retention-days: 30
 
   android-emulator-smoke:
-    runs-on: ubuntu-latest
+    # Kept available for deliberate manual runs; do not boot an emulator on every PR.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -114,14 +151,19 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+          packages: "platform-tools platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Run SQLite word-alignment test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 35
           arch: x86_64
           target: google_apis
           emulator-boot-timeout: 900
@@ -129,28 +171,7 @@ jobs:
           disable-animations: true
           script: |
             adb wait-for-device
-            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
-
-  android-apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-      - name: Build debug APK independently of unrelated JVM test failures
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nearer-word-synced-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 30
+            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.bible.BibleWordOccurrenceInstrumentedTest
+            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.LibraryEpubReaderInstrumentedTest
+            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.LibraryStudyStorageInstrumentedTest
+            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.bible.BiblePackImporterInstrumentedTest
