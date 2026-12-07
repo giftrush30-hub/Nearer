@@ -4,6 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +57,19 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var error by remember(uri) { mutableStateOf("") }
+    var lastAnimatedPage by remember(uri) { mutableStateOf(pageIndex) }
+    var curlFromRight by remember(uri) { mutableStateOf(true) }
+    val pageTurn = remember(uri) { Animatable(0f) }
+
+    LaunchedEffect(bitmap, pageIndex) {
+        if (bitmap != null && pageIndex != lastAnimatedPage) {
+            curlFromRight = pageIndex > lastAnimatedPage
+            lastAnimatedPage = pageIndex
+            pageTurn.snapTo(0f)
+            pageTurn.animateTo(1f, tween(420))
+            pageTurn.animateTo(0f, tween(180))
+        }
+    }
 
     LaunchedEffect(uri, pageIndex) {
         readingPrefs.edit().putInt(lastPageKey, pageIndex).apply()
@@ -109,7 +128,41 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                 when {
                     loading -> Text("Rendering page…", color = Muted, modifier = Modifier.padding(30.dp))
                     error.isNotBlank() -> Text(error, color = Gold, modifier = Modifier.padding(24.dp))
-                    bitmap != null -> Image(bitmap!!.asImageBitmap(), contentDescription = "PDF page ${pageIndex + 1}", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                    bitmap != null -> Image(
+                        bitmap!!.asImageBitmap(),
+                        contentDescription = "PDF page \${pageIndex + 1}",
+                        modifier = Modifier.fillMaxWidth().drawWithContent {
+                            drawContent()
+                            val progress = pageTurn.value
+                            if (progress > 0.01f) {
+                                val foldWidth = size.width * 0.36f * progress
+                                val edgeX = if (curlFromRight) size.width - foldWidth else foldWidth
+                                val fold = Path().apply {
+                                    if (curlFromRight) {
+                                        moveTo(size.width, 0f)
+                                        cubicTo(size.width - foldWidth * 0.18f, size.height * 0.25f, edgeX, size.height * 0.36f, edgeX, size.height * 0.5f)
+                                        cubicTo(edgeX, size.height * 0.64f, size.width - foldWidth * 0.18f, size.height * 0.75f, size.width, size.height)
+                                    } else {
+                                        moveTo(0f, 0f)
+                                        cubicTo(foldWidth * 0.18f, size.height * 0.25f, edgeX, size.height * 0.36f, edgeX, size.height * 0.5f)
+                                        cubicTo(edgeX, size.height * 0.64f, foldWidth * 0.18f, size.height * 0.75f, 0f, size.height)
+                                    }
+                                    close()
+                                }
+                                drawPath(fold, androidx.compose.ui.graphics.Color(0x55302010))
+                                drawPath(fold, Brush.linearGradient(
+                                    colors = listOf(
+                                        androidx.compose.ui.graphics.Color(0xFFE2D7C2),
+                                        androidx.compose.ui.graphics.Color(0xFFFFFDF7),
+                                        androidx.compose.ui.graphics.Color(0xFFB6A78D)
+                                    ),
+                                    start = Offset(if (curlFromRight) size.width - foldWidth else 0f, 0f),
+                                    end = Offset(if (curlFromRight) size.width else foldWidth, size.height)
+                                ))
+                            }
+                        },
+                        contentScale = ContentScale.FillWidth
+                    )
                 }
             }
         }
