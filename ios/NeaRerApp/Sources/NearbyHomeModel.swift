@@ -161,14 +161,16 @@ final class NearbyHomeModel: ObservableObject {
                 session: keys, senderID: identity.peerID, recipientID: remotePeerID,
                 messageID: messageID, plaintext: Data(text.utf8)
             )
-            transport.send(try packet.encode(), to: endpoint)
             let stored = NeaRerStoredMessageV1(
                 id: messageID, peerID: remotePeerID, senderID: identity.peerID,
                 text: text, timestampMilliseconds: Int64(Date().timeIntervalSince1970 * 1_000)
             )
+            // Persist before handing the packet to the asynchronous transport. If
+            // local storage fails, do not send a message that cannot be retained here.
             messages = try NeaRerLocalMessageStoreV1.append(stored)
+            transport.send(try packet.encode(), to: endpoint)
             messageDraft = ""
-            status = "Encrypted message handed to the nearby connection. Delivery acknowledgement is not implemented yet."
+            status = "Message saved on this device and handed to the encrypted nearby connection. Delivery acknowledgement is not implemented yet."
         } catch {
             status = "Message could not be encrypted or stored: \(error.localizedDescription)"
         }
