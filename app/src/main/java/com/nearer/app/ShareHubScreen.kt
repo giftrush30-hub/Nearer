@@ -191,9 +191,8 @@ internal fun NeaRerShareHub(
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("NEARER  /  SHARE", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
-                        Text("Your world.\nOne easy share.", color = ShareWhite, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
-                        Text("Send photos, videos, apps and more — with or without internet.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text("Send and receive files nearby.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.15f)) {
                                 Text("●", color = ShareMint, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
@@ -244,6 +243,20 @@ internal fun NeaRerShareHub(
                         }
                     }
                 }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Browse your phone", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                ShareCategoryTile("▧", "Photos", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.PICTURES) }
+                ShareCategoryTile("▶", "Videos", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.VIDEOS) }
+                ShareCategoryTile("♫", "Music", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.MUSIC) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                ShareCategoryTile("◇", "Apps", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.APPS) }
+                ShareCategoryTile("▤", "Documents", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.DOCUMENTS) }
+                ShareCategoryTile("▦", "All files", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.ALL_FILES) }
             }
         }
 
@@ -971,6 +984,29 @@ internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryIte
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ShareCategoryTile(
+    symbol: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.height(88.dp).clickable(onClick = onClick),
+        color = SharePanel,
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(symbol, color = ShareGold, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
