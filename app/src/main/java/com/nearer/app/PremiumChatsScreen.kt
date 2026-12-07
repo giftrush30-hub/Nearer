@@ -2015,8 +2015,10 @@ private fun PremiumChatsGroupsScreen(
                                 )
                             }
                             Text("MEMBERS · " + selected.members.size, color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            val localRole = CommunityAdminPolicy.roleFor(localPeerId, selected.ownerPeerId, selected.adminPeerIds.toSet())
                             selected.members.forEachIndexed { memberIndex, member ->
                                 val memberId = selected.memberPeerIds.getOrNull(memberIndex).orEmpty()
+                                val memberRole = CommunityAdminPolicy.roleFor(memberId, selected.ownerPeerId, selected.adminPeerIds.toSet())
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(25.dp)) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -2024,12 +2026,23 @@ private fun PremiumChatsGroupsScreen(
                                         }
                                     }
                                     Text(member, color = NeaRerPalette.LightTextPrimary, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                    if (memberId == selected.ownerPeerId) {
+                                        Text("Owner", color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
+                                    } else if (memberRole == CommunityAdminPolicy.Role.ADMIN) {
+                                        Text("Admin", color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
+                                    }
+                                    if (localRole == CommunityAdminPolicy.Role.OWNER && memberId.isNotBlank() && memberId != selected.ownerPeerId) {
+                                        TextButton(onClick = {
+                                            onChangeGroupAdminRole(selected.code, memberId, memberRole != CommunityAdminPolicy.Role.ADMIN)
+                                        }) {
+                                            Text(if (memberRole == CommunityAdminPolicy.Role.ADMIN) "Remove admin" else "Make admin",
+                                                color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
+                                        }
+                                    }
                                     if (CommunityGroupPolicy.canManageGroup(selected, localPeerId) && memberId.isNotBlank() && memberId != selected.ownerPeerId) {
                                         TextButton(onClick = { onRemoveGroupMember(selected.code, memberId) }) {
                                             Text("Remove", color = Color(0xFFB64242), fontSize = 10.sp)
                                         }
-                                    } else if (memberId == selected.ownerPeerId) {
-                                        Text("Owner", color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
                                     }
                                 }
                             }
