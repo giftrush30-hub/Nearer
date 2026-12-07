@@ -192,6 +192,25 @@ internal fun NeaRerAvatarBadge(
         ),
         label = "avatar-gaze"
     ) else remember { mutableStateOf(0f) }
+    // A restrained expression cycle keeps the portrait emotionally present without
+    // turning it into a constantly bouncing sticker.
+    val expressionState = if (animateMotion) motion.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.08f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 7_600
+                0.08f at 0
+                0.18f at 900
+                0.72f at 1_650
+                0.64f at 2_350
+                0.22f at 3_250
+                0.08f at 4_500
+                0.08f at 7_600
+            }
+        ),
+        label = "avatar-expression"
+    ) else remember { mutableStateOf(0.08f) }
     Canvas(
         modifier = modifier
             .graphicsLayer {
@@ -202,6 +221,7 @@ internal fun NeaRerAvatarBadge(
     ) {
         val eyeOpen = 1f - (blinkState.value * 0.97f)
         val breath = breathState.value
+        val expression = expressionState.value
         val gazeOffset = if (animateMotion) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
         val w = size.width
         val h = size.height
@@ -221,9 +241,15 @@ internal fun NeaRerAvatarBadge(
         val cheekTint = Color(0xFFD77D79).copy(alpha = 0.16f)
         val hairHighlight = Color.White.copy(alpha = 0.12f)
 
-        drawRect(brush = Brush.linearGradient(listOf(avatar.tint, avatar.tint.copy(red = (avatar.tint.red * 0.72f).coerceAtLeast(0f), green = (avatar.tint.green * 0.72f).coerceAtLeast(0f), blue = (avatar.tint.blue * 0.78f).coerceAtLeast(0f))), start = Offset(0f, 0f), end = Offset(w, h)))
-        drawCircle(Color.White.copy(alpha = 0.08f), w * 0.39f, Offset(w * 0.50f, h * 0.39f))
-        drawCircle(Color.White.copy(alpha = 0.045f), w * 0.31f, Offset(w * 0.50f, h * 0.39f))
+        // A deeper, softly lit backdrop avoids the plastic badge / toy-sticker look.
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(avatar.tint.copy(red = (avatar.tint.red * 1.10f).coerceAtMost(1f), green = (avatar.tint.green * 1.10f).coerceAtMost(1f), blue = (avatar.tint.blue * 1.10f).coerceAtMost(1f)), avatar.tint.copy(red = avatar.tint.red * 0.58f, green = avatar.tint.green * 0.58f, blue = avatar.tint.blue * 0.62f)),
+                center = Offset(w * 0.48f, h * 0.34f),
+                radius = w * 0.82f
+            )
+        )
+        drawOval(Color.White.copy(alpha = 0.035f), Offset(w * 0.19f, h * 0.12f), Size(w * 0.62f, h * 0.58f))
 
         // Shoulders and neck use a natural bust crop rather than toy-like blocks.
         val shoulders = Path().apply {
@@ -576,7 +602,7 @@ internal fun NeaRerAvatarBadge(
         }
 
         // Quiet, carefully placed facial details keep the portraits mature and readable.
-        val eyeHalfHeight = h * (when (avatar.eyeShape) { 1 -> 0.037f; 2 -> 0.025f; else -> 0.032f }) * eyeOpen
+        val eyeHalfHeight = h * (when (avatar.eyeShape) { 1 -> 0.040f; 2 -> 0.029f; else -> 0.035f }) * eyeOpen
         val eyeTilt = when (avatar.eyeShape) {
             1 -> -h * 0.0045f
             2 -> h * 0.0035f
@@ -596,12 +622,20 @@ internal fun NeaRerAvatarBadge(
         }
         drawPath(leftEye, Color(0xFFFFF5EA))
         drawPath(rightEye, Color(0xFFFFF5EA))
-        val irisSize = if (avatar.eyeShape == 1) 0.015f else 0.013f
+        val irisSize = if (avatar.eyeShape == 1) 0.017f else 0.015f
         drawCircle(eyeColor, w * irisSize * eyeOpen, Offset(w * 0.438f + gazeOffset, h * 0.436f))
         drawCircle(eyeColor, w * irisSize * eyeOpen, Offset(w * 0.562f + gazeOffset, h * 0.436f))
         if (eyeOpen > 0.18f) {
-            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.442f + gazeOffset, h * 0.431f))
-            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.566f + gazeOffset, h * 0.431f))
+            // Two tiny catchlights give the eyes depth; upper lids keep them from reading as dots.
+            drawCircle(Color.White.copy(alpha = 0.96f), w * 0.0065f * eyeOpen, Offset(w * 0.442f + gazeOffset, h * 0.429f))
+            drawCircle(Color.White.copy(alpha = 0.96f), w * 0.0065f * eyeOpen, Offset(w * 0.566f + gazeOffset, h * 0.429f))
+            val lid = Color(0xFF49352F).copy(alpha = 0.48f)
+            drawPath(Path().apply {
+                moveTo(w * 0.382f, h * 0.432f)
+                quadraticTo(w * 0.43f, h * (0.405f - expression * 0.004f), w * 0.478f, h * 0.432f)
+                moveTo(w * 0.522f, h * 0.432f)
+                quadraticTo(w * 0.57f, h * (0.405f - expression * 0.004f), w * 0.618f, h * 0.432f)
+            }, lid, style = Stroke(width = w * 0.006f))
         }
 
         // Small, distinct accessories are rendered as part of the portrait, not emoji overlays.
@@ -641,12 +675,12 @@ internal fun NeaRerAvatarBadge(
         }
 
         // Slightly different brow shapes stop the set from feeling like one face recoloured.
-        val browLift = when (avatar.faceShape) {
+        val browLift = (when (avatar.faceShape) {
             1 -> 0.370f
             2 -> 0.388f
             3 -> 0.382f
             else -> 0.378f
-        }
+        }) - expression * 0.006f
         val brows = Path().apply {
             moveTo(w * 0.38f, h * 0.405f)
             quadraticTo(w * 0.43f, h * browLift, w * 0.48f, h * 0.405f)
@@ -677,17 +711,28 @@ internal fun NeaRerAvatarBadge(
             3 -> 0.551f
             else -> 0.553f
         }
+        // A soft, changing expression replaces the fixed painted-on smile.
         val smile = Path().apply {
-            moveTo(w * 0.455f, h * 0.540f)
-            quadraticTo(w * 0.50f, h * (smileDepth + breath * 0.003f), w * 0.545f, h * 0.540f)
+            moveTo(w * 0.438f, h * 0.542f)
+            cubicTo(w * 0.458f, h * (0.548f + breath * 0.002f), w * 0.472f, h * (smileDepth - expression * 0.018f), w * 0.50f, h * (smileDepth - expression * 0.018f))
+            cubicTo(w * 0.528f, h * (smileDepth - expression * 0.018f), w * 0.542f, h * (smileDepth - expression * 0.018f), w * 0.562f, h * 0.542f)
         }
-        drawPath(smile, Color(0xFF9B4F55).copy(alpha = 0.92f), style = Stroke(width = w * 0.012f))
-        drawOval(
-            Color(0xFFB96C70).copy(alpha = 0.18f),
-            Offset(w * 0.465f, h * 0.535f),
-            Size(w * 0.07f, h * 0.022f)
+        drawPath(smile, Color(0xFF82434A).copy(alpha = 0.94f), style = Stroke(width = w * 0.014f))
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.452f, h * 0.548f)
+                quadraticTo(w * 0.50f, h * (0.565f - expression * 0.012f), w * 0.548f, h * 0.548f)
+            },
+            Color(0xFFB96C70).copy(alpha = 0.30f + expression * 0.12f),
+            style = Stroke(width = w * 0.008f)
         )
-        drawLine(Color(0xFFFFD8C9).copy(alpha = 0.78f), Offset(w * 0.475f, h * 0.538f), Offset(w * 0.525f, h * 0.538f), strokeWidth = w * 0.004f)
+        // Natural smile creases, almost invisible at small sizes.
+        drawPath(Path().apply {
+            moveTo(w * 0.432f, h * 0.536f)
+            quadraticTo(w * 0.442f, h * 0.548f, w * 0.451f, h * 0.550f)
+            moveTo(w * 0.549f, h * 0.550f)
+            quadraticTo(w * 0.558f, h * 0.548f, w * 0.568f, h * 0.536f)
+        }, skinShade.copy(alpha = 0.34f), style = Stroke(width = w * 0.005f))
 
         // A soft highlight and small accessories add personality without clutter.
         drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.35f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
@@ -706,10 +751,10 @@ internal fun NeaRerAvatarBadge(
         )
         // Restrained champagne-gold rim ties the portrait back to NeaRer's royal identity.
         drawCircle(
-            color = Color(0x99E6C779),
-            radius = w * 0.485f,
+            color = Color(0x55E6C779),
+            radius = w * 0.491f,
             center = Offset(w * 0.5f, h * 0.5f),
-            style = Stroke(width = w * 0.012f)
+            style = Stroke(width = w * 0.006f)
         )
     }
 }
