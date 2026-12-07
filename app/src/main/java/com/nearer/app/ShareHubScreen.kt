@@ -148,6 +148,7 @@ internal fun NeaRerShareHub(
     onLoadApps: () -> Unit,
     onShareApps: (List<String>) -> Unit,
     onShareAppsToAnyPhone: (List<String>) -> Unit,
+    onShareNeaRerViaHotspot: () -> Unit,
     openSendSession: OpenSendSession?,
     openSendNotice: String,
     onPickOpenSendFiles: () -> Unit,
@@ -181,6 +182,7 @@ internal fun NeaRerShareHub(
     }
     val selectedApps = apps.filter { it.packageName in selected }
     val canSendToAnyAndroidPhone = selectedApps.isNotEmpty() && selectedApps.all { it.packageFiles.size == 1 }
+    val ownNeaRerApp = apps.firstOrNull { it.packageName == "com.nearer.app" && it.packageFiles.size == 1 }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(shape = RoundedCornerShape(28.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
@@ -462,6 +464,26 @@ internal fun NeaRerShareHub(
             }
         }
 
+        Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("SHARE NEARER", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                Text("Bring NeaRer to another phone.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Send the NeaRer installer directly. The other person does not need NeaRer to receive it.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                Button(
+                    onClick = onShareNeaRerViaHotspot,
+                    enabled = ownNeaRerApp != null && openSendSession == null,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
+                ) { Text("Share NeaRer over Wi-Fi hotspot", fontWeight = FontWeight.Bold) }
+                Text(
+                    if (ownNeaRerApp == null) "Load installed apps below. This phone's installed NeaRer must be a single APK for direct installation."
+                    else "No mobile data is used. The receiver joins your temporary Wi-Fi and downloads NeaRer in a browser.",
+                    color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+            }
+        }
+
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Share with a computer", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -502,6 +524,21 @@ internal fun NeaRerShareHub(
                 Text("SHARE APPS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Share an app from your phone.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("Choose an app to share its install files. Some apps have more than one part; NeaRer keeps those parts together.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                if (ownNeaRerApp != null) {
+                    Surface(shape = RoundedCornerShape(17.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("YOUR APP", color = ShareGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                            Text("NeaRer is ready to travel.", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Send the APK using Bluetooth or Quick Share. The receiving Android phone can install it without having NeaRer first.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                            Button(
+                                onClick = { onShareAppsToAnyPhone(listOf(ownNeaRerApp.packageName)) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
+                            ) { Text("Share NeaRer by Bluetooth / Quick Share", fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                }
                 Button(
                     onClick = onLoadApps,
                     modifier = Modifier.fillMaxWidth(),
