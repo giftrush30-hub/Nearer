@@ -168,3 +168,13 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - The other 38 changed paths on the Chats branch do not overlap the five mainline commits by path, but they still require integrated build/test validation after conflict resolution.
 - No pull-request or push workflow run was returned for this exact head during this audit. Earlier CI results do not validate this head. No merge, APK, emulator run or physical-device validation is claimed.
 - The branch remains open and unmerged. Do not mark Chats complete until the four-file integration is resolved, exact-head Android/JVM/manifest checks pass, and the outstanding profile sync, recipient-bound expiry, unified sent/received media and group-admin protocol work is addressed.
+
+
+## Share/mainline integration completed on the Chats branch — 2026-12-07
+
+- Created merge commit `bb0c1eff3ea6fa0a26c6082ba939a0a908dcee52` with both current `main` (`ae4d0d13ba6c8884930134977a4753539d4474d5`) and the previous Chats head (`00b1fdb3fc9479c92ce9af2e599cdb3ee328bce5`) as parents.
+- Preserved the Share changes while retaining Chats work in the four overlapping files: `MainActivity.kt`, `NearbyConnectionsTransport.kt`, `NearbyTransportService.kt` and `PremiumChatsScreen.kt`.
+- The Nearby transport and foreground service Share patches applied cleanly. The MainActivity group-share selection logic was reconciled with Chats' selected-recipient/block checks. Premium Chats retained its received-media previews, transfer history and voice-note UI while adding Share pause/resume state and controls.
+- The merge commit tree started from current main and overlaid the Chats branch's 42 changed paths, using reconciled content for the four overlapping files. This keeps the six mainline Share/Studio commits and all Chats branch additions in one ancestry.
+- The branch now compares as 246 commits ahead and 0 behind current `main`; GitHub reports the PR mergeable, but its merge state is unstable because no checks were returned for the merge commit.
+- Exact-head Android/JVM/manifest tests have not yet run or returned results for `bb0c1eff`. No build pass, APK, emulator run, or physical-device validation is claimed. Keep PR #496 draft/unmerged until fresh validation and remaining cross-device features are complete.
