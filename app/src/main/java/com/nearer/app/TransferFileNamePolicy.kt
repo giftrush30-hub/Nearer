@@ -27,7 +27,9 @@ internal object TransferFileNamePolicy {
         val used = mutableSetOf<String>()
         return rawNames.map { raw ->
             val safe = safeName(raw)
-            if (used.add(safe.lowercase(Locale.ROOT))) {
+            val key = safe.lowercase(Locale.ROOT)
+            if (key !in used) {
+                used.add(key)
                 safe
             } else {
                 val extensionStart = safe.lastIndexOf('.').takeIf { it > 0 } ?: safe.length
@@ -35,14 +37,16 @@ internal object TransferFileNamePolicy {
                 val extension = safe.substring(extensionStart)
                 var suffixNumber = 2
                 var candidate: String
+                var candidateKey: String
                 do {
                     val suffix = " ($suffixNumber)"
-                    val extensionRoom = (100 - suffix.length).coerceAtLeast(0)
-                    val keptExtension = extension.take(extensionRoom)
+                    val keptExtension = extension.take((100 - suffix.length).coerceAtLeast(0))
                     val baseRoom = (100 - suffix.length - keptExtension.length).coerceAtLeast(1)
                     candidate = base.take(baseRoom) + suffix + keptExtension
+                    candidateKey = candidate.lowercase(Locale.ROOT)
                     suffixNumber++
-                } while (!used.add(candidate.lowercase(Locale.ROOT)))
+                } while (candidateKey in used)
+                used.add(candidateKey)
                 candidate
             }
         }
