@@ -97,6 +97,52 @@ class CommunityIngressPolicyTest {
         assertFalse(CommunityIngressPolicy.isValid(invalidCode, sender))
     }
 
+    @Test fun validatesRecipientBoundGroupInvitationsAndToolActions() {
+        val invite = packet("group_invite") {
+            put("code", "123456").put("name", "Book club")
+                .put("ownerPeerId", sender).put("inviterPeerId", sender)
+                .put("inviteePeerId", "ABCDEF").put("createdAtMillis", System.currentTimeMillis())
+        }
+        assertTrue(CommunityIngressPolicy.isValid(invite, sender))
+
+        val tool = packet("group_tool") {
+            put("code", "123456").put("tool", JSONObject().put("id", "poll-1"))
+        }
+        assertTrue(CommunityIngressPolicy.isValid(tool, sender))
+
+        val vote = packet("group_tool_vote") {
+            put("code", "123456").put("toolId", "poll-1").put("voterPeerId", sender).put("option", 1)
+        }
+        assertTrue(CommunityIngressPolicy.isValid(vote, sender))
+
+        val rsvp = packet("group_tool_rsvp") {
+            put("code", "123456").put("toolId", "event-1").put("rsvpPeerId", sender).put("answer", "maybe")
+        }
+        assertTrue(CommunityIngressPolicy.isValid(rsvp, sender))
+
+        val close = packet("group_tool_close") {
+            put("code", "123456").put("toolId", "event-1").put("actorPeerId", sender)
+        }
+        assertTrue(CommunityIngressPolicy.isValid(close, sender))
+    }
+
+    @Test fun validatesGroupMessageModerationAndAdminRemovalPackets() {
+        val moderation = packet("group_message_delete") {
+            put("code", "123456").put("messageId", "message-1").put("actorPeerId", sender)
+        }
+        assertTrue(CommunityIngressPolicy.isValid(moderation, sender))
+        val removal = packet("group_member_removed") {
+            put("code", "123456").put("ownerPeerId", "ABCDEF")
+                .put("actorPeerId", sender).put("memberPeerId", "FEDCBA")
+        }
+        assertTrue(CommunityIngressPolicy.isValid(removal, sender))
+        val spoofed = packet("group_member_removed") {
+            put("code", "123456").put("ownerPeerId", "ABCDEF")
+                .put("actorPeerId", "ABCDEF").put("memberPeerId", "FEDCBA")
+        }
+        assertFalse(CommunityIngressPolicy.isValid(spoofed, sender))
+    }
+
     @Test fun rejectsUnknownAndOversizedPackets() {
         assertFalse(CommunityIngressPolicy.isValid(packet("admin_override"), sender))
         assertFalse(CommunityIngressPolicy.isValid("x".repeat(24 * 1024 + 1), sender))
