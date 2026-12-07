@@ -176,6 +176,7 @@ internal fun NeaRerShareHub(
     onResumeTransfer: () -> Unit,
     pendingApp: AppShareArchiveInfo?,
     onInstallPendingApp: () -> Unit,
+    nearbySearching: Boolean,
     modifier: Modifier = Modifier
 ) {
     var search by remember { mutableStateOf("") }
@@ -202,7 +203,16 @@ internal fun NeaRerShareHub(
                             Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.15f)) {
                                 Text("●", color = ShareMint, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                             }
-                            Text(if (connectedPeers.isNotEmpty()) "${connectedPeers.size} connected" else "Ready • works offline", color = ShareMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                when {
+                                    connectedPeers.isNotEmpty() -> "${connectedPeers.size} connected"
+                                    nearbySearching -> "Finding nearby NeaRer phones"
+                                    else -> "Nearby discovery paused"
+                                },
+                                color = if (connectedPeers.isNotEmpty() || nearbySearching) ShareMint else ShareMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -212,7 +222,7 @@ internal fun NeaRerShareHub(
                             modifier = Modifier.size(42.dp)
                         )
                         ShareConnectionRadar(
-                            scanning = false,
+                            scanning = nearbySearching,
                             connected = connectedPeers.isNotEmpty(),
                             modifier = Modifier.size(64.dp)
                         )
