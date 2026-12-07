@@ -132,33 +132,6 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
     val motion = rememberInfiniteTransition(label = "nearer-avatar-motion")
     val avatarIndex = NeaRerAvatarChoices.indexOfFirst { it.id == avatarId }.coerceAtLeast(0)
     val blinkCycle = 4_350 + (avatarIndex * 190)
-    val blink by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = keyframes {
-                durationMillis = blinkCycle
-                0f at 0
-                0f at (blinkCycle - 580)
-                1f at (blinkCycle - 490)
-                0f at (blinkCycle - 400)
-                0f at blinkCycle
-            }
-        ),
-        label = "avatar-blink"
-    )
-    val sway by motion.animateFloat(
-        initialValue = -0.45f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(tween(3_600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "avatar-sway"
-    )
-    val breath by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2_700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "avatar-breath"
-    )
     // Keep animation state reads in the draw/layer phases. This avoids recomposing the
     // onboarding/profile screen for every animation frame on entry-level devices.
     val blinkState = motion.animateFloat(
