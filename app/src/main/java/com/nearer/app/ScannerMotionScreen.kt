@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.sqrt
@@ -33,6 +34,7 @@ internal fun ScannerMotionScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var collecting by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf<ScannerMotionReading?>(null) }
+    var samplingJob by remember { mutableStateOf<Job?>(null) }
     var status by remember { mutableStateOf("Place the phone securely in your hand. This reads phone movement only.") }
     val listener = remember {
         object : SensorEventListener {
@@ -45,7 +47,7 @@ internal fun ScannerMotionScreen(onBack: () -> Unit) {
             }
         }
     }
-    DisposableEffect(Unit) { onDispose { manager.unregisterListener(listener) } }
+    DisposableEffect(Unit) { onDispose { samplingJob?.cancel(); manager.unregisterListener(listener) } }
     Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text("MOVEMENT SCANNER", color = NeaRerPalette.Gold, fontSize = 11.sp)
         Text("Notice how your phone moves", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
@@ -69,20 +71,21 @@ internal fun ScannerMotionScreen(onBack: () -> Unit) {
                 status = "Measuring for 10 seconds. Move the phone gently…"
                 if (!manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)) {
                     collecting = false; status = "The motion sensor could not be started on this phone."
-                } else scope.launch {
+                } else samplingJob = scope.launch {
                     delay(10_000)
                     manager.unregisterListener(listener)
                     collecting = false
+                    samplingJob = null
                     val result = ScannerMotionAnalyzer.analyze(samples.toList(), 10)
                     reading = result
                     status = if (result == null) "Not enough sensor readings were collected. Please try again." else "Movement reading complete. Nothing was uploaded."
-                    result?.let { ScannerHistoryStore.record(context, "interaction", "Movement reading", "${it.movementLevel} · %.2f m/s²".format(it.movementVariation)) }
+                    result?.let { ScannerHistoryStore.record(context, "interaction", "Movement reading", "${it.movementLevel} · %.2f m/s²".format(it.movementVariation), measurementValue = it.movementVariation.toDouble(), measurementUnit = "m/s²", quality = "${it.sampleCount} motion samples", limitation = "Describes phone movement only; not a balance, gait or health assessment") }
                 }
             }
         }, enabled = !collecting, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
             Text(if (collecting) "MEASURING…" else "TAKE A 10-SECOND READING")
         }
-        if (collecting) Button(onClick = { manager.unregisterListener(listener); collecting = false; status = "Reading stopped. Start again when you are ready." }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("STOP READING") }
+        if (collecting) Button(onClick = { samplingJob?.cancel(); samplingJob = null; manager.unregisterListener(listener); collecting = false; status = "Reading stopped. Start again when you are ready." }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("STOP READING") }
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK TO SCANNERS") }
     }
 }
