@@ -259,8 +259,16 @@ internal fun NeaRerShareHub(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Nearby phones", color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             Text(
-                                if (unconnectedNearbyPeers.isEmpty()) "Ready" else "${unconnectedNearbyPeers.size} found",
-                                color = if (unconnectedNearbyPeers.isEmpty()) ShareMuted else ShareMint,
+                                when {
+                                    unconnectedNearbyPeers.isNotEmpty() -> "${unconnectedNearbyPeers.size} found"
+                                    nearbySearching -> "Searching"
+                                    else -> "No phones yet"
+                                },
+                                color = when {
+                                    unconnectedNearbyPeers.isNotEmpty() -> ShareMint
+                                    nearbySearching -> ShareGold
+                                    else -> ShareMuted
+                                },
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
