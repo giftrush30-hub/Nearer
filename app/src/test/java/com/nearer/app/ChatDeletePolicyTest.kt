@@ -38,4 +38,12 @@ class ChatDeletePolicyTest {
         assertFalse(ChatDeletePolicy.isValidPacket(1, "message-id", 0L))
         assertFalse(ChatDeletePolicy.isValidPacket(1, "x".repeat(81), 10L))
     }
+
+    @Test fun validatesRecipientDeletionAcknowledgementShape() {
+        assertTrue(ChatDeletePolicy.isValidAcknowledgement(1, "message-id", 25L))
+        assertFalse(ChatDeletePolicy.isValidAcknowledgement(2, "message-id", 25L))
+        assertFalse(ChatDeletePolicy.isValidAcknowledgement(1, "", 25L))
+        assertFalse(ChatDeletePolicy.isValidAcknowledgement(1, "message-id", 0L))
+        assertFalse(ChatDeletePolicy.isValidAcknowledgement(1, "bad\\u0000id", 25L))
+    }
 }
