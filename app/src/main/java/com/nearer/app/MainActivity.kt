@@ -1245,7 +1245,7 @@ class MainActivity : ComponentActivity() {
                     profileAvatarId = profileAvatarId,
                     profilePhotoPath = profilePhotoPath,
                     onSaveProfile = ::saveProfileEdits,
-                    nearbyIdentityId = nearbyTransport?.localIdentityId().orEmpty(),
+                    nearbyIdentityId = localNeaRerIdentityId(),
                     ultraSpeedMode = ultraSpeedMode,
                     ultraSpeedRestartRequired = ultraSpeedRestartRequired,
                     onUltraSpeedModeChange = ::updateUltraSpeedMode,
@@ -1259,7 +1259,7 @@ class MainActivity : ComponentActivity() {
                 )
                 } else {
                     NeaRerOnboarding(
-                        publicId = nearbyTransport?.localIdentityId().orEmpty(),
+                        publicId = localNeaRerIdentityId(),
                         onComplete = ::completeOnboarding
                     )
                 }
@@ -1331,6 +1331,23 @@ class MainActivity : ComponentActivity() {
             accepted -> "You approved ${pending.offer.name}. Waiting for the secure Wi-Fi Direct transfer session…"
             else -> "You declined ${pending.offer.name}."
         }
+    }
+
+    /**
+     * The public NeaRer ID belongs to this installation, not to the nearby radio
+     * service. Create and durably store it before onboarding completes so the
+     * first-run screen never waits for Nearby Connections to bind.
+     */
+    private fun localNeaRerIdentityId(): String {
+        val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        val stored = prefs.getString("nearer_stable_id", null)
+        val identity = NeaRerIdentity.getOrCreate(stored)
+        if (identity != stored) {
+            check(prefs.edit().putString("nearer_stable_id", identity).commit()) {
+                "Could not save this phone's NeaRer ID."
+            }
+        }
+        return identity
     }
 
     private fun completeOnboarding(rawName: String, avatarId: String, photoUri: Uri?, answers: Map<String, String>, optionalPhoneNumber: String?) {
