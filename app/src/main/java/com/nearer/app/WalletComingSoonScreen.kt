@@ -25,7 +25,7 @@ internal object WalletComingSoonCopy {
     const val TITLE = "Your NeaRer Wallet"
     const val STATUS = "COMING SOON"
     const val HEADLINE = "Your Wallet is coming soon."
-    const val MESSAGE = "We are still working on Wallet to make it safe and easy to use. We will let you know when it is ready."
+    const val MESSAGE = "We are preparing Wallet to make it safe and easy to use. We will let you know when it is ready."
     const val FOOTNOTE = "For now, you can keep chatting, making things and sharing files. Wallet will be ready in a future update."
 }
 
