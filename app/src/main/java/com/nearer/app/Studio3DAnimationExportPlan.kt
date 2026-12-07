@@ -32,9 +32,9 @@ internal data class Studio3DAnimationExportCompilation(
 }
 
 /**
- * Deterministic, allocation-bounded frame schedule for rendering animated GLB actors into a movie.
- * This is the timeline contract for the future Filament off-screen renderer. It deliberately does
- * not create a Filament Engine, GL context, Surface, or encoded video on the caller's thread.
+ * Deterministic, allocation-bounded frame schedule consumed by the Filament Media3 movie-export
+ * effect for animated GLB actors. It deliberately does not create a Filament Engine, GL context,
+ * Surface, or encoded video on the caller's thread; those resources are owned by the export graph.
  */
 internal class Studio3DAnimationExportPlan private constructor(
     val durationMs: Long,
