@@ -975,6 +975,8 @@ class MainActivity : ComponentActivity() {
     private var chatHistoryRestorePending = true
     private val communityGroups = mutableStateListOf<CommunityGroup>()
     private val communityMessages = mutableStateListOf<CommunityChatMessage>()
+    private val communityTools = mutableStateListOf<CommunityGroupTool>()
+    private val pendingCommunityInvites = mutableStateListOf<PendingCommunityInvite>()
     // Maps durable transport copies back to their group bubble and stable recipient.
     // This survives process restart so late ACKs update the correct group message.
     private val communityDeliveryRefs = ConcurrentHashMap<String, CommunityDeliveryRef>()
@@ -1176,6 +1178,7 @@ class MainActivity : ComponentActivity() {
             }
             traceStartupSection("NeaRer.restoreCommunity") {
                 runCatching { restoreCommunityData() }
+                runCatching { restoreCommunityToolsAndInvites() }
             }
             runCatching { restoreRecentlySeen() }
 
@@ -3478,6 +3481,14 @@ class MainActivity : ComponentActivity() {
                     .put("memberPeerIds", JSONArray(it.memberPeerIds))
                     .put("adminPeerIds", JSONArray(it.adminPeerIds))
             ) }
+            val tools = JSONArray()
+            communityTools.takeLast(200).forEach { tools.put(JSONObject(CommunityGroupToolPolicy.encode(it))) }
+            val invites = JSONArray()
+            pendingCommunityInvites.takeLast(100).forEach { invite ->
+                invites.put(JSONObject().put("code", invite.code).put("name", invite.groupName)
+                    .put("ownerPeerId", invite.ownerPeerId).put("inviterPeerId", invite.inviterPeerId)
+                    .put("createdAtMillis", invite.createdAtMillis))
+            }
             val messages = JSONArray()
             communityMessages.takeLast(300).forEach { message ->
                 val delivery = JSONObject()
@@ -3509,6 +3520,8 @@ class MainActivity : ComponentActivity() {
             val saved = prefs.edit()
                 .putString("community_groups", groups.toString())
                 .putString("community_messages", messages.toString())
+                .putString("community_tools", tools.toString())
+                .putString("community_invites", invites.toString())
                 .putString("community_delivery_refs", deliveryRefs.toString())
                 .commit()
             communityDataDirty = !saved
@@ -3518,6 +3531,43 @@ class MainActivity : ComponentActivity() {
             false
         }
     }
+    private fun restoreCommunityToolsAndInvites() {
+        lifecycleScope.launch {
+            val restored = withContext(Dispatchers.IO) {
+                val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                val tools = buildList {
+                    val array = JSONArray(prefs.getString("community_tools", "[]"))
+                    for (i in 0 until array.length()) {
+                        val item = array.optJSONObject(i) ?: continue
+                        val group = communityGroups.firstOrNull { it.code == item.optString("groupCode") }
+                        val memberIds = group?.memberPeerIds?.toSet().orEmpty()
+                        CommunityGroupToolPolicy.decode(item.toString(), memberIds)?.let(::add)
+                    }
+                }
+                val invites = buildList {
+                    val array = JSONArray(prefs.getString("community_invites", "[]"))
+                    for (i in 0 until array.length()) {
+                        val item = array.optJSONObject(i) ?: continue
+                        val invite = PendingCommunityInvite(
+                            item.optString("code"), item.optString("name"),
+                            item.optString("ownerPeerId"), item.optString("inviterPeerId"),
+                            item.optLong("createdAtMillis", 0L)
+                        )
+                        if (invite.code.matches(Regex("[0-9]{6}")) && invite.groupName.isNotBlank() &&
+                            invite.groupName.length <= 32 && ChatPrivacyPolicy.normalizePeerId(invite.ownerPeerId) != null &&
+                            ChatPrivacyPolicy.normalizePeerId(invite.inviterPeerId) != null && invite.createdAtMillis > 0L
+                        ) add(invite)
+                    }
+                }
+                tools to invites
+            }
+            communityTools.clear()
+            communityTools.addAll(restored.first)
+            pendingCommunityInvites.clear()
+            pendingCommunityInvites.addAll(restored.second)
+        }
+    }
+
     private fun restoreCommunityData() {
         lifecycleScope.launch {
             var restoreSucceeded = false
