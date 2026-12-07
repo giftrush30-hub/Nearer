@@ -78,6 +78,22 @@ class LibraryDictionaryDatabaseRobolectricTest {
     }
 
     @Test
+    fun reopeningSavedWordFindsExactEntryAndResavingKeepsItsNote() {
+        val db = openDatabase()
+        db.install(sequenceOf(
+            entry("light", "Brightness from a source."),
+            entry("lightweight", "Having little weight.")
+        ))
+        db.saveWord("light")
+        db.updateSavedWordNote("light", "Remember the exact meaning.")
+        db.saveWord("light")
+
+        assertEquals("light", db.findExact("light")?.headword)
+        assertEquals("Brightness from a source.", db.findExact("light")?.definition)
+        assertEquals("Remember the exact meaning.", db.savedWordNote("light"))
+    }
+
+    @Test
     fun invalidPackEntryRollsBackEarlierRowsInSameImport() {
         val db = openDatabase()
         val failure = runCatching {
