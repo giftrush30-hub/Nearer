@@ -360,14 +360,14 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "SEND TO A NEARER",
+                    "SEND MONEY TO SOMEONE",
                     color = palette.Gold,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp
                 )
                 Text(
-                    "Enter the other person’s NeaRer ID and amount. You can save the details now; sending is not connected yet.",
+                    "Enter the person's NeaRer ID and the amount. You can save these details now, but you cannot send money yet.",
                     color = palette.TextMuted,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -377,11 +377,11 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                     onValueChange = { recipientReference = it.take(20) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Recipient NeaRer ID") },
+                    label = { Text("Their NeaRer ID") },
                     placeholder = { Text("Enter their NeaRer ID") }
                 )
                 Text(
-                    "Check the ID carefully. A saved draft does not find or verify the person.",
+                    "Check the ID carefully. Saving these details does not check who the person is.",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
@@ -400,7 +400,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                         NeaRerIdentity.normalize(recipientReference) != null && amountText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isSaving) "Saving…" else "Save transfer details")
+                    Text(if (isSaving) "Saving…" else "Save these details")
                 }
                 Text(
                     "Enter the amount in Nigerian naira (₦).",
@@ -409,7 +409,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                     lineHeight = 15.sp
                 )
                 Text(
-                    "For your safety, never enter bank details, card details, PINs, passwords, OTPs, BVN or NIN here.",
+                    "Stay safe: do not enter bank or card numbers, your PIN, password, code, BVN or NIN here.",
                     color = palette.TextMuted,
                     fontSize = 10.sp,
                     lineHeight = 15.sp
@@ -432,8 +432,8 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
             border = BorderStroke(1.dp, palette.Border)
         ) {
             Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("REQUEST MONEY", color = palette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Ask someone to pay you. This only saves a request on this phone.", color = palette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("ASK FOR MONEY", color = palette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Ask someone to pay you. For now, this only saves your request on this phone.", color = palette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
                 OutlinedTextField(
                     value = requestTargetId,
                     onValueChange = { requestTargetId = it.take(20) },
@@ -463,7 +463,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                         (requestTargetId.isBlank() || NeaRerIdentity.normalize(requestTargetId.trim()) != null),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isSavingRequest) "Saving…" else "Save request") }
-                Text("Saved requests are NOT SENT. Request sharing is not connected yet.", color = palette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("These requests have NOT been sent. You cannot share them yet.", color = palette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
 
@@ -652,7 +652,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
                     letterSpacing = 1.sp
                 )
                 Text(
-                    "Points are not money.",
+                    "Points are different from money.",
                     color = palette.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
@@ -672,7 +672,7 @@ internal fun WalletWorkspaceScreen(ownerId: String?, requesterPublicId: String?,
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(
-                "You can open Wallet without internet. Sending or receiving money will only work when approved payment services are ready and connected.",
+                "You can open Wallet without internet. You can only send or receive money when the payment service is ready and connected.",
                 modifier = Modifier.padding(15.dp),
                 color = palette.TextPrimary,
                 fontSize = 11.sp,
