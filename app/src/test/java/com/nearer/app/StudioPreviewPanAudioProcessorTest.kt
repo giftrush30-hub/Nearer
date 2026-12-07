@@ -72,4 +72,24 @@ class StudioPreviewPanAudioProcessorTest {
         assertEquals(0, right[0].toInt())
         assertEquals(9_000, right[1].toInt())
     }
+    @Test fun liveGainIsAppliedToClipPreviewSamples() {
+        val processor = StudioPreviewPanAudioProcessor()
+        processor.gain = 0.5f
+        val output = render(processor, shortArrayOf(10_000, 10_000), channels = 2)
+        assertEquals(5_000, output[0].toInt())
+        assertEquals(5_000, output[1].toInt())
+    }
+
+    @Test fun fadeInEnvelopeStartsQuietAndRisesDuringClipPreview() {
+        val processor = StudioPreviewPanAudioProcessor()
+        processor.durationMs = 1_000L
+        processor.fadeInMs = 1_000L
+        val samples = ShortArray(48_000 * 2) { 10_000 }
+        val output = render(processor, samples, channels = 2)
+        assertEquals(0, output[0].toInt())
+        assertEquals(0, output[1].toInt())
+        assertEquals(7_071, output[24_000 * 2].toInt())
+        assertEquals(7_071, output[24_000 * 2 + 1].toInt())
+    }
+
 }
