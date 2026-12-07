@@ -247,6 +247,20 @@ internal fun NeaRerShareHub(
             }
         }
 
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Browse your phone", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                ShareCategoryTile("▧", "Photos", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.PICTURES) }
+                ShareCategoryTile("▶", "Videos", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.VIDEOS) }
+                ShareCategoryTile("♫", "Music", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.MUSIC) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                ShareCategoryTile("◇", "Apps", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.APPS) }
+                ShareCategoryTile("▤", "Documents", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.DOCUMENTS) }
+                ShareCategoryTile("▦", "All files", Modifier.weight(1f)) { onOpenFiles(FileCentreCategory.ALL_FILES) }
+            }
+        }
+
         if (connectedPeers.size > 1) {
             var selectedGroupPeers by remember(connectedPeers.keys) { mutableStateOf(emptySet<String>()) }
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
@@ -971,6 +985,29 @@ internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryIte
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ShareCategoryTile(
+    symbol: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.height(88.dp).clickable(onClick = onClick),
+        color = SharePanel,
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(symbol, color = ShareGold, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
