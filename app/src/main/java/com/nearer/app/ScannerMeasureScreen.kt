@@ -40,11 +40,14 @@ internal fun ScannerMeasureScreen(onBack: () -> Unit) {
                 Button(onClick = { unit = when (unit) { "mm" -> "cm"; "cm" -> "m"; "m" -> "in"; else -> "mm" }; result = null }, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("UNIT: $unit · CHANGE") }
                 Button(onClick = {
                     result = ScannerReferenceMeasure.estimate(referenceLength.toDoubleOrNull() ?: Double.NaN, referencePixels.toDoubleOrNull() ?: Double.NaN, targetPixels.toDoubleOrNull() ?: Double.NaN, unit)
-                    message = if (result == null) "Please enter three positive numbers and try again." else "Estimate calculated from your reference."
+                    message = if (result == null) "Please enter three positive numbers and try again." else {
+                        val saved = result!!
+                        ScannerHistoryStore.record(context, "space", "Photo size estimate", "%.2f %s · reference ratio".format(saved.estimatedLength, saved.unit))
+                        "Estimate calculated from your reference."
+                    }
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("CALCULATE ESTIMATE") }
                 result?.let {
                     Text("Estimated width: %.2f %s".format(it.estimatedLength, it.unit), color = NeaRerPalette.Gold, fontSize = 20.sp)
-                    ScannerHistoryStore.record(context, "space", "Photo size estimate", "%.2f %s · reference ratio".format(it.estimatedLength, it.unit))
                 }
                 Text(message, color = NeaRerPalette.TextPrimary, fontSize = 12.sp)
             }
