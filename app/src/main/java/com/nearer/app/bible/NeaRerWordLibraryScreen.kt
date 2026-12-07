@@ -36,7 +36,7 @@ data class BibleLibraryItem(
 fun NeaRerWordLibraryScreen(
     items:List<BibleLibraryItem>,
     onOpen:(BibleTranslation)->Unit,
-    onAdd to phone:(BibleTranslation)->Unit,
+    onDownload:(BibleTranslation)->Unit,
     modifier:Modifier=Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -75,7 +75,7 @@ fun NeaRerWordLibraryScreen(
                         }
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             if(item.availableOffline) Button(onClick={onOpen(item.translation)}) { Text("READ WITHOUT INTERNET") }
-                            else Button(onClick={onAdd to phone(item.translation)}) {
+                            else Button(onClick={onDownload(item.translation)}) {
                                 Text("Add to phone" + (item.downloadSizeLabel?.let{" • $it"} ?: ""))
                             }
                         }
