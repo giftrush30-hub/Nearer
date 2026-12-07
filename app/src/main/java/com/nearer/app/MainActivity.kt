@@ -6109,8 +6109,15 @@ private fun NeaRerHome(
                     connectedPeers = connectedNearbyPeers,
                     discoveredPeers = hybridPeers,
                     onConnectDiscoveredPeer = { endpointId ->
-                        val requested = nearbyTransport?.request(endpointId) == true
-                        if (!requested) statusMessage = "Could not start the nearby connection. NeaRer is still searching; try again shortly."
+                        val transport = nearbyTransport
+                        if (transport == null) {
+                            statusMessage = "Nearby is waking up. Please try connecting again in a moment."
+                        } else {
+                            statusMessage = "Requesting a secure connection…"
+                            transport.request(endpointId) {
+                                statusMessage = "Could not start the nearby connection. NeaRer is still searching; try again shortly."
+                            }
+                        }
                     },
                     nearbySearching = hybridSearching,
                     groupProgress = groupShareProgress,
