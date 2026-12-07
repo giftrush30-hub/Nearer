@@ -2302,8 +2302,15 @@ private fun PremiumChatsGroupsScreen(
                                 Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(message.sender, color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Text(message.body, color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text(java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(message.time)), color = NeaRerPalette.LightTextMuted, fontSize = 9.sp)
+                                        val actorRole = CommunityAdminPolicy.roleFor(localPeerId, selected.ownerPeerId, selected.adminPeerIds.toSet())
+                                        val targetRole = CommunityAdminPolicy.roleFor(message.senderPeerId, selected.ownerPeerId, selected.adminPeerIds.toSet())
+                                        if (CommunityAdminPolicy.mayPerform(actorRole, CommunityAdminPolicy.Action.MODERATE_MESSAGE, targetRole)) {
+                                            TextButton(onClick = { onModerateMessage(selected.code, message.id) }) {
+                                                Text("Remove", color = Color(0xFFB64242), fontSize = 9.sp)
+                                            }
+                                        }
                                         if (message.readByPeerId.isNotEmpty()) {
                                             Text("Read by ${message.readByPeerId.size}", color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
                                         }
