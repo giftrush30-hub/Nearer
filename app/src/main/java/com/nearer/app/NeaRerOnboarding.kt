@@ -780,6 +780,7 @@ internal fun NeaRerOnboarding(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    var idCopied by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(0) }
     var questionIndex by remember { mutableStateOf(0) }
     BackHandler(enabled = page > 0) {
@@ -1035,7 +1036,18 @@ internal fun NeaRerOnboarding(
                     Spacer(Modifier.height(14.dp))
                     Text("Your ID helps people find and recognise you nearby. It is not a password or a recovery key.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { clipboard.setText(AnnotatedString(publicId)) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Copy my NeaRer ID", fontWeight = FontWeight.Bold) }
+                    Button(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(publicId))
+                            idCopied = true
+                        },
+                        enabled = publicId.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (idCopied) Color(0xFF245847) else Color(0xFF244B78)),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                    ) {
+                        Text(if (idCopied) "Copied to clipboard ✓" else "Copy my NeaRer ID", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
