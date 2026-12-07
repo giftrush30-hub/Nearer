@@ -5461,7 +5461,8 @@ class MainActivity : ComponentActivity() {
                     contentResolver.openAssetFileDescriptor(source.uri, "r")?.use { it.length }
                 }.getOrNull()?.coerceAtLeast(0L) ?: 0L
                 SentMediaCatalogPolicy.create(
-                    UUID.randomUUID().toString(), source.uri.toString(), source.displayName,
+                    UUID.randomUUID().toString(), source.uri.toString(),
+                    File(source.relativePath).name.ifBlank { "Shared file" },
                     source.mimeType, bytes, System.currentTimeMillis(), null
                 )
             }
