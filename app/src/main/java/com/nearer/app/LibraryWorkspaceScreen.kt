@@ -409,7 +409,17 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("↗", color = Gold, fontSize = 17.sp)
+                            Surface(
+                                color = Midnight,
+                                shape = RoundedCornerShape(topStart = 5.dp, topEnd = 11.dp, bottomEnd = 5.dp, bottomStart = 5.dp),
+                                modifier = Modifier.size(width = 44.dp, height = 58.dp)
+                            ) {
+                                Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                    Text(if (entry.kind == "BOOK") "BOOK" else entry.kind, color = Gold, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                    Text(entry.name.take(1).uppercase(), color = White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("NEARER", color = Muted, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(entry.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(entry.kind + " · Opened recently", color = Muted, fontSize = 9.sp)
