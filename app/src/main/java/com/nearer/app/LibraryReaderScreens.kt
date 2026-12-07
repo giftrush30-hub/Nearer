@@ -4,6 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +57,21 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var error by remember(uri) { mutableStateOf("") }
+    var pageInput by remember(uri) { mutableStateOf("") }
+    var pageInputError by remember(uri) { mutableStateOf("") }
+    var lastAnimatedPage by remember(uri) { mutableStateOf(pageIndex) }
+    var curlFromRight by remember(uri) { mutableStateOf(true) }
+    val pageTurn = remember(uri) { Animatable(0f) }
+
+    LaunchedEffect(bitmap, pageIndex) {
+        if (bitmap != null && pageIndex != lastAnimatedPage) {
+            curlFromRight = pageIndex > lastAnimatedPage
+            lastAnimatedPage = pageIndex
+            pageTurn.snapTo(0f)
+            pageTurn.animateTo(1f, tween(420))
+            pageTurn.animateTo(0f, tween(180))
+        }
+    }
 
     LaunchedEffect(uri, pageIndex) {
         readingPrefs.edit().putInt(lastPageKey, pageIndex).apply()
@@ -109,16 +130,78 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                 when {
                     loading -> Text("Rendering page…", color = Muted, modifier = Modifier.padding(30.dp))
                     error.isNotBlank() -> Text(error, color = Gold, modifier = Modifier.padding(24.dp))
-                    bitmap != null -> Image(bitmap!!.asImageBitmap(), contentDescription = "PDF page ${pageIndex + 1}", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                    bitmap != null -> Image(
+                        bitmap!!.asImageBitmap(),
+                        contentDescription = "PDF page ${pageIndex + 1}",
+                        modifier = Modifier.fillMaxWidth().drawWithContent {
+                            drawContent()
+                            val progress = pageTurn.value
+                            if (progress > 0.01f) {
+                                val foldWidth = size.width * 0.36f * progress
+                                val edgeX = if (curlFromRight) size.width - foldWidth else foldWidth
+                                val fold = Path().apply {
+                                    if (curlFromRight) {
+                                        moveTo(size.width, 0f)
+                                        cubicTo(size.width - foldWidth * 0.18f, size.height * 0.25f, edgeX, size.height * 0.36f, edgeX, size.height * 0.5f)
+                                        cubicTo(edgeX, size.height * 0.64f, size.width - foldWidth * 0.18f, size.height * 0.75f, size.width, size.height)
+                                    } else {
+                                        moveTo(0f, 0f)
+                                        cubicTo(foldWidth * 0.18f, size.height * 0.25f, edgeX, size.height * 0.36f, edgeX, size.height * 0.5f)
+                                        cubicTo(edgeX, size.height * 0.64f, foldWidth * 0.18f, size.height * 0.75f, 0f, size.height)
+                                    }
+                                    close()
+                                }
+                                drawPath(fold, androidx.compose.ui.graphics.Color(0x55302010))
+                                drawPath(fold, Brush.linearGradient(
+                                    colors = listOf(
+                                        androidx.compose.ui.graphics.Color(0xFFE2D7C2),
+                                        androidx.compose.ui.graphics.Color(0xFFFFFDF7),
+                                        androidx.compose.ui.graphics.Color(0xFFB6A78D)
+                                    ),
+                                    start = Offset(if (curlFromRight) size.width - foldWidth else 0f, 0f),
+                                    end = Offset(if (curlFromRight) size.width else foldWidth, size.height)
+                                ))
+                            }
+                        },
+                        contentScale = ContentScale.FillWidth
+                    )
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { pageIndex = (pageIndex - 1).coerceAtLeast(0) }, enabled = pageIndex > 0 && !loading, modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("PREVIOUS") }
-            Text(if (pageCount == 0) "— / —" else "${pageIndex + 1} / $pageCount", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("Previous") }
+            Text(if (pageCount == 0) "—" else "Page ${pageIndex + 1} of $pageCount", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Button(onClick = { pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1) }, enabled = pageCount > 0 && pageIndex < pageCount - 1 && !loading, modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("NEXT") }
+                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) { Text("Next") }
+        }
+        if (pageCount > 0) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextField(
+                    value = pageInput,
+                    onValueChange = { pageInput = it.filter(Char::isDigit).take(7); pageInputError = "" },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = { Text("Page number", color = Muted) },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Panel, unfocusedContainerColor = Panel,
+                        focusedTextColor = White, unfocusedTextColor = White,
+                        cursorColor = Gold, focusedIndicatorColor = Gold, unfocusedIndicatorColor = Panel
+                    )
+                )
+                Button(onClick = {
+                    val requested = pageInput.toIntOrNull()
+                    if (requested == null || requested !in 1..pageCount) {
+                        pageInputError = "Enter a page from 1 to $pageCount."
+                    } else {
+                        pageIndex = requested - 1
+                        pageInputError = ""
+                    }
+                }, enabled = !loading, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
+                    Text("GO")
+                }
+            }
+            if (pageInputError.isNotBlank()) Text(pageInputError, color = Gold, fontSize = 10.sp)
         }
         LibraryGenericAnnotationControls(documentKey = uri.toString(), locationKey = "page:$pageIndex")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
