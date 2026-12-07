@@ -36,14 +36,14 @@ fun NeaRerWordLexiconSearchScreen(
     val results=remember(language,query){engine.search(language,query)}
     Column(modifier.fillMaxSize().background(Color(0xFF101A2B)).padding(15.dp),
         verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        TextButton(onClick=onBack){Text("‹ BACK TO READING",color=Color(0xFFFFD12D))}
+        TextButton(onClick=onBack){Text("‹ BACK TO BIBLE",color=Color(0xFFFFD12D))}
         Text(language.displayName+" word search",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
-        Text("Search original script, transliteration or English gloss in the installed, attributed lexicon.",
+        Text("Search using the original letters, how the word sounds, or its English meaning. This uses the word list saved on your phone.",
             color=Color(0xFFA8B6C9),fontSize=11.sp)
         OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),
-            singleLine=true,label={Text("Lemma, transliteration or meaning")})
-        if(query.trim().length<2) Text("Enter at least two characters to search.",color=Color(0xFFA8B6C9),fontSize=11.sp)
-        else if(results.isEmpty()) Text("No matching entries in the installed dataset.",color=Color(0xFFA8B6C9),fontSize=12.sp)
+            singleLine=true,label={Text("Word, how it sounds, or its meaning")})
+        if(query.trim().length<2) Text("Type at least two letters to search.",color=Color(0xFFA8B6C9),fontSize=11.sp)
+        else if(results.isEmpty()) Text("No matching words were found in the saved word list.",color=Color(0xFFA8B6C9),fontSize=12.sp)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)) {
             items(results,key={it.id}) { entry ->
                 Surface(color=Color(0xFF1A2940),modifier=Modifier.fillMaxWidth()) {
@@ -52,7 +52,7 @@ fun NeaRerWordLexiconSearchScreen(
                         Text(entry.transliteration+" · "+entry.gloss,color=Color(0xFF69E0C0),fontSize=12.sp)
                         Text(entry.partOfSpeech ?: entry.language.displayName,color=Color(0xFFA8B6C9),fontSize=10.sp)
                         Text(entry.definition,color=Color(0xFFD5DCE7),fontSize=12.sp)
-                        TextButton(onClick={onSelect(entry)}){Text("OPEN WORD STUDY",color=Color(0xFFFFD12D))}
+                        TextButton(onClick={onSelect(entry)}){Text("SEE WORD MEANING",color=Color(0xFFFFD12D))}
                     }
                 }
             }
