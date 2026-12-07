@@ -54,8 +54,9 @@ class ScannerDocumentPerspectiveTest {
         val file = File.createTempFile("nearer-perspective", ".jpg")
         try {
             file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 98, it)) }
-            val result = runCatching { ScannerDocumentPerspective.straighten(file) }
-            assertTrue("Perspective correction failed: ${result.exceptionOrNull()?.javaClass?.simpleName}: ${result.exceptionOrNull()?.message}", result.isSuccess)
+            // Let JUnit report the original platform/IO exception and its stack trace.
+            // An assertTrue around runCatching hides the useful cause in Gradle's CI summary.
+            ScannerDocumentPerspective.straighten(file)
             val corrected = BitmapFactory.decodeFile(file.absolutePath)
             assertNotNull(corrected)
             corrected!!
