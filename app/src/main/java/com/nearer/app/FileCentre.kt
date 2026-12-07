@@ -932,7 +932,7 @@ internal fun FileCentreScreen(
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Search photos, videos, apps or files…", color = Muted, fontSize = 12.sp) },
+            placeholder = { Text("Search files", color = Muted, fontSize = 12.sp) },
             shape = RoundedCornerShape(14.dp)
         )
         Row(
@@ -963,7 +963,14 @@ internal fun FileCentreScreen(
             }
             FilterChip(
                 selected = showMoreCategories,
-                onClick = { showMoreCategories = !showMoreCategories },
+                onClick = {
+                    if (showMoreCategories && category in secondaryCategories) {
+                        category = FileCentreCategory.ALL_FILES
+                        showMoreCategories = false
+                    } else {
+                        showMoreCategories = !showMoreCategories
+                    }
+                },
                 label = { Text(if (showMoreCategories) "Less" else "More", fontSize = 10.sp) }
             )
         }
@@ -1000,7 +1007,7 @@ internal fun FileCentreScreen(
             ) { Text(if (allVisibleSelected) "Clear" else "Select all", fontSize = 10.sp) }
         }
         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Mint)
-        if (!hasAccess && category in listOf(FileCentreCategory.ALL_FILES, FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)) {
+        if (!hasAccess && category in listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Let NeaRer organise your media", color = White, fontWeight = FontWeight.Bold)
@@ -1115,7 +1122,7 @@ internal fun FileCentreScreen(
         if (selectedItems.isNotEmpty()) {
             Surface(color = Midnight, shape = RoundedCornerShape(21.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}${if (selectedItems.any { it.packageName != null && it.uri == null }) " + apps" else ""}", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
