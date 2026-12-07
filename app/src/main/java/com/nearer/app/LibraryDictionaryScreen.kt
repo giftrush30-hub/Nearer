@@ -176,8 +176,10 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                         results.forEach { result ->
                             Surface(color = Panel, shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth().clickable {
+                                    database.recordLookup(result.headword)
                                     selectedEntry = result
                                     savedNote = if (saved.any { it.equals(result.headword, true) }) database.savedWordNote(result.headword) else ""
+                                    refresh++
                                 }) {
                                 Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween) {
@@ -191,7 +193,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                             }
                         }
                     } else if (query.isNotBlank() && database.entryCount() > 0) {
-                        Text("No installed word begins with “$query”. Try a shorter beginning or check the spelling.", color = Muted, fontSize = 12.sp)
+                        Text("No matching word was found. Try another spelling or a shorter part of the word.", color = Muted, fontSize = 12.sp)
                     }
                     if (saved.isNotEmpty()) {
                         Text("MY SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -208,7 +210,30 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                     }
                     if (history.isNotEmpty()) {
                         Text("RECENTLY EXPLORED", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(history.joinToString("  ·  "), color = Muted, fontSize = 11.sp)
+                        history.forEach { word ->
+                            Surface(
+                                color = Panel,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    val exact = database.findExact(word)
+                                    if (exact != null) {
+                                        query = word
+                                        selectedEntry = exact
+                                        savedNote = database.savedWordNote(word)
+                                        refresh++
+                                    }
+                                }
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(word, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("OPEN  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                     Text("Your saved words and notes stay on this phone.", color = Muted, fontSize = 10.sp)
                 }
