@@ -3532,13 +3532,14 @@ class MainActivity : ComponentActivity() {
     }
     private fun restoreCommunityToolsAndInvites() {
         lifecycleScope.launch {
+            val groupSnapshot = communityGroups.toList()
             val restored = withContext(Dispatchers.IO) {
                 val prefs = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
                 val tools = buildList {
                     val array = JSONArray(prefs.getString("community_tools", "[]"))
                     for (i in 0 until array.length()) {
                         val item = array.optJSONObject(i) ?: continue
-                        val group = communityGroups.firstOrNull { it.code == item.optString("groupCode") }
+                        val group = groupSnapshot.firstOrNull { it.code == item.optString("groupCode") }
                         val memberIds = group?.memberPeerIds?.toSet().orEmpty()
                         CommunityGroupToolPolicy.decode(item.toString(), memberIds)?.let(::add)
                     }
