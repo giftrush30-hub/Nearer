@@ -684,8 +684,10 @@ private fun PremiumChatsInboxScreen(
     val preferences = remember { context.getSharedPreferences("nearer_chat_inbox", android.content.Context.MODE_PRIVATE) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
-    var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty()) }
-    var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty()) }
+    var pinnedIds by remember { mutableStateOf(preferences.getStringSet("pinned_conversations", emptySet()).orEmpty().toSet()) }
+    var archivedIds by remember { mutableStateOf(preferences.getStringSet("archived_conversations", emptySet()).orEmpty().toSet()) }
+    var favouriteIds by remember { mutableStateOf(preferences.getStringSet("favourite_conversations", emptySet()).orEmpty().toSet()) }
+    var mutedIds by remember { mutableStateOf(preferences.getStringSet("muted_conversations", emptySet()).orEmpty().toSet()) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
 
     val conversationIds = ChatInboxPolicy.conversationIds(
@@ -703,6 +705,7 @@ private fun PremiumChatsInboxScreen(
         when (selectedFilter) {
             "Archived" -> isArchived
             "Unread" -> !isArchived && unread > 0
+            "Favourites" -> !isArchived && ChatFavouritePolicy.isFavourite(id, favouriteIds)
             else -> !isArchived
         }
     }
@@ -712,9 +715,21 @@ private fun PremiumChatsInboxScreen(
         preferences.edit().putStringSet("pinned_conversations", pinnedIds).apply()
     }
 
+    fun toggleFavourite(id: String) {
+        favouriteIds = ChatFavouritePolicy.toggle(favouriteIds, id)
+        preferences.edit().putStringSet("favourite_conversations", favouriteIds.toMutableSet()).apply()
+        expandedConversationActions = null
+    }
+
+    fun toggleMuted(id: String) {
+        mutedIds = ChatMutePolicy.toggle(mutedIds, id)
+        preferences.edit().putStringSet("muted_conversations", mutedIds.toMutableSet()).apply()
+        expandedConversationActions = null
+    }
+
     fun setArchived(id: String, archived: Boolean) {
         archivedIds = if (archived) archivedIds + id else archivedIds - id
-        preferences.edit().putStringSet("archived_conversations", archivedIds).apply()
+        preferences.edit().putStringSet("archived_conversations", archivedIds.toMutableSet()).apply()
         expandedConversationActions = null
     }
 
@@ -744,7 +759,7 @@ private fun PremiumChatsInboxScreen(
             shape = RoundedCornerShape(15.dp),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
         ) {
-            Text("＋  Find people / Start a chat", fontWeight = FontWeight.Bold)
+            Text("＋  Find people and start a chat", fontWeight = FontWeight.Bold)
         }
 
         OutlinedTextField(
@@ -753,12 +768,12 @@ private fun PremiumChatsInboxScreen(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("Search chats and messages") },
-            placeholder = { Text("Name, NeaRer ID or message") },
+            placeholder = { Text("Search a name, NeaRer ID or message") },
             shape = RoundedCornerShape(15.dp)
         )
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("All", "Unread", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
+            listOf("All", "Unread", "Favourites", "Nearby", "Via others", "Offline", "Archived").forEach { filter ->
                 val selected = selectedFilter == filter
                 Surface(
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
@@ -789,7 +804,7 @@ private fun PremiumChatsInboxScreen(
                         }
                     }
                     Text(
-                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your conversations start here",
+                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (selectedFilter == "Favourites") "No favourite chats yet" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your conversations start here",
                         color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -797,6 +812,8 @@ private fun PremiumChatsInboxScreen(
                             "Chats you archive will be kept here, separate from your main inbox."
                         else if (selectedFilter == "Unread")
                             "New messages will appear here until you open their conversation."
+                        else if (selectedFilter == "Favourites")
+                            "Mark important conversations with the heart so they are easy to find here."
                         else if (searchQuery.isNotBlank() || selectedFilter != "All")
                             "Try another name or message, or clear the current search and filter."
                         else
@@ -851,15 +868,16 @@ private fun PremiumChatsInboxScreen(
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                latest?.timestamp?.let { java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it)) }.orEmpty(),
+                                latest?.timestamp?.let { ChatInboxPolicy.formatTimestamp(it) }.orEmpty(),
                                 color = Muted,
                                 fontSize = 9.sp
                             )
                             Text(
                                 when {
-                                    recipient?.isDirect == true -> "ONLINE"
+                                    id in mutedIds -> "MUTED"
+                                    recipient?.isDirect == true -> "NEARBY"
                                     recipient != null -> "VIA OTHERS"
-                                    else -> "OFFLINE"
+                                    else -> "SAVED"
                                 },
                                 color = if (recipient != null) NeaRerPalette.Mint else Muted,
                                 fontSize = 8.sp,
@@ -878,6 +896,12 @@ private fun PremiumChatsInboxScreen(
                                     }
                                 }
                                 Text(
+                                    if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) "♥" else "♡",
+                                    color = if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) Gold else Muted,
+                                    fontSize = 15.sp,
+                                    modifier = Modifier.clip(CircleShape).clickable { toggleFavourite(id) }.padding(5.dp)
+                                )
+                                Text(
                                     if (id in pinnedIds) "★" else "☆",
                                     color = if (id in pinnedIds) Gold else Muted,
                                     fontSize = 17.sp,
@@ -893,6 +917,14 @@ private fun PremiumChatsInboxScreen(
                                         DropdownMenuItem(
                                             text = { Text(if (id in archivedIds) "Unarchive chat" else "Archive chat") },
                                             onClick = { setArchived(id, id !in archivedIds) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) "Remove from favourites" else "Add to favourites") },
+                                            onClick = { toggleFavourite(id) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(if (ChatMutePolicy.isMuted(id, mutedIds)) "Unmute chat" else "Mute notifications") },
+                                            onClick = { toggleMuted(id) }
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Mark as unread") },
