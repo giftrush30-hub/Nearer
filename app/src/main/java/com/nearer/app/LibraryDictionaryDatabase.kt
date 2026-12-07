@@ -75,23 +75,28 @@ internal class LibraryDictionaryDatabase(context: Context) :
         if (q.isBlank()) return emptyList()
         val out = mutableListOf<DictionaryDefinition>()
         val escapedPrefix = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        readableDatabase.query("dictionary_entries", null, "normalized LIKE ? ESCAPE '\\'",
-            arrayOf("$escapedPrefix%"), null, null,
-            "normalized",
-            limit.coerceIn(1, 100).toString()).use { c ->
-            while (c.moveToNext()) out += DictionaryDefinition(
-                c.getString(c.getColumnIndexOrThrow("headword")),
-                c.getString(c.getColumnIndexOrThrow("pronunciation")),
-                c.getString(c.getColumnIndexOrThrow("part_of_speech")),
-                c.getString(c.getColumnIndexOrThrow("definition")),
-                c.getString(c.getColumnIndexOrThrow("examples")),
-                c.getString(c.getColumnIndexOrThrow("source")),
-                c.getString(c.getColumnIndexOrThrow("license")),
-                c.getString(c.getColumnIndexOrThrow("attribution"))
-            )
+        fun readMatches(pattern: String): List<DictionaryDefinition> {
+            val matches = mutableListOf<DictionaryDefinition>()
+            readableDatabase.query("dictionary_entries", null, "normalized LIKE ? ESCAPE '\\\\'",
+                arrayOf(pattern), null, null, "normalized",
+                limit.coerceIn(1, 100).toString()).use { c ->
+                while (c.moveToNext()) matches += DictionaryDefinition(
+                    c.getString(c.getColumnIndexOrThrow("headword")),
+                    c.getString(c.getColumnIndexOrThrow("pronunciation")),
+                    c.getString(c.getColumnIndexOrThrow("part_of_speech")),
+                    c.getString(c.getColumnIndexOrThrow("definition")),
+                    c.getString(c.getColumnIndexOrThrow("examples")),
+                    c.getString(c.getColumnIndexOrThrow("source")),
+                    c.getString(c.getColumnIndexOrThrow("license")),
+                    c.getString(c.getColumnIndexOrThrow("attribution"))
+                )
+            }
+            return matches
         }
-        if (out.isNotEmpty()) recordLookup(out.first().headword)
-        return out
+        // Prefer prefix matches while typing; fall back to a bounded contains-search
+        // so learners can find a word even when they remember only its middle.
+        val prefixMatches = readMatches("$escapedPrefix%")
+        return if (prefixMatches.isNotEmpty()) prefixMatches else readMatches("%$escapedPrefix%")
     }
 
     fun saveWord(headword: String, note: String = "") {
@@ -103,8 +108,8 @@ internal class LibraryDictionaryDatabase(context: Context) :
     }
 
     /** Opens the exact saved headword rather than the first result sharing its prefix. */
-    fun findExact(headword: String): DictionaryDefinition? =
-        readableDatabase.query(
+    fun findExact(headword: String): DictionaryDefinition? {
+        val entry = readableDatabase.query(
             "dictionary_entries", null, "headword = ? COLLATE NOCASE",
             arrayOf(headword.trim()), null, null, null, "1"
         ).use { c ->
@@ -120,6 +125,9 @@ internal class LibraryDictionaryDatabase(context: Context) :
                 c.getString(c.getColumnIndexOrThrow("attribution"))
             )
         }
+        entry?.let { recordLookup(it.headword) }
+        return entry
+    }
     fun removeSavedWord(headword: String) {
         writableDatabase.delete("saved_words", "headword=?", arrayOf(headword))
     }
@@ -150,7 +158,7 @@ internal class LibraryDictionaryDatabase(context: Context) :
         }
         return out
     }
-    private fun recordLookup(word: String) {
+    fun recordLookup(word: String) {
         writableDatabase.insertWithOnConflict("lookup_history", null, ContentValues().apply {
             put("headword", word); put("looked_up_at", System.currentTimeMillis())
         }, SQLiteDatabase.CONFLICT_REPLACE)
