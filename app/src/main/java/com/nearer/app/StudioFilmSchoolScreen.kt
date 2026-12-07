@@ -528,6 +528,7 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
 
         if (selectedLesson == null) {
             Text("NeaRer Film School", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Small lessons. Real creative skills.", color = Gold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "Learn by doing. Each lesson uses short, clear steps. You do not need internet or editing experience.",
                 color = Muted,
@@ -540,6 +541,8 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
                     Text("Start anywhere. You can repeat a lesson whenever you need it.", color = Muted, fontSize = 12.sp)
                 }
             }
+            Text("Choose what you want to learn", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("Each lesson is broken into short steps. Try the skill in Studio, then come back whenever you need a reminder.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },
