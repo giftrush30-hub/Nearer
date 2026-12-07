@@ -272,6 +272,18 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
         }
         Text("Your Bible library",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
         Text("Private, offline reading after a licensed translation pack is installed.",color=Color(0xFFA8B6C9),fontSize=11.sp)
+        androidx.compose.material3.Surface(
+            color = Color(0xFF1A2940),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("READ. REFLECT. UNDERSTAND.", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Make every reading count.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Compare Bible translations, save verses that speak to you, write private reflections, follow a reading plan and explore Hebrew or Greek word meanings where verified study data is installed.", color = Color(0xFFA8B6C9), fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Tap a word in a passage to open its study page. Swipe the page to move between chapters.", color = Color(0xFFFFD12D), fontSize = 10.sp, lineHeight = 15.sp)
+            }
+        }
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Button(onClick={importerPicker.launch(arrayOf("application/zip","application/x-zip-compressed"))},
                 enabled=!busy) { Text("＋ Install Bible pack") }
