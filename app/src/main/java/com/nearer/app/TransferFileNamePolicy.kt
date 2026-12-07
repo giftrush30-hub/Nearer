@@ -12,7 +12,7 @@ internal object TransferFileNamePolicy {
     fun safeName(raw: String): String {
         val leaf = raw.substringAfterLast('/').substringAfterLast('\\')
         val cleaned = leaf
-            .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+            .replace(Regex("[^A-Za-z0-9._ ()-]"), "_")
             .trim()
             .take(100)
         return if (cleaned.isBlank() || cleaned == "." || cleaned == "..") "shared-file" else cleaned
