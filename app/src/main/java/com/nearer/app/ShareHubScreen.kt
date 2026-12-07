@@ -1006,7 +1006,17 @@ internal fun ShareTransferProgressCard(
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (incoming) "Receiving" else if (paused) "Sending paused" else "Sending", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            paused -> "Transfer paused"
+                            status.contains("saved", ignoreCase = true) -> "Transfer complete"
+                            incoming -> "Receiving"
+                            else -> "Sending"
+                        },
+                        color = ShareWhite,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(fileName, color = ShareMuted, fontSize = 11.sp, maxLines = 1)
                 }
                 Text("${(animatedProgress * 100).toInt()}%", color = ShareGold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -1021,10 +1031,20 @@ internal fun ShareTransferProgressCard(
             Text(
                 when {
                     paused -> "Your saved progress is safe. Continue when you are ready."
+                    status.contains("saved", ignoreCase = true) -> if (incoming) {
+                        "Your files are saved on this phone."
+                    } else {
+                        "Your files are saved on the other phone."
+                    }
                     status.contains("verif", ignoreCase = true) -> "Checking the files before they are saved…"
                     status.contains("prepar", ignoreCase = true) -> "Getting your files ready…"
                     status.contains("continu", ignoreCase = true) -> "Picking up where we stopped…"
-                    status.contains("saved", ignoreCase = true) -> "Your files are saved on the other phone."
+                    status.contains("connection lost", ignoreCase = true) || status.contains("lost", ignoreCase = true) ->
+                        "The connection was interrupted. NeaRer is waiting to continue safely."
+                    status.contains("failed", ignoreCase = true) || status.contains("not sent", ignoreCase = true) ->
+                        "This transfer could not finish. Check the connection and try again."
+                    status.contains("stopped", ignoreCase = true) ->
+                        "This transfer was stopped before it finished."
                     status.contains("connect", ignoreCase = true) -> "Connecting to the other phone…"
                     else -> status.take(110)
                 },
