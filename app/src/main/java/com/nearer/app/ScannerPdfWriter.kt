@@ -66,7 +66,7 @@ internal object ScannerPdfWriter {
             source.recycle()
         }
         try {
-            FileOutputStream(imageFile).use { output ->
+            ScannerAtomicFile.write(imageFile, ".rotate.part") { output ->
                 check(rotated.compress(Bitmap.CompressFormat.JPEG, 94, output)) { "The page could not be saved." }
             }
         } finally {
