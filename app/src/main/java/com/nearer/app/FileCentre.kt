@@ -834,8 +834,7 @@ internal fun FileCentreScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("${items.size} items ready to share", color = Muted, fontSize = 11.sp)
-                    Text("Tap a file to add it to your send basket.", color = Mint, fontSize = 10.sp)
+                    Text("${items.size} files • tap to add", color = Muted, fontSize = 11.sp)
                 }
                 Surface(
                     modifier = Modifier.clickable { gridMode = !gridMode },
@@ -988,7 +987,7 @@ internal fun FileCentreScreen(
         val selectableVisibleIds = visible.filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
         val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selected }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${selectableVisibleIds.size} files available", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            Text("${selectableVisibleIds.size} files", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
             Button(
                 onClick = {
                     if (allVisibleSelected) selected.removeAll(selectableVisibleIds.toSet())
@@ -998,7 +997,7 @@ internal fun FileCentreScreen(
                 enabled = selectableVisibleIds.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold),
                 shape = RoundedCornerShape(11.dp)
-            ) { Text(if (allVisibleSelected) "Clear selection" else "Select all here", fontSize = 10.sp) }
+            ) { Text(if (allVisibleSelected) "Clear" else "Select all", fontSize = 10.sp) }
         }
         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Mint)
         if (!hasAccess && category in listOf(FileCentreCategory.ALL_FILES, FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)) {
@@ -1115,10 +1114,8 @@ internal fun FileCentreScreen(
         }
         if (selectedItems.isNotEmpty()) {
             Surface(color = Midnight, shape = RoundedCornerShape(21.dp)) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("YOUR SEND BASKET", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}", color = White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Ready when you are. You can remove anything before sending.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -1138,7 +1135,7 @@ internal fun FileCentreScreen(
                                         selected.remove(selectedItem.id)
                                         notice = "${selectedItem.name} removed from your basket."
                                     }) {
-                                        Text("Remove", color = Gold, fontSize = 9.sp)
+                                        Text("×", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
