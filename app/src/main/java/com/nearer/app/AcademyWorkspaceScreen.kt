@@ -104,7 +104,7 @@ internal fun AcademyWorkspaceScreen(onBack: () -> Unit, onOpenStudio: () -> Unit
                     else -> onBack()
                 }
             }.padding(vertical = 8.dp))
-            Text("LEARN • PRACTISE • CREATE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("LEARN • PRACTISE • MAKE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
 
         if (selectedLesson != null && selectedCourse != null) {
@@ -120,7 +120,7 @@ internal fun AcademyWorkspaceScreen(onBack: () -> Unit, onOpenStudio: () -> Unit
             }
             Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("YOUR FIELD PRACTICE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("TRY IT YOURSELF", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(lesson.practice, color = White, fontSize = 13.sp, lineHeight = 19.sp)
                     Button(onClick = onOpenStudio, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
                         Text("Open Studio to practise  ↗", fontWeight = FontWeight.Bold)
@@ -129,7 +129,7 @@ internal fun AcademyWorkspaceScreen(onBack: () -> Unit, onOpenStudio: () -> Unit
             }
             Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("QUICK KNOWLEDGE CHECK", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("QUICK TEST", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(lesson.question, color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     lesson.answers.forEachIndexed { index, option ->
                         val chosen = answer == index
@@ -146,7 +146,7 @@ internal fun AcademyWorkspaceScreen(onBack: () -> Unit, onOpenStudio: () -> Unit
                         }
                     }
                     if (answer != null) {
-                        Text(if (answer == lesson.correctAnswer) "Correct. You’ve got it." else "Not quite. Revisit the lesson and try again.", color = if (answer == lesson.correctAnswer) Mint else Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (answer == lesson.correctAnswer) "Correct. You’ve got it." else "Not quite. Read the lesson again and try once more.", color = if (answer == lesson.correctAnswer) Mint else Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = {
@@ -160,7 +160,7 @@ internal fun AcademyWorkspaceScreen(onBack: () -> Unit, onOpenStudio: () -> Unit
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight, disabledContainerColor = Midnight, disabledContentColor = Muted)
                     ) {
-                        Text(if (alreadyDone) "Lesson completed ✓" else "Complete lesson  •  +20 XP", fontWeight = FontWeight.Bold)
+                        Text(if (alreadyDone) "Lesson completed ✓" else "Finish lesson  •  +20 points", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -197,18 +197,18 @@ internal fun AcademyWorkspaceScreen(onBack: () -> Unit, onOpenStudio: () -> Unit
             Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("NEARER ACADEMY", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Skills that leave the screen and enter real life.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Short offline lessons, practical challenges and quick knowledge checks. Learn a skill, practise it in Studio, then build something of your own.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Learn skills you can use in real life.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Learn without internet using short lessons and simple tasks. Practise in Studio and make something of your own.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("$percent%", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("YOUR LEARNING PROGRESS", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("YOUR PROGRESS", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp), color = Mint, trackColor = Midnight)
                         }
                     }
                 }
             }
-            Text("CHOOSE YOUR CREATIVE PATH", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("CHOOSE WHAT TO LEARN", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             academyCourses.forEach { course ->
                 val done = course.lessons.count { it.id in completed }
                 Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { selectedCourseId = course.id }) {
@@ -228,7 +228,7 @@ internal fun AcademyWorkspaceScreen(onBack: () -> Unit, onOpenStudio: () -> Unit
                     }
                 }
             }
-            Text("Built for offline learning. Your lesson progress stays on this phone.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Learn without internet. Your progress stays on this phone.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
         Spacer(modifier = Modifier.height(8.dp))
     }
