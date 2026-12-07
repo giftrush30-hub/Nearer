@@ -1178,7 +1178,6 @@ class MainActivity : ComponentActivity() {
             }
             traceStartupSection("NeaRer.restoreCommunity") {
                 runCatching { restoreCommunityData() }
-                runCatching { restoreCommunityToolsAndInvites() }
             }
             runCatching { restoreRecentlySeen() }
 
@@ -3649,6 +3648,7 @@ class MainActivity : ComponentActivity() {
             communityDeliveryRefs.clear()
             communityDeliveryRefs.putAll(refs)
             communityRestorePending = false
+            restoreCommunityToolsAndInvites()
             // Persist events that arrived during restore only after the saved snapshot is merged.
             if (restoreSucceeded && communityDataDirty && !persistCommunityData()) {
                 communityNotice = "Some community changes are waiting to be saved on this phone."
