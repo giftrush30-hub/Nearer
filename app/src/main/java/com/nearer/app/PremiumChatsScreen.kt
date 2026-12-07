@@ -82,15 +82,6 @@ internal fun PremiumChatsScreen(
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
 ) {
-    fun formatTransferRate(bytesPerSecond: Long): String {
-        val safeRate = bytesPerSecond.coerceAtLeast(0L)
-        return when {
-            safeRate >= 1_000_000L -> String.format(Locale.US, "%.1f MB/s", safeRate / 1_000_000.0)
-            safeRate >= 1_000L -> String.format(Locale.US, "%.0f KB/s", safeRate / 1_000.0)
-            else -> "0 KB/s"
-        }
-    }
-
     if (selectedMeshRecipientId == null && !chatReady) {
         PremiumChatsInboxScreen(
             meshRecipients = meshRecipients,
