@@ -457,7 +457,7 @@ internal fun NeaRerShareHub(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = SharePanel,
-            modifier = Modifier.fillMaxWidth().clickable { showMoreShareTools = !showMoreShareTools }
+            modifier = Modifier.fillMaxWidth().clickable(enabled = openSendSession == null) { showMoreShareTools = !showMoreShareTools }
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
@@ -467,7 +467,7 @@ internal fun NeaRerShareHub(
                     Text("More ways to share", color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("Folders, apps and computer", color = ShareMuted, fontSize = 10.sp)
                 }
-                Text(if (showMoreShareTools) "Less  ↑" else "More  ↓", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (openSendSession != null) "Session active" else if (showMoreShareTools) "Less  ↑" else "More  ↓", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (showMoreShareTools || openSendSession != null) {
