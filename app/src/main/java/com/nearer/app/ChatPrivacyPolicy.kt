@@ -118,8 +118,9 @@ internal object ChatPrivacyPolicy {
     }
 
     /**
-     * Expiry is based on the recipient's local receive time, not an untrusted remote clock.
-     * This computes local visibility only; it does not remotely delete a message.
+     * Legacy messages without a sender expiry envelope use the recipient's local
+     * default. New messages carry the sender's selected absolute expiry in the
+     * authenticated encrypted payload, so both phones can remove their own copy.
      */
     fun expiresAtMillis(receivedAtMillis: Long, duration: ExpiryDuration): Long? {
         if (duration == ExpiryDuration.OFF || receivedAtMillis < 0L) return null
