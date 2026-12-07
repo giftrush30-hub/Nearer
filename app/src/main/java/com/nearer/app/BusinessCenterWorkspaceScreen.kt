@@ -85,7 +85,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     var availability by remember { mutableStateOf("AVAILABLE") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var profileSaved by remember { mutableStateOf(businessName.isNotBlank()) }
-    // Catalogue JSON is bounded, but decoding it during composition still blocks first entry.
+    // Your products and services JSON is bounded, but decoding it during composition still blocks first entry.
     // Keep the catalogue read-only until its saved data has been safely restored off the UI thread.
     val rawDrafts = remember(context) { prefs.getString("drafts", "[]") }
     var catalogueLoading by remember(context) { mutableStateOf(true) }
@@ -327,7 +327,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
         if (drafts.isNotEmpty()) {
             Button(onClick = {
                 val catalogueText = buildString {
-                    append(businessName.ifBlank { "NeaRer Business Catalogue" })
+                    append(businessName.ifBlank { "NeaRer Business Your products and services" })
                     if (tagline.isNotBlank()) append("\n$tagline")
                     if (businessCategory.isNotBlank()) append("\nCategory: $businessCategory")
                     if (serviceArea.isNotBlank()) append("\nArea: $serviceArea")
@@ -437,7 +437,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
         } else if (catalogueReadOnly) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Catalogue protected", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Your products and services protected", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("Update NeaRer to a compatible version before changing these saved listings.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
