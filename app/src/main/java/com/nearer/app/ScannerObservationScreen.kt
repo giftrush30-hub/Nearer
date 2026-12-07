@@ -27,10 +27,10 @@ internal fun ScannerObservationScreen(departmentId: String, departmentTitle: Str
     var message by remember { mutableStateOf("Write what you noticed. Your notes stay on this phone.") }
     Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Text(departmentTitle.uppercase(), color = NeaRerPalette.Gold, fontSize = 11.sp)
-        Text("My observations", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
-        Text("Keep your own notes, comparisons and reminders. NeaRer does not automatically identify plants, animals, objects or machine faults.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
+        Text("My notes", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
+        Text("Save notes, compare what you see and set reminders. NeaRer cannot yet tell you what a plant, animal or object is, or find faults in a machine.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
         OutlinedTextField(title, { title = it.take(80) }, label = { Text("Short title") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(note, { note = it.take(1000) }, label = { Text("What did you notice?") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(note, { note = it.take(1000) }, label = { Text("What did you see or notice?") }, minLines = 3, modifier = Modifier.fillMaxWidth())
         Button(onClick = {
             val saved = ScannerObservationStore.add(context, departmentId, title, note)
             if (saved != null) {
@@ -38,9 +38,9 @@ internal fun ScannerObservationScreen(departmentId: String, departmentTitle: Str
                 ScannerHistoryStore.record(context, departmentId, "Observation saved", saved.title)
                 title = ""; note = ""; message = "Saved privately on this phone."
             } else message = "Add a short title and a note before saving."
-        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("SAVE MY CHECK") }
+        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("SAVE MY NOTE") }
         Text(message, color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-        Text("MY NOTES", color = NeaRerPalette.Gold, fontSize = 11.sp)
+        Text("SAVED NOTES", color = NeaRerPalette.Gold, fontSize = 11.sp)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.take(20).forEach { item ->
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth()) {
@@ -50,11 +50,11 @@ internal fun ScannerObservationScreen(departmentId: String, departmentTitle: Str
                         Button(onClick = {
                             ScannerObservationStore.delete(context, item.id)
                             items = items.filterNot { it.id == item.id }
-                        }, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("DELETE NOTE") }
+                        }, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("DELETE THIS NOTE") }
                     }
                 }
             }
         }
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK TO SCANNERS") }
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK TO CHECKS") }
     }
 }
