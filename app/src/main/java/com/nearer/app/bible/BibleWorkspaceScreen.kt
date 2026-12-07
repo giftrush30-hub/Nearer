@@ -46,22 +46,36 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
     val database= remember(context) { BibleLocalDatabase(context) }
     val readingPrefs=remember(context){context.getSharedPreferences("nearer_word_reading",android.content.Context.MODE_PRIVATE)}
     val scope= rememberCoroutineScope()
-    var translations by remember { mutableStateOf(database.listTranslations()) }
-    var selectedTranslation by remember {
-        mutableStateOf(translations.firstOrNull{it.id==readingPrefs.getString("translation_id",null)} ?: translations.firstOrNull())
-    }
-    var compareTranslation by remember { mutableStateOf(translations.firstOrNull{it.id!=selectedTranslation?.id}) }
+    var translations by remember { mutableStateOf(emptyList<BibleTranslation>()) }
+    var selectedTranslation by remember { mutableStateOf<BibleTranslation?>(null) }
+    var compareTranslation by remember { mutableStateOf<BibleTranslation?>(null) }
     var showComparison by remember { mutableStateOf(false) }
-    var books by remember { mutableStateOf(selectedTranslation?.let{database.listBooks(it.id)}.orEmpty()) }
-    var selectedBook by remember {
-        mutableStateOf(books.firstOrNull{it.id==readingPrefs.getString("book_id",null)} ?: books.firstOrNull())
-    }
-    var chapter by remember { mutableStateOf(readingPrefs.getInt("chapter",1).coerceIn(1,selectedBook?.chapterCount ?: 1)) }
-    var verses by remember { mutableStateOf(selectedBook?.let{database.readChapter(selectedTranslation!!.id,it.id,chapter)}.orEmpty()) }
+    var books by remember { mutableStateOf(emptyList<BibleBook>()) }
+    var selectedBook by remember { mutableStateOf<BibleBook?>(null) }
+    var chapter by remember { mutableStateOf(readingPrefs.getInt("chapter",1).coerceAtLeast(1)) }
+    var verses by remember { mutableStateOf(emptyList<BibleVerse>()) }
     var search by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf(emptyList<BibleVerse>()) }
-    var busy by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf("Import a licensed NeaRer Bible pack to begin reading offline.") }
+    var busy by remember { mutableStateOf(true) }
+    var notice by remember { mutableStateOf("Preparing your offline Bible…") }
+
+    LaunchedEffect(database) {
+        val loaded = withContext(Dispatchers.IO) {
+            BundledBibleInstaller.installIfMissing(context,database)
+            database.listTranslations()
+        }
+        translations=loaded
+        selectedTranslation=loaded.firstOrNull{it.id==readingPrefs.getString("translation_id",null)} ?: loaded.firstOrNull()
+        compareTranslation=loaded.firstOrNull{it.id!=selectedTranslation?.id}
+        books=selectedTranslation?.let{database.listBooks(it.id)}.orEmpty()
+        selectedBook=books.firstOrNull{it.id==readingPrefs.getString("book_id",null)} ?: books.firstOrNull()
+        chapter=readingPrefs.getInt("chapter",1).coerceIn(1,selectedBook?.chapterCount ?: 1)
+        verses=if(selectedTranslation!=null && selectedBook!=null)
+            database.readChapter(selectedTranslation!!.id,selectedBook!!.id,chapter) else emptyList()
+        busy=false
+        notice=if(selectedTranslation!=null) "Your Bible is ready for offline reading."
+            else "No preloaded Bible content is available in this build yet."
+    }
     var selectedWord by remember { mutableStateOf<Triple<BibleVerse,String,Int>?>(null) }
     var lexiconQuery by remember { mutableStateOf<String?>(null) }
     var lexiconLanguage by remember { mutableStateOf(BiblicalLanguage.GREEK) }
