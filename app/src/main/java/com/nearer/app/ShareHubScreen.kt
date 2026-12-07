@@ -336,7 +336,9 @@ internal fun NeaRerShareHub(
         }
 
         if (connectedPeers.isNotEmpty()) {
-            var selectedGroupPeers by remember(connectedPeers.keys) { mutableStateOf(emptySet<String>()) }
+            var selectedGroupPeers by remember(connectedPeers.keys) {
+                mutableStateOf(if (connectedPeers.size == 1) connectedPeers.keys else emptySet())
+            }
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -349,17 +351,19 @@ internal fun NeaRerShareHub(
                                 fontSize = 11.sp
                             )
                         }
-                        TextButton(
-                            onClick = {
-                                selectedGroupPeers = if (selectedGroupPeers.size == connectedPeers.size) emptySet()
-                                else connectedPeers.keys
+                        if (connectedPeers.size > 1) {
+                            TextButton(
+                                onClick = {
+                                    selectedGroupPeers = if (selectedGroupPeers.size == connectedPeers.size) emptySet()
+                                    else connectedPeers.keys
+                                }
+                            ) {
+                                Text(
+                                    if (selectedGroupPeers.size == connectedPeers.size) "Clear" else "Select all",
+                                    color = ShareGold,
+                                    fontSize = 11.sp
+                                )
                             }
-                        ) {
-                            Text(
-                                if (selectedGroupPeers.size == connectedPeers.size) "Clear" else "Select all",
-                                color = ShareGold,
-                                fontSize = 11.sp
-                            )
                         }
                     }
                     Row(
