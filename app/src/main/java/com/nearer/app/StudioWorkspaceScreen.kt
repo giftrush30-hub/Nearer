@@ -162,7 +162,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)) {
             Text("Your creative space", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
             Text("What would you like to make today?", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("Choose a studio to get started. Your original files stay safe on this phone.",
+            Text("Choose what you want to make. Your original files stay safe on this phone.",
                 color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         }
 
@@ -186,9 +186,9 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
 
         StudioDestinationCard(
             symbol = "♫", category = "AUDIO STUDIO",
-            subtitle = "Recording, editing and mixing",
+            subtitle = "Record and edit sound",
             headline = "Make your sound yours.",
-            description = "Record your voice, edit audio, arrange tracks, mix music and shape your sound. This is its own workspace, separate from movie editing.",
+            description = "Record your voice, edit sounds and mix music. This is separate from making movies.",
             buttonLabel = "OPEN AUDIO STUDIO", accent = Mint,
             onClick = { mixingAudio = true }
         )
@@ -198,7 +198,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             symbol = "▧", category = "PHOTO STUDIO",
             subtitle = "Photo editing",
             headline = "Give your pictures a fresh look.",
-            description = "Open a picture to adjust its light and colours, try a quick look and save an edited copy. Your original photo stays untouched.",
+            description = "Open a picture to change its light and colours. Try a ready-made look and save a new copy. Your original photo stays the same.",
             buttonLabel = "CHOOSE A PHOTO", accent = Gold,
             onClick = { picker.launch(arrayOf("image/*")) }
         )
@@ -270,8 +270,8 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Text("OFFLINE WORKSPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text("Your original photos, videos and recordings stay unchanged. Finished exports are saved as separate files.",
+        Text("WORKS WITHOUT INTERNET", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("Your original photos, videos and recordings stay the same. Your finished work is saved as a new file.",
             color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
     }
 }
