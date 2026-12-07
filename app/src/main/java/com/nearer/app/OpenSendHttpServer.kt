@@ -117,6 +117,7 @@ class OpenSendHttpServer(
                 val headers = mutableMapOf<String, String>()
                 var headerBytes = 0
                 var headerCount = 0
+                var headersComplete = false
                 while (true) {
                     val line = readAsciiLine(input, 8_192) ?: break
                     headerBytes += line.length + 2
@@ -125,13 +126,20 @@ class OpenSendHttpServer(
                         respond(output, 431, "Request Header Fields Too Large", "Request headers are too large.")
                         return
                     }
-                    if (line.isEmpty()) break
+                    if (line.isEmpty()) {
+                        headersComplete = true
+                        break
+                    }
                     val colon = line.indexOf(':')
                     if (colon <= 0) {
                         respond(output, 400, "Bad Request", "Invalid request header.")
                         return
                     }
                     headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
+                }
+                if (!headersComplete) {
+                    respond(output, 400, "Bad Request", "Request headers were not completed.")
+                    return
                 }
                 val path = target.substringBefore('?')
                 val query = parseQuery(target.substringAfter('?', ""))
