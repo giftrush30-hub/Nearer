@@ -5308,7 +5308,9 @@ private fun NeaRerHome(
                         if (!isDirectory) throw IllegalStateException("The NeaRer installer folder is unavailable.")
                     }
                     val apk = File(folder, "NeaRer.apk")
-                    prepared.files.single().copyTo(apk, overwrite = true)
+                    val preparedApk = prepared.files.single()
+                    preparedApk.copyTo(apk, overwrite = true)
+                    preparedApk.parentFile?.deleteRecursively()
                     listOf(OpenSendFile(
                         displayName = "NeaRer.apk",
                         file = apk,
