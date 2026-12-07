@@ -1269,35 +1269,46 @@ class MainActivity : ComponentActivity() {
                         shape = RoundedCornerShape(26.dp),
                         containerColor = Panel,
                         title = {
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("↓", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                Text("Someone wants to share with you", color = White, fontWeight = FontWeight.Bold)
+                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Surface(shape = RoundedCornerShape(15.dp), color = Gold.copy(alpha = 0.13f), modifier = Modifier.size(48.dp)) {
+                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                        Text("↓", color = Gold, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                                Text("A file is ready for you", color = White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Review it before you accept.", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)
                             }
                         },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    "From ${connectedNearbyPeers[pending.endpointId] ?: pending.peerId}",
-                                    color = Muted,
-                                    fontSize = 13.sp
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(shape = CircleShape, color = Mint.copy(alpha = 0.14f), modifier = Modifier.size(30.dp)) {
+                                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                            Text((connectedNearbyPeers[pending.endpointId] ?: pending.peerId).trim().firstOrNull()?.uppercase() ?: "N", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text("SENT BY", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                                        Text(connectedNearbyPeers[pending.endpointId] ?: pending.peerId, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(17.dp),
                                     color = Midnight,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(pending.offer.name, color = White, fontWeight = FontWeight.SemiBold)
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Text("FILE DETAILS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                        Text(pending.offer.name, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp)
                                         Text(
                                             android.text.format.Formatter.formatShortFileSize(this@MainActivity, pending.offer.sizeBytes),
-                                            color = Gold,
+                                            color = Mint,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
-                                Text("NeaRer checks the file before saving it.", color = White, fontSize = 13.sp)
-                                Text("Only accept files from someone you trust. Nothing is saved until you approve.", color = Muted, fontSize = 12.sp)
+                                Text("Only accept files from people you trust. You decide what comes onto your phone.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                             }
                         },
                         confirmButton = {
@@ -1305,7 +1316,7 @@ class MainActivity : ComponentActivity() {
                                 onClick = { decideHyperTransferOffer(true) },
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                            ) { Text("Accept file", fontWeight = FontWeight.Bold) }
+                            ) { Text("Accept and receive", fontWeight = FontWeight.Bold) }
                         },
                         dismissButton = {
                             Button(
