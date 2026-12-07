@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -486,6 +488,7 @@ internal fun FileCentreScreen(
     var gridMode by remember { mutableStateOf(true) }
     var sortMode by remember { mutableStateOf("Recent") }
     var showSortOptions by remember { mutableStateOf(false) }
+    var showReview by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
@@ -1159,47 +1162,96 @@ internal fun FileCentreScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Muted)
                         ) { Text("Clear") }
                         Button(
-                            onClick = {
-                                if (!connected) {
-                                    notice = "Your basket is saved. Find and connect to a nearby phone to send."
-                                    onFindNearby()
-                                } else if (selectedItems.isNotEmpty()) {
-                                    notice = "Preparing your selected files…"
-                                    scope.launch {
-                                        runCatching {
-                                            withContext(Dispatchers.IO) {
-                                                val contactItems = selectedItems.filter { it.contactId != null }
-                                                val fileItems = selectedItems.filter { it.contactId == null }
-                                                val preparedFiles = fileItems.map { item ->
-                                                    if (item.packageName == null || item.uri != null) item
-                                                    else AndroidFileCatalog.exportAppBundle(context, item)
-                                                }
-                                                val contactBundle = if (contactItems.isNotEmpty()) {
-                                                    AndroidFileCatalog.exportContactsBundle(context, contactItems)
-                                                } else null
-                                                preparedFiles + listOfNotNull(contactBundle)
-                                            }
-                                        }.onSuccess { prepared ->
-                                            val uris = prepared.mapNotNull { it.uri }.distinct()
-                                            if (uris.isNotEmpty()) {
-                                                onSendFiles(uris)
-                                                notice = "Your send request is ready. Check the transfer status."
-                                            } else {
-                                                notice = "NeaRer could not prepare the selected items. Check access and try again."
-                                            }
-                                        }.onFailure { error ->
-                                            notice = "Could not prepare everything: ${error.localizedMessage ?: "check access and try again"}"
-                                        }
-                                    }
-                                }
-                            },
+                            onClick = { showReview = true },
                             enabled = selectedItems.isNotEmpty(),
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text(if (connected) "Send selected" else "Find nearby phone") }
+                        ) { Text("Review") }
                     }
                 }
             }
+        }
+        if (showReview) {
+            AlertDialog(
+                onDismissRequest = { showReview = false },
+                title = { Text("Review your files") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text(
+                            "${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}${if (selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) " + pending items" else ""}",
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 270.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            items(selectedItems, key = { it.id }) { item ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(item.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(
+                                            if (item.uri == null && (item.packageName != null || item.contactId != null)) "Size on send"
+                                            else AndroidFileCatalog.formatSize(item.sizeBytes),
+                                            color = Muted,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                    TextButton(onClick = {
+                                        selected.remove(item.id)
+                                        notice = "${item.name} removed from your basket."
+                                    }) {
+                                        Text("Remove", color = Gold, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = selectedItems.isNotEmpty(),
+                        onClick = {
+                            showReview = false
+                            if (!connected) {
+                                notice = "Your basket is saved. Find and connect to a nearby phone to send."
+                                onFindNearby()
+                            } else if (selectedItems.isNotEmpty()) {
+                                notice = "Preparing your selected files…"
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            val contactItems = selectedItems.filter { it.contactId != null }
+                                            val fileItems = selectedItems.filter { it.contactId == null }
+                                            val preparedFiles = fileItems.map { item ->
+                                                if (item.packageName == null || item.uri != null) item
+                                                else AndroidFileCatalog.exportAppBundle(context, item)
+                                            }
+                                            val contactBundle = if (contactItems.isNotEmpty()) {
+                                                AndroidFileCatalog.exportContactsBundle(context, contactItems)
+                                            } else null
+                                            preparedFiles + listOfNotNull(contactBundle)
+                                        }
+                                    }.onSuccess { prepared ->
+                                        val uris = prepared.mapNotNull { it.uri }.distinct()
+                                        if (uris.isNotEmpty()) {
+                                            onSendFiles(uris)
+                                            notice = "Your send request is ready. Check the transfer status."
+                                        } else {
+                                            notice = "NeaRer could not prepare the selected items. Check access and try again."
+                                        }
+                                    }.onFailure { error ->
+                                        notice = "Could not prepare everything: ${error.localizedMessage ?: "check access and try again"}"
+                                    }
+                                }
+                            }
+                        }
+                    ) { Text(if (connected) "Send" else "Find nearby phone") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showReview = false }) { Text("Back") }
+                }
+            )
         }
     }
 }
