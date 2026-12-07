@@ -5,6 +5,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 
 /**
  * Applies the mixer's left/right balance during clip preview.
@@ -48,7 +49,7 @@ internal class StudioPreviewPanAudioProcessor : BaseAudioProcessor() {
 
     private fun applyPan(sample: Int, gain: Float): Short =
         (sample * gain.coerceIn(0f, 1f))
-            .toInt()
+            .roundToInt()
             .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             .toShort()
 }
