@@ -1511,29 +1511,6 @@ private fun PremiumChatsInboxScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = NeaRerPalette.LightSurface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.45f))
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("◎", color = NeaRerPalette.SignatureBlue, fontSize = 22.sp)
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Online Mode", color = NeaRerPalette.LightTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("Chat with people anywhere using the internet.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
-                        }
-                        Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(20.dp)) {
-                            Text("COMING SOON", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                        }
-                    }
-                }
-
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Messages", "Groups").forEach { tab ->
                         val selected = activeInboxTab == tab
