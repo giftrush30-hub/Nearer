@@ -261,6 +261,62 @@ fun LudoGamePanel(
                 }
             }
 
+            if (game.isFinished) {
+                Surface(
+                    color = NeaRerPalette.RaisedPanel,
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LudoGold.copy(alpha = .8f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text("♛", color = LudoGold, fontSize = 28.sp, fontWeight = FontWeight.Black)
+                        Text(
+                            "${game.winner?.name ?: "A player"} WINS!",
+                            color = LudoGold, fontSize = 18.sp, fontWeight = FontWeight.Black,
+                            letterSpacing = .8.sp
+                        )
+                        Text(
+                            "What a game! Celebrate your champion and play again.",
+                            color = NeaRerPalette.TextPrimary, fontSize = 10.sp
+                        )
+                    }
+                }
+            } else if (!networkMode || ready) {
+                val guidance = when {
+                    networkMode && !myTurn -> "It's ${current.name}'s turn. Your move is coming."
+                    networkMode && networkActionPending -> "Your move is on its way to the other phone."
+                    !myTurn -> "Watch the board. The next turn is coming up."
+                    game.diceValue == null -> "Ready when you are. Roll the dice to begin your turn."
+                    moves.isEmpty() -> "No token can move with this roll. Continue to the next turn."
+                    else -> "Your move! Choose one of the tokens glowing on the board."
+                }
+                Surface(
+                    color = NeaRerPalette.RaisedPanel,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Surface(color = current.color.paint(), shape = CircleShape, modifier = Modifier.size(9.dp)) {}
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                if (myTurn) "YOU'RE UP" else "GAME IN PROGRESS",
+                                color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                                letterSpacing = .8.sp
+                            )
+                            Text(guidance, color = Color.White, fontSize = 10.sp, lineHeight = 14.sp)
+                        }
+                    }
+                }
+            }
+
             LudoBoard(game = game, legalMoves = if (myTurn) moves else emptyList(), stepDurationMs = movementSpeed.stepDurationMs, onMove = { index ->
                 if (networkMode) requestNetworkAction("move", index) else {
                     val result = LudoEngine.moveToken(localGame, index)
