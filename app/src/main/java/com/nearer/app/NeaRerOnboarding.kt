@@ -38,8 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
@@ -146,10 +144,10 @@ internal fun NeaRerAvatarBadge(
     val blinkCycle = 4_350 + (avatarIndex * 190)
     // Keep animation state reads in the draw/layer phases. This avoids recomposing the
     // onboarding/profile screen for every animation frame on entry-level devices.
-    val blinkState = motion.animateFloat(
+    val blinkState = if (animateMotion) motion.animateFloat(
         initialValue = 0f,
-        targetValue = if (animateMotion) 1f else 0f,
-        animationSpec = if (animateMotion) infiniteRepeatable(
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
             animation = keyframes {
                 durationMillis = blinkCycle
                 0f at 0
@@ -158,25 +156,25 @@ internal fun NeaRerAvatarBadge(
                 0f at (blinkCycle - 400)
                 0f at blinkCycle
             }
-        ) else infiniteRepeatable(tween(1)),
+        ),
         label = "avatar-blink-draw"
-    )
-    val swayState = motion.animateFloat(
-        initialValue = if (animateMotion) -0.38f else 0f,
-        targetValue = if (animateMotion) 0.38f else 0f,
-        animationSpec = if (animateMotion) infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse) else infiniteRepeatable(tween(1)),
+    ).value else 0f
+    val swayState = if (animateMotion) motion.animateFloat(
+        initialValue = -0.38f,
+        targetValue = 0.38f,
+        animationSpec = infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "avatar-sway-layer"
-    )
-    val breathState = motion.animateFloat(
+    ).value else 0f
+    val breathState = if (animateMotion) motion.animateFloat(
         initialValue = 0f,
-        targetValue = if (animateMotion) 1f else 0f,
-        animationSpec = if (animateMotion) infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse) else infiniteRepeatable(tween(1)),
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "avatar-breath-draw"
-    )
-    val gazeState = motion.animateFloat(
+    ).value else 0f
+    val gazeState = if (animateMotion) motion.animateFloat(
         initialValue = 0f,
-        targetValue = if (animateMotion) 1f else 0f,
-        animationSpec = if (animateMotion) infiniteRepeatable(
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
             animation = keyframes {
                 durationMillis = 5_200
                 0f at 0
@@ -186,20 +184,20 @@ internal fun NeaRerAvatarBadge(
                 0f at 2_460
                 0f at 5_200
             }
-        ) else infiniteRepeatable(tween(1)),
+        ),
         label = "avatar-gaze"
-    )
+    ).value else 0f
     Canvas(
         modifier = modifier
             .graphicsLayer {
-                rotationZ = swayState.value
-                translationY = (breathState.value - 0.5f) * 0.8f
+                rotationZ = swayState
+                translationY = (breathState - 0.5f) * 0.8f
             }
             .clip(CircleShape)
     ) {
-        val eyeOpen = 1f - (blinkState.value * 0.97f)
-        val breath = breathState.value
-        val gazeOffset = if (animateMotion) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
+        val eyeOpen = 1f - (blinkState * 0.97f)
+        val breath = breathState
+        val gazeOffset = if (animateMotion) (gazeState - 0.5f) * size.width * 0.009f else 0f
         val w = size.width
         val h = size.height
         val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
@@ -833,19 +831,26 @@ internal fun NeaRerOnboarding(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = buildAnnotatedString {
-                        append("Nea")
-                        withStyle(SpanStyle(color = Color(0xFFFFD12D))) { append("R") }
-                        append("er")
-                    },
-                    color = Color.White,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.6).sp
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.nearer_logo),
+                        contentDescription = "NeaRer",
+                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                    )
+                    Text(
+                        text = buildAnnotatedString {
+                            append("Nea")
+                            withStyle(SpanStyle(color = Color(0xFFFFD12D))) { append("R") }
+                            append("er")
+                        },
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.6).sp
+                    )
+                }
                 Surface(color = Color(0xFF1B304B), shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334A67))) {
-                    Text("YOUR SPACE STARTS HERE", modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Color(0xFFB9CBE1), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                    Text("YOUR SPACE STARTS HERE", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFFB9CBE1), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.45.sp)
                 }
             }
             Spacer(Modifier.height(22.dp))
@@ -950,24 +955,42 @@ internal fun NeaRerOnboarding(
                                 Text(if (question.id == "interests") "Pick as many as you like." else "Choose the one that feels most like you.", color = Color(0xFFB9CBE1), fontSize = 12.sp)
                                 Text("Take your time. You can skip this if you like. 💛", color = Color(0xFF8195AF), fontSize = 11.sp)
                                 question.options.chunked(2).forEach { optionRow ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                                         optionRow.forEach { option ->
-                                            FilterChip(
-                                                selected = option in selectedOptions,
-                                                onClick = {
-                                                    val updated = updateNeaRerOnboardingSelection(question.id, selectedOptions, option)
-                                                    if (updated.isEmpty()) answers.remove(question.id)
-                                                    else answers[question.id] = updated.joinToString(" | ")
-                                                },
-                                                label = { Text(option, fontSize = 11.sp, fontWeight = if (option in selectedOptions) FontWeight.SemiBold else FontWeight.Medium) },
-                                                modifier = Modifier.weight(1f),
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = Color(0xFF1A2B42),
-                                                    labelColor = Color(0xFFDCE7F5),
-                                                    selectedContainerColor = Color(0xFF5A4A20),
-                                                    selectedLabelColor = Color(0xFFFFE39A)
+                                            val isSelected = option in selectedOptions
+                                            Row(
+                                                modifier = Modifier.weight(1f)
+                                                    .height(54.dp)
+                                                    .clip(RoundedCornerShape(15.dp))
+                                                    .background(if (isSelected) Color(0xFF493D24) else Color(0xFF1A2B42))
+                                                    .border(1.dp, if (isSelected) Color(0xFFFFD12D) else Color(0xFF304762), RoundedCornerShape(15.dp))
+                                                    .semantics { selected = isSelected }
+                                                    .clickable(role = Role.Button) {
+                                                        val updated = updateNeaRerOnboardingSelection(question.id, selectedOptions, option)
+                                                        if (updated.isEmpty()) answers.remove(question.id)
+                                                        else answers[question.id] = updated.joinToString(" | ")
+                                                    }
+                                                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    option,
+                                                    modifier = Modifier.weight(1f),
+                                                    color = if (isSelected) Color(0xFFFFE39A) else Color(0xFFDCE7F5),
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 16.sp,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                                 )
-                                            )
+                                                if (isSelected) {
+                                                    Box(
+                                                        modifier = Modifier.padding(start = 5.dp).size(19.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text("✓", color = Color(0xFF17263A), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                                    }
+                                                }
+                                            }
                                         }
                                         if (optionRow.size == 1) Spacer(Modifier.weight(1f))
                                     }
@@ -991,17 +1014,29 @@ internal fun NeaRerOnboarding(
                     NeaRerAvatarChoices.chunked(4).forEach { rowChoices ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             rowChoices.forEach { choice ->
+                                val isSelected = avatarId == choice.id && photoUri == null
                                 Column(
-                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                                        .background(if (avatarId == choice.id && photoUri == null) Color(0xFF263D5B) else Color(0xFF17263A))
-                                        .border(1.dp, if (avatarId == choice.id && photoUri == null) Color(0xFFFFD12D) else Color(0xFF2B3D55), RoundedCornerShape(14.dp))
-                                        .semantics { selected = avatarId == choice.id && photoUri == null }
-                                        .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                        .background(if (isSelected) Color(0xFF263D5B) else Color(0xFF17263A))
+                                        .border(1.dp, if (isSelected) Color(0xFFFFD12D) else Color(0xFF2B3D55), RoundedCornerShape(16.dp))
+                                        .semantics { selected = isSelected }
+                                        .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }
+                                        .padding(vertical = 11.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    NeaRerAvatarBadge(choice.id, Modifier.size(48.dp), animateMotion = false)
-                                    Spacer(Modifier.height(5.dp))
-                                    Text(choice.label, color = Color(0xFFDCE7F5), fontSize = 10.sp)
+                                    Box(contentAlignment = Alignment.TopEnd) {
+                                        NeaRerAvatarBadge(choice.id, Modifier.size(52.dp), animateMotion = false)
+                                        if (isSelected) {
+                                            Box(
+                                                modifier = Modifier.padding(1.dp).size(17.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("✓", color = Color(0xFF17263A), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(choice.label, color = if (isSelected) Color(0xFFFFE39A) else Color(0xFFDCE7F5), fontSize = 10.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
                                 }
                             }
                         }
