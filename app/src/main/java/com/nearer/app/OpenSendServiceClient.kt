@@ -52,7 +52,6 @@ internal class OpenSendServiceClient(context: Context) : Closeable {
 
         override fun onServiceDisconnected(name: ComponentName?) {
             binder = null
-            bound = false
             binding = false
             stateCallback?.invoke(null, "The background sharing service disconnected. Reopen Share to reconnect.")
         }
@@ -97,8 +96,9 @@ internal class OpenSendServiceClient(context: Context) : Closeable {
         try {
             val intent = Intent(appContext, OpenSendForegroundService::class.java)
             val accepted = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            bound = accepted
+            binding = false
             if (!accepted) {
-                binding = false
                 stateCallback?.invoke(null, "NeaRer could not connect to its background sharing service.")
             }
         } catch (error: Exception) {
