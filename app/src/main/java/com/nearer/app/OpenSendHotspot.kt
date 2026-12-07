@@ -81,7 +81,7 @@ class OpenSendHotspot(context: Context) : Closeable {
             ContextCompat.checkSelfPermission(appContext, permission) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
-            resolveFailure("Allow nearby Wi-Fi access in NeaRer before sharing with a computer.")
+            resolveFailure("Allow nearby Wi-Fi access in NeaRer before sharing with another phone or computer.")
             return
         }
 
