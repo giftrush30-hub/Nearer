@@ -191,9 +191,8 @@ internal fun NeaRerShareHub(
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("NEARER  /  SHARE", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
-                        Text("Your world.\nOne easy share.", color = ShareWhite, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
-                        Text("Send photos, videos, apps and more — with or without internet.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text("Send and receive files nearby.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.15f)) {
                                 Text("●", color = ShareMint, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
