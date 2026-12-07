@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -25,7 +27,7 @@ internal fun ScannerObservationScreen(departmentId: String, departmentTitle: Str
     var note by remember { mutableStateOf("") }
     var items by remember { mutableStateOf(ScannerObservationStore.list(context).filter { it.departmentId == departmentId }) }
     var message by remember { mutableStateOf("Write what you noticed. Your notes stay on this phone.") }
-    Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+    Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Text(departmentTitle.uppercase(), color = NeaRerPalette.Gold, fontSize = 11.sp)
         Text("My observations", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
         Text("Keep your own notes, comparisons and reminders. NeaRer does not automatically identify plants, animals, objects or machine faults.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
