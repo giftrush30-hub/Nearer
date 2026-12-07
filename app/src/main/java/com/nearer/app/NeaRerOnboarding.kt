@@ -901,27 +901,36 @@ internal fun NeaRerOnboarding(
                     }
                 }
                 1 -> {
-                    OutlinedTextField(
-                        value = displayName,
-                        onValueChange = { displayName = it.take(40) },
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Your display name") },
-                        placeholder = { Text("e.g. Gift, Daniel, Zee…") },
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = optionalPhoneNumber,
-                        onValueChange = { value -> optionalPhoneNumber = value.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' || it == '(' || it == ')' }.take(24) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Phone number (optional)") },
-                        placeholder = { Text("e.g. +234 800 000 0000") },
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Your phone number is optional and stays private on this device. Your NeaRer ID remains your main identity.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                        color = Color(0xFF172A43),
+                        shape = RoundedCornerShape(24.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF304762))
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                            Text("YOUR PROFILE", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                            Text("Start with the name people know you by.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
+                            OutlinedTextField(
+                                value = displayName,
+                                onValueChange = { displayName = it.take(40) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Display name") },
+                                placeholder = { Text("e.g. Gift, Daniel, Zee…") },
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            OutlinedTextField(
+                                value = optionalPhoneNumber,
+                                onValueChange = { value -> optionalPhoneNumber = value.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' || it == '(' || it == ')' }.take(24) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Phone number (optional)") },
+                                placeholder = { Text("e.g. +234 800 000 0000") },
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            Text("You can leave the phone number blank. Your NeaRer ID is your main identity, and this number stays private on this device.", color = Color(0xFF9FB2CC), fontSize = 11.sp, lineHeight = 17.sp)
+                        }
+                    }
                 }
                 2 -> {
                     val question = NeaRerOnboardingQuestions[questionIndex]
