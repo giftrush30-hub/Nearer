@@ -105,6 +105,12 @@ internal object ScannerDocumentPerspective {
             var bestScore = Double.NEGATIVE_INFINITY
             for (i in lines.indices) for (j in i + 1 until lines.size) {
                 val a = lines[i]; val b = lines[j]
+                // A page's opposite boundaries have parallel normals. Without
+                // this guard, two Hough representations of the same edge (near
+                // 0° and 180°) can be mistaken for the left/right pair.
+                val rawAngleGap = abs(a.theta - b.theta)
+                val angleGap = min(rawAngleGap, THETA_STEPS - rawAngleGap)
+                if (angleGap > 10) continue
                 val av = if (vertical) linePointX(a) else linePointY(a)
                 val bv = if (vertical) linePointX(b) else linePointY(b)
                 val span = abs(av - bv)
