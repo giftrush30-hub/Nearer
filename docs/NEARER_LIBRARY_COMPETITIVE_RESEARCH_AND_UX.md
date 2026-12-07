@@ -95,3 +95,27 @@ Prioritise rights-cleared Nigerian language Bible and dictionary packs, but do n
 ## Validation still required
 
 Run exact-head Android compile, unit/Robolectric and relevant instrumentation checks. Perform visual acceptance on a physical Android phone separately. No APK build is requested in this pass.
+
+
+## Follow-up research and implementation notes — 8 December 2026
+
+The follow-up review used the current official product/support pages rather than relying only on app-store summaries:
+
+- WordWeb's Android product page documents offline operation, fuzzy spelling and sounds-like lookup, synonyms, usage examples, pronunciation, full-text search, bookmarks and recent/random words: https://www.wordwebsoftware.com/android/WordWeb.html
+- YouVersion's Android support explains that downloaded Bible versions are available offline, but not every version can be downloaded and standard-app audio generally cannot be downloaded for offline use: https://help.youversion.com/l/en/article/nt30evl62u-offline-bible
+- YouVersion documents that a reading plan already started while online remains available offline, while discovering/starting a new plan requires a connection: https://help.youversion.com/l/en/article/ihb45ly7lt-access-plans-offline-android
+- Olive Tree's current product listing describes downloaded offline resources and side-by-side translation comparison: https://play.google.com/store/apps/details?id=biblereader.olivetree
+
+### Changes made in this follow-up batch
+
+- Dictionary search now keeps prefix matches first and uses a bounded contains-search when no prefix match exists. This is a useful offline fallback, not a claim of full fuzzy spelling correction.
+- Typing in the search box no longer adds the first suggestion to lookup history. A word is recorded when the user actually opens it.
+- Recent lookups are now actionable rows: selecting one reopens the exact word page rather than leaving history as plain text.
+- Added regression coverage for prefix priority, contains fallback, and intentional lookup-history updates.
+
+### Remaining quality gaps (not hidden)
+
+- True typo correction and sounds-like lookup need a rights-cleared phonetic/spelling dataset or a separately validated algorithm; substring matching is not a substitute.
+- The general dictionary pack builder produces a CI artifact. It is not automatically installed on a user's phone or bundled in the APK. The app still requires an explicit pack import.
+- Standard YouVersion Android audio has offline limitations; NeaRer should only label audio as offline-ready when a user-imported or separately licensed audio file is actually stored locally.
+- Continue to verify source licences, pack provenance, import rollback, low-memory behaviour and physical-phone usability before release.
