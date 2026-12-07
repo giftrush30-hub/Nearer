@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.json.JSONObject
 
 class ChatNotificationPolicyTest {
     @Test fun notifiesOnlyForPersistedNewMessagesWhileBackgrounded() {
@@ -34,10 +33,10 @@ class ChatNotificationPolicyTest {
 
     @Test fun groupsOnlyVerifiedSixDigitCommunityMessages() {
         assertEquals("group:123456", ChatNotificationPolicy.conversationId(
-            "PEER123", "NR_COMMUNITY:" + JSONObject().put("type", "group_message").put("code", "123456")
+            "PEER123", "NR_COMMUNITY:{\"type\":\"group_message\",\"code\":\"123456\"}"
         ))
         assertEquals("PEER123", ChatNotificationPolicy.conversationId(
-            "PEER123", "NR_COMMUNITY:" + JSONObject().put("type", "group_join").put("code", "123456")
+            "PEER123", "NR_COMMUNITY:{\"type\":\"group_join\",\"code\":\"123456\"}"
         ))
         assertEquals("PEER123", ChatNotificationPolicy.conversationId("PEER123", "hello"))
     }
