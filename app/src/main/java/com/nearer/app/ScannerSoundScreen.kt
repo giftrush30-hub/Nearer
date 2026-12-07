@@ -99,7 +99,11 @@ internal fun ScannerSoundScreen(onBack: () -> Unit) {
                                     context,
                                     "sound",
                                     "Sound reading",
-                                    "${"%.1f".format(result.levelDbfs)} dBFS · ${result.estimatedFrequencyHz?.toInt()?.let { "$it Hz" } ?: "pitch unclear"}"
+                                    "${"%.1f".format(result.levelDbfs)} dBFS · ${result.estimatedFrequencyHz?.toInt()?.let { "$it Hz" } ?: "pitch unclear"}",
+                                    measurementValue = result.levelDbfs.toDouble(),
+                                    measurementUnit = "dBFS",
+                                    quality = if (result.estimatedFrequencyHz == null) "Pitch unclear" else "Rough pitch estimate",
+                                    limitation = "Uncalibrated phone microphone estimate; not a certified sound-pressure reading"
                                 )
                                 busy = false
                             }
