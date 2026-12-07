@@ -1226,8 +1226,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("MUSIC SOURCE NOT AVAILABLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text("Your movie and edits are still saved. Choose the music file again to reconnect it.", color = Muted, fontSize = 9.sp)
+                        Text("Music file not available", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Your movie and edits are still saved. Choose the music file again to add it back.", color = Muted, fontSize = 9.sp)
                     }
                     Button(onClick = { audioPicker.launch(arrayOf("audio/*")) },
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
