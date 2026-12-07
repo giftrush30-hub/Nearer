@@ -587,68 +587,66 @@ internal fun PremiumChatsScreen(
             }
         }
 
+        // Keep connection feedback visible without repeating the contact name and
+        // avatar already shown in the chat toolbar.
         Surface(
             modifier = Modifier.fillMaxWidth().animateContentSize(),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(16.dp),
             color = NeaRerPalette.Panel
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(17.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    modifier = Modifier.size(54.dp),
+                    modifier = Modifier.size(9.dp),
                     shape = CircleShape,
-                    color = NeaRerPalette.AccentBlue
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            activeName?.take(1)?.uppercase() ?: "N",
-                            color = White,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    color = if (chatAvailable) NeaRerPalette.Mint else NeaRerPalette.Gold
+                ) {}
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        activeName ?: "Your nearby circle",
+                        when {
+                            selectedPeerBlocked -> "This person is blocked"
+                            selectedRecipientUnavailable -> "Waiting for a nearby connection"
+                            selectedRecipient?.isDirect == false -> "Connected through trusted people"
+                            chatAvailable -> "Connected nearby"
+                            else -> "Not connected yet"
+                        },
                         color = White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            modifier = Modifier.size(7.dp),
-                            shape = CircleShape,
-                            color = if (chatAvailable) NeaRerPalette.Mint else Gold
-                        ) {}
-                        Text(
-                            when {
-                                selectedRecipientUnavailable -> "Selected recipient is currently unreachable"
-                                selectedRecipient?.isDirect == false -> "Reaching them through ${selectedRecipient.hopCount} nearby helper(s)"
-                                chatAvailable -> "Direct nearby · Private chat ready"
-                                else -> "Not connected yet"
-                            },
-                            color = if (chatAvailable) NeaRerPalette.Mint else Muted,
-                            fontSize = 11.sp,
-                            maxLines = 2
-                        )
-                    }
+                    Text(
+                        when {
+                            selectedPeerBlocked -> "Unblock this person from the chat menu to message them"
+                            selectedRecipientUnavailable -> "Your saved messages are still here"
+                            selectedRecipient?.isDirect == false -> "Only the person you chose can read your private messages"
+                            chatAvailable -> "Your private chat is ready"
+                            else -> "Find this person when they are nearby"
+                        },
+                        color = NeaRerPalette.TextMuted,
+                        fontSize = 10.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                if (!chatAvailable) {
+                if (!chatAvailable && !selectedPeerBlocked) {
                     Surface(
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onFindNearby),
-                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).clickable(onClick = onFindNearby),
+                        shape = RoundedCornerShape(11.dp),
                         color = NeaRerPalette.Mint
                     ) {
-                        Text("Find", color = Midnight, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                        Text(
+                            "Find",
+                            color = NeaRerPalette.Midnight,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
+                        )
                     }
-                } else {
-                    Text("●", color = NeaRerPalette.Mint, fontSize = 12.sp)
                 }
             }
         }
