@@ -28,5 +28,36 @@ class TransferFileNamePolicyTest {
 
     @Test fun preservesOrdinaryNamesAndExtensions() {
         assertEquals("My holiday video 01.mp4", TransferFileNamePolicy.safeName("My holiday video 01.mp4"))
+        assertEquals("photo (2).jpg", TransferFileNamePolicy.safeName("photo (2).jpg"))
     }
+
+    @Test fun makesDuplicateNamesUniqueWithoutLosingExtensions() {
+        assertEquals(
+            listOf("photo.jpg", "photo (2).jpg", "photo (3).jpg"),
+            TransferFileNamePolicy.uniqueNames(listOf("photo.jpg", "photo.jpg", "photo.jpg"))
+        )
+    }
+
+    @Test fun treatsNamesAsCaseInsensitiveForPortableDestinations() {
+        assertEquals(
+            listOf("Holiday.MP4", "holiday (2).mp4", "HOLIDAY (3).MP4"),
+            TransferFileNamePolicy.uniqueNames(listOf("Holiday.MP4", "holiday.mp4", "HOLIDAY.MP4"))
+        )
+    }
+
+    @Test fun avoidsCollidingWithAnAlreadySuffixedName() {
+        val actual = TransferFileNamePolicy.uniqueNames(listOf("photo.jpg", "photo (2).jpg", "photo.jpg"))
+        assertEquals(
+            listOf("photo.jpg", "photo (2).jpg", "photo (3).jpg"),
+            actual
+        )
+        assertEquals("All generated names must be unique", actual.size, actual.distinctBy { it.lowercase(java.util.Locale.ROOT) }.size)
+    }
+
+    @Test fun keepsGeneratedDuplicateNamesWithinTheLengthLimit() {
+        val names = TransferFileNamePolicy.uniqueNames(listOf("a".repeat(96) + ".mp4", "a".repeat(96) + ".mp4"))
+        assertTrue(names.all { it.length <= 100 })
+        assertEquals(2, names.distinct().size)
+    }
+
 }
