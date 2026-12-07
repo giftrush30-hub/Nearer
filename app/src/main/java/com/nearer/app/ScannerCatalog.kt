@@ -28,7 +28,7 @@ internal object ScannerCatalog {
         ScannerDepartment("objects", "Objects and products", "Read QR codes and supported barcodes with your camera.", ScannerAvailability.AVAILABLE_OFFLINE),
         ScannerDepartment("nature", "Nature", "Keep offline field notes about plants, insects and natural objects. Automatic identification is not included.", ScannerAvailability.AVAILABLE_OFFLINE),
         ScannerDepartment("vehicles", "Vehicles and machines", "Keep local condition notes and use the separate sound tool for rough audio readings. No fault diagnosis.", ScannerAvailability.AVAILABLE_OFFLINE),
-        ScannerDepartment("space", "Space and measurement", "Estimate object size from a photo using a known-size reference. Accuracy is limited.", ScannerAvailability.AVAILABLE_OFFLINE),
+        ScannerDepartment("space", "Space and measurement", "Calculate a rough size from pixel widths you measure yourself and a known-size reference. Automatic photo measurement is not ready.", ScannerAvailability.AVAILABLE_OFFLINE),
         ScannerDepartment("sound", "Sound", "Take a short local reading of sound level and rough pitch.", ScannerAvailability.AVAILABLE_OFFLINE),
         ScannerDepartment("learning", "Learning", "Keep study observations and reminders offline. OCR and equation recognition are not available yet.", ScannerAvailability.AVAILABLE_OFFLINE),
         ScannerDepartment("fashion", "Fashion and materials", "Find common colours in a photo and compare them.", ScannerAvailability.AVAILABLE_OFFLINE),
