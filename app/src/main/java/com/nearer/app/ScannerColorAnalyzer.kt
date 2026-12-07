@@ -3,6 +3,23 @@ package com.nearer.app
 internal data class ScannerColorPalette(val colors: List<Int>)
 
 internal object ScannerColorAnalyzer {
+    const val MAX_DECODED_EDGE = 500
+
+    /** Power-of-two decode factor that guarantees both decoded edges stay bounded. */
+    fun sampleSizeFor(width: Int, height: Int, maxEdge: Int = MAX_DECODED_EDGE): Int {
+        require(width > 0 && height > 0 && maxEdge > 0)
+        var sample = 1
+        while (
+            maxOf(
+                (width.toLong() + sample - 1L) / sample,
+                (height.toLong() + sample - 1L) / sample
+            ) > maxEdge && sample <= (1 shl 29)
+        ) {
+            sample *= 2
+        }
+        return sample
+    }
+
     fun extractPalette(pixels: IntArray, limit: Int = 5): ScannerColorPalette {
         require(limit > 0) { "Palette size must be positive." }
         if (pixels.isEmpty()) return ScannerColorPalette(emptyList())
