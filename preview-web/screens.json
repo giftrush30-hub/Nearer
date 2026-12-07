@@ -1,12 +1,161 @@
 {
   "product": "NeaRer",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "sourceBranch": "main",
-  "capturePolicy": "Only screenshots captured from an approved native Android build may be displayed as exact native screens.",
+  "capturePolicy": "Only screenshots taken from the running Android app may be labelled as native captures. Browser-only local previews are never published or treated as verified captures.",
   "screens": [
-    {"id":"share-home","title":"Share","department":"Share","source":"app/src/main/java/com/nearer/app/ShareHubScreen.kt","image":null,"status":"awaiting-native-capture"},
-    {"id":"messaging-home","title":"Messaging","department":"Messaging","source":"app/src/main/java/com/nearer/app/MainActivity.kt","image":null,"status":"awaiting-native-capture"},
-    {"id":"studio-home","title":"Studio","department":"Studio","source":"app/src/main/java/com/nearer/app/MainActivity.kt","image":null,"status":"awaiting-native-capture"},
-    {"id":"library-home","title":"Library","department":"Library","source":"app/src/main/java/com/nearer/app/MainActivity.kt","image":null,"status":"awaiting-native-capture"}
+    {
+      "id": "onboarding",
+      "title": "Getting started",
+      "section": "Foundation",
+      "source": "app/src/main/java/com/nearer/app/NeaRerOnboarding.kt",
+      "captureHint": "Capture first-run name and NeaRer ID setup.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "home",
+      "title": "NeaRer home",
+      "section": "Foundation",
+      "source": "app/src/main/java/com/nearer/app/NeaRerHomeScreen.kt",
+      "captureHint": "Capture the app home and bottom navigation.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "share-home",
+      "title": "Share home",
+      "section": "Share",
+      "source": "app/src/main/java/com/nearer/app/ShareHubScreen.kt",
+      "captureHint": "Capture Share landing and nearby discovery.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "share-file-centre",
+      "title": "File Centre",
+      "section": "Share",
+      "source": "app/src/main/java/com/nearer/app/FileHubWorkspaceScreen.kt",
+      "captureHint": "Capture category browsing and file selection.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "share-connections",
+      "title": "Nearby connection",
+      "section": "Share",
+      "source": "app/src/main/java/com/nearer/app/ShareHubScreen.kt",
+      "captureHint": "Capture connection and peer approval state.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "messaging-inbox",
+      "title": "Messaging inbox",
+      "section": "Messaging",
+      "source": "app/src/main/java/com/nearer/app/PremiumChatsScreen.kt",
+      "captureHint": "Capture chat list and inbox controls.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "people",
+      "title": "People and contacts",
+      "section": "Messaging",
+      "source": "app/src/main/java/com/nearer/app/PeopleScreen.kt",
+      "captureHint": "Capture contacts and nearby people.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "chat-thread",
+      "title": "Conversation",
+      "section": "Messaging",
+      "source": "app/src/main/java/com/nearer/app/MainActivity.kt",
+      "captureHint": "Capture an open conversation with non-private demo content.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "studio-home",
+      "title": "Studio home",
+      "section": "Studio",
+      "source": "app/src/main/java/com/nearer/app/StudioWorkspaceScreen.kt",
+      "captureHint": "Capture the beginner-friendly Studio workspace.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "studio-editor",
+      "title": "Movie editor",
+      "section": "Studio",
+      "source": "app/src/main/java/com/nearer/app/StudioVideoEditorScreen.kt",
+      "captureHint": "Capture video timeline and editing controls.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "library-home",
+      "title": "Library",
+      "section": "Library",
+      "source": "app/src/main/java/com/nearer/app/LibraryWorkspaceScreen.kt",
+      "captureHint": "Capture offline Library home.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "bible-reader",
+      "title": "Bible reader",
+      "section": "Library",
+      "source": "app/src/main/java/com/nearer/app/bible/BibleWorkspaceScreen.kt",
+      "captureHint": "Capture reader using public sample content.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "movies",
+      "title": "Movies",
+      "section": "Movies",
+      "source": "app/src/main/java/com/nearer/app/MoviesWorkspaceScreen.kt",
+      "captureHint": "Capture Movies nearby experience.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "business",
+      "title": "Business centre",
+      "section": "Community",
+      "source": "app/src/main/java/com/nearer/app/BusinessCenterWorkspaceScreen.kt",
+      "captureHint": "Capture business/community workspace.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "wallet",
+      "title": "Wallet",
+      "section": "Wallet",
+      "source": "app/src/main/java/com/nearer/app/WalletWorkspaceScreen.kt",
+      "captureHint": "Capture Wallet landing without real account data.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "games",
+      "title": "Games",
+      "section": "Games",
+      "source": "app/src/main/java/com/nearer/app/games/ludo/LudoGameScreen.kt",
+      "captureHint": "Capture Ludo using a local sample game.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "health-scanner",
+      "title": "Health Scanner",
+      "section": "Tools",
+      "source": "app/src/main/java/com/nearer/app/ScannerHealthScreen.kt",
+      "captureHint": "Capture guided scanner intro without personal health data.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    }
   ]
 }
