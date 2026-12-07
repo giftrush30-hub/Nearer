@@ -2635,7 +2635,7 @@ private fun PremiumChatPrivacySettingsScreen(
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(onClick = onBack) { Text("‹ Back", color = NeaRerPalette.SignatureBlue) }
             Text("Privacy and message expiry", color = NeaRerPalette.LightTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Everyone means any securely connected nearby person. Contacts means people you have approved. Nobody shares nothing. Blocked people never receive profile updates.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Everyone means any securely connected nearby person. Contacts means people you have approved. Nobody shares nothing. Blocking stops future updates; information already shared may remain on the other phone.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             Text("Profile photo", color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 visibilityOptions.forEach { option ->
