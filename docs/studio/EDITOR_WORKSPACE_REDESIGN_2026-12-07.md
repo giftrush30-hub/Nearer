@@ -106,3 +106,10 @@ These are substantial structural improvements, but not the finished redesign. Th
 - Compare each branch against current main; do not merge stale or duplicate branches blindly.
 - Reuse validated work only after checking its diff, CI and compatibility with the current project model.
 - Keep this redesign in a dedicated branch and open a reviewable PR; do not push directly to main.
+
+
+## Follow-up correction — preview-first ordering
+
+- Moved the actual Media3 movie preview above the playhead ruler, seek slider, and frame-step controls. The preview is now the first substantive editing surface after the compact Studio header, rather than showing navigation controls before the image.
+- Kept the timeline navigation and manual mask overlay attached to the same preview/player state; no media source, edit state, or export behavior was intentionally changed.
+- Latest commit: `889423c8c092d0b6c38199509d51e2eb54d6ed8b`. GitHub checks have been created for this commit; at the time of this note the non-emulator checks are queued, and emulator smoke is skipped. No APK or physical-device test was performed.
