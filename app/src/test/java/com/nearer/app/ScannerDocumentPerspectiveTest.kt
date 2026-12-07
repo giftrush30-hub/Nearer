@@ -48,10 +48,14 @@ class ScannerDocumentPerspectiveTest {
             close()
         }
         canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        assertNotNull("The synthetic page should have four detectable edges", ScannerDocumentPerspective.detect(bitmap.width, bitmap.height, pixels))
         val file = File.createTempFile("nearer-perspective", ".jpg")
         try {
             file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 98, it)) }
-            assertTrue(ScannerDocumentPerspective.straighten(file))
+            val result = runCatching { ScannerDocumentPerspective.straighten(file) }
+            assertTrue("Perspective correction failed: ${result.exceptionOrNull()?.javaClass?.simpleName}: ${result.exceptionOrNull()?.message}", result.isSuccess)
             val corrected = BitmapFactory.decodeFile(file.absolutePath)
             assertNotNull(corrected)
             corrected!!
