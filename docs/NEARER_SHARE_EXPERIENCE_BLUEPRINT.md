@@ -1131,3 +1131,8 @@ The Receive workspace now exposes an explicit discovery control while the user i
 - The state label and radar continue to reflect the actual discovery flags supplied by MainActivity; the button does not simulate a searching state.
 - This is a user-controlled battery/privacy affordance for the Receive screen. It does not change transport selection, peer authentication, connection approval, incoming-offer approval, or file-save behavior.
 - The control is presentation/orchestration only. It still needs exact-head Android validation and physical-device verification that pausing and restarting discovery behaves correctly across supported Android vendors.
+
+- The received-files screen now supports type filters (All, Photos, Videos, Audio, Apps and Documents), search, and sorting by newest, name or largest.
+- Each available file shows its real size and local modified date; missing files remain visibly unavailable and cannot be opened.
+- Category matching is based on the local file extension and app-bundle marker. Unknown extensions remain visible under All rather than being misclassified.
+- These controls reorganize the existing local received-file catalog only; they do not move, delete, rewrite or re-compress user files.
