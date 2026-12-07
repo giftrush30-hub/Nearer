@@ -60,72 +60,28 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
     var notice by remember { mutableStateOf("Preparing your offline Bible…") }
 
     LaunchedEffect(database) {
-        val loaded = withContext(Dispatchers.IO) {
-            BundledBibleInstaller.installIfMissing(context,database)
-            database.listTranslations()
-        }
-        translations=loaded
-        selectedTranslation=loaded.firstOrNull{it.id==readingPrefs.getString("translation_id",null)} ?: loaded.firstOrNull()
-        compareTranslation=loaded.firstOrNull{it.id!=selectedTranslation?.id}
-        books=selectedTranslation?.let{database.listBooks(it.id)}.orEmpty()
-        selectedBook=books.firstOrNull{it.id==readingPrefs.getString("book_id",null)} ?: books.firstOrNull()
-        chapter=readingPrefs.getInt("chapter",1).coerceIn(1,selectedBook?.chapterCount ?: 1)
-        verses=if(selectedTranslation!=null && selectedBook!=null)
-            database.readChapter(selectedTranslation!!.id,selectedBook!!.id,chapter) else emptyList()
-        busy=false
-        notice=if(selectedTranslation!=null) "Your Bible is ready for offline reading."
-            else "No preloaded Bible content is available in this build yet."
-    }
-    var selectedWord by remember { mutableStateOf<Triple<BibleVerse,String,Int>?>(null) }
-    var lexiconQuery by remember { mutableStateOf<String?>(null) }
-    var lexiconLanguage by remember { mutableStateOf(BiblicalLanguage.GREEK) }
-    var selectedLexicalEntry by remember { mutableStateOf<BibleWordStudyEntry?>(null) }
-    var showJournal by remember { mutableStateOf(false) }
-    var selectedVerseNumber by remember { mutableStateOf<Int?>(null) }
-    var readerFocusVerse by remember { mutableStateOf<Int?>(null) }
-    var selectedVerseAction by remember { mutableStateOf<BibleVerse?>(null) }
-    var showExtras by remember { mutableStateOf(false) }
-    var showCatalogue by remember { mutableStateOf(false) }
-
-    if(showCatalogue) {
-        NeaRerWordCatalogueScreen(onBack={showCatalogue=false})
-        return
-    }
-
-    if(showExtras) {
-        NeaRerWordExtrasScreen(
-            onBack={showExtras=false},
-            onOpenReading={reference ->
-                showExtras=false
-                val current=selectedTranslation
-                val parsedReference=parseBibleReadingReference(reference)
-                val requestedChapter=parsedReference?.chapter
-                val requestedVerse=parsedReference?.startingVerse
-                val targetBook=parsedReference?.let { parsed ->
-                    books.firstOrNull { it.name.equals(parsed.bookName,true) }
-                }
-                if(current==null) {
-                    notice="Install a Bible translation before opening this reading-plan passage."
-                } else if(targetBook==null || requestedChapter==null || requestedChapter !in 1..targetBook.chapterCount) {
-                    notice="Could not match "+reference+" to a book in the installed translation."
-                } else {
-                    selectedBook=targetBook
-                    chapter=requestedChapter
-                    readerFocusVerse=requestedVerse
-                    verses=database.readChapter(current.id,targetBook.id,requestedChapter)
-                    searchResults=emptyList()
-                    notice="Opened "+reference+" in "+current.abbreviation+". Read the full chapter and focus on the listed verses."
-                }
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                BundledBibleInstaller.installIfMissing(context,database)
+                database.listTranslations()
             }
-        )
-        return
-    }
-
-    LaunchedEffect(selectedTranslation?.id,selectedBook?.id,chapter) {
-        selectedVerseNumber=null
-        selectedTranslation?.let{readingPrefs.edit().putString("translation_id",it.id).apply()}
-        selectedBook?.let{readingPrefs.edit().putString("book_id",it.id).apply()}
-        readingPrefs.edit().putInt("chapter",chapter).apply()
+        }
+        result.onSuccess { loaded ->
+            translations=loaded
+            selectedTranslation=loaded.firstOrNull{it.id==readingPrefs.getString("translation_id",null)} ?: loaded.firstOrNull()
+            compareTranslation=loaded.firstOrNull{it.id!=selectedTranslation?.id}
+            books=selectedTranslation?.let{database.listBooks(it.id)}.orEmpty()
+            selectedBook=books.firstOrNull{it.id==readingPrefs.getString("book_id",null)} ?: books.firstOrNull()
+            chapter=readingPrefs.getInt("chapter",1).coerceIn(1,selectedBook?.chapterCount ?: 1)
+            verses=if(selectedTranslation!=null && selectedBook!=null)
+                withContext(Dispatchers.IO) { database.readChapter(selectedTranslation!!.id,selectedBook!!.id,chapter) }
+                else emptyList()
+            notice=if(selectedTranslation!=null) "Your Bible is ready for offline reading."
+                else "This build does not yet contain the starter Bible pack."
+        }.onFailure { error ->
+            notice="Bible setup could not finish: "+(error.message ?: "Please try again.")
+        }
+        busy=false
     }
 
     fun refresh() {
