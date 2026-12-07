@@ -508,11 +508,15 @@ class MainActivity : ComponentActivity() {
                                 val incomingPeerIds = packetIds?.let { array ->
                                     (0 until array.length()).map { array.optString(it) }
                                 }.orEmpty()
+                                val adminArray = packet.optJSONArray("adminPeerIds")
+                                val incomingAdmins = adminArray?.let { array ->
+                                    (0 until array.length()).map { array.optString(it) }
+                                } ?: group?.adminPeerIds.orEmpty()
                                 val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
                                 group != null && CommunityRosterPolicy.mayAcknowledgeRosterUpdate(
                                     packetOwnerId, senderPeerId, incomingPeerIds, localPeerId,
                                     group.ownerPeerId, group.memberPeerIds
-                                )
+                                ) && CommunityAdminPolicy.validAdminRoster(packetOwnerId, incomingAdmins, incomingPeerIds.toSet())
                             }
                             "group_read_receipt" -> {
                                 group != null && ChatPrivacyPolicy.normalizePeerId(senderPeerId) == ChatPrivacyPolicy.normalizePeerId(packet.optString("readerPeerId")) &&
@@ -3471,6 +3475,7 @@ class MainActivity : ComponentActivity() {
                     .put("members", JSONArray(it.members))
                     .put("ownerPeerId", it.ownerPeerId)
                     .put("memberPeerIds", JSONArray(it.memberPeerIds))
+                    .put("adminPeerIds", JSONArray(it.adminPeerIds))
             ) }
             val messages = JSONArray()
             communityMessages.takeLast(300).forEach { message ->
@@ -3525,12 +3530,14 @@ class MainActivity : ComponentActivity() {
                                 val item = array.getJSONObject(i)
                                 val members = item.optJSONArray("members") ?: JSONArray()
                                 val memberPeerIds = item.optJSONArray("memberPeerIds") ?: JSONArray()
+                                val adminPeerIds = item.optJSONArray("adminPeerIds") ?: JSONArray()
                                 add(CommunityGroup(
                                     item.getString("code"),
                                     item.optString("name"),
                                     (0 until members.length()).map { members.optString(it) },
                                     item.optString("ownerPeerId"),
-                                    (0 until memberPeerIds.length()).map { memberPeerIds.optString(it) }
+                                    (0 until memberPeerIds.length()).map { memberPeerIds.optString(it) },
+                                    (0 until adminPeerIds.length()).map { adminPeerIds.optString(it) }
                                 ))
                             }
                         }
@@ -3720,6 +3727,9 @@ class MainActivity : ComponentActivity() {
             return
         }
         val updated = CommunityGroupPolicy.removeMember(group, localPeerId, normalizedTarget)
+            ?.let { changed -> changed.copy(adminPeerIds = changed.adminPeerIds.filterNot {
+                ChatPrivacyPolicy.normalizePeerId(it) == normalizedTarget
+            }) }
         if (updated == null) {
             communityNotice = "Only the group owner can remove a member, and the owner cannot remove themselves."
             return
@@ -3778,6 +3788,7 @@ class MainActivity : ComponentActivity() {
             .put("ownerPeerId", group.ownerPeerId)
             .put("members", JSONArray(group.members))
             .put("memberPeerIds", JSONArray(group.memberPeerIds))
+            .put("adminPeerIds", JSONArray(group.adminPeerIds))
         // A roster contains private membership metadata. Send only to authenticated
         // stable identities already recorded in this group's member roster.
         // A successful result means every requested trusted recipient was queued.
@@ -3954,7 +3965,15 @@ class MainActivity : ComponentActivity() {
                         val validatedIds = if (claimedOwner == senderId && owner != null) {
                             CommunityRosterPolicy.validateRoster(owner, senderId, incomingIds, localId)
                         } else null
-                        if (validatedIds != null) {
+                        val adminArray = packet.optJSONArray("adminPeerIds")
+                        val incomingAdmins = adminArray?.let { array ->
+                            (0 until array.length()).map { array.optString(it) }
+                        } ?: old.adminPeerIds.filter { admin ->
+                            validatedIds?.any { ChatPrivacyPolicy.normalizePeerId(it) == ChatPrivacyPolicy.normalizePeerId(admin) } == true
+                        }
+                        if (validatedIds != null &&
+                            CommunityAdminPolicy.validAdminRoster(owner.orEmpty(), incomingAdmins, validatedIds.toSet())
+                        ) {
                             val namesArray = packet.optJSONArray("members") ?: JSONArray()
                             val members = (0 until namesArray.length()).map { namesArray.optString(it) }
                                 .filter { it.isNotBlank() }.distinct()
@@ -3962,7 +3981,8 @@ class MainActivity : ComponentActivity() {
                             communityGroups[i] = old.copy(
                                 members = members,
                                 ownerPeerId = owner.orEmpty(),
-                                memberPeerIds = validatedIds
+                                memberPeerIds = validatedIds,
+                                adminPeerIds = incomingAdmins
                             )
                             if (persistCommunityData()) {
                                 if (firstCoordinator) {
@@ -7190,7 +7210,8 @@ internal data class CommunityGroup(
     val name: String,
     val members: List<String>,
     val ownerPeerId: String = "",
-    val memberPeerIds: List<String> = emptyList()
+    val memberPeerIds: List<String> = emptyList(),
+    val adminPeerIds: List<String> = emptyList()
 )
 internal data class CommunityChatMessage(
     val id: String,
