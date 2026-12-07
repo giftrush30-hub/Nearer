@@ -28,4 +28,4 @@ No APK is required to take a screenshot from an app that is already installed. T
 - The browser cannot run Bluetooth, Wi-Fi Direct, Android media pickers, notifications or file transfers.
 
 ## Current coverage
-The manifest lists onboarding, home, Share, File Centre, nearby connection, Messaging, People, conversation, Studio, movie editor, Library, Bible reader, Movies, Business Centre, Wallet, Games and Health Scanner. A listed screen is not considered captured until its genuine device screenshot is committed and validated.
+The manifest lists onboarding, home, Share, File Centre, Receive, nearby connection, Messaging, People, conversation, Studio, movie editor, Library, Bible reader, Movies, Business Centre, Wallet, Games and Health Scanner. On feature branches, the preview reads that branch's inventory and source paths; it still displays a screen as an exact visual only after a genuine native screenshot has been captured and reviewed. A listed screen is not considered captured until its genuine device screenshot is committed and validated.
