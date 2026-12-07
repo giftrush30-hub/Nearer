@@ -32,6 +32,11 @@ class ChatExpiryEnvelopeTest {
         assertTrue(ChatExpiryEnvelope.decode(encoded, 5_000L)!!.alreadyExpired)
     }
 
+    @Test fun rejectsExpiryBeyondSupportedHorizon() {
+        val farFuture = ChatExpiryEnvelope.encode("message", Long.MAX_VALUE)!!
+        assertNull(ChatExpiryEnvelope.decode(farFuture, 1_000L))
+    }
+
     @Test fun rejectsMalformedOrOversizedEnvelopes() {
         assertNull(ChatExpiryEnvelope.decode("NR_EXPIRY_V1:nope:hello", 1L))
         assertNull(ChatExpiryEnvelope.decode("NR_EXPIRY_V1:10:", 1L))
