@@ -204,4 +204,70 @@ class OpenSendHttpServerTest {
         }
     }
 
+    @Test
+    fun malformedHttpRequestLineIsRejected() {
+        withRawServer { info ->
+            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/2\\r\\nHost: localhost\\r\\n\\r\\n")
+            assertTrue(response.startsWith("HTTP/1.1 400 Bad Request"))
+        }
+    }
+
+    @Test
+    fun malformedHttpHeaderIsRejected() {
+        withRawServer { info ->
+            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/1.1\\r\\nnot-a-header\\r\\n\\r\\n")
+            assertTrue(response.startsWith("HTTP/1.1 400 Bad Request"))
+        }
+    }
+
+    @Test
+    fun oversizedHttpHeaderBlockIsRejected() {
+        withRawServer { info ->
+            val headers = buildString {
+                append("Host: localhost\\r\\n")
+                repeat(64) { append("X-Test: value\\r\\n") }
+                append("\\r\\n")
+            }
+            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/1.1\\r\\n$headers")
+            assertTrue(response.startsWith("HTTP/1.1 431 Request Header Fields Too Large"))
+        }
+    }
+
+    @Test
+    fun incompleteHttpHeaderBlockIsRejected() {
+        withRawServer { info ->
+            val response = rawRequest(
+                info.port,
+                "GET /?token=${info.accessToken} HTTP/1.1\\r\\nHost: localhost\\r\\n",
+                finishRequest = true
+            )
+            assertTrue(response.startsWith("HTTP/1.1 400 Bad Request"))
+        }
+    }
+
+    private fun withRawServer(block: (OpenSendServerInfo) -> Unit) {
+        val folder = kotlin.io.path.createTempDirectory(prefix = "nearer-opensend-raw").toFile()
+        val file = File(folder, "sample.txt").apply { writeText("test") }
+        val server = OpenSendHttpServer(
+            listOf(OpenSendFile(id = "raw-test", displayName = "sample.txt", file = file)),
+            accessToken = "z".repeat(32)
+        )
+        try {
+            block(server.start())
+        } finally {
+            server.close()
+            folder.deleteRecursively()
+        }
+    }
+
+    private fun rawRequest(port: Int, request: String, finishRequest: Boolean = false): String {
+        java.net.Socket("127.0.0.1", port).use { socket ->
+            socket.soTimeout = 3_000
+            socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
+            socket.getOutputStream().flush()
+            if (finishRequest) socket.shutdownOutput()
+            return socket.getInputStream().bufferedReader(Charsets.UTF_8).readText()
+        }
+    }
+
 }
