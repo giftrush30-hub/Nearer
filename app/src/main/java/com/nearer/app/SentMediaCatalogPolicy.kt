@@ -25,7 +25,8 @@ internal object SentMediaCatalogPolicy {
         val parsed = runCatching { java.net.URI(uri) }.getOrNull() ?: return null
         if (parsed.scheme != "content" || parsed.isOpaque) return null
         if (uri.length > 2_048 || displayName.isBlank() || displayName.length > 140 ||
-            displayName.any { Character.isISOControl(it) } || sizeBytes < 0L || timestamp <= 0L) return null
+            displayName.any { Character.isISOControl(it) || it == '/' || it == '\\' } ||
+            sizeBytes < 0L || timestamp <= 0L) return null
         val safeMime = mimeType?.takeIf { it.length <= 120 && !it.contains('\n') && !it.contains('\r') }
         val safeConversation = conversationId?.takeIf {
             it.isNotBlank() && it.length <= 128 && it.none { ch -> Character.isISOControl(ch) }
