@@ -354,19 +354,36 @@ internal fun StudioFilament3DPreview(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("‹  BACK", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("3D SCENE STUDIO", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("‹  Back", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("3D Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Bring a 3D character or scene to life", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Import a glTF 2.0 binary model (.glb). Rotate and zoom with your fingers. Embedded animations work offline; the selected animation is also used when you export your movie.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        Text("This window helps you set up characters and movement. To see opacity, masks and blend modes over your actual video, open the full movie preview below. It uses the same 3D movie effect as export.", color = Gold, fontSize = 10.sp, lineHeight = 15.sp)
+        Text("Bring a character into your scene", color = White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Choose a 3D character file, then use your fingers to turn it and move around the preview. Supported model animations can play without internet.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("A simple way to build your scene", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("1" to "Choose", "2" to "Place", "3" to "Adjust", "4" to "Preview").forEach { (number, label) ->
+                        Surface(color = Midnight, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
+                            Column(Modifier.padding(vertical = 9.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(number, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(label, color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+                Text("Your character setup is kept on this phone. Heavy scenes may need more memory and can run differently on older phones.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            }
+        }
+        Text("This is the character setup preview. To see opacity, masks and blend modes over your actual video, open the full movie preview below. Check the movie preview before exporting.", color = Gold, fontSize = 11.sp, lineHeight = 16.sp)
         if (onMoviePreview != null && sceneActors.isNotEmpty()) {
             Button(
                 onClick = onMoviePreview,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
             ) {
-                Text("PREVIEW 3D LOOK IN THE MOVIE", fontWeight = FontWeight.ExtraBold)
+                Text("Preview this character in my movie", fontWeight = FontWeight.Bold)
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().height(320.dp)) {
@@ -399,7 +416,7 @@ internal fun StudioFilament3DPreview(
         Text(status, color = Mint, fontSize = 11.sp, lineHeight = 16.sp)
         Button(onClick = { addActorAfterPicker = false; picker.launch(arrayOf("model/gltf-binary", "application/octet-stream")) },
             modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
-            Text(if (selectedModelUri == null) "CHOOSE 3D CHARACTER (.GLB)" else "REPLACE SELECTED CHARACTER", fontWeight = FontWeight.ExtraBold)
+            Text(if (selectedModelUri == null) "Choose a 3D character" else "Replace selected character", fontWeight = FontWeight.Bold)
         }
         Button(
             onClick = { addActorAfterPicker = true; picker.launch(arrayOf("model/gltf-binary", "application/octet-stream")) },
@@ -407,7 +424,7 @@ internal fun StudioFilament3DPreview(
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
         ) {
-            Text("ADD ANOTHER CHARACTER · ${sceneActors.size}/7")
+            Text("＋ Add another character · ${sceneActors.size}/7")
         }
         if (sceneActors.isNotEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -415,7 +432,7 @@ internal fun StudioFilament3DPreview(
                     Modifier.padding(10.dp).height(170.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("CHARACTER DEPTH ORDER · ↑ ↓ TO REORDER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Arrange characters · move forward or back", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     sceneActors.forEach { actor ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Button(

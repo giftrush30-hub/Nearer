@@ -1237,13 +1237,37 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("VIDEO TIMELINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("‹  Studio", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+            Text("Movie Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Shape the story.", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Arrange up to 12 clips in sequence. Trim each one, preview the ordered reel and optionally add a looping music bed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        Text("● TIMELINE AUTO-SAVED ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text("Start with the simple movie tools. Extra effects and technical controls are optional.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Text("Let’s make your movie.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Put your videos and photos in order, trim the parts you want, add sound and preview your movie as you build it.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text("● Your edits are saved on this phone", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text("Start with the simple tools. Explore extra effects whenever you feel ready. Your original media stays untouched; your finished movie is saved separately.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("A simple way to make your movie", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("1" to "Add media", "2" to "Arrange", "3" to "Preview", "4" to "Save").forEach { (number, label) ->
+                        Surface(
+                            color = Midnight,
+                            shape = RoundedCornerShape(11.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(
+                                Modifier.padding(vertical = 9.dp, horizontal = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(number, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(label, color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                Text("You can go back and change any step. NeaRer keeps your edit on this phone as you work.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(13.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(9.dp),
@@ -1255,18 +1279,18 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     enabled = timelineHistoryRevision >= 0 && (timelineHistory.canUndo || currentTimelineUndoSnapshot != timelineHistoryBaseline),
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint, disabledContainerColor = Midnight, disabledContentColor = Muted)
-                ) { Text("↶ UNDO", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("↶ Undo", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                 Button(
                     onClick = { redoTimelineEdit() },
                     enabled = timelineHistoryRevision >= 0 && currentTimelineUndoSnapshot == timelineHistoryBaseline && timelineHistory.canRedo,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold, disabledContainerColor = Midnight, disabledContentColor = Muted)
-                ) { Text("REDO ↷", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("Redo ↷", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("QUICK LOOKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("Quick looks", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("cinema", "blockbuster", "warm").mapNotNull { StudioCinematicLookCatalog.find(it) }.forEach { look ->
                         Button(onClick = {
@@ -1287,12 +1311,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
         ) {
-            Text(if (advancedTools) "HIDE ADVANCED TOOLS" else "SHOW ADVANCED TOOLS")
+            Text(if (advancedTools) "Hide advanced tools" else "Show advanced tools")
         }
         if (advancedTools || brightness != 0f || contrast != 0f || saturation != 0f) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("COLOUR LAB  ·  LIVE PREVIEW + EXPORT", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                Text("Colour and picture", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Fine-tune the look of your whole sequence. These same adjustments are used in the preview and final render.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Text("READY-MADE LOOKS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 StudioCinematicLookCatalog.all.chunked(3).forEach { lookRow ->
@@ -1325,7 +1349,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         if (advancedTools || chromaKeyEnabled) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("GREEN SCREEN / BACKGROUND REPLACEMENT", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Replace the background", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Remove a green or blue studio backdrop with an offline GPU keyer, soften the edge and reduce colour spill. Choose a replacement image or video underneath your subject.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Button(onClick = { chromaKeyEnabled = !chromaKeyEnabled; exported = null },
                     modifier = Modifier.fillMaxWidth(),
@@ -1380,7 +1404,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("MANUAL SUBJECT MASK & TRANSFORM", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Select and adjust part of the picture", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Place an oval mask over a person or object yourself. This uses ordinary graphics—no automatic person detection or AI. Choose a background to see through the masked area.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Button(
                     onClick = { manualMaskEnabled = !manualMaskEnabled; exported = null },
@@ -1595,7 +1619,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("TEXT & CAPTION OVERLAY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                Text("Titles and captions", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Add a title, subtitle or creator tag. It appears in both the live preview and the exported clips.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 androidx.compose.material3.OutlinedTextField(
                     value = textOverlay.text,
@@ -1643,7 +1667,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("TIMED CAPTION LAYERS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Captions that appear at the right moment", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("${captionLayers.size}/4", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Build captions that appear only during selected moments of a clip. Each layer has its own clip, in/out timing, colour and screen position.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
@@ -1741,7 +1765,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("MOVIE PLAYHEAD", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Move through your movie", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("${formatStudioTimelineTime(previewTimelinePositionMs)} / ${formatStudioTimelineTime(movieDurationForScrub)}",
                             color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
@@ -1781,7 +1805,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             Text("+ 1 FRAME", fontSize = 9.sp)
                         }
                     }
-                    Text("Frame stepping uses the source video cadence (${previewFrameRate} fps); nearby clip joins snap into place.", color = Muted, fontSize = 9.sp)
+                    Text("Drag the slider to choose a moment. Use the buttons to move one frame at a time (${previewFrameRate} fps).", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
             }
             Box(Modifier.fillMaxWidth().height(190.dp)) {
@@ -1809,7 +1833,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("CLIP TRANSITIONS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("How clips change from one to the next", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Choose a clean cut, fade through black, or a real overlapping crossfade. Crossfade blends the outgoing and incoming pictures and fades their original clip audio.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(StudioVideoTransitionStyle.CUT, StudioVideoTransitionStyle.FADE_TO_BLACK, StudioVideoTransitionStyle.CROSSFADE).forEach { style ->
@@ -1837,7 +1861,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         if (advancedTools || selectedParticlePreset != null) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("OFFLINE PARTICLE EFFECTS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Fire, smoke, sparks and light effects", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Add a ready-made fire, smoke, explosion, sparks or lightning effect. It follows the clip timeline and is included in preview and export.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 val particleOptions = listOf(
                     null to "OFF",
@@ -1870,8 +1894,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("EDIT SEQUENCE", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("${clips.size}/12 CLIPS", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Arrange your clips", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("${clips.size} of 12 clips", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 if (clips.isEmpty()) Text("No clips yet. Choose two or more videos to begin a sequence.", color = Muted, fontSize = 12.sp)
                 clips.forEachIndexed { index, clip ->
@@ -2069,11 +2093,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
                 Button(onClick = { videoPicker.launch(arrayOf("video/*")) }, enabled = clips.size < 12 && !videoTrackLocked, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                    Text("＋  ADD VIDEO CLIPS", fontWeight = FontWeight.Bold)
+                    Text("＋  Add videos", fontWeight = FontWeight.Bold)
                 }
                 Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = clips.size < 12 && !videoTrackLocked, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                    Text("＋  ADD PHOTOS", fontWeight = FontWeight.Bold)
+                    Text("＋  Add photos", fontWeight = FontWeight.Bold)
                 }
                 Button(
                     onClick = { photoMotionEnabled = !photoMotionEnabled; exported = null },
@@ -2092,7 +2116,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("MULTI-TRACK LAYERS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Separate sound and picture layers", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("${multiTrackProject.tracks.size} LANES", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Your picture, music, words and visual adjustments are kept on separate editing lanes. Extra audio lanes play in sync during preview (up to eight simultaneous clips) and are all included in export.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
@@ -2314,7 +2338,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("BACKGROUND MUSIC", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Background music", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text(backgroundName.ifBlank { "Optional · no music selected" }, color = if (backgroundAudio == null) Muted else Mint, fontSize = 11.sp)
                 if (backgroundAudio != null) {
                     Text(
@@ -2335,7 +2359,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("VOICE SOUND · OFFLINE POLISH", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Improve your recorded sound", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Polish the original sound from your video clips. Background music stays unchanged. These ready-made effects work offline and use no AI.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 val voiceOptions = listOf<StudioVocalProfile?>(null) + StudioVocalProfile.values().toList()
                 voiceOptions.chunked(3).forEach { optionRow ->
@@ -2359,7 +2383,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("FINISHED VIDEO QUALITY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Finished movie quality", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Original saves fastest when no edits are applied. Higher output sizes take longer and depend on your phone's encoder.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     StudioExportQuality.values().forEach { quality ->
@@ -2660,7 +2684,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }, enabled = !exporting && freezingClipIndex == null && clips.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight), shape = RoundedCornerShape(14.dp)) {
-            Text(if (exporting) "RENDERING…" else "EXPORT COMPLETE MOVIE", fontWeight = FontWeight.ExtraBold)
+            Text(if (exporting) "Making your movie…" else "Save finished movie", fontWeight = FontWeight.Bold)
         }
         if (exporting) {
             Text(
