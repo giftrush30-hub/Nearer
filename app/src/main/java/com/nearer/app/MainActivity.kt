@@ -5225,6 +5225,25 @@ private fun NeaRerHome(
     var openSendNotice by remember { mutableStateOf("Choose files to create a temporary local Wi-Fi download page.") }
     var openSendManager by remember { mutableStateOf<OpenSendSessionManager?>(null) }
     var openSendPermissionPending by remember { mutableStateOf(false) }
+    var pendingOpenSendFiles by remember { mutableStateOf<List<OpenSendFile>?>(null) }
+
+    val startOpenSendSession: (List<OpenSendFile>) -> Unit = { files ->
+        openSendManager?.close()
+        val manager = OpenSendSessionManager(context)
+        openSendManager = manager
+        manager.start(
+            files = files,
+            onReady = { session ->
+                openSendSession = session
+                openSendNotice = "NeaRer is ready to share. Give the receiver the Wi-Fi details and browser link."
+            },
+            onFailure = { message ->
+                openSendSession = null
+                openSendNotice = message
+                manager.close()
+            }
+        )
+    }
 
     val openSendPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
@@ -5254,21 +5273,7 @@ private fun NeaRerHome(
                 }
                 mainHandler.post {
                     staged.onSuccess { files ->
-                        openSendManager?.close()
-                        val manager = OpenSendSessionManager(context)
-                        openSendManager = manager
-                        manager.start(
-                            files = files,
-                            onReady = { session ->
-                                openSendSession = session
-                                openSendNotice = "OpenSend is ready. Give the receiver the Wi-Fi details and browser link."
-                            },
-                            onFailure = { message ->
-                                openSendSession = null
-                                openSendNotice = message
-                                manager.close()
-                            }
-                        )
+                        startOpenSendSession(files)
                     }.onFailure { error ->
                         openSendNotice = error.localizedMessage ?: "Could not prepare OpenSend files."
                     }
@@ -5278,9 +5283,12 @@ private fun NeaRerHome(
     }
     val openSendPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val shouldPick = openSendPermissionPending
+        val queuedFiles = pendingOpenSendFiles
         openSendPermissionPending = false
-        if (granted && shouldPick) openSendPicker.launch(arrayOf("*/*"))
-        else if (!granted) openSendNotice = "Android's nearby Wi-Fi permission is required to start OpenSend."
+        pendingOpenSendFiles = null
+        if (granted && queuedFiles != null) startOpenSendSession(queuedFiles)
+        else if (granted && shouldPick) openSendPicker.launch(arrayOf("*/*"))
+        else if (!granted) openSendNotice = "Android's nearby Wi-Fi permission is required to start local sharing."
     }
     val pickOpenSendFiles: () -> Unit = {
         val permission = NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
@@ -5289,6 +5297,45 @@ private fun NeaRerHome(
         } else {
             openSendPermissionPending = true
             openSendPermissionLauncher.launch(permission)
+        }
+    }
+    val shareNeaRerOverHotspot: () -> Unit = {
+        val nearer = shareableApps.firstOrNull { it.packageName == context.packageName }
+        if (nearer == null) {
+            openSendNotice = "Load installed apps first, then try Share NeaRer again."
+        } else if (nearer.packageFiles.size != 1) {
+            openSendNotice = "This installed NeaRer copy uses split APK files. A universal single-file release APK is needed for no-app installation on other phones."
+        } else {
+            openSendNotice = "Preparing NeaRer for a private Wi-Fi share…"
+            Thread {
+                val result = runCatching {
+                    val prepared = appCatalog.preparePackage(nearer)
+                    val folder = File(context.cacheDir, "opensend/app").apply {
+                        if (!mkdirs()) throw IllegalStateException("Could not prepare the NeaRer installer.")
+                    }
+                    val apk = File(folder, "NeaRer.apk")
+                    prepared.files.single().copyTo(apk, overwrite = true)
+                    listOf(OpenSendFile(
+                        displayName = "NeaRer.apk",
+                        file = apk,
+                        mimeType = "application/vnd.android.package-archive"
+                    ))
+                }
+                mainHandler.post {
+                    result.onSuccess { files ->
+                        val permission = NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
+                        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
+                            startOpenSendSession(files)
+                        } else {
+                            pendingOpenSendFiles = files
+                            openSendPermissionPending = false
+                            openSendPermissionLauncher.launch(permission)
+                        }
+                    }.onFailure { error ->
+                        openSendNotice = error.localizedMessage ?: "Could not prepare NeaRer for sharing."
+                    }
+                }
+            }.apply { isDaemon = true; start() }
         }
     }
     val loadShareableApps: () -> Unit = {
@@ -5336,22 +5383,38 @@ private fun NeaRerHome(
         val selectedApps = shareableApps.filter { it.packageName in packageNames }
         Thread {
             val result = runCatching {
-                selectedApps.map { app -> AppShareArchive(context).create(appCatalog.preparePackage(app)) }
-                    .map { file -> androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file) }
+                selectedApps.map { app ->
+                    require(app.packageFiles.size == 1) { "This app has split APKs and needs NeaRer on the receiving phone." }
+                    val prepared = appCatalog.preparePackage(app)
+                    val directory = File(context.cacheDir, "appshare/bluetooth").apply { mkdirs() }
+                    val apkName = TransferFileNamePolicy.safeName(app.label).substringBeforeLast('.', app.label) + "-" + UUID.randomUUID().toString().take(8) + ".apk"
+                    val apk = File(directory, apkName)
+                    prepared.files.single().copyTo(apk, overwrite = true)
+                    apk
+                }.map { file -> androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file) }
             }
             mainHandler.post {
                 result.onSuccess { uris ->
                     if (uris.isNotEmpty()) {
-                        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                            type = "application/vnd.nearer.appshare"
-                            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                            clipData = ClipData.newUri(context.contentResolver, "NeaRer app packages", uris.first()).apply {
-                                uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+                        val intent = if (uris.size == 1) {
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "application/vnd.android.package-archive"
+                                putExtra(Intent.EXTRA_STREAM, uris.first())
+                                clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", uris.first())
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        } else {
+                            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                type = "application/vnd.android.package-archive"
+                                putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                                clipData = ClipData.newUri(context.contentResolver, "Android APK files", uris.first()).apply {
+                                    uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+                                }
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
                         }
-                        context.startActivity(Intent.createChooser(intent, "Share app packages"))
-                        appNotice = "App package archive(s) prepared. The receiving Android phone needs NeaRer to verify and install them."
+                        context.startActivity(Intent.createChooser(intent, "Send APK with Bluetooth or another app"))
+                        appNotice = "APK ready. Choose Bluetooth, Quick Share or another nearby sharing app. The receiver must approve Android's installation prompt."
                     }
                 }.onFailure { error ->
                     appNotice = error.localizedMessage ?: "Could not prepare the selected app package(s)."
@@ -5996,6 +6059,7 @@ private fun NeaRerHome(
                     onLoadApps = loadShareableApps,
                     onShareApps = shareAppsNearby,
                     onShareAppsToAnyPhone = shareAppsToAnyPhone,
+                    onShareNeaRerViaHotspot = shareNeaRerOverHotspot,
                     openSendSession = openSendSession,
                     openSendNotice = openSendNotice,
                     onPickOpenSendFiles = pickOpenSendFiles,
