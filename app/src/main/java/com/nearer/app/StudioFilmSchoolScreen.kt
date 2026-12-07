@@ -512,7 +512,7 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                if (selectedLesson == null) "‹  STUDIO" else "‹  ALL LESSONS",
+                if (selectedLesson == null) "‹  Studio" else "‹  All lessons",
                 color = Mint,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -523,7 +523,7 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
                     } else onBack()
                 }.padding(vertical = 8.dp)
             )
-            Text("WORKS WITHOUT DATA", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("Works offline", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
 
         if (selectedLesson == null) {
@@ -559,24 +559,28 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
                 val isDone = lesson.id in completed.value
                 Surface(
                     color = Panel,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth().clickable {
                         selectedLessonId = lesson.id
                         stepIndex = 0
                     }
                 ) {
-                    Row(
-                        Modifier.padding(15.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(if (isDone) "✓" else "${index + 1}", color = if (isDone) Mint else Gold, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            StudioFilmSchoolIllustration(lesson.id, Modifier.fillMaxWidth().height(92.dp))
-                            Text(lesson.title, color = White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(lesson.summary, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        StudioFilmSchoolIllustration(lesson.id, Modifier.fillMaxWidth().height(112.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(color = Midnight, shape = RoundedCornerShape(9.dp)) {
+                                Text(if (isDone) "✓" else "LESSON ${index + 1}", color = if (isDone) Mint else Gold,
+                                    fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(lesson.title, color = White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("${lesson.steps.size} short steps · Practice included", color = Muted, fontSize = 10.sp)
+                            }
+                            Text(if (isDone) "Done" else "Start  ›", color = if (isDone) Mint else Gold,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text(if (isDone) "DONE" else "OPEN", color = if (isDone) Mint else Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(lesson.summary, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 }
             }
@@ -586,13 +590,13 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
             StudioFilmSchoolIllustration(selectedLesson.id, Modifier.fillMaxWidth().height(176.dp))
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("STEP ${stepIndex + 1} OF ${selectedLesson.steps.size}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Step ${stepIndex + 1} of ${selectedLesson.steps.size}", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(selectedLesson.steps[stepIndex], color = White, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("TRY IT YOURSELF", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Try it yourself", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(selectedLesson.practice, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 }
             }
