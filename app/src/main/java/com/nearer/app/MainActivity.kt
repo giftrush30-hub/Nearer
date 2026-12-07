@@ -4530,7 +4530,10 @@ class MainActivity : ComponentActivity() {
                 ?.let { nearbyTransport?.stableIdentityForEndpoint(it) }
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
         val targetPeerForBlockCheck = expectedPeerId ?: selectedMeshRecipientId
-        if (isBlockedChatPeer(targetPeerForBlockCheck)) {
+        // A group share has several independent recipients. Do not let the first
+        // connected endpoint decide whether every other group member can receive it;
+        // each recipient is checked again individually immediately before dispatch.
+        if (!groupShareRequested && isBlockedChatPeer(targetPeerForBlockCheck)) {
             chatNotice = "This person is blocked. Unblock them before sending files."
             return
         }
@@ -4612,11 +4615,19 @@ class MainActivity : ComponentActivity() {
                 if (selectedForNearby) {
                     if (pendingGroupShareEndpoints.isNotEmpty()) {
                         val endpoints = pendingGroupShareEndpoints.distinct()
-                        val activeEndpoints = endpoints.filter { it in connectedNearbyPeers }
+                        val connectedEndpoints = endpoints.filter { it in connectedNearbyPeers }
+                        val blockedEndpoints = connectedEndpoints.filter { endpoint ->
+                            isBlockedChatPeer(nearbyTransport?.stableIdentityForEndpoint(endpoint))
+                        }.toSet()
+                        val activeEndpoints = connectedEndpoints.filterNot { it in blockedEndpoints }
                         groupShareProgress.clear()
                         endpoints.forEach { endpoint ->
                             val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
-                            val status = if (endpoint in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
+                            val status = when {
+                                endpoint in blockedEndpoints -> "Not sent: blocked"
+                                endpoint in activeEndpoints -> "Getting files ready"
+                                else -> "Not sent: phone disconnected"
+                            }
                             groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status, endpointId = endpoint)
                         }
                         val results = nearbyTransport?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
