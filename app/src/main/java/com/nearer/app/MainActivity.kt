@@ -454,6 +454,9 @@ class MainActivity : ComponentActivity() {
                     } else if (body.startsWith("NR_DELETE:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
                         safelyStored = applyIncomingChatDelete(body.removePrefix("NR_DELETE:"), actorPeerId)
+                    } else if (body.startsWith("NR_DELETE_ACK:")) {
+                        val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                        safelyStored = applyIncomingChatDeleteAcknowledgement(body.removePrefix("NR_DELETE_ACK:"), actorPeerId)
                     } else if (body.startsWith("NR_READ_RECEIPT:")) {
                         val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
                         safelyStored = applyIncomingChatReadReceipt(body.removePrefix("NR_READ_RECEIPT:"), actorPeerId)
@@ -590,6 +593,8 @@ class MainActivity : ComponentActivity() {
                         safelyStored = applyIncomingTyping(body.removePrefix("NR_TYPING:"), originPeerId)
                     } else if (body.startsWith("NR_DELETE:")) {
                         safelyStored = applyIncomingChatDelete(body.removePrefix("NR_DELETE:"), originPeerId)
+                    } else if (body.startsWith("NR_DELETE_ACK:")) {
+                        safelyStored = applyIncomingChatDeleteAcknowledgement(body.removePrefix("NR_DELETE_ACK:"), originPeerId)
                     } else if (body.startsWith("NR_READ_RECEIPT:")) {
                         safelyStored = applyIncomingChatReadReceipt(body.removePrefix("NR_READ_RECEIPT:"), originPeerId)
                     } else if (body.startsWith("NR_REACTION:")) {
@@ -2204,6 +2209,7 @@ class MainActivity : ComponentActivity() {
                                     readReceiptSentAt = item.optLong("readReceiptSentAt", 0L).coerceAtLeast(0L),
                                     deletedForEveryone = item.optBoolean("deletedForEveryone", false),
                                     deletedAt = item.optLong("deletedAt", 0L).coerceAtLeast(0L),
+                                    deleteAcknowledgedAt = item.optLong("deleteAcknowledgedAt", 0L).coerceAtLeast(0L),
                                     expiresAtMillis = if (item.isNull("expiresAtMillis")) null else item.optLong("expiresAtMillis", 0L).takeIf { it > 0L },
                                     reactions = item.optJSONObject("reactions")?.let { reactionObject ->
                                         buildMap {
@@ -2812,6 +2818,7 @@ class MainActivity : ComponentActivity() {
             body = "This message was deleted",
             deletedForEveryone = true,
             deletedAt = now,
+            deleteAcknowledgedAt = 0L,
             reactions = emptyMap(),
             replyToMessageId = null,
             replyToPreview = null,
@@ -2836,7 +2843,7 @@ class MainActivity : ComponentActivity() {
             chatNotice = "Deletion could not be queued. The original message was restored on this phone."
             return false
         }
-        chatNotice = "Message deleted for everyone."
+        chatNotice = "Deletion request queued. Waiting for the other phone to confirm."
         return true
     }
 
@@ -2848,9 +2855,9 @@ class MainActivity : ComponentActivity() {
             !ChatReactionPolicy.isValidActor(actorPeerId)
         ) return false
         val index = chatMessages.indexOfFirst { it.id == messageId }
-        if (index < 0) return true
+        if (index < 0) return sendChatDeleteAcknowledgement(messageId, actorPeerId)
         val message = chatMessages[index]
-        if (message.deletedForEveryone) return true
+        if (message.deletedForEveryone) return sendChatDeleteAcknowledgement(messageId, actorPeerId)
         if (!ChatDeletePolicy.canApplyIncoming(
                 message.outgoing, message.conversationId, actorPeerId, message.deletedForEveryone
             )
@@ -2866,10 +2873,49 @@ class MainActivity : ComponentActivity() {
             replyToSender = null
         )
         scrubDeletedMessageQuotes(messageId)
-        if (persistMessages()) return true
+        if (persistMessages()) return sendChatDeleteAcknowledgement(messageId, actorPeerId)
         chatMessages.clear()
         chatMessages.addAll(previousMessages)
         chatNotice = "A deletion arrived but could not be saved. Delivery was not confirmed."
+        return false
+    }
+
+    /** Queue a recipient-authenticated acknowledgement only after the local deletion is durable. */
+    private fun sendChatDeleteAcknowledgement(messageId: String, recipientPeerId: String): Boolean {
+        val now = System.currentTimeMillis()
+        val packet = "NR_DELETE_ACK:" + JSONObject()
+            .put("version", 1)
+            .put("messageId", messageId)
+            .put("acknowledgedAt", now)
+            .toString()
+        val queued = nearbyTransport?.sendDurableToPeerIds(packet, setOf(recipientPeerId)) == true
+        if (!queued) chatNotice = "The message was deleted here, but confirmation could not be queued yet."
+        return queued
+    }
+
+    /** Only the original recipient may confirm deletion, and only for its own conversation copy. */
+    private fun applyIncomingChatDeleteAcknowledgement(raw: String, actorPeerId: String): Boolean {
+        val packet = try { JSONObject(raw) } catch (_: Exception) { return false }
+        val messageId = packet.optString("messageId")
+        val acknowledgedAt = packet.optLong("acknowledgedAt", 0L)
+        if (!ChatDeletePolicy.isValidAcknowledgement(packet.optInt("version", 0), messageId, acknowledgedAt) ||
+            !ChatReactionPolicy.isValidActor(actorPeerId)
+        ) return false
+        val index = chatMessages.indexOfFirst { it.id == messageId }
+        if (index < 0) return true
+        val message = chatMessages[index]
+        if (!message.outgoing || !message.deletedForEveryone ||
+            ChatPrivacyPolicy.normalizePeerId(message.conversationId) != ChatPrivacyPolicy.normalizePeerId(actorPeerId)
+        ) return false
+        if (message.deleteAcknowledgedAt > 0L) return true
+        val previous = message
+        chatMessages[index] = message.copy(deleteAcknowledgedAt = acknowledgedAt)
+        if (persistMessages()) {
+            chatNotice = "The other phone confirmed the message deletion."
+            return true
+        }
+        chatMessages[index] = previous
+        chatNotice = "Deletion was confirmed, but NeaRer couldn't save the confirmation on this phone."
         return false
     }
 
@@ -3020,6 +3066,7 @@ class MainActivity : ComponentActivity() {
                     .put("readReceiptSentAt", message.readReceiptSentAt)
                     .put("deletedForEveryone", message.deletedForEveryone)
                     .put("deletedAt", message.deletedAt)
+                    .put("deleteAcknowledgedAt", message.deleteAcknowledgedAt)
                     .put("expiresAtMillis", message.expiresAtMillis ?: JSONObject.NULL)
                     .put("reactions", JSONObject(message.reactions)))
             }
@@ -6915,6 +6962,7 @@ internal data class ChatMessage(
     val readReceiptSentAt: Long = 0L,
     val deletedForEveryone: Boolean = false,
     val deletedAt: Long = 0L,
+    val deleteAcknowledgedAt: Long = 0L,
     val expiresAtMillis: Long? = null
 )
 
