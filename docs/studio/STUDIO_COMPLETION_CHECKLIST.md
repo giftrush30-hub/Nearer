@@ -24,7 +24,7 @@ This is the acceptance checklist for the complete offline-first Studio vision. I
 - [ ] Add titles, captions, subtitles, stickers, shapes and picture-in-picture.
 - [x] Import extra local audio files as independent movie lanes; trim, split, reposition, set per-clip volume/mute, save locally, include them in the bounded undo/redo snapshots and mix all valid lanes into the offline export.
 - [x] Synchronize up to eight simultaneous independent audio preview decoders to the movie playhead; export mixes every valid lane, not only the preview budget.
-- [ ] Add transitions, fades, speed changes, freeze frames and keyframe animation.
+- [ ] Complete transitions, fades, speed changes and keyframe animation. Lossless freeze-frame capture as a still-image clip is implemented; remaining keyframe/advanced animation work stays open.
 - [ ] Support complete project save, reopen, autosave and interruption recovery.
 - [x] Flush the primary local timeline autosave before reporting it saved, and warn separately if the movie-list snapshot cannot be refreshed (PR #484, merged to main).
 - [x] Detect missing local video, photo and music sources and let the user reconnect them without silently discarding edits (PR #473, merged to main).
@@ -140,6 +140,10 @@ PR #499's movie-backed preview route is merged to main as `b33d491ea800e70a8f220
 
 The movie timeline imports additional local audio files as separate lanes and stores them in each movie's multi-track project. Each clip supports move, source trim, split, mute, volume and fade-in/fade-out controls. The synchronized preview applies the same fade envelope as the offline PCM mix used for final MP4 export. Up to eight extra clips can be monitored simultaneously in preview; export is not limited by that preview cap. The legacy background music bed remains separate to avoid double-mixing. Timeline preview stereo pan parity and physical-device listening/A/V acceptance remain open. The feature is offline-only and uses Android local media decoding.
 
+
+## Freeze-frame capture
+
+The movie timeline can capture a lossless PNG still from a selected video clip at the current movie playhead when that playhead is on the clip; otherwise it uses the clip midpoint. The still is appended as a separate freeze-frame image clip with a three-second default duration that can be extended up to 30 seconds, and is excluded from the global gentle-photo-motion effect so it remains truly still. Capture runs off the UI thread, bounds decoded bitmap memory, writes to a temporary file and atomically publishes the PNG into app-private storage. The versioned project codec preserves the freeze-frame type while older project versions default to ordinary photos. Playhead-to-source mapping accounts for clip trims, playback speed and crossfade overlap. Actual codec compatibility, appearance and export quality still require physical-phone validation.
 
 ## PR #510 six-part movie-editor completion batch (merged to main)
 

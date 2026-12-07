@@ -10,7 +10,8 @@ internal data class StudioVideoClipState(
     val inMs: Long,
     val outMs: Long,
     val isImage: Boolean = false,
-    val playbackSpeed: Float = 1f
+    val playbackSpeed: Float = 1f,
+    val isFreezeFrame: Boolean = false
 )
 
 internal data class StudioVideoProjectState(
@@ -38,7 +39,7 @@ internal data class StudioVideoProjectLoadResult(
 
 /** Versioned local timeline codec. Invalid clip entries are skipped safely. */
 internal object StudioVideoProjectCodec {
-    private const val VERSION = 3
+    private const val VERSION = 4
 
     fun encode(project: StudioVideoProjectState): String {
         val root = JSONObject().put("version", VERSION)
@@ -53,7 +54,8 @@ internal object StudioVideoProjectCodec {
                 .put("inMs", clip.inMs.coerceAtLeast(0L))
                 .put("outMs", clip.outMs.coerceAtLeast(0L))
                 .put("isImage", clip.isImage)
-                .put("playbackSpeed", clip.playbackSpeed.coerceIn(0.25f, 4f)))
+                .put("playbackSpeed", clip.playbackSpeed.coerceIn(0.25f, 4f))
+                .put("isFreezeFrame", clip.isFreezeFrame && clip.isImage))
         }
         return root.put("clips", clips).toString()
     }
@@ -84,7 +86,7 @@ internal object StudioVideoProjectCodec {
                     if (duration <= 500L) continue
                     val inMs = item.optLong("inMs", 0L).coerceIn(0L, duration - 500L)
                     val outMs = item.optLong("outMs", duration).coerceIn(inMs + 500L, duration)
-                    add(StudioVideoClipState(uri, item.optString("name", "Video clip"), duration, inMs, outMs, item.optBoolean("isImage", false), item.optDouble("playbackSpeed", 1.0).toFloat().coerceIn(0.25f, 4f)))
+                    add(StudioVideoClipState(uri, item.optString("name", "Video clip"), duration, inMs, outMs, item.optBoolean("isImage", false), item.optDouble("playbackSpeed", 1.0).toFloat().coerceIn(0.25f, 4f), item.optBoolean("isFreezeFrame", false) && item.optBoolean("isImage", false)))
                 }
             }.take(12)
             StudioVideoProjectLoadResult(
