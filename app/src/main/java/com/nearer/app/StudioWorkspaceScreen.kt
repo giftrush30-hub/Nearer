@@ -258,7 +258,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                                 val localFile = if (asset.uri.scheme == "file") File(asset.uri.path.orEmpty()) else null
                                 val openUri = if (localFile != null) androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", localFile) else asset.uri
                                 val mime = context.contentResolver.getType(asset.uri) ?: if (asset.kind == "AUDIO") "audio/mp4" else "*/*"
-                                context.startActivity(Intent(Intent.ACTION_OPEN).setDataAndType(openUri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(openUri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                             }
                         }.padding(8.dp))
                         Text("×", color = Muted, fontSize = 18.sp, modifier = Modifier.clickable {
