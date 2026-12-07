@@ -110,7 +110,7 @@ class OpenSendHttpServer(
                 }
                 val method = parts[0]
                 if (method != "GET" && method != "HEAD") {
-                    respond(output, 405, "Method Not Allowed", "Only GET and HEAD are supported.", "Allow: GET, HEAD\\r\\n")
+                    respond(output, 405, "Method Not Allowed", "Only GET and HEAD are supported.", "Allow: GET, HEAD\r\n")
                     return
                 }
                 val target = parts[1]
