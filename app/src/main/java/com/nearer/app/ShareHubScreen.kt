@@ -207,7 +207,7 @@ internal fun NeaRerShareHub(
                                 when {
                                     connectedPeers.isNotEmpty() -> "${connectedPeers.size} connected"
                                     nearbySearching -> "Finding nearby phones…"
-                                    else -> "Ready • works offline"
+                                    else -> "Nearby search paused"
                                 },
                                 color = if (nearbySearching) ShareGold else ShareMuted,
                                 fontSize = 10.sp,
