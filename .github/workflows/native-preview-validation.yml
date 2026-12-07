@@ -59,3 +59,16 @@ jobs:
           }
           console.log('Validated ' + ids.size + ' screen records and all native source/capture paths.');
           NODE
+
+      - name: Check browser preview JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('preview-web/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+          if (scripts.length !== 1) throw new Error('Expected exactly one inline preview script');
+          if (/<script\\s+src=/i.test(html)) throw new Error('External scripts are not allowed in this static preview');
+          new vm.Script(scripts[0][1], { filename: 'preview-web/index.html' });
+          console.log('Preview JavaScript syntax is valid; no external scripts are loaded.');
+          NODE
