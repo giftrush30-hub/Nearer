@@ -170,12 +170,15 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
 
     // Audition the same bounded 20 ms tempo curve used by export. ExoPlayer reports the
     // source-media playhead, so speedAt() consumes the saved source-time keyframes directly.
+    // Stop polling when no clip preview is selected, and back off while playback is paused.
     LaunchedEffect(previewPlayer, previewUri, finalMixSelected) {
+        if (previewUri == null || finalMixSelected) {
+            previewPlayer.setPlaybackParameters(PlaybackParameters(1f, 1f))
+            return@LaunchedEffect
+        }
         var appliedSpeed = 1f
         while (true) {
-            val activeTrack = if (!finalMixSelected) {
-                previewUri?.let { uri -> tracks.firstOrNull { it.uri == uri } }
-            } else null
+            val activeTrack = tracks.firstOrNull { it.uri == previewUri }
             if (activeTrack != null && previewPlayer.isPlaying) {
                 val sourcePositionMs = previewPlayer.currentPosition.coerceAtLeast(0L)
                 val nextSpeed = StudioTempoAutomationPolicy.speedAt(
@@ -190,7 +193,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                 previewPlayer.setPlaybackParameters(PlaybackParameters(1f, 1f))
                 appliedSpeed = 1f
             }
-            delay(StudioTempoAutomationPolicy.STEP_MS)
+            delay(if (previewPlayer.isPlaying) StudioTempoAutomationPolicy.STEP_MS else 100L)
         }
     }
 
