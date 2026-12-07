@@ -2041,6 +2041,25 @@ private fun PremiumChatsGroupsScreen(
                         }
                     }
 
+                    if (pendingInvites.isNotEmpty()) {
+                        Text("GROUP INVITATIONS", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        pendingInvites.forEach { invite ->
+                            Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(invite.groupName, color = NeaRerPalette.LightTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("Invitation from a verified NeaRer contact · Code ${invite.code}",
+                                        color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { onAcceptInvite(invite.code) }, shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
+                                            Text("Accept", fontWeight = FontWeight.Bold)
+                                        }
+                                        TextButton(onClick = { onDeclineInvite(invite.code) }) { Text("Decline", color = NeaRerPalette.LightTextMuted) }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Text("YOUR GROUPS", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     if (groups.isEmpty()) {
                         Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
@@ -2162,6 +2181,79 @@ private fun PremiumChatsGroupsScreen(
                                     if (CommunityGroupPolicy.canManageGroup(selected, localPeerId) && memberId.isNotBlank() && memberId != selected.ownerPeerId) {
                                         TextButton(onClick = { onRemoveGroupMember(selected.code, memberId) }) {
                                             Text("Remove", color = Color(0xFFB64242), fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            val localRole = CommunityAdminPolicy.roleFor(localPeerId, selected.ownerPeerId, selected.adminPeerIds.toSet())
+                            Text("GROUP TOOLS", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            if (localRole == CommunityAdminPolicy.Role.OWNER || localRole == CommunityAdminPolicy.Role.ADMIN) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    TextButton(onClick = { showPollDialog = true }) { Text("+ Poll", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp) }
+                                    TextButton(onClick = { showEventDialog = true }) { Text("+ Event", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp) }
+                                    Box {
+                                        TextButton(onClick = { inviteMenuExpanded = true }) { Text("Invite", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp) }
+                                        DropdownMenu(expanded = inviteMenuExpanded, onDismissRequest = { inviteMenuExpanded = false }) {
+                                            meshRecipients.filter { peer ->
+                                                selected.memberPeerIds.none { ChatPrivacyPolicy.normalizePeerId(it) == ChatPrivacyPolicy.normalizePeerId(peer.peerId) }
+                                            }.forEach { peer ->
+                                                DropdownMenuItem(text = { Text(peer.displayName) }, onClick = {
+                                                    onInviteGroupMember(selected.code, peer.peerId)
+                                                    inviteMenuExpanded = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            val groupTools = tools.filter { it.groupCode == selected.code }.sortedByDescending { it.createdAtMillis }
+                            if (groupTools.isEmpty()) {
+                                Text("No polls or events yet. The group owner or an admin can add one.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                            }
+                            groupTools.forEach { tool ->
+                                Surface(color = Color(0xFFF2F4F8), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(if (tool.kind == "POLL") "POLL" else "EVENT",
+                                            color = NeaRerPalette.SignatureBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text(tool.title, color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        if (tool.kind == "POLL") {
+                                            tool.options.forEachIndexed { optionIndex, option ->
+                                                val votes = tool.votes.values.count { it == optionIndex }
+                                                val myVote = tool.votes[ChatPrivacyPolicy.normalizePeerId(localPeerId)]
+                                                TextButton(onClick = { onVotePoll(selected.code, tool.id, optionIndex) }, enabled = !tool.closed) {
+                                                    Text((if (myVote == optionIndex) "✓ " else "") + option + " · " + votes,
+                                                        color = if (myVote == optionIndex) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextPrimary,
+                                                        fontSize = 11.sp)
+                                                }
+                                            }
+                                            Text("${tool.votes.size} votes · ${if (tool.closed) "Closed" else "Open"}",
+                                                color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
+                                        } else {
+                                            Text("Starts · " + tool.startsAtMillis?.let {
+                                                java.text.SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(Date(it))
+                                            }.orEmpty(), color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
+                                            val myRsvp = tool.rsvps[ChatPrivacyPolicy.normalizePeerId(localPeerId)]
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                listOf("yes", "maybe", "no").forEach { answer ->
+                                                    TextButton(onClick = { onRsvpEvent(selected.code, tool.id, answer) }, enabled = !tool.closed) {
+                                                        Text((if (myRsvp == answer) "✓ " else "") + answer.replaceFirstChar { it.uppercase() },
+                                                            color = if (myRsvp == answer) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextPrimary,
+                                                            fontSize = 10.sp)
+                                                    }
+                                                }
+                                            }
+                                            Text("${tool.rsvps.size} responses · ${if (tool.closed) "Closed" else "Open"}",
+                                                color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
+                                        }
+                                        if (!tool.closed && (localRole == CommunityAdminPolicy.Role.OWNER || localRole == CommunityAdminPolicy.Role.ADMIN)) {
+                                            TextButton(onClick = { onCloseTool(selected.code, tool.id) }) {
+                                                Text("Close", color = Color(0xFFB64242), fontSize = 10.sp)
+                                            }
                                         }
                                     }
                                 }
