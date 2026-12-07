@@ -1942,8 +1942,11 @@ class MainActivity : ComponentActivity() {
         val ownerId = ChatPrivacyPolicy.normalizePeerId(transport.localIdentityId()) ?: return
         val prefs = getSharedPreferences("nearer_chat_privacy", Context.MODE_PRIVATE)
         val previouslyShared = prefs.getStringSet("profile_shared_peer_ids", emptySet()).orEmpty()
-        val connectedVerified = transport.connectedPeersSnapshot()
-            .mapNotNull { ChatPrivacyPolicy.normalizePeerId(it.stablePeerId) }.toSet()
+        val connectedPeers = transport.connectedPeersSnapshot()
+        val connectedById = connectedPeers.mapNotNull { peer ->
+            ChatPrivacyPolicy.normalizePeerId(peer.stablePeerId)?.let { it to peer.endpointId }
+        }.toMap()
+        val connectedVerified = connectedById.keys
         val candidates = (connectedVerified + previouslyShared.mapNotNull(ChatPrivacyPolicy::normalizePeerId)).toSet()
         val blocked = blockedChatPeerIds()
         val revision = (prefs.getLong("profile_revision", 0L) + 1L).coerceAtLeast(1L)
@@ -1973,7 +1976,13 @@ class MainActivity : ComponentActivity() {
                     photoVisible = photoAllowed
                 )
             ) ?: return@forEach
-            if (transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))) {
+            val queued = if (TrustedPeerKeyStore.hasPinnedPeer(this, peerId)) {
+                transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))
+            } else {
+                val endpoint = connectedById[peerId]
+                endpoint != null && transport.send("NR_PROFILE:$payload", UUID.randomUUID().toString(), endpoint)
+            }
+            if (queued) {
                 if (photoAllowed || aboutAllowed) sharedAfterQueue.add(peerId)
                 else sharedAfterQueue.remove(peerId)
             }
