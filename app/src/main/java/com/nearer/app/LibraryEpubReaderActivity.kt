@@ -82,7 +82,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
             text = "‹"
             textSize = 25f
             contentDescription = "Back to Library"
-            setTextColor(AndroidColor.rgb(105, 224, 192))
+            setTextColor(AndroidColor.rgb(255, 209, 45))
             setPadding(0, dp(4), dp(12), dp(4))
             setOnClickListener { finish() }
         }
