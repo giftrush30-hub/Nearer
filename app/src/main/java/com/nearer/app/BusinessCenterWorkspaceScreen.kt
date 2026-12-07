@@ -85,7 +85,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     var availability by remember { mutableStateOf("AVAILABLE") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var profileSaved by remember { mutableStateOf(businessName.isNotBlank()) }
-    // Catalogue JSON is bounded, but decoding it during composition still blocks first entry.
+    // The saved product and service list is limited in size, but reading it during this screen still slows the first opening.
     // Keep the catalogue read-only until its saved data has been safely restored off the UI thread.
     val rawDrafts = remember(context) { prefs.getString("drafts", "[]") }
     var catalogueLoading by remember(context) { mutableStateOf(true) }
@@ -240,13 +240,13 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("‹  MORE", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("LOCAL BUSINESS DESK", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("YOUR BUSINESS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Text("NEARER BUSINESS", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Your work deserves a beautiful storefront.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Create a business identity and prepare a product or service catalogue—even when you are offline. Your drafts stay on this phone until you choose to share them.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                Text("Show people what your business offers.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Add your business details and list what you sell or do, even without internet. Your saved details stay on this phone until you choose to share them.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 Surface(color = Midnight, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(if (businessName.isBlank()) "YOUR BUSINESS PROFILE" else businessName, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -254,16 +254,16 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                         if (businessCategory.isNotBlank()) Text(businessCategory, color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         if (serviceArea.isNotBlank()) Text("Area · $serviceArea", color = Muted, fontSize = 10.sp)
                         if (businessHours.isNotBlank()) Text("Hours · $businessHours", color = Muted, fontSize = 10.sp)
-                        Text(if (profileSaved) "PROFILE SAVED ON THIS DEVICE" else "PROFILE NOT SAVED YET", color = if (profileSaved) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(if (profileSaved) "BUSINESS DETAILS SAVED" else "BUSINESS DETAILS NOT SAVED", color = if (profileSaved) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("BUSINESS IDENTITY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                TextField(value = businessName, onValueChange = { businessName = it.take(80); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Business or brand name") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
+                Text("ABOUT YOUR BUSINESS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                TextField(value = businessName, onValueChange = { businessName = it.take(80); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Name of your business") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
                 TextField(value = tagline, onValueChange = { tagline = it.take(120); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("What do you offer?") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
-                TextField(value = businessCategory, onValueChange = { businessCategory = it.take(40); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Business category (e.g. Fashion, Food, Repairs)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
-                TextField(value = serviceArea, onValueChange = { serviceArea = it.take(100); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Location or service area (optional)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
-                TextField(value = businessHours, onValueChange = { businessHours = it.take(100); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Business hours (optional)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
-                TextField(value = contact, onValueChange = { contact = it.take(40); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Public contact number (optional)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
+                TextField(value = businessCategory, onValueChange = { businessCategory = it.take(40); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("What kind of business is it? (e.g. clothes, food, repairs)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
+                TextField(value = serviceArea, onValueChange = { serviceArea = it.take(100); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Where do you work? (optional)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
+                TextField(value = businessHours, onValueChange = { businessHours = it.take(100); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("When are you open? (optional)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
+                TextField(value = contact, onValueChange = { contact = it.take(40); profileSaved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Phone number customers can call (optional)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
                 Button(onClick = {
                     prefs.edit()
                         .putString("business_name", businessName.trim())
@@ -276,7 +276,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                     profileSaved = businessName.isNotBlank()
                     statusMessage = "Business identity saved on this phone."
                 }, enabled = businessName.isNotBlank(), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                    Text("Save business identity", fontWeight = FontWeight.Bold)
+                    Text("Save business details", fontWeight = FontWeight.Bold)
                 }
                 Button(onClick = {
                     val card = buildString {
@@ -299,8 +299,8 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
 
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("YOUR CATALOGUE", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("${drafts.size}/${BusinessDraftCodec.MAX_DRAFTS} local listings", color = Muted, fontSize = 10.sp)
+                Text("WHAT YOU SELL OR DO", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("${drafts.size}/${BusinessDraftCodec.MAX_DRAFTS} saved items", color = Muted, fontSize = 10.sp)
             }
             Button(onClick = {
                 if (showEditor) {
@@ -347,14 +347,14 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, catalogueText), "Share business catalogue"))
                 }.onFailure { statusMessage = "Could not share catalogue: ${it.message ?: "unknown error"}" }
             }, enabled = profileSaved && !catalogueLoading && !catalogueReadOnly, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) {
-                Text("Share catalogue summary")
+                Text("Share your business list")
             }
         }
 
         if (showEditor) {
             Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (editingDraftId == null) "CREATE A LISTING" else "EDIT LISTING", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(if (editingDraftId == null) "ADD A PRODUCT OR SERVICE" else "CHANGE THIS ITEM", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     TextField(value = title, onValueChange = { title = it.take(BusinessDraftCodec.MAX_TITLE_LENGTH) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Product or service name") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("PRODUCT", "SERVICE").forEach { item ->
@@ -363,9 +363,9 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                             }
                         }
                     }
-                    TextField(value = itemCategory, onValueChange = { itemCategory = it.take(BusinessDraftCodec.MAX_CATEGORY_LENGTH) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Category (e.g. Fashion, Food, Repairs)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
+                    TextField(value = itemCategory, onValueChange = { itemCategory = it.take(BusinessDraftCodec.MAX_CATEGORY_LENGTH) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("What type of item is it? (e.g. clothes, food, repairs)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
                     TextField(value = price, onValueChange = { price = it.take(BusinessDraftCodec.MAX_PRICE_LENGTH) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Price (e.g. ₦15,000 or Ask for price)") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
-                    Text("AVAILABILITY", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("CAN PEOPLE GET IT NOW?", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("AVAILABLE", "MADE_TO_ORDER", "OUT_OF_STOCK").forEach { state ->
                             Surface(color = if (availability == state) Mint.copy(alpha = 0.18f) else Midnight, shape = RoundedCornerShape(9.dp), modifier = Modifier.weight(1f).clickable { availability = state }) {
@@ -373,7 +373,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                             }
                         }
                     }
-                    TextField(value = description, onValueChange = { description = it.take(BusinessDraftCodec.MAX_DESCRIPTION_LENGTH) }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("Describe what makes this offer useful and special") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
+                    TextField(value = description, onValueChange = { description = it.take(BusinessDraftCodec.MAX_DESCRIPTION_LENGTH) }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("Tell people about this product or service") }, shape = RoundedCornerShape(12.dp), colors = fieldColors())
                     if (imageUri != null) {
                         BusinessDraftPhoto(uri = imageUri!!, modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(14.dp)))
                     }
@@ -412,9 +412,9 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
                     ) {
-                        Text(if (editingDraftId == null) "Save as local draft" else "Update listing", fontWeight = FontWeight.Bold)
+                        Text(if (editingDraftId == null) "Save on this phone" else "Save changes", fontWeight = FontWeight.Bold)
                     }
-                    if (!profileSaved) Text("Save your business identity first so your catalogue has an owner.", color = Gold, fontSize = 10.sp)
+                    if (!profileSaved) Text("Save your business details first.", color = Gold, fontSize = 10.sp)
                 }
             }
         }
@@ -437,19 +437,19 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
         } else if (catalogueReadOnly) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Catalogue protected", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Your saved business list is safe", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("Update NeaRer to a compatible version before changing these saved listings.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         } else if (drafts.isEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Your storefront is waiting", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Create your first product or service listing. You can prepare it now and share it when you are ready.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("Your business list is empty", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Add the first thing you sell or service you offer. You can share it when you are ready.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         } else if (visibleDrafts.isEmpty()) {
-            Text("No listings match this search or filter.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+            Text("No items match your search. Try another word.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
         } else {
             visibleDrafts.forEach { draft ->
                 Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {

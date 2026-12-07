@@ -46,8 +46,8 @@ fun NeaRerWordCatalogueScreen(onBack: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text("NEARER WORD · LANGUAGES", color = Color(0xFFFFD12D), fontWeight = FontWeight.Bold)
-                Text("Scripture library discovery", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("NEARER WORD · BIBLE LANGUAGES", color = Color(0xFFFFD12D), fontWeight = FontWeight.Bold)
+                Text("Find Bible versions", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = onBack) { Text("BACK", color = Color.White) }
         }
@@ -57,13 +57,13 @@ fun NeaRerWordCatalogueScreen(onBack: () -> Unit) {
         )
         OutlinedTextField(
             value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search language or edition") }, singleLine = true
+            label = { Text("Search for a language or Bible version") }, singleLine = true
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { showNigeriaOnly = false }) { Text(if (showNigeriaOnly) "All sources" else "All sources ✓") }
             OutlinedButton(onClick = { showNigeriaOnly = true }) { Text(if (showNigeriaOnly) "Nigeria ✓" else "Nigeria") }
         }
-        Text("${filtered.size} discovery leads · rights review required where shown", color = Color(0xFFA8B6C9), fontSize = 11.sp)
+        Text("${filtered.size} results · some need permission checks", color = Color(0xFFA8B6C9), fontSize = 11.sp)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(filtered, key = { it.country + ":" + it.languageName }) { lead ->
                 Card(
@@ -91,7 +91,7 @@ fun NeaRerWordCatalogueScreen(onBack: () -> Unit) {
                             )
                             TextButton(onClick = {
                                 runCatching { uriHandler.openUri(BibleLanguageCatalogue.bsnCurrentYouVersionPageUrl) }
-                            }) { Text("Check Bible Society of Nigeria source") }
+                            }) { Text("Check Bible Society of Nigeria") }
                         } else {
                             Text(
                                 "Use a faithful, separately verified source pack and keep its name and attribution conditions.",
@@ -99,7 +99,7 @@ fun NeaRerWordCatalogueScreen(onBack: () -> Unit) {
                             )
                             TextButton(onClick = {
                                 runCatching { uriHandler.openUri("https://ebible.org/") }
-                            }) { Text("Open eBible.org source") }
+                            }) { Text("Open eBible.org") }
                         }
                     }
                 }

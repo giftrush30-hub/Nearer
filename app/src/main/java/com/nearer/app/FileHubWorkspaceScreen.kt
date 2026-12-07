@@ -203,16 +203,16 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("‹  MORE", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("LOCAL FILE DESK", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("YOUR PHONE FILES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("NEARER FILE HUB", color = White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Your files. Your folders. One organised place.", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Browse a folder you choose, open files with compatible apps, create folders, rename items and share files. Access stays limited to the folder you select.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("YOUR FILES", color = White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Find and organise your files in one place.", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Choose a folder to view its files. You can open, make, rename and share files and folders. NeaRer only uses the folder you choose.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(onClick = { treePicker.launch(null) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                    Text(if (current == null) "＋  Choose a folder to browse" else "CHANGE ROOT FOLDER", fontWeight = FontWeight.Bold)
+                    Text(if (current == null) "＋  Choose a folder to browse" else "CHOOSE A DIFFERENT FOLDER", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -221,7 +221,7 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(current.name ?: "Selected folder", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(if (listing) "READING FOLDER…" else "${entries.size} ITEMS · USER-GRANTED ACCESS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(if (listing) "OPENING FOLDER…" else "${entries.size} ITEMS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("＋ FOLDER", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { newFolderName = ""; showCreateFolder = true }.padding(8.dp))
@@ -247,8 +247,8 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
                 }
                 listingFailed -> {
                     Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("This folder could not be read", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("Check that Android still allows access, then choose the folder again.", color = Muted, fontSize = 11.sp)
+                        Text("We can't open this folder", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Allow NeaRer to use this folder, then choose it again.", color = Muted, fontSize = 11.sp)
                     }
                 }
                 visibleEntries.isEmpty() -> {
@@ -285,11 +285,11 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
         } else {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Start with a folder", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Select internal storage, an SD card or another folder provider. NeaRer won't scan storage without your permission.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Choose phone storage, an SD card or another folder. NeaRer will only look at folders you choose.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
         }
         if (transferStatus.isNotBlank()) Text(transferStatus, color = Mint, fontSize = 11.sp, lineHeight = 16.sp)
-        Text("Share Hub remains your nearby transfer tool. File Hub is for browsing and organising local files.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        Text("Use Share to send files to nearby phones. Use this page to find and organise files on your phone.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
     }
 
     if (showCreateFolder) {

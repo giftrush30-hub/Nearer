@@ -1109,7 +1109,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         clips.add(StudioVideoClip(uri, name, duration))
                     }
                 }
-            }.onFailure { message = "A selected video could not be read: ${it.message ?: "unsupported video"}" }
+            }.onFailure { message = "We could not open that video: ${it.message ?: "This video may not work here."}" }
         }
         exported = null
     }
@@ -1123,7 +1123,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     } ?: "Photo ${clips.size + 1}"
                     clips.add(StudioVideoClip(uri, name, 5_000L, isImage = true))
                 }
-            }.onFailure { message = "A selected photo could not be read: ${it.message ?: "unsupported image"}" }
+            }.onFailure { message = "We could not open that photo: ${it.message ?: "This picture may not work here."}" }
         }
         exported = null
     }
@@ -1135,7 +1135,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: "Background audio"
             exported = null
-        }.onFailure { message = "Could not access background audio: ${it.message}" }
+        }.onFailure { message = "We could not open the music file: ${it.message}" }
     }
     val additionalAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1179,10 +1179,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         require(saved) { "The new audio lane could not be saved on this phone." }
                         exported = null
                         message = "Added $name as a separate audio lane."
-                    }.onFailure { message = "Could not add that audio lane: ${it.message ?: "unsupported audio"}" }
+                    }.onFailure { message = "We could not add that sound: ${it.message ?: "This sound file may not work here."}" }
                 }
             } else {
-                message = "Choose an audio file such as MP3, M4A or WAV."
+                message = "Choose a sound file such as MP3, M4A or WAV."
             }
         }
     }
@@ -1226,8 +1226,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("MUSIC SOURCE NOT AVAILABLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text("Your movie and edits are still saved. Choose the music file again to reconnect it.", color = Muted, fontSize = 9.sp)
+                        Text("MUSIC FILE NOT FOUND", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Your movie and changes are safe. Choose the music file again to add it back.", color = Muted, fontSize = 9.sp)
                     }
                     Button(onClick = { audioPicker.launch(arrayOf("audio/*")) },
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
@@ -1238,12 +1238,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("VIDEO TIMELINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("MOVIE TIMELINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
-        Text("Shape the story.", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Arrange up to 12 clips in sequence. Trim each one, preview the ordered reel and optionally add a looping music bed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        Text("● TIMELINE AUTO-SAVED ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text("Start with the simple movie tools. Extra effects and technical controls are optional.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Text("Put your movie together.", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Put up to 12 video clips in the order you want. Cut each clip, watch them in order and add music if you like.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("● YOUR CHANGES SAVE ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("Start with the simple tools. You can try extra effects and advanced tools later.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         Surface(color = Panel, shape = RoundedCornerShape(13.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(9.dp),

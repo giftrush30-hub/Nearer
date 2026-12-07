@@ -36,26 +36,26 @@ fun NeaRerWordStudyDetail(
         modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp).heightIn(max=560.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                Text("WORD STUDY",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                Text("WORD MEANING",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
                 TextButton(onClick=onClose) { Text("CLOSE",color=Color(0xFF69E0C0)) }
             }
             Text(surfaceWord,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
             Text(passageReference,color=Color(0xFFA8B6C9),fontSize=11.sp)
             if(entries.isEmpty()) {
-                Text("Original-language mapping is not available for this word in this passage yet. NeaRer will not guess a Greek, Hebrew or Aramaic equivalent.",
+                Text("We do not have a checked meaning from the original Bible language for this word in this verse yet. NeaRer will not guess.",
                     color=Color(0xFFD5DCE7),fontSize=13.sp,lineHeight=19.sp)
             } else {
                 entries.forEachIndexed { index, entry ->
-                    if(index>0) Text("Another original-language link",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                    if(index>0) Text("Another original-language match",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
                     Text(entry.lemma,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
                     Text(entry.transliteration+" · "+entry.language.displayName,color=Color(0xFF69E0C0),fontSize=13.sp)
-                    entry.pronunciation?.let { Text("Pronunciation: "+it,color=Color(0xFFA8B6C9),fontSize=12.sp) }
-                    entry.strongNumber?.let { Text("Strong's: "+it,color=Color(0xFFFFD12D),fontSize=11.sp) }
-                    entry.partOfSpeech?.let { Text("Grammar: "+it,color=Color(0xFFA8B6C9),fontSize=11.sp) }
+                    entry.pronunciation?.let { Text("How to say it: "+it,color=Color(0xFFA8B6C9),fontSize=12.sp) }
+                    entry.strongNumber?.let { Text("Word number: "+it,color=Color(0xFFFFD12D),fontSize=11.sp) }
+                    entry.partOfSpeech?.let { Text("Word type: "+it,color=Color(0xFFA8B6C9),fontSize=11.sp) }
                     Text(entry.gloss,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold)
                     Text(entry.definition,color=Color(0xFFD5DCE7),fontSize=13.sp,lineHeight=19.sp)
                     Text("Source: "+entry.sourceName+" · "+entry.attribution,color=Color(0xFFA8B6C9),fontSize=10.sp)
-                    Text("Licence: "+entry.licenseId,color=Color(0xFFA8B6C9),fontSize=9.sp)
+                    Text("Use rules: "+entry.licenseId,color=Color(0xFFA8B6C9),fontSize=9.sp)
                 }
             }
             Text(BibleWordStudyCopy.CONTEXT_NOTICE,color=Color(0xFFA8B6C9),fontSize=11.sp,lineHeight=16.sp)

@@ -81,9 +81,9 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
     Column(Modifier.fillMaxSize().background(Midnight).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-        Text("AUDIO PLAYER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("PLAYING AUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text(title, color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Text(if (controller == null) "Connecting to background player…" else "Your audio plays from a separate Android media service.", color = Muted, fontSize = 12.sp)
+        Text(if (controller == null) "Connecting to audio…" else "Your audio can keep playing while you use other apps.", color = Muted, fontSize = 12.sp)
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Slider(value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
@@ -105,7 +105,7 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
                 }
             }
         }
-        Text("SLEEP TIMER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("STOP AFTER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf(15, 30, 45, 60).forEach { minutes ->
                 Button(onClick = { timerMinutes = minutes; setSleepTimer(context, minutes) },
@@ -115,7 +115,7 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
         }
         Button(onClick = { timerMinutes = 0; setSleepTimer(context, 0) },
             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Muted)) { Text("Cancel sleep timer") }
-        Text(if (timerMinutes == 0) "No sleep timer set." else "Playback will stop after $timerMinutes minutes. The timer runs in the background service.", color = Muted, fontSize = 11.sp)
+        Text(if (timerMinutes == 0) "No stop time set." else "Your audio will stop after $timerMinutes minutes, even if you use another app.", color = Muted, fontSize = 11.sp)
     }
 }
 

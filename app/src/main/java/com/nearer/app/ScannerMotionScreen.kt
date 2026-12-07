@@ -47,19 +47,19 @@ internal fun ScannerMotionScreen(onBack: () -> Unit) {
     }
     DisposableEffect(Unit) { onDispose { manager.unregisterListener(listener) } }
     Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        Text("MOVEMENT SCANNER", color = NeaRerPalette.Gold, fontSize = 11.sp)
-        Text("Notice how your phone moves", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
-        Text("This short test measures movement picked up by your phone's motion sensor. Keep the phone in the same position and move gently. It does not assess your health, walking ability or balance.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
+        Text("PHONE MOVEMENT CHECK", color = NeaRerPalette.Gold, fontSize = 11.sp)
+        Text("See how your phone moves", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
+        Text("This short test checks how your phone moves. Hold it in one place and move it gently. It does not check your health, walking or balance.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(status, color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
                 reading?.let {
                     Text(it.movementLevel, color = NeaRerPalette.Gold, fontSize = 19.sp)
-                    Text("Movement variation: %.2f m/s²".format(it.movementVariation), color = NeaRerPalette.TextPrimary, fontSize = 14.sp)
-                    Text("Peak variation: %.2f m/s²".format(it.peakVariation), color = NeaRerPalette.TextPrimary, fontSize = 14.sp)
-                    Text("${it.sampleCount} sensor samples over ${it.durationSeconds} seconds", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    Text("Change in movement: %.2f m/s²".format(it.movementVariation), color = NeaRerPalette.TextPrimary, fontSize = 14.sp)
+                    Text("Largest movement change: %.2f m/s²".format(it.peakVariation), color = NeaRerPalette.TextPrimary, fontSize = 14.sp)
+                    Text("${it.sampleCount} readings in ${it.durationSeconds} seconds", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                 }
-                Text("A reading depends on how you hold and move the phone. It is not a clinical measurement.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                Text("The result can change depending on how you hold and move your phone. It is not a medical test.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
             }
         }
         Button(onClick = {
@@ -80,9 +80,9 @@ internal fun ScannerMotionScreen(onBack: () -> Unit) {
                 }
             }
         }, enabled = !collecting, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
-            Text(if (collecting) "MEASURING…" else "TAKE A 10-SECOND READING")
+            Text(if (collecting) "MEASURING…" else "START 10-SECOND CHECK")
         }
         if (collecting) Button(onClick = { manager.unregisterListener(listener); collecting = false; status = "Reading stopped. Start again when you are ready." }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("STOP READING") }
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK TO SCANNERS") }
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK TO CHECKS") }
     }
 }

@@ -49,7 +49,7 @@ class FlashCallScreeningService : CallScreeningService() {
         }
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle("NeaRer Flash • Signal $count/10")
+            .setContentTitle("NeaRer Flash • Message $count of 10")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setOnlyAlertOnce(true)

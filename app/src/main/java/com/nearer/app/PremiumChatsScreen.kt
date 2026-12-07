@@ -164,13 +164,13 @@ internal fun PremiumChatsScreen(
     pendingDeleteForEveryone?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteForEveryone = null },
-            title = { Text("Delete for everyone?") },
-            text = { Text("This removes the message from both phones after the other phone receives the deletion. Only delivered messages can be recalled.") },
+            title = { Text("Delete for both of you?") },
+            text = { Text("This removes the message from both phones after the other phone gets the request. You can only take back messages that were delivered.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (onDeleteMessageForEveryone(target.id) && replyingTo?.id == target.id) replyingTo = null
                     pendingDeleteForEveryone = null
-                }) { Text("Delete for everyone", color = Color(0xFFE6A0A0)) }
+                }) { Text("Delete for both of you", color = Color(0xFFE6A0A0)) }
             },
             dismissButton = { TextButton(onClick = { pendingDeleteForEveryone = null }) { Text("Cancel") } }
         )
@@ -179,7 +179,7 @@ internal fun PremiumChatsScreen(
         AlertDialog(
             onDismissRequest = { pendingDeleteMessage = null },
             title = { Text("Delete this message?") },
-            text = { Text("This removes the message from this phone only. It will still remain on the other person's phone.") },
+            text = { Text("This removes the message from your phone only. The other person will still have it.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (onDeleteMessage(target.id) && replyingTo?.id == target.id) replyingTo = null
@@ -188,7 +188,7 @@ internal fun PremiumChatsScreen(
                         onDraftChange("")
                     }
                     pendingDeleteMessage = null
-                }) { Text("Delete for me", color = Color(0xFFE6A0A0)) }
+                }) { Text("Delete from my phone", color = Color(0xFFE6A0A0)) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteMessage = null }) { Text("Cancel") }
@@ -218,16 +218,16 @@ internal fun PremiumChatsScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("‹  All chats", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable(onClick = onBackToInbox).padding(vertical = 3.dp))
-            Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("YOUR CHATS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Read receipts", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Show when messages are read", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (readReceiptsEnabled) "Show when you have read a message." else "Read receipts are turned off.",
+                        if (readReceiptsEnabled) "Show when you have read a message." else "Show when messages are read are turned off.",
                         color = Muted, fontSize = 10.sp
                     )
                 }
@@ -238,9 +238,9 @@ internal fun PremiumChatsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-            ) { Text("Enable private message alerts", fontSize = 11.sp) }
+            ) { Text("Turn on chat alerts", fontSize = 11.sp) }
             Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Private conversations, closer than ever.", color = Muted, fontSize = 13.sp)
+            Text("Your private chats, all in one place.", color = Muted, fontSize = 13.sp)
         }
 
         Surface(
@@ -321,7 +321,7 @@ internal fun PremiumChatsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Text(activeName ?: "Choose a nearby recipient", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(activeName ?: "Choose someone close by", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
                         Text(
@@ -338,7 +338,7 @@ internal fun PremiumChatsScreen(
 
                 if (meshRecipients.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("SEND TO A TRUSTED RECIPIENT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("CHOOSE WHO TO SEND TO", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Surface(
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
                                 recipientMenuExpanded = true
@@ -408,7 +408,7 @@ internal fun PremiumChatsScreen(
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text("✦", color = Gold, fontSize = 25.sp)
-                                Text(if (selectedRecipientUnavailable) "Conversation saved on this phone" else "A fresh conversation", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(if (selectedRecipientUnavailable) "This chat is saved on your phone" else "Start a new chat", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     when {
                                         selectedRecipientUnavailable -> "This person is offline. Your previous messages remain available here; reconnect when they are nearby to continue."
@@ -511,7 +511,7 @@ internal fun PremiumChatsScreen(
                                                             )
                                                         ) {
                                                             DropdownMenuItem(
-                                                                text = { Text("Delete for everyone") },
+                                                                text = { Text("Delete for both of you") },
                                                                 onClick = {
                                                                     pendingDeleteForEveryone = message
                                                                     expandedMessageActions = null
@@ -519,7 +519,7 @@ internal fun PremiumChatsScreen(
                                                             )
                                                         }
                                                         DropdownMenuItem(
-                                                            text = { Text("Delete for me") },
+                                                            text = { Text("Delete from my phone") },
                                                             onClick = {
                                                                 expandedMessageActions = null
                                                                 pendingDeleteMessage = message
@@ -871,7 +871,7 @@ private fun PremiumChatsInboxScreen(
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("YOUR CHATS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
             Text("Your messages and trusted nearby people, together.", color = Muted, fontSize = 13.sp)
         }

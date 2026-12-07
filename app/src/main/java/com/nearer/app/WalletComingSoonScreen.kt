@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.sp
 internal object WalletComingSoonCopy {
     const val TITLE = "Your NeaRer Wallet"
     const val STATUS = "COMING SOON"
-    const val HEADLINE = "A little more is on the way."
-    const val MESSAGE = "We’re carefully preparing a new way to enjoy more of NeaRer. Your Wallet is taking shape behind the scenes, and we’ll let you know when it’s ready."
-    const val FOOTNOTE = "For now, keep connecting, creating and sharing. The Wallet will open in a future update."
+    const val HEADLINE = "Your Wallet is coming soon."
+    const val MESSAGE = "We are still working on Wallet to make it safe and easy to use. We will let you know when it is ready."
+    const val FOOTNOTE = "For now, you can keep chatting, making things and sharing files. Wallet will be ready in a future update."
 }
 
 /**

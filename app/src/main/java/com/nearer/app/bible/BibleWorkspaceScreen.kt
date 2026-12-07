@@ -142,7 +142,7 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
                 busy=false
                 result.onSuccess {
                     notice="Imported "+it.entries+" original-language entries and "+it.alignments+" verified word mappings."
-                }.onFailure { notice="Word-study data not installed: "+(it.message ?: "unknown error") }
+                }.onFailure { notice="Word meaning file not installed: "+(it.message ?: "unknown error") }
             }
         }
     }
@@ -271,23 +271,23 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
             TextButton(onClick={onBack}) { Text("BACK",color=Color(0xFFFFD12D)) }
         }
         Text("Your Bible library",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-        Text("Private, offline reading after a licensed translation pack is installed.",color=Color(0xFFA8B6C9),fontSize=11.sp)
+        Text("Read without internet after you add a Bible version that is allowed to be shared.",color=Color(0xFFA8B6C9),fontSize=11.sp)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Button(onClick={importerPicker.launch(arrayOf("application/zip","application/x-zip-compressed"))},
-                enabled=!busy) { Text("＋ Install Bible pack") }
-            OutlinedButton(onClick={wordStudyImporterPicker.launch(arrayOf("application/zip","application/x-zip-compressed"))},enabled=!busy) { Text("Word-study data") }
+                enabled=!busy) { Text("＋ Add Bible version") }
+            OutlinedButton(onClick={wordStudyImporterPicker.launch(arrayOf("application/zip","application/x-zip-compressed"))},enabled=!busy) { Text("Word meaning file") }
         }
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick={showJournal=true}) { Text("My notes") }
-            OutlinedButton(onClick={showExtras=true}) { Text("Plans & audio") }
+            OutlinedButton(onClick={showExtras=true}) { Text("Reading plans & audio") }
         }
         OutlinedButton(onClick={showCatalogue=true},modifier=Modifier.fillMaxWidth()) {
             Text("Explore Bible languages")
         }
-        Text("Original-language meanings appear only where a verified word-alignment pack is installed.",color=Color(0xFFA8B6C9),fontSize=10.sp)
+        Text("Meanings from the Bible's original languages appear only when a checked word-link file is added.",color=Color(0xFFA8B6C9),fontSize=10.sp)
         if(busy) CircularProgressIndicator(color=Color(0xFF69E0C0))
         if(translations.isNotEmpty()) {
-            Text("INSTALLED VERSIONS",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
+            Text("BIBLE VERSIONS ON THIS PHONE",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                 translations.forEach { translation ->
                     OutlinedButton(onClick={
@@ -304,8 +304,8 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
         }
         if(translations.size>1 && selectedTranslation!=null) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick={showComparison=false}) { Text("SINGLE",color=if(!showComparison) Color(0xFF69E0C0) else Color.White) }
-                TextButton(onClick={showComparison=true}) { Text("COMPARE VERSIONS",color=if(showComparison) Color(0xFF69E0C0) else Color.White) }
+                TextButton(onClick={showComparison=false}) { Text("ONE VERSION",color=if(!showComparison) Color(0xFF69E0C0) else Color.White) }
+                TextButton(onClick={showComparison=true}) { Text("COMPARE BIBLE VERSIONS",color=if(showComparison) Color(0xFF69E0C0) else Color.White) }
             }
             if(showComparison) {
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -316,7 +316,7 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
             }
         }
         if(books.isNotEmpty() && selectedTranslation!=null) {
-            Text("SOURCE · "+selectedTranslation!!.sourceId+"  |  LICENCE · "+selectedTranslation!!.licenseId,
+            Text("FROM · "+selectedTranslation!!.sourceId+"  |  USE RULES · "+selectedTranslation!!.licenseId,
                 color=Color(0xFFA8B6C9),fontSize=9.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                 OutlinedButton(onClick={
@@ -343,11 +343,11 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
                 }) { Text("+") }
             }
             OutlinedTextField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth(),
-                singleLine=true,label={Text("Search this translation")})
+                singleLine=true,label={Text("Search this Bible version")})
             Button(onClick={
                 searchResults=database.searchVerses(selectedTranslation!!.id,search)
                 notice=searchResults.size.toString()+" matching verses"
-            },enabled=search.isNotBlank()) { Text("Search verses") }
+            },enabled=search.isNotBlank()) { Text("Find verses") }
             val secondaryBook=if(showComparison && compareTranslation!=null)
                 database.listBooks(compareTranslation!!.id).firstOrNull{it.canonicalNumber==selectedBook!!.canonicalNumber}
                 else null
@@ -365,7 +365,7 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
                     modifier=Modifier.weight(1f)
                 )
             } else if(showComparison) {
-                Text("This book is not available in the selected comparison translation.",
+                Text("This book is not in the other Bible version you chose.",
                     color=Color(0xFFA8B6C9),modifier=Modifier.weight(1f))
             } else if(searchResults.isNotEmpty()) {
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {
@@ -402,14 +402,14 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
             }
         } else {
             Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("No Bible translation installed yet",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
-                Text("Choose a Bible pack supplied by its publisher or a trusted distributor. NeaRer verifies its checksum, declared canon and verse counts before saving it. Packs remain separate from the APK so the app stays lightweight.",
+                Text("No Bible version added yet",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                Text("Choose a Bible file from its publisher or a trusted source. NeaRer checks that the file is complete and that its book and verse counts are correct before saving it. Bible files are kept separate so the app stays smaller.",
                     color=Color(0xFFA8B6C9),fontSize=12.sp,lineHeight=18.sp)
-                Text("GLOBAL STARTING POINT",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                Text("A BIBLE VERSION TO START WITH",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
                 Text("World English Bible (WEBP) · public-domain text. A pack still needs to be prepared from the publisher's official USFM files; preserve the text and trademark conditions.",
                     color=Color(0xFFA8B6C9),fontSize=11.sp,lineHeight=16.sp)
-                Text("NIGERIAN LANGUAGE EDITIONS TO PURSUE",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                Text("BSN reports 27 complete Nigerian-language Bibles. These public catalogue leads are not yet NeaRer downloads; each edition needs direct rights clearance.",
+                Text("NIGERIAN BIBLE VERSIONS TO EXPLORE",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                Text("BSN reports 27 complete Nigerian-language Bibles. These are links to Bible versions, not files you can download in NeaRer yet. We must first get permission to include each one.",
                     color=Color(0xFFA8B6C9),fontSize=11.sp,lineHeight=16.sp)
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     items(BibleLanguageCatalogue.nigeriaLeads,key={it.languageName}) { lead ->

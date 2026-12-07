@@ -66,8 +66,8 @@ class OpenSendForegroundService : Service() {
         super.onCreate()
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "NeaRer OpenSend", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shows when your phone is sharing files over its temporary local Wi-Fi network."
+            NotificationChannel(CHANNEL_ID, "NeaRer file sharing", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Lets you know when your phone is sharing files over its temporary Wi-Fi network."
             }
         )
     }
@@ -87,7 +87,7 @@ class OpenSendForegroundService : Service() {
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle("NeaRer is sharing files")
-            .setContentText("Your temporary local Wi-Fi download page is active.")
+            .setContentText("People nearby can use your temporary Wi-Fi link to download the files you share.")
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .setContentIntent(openApp)

@@ -54,25 +54,25 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-        Text("OFFLINE DICTIONARY", color = White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Look up words already installed on this phone. No online search is made.", color = Muted, fontSize = 12.sp)
+        Text("DICTIONARY", color = White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Find the meaning of words using a dictionary saved on this phone.", color = Muted, fontSize = 12.sp)
         TextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, placeholder = { Text("Search a word", color = Muted) },
             colors = TextFieldDefaults.colors(focusedContainerColor = Panel, unfocusedContainerColor = Panel,
                 focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
                 focusedIndicatorColor = Mint, unfocusedIndicatorColor = Panel))
-        Button(onClick = { packPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("INSTALL OFFLINE DICTIONARY PACK") }
+        Button(onClick = { packPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("INSTALL DICTIONARY PACK") }
         if (database.entryCount() == 0) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("No dictionary pack installed yet", color = White, fontWeight = FontWeight.Bold)
-                    Text("The offline index and saved-word storage are ready. A rights-cleared English dataset still needs to be installed before definitions can appear.", color = Muted, fontSize = 12.sp)
-                    Text("NeaRer will not invent definitions or silently download a dictionary.", color = Gold, fontSize = 11.sp)
+                    Text("No dictionary added yet", color = White, fontWeight = FontWeight.Bold)
+                    Text("The dictionary is ready, but it needs a word list before it can show meanings. Add a dictionary file to get started.", color = Muted, fontSize = 12.sp)
+                    Text("NeaRer will not make up word meanings or download a dictionary without asking you.", color = Gold, fontSize = 11.sp)
                 }
             }
         }
         if (results.isNotEmpty()) {
-            Text("DEFINITIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("WORD MEANINGS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             results.forEach { entry ->
                 Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -90,7 +90,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                 }
             }
         } else if (query.isNotBlank() && database.entryCount() > 0) {
-            Text("No installed entry starts with “$query”.", color = Muted, fontSize = 12.sp)
+            Text("No saved meaning found for “$query”.", color = Muted, fontSize = 12.sp)
         }
         Text("SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         if (saved.isEmpty()) Text("Words you save will stay on this phone.", color = Muted, fontSize = 11.sp)
@@ -104,7 +104,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
             }
         }
         if (history.isNotEmpty()) {
-            Text("RECENT LOOKUPS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("WORDS YOU LOOKED UP", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(history.joinToString("  ·  "), color = Muted, fontSize = 11.sp)
         }
         Button(onClick = { query = ""; refresh++ }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {

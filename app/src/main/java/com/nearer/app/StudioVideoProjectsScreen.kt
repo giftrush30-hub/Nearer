@@ -143,7 +143,7 @@ internal fun StudioVideoProjectsScreen(
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Delete ${target.title}?") },
-            text = { Text("This removes the movie's edit settings from NeaRer. Your original videos, photos and music are not deleted.") },
+            text = { Text("This removes your saved changes from NeaRer. Your original videos, photos and music will not be deleted.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (catalogueProtected) return@TextButton
@@ -167,11 +167,11 @@ internal fun StudioVideoProjectsScreen(
             Text("MY MOVIES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Text("My movies", color = White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Pick up where you stopped, or start a new movie. Your edits are kept on this phone, and your original media stays untouched.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text("Pick up where you stopped, or start a new movie. Your changes stay on this phone. Your original videos, photos and music stay the same.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         if (catalogueProtected) {
             Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("MOVIE CATALOGUE PROTECTED", color = Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("SAVED MOVIES ARE SAFE", color = Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     Text(
                         when (catalogueStatus) {
                             StudioProjectLibraryLoadStatus.UNSUPPORTED_VERSION -> "These saved projects use a newer NeaRer catalogue format. They are read-only here and have not been overwritten."
@@ -228,7 +228,7 @@ internal fun StudioVideoProjectsScreen(
                         Text(project.title, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text("SAVED ON THIS PHONE  ·  ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(project.updatedAtMs))}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         Button(onClick = { onOpenProject(project.id) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                            Text("CONTINUE EDITING", fontWeight = FontWeight.Bold)
+                            Text("KEEP EDITING", fontWeight = FontWeight.Bold)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("RENAME", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) {
@@ -241,7 +241,7 @@ internal fun StudioVideoProjectsScreen(
                                 }
                                 refresh()
                             }.padding(8.dp))
-                            Text("DELETE PROJECT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) { deleteTarget = project }.padding(8.dp))
+                            Text("DELETE MOVIE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !catalogueProtected) { deleteTarget = project }.padding(8.dp))
                         }
                     }
                 }

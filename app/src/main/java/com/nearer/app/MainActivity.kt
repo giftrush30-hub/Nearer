@@ -156,10 +156,10 @@ private fun StartupCrashRecoveryScreen(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("NeaRer found a startup error", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text("The previous launch crashed. This report records the real error so it can be repaired.", color = White)
+            Text("NeaRer could not start", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("NeaRer stopped working the last time it opened. This report helps us find and fix the problem.", color = White)
             Text(report.take(12000), color = Muted, fontSize = 12.sp)
-            Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Share crash report") }
+            Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Share error report") }
             Button(
                 onClick = onRetry,
                 modifier = Modifier.fillMaxWidth(),
@@ -1084,7 +1084,7 @@ class MainActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text("NEARER", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                            Text("Checking saved recovery information…", color = Muted, fontSize = 14.sp)
+                            Text("Checking your saved chats and files…", color = Muted, fontSize = 14.sp)
                         }
                     }
                 } else if (!startupCrashReport.isNullOrBlank()) {
@@ -1131,7 +1131,7 @@ class MainActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text("NEARER", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                            Text("Getting your phone ready…", color = Muted, fontSize = 14.sp)
+                            Text("Getting NeaRer ready…", color = Muted, fontSize = 14.sp)
                         }
                     }
                 } else if (onboardingComplete) {
@@ -1296,8 +1296,8 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 }
-                                Text("NeaRer checks the file before saving it.", color = White, fontSize = 13.sp)
-                                Text("Only accept files from someone you trust. Nothing is saved until you approve.", color = Muted, fontSize = 12.sp)
+                                Text("NeaRer checks the file before it saves.", color = White, fontSize = 13.sp)
+                                Text("Only accept files from people you trust. The file is not saved until you say yes.", color = Muted, fontSize = 12.sp)
                             }
                         },
                         confirmButton = {
@@ -5524,10 +5524,10 @@ private fun NeaRerHome(
                     color = Panel
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("LIVE FILE SPEED", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("FILE SENDING SPEED", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         if (outgoingTransferId != null) {
                             Text("Sending • NOW  ${formatLiveRate(outgoingRateBytesPerSecond)}", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text("AVG  ${formatLiveRate(outgoingAverageRateBytesPerSecond)}   •   PEAK  ${formatLiveRate(outgoingPeakRateBytesPerSecond)}", color = Muted, fontSize = 11.sp)
+                            Text("AVERAGE  ${formatLiveRate(outgoingAverageRateBytesPerSecond)}   •   FASTEST  ${formatLiveRate(outgoingPeakRateBytesPerSecond)}", color = Muted, fontSize = 11.sp)
                             LinearProgressIndicator(
                                 progress = { outgoingProgress },
                                 modifier = Modifier.fillMaxWidth(),
@@ -5543,7 +5543,7 @@ private fun NeaRerHome(
                         }
                         incomingTransferName?.let { name ->
                             Text("Receiving $name • NOW  ${formatLiveRate(incomingRateBytesPerSecond)}", color = Mint, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text("AVG  ${formatLiveRate(incomingAverageRateBytesPerSecond)}   •   PEAK  ${formatLiveRate(incomingPeakRateBytesPerSecond)}", color = Muted, fontSize = 11.sp)
+                            Text("AVERAGE  ${formatLiveRate(incomingAverageRateBytesPerSecond)}   •   FASTEST  ${formatLiveRate(incomingPeakRateBytesPerSecond)}", color = Muted, fontSize = 11.sp)
                             LinearProgressIndicator(
                                 progress = { incomingProgress },
                                 modifier = Modifier.fillMaxWidth(),
@@ -5560,8 +5560,8 @@ private fun NeaRerHome(
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("STAY CLOSE, EVEN OFFLINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                Text("Stay close. Share freely.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("STAY CONNECTED, EVEN WITHOUT INTERNET", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text("Stay connected. Share with ease.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
                             }
                             androidx.compose.foundation.Image(
                                 painter = androidx.compose.ui.res.painterResource(R.drawable.nearer_logo),
@@ -5569,7 +5569,7 @@ private fun NeaRerHome(
                                 modifier = Modifier.size(48.dp)
                             )
                         }
-                        Text("Find people around you, chat and share files — without mobile data.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("Find people nearby, chat and share files without mobile data.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                         Button(
                             onClick = { selectedTab = "Nearby"; onFindNearby() },
                             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -5598,8 +5598,8 @@ private fun NeaRerHome(
                         if (fastShare.details != null) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("LET OTHER PHONES SEND TO YOU", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text(if (fastShare.allowUploads) "On · connected devices can send files to this phone" else "Off · downloads only until you turn this on", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                    Text("LET OTHER PHONES SEND FILES TO YOU", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (fastShare.allowUploads) "On · connected phones can send files here" else "Off · other phones can only download files until you turn this on", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                                 }
                                 androidx.compose.material3.Switch(checked = fastShare.allowUploads, onCheckedChange = fastShare::setUploadsAllowed)
                             }
@@ -5609,7 +5609,7 @@ private fun NeaRerHome(
                                 modifier = Modifier.fillMaxWidth().background(Midnight, RoundedCornerShape(16.dp)).padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("FILES MOVING · ${fastShare.activeTransfers.count { !it.isQueued }} active · ${fastShare.activeTransfers.count { it.isQueued }} waiting", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("FILES SENDING · ${fastShare.activeTransfers.count { !it.isQueued }} active · ${fastShare.activeTransfers.count { it.isQueued }} waiting", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 fastShare.activeTransfers.forEach { transfer ->
                                     val percent = if (transfer.totalBytes > 0L) ((transfer.bytesSent.toDouble() / transfer.totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100) else -1
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -5643,7 +5643,7 @@ private fun NeaRerHome(
                         }
                         if (unifiedTransferHistory.isNotEmpty()) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("RECENT FILE SHARES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("RECENT FILE SENDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text("Clear Fast Share", color = Muted, fontSize = 10.sp, modifier = Modifier.clickable { fastShare.clearHistory() })
                             }
                             unifiedTransferHistory.take(8).forEach { entry ->
@@ -5659,18 +5659,18 @@ private fun NeaRerHome(
                         fastShare.details?.let { share ->
                             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Midnight) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Text("CONNECT ANOTHER PHONE OR COMPUTER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("1. On the receiving phone or computer, join this Wi-Fi network:", color = Muted, fontSize = 12.sp)
+                                    Text("CONNECT A PHONE OR COMPUTER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("1. On the phone or computer receiving the files, join this Wi-Fi network:", color = Muted, fontSize = 12.sp)
                                     Text(share.ssid, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     Text("Password: ${share.password}", color = White, fontSize = 14.sp)
-                                    Text("2. Open a web browser on that device and visit:", color = Muted, fontSize = 12.sp)
+                                    Text("2. Open a web browser on that phone or computer and go to:", color = Muted, fontSize = 12.sp)
                                     Text(share.url, color = Mint, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                    Text("3. Choose the files to download. Keep NeaRer open and stay connected until they finish.", color = Muted, fontSize = 12.sp)
-                                    Text("4. To send files back to this phone, first turn on Allow incoming uploads in NeaRer. It is off by default.", color = Muted, fontSize = 12.sp)
+                                    Text("3. Choose the files you want. Keep NeaRer open and stay connected until they finish.", color = Muted, fontSize = 12.sp)
+                                    Text("4. To send files back to this phone, first turn on 'Allow incoming files' in NeaRer. This is off at first.", color = Muted, fontSize = 12.sp)
                                     Button(onClick = {
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                         clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer Fast Share link", share.url))
-                                        android.widget.Toast.makeText(context, "Download link copied.", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, "Link copied.", android.widget.Toast.LENGTH_SHORT).show()
                                     }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
                                         Text("Copy download link")

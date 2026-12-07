@@ -523,11 +523,11 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
                     } else onBack()
                 }.padding(vertical = 8.dp)
             )
-            Text("WORKS WITHOUT DATA", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("WORKS WITHOUT INTERNET", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
 
         if (selectedLesson == null) {
-            Text("NeaRer Film School", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("MOVIE LESSONS", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
             Text(
                 "Learn by doing. Each lesson uses short, clear steps. You do not need internet or editing experience.",
                 color = Muted,
@@ -536,8 +536,8 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
             )
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("${completed.value.intersect(StudioFilmSchoolLessons.all.map { it.id }.toSet()).size} of ${StudioFilmSchoolLessons.all.size} lessons completed", color = Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Start anywhere. You can repeat a lesson whenever you need it.", color = Muted, fontSize = 12.sp)
+                    Text("${completed.value.intersect(StudioFilmSchoolLessons.all.map { it.id }.toSet()).size} of ${StudioFilmSchoolLessons.all.size} lessons done", color = Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Start with any lesson. You can watch it again whenever you need.", color = Muted, fontSize = 12.sp)
                 }
             }
             OutlinedTextField(
@@ -549,7 +549,7 @@ internal fun StudioFilmSchoolScreen(onBack: () -> Unit) {
                 placeholder = { Text("Try: sound, background, export…") }
             )
             if (visibleLessons.isEmpty()) {
-                Text("No lesson found. Try a different word, such as music, colour or save.", color = Muted, fontSize = 13.sp)
+                Text("We couldn't find that lesson. Try words like music, colour or save.", color = Muted, fontSize = 13.sp)
             }
             visibleLessons.forEach { lesson ->
                 val index = StudioFilmSchoolLessons.all.indexOf(lesson)

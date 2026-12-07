@@ -113,7 +113,7 @@ fun NeaRerWordReaderScreen(
                     fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 if(state.verses.isEmpty()) {
-                    Text("This chapter is not installed on this device yet. Download a licensed Bible pack to read it offline.",
+                    Text("This chapter is not saved on your phone yet. Add a Bible version that can be shared to read it without internet.",
                         color=Color(0xFF6E6A61),fontFamily=FontFamily.Serif,fontSize=16.sp,lineHeight=25.sp)
                 } else LazyColumn(state=verseListState,verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     items(state.verses,key={"${it.translationId}:${it.bookId}:${it.chapter}:${it.verse}"}) { verse ->
@@ -154,7 +154,7 @@ fun NeaRerWordReaderScreen(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("NEARER WORD  •  SCRIPTURE STUDY",color=Color(0xFF6E6A61),fontSize=8.sp,
+                Text("NEARER WORD  •  BIBLE STUDY",color=Color(0xFF6E6A61),fontSize=8.sp,
                     modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center)
                 state.copyrightNotice?.takeIf{it.isNotBlank()}?.let {
                     Text(it,color=Color(0xFF6E6A61),fontSize=7.sp,lineHeight=10.sp)
@@ -165,8 +165,8 @@ fun NeaRerWordReaderScreen(
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            OutlinedButton(onClick=onPreviousChapter,enabled=state.hasPreviousChapter){Text("← Previous")}
-            Button(onClick=onNextChapter,enabled=state.hasNextChapter){Text("Next →")}
+            OutlinedButton(onClick=onPreviousChapter,enabled=state.hasPreviousChapter){Text("← PREVIOUS CHAPTER")}
+            Button(onClick=onNextChapter,enabled=state.hasNextChapter){Text("NEXT CHAPTER →")}
         }
     }
     }

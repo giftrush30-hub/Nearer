@@ -172,11 +172,11 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
             try {
                 val waveform = StudioAudioWaveformExtractor.extract(context, target.uri, target.durationMs)
                 waveformByUri[key] = waveform.peaks
-                message = "Real audio waveform generated · ${waveform.peaks.size} amplitude windows."
+                message = "Sound shape is ready · ${waveform.peaks.size} parts."
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                message = "Waveform unavailable: ${error.message ?: "this audio format could not be decoded"}"
+                message = "We could not read the sound shape: ${error.message ?: "This sound file may not work here."}"
             } finally {
                 if (waveformLoadingUri == key) waveformLoadingUri = null
                 if (waveformRequestUri == key) waveformRequestUri = null
@@ -210,7 +210,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                 }
             }.onFailure { message = "Could not add one of the selected files: ${it.message ?: "access unavailable"}" }
         }
-        if (tracks.size >= 8) message = "Eight tracks added. Each track now has its own mix controls."
+        if (tracks.size >= 8) message = "You have added eight sounds. You can change each one on its own."
         exported = null
     }
 
@@ -297,15 +297,15 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("NEARER SOUND DESK", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("MIX YOUR SOUND", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
-        Text("Mix every layer.", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-        Text("A phone-friendly multitrack desk. Balance each layer, shape its entrance and ending, reorder the arrangement, then render one local mix.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("Mix your sounds together.", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Mix up to several sounds. Change each sound's volume, choose when it starts and ends, put them in order and save the final mix.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("PROJECT LIBRARY  ·  ${projects.size}/20", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("SAVED MIXES  ·  ${projects.size}/20", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Text(currentProject.name, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("${tracks.size} audio layers · Saved locally on this phone", color = Muted, fontSize = 10.sp)
+                Text("${tracks.size} sounds · Saved on this phone", color = Muted, fontSize = 10.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(onClick = { showProjectPicker = true }, modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("OPEN", fontSize = 9.sp) }
@@ -321,7 +321,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("TEMPO & BEAT GRID", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("SPEED & BEAT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("${currentProject.bpm} BPM  ·  ${when (currentProject.beatDivision) { 1 -> "QUARTER NOTES"; 2 -> "EIGHTH NOTES"; else -> "SIXTEENTH NOTES" }}",
                     color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Slider(
@@ -353,8 +353,8 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text("SNAP TRACK STARTS TO GRID", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(if (currentProject.snapEnabled) "Track positions lock to the nearest grid line" else "Free positioning · no beat snapping",
+                        Text("LINE UP SOUNDS WITH THE BEAT", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(if (currentProject.snapEnabled) "Sounds move to the nearest beat line" else "Move sounds freely · no beat lining",
                             color = Muted, fontSize = 9.sp)
                     }
                     Switch(
@@ -366,7 +366,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                     )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("ARRANGEMENT TIMELINE", color = White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("SOUND TIMELINE", color = White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         StudioAudioTimelineViewportPolicy.ZOOM_LEVELS.forEach { zoom ->
                             Button(
