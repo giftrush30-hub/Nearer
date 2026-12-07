@@ -23,6 +23,7 @@ internal class StudioPreviewAudioRenderersFactory(
     ): AudioSink {
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(false)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
             .setAudioProcessors(arrayOf(ToInt16PcmAudioProcessor(), panProcessor))
             .build()
     }
