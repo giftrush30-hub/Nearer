@@ -1247,6 +1247,26 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         if (clips.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(238.dp)) {
+                AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = activePreviewPlayer; useController = true } },
+                    update = { it.player = activePreviewPlayer }, modifier = Modifier.fillMaxSize())
+                if (manualMaskEnabled) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val centerX = size.width * maskCenterX
+                        val centerY = size.height * maskCenterY
+                        val radiusX = size.width * maskRadiusX.coerceAtMost(minOf(maskCenterX, 1f - maskCenterX))
+                        val radiusY = size.height * maskRadiusY.coerceAtMost(minOf(maskCenterY, 1f - maskCenterY))
+                        drawOval(
+                            color = Gold,
+                            topLeft = androidx.compose.ui.geometry.Offset(centerX - radiusX, centerY - radiusY),
+                            size = androidx.compose.ui.geometry.Size(radiusX * 2f, radiusY * 2f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+                        )
+                        drawLine(Gold, androidx.compose.ui.geometry.Offset(centerX - 7.dp.toPx(), centerY), androidx.compose.ui.geometry.Offset(centerX + 7.dp.toPx(), centerY), strokeWidth = 1.dp.toPx())
+                        drawLine(Gold, androidx.compose.ui.geometry.Offset(centerX, centerY - 7.dp.toPx()), androidx.compose.ui.geometry.Offset(centerX, centerY + 7.dp.toPx()), strokeWidth = 1.dp.toPx())
+                    }
+                }
+            }
             Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1293,26 +1313,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Text("Frame stepping uses the source video cadence (${previewFrameRate} fps); nearby clip joins snap into place.", color = Muted, fontSize = 9.sp)
                 }
             }
-            Box(Modifier.fillMaxWidth().height(238.dp)) {
-                AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = activePreviewPlayer; useController = true } },
-                    update = { it.player = activePreviewPlayer }, modifier = Modifier.fillMaxSize())
-                if (manualMaskEnabled) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val centerX = size.width * maskCenterX
-                        val centerY = size.height * maskCenterY
-                        val radiusX = size.width * maskRadiusX.coerceAtMost(minOf(maskCenterX, 1f - maskCenterX))
-                        val radiusY = size.height * maskRadiusY.coerceAtMost(minOf(maskCenterY, 1f - maskCenterY))
-                        drawOval(
-                            color = Gold,
-                            topLeft = androidx.compose.ui.geometry.Offset(centerX - radiusX, centerY - radiusY),
-                            size = androidx.compose.ui.geometry.Size(radiusX * 2f, radiusY * 2f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
-                        )
-                        drawLine(Gold, androidx.compose.ui.geometry.Offset(centerX - 7.dp.toPx(), centerY), androidx.compose.ui.geometry.Offset(centerX + 7.dp.toPx(), centerY), strokeWidth = 1.dp.toPx())
-                        drawLine(Gold, androidx.compose.ui.geometry.Offset(centerX, centerY - 7.dp.toPx()), androidx.compose.ui.geometry.Offset(centerX, centerY + 7.dp.toPx()), strokeWidth = 1.dp.toPx())
-                    }
-                }
-            }
+
         } else Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Text("Your preview will appear here after you add video clips.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(18.dp))
         }
