@@ -535,7 +535,8 @@ class MainActivity : ComponentActivity() {
                                 group != null && CommunityRosterPolicy.mayAcknowledgeRosterUpdate(
                                     packetOwnerId, senderPeerId, incomingPeerIds, localPeerId,
                                     group.ownerPeerId, group.memberPeerIds
-                                ) && CommunityAdminPolicy.validAdminRoster(packetOwnerId, incomingAdmins, incomingPeerIds.toSet())
+                                ) && CommunityAdminPolicy.validAdminRoster(packetOwnerId, incomingAdmins, incomingPeerIds.toSet()) &&
+                                    group.memberPeerIds == incomingPeerIds && group.adminPeerIds == incomingAdmins
                             }
                             "group_invite" -> {
                                 val ownerId = packet.optString("ownerPeerId")
