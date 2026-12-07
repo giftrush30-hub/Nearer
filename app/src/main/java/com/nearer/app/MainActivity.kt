@@ -520,12 +520,15 @@ class MainActivity : ComponentActivity() {
                             }
                             "group_invite" -> {
                                 val ownerId = packet.optString("ownerPeerId")
+                                val ownerMatches = if (group != null) {
+                                    ChatPrivacyPolicy.normalizePeerId(ownerId) == ChatPrivacyPolicy.normalizePeerId(group.ownerPeerId)
+                                } else ChatPrivacyPolicy.normalizePeerId(ownerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId)
                                 val inviterRole = if (group != null) {
                                     CommunityAdminPolicy.roleFor(senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet())
-                                } else if (ChatPrivacyPolicy.normalizePeerId(ownerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId)) {
+                                } else if (ownerMatches) {
                                     CommunityAdminPolicy.Role.OWNER
                                 } else null
-                                CommunityGroupToolPolicy.validInvite(
+                                ownerMatches && CommunityGroupToolPolicy.validInvite(
                                     code, packet.optString("name"), ownerId, packet.optString("inviterPeerId"),
                                     packet.optString("inviteePeerId"), senderPeerId,
                                     nearbyTransport?.localIdentityId().orEmpty(), packet.optLong("createdAtMillis", 0L)
@@ -4345,12 +4348,15 @@ class MainActivity : ComponentActivity() {
                     val localId = nearbyTransport?.localIdentityId().orEmpty()
                     val ownerId = packet.optString("ownerPeerId")
                     val existing = communityGroups.firstOrNull { it.code == code }
+                    val ownerMatches = if (existing != null) {
+                        ChatPrivacyPolicy.normalizePeerId(ownerId) == ChatPrivacyPolicy.normalizePeerId(existing.ownerPeerId)
+                    } else ChatPrivacyPolicy.normalizePeerId(ownerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId)
                     val inviterRole = if (existing != null) {
                         CommunityAdminPolicy.roleFor(senderPeerId, existing.ownerPeerId, existing.adminPeerIds.toSet())
-                    } else if (ChatPrivacyPolicy.normalizePeerId(ownerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId)) {
+                    } else if (ownerMatches) {
                         CommunityAdminPolicy.Role.OWNER
                     } else null
-                    if (CommunityGroupToolPolicy.validInvite(
+                    if (ownerMatches && CommunityGroupToolPolicy.validInvite(
                             code, packet.optString("name"), ownerId, packet.optString("inviterPeerId"),
                             packet.optString("inviteePeerId"), senderPeerId, localId,
                             packet.optLong("createdAtMillis", 0L)
