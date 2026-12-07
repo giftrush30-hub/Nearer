@@ -71,7 +71,7 @@ fun NeaRerWordReaderScreen(
     Column(modifier.fillMaxSize().background(Color(0xFF101A2B)).padding(14.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Column {
-            Text("NEARER WORD",color=Color(0xFF69E0C0),fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
+            Text("NEARER WORD",color=Color(0xFFFFD12D),fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
             Text("${state.bookName} ${state.chapter}",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)
             Text(state.translationName,color=Color(0xFFA8B6C9),fontSize=12.sp)
         }
