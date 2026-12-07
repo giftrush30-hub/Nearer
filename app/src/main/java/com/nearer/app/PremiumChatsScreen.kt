@@ -1872,10 +1872,85 @@ private fun PremiumChatsGroupsScreen(
     var messageDraft by remember(selectedGroupCode) { mutableStateOf("") }
     var broadcastDraft by remember { mutableStateOf("") }
     var groupSearchQuery by remember(selectedGroupCode) { mutableStateOf("") }
+    var showPollDialog by remember { mutableStateOf(false) }
+    var showEventDialog by remember { mutableStateOf(false) }
+    var inviteMenuExpanded by remember { mutableStateOf(false) }
+    var pollTitle by remember { mutableStateOf("") }
+    var pollOptionsDraft by remember { mutableStateOf("") }
+    var eventTitle by remember { mutableStateOf("") }
+    var eventStartsAt by remember { mutableStateOf(System.currentTimeMillis() + 24L * 60L * 60L * 1000L) }
     val selected = groups.firstOrNull { it.code == selectedGroupCode }
 
     LaunchedEffect(selectedGroupCode, messages.size, selected?.memberPeerIds, isChatVisible, connectionEpoch, readReceiptsEnabled) {
         if (isChatVisible && readReceiptsEnabled && selected != null) onMarkGroupRead(selected.code)
+    }
+
+    if (showPollDialog && selected != null) {
+        AlertDialog(
+            onDismissRequest = { showPollDialog = false },
+            title = { Text("Create a group poll") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = pollTitle, onValueChange = { pollTitle = it.take(80) },
+                        label = { Text("What are you asking?") }, singleLine = true)
+                    OutlinedTextField(value = pollOptionsDraft, onValueChange = { pollOptionsDraft = it.take(400) },
+                        label = { Text("Options · one per line") }, minLines = 3, maxLines = 6)
+                    Text("Add 2–6 different options. Group members can vote and change their vote until the poll is closed.",
+                        color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onCreatePoll(selected.code, pollTitle, pollOptionsDraft)
+                    pollTitle = ""
+                    pollOptionsDraft = ""
+                    showPollDialog = false
+                }) { Text("Share poll") }
+            },
+            dismissButton = { TextButton(onClick = { showPollDialog = false }) { Text("Cancel") } }
+        )
+    }
+    if (showEventDialog && selected != null) {
+        AlertDialog(
+            onDismissRequest = { showEventDialog = false },
+            title = { Text("Create a group event") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedTextField(value = eventTitle, onValueChange = { eventTitle = it.take(80) },
+                        label = { Text("Event name") }, singleLine = true)
+                    Text("Starts · " + java.text.SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(Date(eventStartsAt)),
+                        color = NeaRerPalette.LightTextPrimary, fontSize = 12.sp)
+                    TextButton(onClick = {
+                        val current = java.util.Calendar.getInstance().apply { timeInMillis = eventStartsAt }
+                        android.app.DatePickerDialog(context, { _, year, month, day ->
+                            val chosen = java.util.Calendar.getInstance().apply {
+                                timeInMillis = eventStartsAt
+                                set(java.util.Calendar.YEAR, year)
+                                set(java.util.Calendar.MONTH, month)
+                                set(java.util.Calendar.DAY_OF_MONTH, day)
+                            }
+                            android.app.TimePickerDialog(context, { _, hour, minute ->
+                                chosen.set(java.util.Calendar.HOUR_OF_DAY, hour)
+                                chosen.set(java.util.Calendar.MINUTE, minute)
+                                chosen.set(java.util.Calendar.SECOND, 0)
+                                eventStartsAt = chosen.timeInMillis
+                            }, current.get(java.util.Calendar.HOUR_OF_DAY), current.get(java.util.Calendar.MINUTE), false).show()
+                        }, current.get(java.util.Calendar.YEAR), current.get(java.util.Calendar.MONTH),
+                            current.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                    }) { Text("Choose date and time") }
+                    Text("Invited group members can reply Yes, Maybe or No.",
+                        color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onCreateEvent(selected.code, eventTitle, eventStartsAt)
+                    eventTitle = ""
+                    showEventDialog = false
+                }) { Text("Share event") }
+            },
+            dismissButton = { TextButton(onClick = { showEventDialog = false }) { Text("Cancel") } }
+        )
     }
 
     Surface(
