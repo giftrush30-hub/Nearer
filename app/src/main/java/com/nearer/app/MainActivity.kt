@@ -518,6 +518,49 @@ class MainActivity : ComponentActivity() {
                                     group.ownerPeerId, group.memberPeerIds
                                 ) && CommunityAdminPolicy.validAdminRoster(packetOwnerId, incomingAdmins, incomingPeerIds.toSet())
                             }
+                            "group_invite" -> {
+                                val ownerId = packet.optString("ownerPeerId")
+                                val inviterRole = if (group != null) {
+                                    CommunityAdminPolicy.roleFor(senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet())
+                                } else if (ChatPrivacyPolicy.normalizePeerId(ownerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId)) {
+                                    CommunityAdminPolicy.Role.OWNER
+                                } else null
+                                CommunityGroupToolPolicy.validInvite(
+                                    code, packet.optString("name"), ownerId, packet.optString("inviterPeerId"),
+                                    packet.optString("inviteePeerId"), senderPeerId,
+                                    nearbyTransport?.localIdentityId().orEmpty(), packet.optLong("createdAtMillis", 0L)
+                                ) && (inviterRole == CommunityAdminPolicy.Role.OWNER || inviterRole == CommunityAdminPolicy.Role.ADMIN)
+                            }
+                            "group_tool" -> {
+                                val toolJson = packet.optJSONObject("tool")
+                                val tool = if (group != null && toolJson != null)
+                                    CommunityGroupToolPolicy.decode(toolJson.toString(), group.memberPeerIds.toSet()) else null
+                                val role = group?.let { CommunityAdminPolicy.roleFor(senderPeerId, it.ownerPeerId, it.adminPeerIds.toSet()) }
+                                group != null && tool != null && tool.groupCode == code &&
+                                    ChatPrivacyPolicy.normalizePeerId(tool.creatorPeerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                                    (role == CommunityAdminPolicy.Role.OWNER || role == CommunityAdminPolicy.Role.ADMIN) &&
+                                    tool.votes.isEmpty() && tool.rsvps.isEmpty()
+                            }
+                            "group_tool_vote" -> {
+                                val tool = communityTools.firstOrNull { it.id == packet.optString("toolId") && it.groupCode == code }
+                                group != null && tool != null &&
+                                    ChatPrivacyPolicy.normalizePeerId(packet.optString("voterPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                                    CommunityGroupPolicy.isMember(group, senderPeerId) &&
+                                    CommunityGroupToolPolicy.vote(tool, senderPeerId, packet.optInt("option", -1), true) != null
+                            }
+                            "group_tool_rsvp" -> {
+                                val tool = communityTools.firstOrNull { it.id == packet.optString("toolId") && it.groupCode == code }
+                                group != null && tool != null &&
+                                    ChatPrivacyPolicy.normalizePeerId(packet.optString("rsvpPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                                    CommunityGroupPolicy.isMember(group, senderPeerId) &&
+                                    CommunityGroupToolPolicy.rsvp(tool, senderPeerId, packet.optString("answer"), true) != null
+                            }
+                            "group_tool_close" -> {
+                                val tool = communityTools.firstOrNull { it.id == packet.optString("toolId") && it.groupCode == code }
+                                group != null && tool != null &&
+                                    ChatPrivacyPolicy.normalizePeerId(packet.optString("actorPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                                    CommunityGroupToolPolicy.close(tool, senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet()) != null
+                            }
                             "group_read_receipt" -> {
                                 group != null && ChatPrivacyPolicy.normalizePeerId(senderPeerId) == ChatPrivacyPolicy.normalizePeerId(packet.optString("readerPeerId")) &&
                                     CommunityGroupPolicy.isMember(group, senderPeerId)
@@ -4244,6 +4287,92 @@ class MainActivity : ComponentActivity() {
                                 communityGroups[i] = old
                                 communityNotice = "A verified group roster arrived, but it could not be saved. Your previous roster was restored; reconnect to receive it again."
                             }
+                        }
+                    }
+                }
+                "group_invite" -> {
+                    val localId = nearbyTransport?.localIdentityId().orEmpty()
+                    val ownerId = packet.optString("ownerPeerId")
+                    val existing = communityGroups.firstOrNull { it.code == code }
+                    val inviterRole = if (existing != null) {
+                        CommunityAdminPolicy.roleFor(senderPeerId, existing.ownerPeerId, existing.adminPeerIds.toSet())
+                    } else if (ChatPrivacyPolicy.normalizePeerId(ownerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId)) {
+                        CommunityAdminPolicy.Role.OWNER
+                    } else null
+                    if (CommunityGroupToolPolicy.validInvite(
+                            code, packet.optString("name"), ownerId, packet.optString("inviterPeerId"),
+                            packet.optString("inviteePeerId"), senderPeerId, localId,
+                            packet.optLong("createdAtMillis", 0L)
+                        ) && (inviterRole == CommunityAdminPolicy.Role.OWNER || inviterRole == CommunityAdminPolicy.Role.ADMIN)
+                    ) {
+                        val invite = PendingCommunityInvite(code, packet.optString("name"), ownerId,
+                            senderPeerId, packet.optLong("createdAtMillis"))
+                        if (pendingCommunityInvites.none { it.code == code && it.inviterPeerId == senderPeerId }) {
+                            pendingCommunityInvites.add(0, invite)
+                            if (persistCommunityData()) communityNotice = "New invitation to join ${invite.groupName}."
+                            else pendingCommunityInvites.removeAll { it == invite }
+                        }
+                    }
+                }
+                "group_tool" -> {
+                    val group = communityGroups.firstOrNull { it.code == code }
+                    val toolJson = packet.optJSONObject("tool")
+                    val tool = if (group != null && toolJson != null)
+                        CommunityGroupToolPolicy.decode(toolJson.toString(), group.memberPeerIds.toSet()) else null
+                    val role = group?.let { CommunityAdminPolicy.roleFor(senderPeerId, it.ownerPeerId, it.adminPeerIds.toSet()) }
+                    if (group != null && tool != null && tool.groupCode == code &&
+                        ChatPrivacyPolicy.normalizePeerId(tool.creatorPeerId) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                        (role == CommunityAdminPolicy.Role.OWNER || role == CommunityAdminPolicy.Role.ADMIN) &&
+                        tool.votes.isEmpty() && tool.rsvps.isEmpty()
+                    ) {
+                        val previous = communityTools.firstOrNull { it.id == tool.id }
+                        if (previous == null) {
+                            communityTools.add(0, tool)
+                            if (!persistCommunityData()) communityTools.removeAll { it.id == tool.id }
+                        }
+                    }
+                }
+                "group_tool_vote" -> {
+                    val group = communityGroups.firstOrNull { it.code == code }
+                    val index = communityTools.indexOfFirst { it.id == packet.optString("toolId") && it.groupCode == code }
+                    if (group != null && index >= 0 &&
+                        ChatPrivacyPolicy.normalizePeerId(packet.optString("voterPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                        CommunityGroupPolicy.isMember(group, senderPeerId)
+                    ) {
+                        val previous = communityTools[index]
+                        val updated = CommunityGroupToolPolicy.vote(previous, senderPeerId, packet.optInt("option", -1), true)
+                        if (updated != null) {
+                            communityTools[index] = updated
+                            if (!persistCommunityData()) communityTools[index] = previous
+                        }
+                    }
+                }
+                "group_tool_rsvp" -> {
+                    val group = communityGroups.firstOrNull { it.code == code }
+                    val index = communityTools.indexOfFirst { it.id == packet.optString("toolId") && it.groupCode == code }
+                    if (group != null && index >= 0 &&
+                        ChatPrivacyPolicy.normalizePeerId(packet.optString("rsvpPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId) &&
+                        CommunityGroupPolicy.isMember(group, senderPeerId)
+                    ) {
+                        val previous = communityTools[index]
+                        val updated = CommunityGroupToolPolicy.rsvp(previous, senderPeerId, packet.optString("answer"), true)
+                        if (updated != null) {
+                            communityTools[index] = updated
+                            if (!persistCommunityData()) communityTools[index] = previous
+                        }
+                    }
+                }
+                "group_tool_close" -> {
+                    val group = communityGroups.firstOrNull { it.code == code }
+                    val index = communityTools.indexOfFirst { it.id == packet.optString("toolId") && it.groupCode == code }
+                    if (group != null && index >= 0 &&
+                        ChatPrivacyPolicy.normalizePeerId(packet.optString("actorPeerId")) == ChatPrivacyPolicy.normalizePeerId(senderPeerId)
+                    ) {
+                        val previous = communityTools[index]
+                        val updated = CommunityGroupToolPolicy.close(previous, senderPeerId, group.ownerPeerId, group.adminPeerIds.toSet())
+                        if (updated != null) {
+                            communityTools[index] = updated
+                            if (!persistCommunityData()) communityTools[index] = previous
                         }
                     }
                 }
