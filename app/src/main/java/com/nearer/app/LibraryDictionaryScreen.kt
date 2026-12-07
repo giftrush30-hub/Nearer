@@ -1,5 +1,14 @@
 package com.nearer.app
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,24 +22,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
@@ -39,76 +47,172 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
     DisposableEffect(database) { onDispose { database.close() } }
     var query by remember { mutableStateOf("") }
     var refresh by remember { mutableStateOf(0) }
+    var selectedEntry by remember { mutableStateOf<DictionaryDefinition?>(null) }
+    var savedNote by remember { mutableStateOf("") }
     val results = remember(query, refresh) { database.search(query) }
     val saved = remember(refresh) { database.savedWords() }
+    val history = remember(refresh) { database.history() }
     val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             LibraryDictionaryPackImporter(context).import(uri)
-        }.onSuccess { count -> Toast.makeText(context, "Installed $count dictionary entries.", Toast.LENGTH_LONG).show(); refresh++ }
-            .onFailure { Toast.makeText(context, it.message ?: "Dictionary pack could not be installed.", Toast.LENGTH_LONG).show() }
+        }.onSuccess { count ->
+            Toast.makeText(context, "Added $count dictionary entries. Your words are ready to explore.", Toast.LENGTH_LONG).show()
+            refresh++
+        }.onFailure { Toast.makeText(context, it.message ?: "Dictionary pack could not be installed.", Toast.LENGTH_LONG).show() }
     }
-    val history = remember(refresh) { database.history() }
 
-    Column(Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-        Text("OFFLINE DICTIONARY", color = White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Look up words already installed on this phone. No online search is made.", color = Muted, fontSize = 12.sp)
-        TextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-            singleLine = true, placeholder = { Text("Search a word", color = Muted) },
-            colors = TextFieldDefaults.colors(focusedContainerColor = Panel, unfocusedContainerColor = Panel,
-                focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint,
-                focusedIndicatorColor = Mint, unfocusedIndicatorColor = Panel))
-        Button(onClick = { packPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) { Text("INSTALL OFFLINE DICTIONARY PACK") }
-        if (database.entryCount() == 0) {
-            Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("No dictionary pack installed yet", color = White, fontWeight = FontWeight.Bold)
-                    Text("The offline index and saved-word storage are ready. A rights-cleared English dataset still needs to be installed before definitions can appear.", color = Muted, fontSize = 12.sp)
-                    Text("NeaRer will not invent definitions or silently download a dictionary.", color = Gold, fontSize = 11.sp)
-                }
-            }
+    Column(
+        Modifier.fillMaxSize().background(Midnight).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("‹  BACK TO LIBRARY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { if (selectedEntry != null) selectedEntry = null else onBack() }.padding(vertical = 8.dp))
+            Text("NEARER WORDS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         }
-        if (results.isNotEmpty()) {
-            Text("DEFINITIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            results.forEach { entry ->
-                Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(entry.headword, color = White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            Text("＋ SAVE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { database.saveWord(entry.headword); refresh++ })
+
+        // The selected word enters like opening a page; the previous shelf slides away.
+        AnimatedContent(
+            targetState = selectedEntry,
+            transitionSpec = {
+                (slideInHorizontally(initialOffsetX = { it / 2 }) + fadeIn()) togetherWith
+                    (slideOutHorizontally(targetOffsetX = { -it / 4 }) + fadeOut())
+            },
+            label = "dictionary-book-opening",
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) { entry ->
+            if (entry != null) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(color = Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("YOUR WORD PAGE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text(entry.headword, color = White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                            val pronunciationLine = listOf(entry.pronunciation, entry.partOfSpeech)
+                                .filter { it.isNotBlank() }.joinToString("   ·   ")
+                            if (pronunciationLine.isNotBlank()) Text(pronunciationLine, color = Gold, fontSize = 12.sp)
+                            Text("MEANING", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(entry.definition, color = White, fontSize = 16.sp, lineHeight = 25.sp)
+                            if (entry.examples.isNotBlank()) {
+                                Surface(color = Midnight, shape = RoundedCornerShape(16.dp)) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("SEE IT IN USE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(entry.examples, color = White, fontSize = 13.sp, lineHeight = 20.sp)
+                                    }
+                                }
+                            }
+                            Text("SOURCE & RIGHTS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("${entry.source} · ${entry.license}", color = Muted, fontSize = 10.sp)
+                            Text(entry.attribution, color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
                         }
-                        Text(listOf(entry.pronunciation, entry.partOfSpeech).filter { it.isNotBlank() }.joinToString(" · "), color = Gold, fontSize = 10.sp)
-                        Text(entry.definition, color = White, fontSize = 13.sp, lineHeight = 19.sp)
-                        if (entry.examples.isNotBlank()) Text(entry.examples, color = Muted, fontSize = 11.sp)
-                        Text("Source: ${entry.source} · ${entry.license}", color = Muted, fontSize = 9.sp)
-                        Text(entry.attribution, color = Muted, fontSize = 9.sp)
                     }
+                    val isSaved = saved.any { it.equals(entry.headword, true) }
+                    Button(
+                        onClick = {
+                            if (isSaved) database.removeSavedWord(entry.headword) else database.saveWord(entry.headword)
+                            refresh++
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (isSaved) Panel else Gold, contentColor = if (isSaved) Gold else Midnight),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text(if (isSaved) "★  SAVED — REMOVE FROM MY WORDS" else "＋  SAVE THIS WORD", fontWeight = FontWeight.Bold) }
+                    if (isSaved) {
+                        Text("MY LEARNING NOTE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        TextField(
+                            value = savedNote,
+                            onValueChange = { if (it.length <= 2_000) savedNote = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Write what this word means to you, or how you want to use it…", color = Muted) },
+                            minLines = 3,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Panel, unfocusedContainerColor = Panel,
+                                focusedTextColor = White, unfocusedTextColor = White,
+                                cursorColor = Gold, focusedIndicatorColor = Gold, unfocusedIndicatorColor = Panel
+                            )
+                        )
+                        OutlinedButton(onClick = {
+                            database.updateSavedWordNote(entry.headword, savedNote)
+                            refresh++
+                            Toast.makeText(context, "Your note is saved on this phone.", Toast.LENGTH_SHORT).show()
+                        }, modifier = Modifier.fillMaxWidth()) { Text("SAVE MY NOTE", color = Gold) }
+                    }
+                    Text("A good way to learn: say the word, read its meaning, then make your own sentence.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Your Dictionary", color = White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Open a word like a page in a book. Learn its meaning, see it in use and keep the words you want to remember.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                    TextField(
+                        value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, placeholder = { Text("What word would you like to learn?", color = Muted) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Panel, unfocusedContainerColor = Panel,
+                            focusedTextColor = White, unfocusedTextColor = White, cursorColor = Gold,
+                            focusedIndicatorColor = Gold, unfocusedIndicatorColor = Panel
+                        )
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { packPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
+                            Text("＋ Add dictionary", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = { query = ""; refresh++ }) { Text("Clear", color = Gold) }
+                    }
+                    if (database.entryCount() == 0) {
+                        Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("Your word shelves are ready", color = White, fontWeight = FontWeight.Bold)
+                                Text("Add a rights-cleared offline dictionary file to begin. NeaRer will show meanings from that source only; it will not invent definitions or quietly use mobile data.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                            }
+                        }
+                    }
+                    if (results.isNotEmpty()) {
+                        Text(if (query.isBlank()) "WORDS" else "WORDS THAT MATCH", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        results.forEach { result ->
+                            Surface(color = Panel, shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedEntry = result
+                                    savedNote = if (saved.any { it.equals(result.headword, true) }) database.savedWordNote(result.headword) else ""
+                                }) {
+                                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(result.headword, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                        Text(listOf(result.pronunciation, result.partOfSpeech).filter { it.isNotBlank() }.joinToString(" · "), color = Gold, fontSize = 10.sp)
+                                        Text(result.definition, color = Muted, fontSize = 11.sp, maxLines = 2)
+                                    }
+                                    Text("OPEN  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    } else if (query.isNotBlank() && database.entryCount() > 0) {
+                        Text("No installed word begins with “$query”. Try a shorter beginning or check the spelling.", color = Muted, fontSize = 12.sp)
+                    }
+                    if (saved.isNotEmpty()) {
+                        Text("MY SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        saved.forEach { word ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                query = word
+                                selectedEntry = database.search(word).firstOrNull()
+                                savedNote = database.savedWordNote(word)
+                            }.padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("★  $word", color = White, fontSize = 13.sp)
+                                Text("OPEN", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (history.isNotEmpty()) {
+                        Text("RECENTLY EXPLORED", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(history.joinToString("  ·  "), color = Muted, fontSize = 11.sp)
+                    }
+                    Text("Your saved words and notes stay on this phone.", color = Muted, fontSize = 10.sp)
                 }
             }
-        } else if (query.isNotBlank() && database.entryCount() > 0) {
-            Text("No installed entry starts with “$query”.", color = Muted, fontSize = 12.sp)
-        }
-        Text("SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        if (saved.isEmpty()) Text("Words you save will stay on this phone.", color = Muted, fontSize = 11.sp)
-        saved.forEach { word ->
-            Row(Modifier.fillMaxWidth().clickable { query = word }.padding(vertical = 5.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(word, color = White, fontSize = 13.sp)
-                Text("REMOVE", color = Muted, fontSize = 9.sp, modifier = Modifier.clickable {
-                    database.removeSavedWord(word); refresh++
-                })
-            }
-        }
-        if (history.isNotEmpty()) {
-            Text("RECENT LOOKUPS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(history.joinToString("  ·  "), color = Muted, fontSize = 11.sp)
-        }
-        Button(onClick = { query = ""; refresh++ }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
-            Text("Clear search")
         }
     }
 }
