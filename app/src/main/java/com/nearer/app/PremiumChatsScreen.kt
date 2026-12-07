@@ -2574,7 +2574,7 @@ private fun PremiumSharedMediaScreen(
             } else {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     if (visibleSent.isNotEmpty()) {
-                        Text("SENT FROM THIS PHONE", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("OUTGOING ORIGINALS", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         visibleSent.forEach { entry ->
                             Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { onOpenSentMedia(entry) }) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
