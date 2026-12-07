@@ -23,7 +23,7 @@ internal object SentMediaCatalogPolicy {
     ): SentMediaEntry? {
         if (id.isBlank() || id.length > 80 || id.any { Character.isISOControl(it) }) return null
         val parsed = runCatching { java.net.URI(uri) }.getOrNull() ?: return null
-        if (parsed.scheme !in setOf("content", "file") || parsed.isOpaque && parsed.scheme != "content") return null
+        if (parsed.scheme != "content" || parsed.isOpaque) return null
         if (uri.length > 2_048 || displayName.isBlank() || displayName.length > 140 ||
             displayName.any { Character.isISOControl(it) } || sizeBytes < 0L || timestamp <= 0L) return null
         val safeMime = mimeType?.takeIf { it.length <= 120 && !it.contains('\n') && !it.contains('\r') }
