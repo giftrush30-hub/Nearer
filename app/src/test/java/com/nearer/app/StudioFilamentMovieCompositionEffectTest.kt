@@ -8,10 +8,22 @@ import org.junit.Test
 
 @androidx.media3.common.util.UnstableApi
 class StudioFilamentMovieCompositionEffectTest {
+    private fun emptyGlb(): ByteArray {
+        val json = """{"asset":{"version":"2.0"}}"""
+        val bytes = json.toByteArray(Charsets.UTF_8)
+        val padded = (bytes.size + 3) / 4 * 4
+        val total = 20 + padded
+        return ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putInt(0x46546C67).putInt(2).putInt(total)
+            putInt(padded).putInt(0x4E4F534A).put(bytes)
+            repeat(padded - bytes.size) { put(0x20) }
+        }.array()
+    }
+
     private fun scene() = StudioFilamentMovieScene(
         durationMs = 1_000L,
         frameRate = 30,
-        actors = listOf(StudioFilamentMovieActor("hero", byteArrayOf(1, 2, 3), zIndex = 10))
+        actors = listOf(StudioFilamentMovieActor("hero", emptyGlb(), zIndex = 10))
     )
 
     @Test
@@ -45,7 +57,7 @@ class StudioFilamentMovieCompositionEffectTest {
             StudioFilamentMovieScene(
                 durationMs = 1_000L,
                 frameRate = 30,
-                actors = listOf(StudioFilamentMovieActor("hero", byteArrayOf(1), zIndex = 0)),
+                actors = listOf(StudioFilamentMovieActor("hero", emptyGlb(), zIndex = 0)),
                 animationTracks = listOf(
                     Studio3DAnimationExportTrack("dragon", "Fly", 0L, 1_000L, 500L)
                 )
@@ -62,7 +74,7 @@ class StudioFilamentMovieCompositionEffectTest {
                 durationMs = 1_000L,
                 frameRate = 30,
                 actors = (1..8).map {
-                    StudioFilamentMovieActor("actor-$it", byteArrayOf(1), zIndex = it)
+                    StudioFilamentMovieActor("actor-$it", emptyGlb(), zIndex = it)
                 }
             )
         }.exceptionOrNull()
