@@ -428,12 +428,12 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                 val windowMs = StudioAudioTimelineViewportPolicy.DURATION_MS
                                 val interval = StudioAudioBeatGridPolicy.gridIntervalMs(currentProject.bpm, currentProject.beatDivision)
                                 val tickCount = (windowMs / interval).toInt()
-                                val showSubdivisions = interval / windowMs * size.width >= 4.dp.toPx()
+                                val showSubdivisions = interval.toFloat() / windowMs.toFloat() * size.width >= 4.dp.toPx()
                                 for (tick in 0..tickCount) {
                                     val isBar = tick % (currentProject.beatDivision * 4) == 0
                                     val isBeat = tick % currentProject.beatDivision == 0
                                     if (isBar || isBeat || showSubdivisions) {
-                                        val x = (tick * interval / windowMs * size.width).toFloat()
+                                        val x = tick.toFloat() * interval.toFloat() / windowMs.toFloat() * size.width
                                         val tickHeight = when { isBar -> 7.dp.toPx(); isBeat -> 5.dp.toPx(); else -> 3.dp.toPx() }
                                         val color = when { isBar -> Gold; isBeat -> Mint; else -> Color(0xFF52636D) }
                                         drawLine(color, Offset(x, 0f), Offset(x, tickHeight), if (isBar) 2.dp.toPx() else 1.dp.toPx())
