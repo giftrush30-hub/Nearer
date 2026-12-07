@@ -1244,6 +1244,30 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Text("Put your videos and photos in order, trim the parts you want, add sound and preview your movie as you build it.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         Text("● Your edits are saved on this phone", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         Text("Start with the simple tools. Explore extra effects whenever you feel ready. Your original media stays untouched; your finished movie is saved separately.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("A simple way to make your movie", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("1" to "Add media", "2" to "Arrange", "3" to "Preview", "4" to "Save").forEach { (number, label) ->
+                        Surface(
+                            color = Midnight,
+                            shape = RoundedCornerShape(11.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(
+                                Modifier.padding(vertical = 9.dp, horizontal = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(number, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(label, color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                Text("You can go back and change any step. NeaRer keeps your edit on this phone as you work.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(13.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(9.dp),
@@ -1741,7 +1765,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("MOVIE PLAYHEAD", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Move through your movie", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("${formatStudioTimelineTime(previewTimelinePositionMs)} / ${formatStudioTimelineTime(movieDurationForScrub)}",
                             color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
@@ -1781,7 +1805,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             Text("+ 1 FRAME", fontSize = 9.sp)
                         }
                     }
-                    Text("Frame stepping uses the source video cadence (${previewFrameRate} fps); nearby clip joins snap into place.", color = Muted, fontSize = 9.sp)
+                    Text("Drag the slider to choose a moment. Use the buttons to move one frame at a time (${previewFrameRate} fps).", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
             }
             Box(Modifier.fillMaxWidth().height(190.dp)) {
@@ -1870,7 +1894,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your movie clips", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Arrange your clips", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("${clips.size} of 12 clips", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 if (clips.isEmpty()) Text("No clips yet. Choose two or more videos to begin a sequence.", color = Muted, fontSize = 12.sp)
