@@ -1,3 +1,30 @@
+# Current Scanner integration status — 7 December 2026
+
+**Supersedes older branch-divergence and conflict notes below.**
+
+- Current integration branch: `integration/scanner-clean-mainline`
+- Pull request: [#549 — Integrate offline NeaRer Scanner on latest main](https://github.com/giftrush30-hub/Nearer/pull/549)
+- Base: current `main` at `7519a2027a97fb9e20516c7f2e446a1ee93e3011`
+- Branch comparison at creation: 56 commits ahead, **0 behind**; all 56 changed files are Scanner modules, tests, docs, and the three required app integration files.
+- Previous PR #514 is superseded by this clean-mainline integration and must not be merged.
+- Scanner navigation is wired into More. Current-main Chats scroll handling remains preserved.
+- CameraX and bundled ML Kit face-framing dependencies plus optional camera permission are integrated.
+- The history store is consolidated into the existing mainline file. It reads both older v1 `summary` and `detail` formats, writes v2 structured metadata, excludes health records, and supports local deletion.
+- The three overlapping Scanner screens use the fuller guided wording and explicit capability limits. Shared motion/observation/reference analyzers already present on main are retained rather than duplicated.
+- Scanner blueprint and roadmap preserve the full brainstorm: all multi-purpose departments and the full phone-only Health examination catalogue. The guided face/body examination is additive, not a replacement.
+- Offline-first/no-cloud/no-AI first-release constraints remain. Health screening is not diagnosis; experimental pulse is not clinically validated; unsupported phone-only BP, SpO2, glucose, malaria, HIV, ECG and internal-organ imaging claims remain excluded.
+- Exact-head CI for the PR head has not returned any workflow runs or status checks yet. Do not interpret this as a pass.
+- No emulator test, APK build, or physical-phone test has been performed.
+
+## Remaining release gates
+
+1. Obtain exact-head Android compile/JVM tests and manifest validation without running emulator jobs.
+2. Review permission timing, camera lifecycle cleanup, encrypted health media handling, PDF failure recovery, and history migration.
+3. Resolve any CI failures and review the complete diff.
+4. Keep PR #549 draft until all required checks pass. Merge only after review and explicit readiness.
+
+---
+
 # Health Scanner integration on current main
 
 Date: 2026-12-06
