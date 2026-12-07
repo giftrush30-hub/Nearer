@@ -225,12 +225,12 @@ fun LudoGamePanel(
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    Text("NEARER • GAME ZONE", color = LudoGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-                    Text("LUDO CLASSIC", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text(if (networkMode) "NEARBY MULTIPLAYER • ${game.players.size}/4" else if (localHumanPlayers == 1) "SOLO • THREE COMPUTER OPPONENTS" else "LOCAL PASS-AND-PLAY • " + localHumanPlayers + " PLAYERS", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    Text("NeaRer • Games", color = LudoGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
+                    Text("Classic Ludo", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text(if (networkMode) "Play nearby • ${game.players.size}/4" else if (localHumanPlayers == 1) "Solo • 3 computer players" else "Take turns on this phone • " + localHumanPlayers + " PLAYERS", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(30.dp)) {
-                    Text(if (networkMode) "BLUETOOTH / WI-FI" else if (localHumanPlayers == 1) "OFFLINE VS BOTS" else "ONE PHONE • LOCAL", color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
+                    Text(if (networkMode) "Bluetooth or Wi-Fi" else if (localHumanPlayers == 1) "Offline • computer players" else "One phone", color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
                 }
             }
 
@@ -239,11 +239,11 @@ fun LudoGamePanel(
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text("NEARBY TABLE • ${game.players.size}/4 PLAYERS", color = LudoGold, fontWeight = FontWeight.Black, fontSize = 10.sp)
+                            Text("Nearby game • ${game.players.size}/4 players", color = LudoGold, fontWeight = FontWeight.Black, fontSize = 10.sp)
                             Text("Invite more people before the first roll.", color = Color.White, fontSize = 9.sp)
                         }
                         Button(onClick = onInviteNearby, enabled = nearbyConnected, colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) {
-                            Text("INVITE", fontWeight = FontWeight.Black, fontSize = 10.sp)
+                            Text("Invite", fontWeight = FontWeight.Black, fontSize = 10.sp)
                         }
                     }
                 }
@@ -254,8 +254,8 @@ fun LudoGamePanel(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${incomingInvite.sender} invited you to a Ludo match.", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onAcceptInvite, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) { Text("ACCEPT") }
-                            Button(onClick = onRejectInvite, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Border)) { Text("DECLINE") }
+                            Button(onClick = onAcceptInvite, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) { Text("Accept") }
+                            Button(onClick = onRejectInvite, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Border)) { Text("Decline") }
                         }
                     }
                 }
@@ -276,7 +276,7 @@ fun LudoGamePanel(
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (game.isFinished) "${game.winner?.name} TAKES THE CROWN" else "${current.name.uppercase()}'S TURN", color = current.color.paint(), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    Text(if (game.isFinished) "${game.winner?.name} wins the game" else "${current.name.uppercase()}’s turn", color = current.color.paint(), fontWeight = FontWeight.Black, fontSize = 15.sp)
                     Text(when {
                         networkMode && !ready && networkMatch!!.isHost -> "Waiting for your opponent to accept…"
                         networkMode && !ready -> "Waiting for the host to synchronise the board…"
@@ -304,14 +304,14 @@ fun LudoGamePanel(
                     }
                 }, enabled = !rolling && !networkActionPending, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) {
-                    Text(if (rolling) "ROLLING…" else "ROLL THE DICE", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text(if (rolling) "Rolling…" else "Roll the dice", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 }
             } else if (!game.isFinished && myTurn && ready && game.diceValue != null) {
                 if (moves.isEmpty()) {
                     Text(if (game.consecutiveSixes >= 3) "Three sixes in a row — your turn ends." else "No legal move for this roll.", color = LudoGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Button(onClick = {
                         if (networkMode) requestNetworkAction("pass", -1) else localGame = LudoEngine.passTurn(localGame)
-                    }, enabled = !networkActionPending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) { Text("CONTINUE") }
+                    }, enabled = !networkActionPending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) { Text("Continue") }
                 } else {
                     Text("Tap one of the glowing tokens on the board to move it.", color = LudoGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
@@ -330,14 +330,14 @@ fun LudoGamePanel(
                                 }
                                 Text(player.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Text("${player.finishedTokens}/4 HOME", color = if (player.finishedTokens == 4) LudoGold else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                            Text("${player.finishedTokens}/4 home", color = if (player.finishedTokens == 4) LudoGold else NeaRerPalette.TextMuted, fontSize = 8.sp)
                         }
                     }
                 }
             }
 
             if (!networkMode) {
-                Text("LOCAL GAME MODE", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("Game mode", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     (1..4).forEach { count ->
                         Button(
@@ -357,7 +357,7 @@ fun LudoGamePanel(
                     }
                 }
                 if (localHumanPlayers == 1) {
-                    Text("COMPUTER CHALLENGE", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("Computer players", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         LudoDifficulty.entries.forEach { level ->
                             Button(onClick = { difficulty = level }, modifier = Modifier.weight(1f),
@@ -374,7 +374,7 @@ fun LudoGamePanel(
                 }
             }
 
-            Text("TOKEN MOVEMENT SPEED", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("Token speed", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 LudoMoveSpeed.entries.forEach { speed ->
                     Button(onClick = { movementSpeed = speed }, modifier = Modifier.weight(1f),
@@ -388,7 +388,7 @@ fun LudoGamePanel(
             }
 
             if (networkMode) {
-                Text("MATCH CHAT", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("Game chat", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 Column(Modifier.fillMaxWidth().height(70.dp).background(NeaRerPalette.Panel, RoundedCornerShape(12.dp)).padding(8.dp)) {
                     gameChat.takeLast(8).forEach { Text(it, color = Color.White, fontSize = 10.sp) }
                     if (gameChat.isEmpty()) Text("Say hello while you play.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
@@ -419,12 +419,12 @@ fun LudoGamePanel(
                     }
                     Button(onClick = onInviteNearby, enabled = nearbyConnected && incomingInvite == null, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) {
-                        Text(if (nearbyConnected) "INVITE NEARBY" else "CONNECT FIRST", color = LudoGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text(if (nearbyConnected) "Invite NEARBY" else "CONNECT FIRST", color = LudoGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                     }
                 }
                 if (!nearbyConnected) Text("Connect to another NeaRer phone above to invite them to a private no-data match.", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
             }
-            Text("CLASSIC RULES  •  SIX TO EXIT  •  SAFE STARS  •  CAPTURES  •  EXACT HOME FINISH", color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
+            Text("CLASSIC RULES  •  SIX TO EXIT  •  SAFE STARS  •  CAPTURES  •  EXACT home FINISH", color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
         }
     }
 }
