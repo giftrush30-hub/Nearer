@@ -266,7 +266,7 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFF101A2B)).padding(14.dp),
         verticalArrangement=Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Text("‹  NEARER WORD",color=Color(0xFF69E0C0),fontSize=12.sp,fontWeight=FontWeight.Bold,
+            Text("‹  NEARER WORD",color=Color(0xFFFFD12D),fontSize=12.sp,fontWeight=FontWeight.Bold,
                 modifier=Modifier.padding(vertical=8.dp))
             TextButton(onClick={onBack}) { Text("BACK",color=Color(0xFFFFD12D)) }
         }
@@ -297,7 +297,7 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
             Text("Explore Bible languages")
         }
         Text("Original-language meanings appear only where a verified word-alignment pack is installed.",color=Color(0xFFA8B6C9),fontSize=10.sp)
-        if(busy) CircularProgressIndicator(color=Color(0xFF69E0C0))
+        if(busy) CircularProgressIndicator(color=Color(0xFFFFD12D))
         if(translations.isNotEmpty()) {
             Text("INSTALLED VERSIONS",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -316,8 +316,8 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
         }
         if(translations.size>1 && selectedTranslation!=null) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick={showComparison=false}) { Text("SINGLE",color=if(!showComparison) Color(0xFF69E0C0) else Color.White) }
-                TextButton(onClick={showComparison=true}) { Text("COMPARE VERSIONS",color=if(showComparison) Color(0xFF69E0C0) else Color.White) }
+                TextButton(onClick={showComparison=false}) { Text("SINGLE",color=if(!showComparison) Color(0xFFFFD12D) else Color.White) }
+                TextButton(onClick={showComparison=true}) { Text("COMPARE VERSIONS",color=if(showComparison) Color(0xFFFFD12D) else Color.White) }
             }
             if(showComparison) {
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
