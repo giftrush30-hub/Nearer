@@ -25,11 +25,12 @@ public enum NeaRerRecipientMessageCryptoV1 {
         let recipientKey = try P256.KeyAgreement.PublicKey(derRepresentation: recipientPublicKeyDER)
         let ephemeral = P256.KeyAgreement.PrivateKey()
         let sharedSecret = try ephemeral.sharedSecretFromKeyAgreement(with: recipientKey)
+        let inputKeyMaterial = sharedSecret.withUnsafeBytes { SymmetricKey(data: Data($0)) }
         let aad = associatedData(originID: originID, destinationID: destinationID, packetID: packetID,
                                  created: createdAtMilliseconds, expires: expiresAtMilliseconds,
                                  hopLimit: hopLimit)
         let salt = Data(SHA256.hash(data: aad))
-        let key = HKDF<SHA256>.deriveKey(inputKeyMaterial: sharedSecret, salt: salt,
+        let key = HKDF<SHA256>.deriveKey(inputKeyMaterial: inputKeyMaterial, salt: salt,
                                          info: keyInfo, outputByteCount: 32)
         let nonce = AES.GCM.Nonce()
         let box = try AES.GCM.seal(plaintext, using: key, nonce: nonce, authenticating: aad)
@@ -54,10 +55,11 @@ public enum NeaRerRecipientMessageCryptoV1 {
         }
         let ephemeral = try P256.KeyAgreement.PublicKey(derRepresentation: payload.ephemeralPublicKeyDER)
         let sharedSecret = try recipientPrivateKey.sharedSecretFromKeyAgreement(with: ephemeral)
+        let inputKeyMaterial = sharedSecret.withUnsafeBytes { SymmetricKey(data: Data($0)) }
         let aad = associatedData(originID: originID, destinationID: destinationID, packetID: packetID,
                                  created: createdAtMilliseconds, expires: expiresAtMilliseconds,
                                  hopLimit: hopLimit)
-        let key = HKDF<SHA256>.deriveKey(inputKeyMaterial: sharedSecret,
+        let key = HKDF<SHA256>.deriveKey(inputKeyMaterial: inputKeyMaterial,
                                          salt: Data(SHA256.hash(data: aad)),
                                          info: keyInfo, outputByteCount: 32)
         let split = payload.ciphertextAndTag.count - 16
