@@ -72,15 +72,16 @@ internal fun ShareConnectionRadar(
     modifier: Modifier = Modifier
 ) {
     if (scanning) {
-        AnimatedShareConnectionRadar(connected = connected, modifier = modifier)
+        AnimatedShareConnectionRadar(connected = connected, searching = true, modifier = modifier)
     } else {
-        DrawShareConnectionRadar(phase = 42f, connected = connected, modifier = modifier)
+        DrawShareConnectionRadar(phase = 42f, connected = connected, searching = false, modifier = modifier)
     }
 }
 
 @Composable
 private fun AnimatedShareConnectionRadar(
     connected: Boolean,
+    searching: Boolean,
     modifier: Modifier
 ) {
     val transition = rememberInfiniteTransition(label = "share-radar")
@@ -93,13 +94,14 @@ private fun AnimatedShareConnectionRadar(
         ),
         label = "radar-sweep"
     )
-    DrawShareConnectionRadar(phase = phase, connected = connected, modifier = modifier)
+    DrawShareConnectionRadar(phase = phase, connected = connected, searching = searching, modifier = modifier)
 }
 
 @Composable
 private fun DrawShareConnectionRadar(
     phase: Float,
     connected: Boolean,
+    searching: Boolean,
     modifier: Modifier
 ) {
     Canvas(modifier = modifier.size(124.dp)) {
@@ -123,7 +125,7 @@ private fun DrawShareConnectionRadar(
         drawCircle(if (connected) ShareMint else ShareGold, 6.dp.toPx(), center)
         val peerDotColor = when {
             connected -> ShareMint
-            phase >= 0f -> ShareGold
+            searching -> ShareGold
             else -> ShareMuted
         }
         drawCircle(
