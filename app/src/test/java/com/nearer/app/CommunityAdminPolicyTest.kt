@@ -16,6 +16,13 @@ class CommunityAdminPolicyTest {
         assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN, CommunityAdminPolicy.Action.REMOVE_MEMBER, CommunityAdminPolicy.Role.MEMBER))
     }
 
+    @Test fun ownerCannotRemoveOrDemoteTheirOwnOwnerIdentity() {
+        assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.OWNER,
+            CommunityAdminPolicy.Action.REMOVE_MEMBER, CommunityAdminPolicy.Role.OWNER))
+        assertFalse(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.OWNER,
+            CommunityAdminPolicy.Action.CHANGE_ROLE, CommunityAdminPolicy.Role.OWNER))
+    }
+
     @Test fun adminsCanModerateOrdinaryMemberMessagesButNotOwnerOrAdminMessages() {
         assertTrue(CommunityAdminPolicy.mayPerform(CommunityAdminPolicy.Role.ADMIN,
             CommunityAdminPolicy.Action.MODERATE_MESSAGE, CommunityAdminPolicy.Role.MEMBER))
