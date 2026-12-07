@@ -156,6 +156,8 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(entry.title, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text(entry.detail, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                                    entry.quality?.let { Text("Quality: $it", color = NeaRerPalette.Gold, fontSize = 9.sp) }
+                                    entry.limitation?.let { Text(it, color = NeaRerPalette.TextMuted, fontSize = 9.sp, lineHeight = 12.sp) }
                                 }
                                 Text("REMOVE", color = NeaRerPalette.TextMuted, fontSize = 9.sp, modifier = Modifier.clickable {
                                     ScannerHistoryStore.delete(context, entry.id)
