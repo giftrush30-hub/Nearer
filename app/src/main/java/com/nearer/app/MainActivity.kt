@@ -1260,7 +1260,18 @@ class MainActivity : ComponentActivity() {
                     onSaveDisplayName = ::saveDisplayName,
                     meshRelayEnabled = meshRelayEnabled,
                     onMeshRelayChange = ::updateMeshRelayEnabled,
-                    onHybridConnect = { id -> nearbyTransport?.request(id) },
+                    onHybridConnect = { id ->
+                        val transport = nearbyTransport
+                        if (transport == null) {
+                            statusMessage = "Nearby is waking up. Please try again in a moment."
+                        } else {
+                            statusMessage = "Requesting a secure connection…"
+                            transport.request(id) {
+                                statusMessage = "Could not start the nearby connection. NeaRer is still searching; try again shortly."
+                            }
+                        }
+                    },
+                    nearbySearching = hybridSearching,
                     onFindNearby = ::startDiscovery,
                     onStopSearch = ::stopDiscovery,
                     onConnect = ::connectToDevice
@@ -5111,6 +5122,7 @@ private fun NeaRerHome(
     meshRelayEnabled: Boolean,
     onMeshRelayChange: (Boolean) -> Unit,
     onHybridConnect: (String) -> Unit,
+    nearbySearching: Boolean,
     onFindNearby: () -> Unit,
     onStopSearch: () -> Unit,
     onConnect: (WifiP2pDevice) -> Unit
@@ -6108,18 +6120,8 @@ private fun NeaRerHome(
                     },
                     connectedPeers = connectedNearbyPeers,
                     discoveredPeers = hybridPeers,
-                    onConnectDiscoveredPeer = { endpointId ->
-                        val transport = nearbyTransport
-                        if (transport == null) {
-                            statusMessage = "Nearby is waking up. Please try connecting again in a moment."
-                        } else {
-                            statusMessage = "Requesting a secure connection…"
-                            transport.request(endpointId) {
-                                statusMessage = "Could not start the nearby connection. NeaRer is still searching; try again shortly."
-                            }
-                        }
-                    },
-                    nearbySearching = hybridSearching,
+                    onConnectDiscoveredPeer = onHybridConnect,
+                    nearbySearching = nearbySearching,
                     groupProgress = groupShareProgress,
                     onPauseGroupTransfer = onPauseGroupTransfer,
                     onResumeGroupTransfer = onResumeGroupTransfer,
