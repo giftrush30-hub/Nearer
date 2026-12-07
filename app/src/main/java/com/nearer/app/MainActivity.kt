@@ -5311,7 +5311,8 @@ private fun NeaRerHome(
                 val result = runCatching {
                     val prepared = appCatalog.preparePackage(nearer)
                     val folder = File(context.cacheDir, "opensend/app").apply {
-                        if (!mkdirs()) throw IllegalStateException("Could not prepare the NeaRer installer.")
+                        if (!exists() && !mkdirs()) throw IllegalStateException("Could not prepare the NeaRer installer.")
+                        if (!isDirectory) throw IllegalStateException("The NeaRer installer folder is unavailable.")
                     }
                     val apk = File(folder, "NeaRer.apk")
                     prepared.files.single().copyTo(apk, overwrite = true)
