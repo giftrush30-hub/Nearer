@@ -178,12 +178,12 @@ fun NeaRerWordExtrasScreen(onBack: () -> Unit, onOpenReading: (String) -> Unit) 
     Column(Modifier.fillMaxSize().background(Color(0xFF101A2B)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("NEARER WORD · STUDY", color = Color(0xFFFFD12D), fontWeight = FontWeight.Bold)
+            Text("NEARER WORD · BIBLE STUDY", color = Color(0xFFFFD12D), fontWeight = FontWeight.Bold)
             TextButton(onClick = onBack) { Text("BACK", color = Color.White) }
         }
         if (selectedPlan == null) {
-            Text("Grow through the Word", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Short, practical reading journeys. Your progress stays on this phone.", color = Color(0xFFA8B6C9), fontSize = 12.sp)
+            Text("Learn from the Bible", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Follow simple Bible reading plans. Your progress stays on this phone.", color = Color(0xFFA8B6C9), fontSize = 12.sp)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(wordReadingPlans, key = { it.id }) { plan ->
                     val done = plan.days.indices.count { completed.contains(plan.id + ":" + it) }
@@ -191,7 +191,7 @@ fun NeaRerWordExtrasScreen(onBack: () -> Unit, onOpenReading: (String) -> Unit) 
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(plan.title, color = Color(0xFF15233A), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                             Text(plan.subtitle, color = Color(0xFF46566D), fontSize = 12.sp)
-                            Text("$done of 7 days completed", color = Color(0xFF46566D), fontSize = 11.sp)
+                            Text("$done of 7 days done", color = Color(0xFF46566D), fontSize = 11.sp)
                             Button(onClick = { selectedPlan = plan }) { Text("Open plan") }
                         }
                     }
@@ -200,7 +200,7 @@ fun NeaRerWordExtrasScreen(onBack: () -> Unit, onOpenReading: (String) -> Unit) 
         } else {
             val plan = selectedPlan!!
             Text(plan.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("Mark a day complete after reading. You can pause and return whenever you like.", color = Color(0xFFA8B6C9), fontSize = 12.sp)
+            Text("Mark each day as done after you read. You can stop and come back any time.", color = Color(0xFFA8B6C9), fontSize = 12.sp)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(plan.days.size) { index ->
                     val day = plan.days[index]
@@ -217,17 +217,17 @@ fun NeaRerWordExtrasScreen(onBack: () -> Unit, onOpenReading: (String) -> Unit) 
                             }
                             Text(day.reading, color = Color(0xFF8A5B00), fontWeight = FontWeight.SemiBold)
                             Text(day.reflection, color = Color(0xFF46566D), fontSize = 12.sp)
-                            TextButton(onClick = { onOpenReading(day.reading) }) { Text("Open passage in Bible", color = Color(0xFF8A5B00)) }
+                            TextButton(onClick = { onOpenReading(day.reading) }) { Text("Read this part of the Bible", color = Color(0xFF8A5B00)) }
                         }
                     }
                 }
             }
-            OutlinedButton(onClick = { selectedPlan = null }) { Text("All reading plans") }
+            OutlinedButton(onClick = { selectedPlan = null }) { Text("See all reading plans") }
         }
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("OFFLINE AUDIO BIBLE", color = Color(0xFF15233A), fontWeight = FontWeight.Bold)
+                Text("BIBLE AUDIO ON YOUR PHONE", color = Color(0xFF15233A), fontWeight = FontWeight.Bold)
                 Text(audioLabel, color = Color(0xFF46566D), fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { audioPicker.launch(arrayOf("audio/*", "application/octet-stream")) }) {
@@ -262,7 +262,7 @@ fun NeaRerWordExtrasScreen(onBack: () -> Unit, onOpenReading: (String) -> Unit) 
                     }) { Text("Stop") }
                 }
                 Text(audioNotice, color = Color(0xFF46566D), fontSize = 10.sp)
-                Text("Audio is imported from a file you choose; NeaRer does not download or redistribute recordings automatically.", color = Color(0xFF6A788C), fontSize = 10.sp)
+                Text("Choose an audio file from your phone. NeaRer does not download or share recordings for you.", color = Color(0xFF6A788C), fontSize = 10.sp)
             }
         }
     }
