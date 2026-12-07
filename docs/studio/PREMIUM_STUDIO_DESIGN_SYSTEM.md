@@ -1,0 +1,96 @@
+# NeaRer Studio — premium, friendly design system
+
+This is the shared visual and interaction contract for Movie Studio, Audio Studio and Photo Studio. Graphics Studio remains a clearly marked Coming Soon destination until a real editor is approved and built.
+
+## Product feeling
+
+Studio should feel like a calm, capable creative room: premium without looking expensive or intimidating, lively without distracting motion, and powerful without forcing beginners through professional terminology.
+
+- Keep NeaRer's existing navy and gold identity, original logo and clean Android typography.
+- Use gold for important creative actions and selected emphasis, mint for safe/on-device status, warm white for primary text and muted text for explanations.
+- Do not turn every surface blue. Keep the page background deep navy and use restrained, slightly lighter panels to group related tools.
+- Use consistent rounded cards, comfortable spacing and readable text. Avoid tiny all-caps labels as the only explanation of a control.
+- Keep the interface vertically usable on narrow phones. No dense desktop-style multi-column panels.
+
+## Shared hierarchy
+
+1. Workspace name and a short, human welcome.
+2. One sentence explaining what the workspace does.
+3. The main working area or preview.
+4. Common actions in plain language.
+5. Related controls grouped into clear panels.
+6. Advanced controls behind an explicit expand/collapse action.
+7. A clear save/export finish action with an honest progress and result state.
+
+## Language rules
+
+Prefer:
+- “Add videos”, “Add photos”, “Add audio”
+- “Save finished movie”, “Save edited photo”, “Save finished mix”
+- “Brightness”, “Colour strength”, “Warmth”
+- “Replace the background”, “Titles and captions”
+- “Your work stays on this phone”
+
+Avoid unexplained terms in the beginner path:
+- “Render”, “transmux”, “chroma key”, “particle”, “multi-track”, “BPM”, “EQ”, “gain”, “pan”, “keyframe”
+
+Technical controls may retain accurate terminology where needed, but pair it with a plain explanation. Never hide important limitations or imply that a preview includes an effect when it does not.
+
+## Destination-specific design
+
+### Movie Studio
+- Make the first steps obvious: add media, arrange clips, preview, add sound, save.
+- Keep the preview and clip sequence visually dominant.
+- Put advanced picture manipulation, background replacement, shape warping, timed captions, transitions and effects in clearly named optional groups.
+- Keep original media safe and explain that exports are separate files.
+- Explain preview limitations and unsupported effects before export, not after.
+
+### Audio Studio
+- Keep this a separate destination from audio tracks inside Movie Studio.
+- Make recording/import, listening, arrangement and final mix the obvious path.
+- Explain that a layer is one sound or recording; show the selected layer clearly.
+- Put beat timing, equaliser, stereo position, reverb and tempo automation behind clear explanations so new users are not overwhelmed.
+- Make it obvious when a control affects final export but is not represented in the live preview.
+
+### Photo Studio
+- Keep the photo preview central and preserve the original image.
+- Use readable quick looks and plain-language light/colour controls.
+- Make reset, save a copy and share clear, distinct actions.
+- Never imply the original is overwritten when the editor creates a separate export.
+
+### Graphics Studio
+- Informational, non-interactive Coming Soon card only. Do not create a fake editor or imply the design tools are ready.
+
+## Interaction and accessibility
+
+- Aim for 48dp minimum height for primary touch actions; use larger targets for frequently used timeline controls.
+- Labels must remain readable at normal Android font scaling.
+- Controls need visible selected, disabled, busy and error states.
+- Destructive actions require confirmation and explain what is deleted; never imply source media is deleted when only a project reference is removed.
+- Every visible action must work. Avoid decorative controls that look tappable.
+- Preserve undo/reset where available and use plain-language feedback.
+- Avoid motion that blocks input or causes long loading. Keep progress informative and allow safe cancellation where supported.
+
+## Offline and quality promises
+
+- Core workflows stay local and usable without a network.
+- No AI is introduced into Studio's movie, audio or photo editing.
+- Do not silently reduce resolution, frame rate, bitrate or source quality to force an export.
+- Preserve source files; edited outputs are separate copies.
+- Be honest about device capability, unsupported formats, preview/export differences, storage limits and unverified physical-device behaviour.
+
+## Acceptance checklist for each workspace
+
+- A first-time user can identify the next action without asking for help.
+- The main action is visually clear and not buried among advanced controls.
+- All visible labels are understandable at normal phone width.
+- The workspace remains readable on a narrow Android screen and with larger system text.
+- Controls have adequate touch targets and clear state feedback.
+- Saving/exporting explains what is being saved and where it goes.
+- Existing projects, routes, local files and editor features remain intact.
+- Exact-head Studio JVM and Android validation pass.
+- Physical-device review is still required before claiming final visual or performance acceptance.
+
+## Current design pass
+
+The coordinated Studio design batch updates the home welcome and destination labels, Movie Studio introduction and optional-tool headings, Audio Studio welcome and project controls, and Photo Studio labels and save actions. This is a first shared-language and hierarchy pass, not a claim that every screen has received a complete visual redesign. Timeline density, control touch-target review, full preview/toolbar composition, Film School and 3D setup still need dedicated design and physical-device acceptance.
