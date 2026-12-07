@@ -6478,6 +6478,19 @@ private fun CommunityHub(
     var groupText by remember { mutableStateOf("") }
     var broadcastText by remember { mutableStateOf("") }
     val selected = groups.firstOrNull { it.code == selectedCode }
+    val gamesMotion = rememberInfiniteTransition(label = "gamesHeroMotion")
+    val diceTilt by gamesMotion.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "featuredDiceTilt"
+    )
+    val heroGlow by gamesMotion.animateFloat(
+        initialValue = 0.10f,
+        targetValue = 0.22f,
+        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "gamesHeroGlow"
+    )
     LaunchedEffect(selectedCode, messages.size, selected?.memberPeerIds, isCommunityVisible, connectionEpoch, readReceiptsEnabled) {
         if (isCommunityVisible && readReceiptsEnabled) selectedCode?.let(onMarkGroupRead)
     }
@@ -6500,7 +6513,7 @@ private fun CommunityHub(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Gold.copy(alpha = .16f), shape = RoundedCornerShape(50)) {
+                    Surface(color = Gold.copy(alpha = heroGlow), shape = RoundedCornerShape(50)) {
                         Text("✦  PLAY TOGETHER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
@@ -6539,8 +6552,9 @@ private fun CommunityHub(
         ) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color(0xFF5A4520), shape = RoundedCornerShape(13.dp)) {
-                        Text("🎲", fontSize = 26.sp, modifier = Modifier.padding(11.dp))
+                    Surface(color = Color(0xFF5A4520).copy(alpha = .95f), shape = RoundedCornerShape(15.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .45f))) {
+                        Text("🎲", fontSize = 29.sp, modifier = Modifier.padding(11.dp).rotate(diceTilt))
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -6586,9 +6600,14 @@ private fun CommunityHub(
                 }
                 Text("Play solo, take turns on one phone, or invite a nearby NeaRer player when connected.",
                     color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-                Text("Your Classic Ludo board is just below.", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text("Choose a game above, or start playing Classic Ludo here.", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+
+        // Keep the playable board close to its game card: people should not have to
+        // scroll past community tools to reach the game they just chose.
+        LudoGamePanel(game, invite, nearbyConnected, onInviteGame, onAccept, onReject, onMove, gameChat, onGameChat,
+            onGameRematch, onEndGame, localAvatarId = localAvatarId)
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -6692,8 +6711,6 @@ private fun CommunityHub(
             }
         }
 
-        LudoGamePanel(game, invite, nearbyConnected, onInviteGame, onAccept, onReject, onMove, gameChat, onGameChat,
-            onGameRematch, onEndGame, localAvatarId = localAvatarId)
     }
 }
 private data class CommunityGroup(
