@@ -10,7 +10,13 @@ internal data class StudioFastExportConditions(
     val hasParticleEffects: Boolean,
     val hasMusic: Boolean,
     val hasReplacementBackground: Boolean,
-    val hasTransition: Boolean
+    val hasTransition: Boolean,
+    /** Any active independent audio lane must be rendered into the finished movie. */
+    val hasAdditionalAudio: Boolean = false,
+    /** Clip fades or vocal processing alter source audio and require rendering. */
+    val hasClipAudioProcessing: Boolean = false,
+    /** A Filament scene is a visual layer and cannot be preserved by copying the source file. */
+    val has3DScene: Boolean = false
 )
 
 internal object StudioFastExportPlanner {
@@ -23,5 +29,8 @@ internal object StudioFastExportPlanner {
             !conditions.hasParticleEffects &&
             !conditions.hasMusic &&
             !conditions.hasReplacementBackground &&
-            !conditions.hasTransition
+            !conditions.hasTransition &&
+            !conditions.hasAdditionalAudio &&
+            !conditions.hasClipAudioProcessing &&
+            !conditions.has3DScene
 }
