@@ -227,7 +227,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                     )) { Text("${if (project.id == currentProjectId) "✓  " else ""}${project.name} · ${project.tracks.size} tracks") }
             }
         } },
-        confirmButton = { Button(onClick = { showProjectPicker = false }) { Text("CLOSE") } }
+        confirmButton = { Button(onClick = { showProjectPicker = false }) { Text("Close") } }
     )
     if (showProjectNameDialog) AlertDialog(
         onDismissRequest = { showProjectNameDialog = false },
@@ -263,7 +263,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
             }
             showProjectNameDialog = false
         }) { Text(if (creatingProject) "CREATE" else "SAVE") } },
-        dismissButton = { Button(onClick = { showProjectNameDialog = false }) { Text("CANCEL") } }
+        dismissButton = { Button(onClick = { showProjectNameDialog = false }) { Text("Cancel") } }
     )
     if (showDeleteProjectDialog) AlertDialog(
         onDismissRequest = { showDeleteProjectDialog = false },
@@ -288,8 +288,8 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
             currentProjectId = replacement.id
             exported = null
             showDeleteProjectDialog = false
-        }) { Text("DELETE") } },
-        dismissButton = { Button(onClick = { showDeleteProjectDialog = false }) { Text("CANCEL") } }
+        }) { Text("Delete") } },
+        dismissButton = { Button(onClick = { showDeleteProjectDialog = false }) { Text("Cancel") } }
     )
     Column(
         Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(18.dp),
@@ -353,7 +353,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text("SNAP TRACK STARTS TO GRID", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Line up sound clips with the beat", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(if (currentProject.snapEnabled) "Track positions lock to the nearest grid line" else "Free positioning · no beat snapping",
                             color = Muted, fontSize = 9.sp)
                     }
@@ -436,7 +436,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text(track.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text("TRACK ${index + 1}  ·  ${if (track.durationMs > 0) formatMixTime(track.durationMs) else "DURATION UNKNOWN"}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text("Sound ${index + 1}  ·  ${if (track.durationMs > 0) formatMixTime(track.durationMs) else "Length not known"}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Text(if (previewUri == track.uri && previewPlayer.isPlaying) "PAUSE" else "CLIP PREVIEW", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                                     if (previewUri == track.uri && previewPlayer.isPlaying) previewPlayer.pause()
@@ -479,7 +479,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                     Text(if (waveformLoadingUri == waveformKey) "DECODING AUDIO WAVEFORM…" else "GENERATE REAL WAVEFORM")
                                 }
                             } else {
-                                Text("REAL AUDIO WAVEFORM · SELECTED CLIP HIGHLIGHTED", color = Mint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Text("Sound shape · selected part highlighted", color = Mint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                 Canvas(
                                     modifier = Modifier.fillMaxWidth().height(60.dp)
                                         .background(Panel, RoundedCornerShape(8.dp))
@@ -568,7 +568,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                     drawCircle(Color(0xFFFFC857), 4.dp.toPx(), Offset(startX, size.height / 2f))
                                     drawCircle(Color(0xFFFFC857), 4.dp.toPx(), Offset(endX, size.height / 2f))
                                 }
-                                Text("DRAG THE GOLD IN / OUT HANDLES TO TRIM · USE THE SLIDERS BELOW FOR PRECISION",
+                                Text("Drag the gold handles to trim your sound, or use the sliders below for more control",
                                     color = Muted, fontSize = 8.sp, lineHeight = 11.sp)
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -577,7 +577,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                     tracks[index] = track.copy(muted = it); exported = null
                                 })
                             }
-                            Text("VOLUME  ·  ${(track.gain * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("Volume  ·  ${(track.gain * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = track.gain, onValueChange = {
                                 tracks[index] = track.copy(gain = it); exported = null
                                 if (previewUri == track.uri) previewPlayer.volume = it
@@ -585,15 +585,15 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             val clipDurationMs = if (track.durationMs > 0L) (track.clipEndMs - track.clipStartMs).coerceIn(1L, track.durationMs) else track.durationMs
                             val outputClipDurationMs = StudioTempoAutomationPolicy.outputDurationMs(track.tempoPoints, clipDurationMs)
                             val maxFade = (outputClipDurationMs / 1000f).coerceAtMost(8f)
-                            Text("STEREO PAN  ·  ${if (track.pan < -0.01f) "L ${(-track.pan * 100).toInt()}%" else if (track.pan > 0.01f) "R ${(track.pan * 100).toInt()}%" else "CENTRE"}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("Left / right balance  ·  ${if (track.pan < -0.01f) "Left ${(-track.pan * 100).toInt()}%" else if (track.pan > 0.01f) "Right ${(track.pan * 100).toInt()}%" else "Middle"}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = track.pan, onValueChange = {
                                 tracks[index] = track.copy(pan = it); exported = null
                             }, valueRange = -1f..1f)
-                            Text("PAN IS APPLIED TO THE EXPORTED MIX", color = Muted, fontSize = 8.sp)
+                            Text("Left and right sound balance is added when you save the finished mix", color = Muted, fontSize = 8.sp)
                             val trackKey = track.uri.toString()
                             val effectsExpanded = trackKey in expandedTrackEffects
                             Text(
-                                if (effectsExpanded) "HIDE TRACK EFFECTS  ▴" else "SHOW TRACK EFFECTS  ▾",
+                                if (effectsExpanded) "Hide sound effects  ▴" else "Show sound effects  ▾",
                                 color = Mint,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
@@ -602,15 +602,15 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                 }.padding(vertical = 5.dp)
                             )
                             if (effectsExpanded) {
-                                Text("LOW EQ  ·  ${track.lowGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Low sounds  ·  ${track.lowGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Slider(value = track.lowGainDb, onValueChange = { tracks[index] = track.copy(lowGainDb = it); exported = null }, valueRange = -12f..12f)
-                                Text("MID EQ  ·  ${track.midGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Middle sounds  ·  ${track.midGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Slider(value = track.midGainDb, onValueChange = { tracks[index] = track.copy(midGainDb = it); exported = null }, valueRange = -12f..12f)
-                                Text("HIGH EQ  ·  ${track.highGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("High sounds  ·  ${track.highGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Slider(value = track.highGainDb, onValueChange = { tracks[index] = track.copy(highGainDb = it); exported = null }, valueRange = -12f..12f)
-                                Text("ROOM REVERB  ·  ${(track.reverbMix * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Room echo  ·  ${(track.reverbMix * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Slider(value = track.reverbMix, onValueChange = { tracks[index] = track.copy(reverbMix = it); exported = null }, valueRange = 0f..0.35f)
-                                Text("CLIP PREVIEW PLAYS THE SELECTED SOURCE RANGE. EQ, REVERB, PAN, FADES AND TEMPO AUTOMATION APPLY ON EXPORT.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
+                                Text("This preview plays the selected part of your sound. Sound shaping, room effect, left/right balance, fades and speed changes are added to your finished mix.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
                             }
                             if (track.durationMs > 0L) {
                                 val minClip = StudioAudioClipRangePolicy.MIN_CLIP_MS.coerceAtMost(track.durationMs)
@@ -671,7 +671,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                 tracks[index] = track.copy(fadeOutMs = (it * 1000f).toLong()); exported = null
                             }, valueRange = 0f..maxFade.coerceAtLeast(0.1f), enabled = track.durationMs > 0L)
                             Text("EQUAL-POWER CROSSFADE: overlap two tracks, then match the outgoing fade-out and incoming fade-in durations.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
-                            Text("TEMPO AUTOMATION  ·  PITCH PRESERVED", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("Change speed while keeping the voice pitch natural", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             val tempoStartSpeed = track.tempoPoints.firstOrNull()?.speed ?: 1f
                             val tempoEndSpeed = track.tempoPoints.lastOrNull()?.speed ?: 1f
                             Text("START SPEED  ·  ${String.format(Locale.US, "%.2f", tempoStartSpeed)}×", color = Mint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -706,7 +706,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                     onClick = { tracks[index] = track.copy(tempoPoints = emptyList()); exported = null },
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                                ) { Text("RESET TEMPO TO 1.00×", fontSize = 8.sp) }
+                                ) { Text("Reset speed to normal", fontSize = 8.sp) }
                             }
                             Text(
                                 if (track.durationMs > 0L) "A fine-grained 20 ms sampled speed curve changes timing while preserving pitch. Automation is bounded to the first 30 seconds; the final speed then holds for the rest of longer clips. Beat-grid BPM remains separate."
