@@ -71,11 +71,11 @@ internal object ScannerDocumentPerspective {
         data class Line(val theta: Int, val rho: Int, val votes: Int)
         fun candidates(vertical: Boolean): List<Line> {
             val result = ArrayList<Line>()
-            val angleRange = if (vertical) listOf(0..18, 162..179) else listOf(72..108)
+            val angleRange = if (vertical) listOf(0..30, 150..179) else listOf(60..120)
             for (range in angleRange) for (theta in range) {
                 for (rho in 0 until rhoSize) {
                     val votes = accumulator[theta * rhoSize + rho]
-                    if (votes < max(12, min(width, height) / 13)) continue
+                    if (votes < max(6, min(width, height) / 24)) continue
                     var peak = true
                     for (dt in -2..2) for (dr in -5..5) {
                         if (dt == 0 && dr == 0) continue
