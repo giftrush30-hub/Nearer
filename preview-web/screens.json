@@ -1,7 +1,7 @@
 {
   "product": "NeaRer",
   "schemaVersion": 2,
-  "sourceBranch": "main",
+  "sourceBranch": "share/premium-xender-receive-current-main",
   "capturePolicy": "Only screenshots taken from the running Android app may be labelled as native captures. Browser-only local previews are never published or treated as verified captures.",
   "screens": [
     {
@@ -35,8 +35,17 @@
       "id": "share-file-centre",
       "title": "File Centre",
       "section": "Share",
-      "source": "app/src/main/java/com/nearer/app/FileHubWorkspaceScreen.kt",
-      "captureHint": "Capture category browsing and file selection.",
+      "source": "app/src/main/java/com/nearer/app/FileCentre.kt",
+      "captureHint": "Capture the compact categories, file selection and persistent send basket.",
+      "image": null,
+      "status": "awaiting-native-capture"
+    },
+    {
+      "id": "share-receive",
+      "title": "Receive files",
+      "section": "Share",
+      "source": "app/src/main/java/com/nearer/app/ShareHubScreen.kt",
+      "captureHint": "Capture Receive workspace with nearby discovery, connected phones and saved-file shortcut.",
       "image": null,
       "status": "awaiting-native-capture"
     },

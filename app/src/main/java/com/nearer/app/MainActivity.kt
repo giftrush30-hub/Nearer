@@ -1260,7 +1260,18 @@ class MainActivity : ComponentActivity() {
                     onSaveDisplayName = ::saveDisplayName,
                     meshRelayEnabled = meshRelayEnabled,
                     onMeshRelayChange = ::updateMeshRelayEnabled,
-                    onHybridConnect = { id -> nearbyTransport?.request(id) },
+                    onHybridConnect = { id ->
+                        val transport = nearbyTransport
+                        if (transport == null) {
+                            statusMessage = "Nearby is waking up. Please try again in a moment."
+                        } else {
+                            statusMessage = "Requesting a secure connection…"
+                            transport.request(id) {
+                                statusMessage = "Could not start the nearby connection. NeaRer is still searching; try again shortly."
+                            }
+                        }
+                    },
+                    nearbySearching = hybridSearching,
                     onFindNearby = ::startDiscovery,
                     onStopSearch = ::stopDiscovery,
                     onConnect = ::connectToDevice
@@ -5111,6 +5122,7 @@ private fun NeaRerHome(
     meshRelayEnabled: Boolean,
     onMeshRelayChange: (Boolean) -> Unit,
     onHybridConnect: (String) -> Unit,
+    nearbySearching: Boolean,
     onFindNearby: () -> Unit,
     onStopSearch: () -> Unit,
     onConnect: (WifiP2pDevice) -> Unit
@@ -6069,7 +6081,7 @@ private fun NeaRerHome(
                     onOpenReceivedFiles = { shareSection = "Received" },
                     onOpenTransferHistory = { shareSection = "History" },
                     onOpenFiles = { category -> requestedShareCategory = category; selectedTab = "Share"; shareSection = "Files" },
-                    onOpenReceive = { selectedTab = "Nearby"; onFindNearby() },
+                    onOpenReceive = { onFindNearby() },
                     appsLoading = appsLoading,
                     appNotice = appNotice,
                     onLoadApps = loadShareableApps,
@@ -6107,6 +6119,10 @@ private fun NeaRerHome(
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
                     },
                     connectedPeers = connectedNearbyPeers,
+                    discoveredPeers = hybridPeers,
+                    onConnectDiscoveredPeer = onHybridConnect,
+                    nearbySearching = nearbySearching || scanning,
+                    onStartNearbySearch = onFindNearby,
                     groupProgress = groupShareProgress,
                     onPauseGroupTransfer = onPauseGroupTransfer,
                     onResumeGroupTransfer = onResumeGroupTransfer,
