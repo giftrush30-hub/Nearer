@@ -208,8 +208,8 @@ fun LudoGameScreen(
                     Text("02  •  Use each number for a different piece, or add both numbers to move one piece farther.", color = White, fontSize = 12.sp)
                     Text("03  •  A piece can leave its starting area only when one die shows 6.", color = White, fontSize = 12.sp)
                     Text("04  •  Choose one die or add both numbers. Then tap a piece that is lit up to show it can move.", color = White, fontSize = 12.sp)
-                    Text("05  •  Safe spots protect your pieces. You must roll the exact number to get a piece home. Added dice numbers must also make a legal move.", color = White, fontSize = 12.sp)
-                    Text("Double six earns another turn after both dice are resolved. The first player to get all four pieces home wins.", color = Color(0xFFFFD98A),
+                    Text("05  •  Safe spots protect your pieces. You must roll the exact number to get a piece home. Adding both dice must also give you a move you can make.", color = White, fontSize = 12.sp)
+                    Text("If you roll a double six, you get another turn after using both dice. The first player to get all four pieces home wins.", color = Color(0xFFFFD98A),
                         fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Button(
                         onClick = { showRules = false },
