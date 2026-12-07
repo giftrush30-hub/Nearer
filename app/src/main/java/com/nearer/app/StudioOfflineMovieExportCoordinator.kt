@@ -99,8 +99,42 @@ internal object StudioOfflineMovieExportCoordinator {
             else mainHandler.post { if (coroutineContext.isActive) onProgress(stage, percent) }
         }
 
+        // A caller hint is not sufficient to skip rendering: independently verify every
+        // timeline layer and source-audio edit here, at the final export boundary.
+        val fastCopyClip = request.clips.singleOrNull()
+        val hasAdditionalAudio = request.audioTracks.any { track ->
+            track.kind == StudioTrackKind.AUDIO && !track.muted && track.items.isNotEmpty()
+        }
+        val hasCompositionVisualEdits = request.composition.effects.videoEffects.isNotEmpty() ||
+            request.composition.sequences.any { sequence ->
+                sequence.editedMediaItems.any { item -> item.effects.videoEffects.isNotEmpty() }
+            }
+        val fastCopyIsSafe = fastCopyClip != null &&
+            request.fastCopySourceUri == fastCopyClip.sourceUri &&
+            StudioFastExportPlanner.canCopyOriginal(
+                StudioFastExportConditions(
+                    clipCount = request.clips.size,
+                    isFullLength = !fastCopyClip.isImage && fastCopyClip.sourceDurationMs > 0L &&
+                        fastCopyClip.sourceInMs == 0L &&
+                        fastCopyClip.sourceOutMs == fastCopyClip.sourceDurationMs &&
+                        fastCopyClip.timelineStartMs == 0L,
+                    sourceMimeType = context.contentResolver.getType(Uri.parse(fastCopyClip.sourceUri)),
+                    hasVisualEdits = hasCompositionVisualEdits,
+                    hasCaptions = false,
+                    hasParticleEffects = false,
+                    hasMusic = (request.musicUri != null && !request.musicMuted) || hasAdditionalAudio,
+                    hasReplacementBackground = false,
+                    hasTransition = false,
+                    hasAdditionalAudio = hasAdditionalAudio,
+                    hasClipAudioProcessing = fastCopyClip.playbackSpeed != 1f ||
+                        fastCopyClip.fadeInMs > 0L || fastCopyClip.fadeOutMs > 0L ||
+                        fastCopyClip.vocalProfile != null,
+                    has3DScene = request.filamentScene != null
+                )
+            )
+
         // Untouched single MP4 projects can be saved by copying the existing encoded file.
-        request.fastCopySourceUri?.takeIf { request.filamentScene == null }?.let { sourceUri ->
+        request.fastCopySourceUri?.takeIf { fastCopyIsSafe }?.let { sourceUri ->
             progress("Saving original movie without re-encoding", 0)
             val result = withContext(Dispatchers.IO) {
                 val uri = Uri.parse(sourceUri)
