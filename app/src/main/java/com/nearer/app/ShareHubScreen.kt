@@ -427,7 +427,7 @@ internal fun NeaRerShareHub(
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("↗", color = ShareGold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text("Transfer history", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("Sent and received", color = ShareMuted, fontSize = 10.sp)
+                            Text("Files you sent and received", color = ShareMuted, fontSize = 10.sp)
                         }
                     }
                 }
@@ -436,8 +436,8 @@ internal fun NeaRerShareHub(
 
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("PHONE FOLDERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Choose files from a folder.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("FOLDERS ON YOUR PHONE", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Pick files from a folder.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "Pick a folder, then choose the files you want to share. NeaRer only reads what you select.",
                     color = ShareMuted,
@@ -454,9 +454,9 @@ internal fun NeaRerShareHub(
                     Text(folderNotice, color = ShareMint, fontSize = 11.sp, lineHeight = 16.sp)
                 }
                 if (hasSavedFolder) {
-                    Text("NeaRer has read-only access to your selected folder.", color = ShareMuted, fontSize = 10.sp)
+                    Text("NeaRer can look at the folder you picked, but cannot change its files.", color = ShareMuted, fontSize = 10.sp)
                     androidx.compose.material3.TextButton(onClick = onForgetSavedFolder) {
-                        Text("Forget saved folder access", color = ShareGold)
+                        Text("Stop using this folder", color = ShareGold)
                     }
                 }
             }
@@ -464,8 +464,8 @@ internal fun NeaRerShareHub(
 
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Share with a computer", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Your phone can share with a computer too.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Send files to a computer", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("You can send files from your phone to a computer too.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("Create a temporary local link, then open it in the computer’s browser. This route can work without internet or mobile data.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
                     onClick = onPickOpenSendFiles,
