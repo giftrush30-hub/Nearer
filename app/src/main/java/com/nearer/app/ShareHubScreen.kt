@@ -493,7 +493,7 @@ internal fun NeaRerShareHub(
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("SHARE NEARER", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                 Text("Bring NeaRer to another Android phone.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Send the Android installer directly. The other phone does not need NeaRer to receive it; the owner approves installation on that phone.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Send NeaRer to a phone that does not have it yet. Choose a direct Bluetooth / Quick Share hand-off, or create a private Wi-Fi hotspot download. Android always asks the other person before installation.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
                     onClick = { if (apps.isEmpty()) onLoadApps() else onShareNeaRerViaHotspot() },
                     enabled = openSendSession == null && !appsLoading && (apps.isEmpty() || ownNeaRerSingleApk),
@@ -521,6 +521,25 @@ internal fun NeaRerShareHub(
                     },
                     color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp
                 )
+                Button(
+                    onClick = { if (apps.isEmpty()) onLoadApps() else onShareAppsToAnyPhone(listOf(ownPackageName)) },
+                    enabled = !appsLoading && (apps.isEmpty() || ownNeaRerSingleApk),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
+                ) {
+                    Text(
+                        when {
+                            appsLoading -> "Finding NeaRer installer…"
+                            apps.isEmpty() -> "Find NeaRer installer"
+                            ownNeaRerApp == null -> "NeaRer installer not found"
+                            !ownNeaRerSingleApk -> "Single-file installer needed"
+                            else -> "Share NeaRer with Bluetooth / Quick Share"
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text("Bluetooth opens Android’s sharing menu. Choose Bluetooth, Quick Share or another nearby sharing app. The other phone can receive the APK without NeaRer installed.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
 
