@@ -1122,7 +1122,7 @@ internal fun FileCentreScreen(
         if (selectedItems.isNotEmpty()) {
             Surface(color = Midnight, shape = RoundedCornerShape(21.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}${if (selectedItems.any { it.packageName != null && it.uri == null }) " + apps" else ""}", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}${if (selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) " + pending items" else ""}", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -1136,7 +1136,7 @@ internal fun FileCentreScreen(
                                 ) {
                                     Column {
                                         Text(selectedItem.name, color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                        Text(AndroidFileCatalog.formatSize(selectedItem.sizeBytes), color = Muted, fontSize = 8.sp)
+                                        Text(if (selectedItem.uri == null && (selectedItem.packageName != null || selectedItem.contactId != null)) "Size on send" else AndroidFileCatalog.formatSize(selectedItem.sizeBytes), color = Muted, fontSize = 8.sp)
                                     }
                                     TextButton(onClick = {
                                         selected.remove(selectedItem.id)
