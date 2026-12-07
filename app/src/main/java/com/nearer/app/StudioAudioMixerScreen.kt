@@ -325,17 +325,19 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
         dismissButton = { Button(onClick = { showDeleteProjectDialog = false }) { Text("Cancel") } }
     )
     Column(
-        Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("‹  Studio", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("Audio Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Bring your sound together.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Add a voice recording, beat or music. Each layer is one sound you can arrange and adjust before saving your finished mix.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(currentProject.name, color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("${tracks.size} TRACKS", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Your audio projects  ·  ${projects.size}/20", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Text(currentProject.name, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text("${tracks.size} audio layers · Saved on this phone", color = Muted, fontSize = 11.sp)
@@ -353,7 +355,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Beat and timing guide", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("${currentProject.bpm} BPM  ·  ${when (currentProject.beatDivision) { 1 -> "QUARTER NOTES"; 2 -> "EIGHTH NOTES"; else -> "SIXTEENTH NOTES" }}",
                     color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
