@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.content.Intent
@@ -142,14 +143,17 @@ internal fun NeaRerAvatarBadge(
     animateMotion: Boolean = true
 ) {
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
-    // Small, offline Compose animations: a natural blink, gentle breathing and a barely
-    // perceptible head sway. They pause automatically when this composable leaves composition.
+    // Respect Android's system animation scale (including the user's animator-off setting).
+    // This also keeps the portrait still on devices where motion has been disabled for comfort.
+    val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
+    // Small, offline Compose animations: natural blinks, gentle breathing and a barely
+    // perceptible shift. They pause automatically when this composable leaves composition.
     val motion = rememberInfiniteTransition(label = "nearer-avatar-motion")
     val avatarIndex = NeaRerAvatarChoices.indexOfFirst { it.id == avatarId }.coerceAtLeast(0)
     val blinkCycle = 4_350 + (avatarIndex * 190)
     // Keep animation state reads in the draw/layer phases. This avoids recomposing the
     // onboarding/profile screen for every animation frame on entry-level devices.
-    val blinkState = if (animateMotion) motion.animateFloat(
+    val blinkState = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -164,19 +168,31 @@ internal fun NeaRerAvatarBadge(
         ),
         label = "avatar-blink-draw"
     ) else remember { mutableStateOf(0f) }
-    val swayState = if (animateMotion) motion.animateFloat(
-        initialValue = -0.38f,
-        targetValue = 0.38f,
-        animationSpec = infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+    val swayState = if (motionEnabled) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 7_800
+                0f at 0
+                -0.18f at 1_700
+                -0.10f at 2_500
+                0.16f at 3_800
+                0.20f at 4_350
+                0.05f at 5_600
+                0f at 6_700
+                0f at 7_800
+            }
+        ),
         label = "avatar-sway-layer"
     ) else remember { mutableStateOf(0f) }
-    val breathState = if (animateMotion) motion.animateFloat(
+    val breathState = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "avatar-breath-draw"
     ) else remember { mutableStateOf(0f) }
-    val gazeState = if (animateMotion) motion.animateFloat(
+    val gazeState = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -194,7 +210,7 @@ internal fun NeaRerAvatarBadge(
     ) else remember { mutableStateOf(0f) }
     // A restrained expression cycle keeps the portrait emotionally present without
     // turning it into a constantly bouncing sticker.
-    val expressionState = if (animateMotion) motion.animateFloat(
+    val expressionState = if (motionEnabled) motion.animateFloat(
         initialValue = 0.08f,
         targetValue = 0.08f,
         animationSpec = infiniteRepeatable(
@@ -225,7 +241,7 @@ internal fun NeaRerAvatarBadge(
         val h = size.height
         val shoulderLift = (breath - 0.5f) * h * 0.008f
         val expression = expressionState.value
-        val gazeOffset = if (animateMotion) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
+        val gazeOffset = if (motionEnabled) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
         val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
         val skinShade = Color(
             red = (avatar.skin.red * 0.78f).coerceAtLeast(0f),
