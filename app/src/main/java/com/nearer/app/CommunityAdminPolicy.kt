@@ -17,8 +17,8 @@ internal object CommunityAdminPolicy {
 
     fun mayPerform(actorRole: Role?, action: Action, targetRole: Role? = null): Boolean = when (action) {
         Action.INVITE, Action.CREATE_POLL, Action.PIN_EVENT -> actorRole == Role.OWNER || actorRole == Role.ADMIN
-        Action.REMOVE_MEMBER, Action.CHANGE_ROLE, Action.MODERATE_MESSAGE ->
-            actorRole == Role.OWNER || actorRole == Role.ADMIN && targetRole == Role.MEMBER
+        Action.REMOVE_MEMBER, Action.CHANGE_ROLE -> actorRole == Role.OWNER
+        Action.MODERATE_MESSAGE -> actorRole == Role.OWNER || actorRole == Role.ADMIN && targetRole == Role.MEMBER
         Action.TRANSFER_OWNERSHIP -> actorRole == Role.OWNER
     }
 
