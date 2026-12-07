@@ -38,7 +38,7 @@ internal fun ScannerObservationScreen(departmentId: String, departmentTitle: Str
                 ScannerHistoryStore.record(context, departmentId, "Observation saved", saved.title)
                 title = ""; note = ""; message = "Saved privately on this phone."
             } else message = "Add a short title and a note before saving."
-        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("SAVE MY OBSERVATION") }
+        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("SAVE MY CHECK") }
         Text(message, color = NeaRerPalette.TextMuted, fontSize = 11.sp)
         Text("MY NOTES", color = NeaRerPalette.Gold, fontSize = 11.sp)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
