@@ -1,6 +1,5 @@
 package com.nearer.app
 
-import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,8 +22,8 @@ internal object SentMediaCatalogPolicy {
         sizeBytes: Long, timestamp: Long, conversationId: String?
     ): SentMediaEntry? {
         if (id.isBlank() || id.length > 80 || id.any { Character.isISOControl(it) }) return null
-        val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return null
-        if (parsed.scheme !in setOf("content", "file")) return null
+        val parsed = runCatching { java.net.URI(uri) }.getOrNull() ?: return null
+        if (parsed.scheme !in setOf("content", "file") || parsed.isOpaque && parsed.scheme != "content") return null
         if (uri.length > 2_048 || displayName.isBlank() || displayName.length > 140 ||
             displayName.any { Character.isISOControl(it) } || sizeBytes < 0L || timestamp <= 0L) return null
         val safeMime = mimeType?.takeIf { it.length <= 120 && !it.contains('\n') && !it.contains('\r') }
@@ -40,14 +39,25 @@ internal object SentMediaCatalogPolicy {
             create(entry.id, entry.uri, entry.displayName, entry.mimeType, entry.sizeBytes, entry.timestamp, entry.conversationId)
                 ?.let { unique[it.id] = it }
         }
-        val array = JSONArray()
+        val accepted = ArrayList<SentMediaEntry>()
         unique.values.take(MAX_ENTRIES).forEach { entry ->
+            val candidate = JSONArray()
+            (accepted + entry).forEach { value ->
+                candidate.put(JSONObject().put("id", value.id).put("uri", value.uri)
+                    .put("name", value.displayName).put("mime", value.mimeType ?: JSONObject.NULL)
+                    .put("size", value.sizeBytes).put("time", value.timestamp)
+                    .put("conversation", value.conversationId ?: JSONObject.NULL))
+            }
+            if (candidate.toString().length <= MAX_JSON_LENGTH) accepted.add(entry)
+        }
+        val array = JSONArray()
+        accepted.forEach { entry ->
             array.put(JSONObject().put("id", entry.id).put("uri", entry.uri)
                 .put("name", entry.displayName).put("mime", entry.mimeType ?: JSONObject.NULL)
                 .put("size", entry.sizeBytes).put("time", entry.timestamp)
                 .put("conversation", entry.conversationId ?: JSONObject.NULL))
         }
-        return array.toString().take(MAX_JSON_LENGTH)
+        return array.toString()
     }
 
     fun decode(raw: String?): List<SentMediaEntry> {
