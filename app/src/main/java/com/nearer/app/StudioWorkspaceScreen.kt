@@ -154,7 +154,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                 Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("●", color = Mint, fontSize = 8.sp)
-                    Text("WORKS OFFLINE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+                    Text("WORKS WITHOUT INTERNET", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
                 }
             }
         }
@@ -168,37 +168,37 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
 
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("YOUR STUDIOS", color = White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-            Text("4 CREATIVE SPACES", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text("YOUR CREATIVE TOOLS", color = White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Text("4 TOOLS", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
         }
 
         // Each ready-to-use studio is presented as an equal, independent creative destination.
         StudioDestinationCard(
-            symbol = "▶", category = "MOVIE STUDIO",
+            symbol = "▶", category = "MOVIE MAKER",
             subtitle = "Video editing and movie making",
             headline = "Bring your story to life.",
             description = "Join your videos and photos. Add music, voice, titles and effects, then save your finished movie.",
-            buttonLabel = "OPEN MOVIE STUDIO", accent = Gold,
+            buttonLabel = "OPEN MOVIE MAKER", accent = Gold,
             onClick = { videoProjects = true },
-            secondaryActionLabel = if (selectedVideoProjectId != null) "CONTINUE YOUR LAST MOVIE" else null,
+            secondaryActionLabel = if (selectedVideoProjectId != null) "CONTINUE YOUR LAST VIDEO" else null,
             onSecondaryAction = if (selectedVideoProjectId != null) ({ videoTimeline = true }) else null
         )
 
         StudioDestinationCard(
-            symbol = "♫", category = "AUDIO STUDIO",
+            symbol = "♫", category = "SOUND STUDIO",
             subtitle = "Record and edit sound",
             headline = "Make your sound yours.",
-            description = "Record your voice, edit sounds and mix music. This is separate from making movies.",
-            buttonLabel = "OPEN AUDIO STUDIO", accent = Mint,
+            description = "Record your voice, change sounds and mix music. Use this space for sound, not video.",
+            buttonLabel = "OPEN SOUND STUDIO", accent = Mint,
             onClick = { mixingAudio = true }
         )
         StudioHomeAction("●", "Record a sound", "Start a voice or music recording") { recordingAudio = true }
 
         StudioDestinationCard(
-            symbol = "▧", category = "PHOTO STUDIO",
+            symbol = "▧", category = "PHOTO EDITOR",
             subtitle = "Photo editing",
             headline = "Give your pictures a fresh look.",
-            description = "Open a picture to change its light and colours. Try a ready-made look and save a new copy. Your original photo stays the same.",
+            description = "Choose a photo to change its brightness and colours. Try a ready-made look and save a new copy. Your original photo stays the same.",
             buttonLabel = "CHOOSE A PHOTO", accent = Gold,
             onClick = { picker.launch(arrayOf("image/*")) }
         )
@@ -210,8 +210,8 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                         Text("✦", color = Gold, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("GRAPHICS STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                        Text("Designs, flyers and posters", color = Muted, fontSize = 11.sp)
+                        Text("DESIGN STUDIO", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        Text("Make flyers, posters and other designs", color = Muted, fontSize = 11.sp)
                     }
                     Surface(color = Midnight, shape = RoundedCornerShape(50.dp)) {
                         Text("COMING SOON", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
@@ -224,7 +224,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             }
         }
 
-        Text("MORE CREATIVE TOOLS", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text("MORE TOOLS", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StudioHomeAction("◇", "Characters and 3D scenes", "Work with supported models and animations") { threeDScene = true }
@@ -233,14 +233,14 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("YOUR STUDIO FILES", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("${assets.size} ON THIS PHONE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("YOUR FILES", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("${assets.size} SAVED ON THIS PHONE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         if (assets.isEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Your creative work will appear here", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Choose a photo, video or audio file to start. Your original files stay unchanged.",
+                    Text("Choose a photo, video or sound to get started. Your original files will not change.",
                         color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
@@ -253,12 +253,12 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                             Text(asset.kind, color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         if (asset.kind == "VIDEO" || asset.kind == "PHOTO" || asset.kind == "AUDIO") Text("EDIT", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { editingAsset = asset }.padding(7.dp))
-                        Text("VIEW", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                        Text("OPEN", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                             runCatching {
                                 val localFile = if (asset.uri.scheme == "file") File(asset.uri.path.orEmpty()) else null
                                 val openUri = if (localFile != null) androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", localFile) else asset.uri
                                 val mime = context.contentResolver.getType(asset.uri) ?: if (asset.kind == "AUDIO") "audio/mp4" else "*/*"
-                                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(openUri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                                context.startActivity(Intent(Intent.ACTION_OPEN).setDataAndType(openUri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                             }
                         }.padding(8.dp))
                         Text("×", color = Muted, fontSize = 18.sp, modifier = Modifier.clickable {
@@ -271,7 +271,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             }
         }
         Text("WORKS WITHOUT INTERNET", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text("Your original photos, videos and recordings stay the same. Your finished work is saved as a new file.",
+        Text("Your original photos, videos and recordings stay the same. NeaRer saves your finished work as a new file.",
             color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
     }
 }
