@@ -113,4 +113,26 @@ class ScannerPdfWriterTest {
         }
     }
 
+    @Test
+    fun failedWritePreservesExistingPdfAndRemovesTemporaryFile() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val folder = File(context.cacheDir, "scanner-test/failed-stream")
+        folder.mkdirs()
+        val output = File(folder, "document.pdf")
+        output.writeText("keep this document")
+        val recycled = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
+        recycled.recycle()
+        try {
+            try {
+                ScannerPdfWriter.writePages(listOf(recycled), output)
+            } catch (_: Exception) {
+                // A failed page encode must not replace the previously saved document.
+            }
+            assertEquals("keep this document", output.readText())
+            assertTrue(folder.listFiles().orEmpty().none { it.name.endsWith(".part") })
+        } finally {
+            output.delete()
+        }
+    }
+
 }
