@@ -112,8 +112,7 @@ final class NearbyHomeModel: ObservableObject {
     }
 
     func approvePeer(_ pending: PendingApproval) {
-        guard let identity,
-              let remoteHello = remoteHellos[pending.endpointID],
+        guard let remoteHello = remoteHellos[pending.endpointID],
               let binding = remoteBindings[pending.endpointID],
               remoteProofsVerified.contains(pending.endpointID),
               binding.deviceID == remoteHello.peerID,
@@ -162,7 +161,7 @@ final class NearbyHomeModel: ObservableObject {
                 session: keys, senderID: identity.peerID, recipientID: remotePeerID,
                 messageID: messageID, plaintext: Data(text.utf8)
             )
-            transport.send(packet.encode(), to: endpoint)
+            transport.send(try packet.encode(), to: endpoint)
             let stored = NeaRerStoredMessageV1(
                 id: messageID, peerID: remotePeerID, senderID: identity.peerID,
                 text: text, timestampMilliseconds: Int64(Date().timeIntervalSince1970 * 1_000)
