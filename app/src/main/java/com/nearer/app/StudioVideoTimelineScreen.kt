@@ -2418,7 +2418,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         }
-        }
         if (selectedEditorSection == "Export") {
         Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
