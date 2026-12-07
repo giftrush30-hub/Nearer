@@ -993,3 +993,45 @@ The unified history adapter now keeps Fast Share's direction in the direction fi
 ## 43. Transfer History quick filters and outcome hierarchy
 
 The Transfer History screen now offers one-tap All, Sent and Received filters in addition to its filename/source search. The visible record count reflects both controls. Recorded outcomes that explicitly contain saved, complete or success receive the mint positive-state treatment; other outcomes remain neutral rather than being presented as successful. The filter does not change or delete transfer records.
+
+
+
+## 44. Current Share implementation audit — 7 December 2026
+
+This section updates the dated 4 December branch sweep above. Sections 12 and 13 remain useful as historical records, but some of their “not on main” statements were superseded by later integration.
+
+### Foundations now present on main
+
+PR #502 was merged after the earlier audit. The current main tree now contains:
+- `OutgoingHyperTransferStore.kt` and its JVM tests for durable outgoing-transfer records.
+- `VerifiedTransferReceiptStore.kt` and its tests for verified completion receipts.
+- `TransferBundleArchive.kt` and its archive/manifest tests.
+- `FileCentreIndexCache.kt`.
+- The existing Nearby transport's `TransferSpeedMeter` integration and measured progress snapshots.
+
+Do not re-merge PR #250 or old branches wholesale to retrieve those files. Review any remaining PR #250 commits individually against current main; only genuinely missing, safe changes may be reapplied.
+
+### Older branches reviewed against current main
+
+- `feature/instant-share-index-latest-main`: its `FileCentreIndexCache.kt` is byte-for-byte the same as current main. Its older File Centre UI is superseded by the current main implementation.
+- `feature/file-centre-bulk-selection` and `feature/file-centre-selection-polish`: both are far behind and their older File Centre code lacks current main's broader category model, persisted send basket, contact handling and approved-folder access. Do not merge.
+- `feature/live-transfer-speed-telemetry`: its older speed-meter algorithm is superseded by the bounded rolling-window implementation on main. Current MainActivity already receives measured speed snapshots and formats current rate/peak/ETA when enough samples exist. Do not cherry-pick the older implementation.
+- `feat/fast-share-retry-guidance`: its controller shape is older than the current Fast Share controller and conflicts with later browser upload, history and active-transfer features. Do not merge it wholesale.
+
+This is a focused comparison of the named candidates, not a claim that every historical Share branch has been fully audited.
+
+### Current presentation batch
+
+The current Share-only presentation work is isolated in draft PR #577:
+- compact Share home with short plain-language labels;
+- six compact file-category tiles with consistent lightweight line icons;
+- recent transfers, received files and history shortcuts combined into one activity panel;
+- advanced folder, computer, app and NeaRer hand-off options grouped under one “More ways to share” disclosure;
+- File Centre categories grouped into common and secondary sets, with sorting collapsed until requested;
+- a compact file-selection header and persistent send basket.
+
+Only Share home and File Centre presentation are changed by the code batch. The existing transfer engine, trust flow, approval, resume, measured throughput, receipt verification, received-file storage and local history are reused rather than duplicated.
+
+### Evidence and release boundary
+
+PR #577 is draft and not merged. Exact-head validation must pass before merge. Its Android PR validation is limited to JVM tests, manifest validation and lint; no APK build is requested or permitted. The automated workflow's APK step is skipped for pull requests. Physical two-phone tests, narrow-screen visual review, accessibility review, reduced-motion review, and OEM Wi-Fi/hotspot compatibility checks remain outstanding. No transfer-speed benchmark or physical-device success is claimed.
