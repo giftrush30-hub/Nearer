@@ -1778,9 +1778,33 @@ private fun PremiumChatsInboxScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(11.dp)
                                 ) {
-                                    Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(48.dp)) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(displayName.take(1).uppercase(), color = NeaRerPalette.Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    val avatarPhotoPath = preferences.getString(
+                                        "profile_photo_${ChatPrivacyPolicy.normalizePeerId(id) ?: id}", null
+                                    )
+                                    val avatarBitmap by produceState<Bitmap?>(
+                                        initialValue = null,
+                                        id,
+                                        avatarPhotoPath,
+                                        chatNotice
+                                    ) {
+                                        value = withContext(Dispatchers.IO) {
+                                            avatarPhotoPath?.let { path ->
+                                                runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+                                            }
+                                        }
+                                    }
+                                    if (avatarBitmap != null) {
+                                        Image(
+                                            bitmap = avatarBitmap!!.asImageBitmap(),
+                                            contentDescription = "$displayName profile photo",
+                                            modifier = Modifier.size(48.dp).clip(CircleShape),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Surface(color = NeaRerPalette.Midnight, shape = CircleShape, modifier = Modifier.size(48.dp)) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(displayName.take(1).uppercase(), color = NeaRerPalette.Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                            }
                                         }
                                     }
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
