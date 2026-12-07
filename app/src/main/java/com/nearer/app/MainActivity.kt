@@ -6504,7 +6504,7 @@ private fun CommunityHub(
             if (selected != null) {
                 Text("GROUP CHAT • " + selected.name, color = Mint, fontWeight = FontWeight.Bold)
                 Text("Share code " + selected.code + " with connected members.", color = Muted, fontSize = 10.sp)
-                Column(Modifier.fillMaxWidth().height(130.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxWidth()) {
                     messages.filter { it.groupCode == selected.code }.takeLast(40).forEach { message ->
                         Text(message.sender + ": " + message.body, color = White, fontSize = 12.sp)
                         if (message.readByPeerId.isNotEmpty()) {
