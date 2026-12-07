@@ -2,6 +2,9 @@ package com.nearer.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 class ChatInboxPolicyTest {
     private fun message(id: String, peer: String, time: Long, body: String, name: String = peer) =
@@ -46,4 +49,20 @@ class ChatInboxPolicyTest {
         assertEquals(listOf("peer-123"), ChatInboxPolicy.conversationIds(emptyList(), recipients, "ada"))
         assertEquals(listOf("peer-123"), ChatInboxPolicy.conversationIds(emptyList(), recipients, "123"))
     }
+
+    private fun utc(year: Int, month: Int, day: Int, hour: Int = 12): Long =
+        Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US).apply {
+            clear()
+            set(year, month - 1, day, hour, 0, 0)
+        }.timeInMillis
+
+    @Test fun timestampsUseTodayYesterdayWeekdayAndShortDate() {
+        val zone = TimeZone.getTimeZone("UTC")
+        val now = utc(2026, 12, 7, 15)
+        assertEquals("14:00", ChatInboxPolicy.formatTimestamp(utc(2026, 12, 7, 14), now, Locale("en", "NG"), zone))
+        assertEquals("Yesterday", ChatInboxPolicy.formatTimestamp(utc(2026, 12, 6), now, Locale("en", "NG"), zone))
+        assertEquals("Fri", ChatInboxPolicy.formatTimestamp(utc(2026, 12, 4), now, Locale("en", "NG"), zone))
+        assertEquals("30/11/26", ChatInboxPolicy.formatTimestamp(utc(2026, 11, 30), now, Locale("en", "NG"), zone))
+    }
+
 }
