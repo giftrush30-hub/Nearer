@@ -23,6 +23,12 @@ internal object ChatDeletePolicy {
                 ChatPrivacyPolicy.normalizePeerId(actorPeerId)
 
     fun isValidPacket(version: Int, messageId: String, deletedAt: Long): Boolean =
-        version == 1 && messageId.isNotBlank() && messageId.length <= 80 &&
-            messageId.none { Character.isISOControl(it) } && deletedAt > 0L
+        version == 1 && isValidMessageId(messageId) && deletedAt > 0L
+
+    fun isValidAcknowledgement(version: Int, messageId: String, acknowledgedAt: Long): Boolean =
+        version == 1 && isValidMessageId(messageId) && acknowledgedAt > 0L
+
+    private fun isValidMessageId(messageId: String): Boolean =
+        messageId.isNotBlank() && messageId.length <= 80 &&
+            messageId.none { Character.isISOControl(it) }
 }
