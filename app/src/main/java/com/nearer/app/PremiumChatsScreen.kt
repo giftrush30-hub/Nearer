@@ -80,6 +80,10 @@ internal fun PremiumChatsScreen(
     selectedGroupCode: String?,
     communityNotice: String,
     localPeerId: String,
+    profileAbout: String = "",
+    profileVisibility: ChatPrivacyPolicy.ProfileVisibility = ChatPrivacyPolicy.ProfileVisibility(),
+    onSaveProfileAbout: (String) -> Unit = {},
+    onSaveProfileVisibility: (ChatPrivacyPolicy.ProfileVisibility) -> Unit = {},
     onRemoveGroupMember: (String, String) -> Unit,
     onCreateGroup: (String) -> Unit,
     onJoinGroup: (String) -> Unit,
@@ -129,6 +133,10 @@ internal fun PremiumChatsScreen(
     onResumeTransfer: () -> Unit = {}
 ) {
     var mediaConversationId by remember { mutableStateOf<String?>(null) }
+    var showProfilePrivacyDialog by remember { mutableStateOf(false) }
+    var aboutDraft by remember(profileAbout) { mutableStateOf(profileAbout) }
+    var photoVisibilityMenu by remember { mutableStateOf(false) }
+    var aboutVisibilityMenu by remember { mutableStateOf(false) }
     fun formatTransferRate(bytesPerSecond: Long): String {
         val safeRate = bytesPerSecond.coerceAtLeast(0L)
         return when {
@@ -430,6 +438,14 @@ internal fun PremiumChatsScreen(
                         onDismissRequest = { chatHeaderMenuExpanded = false }
                     ) {
                         DropdownMenuItem(
+                            text = { Text("Profile & privacy") },
+                            onClick = {
+                                aboutDraft = profileAbout
+                                showProfilePrivacyDialog = true
+                                chatHeaderMenuExpanded = false
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text(if (readReceiptsEnabled) "Turn read receipts off" else "Turn read receipts on") },
                             onClick = {
                                 onReadReceiptsEnabledChange(!readReceiptsEnabled)
@@ -488,6 +504,65 @@ internal fun PremiumChatsScreen(
                     }
                 }
             }
+        }
+
+        if (showProfilePrivacyDialog) {
+            AlertDialog(
+                onDismissRequest = { showProfilePrivacyDialog = false },
+                containerColor = NeaRerPalette.Panel,
+                title = { Text("Your profile privacy", color = Color.White, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("About", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = aboutDraft,
+                            onValueChange = { aboutDraft = ChatPrivacyPolicy.normalizeAbout(it) },
+                            label = { Text("A short line about you") },
+                            supportingText = { Text("Up to 120 characters. Shared only according to your choice below.") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("Who can see your profile photo?", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Box {
+                            TextButton(onClick = { photoVisibilityMenu = true }) {
+                                Text(profileVisibility.photo.name.lowercase().replaceFirstChar { it.uppercase() }, color = NeaRerPalette.Gold)
+                            }
+                            DropdownMenu(expanded = photoVisibilityMenu, onDismissRequest = { photoVisibilityMenu = false }) {
+                                ChatPrivacyPolicy.Visibility.values().forEach { choice ->
+                                    DropdownMenuItem(text = { Text(choice.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = {
+                                        onSaveProfileVisibility(profileVisibility.copy(photo = choice))
+                                        photoVisibilityMenu = false
+                                    })
+                                }
+                            }
+                        }
+                        Text("Who can see your About?", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Box {
+                            TextButton(onClick = { aboutVisibilityMenu = true }) {
+                                Text(profileVisibility.about.name.lowercase().replaceFirstChar { it.uppercase() }, color = NeaRerPalette.Gold)
+                            }
+                            DropdownMenu(expanded = aboutVisibilityMenu, onDismissRequest = { aboutVisibilityMenu = false }) {
+                                ChatPrivacyPolicy.Visibility.values().forEach { choice ->
+                                    DropdownMenuItem(text = { Text(choice.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = {
+                                        onSaveProfileVisibility(profileVisibility.copy(about = choice))
+                                        aboutVisibilityMenu = false
+                                    })
+                                }
+                            }
+                        }
+                        Text("Contacts means people whose secure NeaRer identity you have already approved. Blocked people never receive profile updates.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onSaveProfileAbout(aboutDraft)
+                        showProfilePrivacyDialog = false
+                    }) { Text("Save", color = NeaRerPalette.Gold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showProfilePrivacyDialog = false }) { Text("Cancel", color = NeaRerPalette.TextMuted) }
+                }
+            )
         }
 
         if (conversationSearchVisible) {
