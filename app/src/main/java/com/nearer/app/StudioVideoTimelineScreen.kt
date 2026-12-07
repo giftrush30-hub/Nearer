@@ -379,6 +379,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         exported = null
     }
     var advancedTools by remember(context, projectId) { mutableStateOf(false) }
+    var selectedEditorSection by remember(context, projectId) { mutableStateOf("Clips") }
     var exporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableStateOf<Int?>(null) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
@@ -1368,6 +1369,21 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 ) { Text("Redo ↷", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Clips", "Audio", "Text", "Effects", "Export").forEach { section ->
+                Button(
+                    onClick = { selectedEditorSection = section },
+                    modifier = Modifier.width(76.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 9.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selectedEditorSection == section) Gold else Panel,
+                        contentColor = if (selectedEditorSection == section) Midnight else White
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text(section, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+            }
+        }
+        if (selectedEditorSection == "Effects") {
         Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Quick looks", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1697,6 +1713,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        }
+        if (selectedEditorSection == "Text") {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Titles and captions", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -1830,6 +1848,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         }
 
+        }
+        if (selectedEditorSection == "Effects") {
         if (remembered3DModelUri != null && compositionPreviewFailed) {
             Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1900,6 +1920,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
         }
+        }
+        }
+        if (selectedEditorSection == "Clips") {
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2122,6 +2145,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 }
             }
         }
+        }
+        }
+        if (selectedEditorSection == "Audio") {
         if (advancedTools || videoTrackLocked) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -2391,6 +2417,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Text(if (movieVocalProfile == null) "NATURAL · original clip sound" else "ACTIVE · ${movieVocalProfile?.title}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
         }
+        }
+        }
+        if (selectedEditorSection == "Export") {
         Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Finished movie quality", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -2742,6 +2771,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         Text("The timeline, trims, colour grade, title and timed caption layers are saved locally. Crossfades use separate overlapping video sequences with timed alpha and audio envelopes; the multi-input Media3 preview/export path still needs physical-device playback verification.", color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
+        }
     }
 }
 
