@@ -47,13 +47,19 @@ internal fun ScannerColorScreen(onBack: () -> Unit, departmentId: String = "fash
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                         ?: throw IllegalStateException("We could not open that photo.")
-                    val largest = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
-                    val sample = maxOf(1, largest / 500)
-                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val sample = ScannerColorAnalyzer.sampleSizeFor(bounds.outWidth, bounds.outHeight)
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                        inPreferredConfig = Bitmap.Config.RGB_565
+                    }
                     val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                         ?: throw IllegalStateException("We could not read that photo.")
                     val pixels = try {
-                        IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+                        val count = bitmap.width.toLong() * bitmap.height.toLong()
+                        check(count in 1..250_000L) { "This photo is too large to scan safely. Please choose another photo." }
+                        IntArray(count.toInt()).also {
+                            bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                        }
                     } finally { bitmap.recycle() }
                     val result = ScannerColorAnalyzer.extractPalette(pixels)
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
