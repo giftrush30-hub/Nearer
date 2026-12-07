@@ -90,4 +90,27 @@ class ScannerPdfWriterTest {
             image.delete()
         }
     }
+    @Test
+    fun streamedPdfReplacesAnExistingDestinationAndLeavesNoTemporaryFiles() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val folder = File(context.cacheDir, "scanner-test/streamed")
+        folder.mkdirs()
+        val output = File(folder, "document.pdf")
+        output.writeText("old file")
+        val first = Bitmap.createBitmap(48, 72, Bitmap.Config.ARGB_8888)
+        val second = Bitmap.createBitmap(72, 48, Bitmap.Config.ARGB_8888)
+        try {
+            ScannerPdfWriter.writePages(listOf(first, second), output)
+            val pdf = output.readBytes().toString(Charsets.ISO_8859_1)
+            assertTrue(pdf.startsWith("%PDF-1.4"))
+            assertTrue(pdf.contains("/Count 2"))
+            assertTrue(pdf.contains("startxref"))
+            assertTrue(folder.listFiles().orEmpty().none { it.name.endsWith(".part") })
+        } finally {
+            first.recycle()
+            second.recycle()
+            output.delete()
+        }
+    }
+
 }
