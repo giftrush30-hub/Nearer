@@ -17,13 +17,16 @@ import androidx.core.content.ContextCompat
 internal object PrivateMessageNotification {
     private const val CHANNEL_ID = "nearer_private_messages"
 
-    fun show(context: Context, messageId: String, isNewMessage: Boolean, inboxPersisted: Boolean): Boolean {
+    fun show(context: Context, messageId: String, isNewMessage: Boolean, inboxPersisted: Boolean, peerId: String, body: String): Boolean {
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val processForeground = activityManager?.runningAppProcesses.orEmpty().any { process ->
             process.processName == context.packageName &&
                 process.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
         }
         if (!ChatNotificationPolicy.shouldNotify(processForeground, isNewMessage, inboxPersisted)) return false
+        val conversationId = ChatNotificationPolicy.conversationId(peerId, body)
+        val mutedConversations = ChatInboxPreferences(context).mutedConversationIds()
+        if (!ChatMutePolicy.shouldNotify(conversationId, mutedConversations)) return false
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return false
@@ -55,6 +58,8 @@ internal object PrivateMessageNotification {
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
                 .setContentIntent(openApp)
+                .setGroup("nearer-chat-${conversationId.hashCode()}")
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
                 .build()
             manager.notify(notificationId, notification)
             true

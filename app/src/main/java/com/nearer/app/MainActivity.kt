@@ -5221,8 +5221,13 @@ private fun NeaRerHome(
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
     var showRoyalLudo by remember { mutableStateOf(false) }
     BackHandler(enabled = showRoyalLudo) { showRoyalLudo = false }
+    val chatAttachmentGateway = remember(onSendFiles) { CallbackChatAttachmentGateway(onSendFiles) }
     val chatAttachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) onSendFiles(uris)
+        if (uris.isNotEmpty()) {
+            chatAttachmentGateway.submit(
+                ChatAttachmentRequest(uris.map(Uri::toString), ChatAttachmentOrigin.FILE_PICKER)
+            )
+        }
     }
     LaunchedEffect(externalShareUris) { if (externalShareUris.isNotEmpty()) { selectedTab = "Share"; shareSection = "Files" } }
     var showWifiDirectFallback by remember { mutableStateOf(false) }
@@ -6047,7 +6052,11 @@ private fun NeaRerHome(
                     onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
                     onBackToInbox = { onSelectMeshRecipient(null) },
                     onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
-                    onSendVoiceNote = { uri -> onSendFiles(listOf(uri)) },
+                    onSendVoiceNote = { uri ->
+                        chatAttachmentGateway.submit(
+                            ChatAttachmentRequest(listOf(uri.toString()), ChatAttachmentOrigin.VOICE_NOTE)
+                        )
+                    },
                 )
             }
 

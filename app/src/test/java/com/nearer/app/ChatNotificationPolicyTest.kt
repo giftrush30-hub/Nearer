@@ -30,4 +30,15 @@ class ChatNotificationPolicyTest {
         assertTrue(first > 0)
         assertTrue(ChatNotificationPolicy.notificationId("another-message") >= 0)
     }
+
+    @Test fun groupsOnlyVerifiedSixDigitCommunityMessages() {
+        assertEquals("group:123456", ChatNotificationPolicy.conversationId(
+            "PEER123", "NR_COMMUNITY:{\"type\":\"group_message\",\"code\":\"123456\"}"
+        ))
+        assertEquals("PEER123", ChatNotificationPolicy.conversationId(
+            "PEER123", "NR_COMMUNITY:{\"type\":\"group_join\",\"code\":\"123456\"}"
+        ))
+        assertEquals("PEER123", ChatNotificationPolicy.conversationId("PEER123", "hello"))
+    }
+
 }

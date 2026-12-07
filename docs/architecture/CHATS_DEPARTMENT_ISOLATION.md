@@ -1,6 +1,6 @@
 # NeaRer Chats Department Isolation Plan
 
-**Status:** Chats transfer-presentation decoupling plus service-owned shared messaging and transfer gateways are implemented on this branch; department coordinators, package boundaries and full validation remain in progress.
+**Status:** The first shared-gateway isolation layer is merged to `main`. This batch adds a typed Chats attachment request, a local inbox-preferences owner, favourite/mute controls, truthful local timestamps and muted/group notification handling. Full department coordinators, package boundaries and device validation remain in progress.
 **Base:** `main` at the time this branch was created.
 **Scope:** separate the Chats department from Share, Community, Games, Studio, Library and other product departments while retaining one shared nearby messaging/transfer infrastructure.
 
@@ -72,12 +72,12 @@ The two shared gateway interfaces and service-binder adapters now exist on this 
 - [x] Expose both gateways from the existing service binder.
 - [x] Route app-level direct/mesh/group/game messaging and transfer operations through the corresponding gateway adapters.
 - [x] Keep both adapters thin: they delegate to the existing `NearbyConnectionsTransport`; they own no transport state, protocol, storage, crypto or retry logic.
-- [ ] Add focused contract/adapter tests proving the existing engines remain the sole delivery implementations.
+- [ ] Add focused contract/adapter tests proving the existing engines remain the sole delivery implementations. The typed Chats attachment request has pure JVM coverage; shared transport adapter coverage remains outstanding.
 
 ### Stage 2 — make Chats UI department-owned
 - [x] Remove transfer dashboard/history/progress state from `PremiumChatsScreen` parameters and remove its embedded transfer dashboard/received-file/history presentation.
 - [x] Keep in-chat attachment selection and voice-note sending as Chats actions routed through the existing app-level shared file-send callback.
-- [ ] Replace the remaining callback with a typed neutral attachment contract and move file-send orchestration out of the app-wide screen coordinator.
+- [x] Replace the untyped composer attachment callback with a typed neutral request that distinguishes file-picker attachments from voice notes; it still delegates to the existing app-wide send pipeline.
 - Move inbox/conversation UI state and chat-specific preferences behind a Chats coordinator/repository.
 - Preserve existing inbox and conversation behavior, including reply/edit/react/delete, read receipts, typing, voice notes and group/direct identity.
 
@@ -107,6 +107,14 @@ The two shared gateway interfaces and service-binder adapters now exist on this 
 - Dependency checks fail if a department imports another department's screen or private state.
 - No APK is built until the owner explicitly authorizes it after development is complete.
 
+## Current batch additions
+
+- Chats attachments now cross a typed request boundary that records whether the user selected files or sent a voice note. The adapter only forwards normalized, unique URIs to the existing shared transfer pipeline.
+- Inbox favourites and muted-conversation choices are stored locally by stable conversation ID. Existing pin, archive and read-through preference names are preserved.
+- Inbox timestamps now show a local clock for today, `Yesterday`, a weekday for recent dates, and a short date for older messages. Non-US locales use a 24-hour clock.
+- Muted conversations suppress private notifications. Valid six-digit group-message packets use a stable group notification key; control packets do not get grouped as group messages.
+- Inbox route labels use `Nearby`, `Via others` and `Saved` rather than implying that a saved peer is currently online.
+
 ## Immediate implementation target
 
-Continue by introducing a typed attachment request/result boundary, then move Chats-specific state into a Chats coordinator and Share-specific state into a Share coordinator. Do not move or duplicate the Nearby transport implementation. Validate the existing send, receive, retry, cancellation and resume paths against the exact branch head before removing the remaining app-wide orchestration.
+Move the remaining Chat message/inbox state and attachment orchestration into a dedicated Chats coordinator, then give Share its own coordinator. Do not move or duplicate the Nearby transport implementation. Add focused shared-gateway adapter tests and validate the existing send, receive, retry, cancellation and resume paths against the exact branch head before removing the remaining app-wide orchestration.
