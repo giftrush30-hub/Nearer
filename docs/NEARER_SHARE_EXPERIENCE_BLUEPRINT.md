@@ -1060,3 +1060,13 @@ The Share presentation now treats nearby discovery as a truthful, always-visible
 - Basket contents remain persisted using the existing local preference store. The review dialog remains the final point where file names and sizes are checked before the existing preparation/send flow runs.
 
 These are presentation changes only. They do not create a second discovery service, change identity/trust policy, alter transport, claim transfer completion, or remove the existing file review and integrity controls. Exact-head CI and visual/device review remain required.
+
+
+## 47. Multi-phone progress and transfer-state clarity — 7 December 2026
+
+- The Share home and File Centre now summarize multi-phone transfer progress first, showing how many recipients have saved their files and whether any need attention.
+- Long group-transfer lists are collapsed to the first two recipients by default, with an explicit expand/collapse control for the full recipient list. This prevents group transfers from pushing the primary Share actions far down the screen.
+- The shared transfer-progress card now distinguishes a paused transfer from an active send/receive and labels a saved transfer as complete.
+- Completion copy is direction-aware: an incoming transfer says the files are saved on this phone; an outgoing transfer says they are saved on the other phone. This removes the previous ambiguous/wrong destination wording.
+- Connection interruption, failure and stopped states receive plain-language explanations rather than exposing raw transport status strings.
+- These are presentation and wording improvements over the existing transfer state. They do not claim that a transfer succeeded unless the underlying status reports it as saved, and they do not alter transport or recovery logic.
