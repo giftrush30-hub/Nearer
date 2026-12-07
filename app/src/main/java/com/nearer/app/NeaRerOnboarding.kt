@@ -221,11 +221,11 @@ internal fun NeaRerAvatarBadge(
     ) {
         val eyeOpen = (1f - blinkState.value).coerceIn(0f, 1f)
         val breath = breathState.value
+        val w = size.width
+        val h = size.height
         val shoulderLift = (breath - 0.5f) * h * 0.008f
         val expression = expressionState.value
         val gazeOffset = if (animateMotion) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
-        val w = size.width
-        val h = size.height
         val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
         val skinShade = Color(
             red = (avatar.skin.red * 0.78f).coerceAtLeast(0f),
@@ -239,8 +239,15 @@ internal fun NeaRerAvatarBadge(
             "wave", "leaf" -> Color(0xFF4A5947)
             else -> Color(0xFF62483B)
         }
-        val cheekTint = Color(0xFFD77D79).copy(alpha = 0.16f)
+        val cheekTint = Color(0xFFD77D79)
         val hairHighlight = Color.White.copy(alpha = 0.12f)
+        val smileHalfWidth = when (avatar.id) {
+            "aurora", "bloom" -> 0.064f
+            "spark", "star" -> 0.058f
+            "wave", "leaf" -> 0.060f
+            else -> 0.062f
+        }
+        val cheekWarmth = (0.10f + expression * 0.12f).coerceIn(0.10f, 0.23f)
 
         // A deeper, softly lit backdrop avoids the plastic badge / toy-sticker look.
         drawRect(
@@ -714,9 +721,18 @@ internal fun NeaRerAvatarBadge(
             style = Stroke(width = w * 0.008f)
         )
         drawLine(skinShade.copy(alpha = 0.65f), Offset(w * 0.485f, h * 0.505f), Offset(w * 0.50f, h * 0.508f), strokeWidth = w * 0.006f)
-        // Gentle cheek warmth gives the faces a little life without a glossy toy finish.
-        drawOval(cheekTint, Offset(w * 0.345f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
-        drawOval(cheekTint, Offset(w * 0.57f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
+        // Warmth gently rises with the smile, making the expression reach the whole face.
+        drawOval(cheekTint.copy(alpha = cheekWarmth), Offset(w * 0.345f, h * (0.485f - expression * 0.004f)), Size(w * 0.085f, h * 0.045f))
+        drawOval(cheekTint.copy(alpha = cheekWarmth), Offset(w * 0.57f, h * (0.485f - expression * 0.004f)), Size(w * 0.085f, h * 0.045f))
+        // A few delicate freckles give selected faces their own recognisable character.
+        if (avatar.id == "wave" || avatar.id == "leaf") {
+            for (i in 0..2) {
+                val x = w * (0.385f + i * 0.025f)
+                val y = h * (0.505f + (i % 2) * 0.008f)
+                drawCircle(skinShade.copy(alpha = 0.24f), w * 0.0032f, Offset(x, y))
+                drawCircle(skinShade.copy(alpha = 0.24f), w * 0.0032f, Offset(w - x, y))
+            }
+        }
         val smileDepth = when (avatar.faceShape) {
             1 -> 0.558f
             2 -> 0.548f
@@ -725,15 +741,18 @@ internal fun NeaRerAvatarBadge(
         }
         // A soft, changing expression replaces the fixed painted-on smile.
         val smile = Path().apply {
-            moveTo(w * 0.438f, h * 0.542f)
-            cubicTo(w * 0.458f, h * (0.548f + breath * 0.002f), w * 0.472f, h * (smileDepth - expression * 0.018f), w * 0.50f, h * (smileDepth - expression * 0.018f))
-            cubicTo(w * 0.528f, h * (smileDepth - expression * 0.018f), w * 0.542f, h * (smileDepth - expression * 0.018f), w * 0.562f, h * 0.542f)
+            val left = 0.50f - smileHalfWidth
+            val right = 0.50f + smileHalfWidth
+            val smileY = smileDepth - expression * 0.018f
+            moveTo(w * left, h * 0.542f)
+            cubicTo(w * (left + 0.020f), h * (0.548f + breath * 0.002f), w * 0.472f, h * smileY, w * 0.50f, h * smileY)
+            cubicTo(w * 0.528f, h * smileY, w * (right - 0.020f), h * (0.548f + breath * 0.002f), w * right, h * 0.542f)
         }
         drawPath(smile, Color(0xFF82434A).copy(alpha = 0.94f), style = Stroke(width = w * 0.014f))
         drawPath(
             Path().apply {
-                moveTo(w * 0.452f, h * 0.548f)
-                quadraticTo(w * 0.50f, h * (0.565f - expression * 0.012f), w * 0.548f, h * 0.548f)
+                moveTo(w * (0.50f - smileHalfWidth * 0.72f), h * 0.548f)
+                quadraticTo(w * 0.50f, h * (0.565f - expression * 0.012f), w * (0.50f + smileHalfWidth * 0.72f), h * 0.548f)
             },
             Color(0xFFB96C70).copy(alpha = 0.30f + expression * 0.12f),
             style = Stroke(width = w * 0.008f)
@@ -745,6 +764,12 @@ internal fun NeaRerAvatarBadge(
             moveTo(w * 0.549f, h * 0.550f)
             quadraticTo(w * 0.558f, h * 0.548f, w * 0.568f, h * 0.536f)
         }, skinShade.copy(alpha = 0.34f), style = Stroke(width = w * 0.005f))
+        // Smile dimples are deliberately subtle and only appear on selected personalities.
+        if (avatar.id == "aurora" || avatar.id == "bloom" || avatar.id == "star") {
+            val dimpleAlpha = 0.12f + expression * 0.12f
+            drawCircle(skinShade.copy(alpha = dimpleAlpha), w * 0.0045f, Offset(w * (0.50f - smileHalfWidth * 0.96f), h * 0.544f))
+            drawCircle(skinShade.copy(alpha = dimpleAlpha), w * 0.0045f, Offset(w * (0.50f + smileHalfWidth * 0.96f), h * 0.544f))
+        }
 
         // A soft highlight and small accessories add personality without clutter.
         drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.35f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
