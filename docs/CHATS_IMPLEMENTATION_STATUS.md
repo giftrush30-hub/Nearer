@@ -178,3 +178,16 @@ The first full JVM/manifest CI attempt reached Kotlin compilation and exposed fi
 - The merge commit tree started from current main and overlaid the Chats branch's 42 changed paths, using reconciled content for the four overlapping files. This keeps the six mainline Share/Studio commits and all Chats branch additions in one ancestry.
 - The branch now compares as 246 commits ahead and 0 behind current `main`; GitHub reports the PR mergeable, but its merge state is unstable because no checks were returned for the merge commit.
 - Exact-head Android/JVM/manifest tests have not yet run or returned results for `bb0c1eff`. No build pass, APK, emulator run, or physical-device validation is claimed. Keep PR #496 draft/unmerged until fresh validation and remaining cross-device features are complete.
+
+## Profile photo and About sync re-audit — 2026-12-07
+
+The earlier 2026-12-04 note saying profile photo/About sync was not implemented is superseded by the current code on this branch. A fresh source inspection found the following integration:
+
+- `MainActivity.syncChatProfileToTrustedPeers()` builds a bounded profile packet containing the display name, optional About text, optional small photo thumbnail, field-visibility flags and a monotonically increasing revision.
+- Visibility is checked separately for photo and About. Everyone is limited to currently authenticated nearby peers; Contacts is limited to pinned/trusted identities; blocked identities are excluded. Previously shared peers are considered when visibility is revoked, and the revocation packet removes the previously shared field on receipt.
+- The sender uses durable peer-ID delivery for pinned peers and the authenticated current endpoint for other connected peers. Queue acceptance is not proof of remote receipt.
+- Both direct and relayed inbound message paths recognize the profile packet and call `applyIncomingChatProfile` with the authenticated sender identity. The receiver validates owner identity, block state, packet bounds and revision before saving the profile locally.
+- Photo input is reduced to a small thumbnail; the receiver bounds the decoded image dimensions and stores it in the app's private files area. Profile fields are removed locally when a valid visibility revocation is received.
+- `ChatProfileSyncPolicyTest` covers authenticated-owner matching, blocked senders, malformed photos, explicit visibility revocation and revision ordering.
+
+This verifies that a profile-sync protocol and its integration now exist on this branch. It does not prove every reconnection/revocation timing case on physical phones, nor does it prove that every Chats surface displays the saved remote photo. Those remain integration/device-UX checks. The older 2026-12-04 statement above should be read as historical status, not current status.
