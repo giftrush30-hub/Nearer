@@ -254,7 +254,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     )
                 }.onSuccess { markOpened(entry) }
-                    .onFailure { Toast.makeText(context, it.message ?: "Unable to open this EPUB.", Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(context, it.message ?: "We could not open this book. Check that it is a supported EPUB file, then try again.", Toast.LENGTH_LONG).show() }
             }
             entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain") ->
                 readingEntry = markOpened(entry)
@@ -265,7 +265,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 )
             }.onSuccess { markOpened(entry) }
-                .onFailure { Toast.makeText(context, it.message ?: "No installed app could open this file.", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, it.message ?: "There is no app on your phone that can open this file.", Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -306,17 +306,17 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("‹  MORE", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("YOUR SAVED BOOKS & FILES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("YOUR BOOKS & FILES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("NEARER LIBRARY", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Keep your books and files together in one place.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Keep books, PDFs, documents, music and videos here. Your saved list and reading place stay on this phone. Files saved on your phone work without internet. Files stored online may need internet.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                Text("Keep your books and files in one place.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Keep books, documents, music and videos here. Your saved list and reading place stay on this phone. Files on your phone work without internet. Online files may need internet.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
                 if (collectionLoading) {
                     Text("Opening your saved collection…", color = Muted, fontSize = 11.sp)
                 } else if (collectionLoadFailed) {
-                    Text("Your saved collection could not be read. NeaRer has left it untouched; try closing and reopening Library.", color = Gold, fontSize = 11.sp, lineHeight = 16.sp)
+                    Text("We could not read your saved list. Your files have not been changed. Close Library and open it again.", color = Gold, fontSize = 11.sp, lineHeight = 16.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
@@ -328,7 +328,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                     Surface(color = Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(entries.count { it.favourite }.toString(), color = Gold, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("STARRED", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("FAVOURITES", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -349,7 +349,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { showDictionary = true }) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("DICTIONARY & SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Look up words in a dictionary saved on your phone. Save words you want to remember.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Look up words in the dictionary on your phone. Save words you want to remember.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 Text("OPEN DICTIONARY  ›", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -363,7 +363,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
         if (continueReading.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("KEEP READING", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("PICK UP WHERE YOU LEFT OFF", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("RECENT", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 continueReading.forEach { entry ->
@@ -399,9 +399,9 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             colors = TextFieldDefaults.colors(focusedContainerColor = Panel, unfocusedContainerColor = Panel, focusedTextColor = White, unfocusedTextColor = White, cursorColor = Mint, focusedIndicatorColor = Mint, unfocusedIndicatorColor = Panel, focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted)
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("ALL", "STARRED").forEach { item ->
+            listOf("ALL", "FAVOURITES").forEach { item ->
                 val active = if (item == "ALL") !showFavourites else showFavourites
-                Surface(color = if (active) Mint.copy(alpha = 0.18f) else Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.clickable { showFavourites = item == "STARRED" }) {
+                Surface(color = if (active) Mint.copy(alpha = 0.18f) else Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.clickable { showFavourites = item == "FAVOURITES" }) {
                     Text(item, color = if (active) Mint else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
                 }
             }
@@ -415,8 +415,8 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (showFavourites) "YOUR STARRED" else "YOUR BOOKS & FILES", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text("${filtered.size} ITEMS", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(if (showFavourites) "YOUR FAVOURITES" else "YOUR BOOKS & FILES", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("${filtered.size} FILES", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
         if (filtered.isEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
