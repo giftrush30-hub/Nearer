@@ -11,7 +11,11 @@ internal data class ScannerHistoryEntry(
     val departmentId: String,
     val title: String,
     val detail: String,
-    val createdAtMs: Long
+    val createdAtMs: Long,
+    val measurementValue: Double? = null,
+    val measurementUnit: String? = null,
+    val quality: String? = null,
+    val limitation: String? = null
 )
 
 internal object ScannerHistoryStore {
@@ -29,7 +33,11 @@ internal object ScannerHistoryStore {
         departmentId: String,
         title: String,
         detail: String,
-        createdAtMs: Long = System.currentTimeMillis()
+        createdAtMs: Long = System.currentTimeMillis(),
+        measurementValue: Double? = null,
+        measurementUnit: String? = null,
+        quality: String? = null,
+        limitation: String? = null
     ): ScannerHistoryEntry? = synchronized(lock) {
         val safeDepartment = departmentId.trim().take(48)
         val safeTitle = title.trim().take(80)
@@ -39,7 +47,11 @@ internal object ScannerHistoryStore {
             departmentId = safeDepartment,
             title = safeTitle,
             detail = detail.trim().take(160),
-            createdAtMs = createdAtMs.coerceAtLeast(0L)
+            createdAtMs = createdAtMs.coerceAtLeast(0L),
+            measurementValue = measurementValue?.takeIf { it.isFinite() },
+            measurementUnit = measurementUnit?.trim()?.take(24)?.takeIf { it.isNotBlank() },
+            quality = quality?.trim()?.take(80)?.takeIf { it.isNotBlank() },
+            limitation = limitation?.trim()?.take(180)?.takeIf { it.isNotBlank() }
         )
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val updated = (listOf(entry) + decode(prefs.getString(KEY_ENTRIES, null)))
@@ -74,16 +86,20 @@ internal object ScannerHistoryStore {
                     .put("departmentId", entry.departmentId.take(48))
                     .put("title", entry.title.take(80))
                     .put("detail", entry.detail.take(160))
-                    .put("createdAtMs", entry.createdAtMs.coerceAtLeast(0L)))
+                    .put("createdAtMs", entry.createdAtMs.coerceAtLeast(0L))
+                    .put("measurementValue", entry.measurementValue?.takeIf { it.isFinite() } ?: JSONObject.NULL)
+                    .put("measurementUnit", entry.measurementUnit?.take(24) ?: JSONObject.NULL)
+                    .put("quality", entry.quality?.take(80) ?: JSONObject.NULL)
+                    .put("limitation", entry.limitation?.take(180) ?: JSONObject.NULL))
             }
-        return JSONObject().put("version", 1).put("entries", array).toString()
+        return JSONObject().put("version", 2).put("entries", array).toString()
     }
 
     internal fun decode(raw: String?): List<ScannerHistoryEntry> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching {
             val root = JSONObject(raw)
-            if (root.optInt("version", -1) != 1) return emptyList()
+            if (root.optInt("version", -1) !in 1..2) return emptyList()
             val entries = root.optJSONArray("entries") ?: return emptyList()
             buildList {
                 val seen = HashSet<String>()
@@ -99,7 +115,11 @@ internal object ScannerHistoryStore {
                         departmentId = department,
                         title = title,
                         detail = item.optString("detail", "").take(160),
-                        createdAtMs = item.optLong("createdAtMs", 0L).coerceAtLeast(0L)
+                        createdAtMs = item.optLong("createdAtMs", 0L).coerceAtLeast(0L),
+                        measurementValue = if (item.isNull("measurementValue")) null else item.optDouble("measurementValue").takeIf { it.isFinite() },
+                        measurementUnit = item.optString("measurementUnit", "").take(24).takeIf { it.isNotBlank() },
+                        quality = item.optString("quality", "").take(80).takeIf { it.isNotBlank() },
+                        limitation = item.optString("limitation", "").take(180).takeIf { it.isNotBlank() }
                     ))
                 }
             }
