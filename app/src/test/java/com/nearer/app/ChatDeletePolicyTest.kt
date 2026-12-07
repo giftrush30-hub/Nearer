@@ -30,7 +30,7 @@ class ChatDeletePolicyTest {
         assertTrue(ChatDeletePolicy.canAcknowledgeIncoming(false, " peer_a ", "PEER_A"))
         assertFalse(ChatDeletePolicy.canAcknowledgeIncoming(true, "PEER_A", "PEER_A"))
         assertFalse(ChatDeletePolicy.canAcknowledgeIncoming(false, "PEER_B", "PEER_A"))
-        assertFalse(ChatDeletePolicy.canAcknowledgeIncoming(false, "PEER_A", "PEER\\u0000A"))
+        assertFalse(ChatDeletePolicy.canAcknowledgeIncoming(false, "PEER_A", "PEER\u0000A"))
     }
 
     @Test fun rejectsControlCharactersInMessageIds() {
