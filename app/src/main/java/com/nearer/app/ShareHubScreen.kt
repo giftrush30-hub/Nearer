@@ -469,8 +469,8 @@ internal fun NeaRerShareHub(
         Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("SHARE NEARER", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                Text("Bring NeaRer to another phone.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Send the NeaRer installer directly. The other person does not need NeaRer to receive it.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Bring NeaRer to another Android phone.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Send the Android installer directly. The other phone does not need NeaRer to receive it; the owner approves installation on that phone.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
                     onClick = { if (apps.isEmpty()) onLoadApps() else onShareNeaRerViaHotspot() },
                     enabled = openSendSession == null && !appsLoading && (apps.isEmpty() || ownNeaRerSingleApk),
