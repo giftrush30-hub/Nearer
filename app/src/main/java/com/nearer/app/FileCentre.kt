@@ -1022,30 +1022,73 @@ internal fun FileCentreScreen(
                 }
             }
         }
-        if (category == FileCentreCategory.ALL_FILES || category == FileCentreCategory.DOCUMENTS || category == FileCentreCategory.DOWNLOADS || category == FileCentreCategory.OTHER) {
-            Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(when (category) { FileCentreCategory.ALL_FILES -> "Browse your phone storage"; FileCentreCategory.DOCUMENTS -> "Browse documents"; FileCentreCategory.DOWNLOADS -> "Browse downloads"; else -> "Browse other files" }, color = White, fontWeight = FontWeight.Bold)
-                    Text(if (category == FileCentreCategory.ALL_FILES) "Choose a storage folder below to show its files. Android requires your approval; NeaRer cannot scan private app data." else if (category == FileCentreCategory.DOWNLOADS) "Choose files from your Downloads folder. Android controls access, so NeaRer only lists files you select." else "Android protects documents and many folders. Choose files using the system file picker; NeaRer can then send them without scanning private folders.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        if (category == FileCentreCategory.ALL_FILES ||
+            category == FileCentreCategory.DOCUMENTS ||
+            category == FileCentreCategory.DOWNLOADS ||
+            category == FileCentreCategory.OTHER
+        ) {
+            val browseTitle = when (category) {
+                FileCentreCategory.ALL_FILES -> "Browse your phone storage"
+                FileCentreCategory.DOCUMENTS -> "Browse documents"
+                FileCentreCategory.DOWNLOADS -> "Browse downloads"
+                else -> "Browse other files"
+            }
+            val browseDescription = when (category) {
+                FileCentreCategory.ALL_FILES -> "Choose a storage folder below to show its files. Android requires your approval; NeaRer cannot scan private app data."
+                FileCentreCategory.DOWNLOADS -> "Choose files from your Downloads folder. Android controls access, so NeaRer only lists files you select."
+                else -> "Android protects documents and many folders. Choose files using the system file picker; NeaRer can then send them without scanning private folders."
+            }
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(browseTitle, color = White, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = browseDescription,
+                        color = Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
                     Button(
                         onClick = { documentPicker.launch(arrayOf("*/*")) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
-                    ) { Text("Choose files") }
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Mint,
+                            contentColor = Midnight,
+                        ),
+                    ) {
+                        Text("Choose files")
+                    }
                     Button(
                         onClick = { folderPicker.launch(null) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                    ) { Text("Browse a folder") }
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Panel,
+                            contentColor = Gold,
+                        ),
+                    ) {
+                        Text("Browse a folder")
+                    }
                     if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
-                        TextButton(onClick = { permissionLauncher.launch(AndroidFileCatalog.mediaPermissions()) }) {
-                            Text("Also show photos, videos and music", color = Gold, fontSize = 10.sp)
+                        TextButton(
+                            onClick = {
+                                permissionLauncher.launch(AndroidFileCatalog.mediaPermissions())
+                            },
+                        ) {
+                            Text(
+                                "Also show photos, videos and music",
+                                color = Gold,
+                                fontSize = 10.sp,
+                            )
                         }
                     }
                 }
             }
         }
-        if (category == FileCentreCategory.APPS) {
-            Text("Choose apps to share. NeaRer sends the app files only — never your accounts or private app data.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-        }
+
         if (category == FileCentreCategory.CONTACTS &&
             context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
