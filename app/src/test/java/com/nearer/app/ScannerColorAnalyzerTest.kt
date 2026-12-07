@@ -20,4 +20,16 @@ class ScannerColorAnalyzerTest {
     @Test fun emptyPhotoProducesEmptyPalette() {
         assertTrue(ScannerColorAnalyzer.extractPalette(intArrayOf()).colors.isEmpty())
     }
+    @Test fun photoSamplingUsesPowerOfTwoAndKeepsDecodedEdgesBounded() {
+        assertEquals(1, ScannerColorAnalyzer.sampleSizeFor(500, 320))
+        assertEquals(2, ScannerColorAnalyzer.sampleSizeFor(1000, 800))
+        assertEquals(4, ScannerColorAnalyzer.sampleSizeFor(2001, 1000))
+        assertEquals(501, ((2001L + 3L) / 4L).toInt())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsInvalidPhotoDimensionsForSampling() {
+        ScannerColorAnalyzer.sampleSizeFor(0, 500)
+    }
+
 }
