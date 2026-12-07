@@ -31,12 +31,12 @@ data class BibleLibraryItem(
     val downloadSizeLabel:String?=null
 )
 
-/** Searchable language/version catalogue. Download and licence actions are supplied by the host. */
+/** Searchable language/version catalogue. Add to phone and licence actions are supplied by the host. */
 @Composable
 fun NeaRerWordLibraryScreen(
     items:List<BibleLibraryItem>,
     onOpen:(BibleTranslation)->Unit,
-    onDownload:(BibleTranslation)->Unit,
+    onAdd to phone:(BibleTranslation)->Unit,
     modifier:Modifier=Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -48,10 +48,10 @@ fun NeaRerWordLibraryScreen(
     }
     Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("Bible library",style=MaterialTheme.typography.headlineSmall,color=Color.White)
-        Text("Find Scripture by language or translation. Downloaded packs remain available offline.",
+        Text("Find Bible versions by language. Versions saved on your phone can be read without internet.",
             color=Color(0xFFA8B6C9),fontSize=12.sp)
         OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),
-            singleLine=true,label={Text("Search language or version")})
+            singleLine=true,label={Text("Search for a language or Bible version")})
         LazyColumn(verticalArrangement=Arrangement.spacedBy(9.dp)) {
             items(filtered,key={it.translation.id}) { item ->
                 Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF1A2940))) {
@@ -68,15 +68,15 @@ fun NeaRerWordLibraryScreen(
                         item.translation.copyrightNotice?.let {
                             Text(it,color=Color(0xFFA8B6C9),fontSize=9.sp)
                         }
-                        Text("Licence: "+item.translation.licenseId+" · Source: "+item.translation.sourceId,
+                        Text("Use rules: "+item.translation.licenseId+" · Source: "+item.translation.sourceId,
                             color=Color(0xFFA8B6C9),fontSize=9.sp)
                         item.translation.attribution?.let {
                             Text(it,color=Color(0xFFA8B6C9),fontSize=9.sp)
                         }
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            if(item.availableOffline) Button(onClick={onOpen(item.translation)}) { Text("Read offline") }
-                            else Button(onClick={onDownload(item.translation)}) {
-                                Text("Download" + (item.downloadSizeLabel?.let{" • $it"} ?: ""))
+                            if(item.availableOffline) Button(onClick={onOpen(item.translation)}) { Text("READ WITHOUT INTERNET") }
+                            else Button(onClick={onAdd to phone(item.translation)}) {
+                                Text("Add to phone" + (item.downloadSizeLabel?.let{" • $it"} ?: ""))
                             }
                         }
                     }
