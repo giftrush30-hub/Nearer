@@ -67,6 +67,7 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
     val documentFolder = remember { File(context.filesDir, "scanner/documents") }
     val pages = remember { mutableStateListOf<File>() }
     var selectedPageIndex by remember { mutableIntStateOf(-1) }
+    var showCropEditor by remember { mutableStateOf(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val previewView = remember {
         PreviewView(context).apply {
@@ -303,6 +304,13 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
         }
 
         Button(
+            onClick = { showCropEditor = true },
+            enabled = selectedPageIndex in pages.indices && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+        ) { Text("TRIM SELECTED PAGE EDGES") }
+
+        Button(
             onClick = {
                 val page = pages.getOrNull(selectedPageIndex) ?: return@Button
                 val pageNumber = selectedPageIndex + 1
@@ -381,5 +389,17 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
         ) { Text("BACK TO DOCUMENT SCANNER") }
+    }
+
+    val cropPage = pages.getOrNull(selectedPageIndex)
+    if (showCropEditor && cropPage != null) {
+        ScannerDocumentCropDialog(
+            page = cropPage,
+            onDismiss = { showCropEditor = false },
+            onApply = { error ->
+                showCropEditor = false
+                status = error ?: "Page edges trimmed. The updated page will appear in your PDF."
+            }
+        )
     }
 }
