@@ -19,6 +19,14 @@ class ChatExpiryEnvelopeTest {
         assertFalse(decoded.alreadyExpired)
     }
 
+    @Test fun explicitlyPreservesSenderChoiceToDisableExpiry() {
+        val encoded = ChatExpiryEnvelope.encode("keep this", null)!!
+        val decoded = ChatExpiryEnvelope.decode(encoded, 9_000L)!!
+        assertTrue(decoded.hasSenderPolicy)
+        assertNull(decoded.expiresAtMillis)
+        assertFalse(decoded.alreadyExpired)
+    }
+
     @Test fun marksExpiredOfflineMessagesForDiscard() {
         val encoded = ChatExpiryEnvelope.encode("old", 5_000L)!!
         assertTrue(ChatExpiryEnvelope.decode(encoded, 5_000L)!!.alreadyExpired)
