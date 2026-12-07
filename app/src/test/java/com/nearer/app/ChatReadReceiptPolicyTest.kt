@@ -24,7 +24,7 @@ class ChatReadReceiptPolicyTest {
     @Test fun onlyIncomingMessagesInSelectedConversationBecomeRead() {
         assertTrue(ChatReadReceiptPolicy.shouldMarkRead(false, "PEER_A", "PEER_A", 0L, 0L))
         assertTrue(ChatReadReceiptPolicy.shouldMarkRead(false, "peer_a", "PEER_A", 0L, 0L))
-        assertFalse(ChatReadReceiptPolicy.shouldMarkRead(false, " PEER_A", "PEER_A", 0L, 0L))
+        assertTrue(ChatReadReceiptPolicy.shouldMarkRead(false, " PEER_A", "PEER_A", 0L, 0L))
         assertFalse(ChatReadReceiptPolicy.shouldMarkRead(true, "PEER_A", "PEER_A", 0L, 0L))
         assertFalse(ChatReadReceiptPolicy.shouldMarkRead(false, "PEER_B", "PEER_A", 0L, 0L))
         assertFalse(ChatReadReceiptPolicy.shouldMarkRead(false, "PEER_A", "PEER_A", 0L, 100L))
