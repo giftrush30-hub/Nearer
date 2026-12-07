@@ -28,6 +28,7 @@ class TransferFileNamePolicyTest {
 
     @Test fun preservesOrdinaryNamesAndExtensions() {
         assertEquals("My holiday video 01.mp4", TransferFileNamePolicy.safeName("My holiday video 01.mp4"))
+        assertEquals("photo (2).jpg", TransferFileNamePolicy.safeName("photo (2).jpg"))
     }
 
     @Test fun makesDuplicateNamesUniqueWithoutLosingExtensions() {
