@@ -1,6 +1,6 @@
 # NeaRer Chats Department Isolation Plan
 
-**Status:** architecture boundary established; first Chats UI/transfer-presentation decoupling slice implemented on this branch; broader extraction and validation remain in progress.
+**Status:** architecture boundary established; Chats transfer-presentation decoupling and a service-owned shared transfer gateway are implemented on this branch; shared messaging contracts and department coordinators remain in progress.
 **Base:** `main` at the time this branch was created.
 **Scope:** separate the Chats department from Share, Community, Games, Studio, Library and other product departments while retaining one shared nearby messaging/transfer infrastructure.
 
@@ -14,7 +14,7 @@ The following observations were verified against current-main source:
 
 - `PremiumChatsScreen.kt` originally received both chat concerns and transfer concerns. This isolation branch removes transfer history, received-file listing, transfer progress/rates, pause/resume and cancellation state from its screen contract and removes the embedded transfer dashboard. Chats retains only attachment/voice-note entry callbacks, which still route through the existing shared file-send callback. The transfer centre and received-file browsing remain in Share.
 - `NearbyConnectionsTransport.kt` is a shared transport implementation. Its listener and implementation expose both message events and file-transfer events, as well as authenticated peer and mesh-route information. It must remain shared infrastructure; do not clone it for Chats or Share.
-- `NearbyTransportService.kt` owns the long-lived Nearby connection service and also exposes HyperTransfer TCP operations through its binder. It is already the lifecycle boundary for shared nearby work and should remain the single owner while department-facing APIs are extracted.
+- `NearbyTransportService.kt` owns the long-lived Nearby connection service and HyperTransfer TCP operations. This branch also exposes a `SharedTransferGateway` from its binder; its adapter delegates to the existing `NearbyConnectionsTransport` transfer methods without introducing another engine, store, retry policy or wire format.
 - `ShareHubScreen.kt` is a distinct Share UI, but its callbacks and state are supplied by the app-level coordinator. Keep its UI and app-sharing/OpenSend flows in Share; keep the underlying transfer engine shared.
 - `MainActivity.kt` currently coordinates nearby discovery, connection state, chat readiness, message callbacks, transfer queues/progress, community synchronization and other department entry points. This is the main orchestration hotspot. Extracting all of it in one change would be high risk.
 - Current source files are largely in `com.nearer.app`; file naming alone does not create an enforceable department boundary.
@@ -67,9 +67,11 @@ The diagram describes ownership and allowed dependency direction, not a claim th
 - Record the current on-wire and persistence compatibility constraints.
 
 ### Stage 1 — establish neutral shared contracts
-- Define narrow interfaces/data contracts for message send/receive/status, authenticated peer identity, attachment hand-off, transfer lifecycle and progress.
-- Keep implementations in the existing service/engine first; adapters must delegate to existing code.
-- Add contract tests proving one send path and one transfer path are used.
+- [x] Add `SharedTransferGateway` for single-file, bundle, multi-peer, pause, resume and cancellation operations.
+- [x] Expose the gateway from the existing service binder and route app-level file-transfer entry points through it.
+- [x] Keep the adapter thin: it delegates to the existing `NearbyConnectionsTransport`; it owns no transfer state, protocol, storage or retry logic.
+- [ ] Define the corresponding shared messaging and authenticated-peer contracts.
+- [ ] Add contract tests proving one send path and one transfer path are used.
 
 ### Stage 2 — make Chats UI department-owned
 - [x] Remove transfer dashboard/history/progress state from `PremiumChatsScreen` parameters and remove its embedded transfer dashboard/received-file/history presentation.
@@ -106,4 +108,4 @@ The diagram describes ownership and allowed dependency direction, not a claim th
 
 ## Immediate implementation target
 
-Start with Stage 1 and the narrowest low-risk seam: separate the messaging-facing attachment request/result contract from the transfer presentation model currently passed into `PremiumChatsScreen`. Do not move or duplicate the Nearby transport implementation. Before editing callers, map every construction site and test the existing send, receive, retry, cancellation and resume paths.
+Continue Stage 1 by defining the matching shared messaging contract and a typed attachment request/result boundary. Do not move or duplicate the Nearby transport implementation. Validate the existing send, receive, retry, cancellation and resume paths against the exact branch head before removing the remaining app-wide orchestration.
