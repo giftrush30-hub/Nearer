@@ -3329,6 +3329,13 @@ internal object IncomingFilePayloadPolicy {
             listener.onFileStatus("Folder transfers require a securely connected nearby phone.")
             return false
         }
+        // Enforce the block list at the transport boundary as well as in the UI.
+        // This protects callers other than the Chats screen and closes races where
+        // a peer is blocked after a group selection was prepared.
+        if (isBlockedPeer(peerId)) {
+            listener.onFileStatus("Folder sharing was stopped because this person is blocked.")
+            return false
+        }
         if (sources.isEmpty() || sources.size > TransferBundleManifest.MAX_ITEMS) {
             listener.onFileStatus("Choose a valid set of files for the folder transfer.")
             return false
