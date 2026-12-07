@@ -463,10 +463,29 @@ internal fun FileCentreScreen(
     }
     val favouriteIds = remember { mutableStateListOf<String>() }
     val recentIds = remember { mutableStateListOf<String>() }
+    val primaryCategories = listOf(
+        FileCentreCategory.ALL_FILES,
+        FileCentreCategory.PICTURES,
+        FileCentreCategory.VIDEOS,
+        FileCentreCategory.MUSIC,
+        FileCentreCategory.APPS
+    )
+    val secondaryCategories = listOf(
+        FileCentreCategory.DOCUMENTS,
+        FileCentreCategory.DOWNLOADS,
+        FileCentreCategory.OTHER,
+        FileCentreCategory.CONTACTS,
+        FileCentreCategory.FAVOURITES,
+        FileCentreCategory.RECENT
+    )
     var category by remember(initialCategory) { mutableStateOf(initialCategory) }
+    var showMoreCategories by remember(initialCategory) {
+        mutableStateOf(initialCategory in secondaryCategories)
+    }
     var search by remember { mutableStateOf("") }
     var gridMode by remember { mutableStateOf(true) }
     var sortMode by remember { mutableStateOf("Recent") }
+    var showSortOptions by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
@@ -807,25 +826,30 @@ internal fun FileCentreScreen(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(modifier = Modifier.fillMaxWidth(), color = Midnight, shape = RoundedCornerShape(24.dp)) {
-            Row(modifier = Modifier.padding(horizontal = 17.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("YOUR FILES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                    Text("Find it. Choose it. Share it.", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 26.sp)
-                    Text("${items.size} items available on this phone", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-                    Text("Tap any file to add it to your send basket.", color = Color(0xFFD8C58C), fontSize = 10.sp, lineHeight = 15.sp)
+        Surface(modifier = Modifier.fillMaxWidth(), color = Midnight, shape = RoundedCornerShape(22.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("${items.size} items ready to share", color = Muted, fontSize = 11.sp)
+                    Text("Tap a file to add it to your send basket.", color = Mint, fontSize = 10.sp)
                 }
-                Surface(color = Gold.copy(alpha = 0.13f), shape = RoundedCornerShape(15.dp)) {
-                    Text(if (gridMode) "▦" else "☷", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                Surface(
+                    modifier = Modifier.clickable { gridMode = !gridMode },
+                    color = Panel,
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Text(
+                        if (gridMode) "▦" else "☷",
+                        color = Gold,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)
+                    )
                 }
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(modifier = Modifier.weight(1f).clickable { gridMode = true }, color = if (gridMode) Mint.copy(alpha = 0.16f) else Panel, shape = RoundedCornerShape(12.dp)) {
-                Text("Grid view", color = if (gridMode) Mint else Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-            Surface(modifier = Modifier.weight(1f).clickable { gridMode = false }, color = if (!gridMode) Mint.copy(alpha = 0.16f) else Panel, shape = RoundedCornerShape(12.dp)) {
-                Text("List view", color = if (!gridMode) Mint else Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
         if (activeTransferName.isNotBlank()) {
@@ -912,12 +936,16 @@ internal fun FileCentreScreen(
             placeholder = { Text("Search photos, videos, apps or files…", color = Muted, fontSize = 12.sp) },
             shape = RoundedCornerShape(14.dp)
         )
-        Row(modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            FileCentreCategory.entries.forEach { entry ->
+        Row(
+            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            (primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()).forEach { entry ->
                 FilterChip(
                     selected = category == entry,
                     onClick = {
                         category = entry
+                        if (entry in secondaryCategories) showMoreCategories = true
                         if (entry == FileCentreCategory.CONTACTS) {
                             if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
                                 loading = true
@@ -934,11 +962,27 @@ internal fun FileCentreScreen(
                     label = { Text(entry.label, fontSize = 10.sp) }
                 )
             }
+            FilterChip(
+                selected = showMoreCategories,
+                onClick = { showMoreCategories = !showMoreCategories },
+                label = { Text(if (showMoreCategories) "Less" else "More", fontSize = 10.sp) }
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("SHOW FIRST", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-            listOf("Recent", "Name", "Largest").forEach { mode ->
-                FilterChip(selected = sortMode == mode, onClick = { sortMode = mode }, label = { Text(mode, fontSize = 10.sp) })
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { showSortOptions = !showSortOptions }.padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Sort: $sortMode", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(if (showSortOptions) "Hide" else "Change", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (showSortOptions) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("Recent", "Name", "Largest").forEach { mode ->
+                        FilterChip(selected = sortMode == mode, onClick = { sortMode = mode }, label = { Text(mode, fontSize = 10.sp) })
+                    }
+                }
             }
         }
         val selectableVisibleIds = visible.filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
