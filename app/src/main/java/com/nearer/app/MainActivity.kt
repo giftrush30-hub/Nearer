@@ -3972,8 +3972,10 @@ class MainActivity : ComponentActivity() {
 
     private fun sendCommunityToolPacket(group: CommunityGroup, packet: JSONObject): Boolean {
         val localId = ChatPrivacyPolicy.normalizePeerId(nearbyTransport?.localIdentityId()) ?: return false
-        val recipients = allowedChatRecipients(group.memberPeerIds.toSet() - localId)
-        if (recipients.isEmpty()) return true
+        val otherMembers = group.memberPeerIds.mapNotNull(ChatPrivacyPolicy::normalizePeerId).toSet() - localId
+        if (otherMembers.isEmpty()) return true
+        val recipients = allowedChatRecipients(otherMembers)
+        if (recipients.isEmpty()) return false
         return nearbyTransport?.sendDurableToPeerIds("NR_COMMUNITY:$packet", recipients) == true
     }
 
