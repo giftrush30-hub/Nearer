@@ -426,10 +426,31 @@ internal fun NeaRerShareHub(
         }
 
         if (groupProgress.isNotEmpty()) {
+            var showAllGroupProgress by remember(groupProgress.size) { mutableStateOf(false) }
+            val savedGroupCount = groupProgress.count { it.status.contains("saved", ignoreCase = true) }
+            val failedGroupCount = groupProgress.count { it.status.startsWith("Not sent:", ignoreCase = true) }
             Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Your group share", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    groupProgress.forEach { item ->
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Group share", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                when {
+                                    failedGroupCount > 0 -> "$savedGroupCount of ${groupProgress.size} saved • $failedGroupCount need attention"
+                                    savedGroupCount == groupProgress.size -> "All ${groupProgress.size} phones have saved the files"
+                                    else -> "Sending to ${groupProgress.size} phones"
+                                },
+                                color = ShareMuted,
+                                fontSize = 10.sp
+                            )
+                        }
+                        if (groupProgress.size > 2) {
+                            TextButton(onClick = { showAllGroupProgress = !showAllGroupProgress }) {
+                                Text(if (showAllGroupProgress) "Show less" else "All ${groupProgress.size}", color = ShareGold, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    groupProgress.take(if (showAllGroupProgress) groupProgress.size else 2).forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val saved = item.status.contains("saved", ignoreCase = true)
