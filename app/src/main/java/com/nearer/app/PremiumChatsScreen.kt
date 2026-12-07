@@ -234,9 +234,10 @@ internal fun PremiumChatsScreen(
             remoteProfileName = ""
             remotePhotoBitmap = null
         } else {
-            remoteAbout = chatPreferences.getString("profile_about_$peer", "").orEmpty()
-            remoteProfileName = chatPreferences.getString("profile_name_$peer", "").orEmpty()
-            val path = chatPreferences.getString("profile_photo_$peer", null)
+            val peerKey = ChatPrivacyPolicy.normalizePeerId(peer) ?: peer
+            remoteAbout = chatPreferences.getString("profile_about_$peerKey", "").orEmpty()
+            remoteProfileName = chatPreferences.getString("profile_name_$peerKey", "").orEmpty()
+            val path = chatPreferences.getString("profile_photo_$peerKey", null)
             val bitmap = withContext(Dispatchers.IO) { path?.let { BitmapFactory.decodeFile(it) } }
             remotePhotoBitmap = bitmap?.asImageBitmap()
         }
