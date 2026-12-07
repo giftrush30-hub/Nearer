@@ -158,19 +158,19 @@ internal fun NeaRerAvatarBadge(
             }
         ),
         label = "avatar-blink-draw"
-    ).value else 0f
+    ) else remember { mutableStateOf(0f) }
     val swayState = if (animateMotion) motion.animateFloat(
         initialValue = -0.38f,
         targetValue = 0.38f,
         animationSpec = infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "avatar-sway-layer"
-    ).value else 0f
+    ) else remember { mutableStateOf(0f) }
     val breathState = if (animateMotion) motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "avatar-breath-draw"
-    ).value else 0f
+    ) else remember { mutableStateOf(0f) }
     val gazeState = if (animateMotion) motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -186,18 +186,18 @@ internal fun NeaRerAvatarBadge(
             }
         ),
         label = "avatar-gaze"
-    ).value else 0f
+    ) else remember { mutableStateOf(0f) }
     Canvas(
         modifier = modifier
             .graphicsLayer {
-                rotationZ = swayState
-                translationY = (breathState - 0.5f) * 0.8f
+                rotationZ = swayState.value
+                translationY = (breathState.value - 0.5f) * 0.8f
             }
             .clip(CircleShape)
     ) {
-        val eyeOpen = 1f - (blinkState * 0.97f)
-        val breath = breathState
-        val gazeOffset = if (animateMotion) (gazeState - 0.5f) * size.width * 0.009f else 0f
+        val eyeOpen = 1f - (blinkState.value * 0.97f)
+        val breath = breathState.value
+        val gazeOffset = if (animateMotion) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
         val w = size.width
         val h = size.height
         val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
