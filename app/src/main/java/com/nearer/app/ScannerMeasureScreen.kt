@@ -27,11 +27,11 @@ internal fun ScannerMeasureScreen(onBack: () -> Unit) {
     var targetPixels by remember { mutableStateOf("350") }
     var unit by remember { mutableStateOf("cm") }
     var result by remember { mutableStateOf<ScannerReferenceMeasurement?>(null) }
-    var message by remember { mutableStateOf("Measure both widths in the same photo, on the same flat surface.") }
+    var message by remember { mutableStateOf("Enter the reference size and both pixel widths to calculate a rough estimate.") }
     Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("SPACE & MEASUREMENT", color = NeaRerPalette.Gold, fontSize = 11.sp)
-        Text("Estimate a size from a photo", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
-        Text("Use an object with a known size as a guide. Count its image width in pixels, then count the object you want to estimate. Both must be at the same distance from the camera.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
+        Text("Reference size calculator", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
+        Text("This calculator does not measure a photo automatically yet. First, use an image tool that shows pixel dimensions to measure the known object and the target object in the same photo. Enter those two pixel widths here. Keep both objects on the same flat plane.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(referenceLength, { referenceLength = it; result = null }, label = { Text("Known reference size ($unit)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
@@ -52,7 +52,7 @@ internal fun ScannerMeasureScreen(onBack: () -> Unit) {
                 Text(message, color = NeaRerPalette.TextPrimary, fontSize = 12.sp)
             }
         }
-        Text("This is a rough estimate, not a measuring instrument. Camera angle, perspective, curved surfaces and inaccurate pixel counts can cause large errors.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+        Text("This is only a calculator for manually measured pixel widths. NeaRer does not select the photo or find its edges automatically yet. Camera angle, perspective, curved surfaces and inaccurate pixel counts can cause large errors.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK TO SCANNERS") }
     }
 }
