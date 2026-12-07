@@ -1,0 +1,75 @@
+package com.nearer.app
+
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.util.UnstableApi
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+@OptIn(UnstableApi::class)
+class StudioPreviewPanAudioProcessorTest {
+    private fun render(
+        processor: StudioPreviewPanAudioProcessor,
+        samples: ShortArray,
+        channels: Int
+    ): ShortArray {
+        processor.configure(AudioProcessor.AudioFormat(48_000, channels, C.ENCODING_PCM_16BIT))
+        processor.flush()
+        val input = ByteBuffer.allocateDirect(samples.size * 2).order(ByteOrder.nativeOrder())
+        samples.forEach { input.putShort(it) }
+        input.flip()
+        processor.queueInput(input)
+        val output = processor.output
+        val result = ShortArray(output.remaining() / 2) { output.short }
+        processor.reset()
+        return result
+    }
+
+    @Test fun hardLeftAndRightPanKeepChosenSideAndMuteTheOther() {
+        val input = shortArrayOf(12_000, 12_000, -8_000, -8_000)
+        val processor = StudioPreviewPanAudioProcessor()
+
+        processor.pan = -1f
+        val left = render(processor, input, channels = 2)
+        assertEquals(12_000, left[0].toInt())
+        assertEquals(0, left[1].toInt())
+        assertEquals(-8_000, left[2].toInt())
+        assertEquals(0, left[3].toInt())
+
+        processor.pan = 1f
+        val right = render(processor, input, channels = 2)
+        assertEquals(0, right[0].toInt())
+        assertEquals(12_000, right[1].toInt())
+        assertEquals(0, right[2].toInt())
+        assertEquals(-8_000, right[3].toInt())
+    }
+
+    @Test fun monoPreviewBecomesStereoAndKeepsCentreBalance() {
+        val processor = StudioPreviewPanAudioProcessor()
+        processor.pan = 0f
+        val output = render(processor, shortArrayOf(1_000, -2_000, 3_000), channels = 1)
+
+        assertEquals(6, output.size)
+        assertEquals(1_000, output[0].toInt())
+        assertEquals(1_000, output[1].toInt())
+        assertEquals(-2_000, output[2].toInt())
+        assertEquals(-2_000, output[3].toInt())
+        assertEquals(3_000, output[4].toInt())
+        assertEquals(3_000, output[5].toInt())
+    }
+
+    @Test fun changingPanChangesTheNextAudioBufferWithoutRecreatingProcessor() {
+        val processor = StudioPreviewPanAudioProcessor()
+        processor.pan = -1f
+        val left = render(processor, shortArrayOf(9_000, 9_000), channels = 2)
+        processor.pan = 1f
+        val right = render(processor, shortArrayOf(9_000, 9_000), channels = 2)
+
+        assertEquals(9_000, left[0].toInt())
+        assertEquals(0, left[1].toInt())
+        assertEquals(0, right[0].toInt())
+        assertEquals(9_000, right[1].toInt())
+    }
+}
