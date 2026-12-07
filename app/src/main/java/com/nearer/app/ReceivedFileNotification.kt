@@ -26,7 +26,7 @@ internal object ReceivedFileNotification {
             if (Build.VERSION.SDK_INT >= 26) {
                 manager.createNotificationChannel(
                     NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = "Alerts when a nearby file has finished receiving"
+                        description = "Alerts when a file from a nearby phone has finished arriving"
                     }
                 )
             }
@@ -46,7 +46,7 @@ internal object ReceivedFileNotification {
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle("File received")
                 .setContentText("$displayName • $sizeLabel")
-                .setStyle(Notification.BigTextStyle().bigText("$displayName has been received and verified. Size: $sizeLabel"))
+                .setStyle(Notification.BigTextStyle().bigText("$displayName has arrived and passed its file check. Size: $sizeLabel"))
                 .setContentIntent(openApp)
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_PROGRESS)
