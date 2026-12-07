@@ -5223,26 +5223,19 @@ private fun NeaRerHome(
     var validatingAppPath by remember { mutableStateOf<String?>(null) }
     var openSendSession by remember { mutableStateOf<OpenSendSession?>(null) }
     var openSendNotice by remember { mutableStateOf("Choose files to create a temporary local Wi-Fi download page.") }
-    var openSendManager by remember { mutableStateOf<OpenSendSessionManager?>(null) }
+    val openSendClient = remember(context) { OpenSendServiceClient(context) }
     var openSendPermissionPending by remember { mutableStateOf(false) }
     var pendingOpenSendFiles by remember { mutableStateOf<List<OpenSendFile>?>(null) }
 
     val startOpenSendSession: (List<OpenSendFile>) -> Unit = { files ->
-        openSendManager?.close()
-        val manager = OpenSendSessionManager(context)
-        openSendManager = manager
-        manager.start(
-            files = files,
-            onReady = { session ->
-                openSendSession = session
-                openSendNotice = "NeaRer is ready to share. Give the receiver the Wi-Fi details and browser link."
-            },
-            onFailure = { message ->
-                openSendSession = null
+        openSendClient.start(files) { session, message ->
+            openSendSession = session
+            if (!message.isNullOrBlank()) {
                 openSendNotice = message
-                manager.close()
+            } else if (session != null) {
+                openSendNotice = "NeaRer is ready to share. Give the receiver the Wi-Fi details and browser link."
             }
-        )
+        }
     }
 
     val openSendPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -5462,8 +5455,12 @@ private fun NeaRerHome(
             }.apply { isDaemon = true; start() }
         }
     }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { openSendManager?.close() }
+    androidx.compose.runtime.DisposableEffect(openSendClient) {
+        openSendClient.attach { session, message ->
+            openSendSession = session
+            if (!message.isNullOrBlank()) openSendNotice = message
+        }
+        onDispose { openSendClient.close() }
     }
     val unifiedTransferHistory = remember(transferHistory, fastShare.history) {
         (transferHistory.map { UnifiedTransferHistoryEntry(it.direction, it.fileName, it.bytes, it.status, it.timestamp, "Nearby") } +
@@ -6087,8 +6084,7 @@ private fun NeaRerHome(
                         }
                     },
                     onStopOpenSend = {
-                        openSendManager?.close()
-                        openSendManager = null
+                        openSendClient.stop()
                         openSendSession = null
                         File(context.cacheDir, "opensend").deleteRecursively()
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
