@@ -23,8 +23,8 @@ class ScannerColorAnalyzerTest {
     @Test fun photoSamplingUsesPowerOfTwoAndKeepsDecodedEdgesBounded() {
         assertEquals(1, ScannerColorAnalyzer.sampleSizeFor(500, 320))
         assertEquals(2, ScannerColorAnalyzer.sampleSizeFor(1000, 800))
-        assertEquals(4, ScannerColorAnalyzer.sampleSizeFor(2001, 1000))
-        assertEquals(501, ((2001L + 3L) / 4L).toInt())
+        assertEquals(8, ScannerColorAnalyzer.sampleSizeFor(2001, 1000))
+        assertEquals(251, ((2001L + 7L) / 8L).toInt())
     }
 
     @Test(expected = IllegalArgumentException::class)
