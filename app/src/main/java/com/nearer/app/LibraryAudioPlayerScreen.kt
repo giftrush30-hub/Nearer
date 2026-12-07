@@ -6,12 +6,17 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -25,16 +30,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import java.util.concurrent.Executors
 
 @Composable
 internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Unit) {
@@ -44,8 +53,12 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
     var position by remember(uri) { mutableStateOf(0L) }
     var duration by remember(uri) { mutableStateOf(0L) }
     var timerMinutes by remember(uri) { mutableStateOf(readRemainingTimerMinutes(context)) }
+    var isSeeking by remember(uri) { mutableStateOf(false) }
+    var connectionError by remember(uri) { mutableStateOf(false) }
+    var connectionAttempt by remember(uri) { mutableStateOf(0) }
 
-    DisposableEffect(uri) {
+    DisposableEffect(uri, connectionAttempt) {
+        connectionError = false
         val token = SessionToken(context, ComponentName(context, LibraryAudioPlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
         val executor = ContextCompat.getMainExecutor(context)
@@ -59,6 +72,8 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
                     mediaController.prepare()
                 }
                 mediaController.play()
+            }.onFailure {
+                connectionError = true
             }
         }, executor)
         onDispose {
@@ -66,56 +81,114 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
             controller = null
         }
     }
+
     LaunchedEffect(controller) {
         while (controller != null) {
             val player = controller
             if (player != null) {
                 playing = player.isPlaying
-                position = player.currentPosition.coerceAtLeast(0)
                 duration = player.duration.takeIf { it > 0 } ?: 0L
+                if (!isSeeking) position = player.currentPosition.coerceAtLeast(0)
             }
             kotlinx.coroutines.delay(500)
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Midnight).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("‹  LIBRARY", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+    Column(
+        Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
+    ) {
+        Text("‹  BACK TO LIBRARY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-        Text("AUDIO PLAYER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text(title, color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Text(if (controller == null) "Connecting to background player…" else "Your audio plays from a separate Android media service.", color = Muted, fontSize = 12.sp)
-        Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Slider(value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
-                    onValueChange = { position = it.toLong() },
-                    onValueChangeFinished = { controller?.seekTo(position) },
-                    valueRange = 0f..(duration.coerceAtLeast(1).toFloat()))
+        Text("NOW PLAYING", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+
+        Box(
+            Modifier.fillMaxWidth().height(220.dp).background(
+                Brush.linearGradient(listOf(Color(0xFF263B59), Color(0xFF101A2B), Color(0xFF765A25))),
+                RoundedCornerShape(24.dp)
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("♫", color = Gold, fontSize = 66.sp, fontWeight = FontWeight.Light)
+                Text("NEARER LISTENING ROOM", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("A quiet place to listen and learn", color = Color(0xFFD8D2C4), fontSize = 11.sp)
+            }
+        }
+
+        Text(title, color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth())
+        Text(
+            when {
+                connectionError -> "NeaRer could not start this audio. Check that the file is still available."
+                controller == null -> "Connecting to your audio…"
+                else -> "Playing from a file on this phone. You can leave this screen and keep listening."
+            },
+            color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (connectionError) {
+            Button(onClick = { connectionAttempt++ }, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
+                Text("TRY AGAIN", fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Slider(
+                    value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
+                    onValueChange = { position = it.toLong(); isSeeking = true },
+                    onValueChangeFinished = { controller?.seekTo(position); isSeeking = false },
+                    valueRange = 0f..duration.coerceAtLeast(1).toFloat(),
+                    enabled = controller != null && duration > 0
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatTime(position), color = Muted, fontSize = 10.sp)
-                    Text(formatTime(duration), color = Muted, fontSize = 10.sp)
+                    Text(formatTime(position), color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(formatTime(duration), color = Muted, fontSize = 11.sp)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Button(onClick = { controller?.seekBack() }, colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("−15s") }
-                    Button(onClick = {
-                        controller?.let { if (it.isPlaying) it.pause() else it.play() }
-                    }, enabled = controller != null, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
-                        Text(if (playing) "PAUSE" else "PLAY")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { controller?.seekBack() }, enabled = controller != null,
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("−15 sec") }
+                    Button(
+                        onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
+                        enabled = controller != null,
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text(if (playing) "Ⅱ  PAUSE" else "▶  PLAY", fontWeight = FontWeight.ExtraBold) }
+                    Button(onClick = { controller?.seekForward() }, enabled = controller != null,
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("+15 sec") }
+                }
+            }
+        }
+
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("SLEEP TIMER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Let NeaRer stop playback when it is time to rest.", color = Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf(15, 30, 45, 60).forEach { minutes ->
+                        Button(onClick = { timerMinutes = minutes; setSleepTimer(context, minutes) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (timerMinutes == minutes) Gold else Midnight,
+                                contentColor = if (timerMinutes == minutes) Midnight else White
+                            )) { Text("${minutes} min") }
                     }
-                    Button(onClick = { controller?.seekForward() }, colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("+15s") }
                 }
+                Button(onClick = { timerMinutes = 0; setSleepTimer(context, 0) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Muted)) {
+                    Text("Turn timer off")
+                }
+                Text(
+                    if (timerMinutes == 0) "No sleep timer is set."
+                    else "Playback will stop after $timerMinutes minutes. The timer keeps working in the background.",
+                    color = Muted, fontSize = 10.sp
+                )
             }
         }
-        Text("SLEEP TIMER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf(15, 30, 45, 60).forEach { minutes ->
-                Button(onClick = { timerMinutes = minutes; setSleepTimer(context, minutes) },
-                    colors = ButtonDefaults.buttonColors(containerColor = if (timerMinutes == minutes) Gold else Panel,
-                        contentColor = if (timerMinutes == minutes) Midnight else White)) { Text("${minutes}m") }
-            }
-        }
-        Button(onClick = { timerMinutes = 0; setSleepTimer(context, 0) },
-            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Muted)) { Text("Cancel sleep timer") }
-        Text(if (timerMinutes == 0) "No sleep timer set." else "Playback will stop after $timerMinutes minutes. The timer runs in the background service.", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(8.dp))
     }
 }
 
