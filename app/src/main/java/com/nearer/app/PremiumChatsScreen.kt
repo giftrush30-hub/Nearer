@@ -176,6 +176,8 @@ internal fun PremiumChatsScreen(
     val visibleMessages = selectedMeshRecipientId?.let { conversationId ->
         messages.filter { it.conversationId == conversationId }
     } ?: messages
+    var conversationSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
+    val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
     // File transfer still uses the single active direct endpoint. Never offer it
     // when another direct peer is selected or when the selected peer is remote.
     val directConversation = chatReady && (
@@ -371,6 +373,21 @@ internal fun PremiumChatsScreen(
                 }
 
                 if (chatAvailable || selectedRecipientUnavailable) {
+                    if (visibleMessages.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = conversationSearchQuery,
+                            onValueChange = { conversationSearchQuery = it.take(80) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Search this conversation") },
+                            placeholder = { Text("Find a message or quoted reply") },
+                            trailingIcon = {
+                                if (conversationSearchQuery.isNotBlank()) {
+                                    TextButton(onClick = { conversationSearchQuery = "" }) { Text("Clear") }
+                                }
+                            }
+                        )
+                    }
                     if (visibleMessages.isEmpty()) {
                         Surface(shape = RoundedCornerShape(18.dp), color = NeaRerPalette.Midnight) {
                             Column(
@@ -390,12 +407,21 @@ internal fun PremiumChatsScreen(
                                 )
                             }
                         }
+                    } else if (filteredMessages.isEmpty()) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = NeaRerPalette.Midnight) {
+                            Text(
+                                "No messages match this search. Try another word or clear the search.",
+                                color = Muted,
+                                fontSize = 11.sp,
+                                modifier = Modifier.fillMaxWidth().padding(14.dp)
+                            )
+                        }
                     } else {
                         Column(
                             modifier = Modifier.fillMaxWidth().height(230.dp).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
-                            visibleMessages.forEach { message ->
+                            filteredMessages.forEach { message ->
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start
