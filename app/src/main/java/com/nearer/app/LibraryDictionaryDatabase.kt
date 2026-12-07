@@ -96,10 +96,30 @@ internal class LibraryDictionaryDatabase(context: Context) :
 
     fun saveWord(headword: String, note: String = "") {
         require(headword.isNotBlank() && note.length <= 2_000)
+        // Saving an already-saved word must never replace its existing private note.
         writableDatabase.insertWithOnConflict("saved_words", null, ContentValues().apply {
             put("headword", headword.trim()); put("saved_at", System.currentTimeMillis()); put("note", note)
-        }, SQLiteDatabase.CONFLICT_REPLACE)
+        }, SQLiteDatabase.CONFLICT_IGNORE)
     }
+
+    /** Opens the exact saved headword rather than the first result sharing its prefix. */
+    fun findExact(headword: String): DictionaryDefinition? =
+        readableDatabase.query(
+            "dictionary_entries", null, "headword = ? COLLATE NOCASE",
+            arrayOf(headword.trim()), null, null, null, "1"
+        ).use { c ->
+            if (!c.moveToFirst()) return@use null
+            DictionaryDefinition(
+                c.getString(c.getColumnIndexOrThrow("headword")),
+                c.getString(c.getColumnIndexOrThrow("pronunciation")),
+                c.getString(c.getColumnIndexOrThrow("part_of_speech")),
+                c.getString(c.getColumnIndexOrThrow("definition")),
+                c.getString(c.getColumnIndexOrThrow("examples")),
+                c.getString(c.getColumnIndexOrThrow("source")),
+                c.getString(c.getColumnIndexOrThrow("license")),
+                c.getString(c.getColumnIndexOrThrow("attribution"))
+            )
+        }
     fun removeSavedWord(headword: String) {
         writableDatabase.delete("saved_words", "headword=?", arrayOf(headword))
     }
