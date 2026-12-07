@@ -313,31 +313,52 @@ fun LudoGamePanel(
                         if (networkMode) requestNetworkAction("pass", -1) else localGame = LudoEngine.passTurn(localGame)
                     }, enabled = !networkActionPending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) { Text("CONTINUE") }
                 } else {
-                    Text("Tap one of the glowing tokens on the board to move it.", color = LudoGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Your turn! Tap one of the glowing tokens to move it.", color = LudoGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 game.players.forEach { player ->
                     val active = player.color == current.color && !game.isFinished
-                    Surface(color = if (active) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
-                        Column(Modifier.padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Surface(
+                        color = if (active) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp, if (active) LudoGold.copy(alpha = .72f) else Color.Transparent
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(Modifier.padding(vertical = 8.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (player.color == (networkMatch?.localColor ?: LudoColor.RED)) {
                                     NeaRerAvatarBadge(localAvatarId, Modifier.size(22.dp))
                                 } else {
-                                    Surface(color = player.color.paint(), shape = CircleShape, modifier = Modifier.size(7.dp)) {}
+                                    Surface(color = player.color.paint(), shape = CircleShape, modifier = Modifier.size(8.dp)) {}
                                 }
                                 Text(player.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Text("${player.finishedTokens}/4 HOME", color = if (player.finishedTokens == 4) LudoGold else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                repeat(4) { token ->
+                                    Surface(
+                                        color = if (token < player.finishedTokens) LudoGold else NeaRerPalette.Border,
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(5.dp)
+                                    ) {}
+                                }
+                            }
+                            Text(
+                                if (player.finishedTokens == 4) "ALL HOME" else "${player.finishedTokens} OF 4 HOME",
+                                color = if (player.finishedTokens == 4) LudoGold else NeaRerPalette.TextMuted,
+                                fontSize = 7.sp, fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
             }
 
             if (!networkMode) {
-                Text("LOCAL GAME MODE", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("WHO IS PLAYING?", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     (1..4).forEach { count ->
                         Button(
@@ -357,7 +378,7 @@ fun LudoGamePanel(
                     }
                 }
                 if (localHumanPlayers == 1) {
-                    Text("COMPUTER CHALLENGE", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("CHOOSE YOUR CHALLENGE", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         LudoDifficulty.entries.forEach { level ->
                             Button(onClick = { difficulty = level }, modifier = Modifier.weight(1f),
@@ -374,7 +395,7 @@ fun LudoGamePanel(
                 }
             }
 
-            Text("TOKEN MOVEMENT SPEED", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("HOW FAST SHOULD TOKENS MOVE?", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .5.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 LudoMoveSpeed.entries.forEach { speed ->
                     Button(onClick = { movementSpeed = speed }, modifier = Modifier.weight(1f),
