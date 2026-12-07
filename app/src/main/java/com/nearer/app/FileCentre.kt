@@ -463,7 +463,25 @@ internal fun FileCentreScreen(
     }
     val favouriteIds = remember { mutableStateListOf<String>() }
     val recentIds = remember { mutableStateListOf<String>() }
+    val primaryCategories = listOf(
+        FileCentreCategory.ALL_FILES,
+        FileCentreCategory.PICTURES,
+        FileCentreCategory.VIDEOS,
+        FileCentreCategory.MUSIC,
+        FileCentreCategory.APPS
+    )
+    val secondaryCategories = listOf(
+        FileCentreCategory.DOCUMENTS,
+        FileCentreCategory.DOWNLOADS,
+        FileCentreCategory.OTHER,
+        FileCentreCategory.CONTACTS,
+        FileCentreCategory.FAVOURITES,
+        FileCentreCategory.RECENT
+    )
     var category by remember(initialCategory) { mutableStateOf(initialCategory) }
+    var showMoreCategories by remember(initialCategory) {
+        mutableStateOf(initialCategory in secondaryCategories)
+    }
     var search by remember { mutableStateOf("") }
     var gridMode by remember { mutableStateOf(true) }
     var sortMode by remember { mutableStateOf("Recent") }
@@ -918,12 +936,16 @@ internal fun FileCentreScreen(
             placeholder = { Text("Search photos, videos, apps or files…", color = Muted, fontSize = 12.sp) },
             shape = RoundedCornerShape(14.dp)
         )
-        Row(modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            FileCentreCategory.entries.forEach { entry ->
+        Row(
+            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            (primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()).forEach { entry ->
                 FilterChip(
                     selected = category == entry,
                     onClick = {
                         category = entry
+                        if (entry in secondaryCategories) showMoreCategories = true
                         if (entry == FileCentreCategory.CONTACTS) {
                             if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
                                 loading = true
@@ -940,6 +962,11 @@ internal fun FileCentreScreen(
                     label = { Text(entry.label, fontSize = 10.sp) }
                 )
             }
+            FilterChip(
+                selected = showMoreCategories,
+                onClick = { showMoreCategories = !showMoreCategories },
+                label = { Text(if (showMoreCategories) "Less" else "More", fontSize = 10.sp) }
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
