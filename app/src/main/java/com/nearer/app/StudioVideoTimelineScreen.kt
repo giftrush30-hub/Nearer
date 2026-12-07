@@ -1315,6 +1315,33 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         } else Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
             Text("Your preview will appear here after you add video clips.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(18.dp))
         }
+        if (clips.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("YOUR TIMELINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Tap a clip to jump to it", color = Muted, fontSize = 9.sp)
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    clips.forEachIndexed { index, clip ->
+                        val clipStartMs = clips.take(index).sumOf { it.timelineDurationMs }
+                        val clipEndMs = clipStartMs + clip.timelineDurationMs
+                        val isCurrent = previewTimelinePositionMs >= clipStartMs && previewTimelinePositionMs < clipEndMs
+                        Surface(
+                            color = if (isCurrent) Panel else Midnight,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.clickable { seekMovieTimeline(clipStartMs) }
+                        ) {
+                            Column(Modifier.width(112.dp).padding(9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(if (clip.isImage) "PHOTO ${index + 1}" else "VIDEO ${index + 1}",
+                                    color = if (isCurrent) Gold else Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(clip.name, color = White, fontSize = 10.sp, maxLines = 1)
+                                Text(formatStudioTimelineTime(clip.timelineDurationMs), color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Text("Let’s make your movie.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Put your videos and photos in order, trim the parts you want, add sound and preview your movie as you build it.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         Text("● Your edits are saved on this phone", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
