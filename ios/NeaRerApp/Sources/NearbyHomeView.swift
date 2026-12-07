@@ -275,7 +275,7 @@ struct NearbyHomeView: View {
     private var privacyNote: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "lock.shield.fill").foregroundStyle(gold)
-            Text("NeaRer uses local networking for nearby connections. Internet access is not required for this local discovery route. Messages remain unavailable until the shared cryptographic handshake and durable messaging store are integrated.")
+            Text("NeaRer uses local networking for nearby connections, so internet access is not required on a reachable local Wi-Fi network. Messages are available only after secure peer verification. Offline delivery retry, delivery receipts and group messaging are still being developed.")
                 .font(.caption).foregroundStyle(.white.opacity(0.55))
         }
         .padding(.vertical, 8)
