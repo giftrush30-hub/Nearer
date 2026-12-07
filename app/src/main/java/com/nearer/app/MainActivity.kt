@@ -2004,6 +2004,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     persistMessages()
+                    chatNotice = "Profile updated from " + profile.displayName + "."
                     true
                 }
             } catch (_: Exception) {
@@ -2023,6 +2024,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         persistMessages()
+        chatNotice = "Profile updated from " + profile.displayName + "."
         return true
     }
 
