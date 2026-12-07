@@ -36,6 +36,7 @@ internal object ScannerDocumentPerspective {
                 android.graphics.Color.green(c) * 587 +
                 android.graphics.Color.blue(c) * 114) / 1000)
         }
+        fun fallback() = detectBrightPageQuad(width, height, gray)
         val diag = hypot(width.toDouble(), height.toDouble()).roundToInt()
         val rhoSize = diag * 2 + 1
         val accumulator = IntArray(THETA_STEPS * rhoSize)
@@ -57,7 +58,7 @@ internal object ScannerDocumentPerspective {
                 }
             }
         }
-        if (edgePoints.size < 40) return null
+        if (edgePoints.size < 40) return fallback()
         val stride = max(1, edgePoints.size / 14_000)
         edgePoints.forEachIndexed { index, point ->
             if (index % stride == 0) {
@@ -121,8 +122,8 @@ internal object ScannerDocumentPerspective {
             }
             return best
         }
-        val vp = bestPair(verticalLines, true) ?: return null
-        val hp = bestPair(horizontalLines, false) ?: return null
+        val vp = bestPair(verticalLines, true) ?: return fallback()
+        val hp = bestPair(horizontalLines, false) ?: return fallback()
         val vertical = listOf(vp.first, vp.second).sortedBy { linePointX(it) }
         val horizontal = listOf(hp.first, hp.second).sortedBy { linePointY(it) }
 
@@ -137,13 +138,13 @@ internal object ScannerDocumentPerspective {
             return x.toFloat() to y.toFloat()
         }
         val corners = ScannerDocumentCorners(
-            intersection(vertical[0], horizontal[0]) ?: return null,
-            intersection(vertical[1], horizontal[0]) ?: return null,
-            intersection(vertical[1], horizontal[1]) ?: return null,
-            intersection(vertical[0], horizontal[1]) ?: return null
+            intersection(vertical[0], horizontal[0]) ?: return fallback(),
+            intersection(vertical[1], horizontal[0]) ?: return fallback(),
+            intersection(vertical[1], horizontal[1]) ?: return fallback(),
+            intersection(vertical[0], horizontal[1]) ?: return fallback()
         )
         val points = listOf(corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft)
-        if (points.any { it.first !in -width * 0.08f..width * 1.08f || it.second !in -height * 0.08f..height * 1.08f }) return null
+        if (points.any { it.first !in -width * 0.08f..width * 1.08f || it.second !in -height * 0.08f..height * 1.08f }) return fallback()
         val turns = points.indices.map { i ->
             val a = points[i]
             val b = points[(i + 1) % points.size]
@@ -151,12 +152,67 @@ internal object ScannerDocumentPerspective {
             (b.first - a.first) * (c.second - b.second) -
                 (b.second - a.second) * (c.first - b.first)
         }
-        if (turns.any { abs(it) < 0.01f } || !(turns.all { it > 0f } || turns.all { it < 0f })) return null
+        if (turns.any { abs(it) < 0.01f } || !(turns.all { it > 0f } || turns.all { it < 0f })) return fallback()
         val area = abs(points.indices.sumOf { i ->
             val a = points[i]; val b = points[(i + 1) % points.size]
             (a.first.toDouble() * b.second - b.first.toDouble() * a.second)
         }) / 2.0
-        if (area < width.toDouble() * height * 0.20) return null
+        if (area < width.toDouble() * height * 0.20) return fallback()
+        return corners
+    }
+
+
+    /**
+     * Conservative fallback for a high-contrast sheet on a darker surface.
+     * Uses a dominant bright region and its four diagonal extrema; it rejects
+     * low-contrast scenes rather than guessing page corners.
+     */
+    private fun detectBrightPageQuad(width: Int, height: Int, gray: IntArray): ScannerDocumentCorners? {
+        if (gray.size != width * height) return null
+        var borderTotal = 0L
+        var borderCount = 0
+        for (x in 0 until width) {
+            borderTotal += gray[x]; borderCount++
+            borderTotal += gray[(height - 1) * width + x]; borderCount++
+        }
+        for (y in 1 until height - 1) {
+            borderTotal += gray[y * width]; borderCount++
+            borderTotal += gray[y * width + width - 1]; borderCount++
+        }
+        val borderMean = borderTotal.toDouble() / borderCount.coerceAtLeast(1)
+        val peak = gray.maxOrNull() ?: return null
+        if (peak - borderMean < 55.0) return null
+        val threshold = (borderMean + peak) / 2.0
+        var minSum = Int.MAX_VALUE
+        var maxSum = Int.MIN_VALUE
+        var minDiff = Int.MAX_VALUE
+        var maxDiff = Int.MIN_VALUE
+        var brightCount = 0
+        for (y in 0 until height) for (x in 0 until width) {
+            if (gray[y * width + x] < threshold) continue
+            brightCount++
+            val sum = x + y
+            val diff = x - y
+            minSum = min(minSum, sum)
+            maxSum = max(maxSum, sum)
+            minDiff = min(minDiff, diff)
+            maxDiff = max(maxDiff, diff)
+        }
+        val imageArea = width.toLong() * height
+        if (brightCount < imageArea * 0.20 || brightCount > imageArea * 0.92) return null
+        val corners = ScannerDocumentCorners(
+            topLeft = ((minSum - minDiff) / 2f) to ((minSum + minDiff) / 2f),
+            topRight = ((maxDiff + minSum) / 2f) to ((minSum - maxDiff) / 2f),
+            bottomRight = ((maxSum + maxDiff) / 2f) to ((maxSum - maxDiff) / 2f),
+            bottomLeft = ((maxSum - minDiff) / 2f) to ((maxSum + minDiff) / 2f)
+        )
+        val points = listOf(corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft)
+        if (points.any { it.first !in 0f..(width - 1).toFloat() || it.second !in 0f..(height - 1).toFloat() }) return null
+        val area = abs(points.indices.sumOf { i ->
+            val a = points[i]; val b = points[(i + 1) % points.size]
+            a.first.toDouble() * b.second - b.first.toDouble() * a.second
+        }) / 2.0
+        if (area < imageArea * 0.20) return null
         return corners
     }
 
