@@ -443,7 +443,7 @@ class MainActivity : ComponentActivity() {
                         acknowledge()
                         return@runOnUiThread
                     }
-                    if (!contentBody.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(stableSenderId)) {
+                    if (!contentBody.startsWith("NR_COMMUNITY:") && !contentBody.startsWith("NR_PROFILE:") && isUnknownChatPeer(stableSenderId)) {
                         if (contentBody.startsWith("NR_")) {
                             chatNotice = "An update from an unknown person was ignored until their contact request is accepted."
                             acknowledge()
@@ -670,7 +670,7 @@ class MainActivity : ComponentActivity() {
                         acknowledge()
                         return@runOnUiThread
                     }
-                    if (!contentBody.startsWith("NR_COMMUNITY:") && isUnknownChatPeer(originPeerId)) {
+                    if (!contentBody.startsWith("NR_COMMUNITY:") && !contentBody.startsWith("NR_PROFILE:") && isUnknownChatPeer(originPeerId)) {
                         if (contentBody.startsWith("NR_")) {
                             chatNotice = "An update from an unknown person was ignored until their contact request is accepted."
                             acknowledge()
