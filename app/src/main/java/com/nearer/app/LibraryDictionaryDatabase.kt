@@ -73,11 +73,10 @@ internal class LibraryDictionaryDatabase(context: Context) :
     fun search(query: String, limit: Int = 40): List<DictionaryDefinition> {
         val q = normalize(query.trim())
         if (q.isBlank()) return emptyList()
-        val out = mutableListOf<DictionaryDefinition>()
         val escapedPrefix = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         fun readMatches(pattern: String): List<DictionaryDefinition> {
             val matches = mutableListOf<DictionaryDefinition>()
-            readableDatabase.query("dictionary_entries", null, "normalized LIKE ? ESCAPE '\\\\'",
+            readableDatabase.query("dictionary_entries", null, "normalized LIKE ? ESCAPE '\\'",
                 arrayOf(pattern), null, null, "normalized",
                 limit.coerceIn(1, 100).toString()).use { c ->
                 while (c.moveToNext()) matches += DictionaryDefinition(
