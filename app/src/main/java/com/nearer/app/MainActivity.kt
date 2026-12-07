@@ -3870,7 +3870,7 @@ class MainActivity : ComponentActivity() {
                 ChatPrivacyPolicy.normalizePeerId(it) == normalizedTarget
             }) }
         if (updated == null) {
-            communityNotice = "The owner can remove any member. An admin can remove ordinary members, but not the owner or another admin."
+            communityNotice = "Only the group owner can remove a member. Admins can moderate ordinary member messages."
             return
         }
 
