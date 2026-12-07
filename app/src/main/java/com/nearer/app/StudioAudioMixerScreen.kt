@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
@@ -165,6 +166,35 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
     val previewPanProcessor = remember(context) { StudioPreviewPanAudioProcessor() }
     val previewPlayer = remember(context, previewPanProcessor) {
         ExoPlayer.Builder(context, StudioPreviewAudioRenderersFactory(context, previewPanProcessor)).build()
+    }
+
+    // Audition the same bounded 20 ms tempo curve used by export. ExoPlayer reports the
+    // source-media playhead, so speedAt() consumes the saved source-time keyframes directly.
+    // Stop polling when no clip preview is selected, and back off while playback is paused.
+    LaunchedEffect(previewPlayer, previewUri, finalMixSelected) {
+        if (previewUri == null || finalMixSelected) {
+            previewPlayer.setPlaybackParameters(PlaybackParameters(1f, 1f))
+            return@LaunchedEffect
+        }
+        var appliedSpeed = 1f
+        while (true) {
+            val activeTrack = tracks.firstOrNull { it.uri == previewUri }
+            if (activeTrack != null && previewPlayer.isPlaying) {
+                val sourcePositionMs = previewPlayer.currentPosition.coerceAtLeast(0L)
+                val nextSpeed = StudioTempoAutomationPolicy.speedAt(
+                    activeTrack.tempoPoints,
+                    sourcePositionMs
+                )
+                if (kotlin.math.abs(nextSpeed - appliedSpeed) >= 0.005f) {
+                    previewPlayer.setPlaybackParameters(PlaybackParameters(nextSpeed, 1f))
+                    appliedSpeed = nextSpeed
+                }
+            } else if (appliedSpeed != 1f) {
+                previewPlayer.setPlaybackParameters(PlaybackParameters(1f, 1f))
+                appliedSpeed = 1f
+            }
+            delay(if (previewPlayer.isPlaying) StudioTempoAutomationPolicy.STEP_MS else 100L)
+        }
     }
 
     LaunchedEffect(currentProjectId, tracks.map { it.uri.toString() }, waveformRequestUri) {
@@ -451,6 +481,10 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                         previewPanProcessor.durationMs = if (track.durationMs > 0L) (track.clipEndMs - track.clipStartMs).coerceAtLeast(1L) else 0L
                                         previewPanProcessor.fadeInMs = track.fadeInMs
                                         previewPanProcessor.fadeOutMs = track.fadeOutMs
+                                        previewPanProcessor.lowGainDb = track.lowGainDb
+                                        previewPanProcessor.midGainDb = track.midGainDb
+                                        previewPanProcessor.highGainDb = track.highGainDb
+                                        previewPanProcessor.reverbMix = track.reverbMix
                                         val clipPreview = MediaItem.Builder().setUri(track.uri).apply {
                                             if (track.durationMs > 0L && track.clipEndMs > track.clipStartMs) {
                                                 setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
@@ -612,14 +646,14 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             )
                             if (effectsExpanded) {
                                 Text("Low sounds  ·  ${track.lowGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Slider(value = track.lowGainDb, onValueChange = { tracks[index] = track.copy(lowGainDb = it); exported = null }, valueRange = -12f..12f)
+                                Slider(value = track.lowGainDb, onValueChange = { tracks[index] = track.copy(lowGainDb = it); exported = null; if (previewUri == track.uri) previewPanProcessor.lowGainDb = it }, valueRange = -12f..12f)
                                 Text("Middle sounds  ·  ${track.midGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Slider(value = track.midGainDb, onValueChange = { tracks[index] = track.copy(midGainDb = it); exported = null }, valueRange = -12f..12f)
+                                Slider(value = track.midGainDb, onValueChange = { tracks[index] = track.copy(midGainDb = it); exported = null; if (previewUri == track.uri) previewPanProcessor.midGainDb = it }, valueRange = -12f..12f)
                                 Text("High sounds  ·  ${track.highGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Slider(value = track.highGainDb, onValueChange = { tracks[index] = track.copy(highGainDb = it); exported = null }, valueRange = -12f..12f)
+                                Slider(value = track.highGainDb, onValueChange = { tracks[index] = track.copy(highGainDb = it); exported = null; if (previewUri == track.uri) previewPanProcessor.highGainDb = it }, valueRange = -12f..12f)
                                 Text("Room echo  ·  ${(track.reverbMix * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Slider(value = track.reverbMix, onValueChange = { tracks[index] = track.copy(reverbMix = it); exported = null }, valueRange = 0f..0.35f)
-                                Text("This preview plays the selected part of your sound. Sound shaping, room effect, left/right balance, fades and speed changes are added to your finished mix.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
+                                Slider(value = track.reverbMix, onValueChange = { tracks[index] = track.copy(reverbMix = it); exported = null; if (previewUri == track.uri) previewPanProcessor.reverbMix = it }, valueRange = 0f..0.35f)
+                                Text("You can hear EQ, room echo, volume, fades and left/right balance while this clip plays. Speed changes now follow your saved tempo curve in this preview and in the finished mix.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
                             }
                             if (track.durationMs > 0L) {
                                 val minClip = StudioAudioClipRangePolicy.MIN_CLIP_MS.coerceAtMost(track.durationMs)
