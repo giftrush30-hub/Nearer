@@ -343,6 +343,7 @@ class MainActivity : ComponentActivity() {
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
+                    syncChatProfileToTrustedPeers()
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = stableId.takeIf { it.isNotBlank() }
                     }
@@ -1954,6 +1955,7 @@ class MainActivity : ComponentActivity() {
         displayName = cleanName
         getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putString("display_name", cleanName).apply()
         nearbyTransport?.setDisplayName(cleanName)
+        syncChatProfileToTrustedPeers()
         statusMessage = "Your nearby name is now $cleanName."
     }
 
