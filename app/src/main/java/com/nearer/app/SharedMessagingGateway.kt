@@ -10,7 +10,7 @@ package com.nearer.app
 internal interface SharedMessagingGateway {
     fun sendDirect(
         body: String,
-        messageId: String,
+        messageId: String = java.util.UUID.randomUUID().toString(),
         targetEndpointId: String? = null,
         replyQuote: ChatReplyPolicy.Quote? = null
     ): Boolean
@@ -18,7 +18,7 @@ internal interface SharedMessagingGateway {
     fun sendMesh(
         destinationPeerId: String,
         body: String,
-        messageId: String,
+        messageId: String = java.util.UUID.randomUUID().toString(),
         replyQuote: ChatReplyPolicy.Quote? = null
     ): Boolean
 
