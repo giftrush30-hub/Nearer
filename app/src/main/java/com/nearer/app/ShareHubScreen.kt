@@ -189,12 +189,12 @@ internal fun NeaRerShareHub(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("NEARER SHARE", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                         Text("Share anything.\nStay close.", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp)
-                        Text("Quick, easy sharing — with or without internet.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Send and receive files easily, with or without internet.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.15f)) {
                                 Text("●", color = ShareMint, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                             }
-                            Text("Phone to phone • Your files stay yours", color = ShareMuted, fontSize = 9.sp)
+                            Text("Between phones • Your files stay yours", color = ShareMuted, fontSize = 9.sp)
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -248,8 +248,8 @@ internal fun NeaRerShareHub(
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("Share with a group", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("One share. More people.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Pick the people you want to share with. Each person gets their own chance to accept, and their own progress.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("Send to more than one person.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose who should get the files. Each person can choose to accept or say no. You can see how each send is going.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                     connectedPeers.toList().sortedBy { it.second }.forEach { (endpointId, peerName) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
@@ -276,7 +276,7 @@ internal fun NeaRerShareHub(
         if (groupProgress.isNotEmpty()) {
             Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("Your group share", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Files sent to your group", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     groupProgress.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -385,7 +385,7 @@ internal fun NeaRerShareHub(
         Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recent sharing", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Recent file sharing", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     androidx.compose.material3.TextButton(onClick = onOpenTransferHistory) {
                         Text("View all", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
@@ -396,7 +396,7 @@ internal fun NeaRerShareHub(
                             Text("↗", color = ShareGold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
                         }
                         Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Your sharing activity will appear here", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Your sent and received files will show here", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text("Send or receive a file to get started.", color = ShareMuted, fontSize = 10.sp)
                         }
                     }
@@ -413,8 +413,8 @@ internal fun NeaRerShareHub(
         }
         Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("YOUR SHARE LIBRARY", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Everything you have shared, in one place.", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("YOUR SHARED FILES", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("All the files you sent and received, in one place.", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Surface(modifier = Modifier.weight(1f).clickable { onOpenReceivedFiles() }, shape = RoundedCornerShape(15.dp), color = ShareMidnight) {
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
