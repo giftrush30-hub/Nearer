@@ -6107,6 +6107,11 @@ private fun NeaRerHome(
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
                     },
                     connectedPeers = connectedNearbyPeers,
+                    discoveredPeers = hybridPeers,
+                    onConnectDiscoveredPeer = { endpointId ->
+                        val requested = nearbyTransport?.request(endpointId) == true
+                        if (!requested) statusMessage = "Could not start the nearby connection. NeaRer is still searching; try again shortly."
+                    },
                     nearbySearching = hybridSearching,
                     groupProgress = groupShareProgress,
                     onPauseGroupTransfer = onPauseGroupTransfer,
