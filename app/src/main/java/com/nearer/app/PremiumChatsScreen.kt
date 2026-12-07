@@ -660,23 +660,12 @@ internal fun PremiumChatsScreen(
                 modifier = Modifier.fillMaxHeight().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Text(activeName ?: "Choose a nearby recipient", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
-                        Text(
-                            if (selectedRecipientUnavailable) "ROUTE LOST"
-                            else if (selectedRecipient?.isDirect == false) "VIA OTHERS"
-                            else if (chatAvailable) "SECURE LINK" else "OFFLINE",
-                            color = if (chatAvailable) NeaRerPalette.Mint else Gold,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                        )
-                    }
-                }
+                Text(
+                    "Messages",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
                 if (meshRecipients.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -820,8 +809,19 @@ internal fun PremiumChatsScreen(
                                                     if (message.editVersion > 0) Text("Edited", color = NeaRerPalette.SignatureBlue, fontSize = 9.sp)
                                                 }
                                                 Box {
-                                                    Text("More", color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.clickable { expandedMessageActions = message.id }.padding(start = 12.dp))
+                                                    Surface(
+                                                        color = NeaRerPalette.LightPanel,
+                                                        shape = CircleShape,
+                                                        modifier = Modifier.clickable { expandedMessageActions = message.id }
+                                                    ) {
+                                                        Text(
+                                                            "⋮",
+                                                            color = NeaRerPalette.LightTextMuted,
+                                                            fontSize = 17.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+                                                        )
+                                                    }
                                                     DropdownMenu(
                                                         expanded = expandedMessageActions == message.id,
                                                         onDismissRequest = { expandedMessageActions = null }
