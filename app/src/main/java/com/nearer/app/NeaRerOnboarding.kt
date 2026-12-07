@@ -1226,10 +1226,18 @@ internal fun NeaRerProfileEditor(
                 }
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it.take(40) },
+                    onValueChange = { name = it.take(24) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Display name") }
+                    label = { Text("Display name") },
+                    supportingText = {
+                        Text(
+                            "${name.length}/24",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End,
+                            color = Color(0xFF9FB2CC)
+                        )
+                    }
                 )
                 Text("YOUR AVATAR", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 NeaRerAvatarChoices.chunked(4).forEach { choices ->
