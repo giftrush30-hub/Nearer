@@ -456,9 +456,9 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text(track.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text("TRACK ${index + 1}  ·  ${if (track.durationMs > 0) formatMixTime(track.durationMs) else "DURATION UNKNOWN"}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text("Sound ${index + 1} · ${if (track.durationMs > 0) formatMixTime(track.durationMs) else "Length not known"}", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 }
-                                Text(if (previewUri == track.uri && previewPlayer.isPlaying) "PAUSE" else "CLIP PREVIEW", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                Text(if (previewUri == track.uri && previewPlayer.isPlaying) "Pause" else "Listen", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                                     if (previewUri == track.uri && previewPlayer.isPlaying) previewPlayer.pause()
                                     else {
                                         finalMixSelected = false
@@ -597,7 +597,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                     tracks[index] = track.copy(muted = it); exported = null
                                 })
                             }
-                            Text("VOLUME  ·  ${(track.gain * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("Volume · ${(track.gain * 100).toInt()}%", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             Slider(value = track.gain, onValueChange = {
                                 tracks[index] = track.copy(gain = it); exported = null
                                 if (previewUri == track.uri) previewPlayer.volume = it
@@ -605,7 +605,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             val clipDurationMs = if (track.durationMs > 0L) (track.clipEndMs - track.clipStartMs).coerceIn(1L, track.durationMs) else track.durationMs
                             val outputClipDurationMs = StudioTempoAutomationPolicy.outputDurationMs(track.tempoPoints, clipDurationMs)
                             val maxFade = (outputClipDurationMs / 1000f).coerceAtMost(8f)
-                            Text("STEREO PAN  ·  ${if (track.pan < -0.01f) "L ${(-track.pan * 100).toInt()}%" else if (track.pan > 0.01f) "R ${(track.pan * 100).toInt()}%" else "CENTRE"}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("Sound position · ${if (track.pan < -0.01f) "Left ${(-track.pan * 100).toInt()}%" else if (track.pan > 0.01f) "Right ${(track.pan * 100).toInt()}%" else "Centre"}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             Slider(value = track.pan, onValueChange = {
                                 tracks[index] = track.copy(pan = it); exported = null
                             }, valueRange = -1f..1f)
@@ -613,7 +613,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                             val trackKey = track.uri.toString()
                             val effectsExpanded = trackKey in expandedTrackEffects
                             Text(
-                                if (effectsExpanded) "HIDE TRACK EFFECTS  ▴" else "SHOW TRACK EFFECTS  ▾",
+                                if (effectsExpanded) "Hide extra sound effects  ▴" else "More sound effects  ▾",
                                 color = Mint,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
@@ -622,13 +622,13 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                 }.padding(vertical = 5.dp)
                             )
                             if (effectsExpanded) {
-                                Text("LOW TONE  ·  ${track.lowGainDb.toInt()} dB", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Bass · ${track.lowGainDb.toInt()} dB", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Slider(value = track.lowGainDb, onValueChange = { tracks[index] = track.copy(lowGainDb = it); exported = null }, valueRange = -12f..12f)
-                                Text("MID TONE  ·  ${track.midGainDb.toInt()} dB", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Middle tones · ${track.midGainDb.toInt()} dB", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Slider(value = track.midGainDb, onValueChange = { tracks[index] = track.copy(midGainDb = it); exported = null }, valueRange = -12f..12f)
-                                Text("HIGH TONE  ·  ${track.highGainDb.toInt()} dB", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Treble · ${track.highGainDb.toInt()} dB", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Slider(value = track.highGainDb, onValueChange = { tracks[index] = track.copy(highGainDb = it); exported = null }, valueRange = -12f..12f)
-                                Text("ROOM REVERB  ·  ${(track.reverbMix * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Room effect · ${(track.reverbMix * 100).toInt()}%", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 Slider(value = track.reverbMix, onValueChange = { tracks[index] = track.copy(reverbMix = it); exported = null }, valueRange = 0f..0.35f)
                                 Text("CLIP PREVIEW PLAYS THE SELECTED SOURCE RANGE. EQ, REVERB, PAN, FADES AND TEMPO AUTOMATION APPLY ON EXPORT.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
                             }
