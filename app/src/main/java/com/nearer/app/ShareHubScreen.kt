@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val ShareMidnight = Color(0xFF101A2B)
-private val SharePanel = Color(0xFF1A2940)
-private val ShareGold = Color(0xFFFFD12D)
+private val SharePanel = Color(0xFF192A42)
+private val ShareGold = Color(0xFFFFD45A)
 private val ShareMint = NeaRerPalette.Mint
 private val ShareWhite = Color(0xFFF6F8FC)
 private val ShareMuted = Color(0xFFA8B6C9)
@@ -186,31 +186,31 @@ internal fun NeaRerShareHub(
     val ownNeaRerApp = apps.firstOrNull { it.packageName == ownPackageName }
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Surface(shape = RoundedCornerShape(28.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Surface(shape = RoundedCornerShape(30.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("NEARER SHARE", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                        Text("NEARER  /  SHARE", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
                         Text("Share anything.\nStay close.", color = ShareWhite, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp)
-                        Text("Quick, easy sharing — with or without internet.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Send photos, videos, apps and more — with or without internet.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.15f)) {
                                 Text("●", color = ShareMint, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                             }
-                            Text("Phone to phone • Your files stay yours", color = ShareMuted, fontSize = 9.sp)
+                            Text("Nearby sharing  •  Your files stay yours", color = ShareMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Image(
                             painter = painterResource(R.drawable.nearer_logo),
                             contentDescription = "NeaRer",
-                            modifier = Modifier.size(46.dp)
+                            modifier = Modifier.size(50.dp)
                         )
                         ShareConnectionRadar(
                             scanning = false,
                             connected = connectedPeers.isNotEmpty(),
-                            modifier = Modifier.size(70.dp)
+                            modifier = Modifier.size(76.dp)
                         )
                     }
                 }
@@ -224,7 +224,7 @@ internal fun NeaRerShareHub(
                                 Text("↗", color = ShareMidnight, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Send files", color = ShareMidnight, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Send files", color = ShareMidnight, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Choose what to share", color = ShareMidnight.copy(alpha = 0.78f), fontSize = 10.sp)
                             }
                         }
@@ -238,7 +238,7 @@ internal fun NeaRerShareHub(
                                 Text("↙", color = ShareMint, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Receive files", color = ShareWhite, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Receive files", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("Get files from someone nearby", color = ShareMuted, fontSize = 10.sp)
                             }
                         }
@@ -374,11 +374,11 @@ internal fun NeaRerShareHub(
                             modifier = Modifier.weight(1f).height(92.dp).clickable { onOpenFiles(category) },
                             shape = RoundedCornerShape(17.dp), color = SharePanel
                         ) {
-                            Column(Modifier.padding(horizontal = 11.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Surface(shape = RoundedCornerShape(11.dp), color = ShareMidnight.copy(alpha = 0.9f)) {
                                     Text(symbol, color = ShareGold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                                 }
-                                Text(label, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(label, color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
