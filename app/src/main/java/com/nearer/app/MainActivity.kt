@@ -6048,6 +6048,7 @@ private fun NeaRerHome(
 
             if (selectedTab == "Share" && shareSection == "Hub") {
                 NeaRerShareHub(
+                    ownPackageName = context.packageName,
                     apps = shareableApps,
                     recentTransfers = shareHistoryItems.take(3).map { "${it.direction} · ${it.fileName} • ${it.sizeLabel} • ${it.result}" },
                     receivedFiles = receivedFiles.toList(),
