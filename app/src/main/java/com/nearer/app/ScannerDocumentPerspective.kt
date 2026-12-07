@@ -2,12 +2,12 @@ package com.nearer.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import java.io.File
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -137,6 +137,14 @@ internal object ScannerDocumentPerspective {
         )
         val points = listOf(corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft)
         if (points.any { it.first !in -width * 0.08f..width * 1.08f || it.second !in -height * 0.08f..height * 1.08f }) return null
+        val turns = points.indices.map { i ->
+            val a = points[i]
+            val b = points[(i + 1) % points.size]
+            val c = points[(i + 2) % points.size]
+            (b.first - a.first) * (c.second - b.second) -
+                (b.second - a.second) * (c.first - b.first)
+        }
+        if (turns.any { abs(it) < 0.01f } || !(turns.all { it > 0f } || turns.all { it < 0f })) return null
         val area = abs(points.indices.sumOf { i ->
             val a = points[i]; val b = points[(i + 1) % points.size]
             (a.first.toDouble() * b.second - b.first.toDouble() * a.second)
@@ -184,7 +192,10 @@ internal object ScannerDocumentPerspective {
             val destinationPoints = floatArrayOf(0f, 0f, outWidth.toFloat(), 0f, outWidth.toFloat(), outHeight.toFloat(), 0f, outHeight.toFloat())
             val matrix = Matrix()
             check(matrix.setPolyToPoly(sourcePoints, 0, destinationPoints, 0, 4)) { "The page corners could not be corrected." }
-            Canvas(output).drawBitmap(source, matrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            Canvas(output).apply {
+                drawColor(Color.WHITE)
+                drawBitmap(source, matrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            }
             ScannerAtomicFile.write(file, ".straighten.part") { stream ->
                 check(output.compress(Bitmap.CompressFormat.JPEG, 94, stream)) { "The corrected page could not be saved." }
             }
