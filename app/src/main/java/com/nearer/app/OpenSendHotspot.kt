@@ -43,7 +43,12 @@ class OpenSendHotspot(context: Context) : Closeable {
         onReady: (OpenSendHotspotCredentials) -> Unit,
         onUnavailable: (String) -> Unit
     ) {
-        check(reservation == null) { "OpenSend hotspot is already active." }
+        check(reservation == null && starting.compareAndSet(false, true)) {
+            "OpenSend hotspot is already active or starting."
+        }
+        startupResolved.set(false)
+        onUnavailableCallback = onUnavailable
+        mainHandler.postDelayed(startupTimeout, 20_000L)
         val requiredPermissions = listOf(
             Manifest.permission.CHANGE_WIFI_STATE,
             NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
