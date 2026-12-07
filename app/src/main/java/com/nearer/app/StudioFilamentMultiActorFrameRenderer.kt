@@ -82,8 +82,12 @@ internal object StudioFilamentMultiActorFramePolicy {
         if (actors.any { it.glbBytes.isEmpty() }) {
             errors += "Every 3D actor needs a locally available GLB model."
         }
-        validateTotalGlbBytes(actors.sumOf { it.glbBytes.size.toLong() })?.let(errors::add)
-        errors += validateDecodedTextureMemory(actors)
+        val totalSourceBytes = actors.sumOf { it.glbBytes.size.toLong() }
+        val sourceBudgetError = validateTotalGlbBytes(totalSourceBytes)
+        sourceBudgetError?.let(errors::add)
+        // Do not parse/decode embedded image payloads when the source-data cap is already
+        // exceeded; validation itself must not amplify an oversized import's memory pressure.
+        if (sourceBudgetError == null) errors += validateDecodedTextureMemory(actors)
         if (width > 0 && height > 0 && actors.isNotEmpty()) {
             val estimatedTargetBytes = width.toLong() * height.toLong() *
                 BYTES_PER_PIXEL_WITH_DEPTH.toLong() * actors.size.toLong()
