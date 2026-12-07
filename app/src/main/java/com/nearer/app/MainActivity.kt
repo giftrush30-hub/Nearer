@@ -5257,13 +5257,17 @@ private fun NeaRerHome(
                     val folder = File(context.cacheDir, "opensend/" + UUID.randomUUID()).apply {
                         if (!mkdirs()) throw IllegalStateException("Could not prepare OpenSend files.")
                     }
-                    uris.mapIndexed { index, uri ->
+                    val namedUris = uris.mapIndexed { index, uri ->
                         val originalName = context.contentResolver.query(
                             uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
                         )?.use { cursor ->
                             if (cursor.moveToFirst()) cursor.getString(0) else null
-                        } ?: ("shared-file-" + (index + 1))
-                        val safeName = TransferFileNamePolicy.safeName(originalName)
+                        }?.takeIf { it.isNotBlank() } ?: ("shared-file-" + (index + 1))
+                        uri to originalName
+                    }
+                    val safeNames = TransferFileNamePolicy.uniqueNames(namedUris.map { it.second })
+                    namedUris.mapIndexed { index, (uri, _) ->
+                        val safeName = safeNames[index]
                         val destination = File(folder, safeName)
                         context.contentResolver.openInputStream(uri)?.use { input ->
                             destination.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
