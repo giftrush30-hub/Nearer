@@ -15,7 +15,8 @@ internal object ChatExpiryEnvelope {
     fun encode(body: String, expiresAtMillis: Long?): String? {
         if (body.isBlank() || body.length > MAX_BODY_LENGTH) return null
         if (expiresAtMillis != null && expiresAtMillis <= 0L) return null
-        return PREFIX + (expiresAtMillis ?: 0L) + ":" + body.takeIf { it.length <= 3900 }
+        if (body.length > MAX_BODY_LENGTH) return null
+        return PREFIX + (expiresAtMillis ?: 0L) + ":" + body
     }
 
     fun decode(raw: String, nowMillis: Long): DecodedChatExpiry? {
