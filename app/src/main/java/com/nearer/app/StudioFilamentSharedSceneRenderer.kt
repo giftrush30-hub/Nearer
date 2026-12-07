@@ -58,6 +58,7 @@ internal object StudioFilamentSharedScenePolicy {
         }
         if (actors.any { it.glbBytes.isEmpty() }) errors += "Every 3D actor needs a locally available GLB model."
         validateAggregateSourceBytes(actors.sumOf { it.glbBytes.size.toLong() })?.let(errors::add)
+        errors += StudioFilamentMultiActorFramePolicy.validateDecodedTextureMemory(actors)
         actors.forEach { actor ->
             StudioFilamentTransformPlanner.validate(actor.transform).forEach { errors += "${actor.actorId}: $it" }
         }
