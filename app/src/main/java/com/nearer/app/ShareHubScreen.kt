@@ -673,7 +673,7 @@ internal fun ShareTransferProgressCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (incoming) Color(0xFF244D4A) else ShareMidnight,
-                    modifier = Modifier.size(42.dp)
+                    modifier = Modifier.size(46.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Text(if (incoming) "↓" else "↑", color = ShareGold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -687,7 +687,7 @@ internal fun ShareTransferProgressCard(
             }
             LinearProgressIndicator(
                 progress = animatedProgress,
-                modifier = Modifier.fillMaxWidth().height(7.dp),
+                modifier = Modifier.fillMaxWidth().height(8.dp),
                 color = ShareGold,
                 trackColor = ShareMidnight
             )
@@ -726,16 +726,25 @@ internal fun ShareTransferProgressCard(
 
 @Composable
 private fun ShareTransferFlowAnimation(incoming: Boolean, active: Boolean) {
-    val flow = rememberInfiniteTransition(label = "share-data-flow")
-    val phase by flow.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "share-data-particles"
-    )
+    if (active) {
+        val flow = rememberInfiniteTransition(label = "share-data-flow")
+        val phase by flow.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "share-data-particles"
+        )
+        ShareTransferFlowCanvas(incoming = incoming, active = true, phase = phase)
+    } else {
+        ShareTransferFlowCanvas(incoming = incoming, active = false, phase = 0f)
+    }
+}
+
+@Composable
+private fun ShareTransferFlowCanvas(incoming: Boolean, active: Boolean, phase: Float) {
     Canvas(Modifier.fillMaxWidth().height(15.dp)) {
         val start = 7.dp.toPx()
         val end = size.width - 7.dp.toPx()
@@ -752,7 +761,7 @@ private fun ShareTransferFlowAnimation(incoming: Boolean, active: Boolean) {
             val travel = if (incoming) 1f - step else step
             val position = if (active) start + (end - start) * travel else start + (end - start) * (index + 1) / 4f
             drawCircle(
-                color = ShareGold.copy(alpha = if (active) 0.35f + (1f - step) * 0.65f else 0.55f),
+                color = ShareGold.copy(alpha = if (active) 0.35f + (1f - step) * 0.65f else 0.42f),
                 radius = 2.6f.dp.toPx(),
                 center = Offset(position, centerY)
             )
