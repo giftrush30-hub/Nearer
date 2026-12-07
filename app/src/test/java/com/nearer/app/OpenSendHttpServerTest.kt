@@ -207,7 +207,7 @@ class OpenSendHttpServerTest {
     @Test
     fun malformedHttpRequestLineIsRejected() {
         withRawServer { info ->
-            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/2\\r\\nHost: localhost\\r\\n\\r\\n")
+            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/2\r\nHost: localhost\r\n\r\n")
             assertTrue(response.startsWith("HTTP/1.1 400 Bad Request"))
         }
     }
@@ -215,7 +215,7 @@ class OpenSendHttpServerTest {
     @Test
     fun malformedHttpHeaderIsRejected() {
         withRawServer { info ->
-            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/1.1\\r\\nnot-a-header\\r\\n\\r\\n")
+            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/1.1\r\nnot-a-header\r\n\r\n")
             assertTrue(response.startsWith("HTTP/1.1 400 Bad Request"))
         }
     }
@@ -224,11 +224,11 @@ class OpenSendHttpServerTest {
     fun oversizedHttpHeaderBlockIsRejected() {
         withRawServer { info ->
             val headers = buildString {
-                append("Host: localhost\\r\\n")
-                repeat(64) { append("X-Test: value\\r\\n") }
-                append("\\r\\n")
+                append("Host: localhost\r\n")
+                repeat(64) { append("X-Test: value\r\n") }
+                append("\r\n")
             }
-            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/1.1\\r\\n$headers")
+            val response = rawRequest(info.port, "GET /?token=${info.accessToken} HTTP/1.1\r\n$headers")
             assertTrue(response.startsWith("HTTP/1.1 431 Request Header Fields Too Large"))
         }
     }
@@ -238,7 +238,7 @@ class OpenSendHttpServerTest {
         withRawServer { info ->
             val response = rawRequest(
                 info.port,
-                "GET /?token=${info.accessToken} HTTP/1.1\\r\\nHost: localhost\\r\\n",
+                "GET /?token=${info.accessToken} HTTP/1.1\r\nHost: localhost\r\n",
                 finishRequest = true
             )
             assertTrue(response.startsWith("HTTP/1.1 400 Bad Request"))
