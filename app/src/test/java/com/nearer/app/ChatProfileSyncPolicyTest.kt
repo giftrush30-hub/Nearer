@@ -19,6 +19,13 @@ class ChatProfileSyncPolicyTest {
         assertNull(ChatProfileSyncPolicy.decode(malformed, "PEER_A", emptySet()))
     }
 
+    @Test fun visibilityRevocationIsExplicitInTheAuthenticatedProfilePacket() {
+        val revoked = profile.copy(aboutVisible = false, photoVisible = false)
+        val decoded = ChatProfileSyncPolicy.decode(ChatProfileSyncPolicy.encode(revoked)!!, "PEER_A", emptySet())!!
+        assertFalse(decoded.aboutVisible)
+        assertFalse(decoded.photoVisible)
+    }
+
     @Test fun newerProfileRevisionWins() {
         assertTrue(ChatProfileSyncPolicy.mayReplace(2L, 3L))
         assertFalse(ChatProfileSyncPolicy.mayReplace(3L, 3L))
