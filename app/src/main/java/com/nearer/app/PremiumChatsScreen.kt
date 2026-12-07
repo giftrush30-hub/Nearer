@@ -885,7 +885,7 @@ private fun PremiumChatsInboxScreen(
                             )
                             val unreadCount = ChatInboxStatePolicy.unreadCount(
                                 messages.filter { it.conversationId == id },
-                                preferences.getLong("read_through_$id", 0L)
+                                inboxPreferences.readThroughTimestamp(id)
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (unreadCount > 0) {
