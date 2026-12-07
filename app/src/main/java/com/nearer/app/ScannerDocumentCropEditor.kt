@@ -2,27 +2,29 @@ package com.nearer.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Safe rectangular crop policy expressed as normalized edge insets. */
 internal data class ScannerCropInsets(
@@ -88,6 +90,8 @@ internal fun ScannerDocumentCropDialog(
     var top by remember(page.absolutePath) { mutableFloatStateOf(0.03f) }
     var right by remember(page.absolutePath) { mutableFloatStateOf(0.03f) }
     var bottom by remember(page.absolutePath) { mutableFloatStateOf(0.03f) }
+    var saving by remember(page.absolutePath) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -106,13 +110,21 @@ internal fun ScannerDocumentCropDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val error = runCatching {
-                    ScannerDocumentCropper.apply(page, ScannerCropInsets(left, top, right, bottom))
-                }.exceptionOrNull()
-                onApply(error?.message)
-            }) { Text("APPLY CROP") }
+            TextButton(
+                enabled = !saving,
+                onClick = {
+                    saving = true
+                    val insets = ScannerCropInsets(left, top, right, bottom)
+                    scope.launch {
+                        val error = withContext(Dispatchers.IO) {
+                            runCatching { ScannerDocumentCropper.apply(page, insets) }.exceptionOrNull()
+                        }
+                        saving = false
+                        onApply(error?.message)
+                    }
+                }
+            ) { Text(if (saving) "SAVING…" else "APPLY CROP") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } }
+        dismissButton = { TextButton(enabled = !saving, onClick = onDismiss) { Text("CANCEL") } }
     )
 }
