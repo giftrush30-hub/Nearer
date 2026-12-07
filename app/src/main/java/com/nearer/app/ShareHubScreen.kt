@@ -134,6 +134,8 @@ private fun DrawShareConnectionRadar(
     }
 }
 
+private enum class ShareAdvancedTool { FOLDERS, NEARER, COMPUTER, APPS }
+
 @Composable
 internal fun NeaRerShareHub(
     ownPackageName: String,
@@ -179,6 +181,8 @@ internal fun NeaRerShareHub(
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var showMoreShareTools by remember { mutableStateOf(false) }
+    var advancedTool by remember { mutableStateOf<ShareAdvancedTool?>(null) }
+    val selectedAdvancedTool = if (openSendSession != null) ShareAdvancedTool.COMPUTER else advancedTool
     val filteredApps = remember(apps, search) {
         apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
     }
@@ -457,7 +461,10 @@ internal fun NeaRerShareHub(
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = SharePanel,
-            modifier = Modifier.fillMaxWidth().clickable(enabled = openSendSession == null) { showMoreShareTools = !showMoreShareTools }
+            modifier = Modifier.fillMaxWidth().clickable(enabled = openSendSession == null) {
+                showMoreShareTools = !showMoreShareTools
+                if (!showMoreShareTools) advancedTool = null
+            }
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
@@ -471,6 +478,61 @@ internal fun NeaRerShareHub(
             }
         }
         if (showMoreShareTools || openSendSession != null) {
+            if (selectedAdvancedTool == null) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ShareAdvancedToolTile(
+                            title = "Phone folders",
+                            subtitle = "Choose what to share",
+                            modifier = Modifier.weight(1f),
+                            onClick = { advancedTool = ShareAdvancedTool.FOLDERS }
+                        )
+                        ShareAdvancedToolTile(
+                            title = "Computer",
+                            subtitle = "Share through a browser",
+                            modifier = Modifier.weight(1f),
+                            onClick = { advancedTool = ShareAdvancedTool.COMPUTER }
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ShareAdvancedToolTile(
+                            title = "Share NeaRer",
+                            subtitle = "Send the app to a phone",
+                            modifier = Modifier.weight(1f),
+                            onClick = { advancedTool = ShareAdvancedTool.NEARER }
+                        )
+                        ShareAdvancedToolTile(
+                            title = "Share apps",
+                            subtitle = "Choose installed apps",
+                            modifier = Modifier.weight(1f),
+                            onClick = { advancedTool = ShareAdvancedTool.APPS }
+                        )
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { if (openSendSession == null) advancedTool = null },
+                        enabled = openSendSession == null
+                    ) {
+                        Text("‹  More ways to share", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        when (selectedAdvancedTool) {
+                            ShareAdvancedTool.FOLDERS -> "FOLDERS"
+                            ShareAdvancedTool.NEARER -> "NEARER"
+                            ShareAdvancedTool.COMPUTER -> "COMPUTER"
+                            ShareAdvancedTool.APPS -> "APPS"
+                            null -> ""
+                        },
+                        color = ShareMuted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                }
+            if (selectedAdvancedTool == ShareAdvancedTool.FOLDERS) {
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("PHONE FOLDERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -499,6 +561,8 @@ internal fun NeaRerShareHub(
             }
         }
 
+            if (selectedAdvancedTool == ShareAdvancedTool.NEARER) {
+            }
         Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("SHARE NEARER", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
@@ -553,6 +617,8 @@ internal fun NeaRerShareHub(
             }
         }
 
+            if (selectedAdvancedTool == ShareAdvancedTool.COMPUTER) {
+            }
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Share with a computer", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -588,6 +654,8 @@ internal fun NeaRerShareHub(
             }
         }
 
+            if (selectedAdvancedTool == ShareAdvancedTool.APPS) {
+            }
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("SHARE APPS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -680,6 +748,7 @@ internal fun NeaRerShareHub(
                 Text("A phone without NeaRer can receive apps that come as one file. Apps with several parts need NeaRer on the receiving phone. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
+            }
 
         }
 
@@ -700,6 +769,28 @@ internal fun NeaRerShareHub(
     }
 }
 
+
+@Composable
+private fun ShareAdvancedToolTile(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.height(76.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(17.dp),
+        color = SharePanel
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(title, color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(subtitle, color = ShareMuted, fontSize = 10.sp, maxLines = 1)
+        }
+    }
+}
 
 @Composable
 private fun ShareCategoryIcon(symbol: String) {
