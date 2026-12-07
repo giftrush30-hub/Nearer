@@ -14,6 +14,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1214,11 +1216,14 @@ internal fun NeaRerProfileEditor(
         containerColor = Color(0xFF17263A),
         title = { Text("Your NeaRer profile", color = Color.White, fontWeight = FontWeight.Bold) },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = minOf(420.dp, maxHeight * 0.62f))
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 if (loadedPreview != null) {
                     Image(loadedPreview.asImageBitmap(), contentDescription = "Profile photo preview", modifier = Modifier.size(92.dp).clip(CircleShape))
                 } else {
@@ -1280,7 +1285,8 @@ internal fun NeaRerProfileEditor(
                         Text("Remove profile photo", color = Color(0xFFFFC1B8))
                     }
                 }
-                Text("Your name, avatar and photo stay on this phone until you share or back them up.", color = Color(0xFF9FB2CC), fontSize = 11.sp, textAlign = TextAlign.Center)
+                    Text("Your name, avatar and photo stay on this phone until you share or back them up.", color = Color(0xFF9FB2CC), fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
             }
         },
         confirmButton = {
