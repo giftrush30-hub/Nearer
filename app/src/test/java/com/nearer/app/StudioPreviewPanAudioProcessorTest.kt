@@ -6,6 +6,7 @@ import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(UnstableApi::class)
@@ -90,6 +91,29 @@ class StudioPreviewPanAudioProcessorTest {
         assertEquals(0, output[1].toInt())
         assertEquals(7_071, output[24_000 * 2].toInt())
         assertEquals(7_071, output[24_000 * 2 + 1].toInt())
+    }
+
+
+    @Test fun liveLowBandBoostChangesThePreviewTone() {
+        val processor = StudioPreviewPanAudioProcessor()
+        processor.lowGainDb = 6f
+        val samples = ShortArray(48_000 * 2) { 10_000 }
+        val output = render(processor, samples, channels = 2)
+        // After the low-pass settles, a +6 dB low shelf is approximately twice the amplitude.
+        assertTrue(output[output.size - 2].toInt() > 18_000)
+        assertTrue(output[output.size - 1].toInt() > 18_000)
+    }
+
+    @Test fun roomPreviewReturnsAQuietDelayedReflection() {
+        val processor = StudioPreviewPanAudioProcessor()
+        processor.reverbMix = 0.35f
+        val samples = ShortArray(6_001 * 2)
+        samples[0] = 12_000
+        samples[1] = 12_000
+        val output = render(processor, samples, channels = 2)
+        // The room reflection returns after the fixed 125 ms delay at 48 kHz.
+        assertTrue(output[6_000 * 2].toInt() > 3_000)
+        assertTrue(output[6_000 * 2 + 1].toInt() > 3_000)
     }
 
 }
