@@ -548,7 +548,7 @@ class MainActivity : ComponentActivity() {
                                     code, packet.optString("name"), ownerId, packet.optString("inviterPeerId"),
                                     packet.optString("inviteePeerId"), senderPeerId,
                                     nearbyTransport?.localIdentityId().orEmpty(), packet.optLong("createdAtMillis", 0L)
-                                ) && (inviterRole == CommunityAdminPolicy.Role.OWNER || inviterRole == CommunityAdminPolicy.Role.ADMIN)
+                                ) && inviterRole == CommunityAdminPolicy.Role.OWNER
                             }
                             "group_tool" -> {
                                 val toolJson = packet.optJSONObject("tool")
@@ -4469,7 +4469,7 @@ class MainActivity : ComponentActivity() {
                             code, packet.optString("name"), ownerId, packet.optString("inviterPeerId"),
                             packet.optString("inviteePeerId"), senderPeerId, localId,
                             packet.optLong("createdAtMillis", 0L)
-                        ) && (inviterRole == CommunityAdminPolicy.Role.OWNER || inviterRole == CommunityAdminPolicy.Role.ADMIN)
+                        ) && inviterRole == CommunityAdminPolicy.Role.OWNER
                     ) {
                         val invite = PendingCommunityInvite(code, packet.optString("name"), ownerId,
                             senderPeerId, packet.optLong("createdAtMillis"))
