@@ -249,19 +249,28 @@ internal fun NeaRerAvatarBadge(
             blue = (avatar.skin.blue * 0.70f).coerceAtLeast(0f)
         )
         val ink = Color(0xFF251F25)
+        // Each identity has its own iris tone rather than sharing a four-colour template.
         val eyeColor = when (avatar.id) {
-            "aurora", "bloom" -> Color(0xFF4A6C70)
-            "spark", "star" -> Color(0xFF493C63)
-            "wave", "leaf" -> Color(0xFF4A5947)
-            else -> Color(0xFF62483B)
+            "aurora" -> Color(0xFF567A83)
+            "spark" -> Color(0xFF6A5B91)
+            "wave" -> Color(0xFF65754C)
+            "sun" -> Color(0xFF825A3D)
+            "orbit" -> Color(0xFF536B83)
+            "bloom" -> Color(0xFF4D8581)
+            "leaf" -> Color(0xFF53664B)
+            else -> Color(0xFF80604B)
         }
         val cheekTint = Color(0xFFD77D79)
         val hairHighlight = Color.White.copy(alpha = 0.12f)
         val smileHalfWidth = when (avatar.id) {
-            "aurora", "bloom" -> 0.064f
-            "spark", "star" -> 0.058f
-            "wave", "leaf" -> 0.060f
-            else -> 0.062f
+            "aurora" -> 0.064f
+            "spark" -> 0.058f
+            "wave" -> 0.061f
+            "sun" -> 0.060f
+            "orbit" -> 0.062f
+            "bloom" -> 0.066f
+            "leaf" -> 0.059f
+            else -> 0.063f
         }
         val cheekWarmth = (0.10f + expression * 0.12f).coerceIn(0.10f, 0.23f)
 
@@ -710,11 +719,15 @@ internal fun NeaRerAvatarBadge(
         }
 
         // Slightly different brow shapes stop the set from feeling like one face recoloured.
-        val browLift = (when (avatar.faceShape) {
-            1 -> 0.370f
-            2 -> 0.388f
-            3 -> 0.382f
-            else -> 0.378f
+        val browLift = (when (avatar.id) {
+            "aurora" -> 0.374f
+            "spark" -> 0.382f
+            "wave" -> 0.389f
+            "sun" -> 0.378f
+            "orbit" -> 0.370f
+            "bloom" -> 0.386f
+            "leaf" -> 0.392f
+            else -> 0.376f
         }) - expression * 0.006f
         val brows = Path().apply {
             moveTo(w * 0.38f, h * 0.405f)
