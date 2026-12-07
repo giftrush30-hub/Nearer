@@ -20,7 +20,7 @@ The custom GLES3 Media3 video compositor is integrated in main for supported dev
 
 A separate composition-level Filament effect is appended after the movie's existing composition effects when a local 3D scene is supplied to the export coordinator. It draws the composed base-video frame first, then each rendered actor texture in deterministic z-order using premultiplied-alpha source-over blending. Up to seven actors are supported alongside the base video layer.
 
-This export effect is not the same as the interactive editor preview. The current 3D preview screen loads one selected GLB into a single ModelViewer; it does not yet display all saved actors simultaneously. The multi-actor export scene loader and renderer therefore do not establish preview/export parity.
+The interactive editor preview now uses `StudioFilamentMultiActorPreviewSession`: it loads the saved actors as separate FilamentAsset instances into one ModelViewer Engine and Scene, keeps their individual transforms and animation state, and renders the shared scene once per display frame. Per-actor selection controls edit one character while the others remain visible. The final export still uses its separate Media3 composition-level Filament effect and off-screen renderer. Simultaneous multi-actor preview is implemented, but exact preview/export parity remains unproven until framing, alpha edges, depth/order and animation timing are compared on real output files and representative phones.
 
 ## Current limits and open acceptance
 
