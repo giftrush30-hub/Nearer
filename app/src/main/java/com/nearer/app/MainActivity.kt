@@ -1267,6 +1267,10 @@ class MainActivity : ComponentActivity() {
                     selectedMeshRecipientId = selectedMeshRecipientId,
                     onSelectMeshRecipient = { selectedMeshRecipientId = it },
                     connectedPeerStableId = hybridConnectedStableId,
+                    profileAbout = ChatLocalPrivacyStore.profileAbout(this@MainActivity),
+                    profileVisibility = ChatLocalPrivacyStore.profileVisibility(this@MainActivity),
+                    onSaveProfileAbout = { saveChatProfileAbout(it) },
+                    onSaveProfileVisibility = { saveChatProfileVisibility(it) },
                     messages = chatMessages,
                     chatNotice = chatNotice,
                     incomingRateBytesPerSecond = incomingRateBytesPerSecond,
@@ -1808,6 +1812,13 @@ class MainActivity : ComponentActivity() {
         if (!ChatLocalPrivacyStore.saveProfileAbout(this, normalized)) return false
         syncChatProfileToTrustedPeers()
         chatNotice = "Your About information was saved. It will be shared only with people allowed by your privacy settings."
+        return true
+    }
+
+    internal fun saveChatProfileVisibility(value: ChatPrivacyPolicy.ProfileVisibility): Boolean {
+        if (!ChatLocalPrivacyStore.saveProfileVisibility(this, value)) return false
+        syncChatProfileToTrustedPeers()
+        chatNotice = "Your profile privacy choices were saved."
         return true
     }
 
@@ -5548,6 +5559,10 @@ private fun NeaRerHome(
     selectedMeshRecipientId: String?,
     onSelectMeshRecipient: (String?) -> Unit,
     connectedPeerStableId: String?,
+    profileAbout: String,
+    profileVisibility: ChatPrivacyPolicy.ProfileVisibility,
+    onSaveProfileAbout: (String) -> Unit,
+    onSaveProfileVisibility: (ChatPrivacyPolicy.ProfileVisibility) -> Unit,
     messages: List<ChatMessage>,
     chatNotice: String,
     incomingRateBytesPerSecond: Long,
@@ -6496,6 +6511,10 @@ private fun NeaRerHome(
                     onSelectGroup = onSelectGroup,
                     onRemoveGroupMember = onRemoveGroupMember,
                     localPeerId = nearbyIdentityId,
+                    profileAbout = profileAbout,
+                    profileVisibility = profileVisibility,
+                    onSaveProfileAbout = onSaveProfileAbout,
+                    onSaveProfileVisibility = onSaveProfileVisibility,
                     onSendGroupMessage = onSendGroupMessage,
                     onBroadcast = onBroadcast,
                     onMarkGroupRead = onMarkGroupRead,
