@@ -2233,16 +2233,18 @@ private fun PremiumChatsGroupsScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(onClick = { showPollDialog = true }) { Text("+ Poll", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp) }
                                     TextButton(onClick = { showEventDialog = true }) { Text("+ Event", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp) }
-                                    Box {
-                                        TextButton(onClick = { inviteMenuExpanded = true }) { Text("Invite", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp) }
-                                        DropdownMenu(expanded = inviteMenuExpanded, onDismissRequest = { inviteMenuExpanded = false }) {
-                                            meshRecipients.filter { peer ->
-                                                selected.memberPeerIds.none { ChatPrivacyPolicy.normalizePeerId(it) == ChatPrivacyPolicy.normalizePeerId(peer.peerId) }
-                                            }.forEach { peer ->
-                                                DropdownMenuItem(text = { Text(peer.displayName) }, onClick = {
-                                                    onInviteGroupMember(selected.code, peer.peerId)
-                                                    inviteMenuExpanded = false
-                                                })
+                                    if (localRole == CommunityAdminPolicy.Role.OWNER) {
+                                        Box {
+                                            TextButton(onClick = { inviteMenuExpanded = true }) { Text("Invite", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp) }
+                                            DropdownMenu(expanded = inviteMenuExpanded, onDismissRequest = { inviteMenuExpanded = false }) {
+                                                meshRecipients.filter { peer ->
+                                                    selected.memberPeerIds.none { ChatPrivacyPolicy.normalizePeerId(it) == ChatPrivacyPolicy.normalizePeerId(peer.peerId) }
+                                                }.forEach { peer ->
+                                                    DropdownMenuItem(text = { Text(peer.displayName) }, onClick = {
+                                                        onInviteGroupMember(selected.code, peer.peerId)
+                                                        inviteMenuExpanded = false
+                                                    })
+                                                }
                                             }
                                         }
                                     }
