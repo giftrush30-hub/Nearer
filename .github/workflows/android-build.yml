@@ -1,4 +1,5 @@
 name: Android validation and APK
+# APK assembly is opt-in only; pull-request checks must never create an installable package.
 
 on:
   push:
