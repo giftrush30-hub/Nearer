@@ -4,12 +4,12 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
-import androidx.core.content.ContextCompat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import java.util.concurrent.atomic.AtomicBoolean
+import androidx.core.content.ContextCompat
 import java.io.Closeable
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class OpenSendHotspotCredentials(
     val ssid: String,
@@ -26,18 +26,12 @@ data class OpenSendHotspotCredentials(
 class OpenSendHotspot(context: Context) : Closeable {
     private val appContext = context.applicationContext
     private val wifiManager = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-    @Volatile private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
-    private val starting = AtomicBoolean(false)
-    private val startupResolved = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val startupTimeout = Runnable {
-        if (startupResolved.compareAndSet(false, true)) {
-            starting.set(false)
-            onUnavailableCallback?.invoke("Android is taking too long to prepare the sharing hotspot. Check Wi-Fi, then try again.")
-            onUnavailableCallback = null
-        }
-    }
-    @Volatile private var onUnavailableCallback: ((String) -> Unit)? = null
+
+    @Volatile
+    private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+
+    private val starting = AtomicBoolean(false)
 
     fun start(
         onReady: (OpenSendHotspotCredentials) -> Unit,
@@ -46,9 +40,27 @@ class OpenSendHotspot(context: Context) : Closeable {
         check(reservation == null && starting.compareAndSet(false, true)) {
             "OpenSend hotspot is already active or starting."
         }
-        startupResolved.set(false)
-        onUnavailableCallback = onUnavailable
-        mainHandler.postDelayed(startupTimeout, 20_000L)
+
+        // Keep callback state local to this request. If Android responds after
+        // a timeout and the user has retried, the stale callback must not claim
+        // the new attempt or replace its hotspot reservation.
+        val resolved = AtomicBoolean(false)
+        val wasStarted = AtomicBoolean(false)
+        val timeout = Runnable {
+            if (resolved.compareAndSet(false, true)) {
+                starting.set(false)
+                onUnavailable("Android is taking too long to prepare the sharing hotspot. Check Wi-Fi, then try again.")
+            }
+        }
+        fun resolveFailure(message: String) {
+            if (!resolved.compareAndSet(false, true)) return
+            mainHandler.removeCallbacks(timeout)
+            starting.set(false)
+            onUnavailable(message)
+        }
+
+        mainHandler.postDelayed(timeout, 20_000L)
+
         val requiredPermissions = listOf(
             Manifest.permission.CHANGE_WIFI_STATE,
             NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
@@ -57,83 +69,83 @@ class OpenSendHotspot(context: Context) : Closeable {
             ContextCompat.checkSelfPermission(appContext, permission) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
-            resolveStartupFailure("Allow nearby Wi-Fi access in NeaRer before sharing with a computer.", onUnavailable)
+            resolveFailure("Allow nearby Wi-Fi access in NeaRer before sharing with a computer.")
             return
         }
+
         try {
             wifiManager.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
-            override fun onStarted(value: WifiManager.LocalOnlyHotspotReservation) {
-                if (!startupResolved.compareAndSet(false, true)) {
-                    value.close()
-                    return
-                }
-                mainHandler.removeCallbacks(startupTimeout)
-                onUnavailableCallback = null
-                starting.set(false)
-                reservation = value
-                val credentials = try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        val config = value.softApConfiguration
-                        OpenSendHotspotCredentials(
-                            ssid = config.ssid?.takeIf { it.isNotBlank() }
-                                ?: error("Android did not provide a hotspot name."),
-                            password = config.passphrase?.takeIf { it.isNotBlank() }
-                        )
-                    } else {
-                        @Suppress("DEPRECATION")
-                        val config = value.wifiConfiguration
-                        OpenSendHotspotCredentials(
-                            ssid = config?.SSID?.trim('"')?.takeIf { it.isNotBlank() }
-                                ?: error("Android did not provide a hotspot name."),
-                            password = config?.preSharedKey?.takeIf { it.isNotBlank() }?.trim('"')
-                        )
+                override fun onStarted(value: WifiManager.LocalOnlyHotspotReservation) {
+                    if (!resolved.compareAndSet(false, true)) {
+                        // The request timed out or was superseded. Do not leak
+                        // a reservation or let an old callback affect a retry.
+                        value.close()
+                        return
                     }
-                } catch (error: Exception) {
-                    close()
-                    onUnavailable(error.localizedMessage ?: "Android started a hotspot but did not provide connection details.")
-                    return
-                }
-                onReady(credentials)
-            }
+                    mainHandler.removeCallbacks(timeout)
+                    starting.set(false)
+                    reservation = value
+                    wasStarted.set(true)
 
-            override fun onStopped() {
-                reservation = null
-                onUnavailable("Android stopped the temporary sharing hotspot.")
-            }
-
-            override fun onFailed(reason: Int) {
-                reservation = null
-                val message = when (reason) {
-                    ERROR_NO_CHANNEL -> "Wi-Fi is busy. Close other hotspot or Wi-Fi Direct sessions and try again."
-                    ERROR_GENERIC -> "Android could not start the temporary sharing hotspot."
-                    ERROR_INCOMPATIBLE_MODE -> "This phone is using an incompatible Wi-Fi mode. Turn off its existing hotspot and try again."
-                    ERROR_TETHERING_DISALLOWED -> "This phone or its administrator does not allow a local sharing hotspot."
-                    else -> "Could not start the sharing hotspot (Android error $reason)."
+                    val credentials = try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            val config = value.softApConfiguration
+                            OpenSendHotspotCredentials(
+                                ssid = config.ssid?.takeIf { it.isNotBlank() }
+                                    ?: error("Android did not provide a hotspot name."),
+                                password = config.passphrase?.takeIf { it.isNotBlank() }
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            val config = value.wifiConfiguration
+                            OpenSendHotspotCredentials(
+                                ssid = config?.SSID?.trim('"')?.takeIf { it.isNotBlank() }
+                                    ?: error("Android did not provide a hotspot name."),
+                                password = config?.preSharedKey?.takeIf { it.isNotBlank() }?.trim('"')
+                            )
+                        }
+                    } catch (error: Exception) {
+                        close()
+                        onUnavailable(error.localizedMessage ?: "Android started a hotspot but did not provide connection details.")
+                        return
+                    }
+                    onReady(credentials)
                 }
-                resolveStartupFailure(message, onUnavailable)
-            }
-            }, Handler(Looper.getMainLooper()))
+
+                override fun onStopped() {
+                    reservation = null
+                    if (wasStarted.get()) {
+                        onUnavailable("Android stopped the temporary sharing hotspot.")
+                    } else {
+                        resolveFailure("Android stopped preparing the temporary sharing hotspot.")
+                    }
+                }
+
+                override fun onFailed(reason: Int) {
+                    reservation = null
+                    val message = when (reason) {
+                        ERROR_NO_CHANNEL -> "Wi-Fi is busy. Close other hotspot or Wi-Fi Direct sessions and try again."
+                        ERROR_GENERIC -> "Android could not start the temporary sharing hotspot."
+                        ERROR_INCOMPATIBLE_MODE -> "This phone is using an incompatible Wi-Fi mode. Turn off its existing hotspot and try again."
+                        ERROR_TETHERING_DISALLOWED -> "This phone or its administrator does not allow a local sharing hotspot."
+                        else -> "Could not start the sharing hotspot (Android error $reason)."
+                    }
+                    resolveFailure(message)
+                }
+            }, mainHandler)
         } catch (_: SecurityException) {
-            resolveStartupFailure("Android blocked the temporary sharing hotspot. Allow nearby Wi-Fi access and try again.", onUnavailable)
+            resolveFailure("Android blocked the temporary sharing hotspot. Allow nearby Wi-Fi access and try again.")
         } catch (error: Exception) {
-            resolveStartupFailure(error.localizedMessage ?: "Android could not prepare the sharing hotspot.", onUnavailable)
+            resolveFailure(error.localizedMessage ?: "Android could not prepare the sharing hotspot.")
         }
-    }
-
-    private fun resolveStartupFailure(message: String, callback: (String) -> Unit) {
-        if (!startupResolved.compareAndSet(false, true)) return
-        mainHandler.removeCallbacks(startupTimeout)
-        starting.set(false)
-        onUnavailableCallback = null
-        callback(message)
     }
 
     override fun close() {
-        mainHandler.removeCallbacks(startupTimeout)
-        startupResolved.set(true)
         starting.set(false)
-        onUnavailableCallback = null
-        try { reservation?.close() } catch (_: Exception) { }
+        try {
+            reservation?.close()
+        } catch (_: Exception) {
+        }
         reservation = null
     }
 }
