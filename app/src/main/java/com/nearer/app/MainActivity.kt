@@ -1942,18 +1942,20 @@ class MainActivity : ComponentActivity() {
         val ownerId = ChatPrivacyPolicy.normalizePeerId(transport.localIdentityId()) ?: return
         val prefs = getSharedPreferences("nearer_chat_privacy", Context.MODE_PRIVATE)
         val previouslyShared = prefs.getStringSet("profile_shared_peer_ids", emptySet()).orEmpty()
-        val candidates = (meshRecipients.keys + previouslyShared + connectedNearbyPeers.keys.mapNotNull { endpoint ->
-            transport.stableIdentityForEndpoint(endpoint).takeIf { it.isNotBlank() }
-        }).mapNotNull(ChatPrivacyPolicy::normalizePeerId).toSet()
+        val connectedVerified = transport.connectedPeersSnapshot()
+            .mapNotNull { ChatPrivacyPolicy.normalizePeerId(it.peerId) }.toSet()
+        val candidates = (connectedVerified + previouslyShared.mapNotNull(ChatPrivacyPolicy::normalizePeerId)).toSet()
         val blocked = blockedChatPeerIds()
         val revision = (prefs.getLong("profile_revision", 0L) + 1L).coerceAtLeast(1L)
         if (!prefs.edit().putLong("profile_revision", revision).commit()) return
-        val trusted = candidates.filter { TrustedPeerKeyStore.hasPinnedPeer(this, it) }.toSet()
+        val trusted = connectedVerified.filter { TrustedPeerKeyStore.hasPinnedPeer(this, it) }.toSet()
         val photo = profilePhotoThumbnailBase64()
         val about = ChatLocalPrivacyStore.profileAbout(this)
         val sharedAfterQueue = previouslyShared.toMutableSet()
-        trusted.forEach { peerId ->
-            if (BlockedPeerPolicy.isBlocked(peerId, blocked)) return@forEach
+        candidates.forEach { peerId ->
+            // Everyone means every currently authenticated nearby peer; Contacts
+            // means only pinned identities. Offline peers are retried on reconnect.
+            if (peerId !in connectedVerified || BlockedPeerPolicy.isBlocked(peerId, blocked)) return@forEach
             val photoAllowed = ChatLocalPrivacyStore.canShareProfileField(
                 this, ChatPrivacyPolicy.ProfileField.PHOTO, ownerId, peerId, true, trusted, blocked
             )
