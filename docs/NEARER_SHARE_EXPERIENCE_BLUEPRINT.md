@@ -1118,3 +1118,7 @@ Current main already contains the OpenSend hotspot, HTTP server, service client,
 - feature/fast-share-browser-upload is 3 commits ahead and 1,182 behind. Main already has FastShareUploadReceiver.kt, but its current API and implementation differ from the older branch. Do not transplant the old receiver without a current-main security and integration review.
 
 **Outcome:** this sweep found no missing feature that should be copied wholesale into the current Share PR. The remaining task is to continue on the current Share branch, validate the latest head, and use physical devices for transport claims. Historical branches remain available as references, not merge candidates.
+
+## 50. Receive workspace compact peer strips — 7 December 2026
+
+The Receive workspace now keeps both connected and discovered phones in horizontal, swipeable strips rather than expanding into a tall vertical list as more phones appear. Each discovered phone retains its own Connect action and continues through the existing Activity-owned authenticated connection request. Connected peers remain visually distinct from discovered-only peers. The heading shows the current discovered-phone count. This is a presentation-only change: it does not alter discovery, trust, approval, transfer routing or received-file storage.
