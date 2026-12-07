@@ -1038,3 +1038,13 @@ Only Share home and File Centre presentation are changed by the code batch. The 
 ### Evidence and release boundary
 
 PR #577 is draft and not merged. Exact-head validation must pass before merge. Its Android PR validation is limited to JVM tests, manifest validation and lint; no APK build is requested or permitted. The automated workflow's APK step is skipped for pull requests. Physical two-phone tests, narrow-screen visual review, accessibility review, reduced-motion review, and OEM Wi-Fi/hotspot compatibility checks remain outstanding. No transfer-speed benchmark or physical-device success is claimed.
+
+
+
+## 45. Discovered nearby peers in Share — 7 December 2026
+
+The Share home now receives the existing app-wide discovery map from MainActivity. It shows a compact list of discovered, not-yet-connected NeaRer endpoints, with a direct Connect action. The list is derived from live discovery callbacks and the transport's replayed discovered-peer snapshot; it does not fabricate devices or treat discovery as an authenticated connection.
+
+Selecting Connect calls the existing NearbyConnectionsTransport request path. First-time pairing still uses the existing authentication-code comparison and user approval flow. Previously trusted peers continue to use the existing trusted-key reconnect policy. Connected peers are excluded from the discovered-only list and remain available through the existing connected-recipient controls.
+
+This is a Share presentation and entry-point enhancement only: it does not create another discovery scanner, connection engine, identity store, or transfer protocol. The list is compact and capped to four visible peers, with a count for additional discoveries. Exact-head Android/JVM validation remains pending; no APK build or physical two-phone validation is claimed.
