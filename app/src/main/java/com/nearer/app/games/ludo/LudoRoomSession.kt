@@ -50,14 +50,11 @@ class LudoRoomSession private constructor(
 
     fun acceptHostSnapshot(envelope: LudoRoomStateEnvelope): Boolean {
         if (role != LudoRoomRole.GUEST ||
+            !isValidEnvelope(envelope, localPeerId) ||
             envelope.roomId != current.roomId ||
             envelope.hostPeerId != remotePeerId ||
             envelope.guestPeerId != localPeerId ||
             envelope.sequence <= current.sequence) return false
-        val players = envelope.state.game.players
-        if (players.size != 2 ||
-            players.map { it.id } != listOf(remotePeerId, localPeerId) ||
-            players.any { it.isComputer }) return false
         current = LudoRoomSnapshot(
             roomId = envelope.roomId,
             hostPeerId = envelope.hostPeerId,
@@ -88,10 +85,22 @@ class LudoRoomSession private constructor(
             return LudoRoomSession(LudoRoomRole.HOST, hostPeerId, guestPeerId, initial)
         }
 
+        private fun isValidEnvelope(envelope: LudoRoomStateEnvelope, expectedGuestPeerId: String): Boolean {
+            val players = envelope.state.game.players
+            return envelope.roomId.isNotBlank() && envelope.roomId.length <= 64 &&
+                envelope.hostPeerId.isNotBlank() && envelope.hostPeerId.length <= 64 &&
+                envelope.guestPeerId.isNotBlank() && envelope.guestPeerId.length <= 64 &&
+                envelope.hostPeerId != envelope.guestPeerId &&
+                envelope.guestPeerId == expectedGuestPeerId &&
+                envelope.sequence >= 0L &&
+                players.size == 2 &&
+                players.map { it.id } == listOf(envelope.hostPeerId, envelope.guestPeerId) &&
+                players.all { !it.isComputer } &&
+                LudoRoomStateCodec.encode(envelope.state) != null
+        }
+
         fun guest(envelope: LudoRoomStateEnvelope, guestPeerId: String): LudoRoomSession? {
-            if (guestPeerId != envelope.guestPeerId ||
-                envelope.state.game.players.map { it.id } != listOf(envelope.hostPeerId, envelope.guestPeerId) ||
-                envelope.state.game.players.any { it.isComputer }) return null
+            if (!isValidEnvelope(envelope, guestPeerId)) return null
             val initial = LudoRoomSnapshot(
                 envelope.roomId, envelope.hostPeerId, envelope.guestPeerId,
                 envelope.sequence, envelope.state

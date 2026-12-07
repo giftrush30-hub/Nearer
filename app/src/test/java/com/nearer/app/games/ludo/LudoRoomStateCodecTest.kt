@@ -38,4 +38,22 @@ class LudoRoomStateCodecTest {
         assertNull(LudoRoomStateCodec.decode(invalid))
         assertNull(LudoRoomStateCodec.decode("x".repeat(12001)))
     }
+    @Test fun rejectsInternallyInconsistentTurnSnapshots() {
+        val fresh = LudoDoubleDiceState(LudoEngine.newGame("Hope", 2, computerOpponents = false))
+        val forgedIdle = fresh.copy(game = fresh.game.copy(dice = 6, legalTokenIndexes = listOf(0)))
+        assertNull(LudoRoomStateCodec.encode(forgedIdle))
+
+        val selected = LudoDoubleDiceState(
+            game = fresh.game.copy(dice = 6, legalTokenIndexes = listOf(0, 1, 2, 3)),
+            turn = LudoTwoDiceTurn(
+                LudoDicePair(6, 4),
+                remaining = setOf(LudoDieSlot.FIRST, LudoDieSlot.SECOND),
+                selected = LudoDieSlot.FIRST
+            )
+        )
+        val encoded = LudoRoomStateCodec.encode(selected)!!
+        val mismatchedDie = encoded.replace("\"dice\":6", "\"dice\":5")
+        assertNull(LudoRoomStateCodec.decode(mismatchedDie))
+    }
+
 }

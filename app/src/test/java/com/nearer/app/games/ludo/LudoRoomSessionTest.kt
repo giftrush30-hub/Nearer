@@ -68,4 +68,29 @@ class LudoRoomSessionTest {
         val bad = host.envelope().copy(guestPeerId = "intruder")
         assertNull(LudoRoomSession.guest(bad, "intruder"))
     }
+
+    @Test fun guestRejectsStructurallyInvalidInitialEnvelope() {
+        val envelope = host().envelope()
+        val forged = envelope.copy(
+            state = envelope.state.copy(
+                game = envelope.state.game.copy(dice = 9, legalTokenIndexes = listOf(0))
+            )
+        )
+        assertNull(LudoRoomSession.guest(forged, "guest"))
+        assertNull(LudoRoomSession.guest(envelope.copy(sequence = -1L), "guest"))
+        assertNull(LudoRoomSession.guest(envelope.copy(roomId = " "), "guest"))
+    }
+
+    @Test fun guestRejectsStructurallyInvalidNewHostSnapshot() {
+        val host = host()
+        val guest = LudoRoomSession.guest(host.envelope(), "guest")!!
+        val forged = host.envelope().copy(
+            sequence = 1L,
+            state = host.envelope().state.copy(
+                game = host.envelope().state.game.copy(dice = 8, legalTokenIndexes = listOf(0))
+            )
+        )
+        assertFalse(guest.acceptHostSnapshot(forged))
+        assertEquals(0L, guest.snapshot.sequence)
+    }
 }
