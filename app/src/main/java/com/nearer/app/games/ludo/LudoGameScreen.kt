@@ -203,10 +203,10 @@ fun LudoGameScreen(
                 ) {
                     Text("HOW TO PLAY", color = Gold, fontSize = 11.sp,
                         fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                    Text("TRADITIONAL LUDO", color = White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Text("ROYAL DOUBLE DICE", color = White, fontSize = 23.sp, fontWeight = FontWeight.Black)
                     Text("01  •  Roll both dice together. Each die is a separate move.", color = White, fontSize = 12.sp)
                     Text("02  •  Use the dice separately on one or two tokens, or combine both numbers for one longer move.", color = White, fontSize = 12.sp)
-                    Text("03  •  A token leaves its yard only when an individual die shows 6.", color = White, fontSize = 12.sp)
+                    Text("03  •  A token can leave its yard when a die or a valid combined total gives it 6.", color = White, fontSize = 12.sp)
                     Text("04  •  Choose a die or combine both, then tap a highlighted token. You can also spend the dice separately.", color = White, fontSize = 12.sp)
                     Text("05  •  Safe squares protect tokens. You need an exact move to reach home. Combined moves are checked for legal distance.", color = White, fontSize = 12.sp)
                     Text("Double six earns another turn after both dice are resolved. First to bring all four tokens home wins.", color = Color(0xFFFFD98A),

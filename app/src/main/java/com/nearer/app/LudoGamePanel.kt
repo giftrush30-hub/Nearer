@@ -27,6 +27,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -261,6 +266,62 @@ fun LudoGamePanel(
                 }
             }
 
+            if (game.isFinished) {
+                Surface(
+                    color = NeaRerPalette.RaisedPanel,
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LudoGold.copy(alpha = .8f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text("♛", color = LudoGold, fontSize = 28.sp, fontWeight = FontWeight.Black)
+                        Text(
+                            "${game.winner?.name ?: "A player"} WINS!",
+                            color = LudoGold, fontSize = 18.sp, fontWeight = FontWeight.Black,
+                            letterSpacing = .8.sp
+                        )
+                        Text(
+                            "What a game! Celebrate your champion and play again.",
+                            color = NeaRerPalette.TextPrimary, fontSize = 10.sp
+                        )
+                    }
+                }
+            } else if (!networkMode || ready) {
+                val guidance = when {
+                    networkMode && !myTurn -> "It's ${current.name}'s turn. Your move is coming."
+                    networkMode && networkActionPending -> "Your move is on its way to the other phone."
+                    !myTurn -> "Watch the board. The next turn is coming up."
+                    game.diceValue == null -> "Ready when you are. Roll the dice to begin your turn."
+                    moves.isEmpty() -> "No token can move with this roll. Continue to the next turn."
+                    else -> "Your move! Choose one of the tokens glowing on the board."
+                }
+                Surface(
+                    color = NeaRerPalette.RaisedPanel,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Surface(color = current.color.paint(), shape = CircleShape, modifier = Modifier.size(9.dp)) {}
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                if (myTurn) "YOU'RE UP" else "GAME IN PROGRESS",
+                                color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                                letterSpacing = .8.sp
+                            )
+                            Text(guidance, color = Color.White, fontSize = 10.sp, lineHeight = 14.sp)
+                        }
+                    }
+                }
+            }
+
             LudoBoard(game = game, legalMoves = if (myTurn) moves else emptyList(), stepDurationMs = movementSpeed.stepDurationMs, onMove = { index ->
                 if (networkMode) requestNetworkAction("move", index) else {
                     val result = LudoEngine.moveToken(localGame, index)
@@ -313,31 +374,52 @@ fun LudoGamePanel(
                         if (networkMode) requestNetworkAction("pass", -1) else localGame = LudoEngine.passTurn(localGame)
                     }, enabled = !networkActionPending, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) { Text("CONTINUE") }
                 } else {
-                    Text("Tap one of the glowing tokens on the board to move it.", color = LudoGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Your turn! Tap one of the glowing tokens to move it.", color = LudoGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 game.players.forEach { player ->
                     val active = player.color == current.color && !game.isFinished
-                    Surface(color = if (active) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
-                        Column(Modifier.padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Surface(
+                        color = if (active) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp, if (active) LudoGold.copy(alpha = .72f) else Color.Transparent
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(Modifier.padding(vertical = 8.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (player.color == (networkMatch?.localColor ?: LudoColor.RED)) {
                                     NeaRerAvatarBadge(localAvatarId, Modifier.size(22.dp))
                                 } else {
-                                    Surface(color = player.color.paint(), shape = CircleShape, modifier = Modifier.size(7.dp)) {}
+                                    Surface(color = player.color.paint(), shape = CircleShape, modifier = Modifier.size(8.dp)) {}
                                 }
                                 Text(player.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Text("${player.finishedTokens}/4 HOME", color = if (player.finishedTokens == 4) LudoGold else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                repeat(4) { token ->
+                                    Surface(
+                                        color = if (token < player.finishedTokens) LudoGold else NeaRerPalette.Border,
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(5.dp)
+                                    ) {}
+                                }
+                            }
+                            Text(
+                                if (player.finishedTokens == 4) "ALL HOME" else "${player.finishedTokens} OF 4 HOME",
+                                color = if (player.finishedTokens == 4) LudoGold else NeaRerPalette.TextMuted,
+                                fontSize = 7.sp, fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
             }
 
             if (!networkMode) {
-                Text("LOCAL GAME MODE", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("WHO IS PLAYING?", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     (1..4).forEach { count ->
                         Button(
@@ -357,7 +439,7 @@ fun LudoGamePanel(
                     }
                 }
                 if (localHumanPlayers == 1) {
-                    Text("COMPUTER CHALLENGE", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("CHOOSE YOUR CHALLENGE", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         LudoDifficulty.entries.forEach { level ->
                             Button(onClick = { difficulty = level }, modifier = Modifier.weight(1f),
@@ -374,7 +456,7 @@ fun LudoGamePanel(
                 }
             }
 
-            Text("TOKEN MOVEMENT SPEED", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("HOW FAST SHOULD TOKENS MOVE?", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .5.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 LudoMoveSpeed.entries.forEach { speed ->
                     Button(onClick = { movementSpeed = speed }, modifier = Modifier.weight(1f),
@@ -431,7 +513,11 @@ fun LudoGamePanel(
 
 @Composable
 private fun DiceFace(value: Int, rotation: Float) {
-    Canvas(Modifier.size(58.dp)) {
+    Canvas(
+        Modifier.size(58.dp).semantics {
+            contentDescription = if (value in 1..6) "Die showing $value" else "Die ready to roll"
+        }
+    ) {
         rotate(rotation) {
             val corner = androidx.compose.ui.geometry.CornerRadius(size.width * .2f)
             drawRoundRect(NeaRerPalette.Midnight.copy(alpha = .58f), topLeft = Offset(size.width * .04f, size.height * .07f), size = Size(size.width * .94f, size.height * .94f), cornerRadius = corner)
@@ -461,9 +547,25 @@ private fun LudoBoard(game: LudoGameState, legalMoves: List<Int>, stepDurationMs
             key(player.color, index) { rememberLudoAnimatedPosition(player.color, token, index, stepDurationMs) }
         }
     }
-    Canvas(modifier
-        .background(LudoNavy, RoundedCornerShape(20.dp))
-        .pointerInput(game, legalMoves) {
+    Canvas(
+        modifier
+            .background(LudoNavy, RoundedCornerShape(20.dp))
+            .semantics {
+                contentDescription = "Ludo game board. ${game.currentPlayer.name}'s turn."
+                stateDescription = when {
+                    game.isFinished -> "Game finished"
+                    game.diceValue == null -> "Waiting for a dice roll"
+                    legalMoves.isEmpty() -> "No legal token moves"
+                    else -> "${legalMoves.size} legal token moves"
+                }
+                customActions = legalMoves.map { index ->
+                    CustomAccessibilityAction("Move token ${index + 1}") {
+                        onMove(index)
+                        true
+                    }
+                }
+            }
+            .pointerInput(game, legalMoves) {
             detectTapGestures { tap ->
                 if (game.currentPlayer.isComputer || game.diceValue == null) return@detectTapGestures
                 val unit = size.width / 15f
