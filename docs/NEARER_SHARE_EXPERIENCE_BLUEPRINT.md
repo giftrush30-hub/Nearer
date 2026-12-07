@@ -1070,3 +1070,17 @@ These are presentation changes only. They do not create a second discovery servi
 - Completion copy is direction-aware: an incoming transfer says the files are saved on this phone; an outgoing transfer says they are saved on the other phone. This removes the previous ambiguous/wrong destination wording.
 - Connection interruption, failure and stopped states receive plain-language explanations rather than exposing raw transport status strings.
 - These are presentation and wording improvements over the existing transfer state. They do not claim that a transfer succeeded unless the underlying status reports it as saved, and they do not alter transport or recovery logic.
+
+
+## 48. First-class Receive workspace — 7 December 2026
+
+The Receive action now stays inside the Share destination instead of sending the user away to the separate Nearby page. It opens a focused receive workspace with:
+- an honest live discovery/connection state and a radar that reflects the Activity-owned search state;
+- a real “Find nearby phones” action when discovery is paused, wired to the existing Nearby search callback rather than a second scanner;
+- connected-phone status and a direct connect action for discovered, not-yet-connected NeaRer peers;
+- an incoming-transfer progress panel when an incoming file is actually active;
+- a shortcut to the existing received-files library, showing the locally saved item count.
+
+Connection approval remains global so a first-time request is not missed while the user is in Share. The workspace does not duplicate or bypass the authentication-code check, trust policy, transfer queue, receipt verification or received-file storage. It does not pretend a transfer is active while there is no incoming transfer. The legacy Nearby page remains available for its broader connection diagnostics and settings.
+
+Validation boundary: this UI batch is committed to the draft Share PR. Exact-head Android/JVM checks and visual/device testing must complete before merge; no APK build is requested or permitted.
