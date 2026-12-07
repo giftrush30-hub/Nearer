@@ -40,9 +40,9 @@ class NearbyTransportService : Service() {
         fun transport(): NearbyConnectionsTransport = nearbyTransport
 
         /** Department entry point for the single service-owned transfer engine. */
-        fun transferGateway(): SharedTransferGateway = NearbySharedTransferGateway(nearbyTransport)
+        internal fun transferGateway(): SharedTransferGateway = NearbySharedTransferGateway(nearbyTransport)
         /** Department entry point for the one authenticated messaging/outbox engine. */
-        fun messagingGateway(): SharedMessagingGateway = NearbySharedMessagingGateway(nearbyTransport)
+        internal fun messagingGateway(): SharedMessagingGateway = NearbySharedMessagingGateway(nearbyTransport)
 
         fun sendHyperTransferTcpFile(endpointId: String, uri: android.net.Uri, displayName: String): Long? {
             val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
