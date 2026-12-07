@@ -67,7 +67,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -153,7 +156,7 @@ internal fun NeaRerAvatarBadge(
                 0f at (blinkCycle - 400)
                 0f at blinkCycle
             }
-        ) else tween(0),
+        ) else infiniteRepeatable(tween(1)),
         label = "avatar-blink-draw"
     )
     val swayState = motion.animateFloat(
@@ -827,10 +830,16 @@ internal fun NeaRerOnboarding(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Nea", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Text("R", color = Color(0xFFFFD12D), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Text("er", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.weight(1f))
+                Text(
+                    text = buildAnnotatedString {
+                        append("Nea")
+                        withStyle(SpanStyle(color = Color(0xFFFFD12D))) { append("R") }
+                        append("er")
+                    },
+                    color = Color.White,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
                 Text("LET’S GET TO KNOW YOU", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             }
             Spacer(Modifier.height(28.dp))
