@@ -2,9 +2,9 @@ name: Messaging JVM tests + manifest validation (no APK)
 # Deliberately runs only JVM tests; never assembles or uploads an Android package.
 
 on:
-  push:
+  pull_request:
     branches:
-      - "work/messaging-*"
+      - "main"
     paths:
       - "app/src/main/AndroidManifest.xml"
       - "app/build.gradle.kts"
