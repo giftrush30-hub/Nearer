@@ -66,7 +66,7 @@ jobs:
         run: gradle --no-daemon --stacktrace assembleDebug
 
       - name: Upload debug APK
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.build_apk == true)
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         uses: actions/upload-artifact@v4
         with:
           name: NeaRer-debug-apk-${{ github.run_id }}
