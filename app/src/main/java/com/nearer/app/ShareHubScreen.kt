@@ -793,7 +793,7 @@ internal fun NeaRerReceivedFilesScreen(files: List<ReceivedFile>, onBack: () -> 
         if (files.isEmpty()) {
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("📥", fontSize = 34.sp)
+                    Surface(shape = RoundedCornerShape(18.dp), color = ShareMidnight) { Text("↓", color = ShareMint, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) }
                     Text("Nothing received yet", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("When someone sends you a file and it is saved on this phone, you will find it here.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
@@ -858,7 +858,7 @@ internal fun NeaRerTransferHistoryScreen(transfers: List<ShareTransferHistoryIte
         if (transfers.isEmpty()) {
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("🕘", fontSize = 34.sp)
+                    Surface(shape = RoundedCornerShape(18.dp), color = ShareMidnight) { Text("◷", color = ShareGold, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) }
                     Text("No sharing activity yet", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("Your sent and received transfers will appear here when there is activity to show.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
