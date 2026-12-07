@@ -5196,7 +5196,7 @@ private fun NeaRerHome(
         }
     }
     BackHandler(enabled = selectedTab == "Share" && (shareSection == "Received" || shareSection == "History")) { shareSection = "Hub" }
-    BackHandler(enabled = selectedTab == "Fast Share" || selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub") { selectedTab = "More" }
+    BackHandler(enabled = selectedTab == "Fast Share" || selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub" || selectedTab == "Scanner") { selectedTab = "More" }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
     var showRoyalLudo by remember { mutableStateOf(false) }
     BackHandler(enabled = showRoyalLudo) { showRoyalLudo = false }
@@ -5492,7 +5492,7 @@ private fun NeaRerHome(
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().then(if (selectedTab == "Share" || selectedTab == "Share Hub" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub" || selectedTab == "Chats") Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = 20.dp, vertical = 18.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().then(if (selectedTab == "Share" || selectedTab == "Share Hub" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub" || selectedTab == "Chats" || selectedTab == "Scanner") Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
             Row(
@@ -6196,6 +6196,9 @@ private fun NeaRerHome(
             if (selectedTab == "Wallet") {
                 WalletComingSoonScreen(onBack = { selectedTab = "More" })
             }
+            if (selectedTab == "Scanner") {
+                ScannerWorkspaceScreen(onBack = { selectedTab = "More" })
+            }
             if (selectedTab == "Studio") {
                 StudioWorkspaceEntry(onBack = { selectedTab = "More" })
             }
@@ -6243,7 +6246,8 @@ private fun NeaRerHome(
                             "Library" to "Read books, listen and learn",
                             "Business Center" to "Tools to help your business grow",
                             "Movies" to "Watch videos saved on your phone",
-                            "File Hub" to "Find and organise your files"
+                            "File Hub" to "Find and organise your files",
+                            "Scanner" to "Check, capture and explore with offline tools"
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
@@ -6256,13 +6260,14 @@ private fun NeaRerHome(
                                     "Business Center" -> selectedTab = "Business Center"
                                     "Movies" -> selectedTab = "Movies"
                                     "File Hub" -> selectedTab = "File Hub"
+                                    "Scanner" -> selectedTab = "Scanner"
                                 }
                             }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies"
+                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies" || space.first == "Scanner"
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
