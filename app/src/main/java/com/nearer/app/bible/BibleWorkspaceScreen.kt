@@ -59,6 +59,18 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
     var busy by remember { mutableStateOf(true) }
     var notice by remember { mutableStateOf("Preparing your offline Bible…") }
 
+    var selectedWord by remember { mutableStateOf<Triple<BibleVerse,String,Int>?>(null) }
+    var lexiconQuery by remember { mutableStateOf<String?>(null) }
+    var lexiconLanguage by remember { mutableStateOf(BiblicalLanguage.GREEK) }
+    var selectedLexicalEntry by remember { mutableStateOf<BibleWordStudyEntry?>(null) }
+    var showJournal by remember { mutableStateOf(false) }
+    var selectedVerseNumber by remember { mutableStateOf<Int?>(null) }
+    var readerFocusVerse by remember { mutableStateOf<Int?>(null) }
+    var selectedVerseAction by remember { mutableStateOf<BibleVerse?>(null) }
+    var showExtras by remember { mutableStateOf(false) }
+    var showCatalogue by remember { mutableStateOf(false) }
+
+
     LaunchedEffect(database) {
         val result = runCatching {
             withContext(Dispatchers.IO) {
@@ -83,6 +95,49 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
         }
         busy=false
     }
+
+    if(showCatalogue) {
+        NeaRerWordCatalogueScreen(onBack={showCatalogue=false})
+        return
+    }
+
+    if(showExtras) {
+        NeaRerWordExtrasScreen(
+            onBack={showExtras=false},
+            onOpenReading={reference ->
+                showExtras=false
+                val current=selectedTranslation
+                val parsedReference=parseBibleReadingReference(reference)
+                val requestedChapter=parsedReference?.chapter
+                val requestedVerse=parsedReference?.startingVerse
+                val targetBook=parsedReference?.let { parsed ->
+                    books.firstOrNull { it.name.equals(parsed.bookName,true) }
+                }
+                if(current==null) {
+                    notice="Install a Bible translation before opening this reading-plan passage."
+                } else if(targetBook==null || requestedChapter==null || requestedChapter !in 1..targetBook.chapterCount) {
+                    notice="Could not match "+reference+" to a book in the installed translation."
+                } else {
+                    selectedBook=targetBook
+                    chapter=requestedChapter
+                    readerFocusVerse=requestedVerse
+                    verses=database.readChapter(current.id,targetBook.id,requestedChapter)
+                    searchResults=emptyList()
+                    notice="Opened "+reference+" in "+current.abbreviation+". Read the full chapter and focus on the listed verses."
+                }
+            }
+        )
+        return
+    }
+
+    LaunchedEffect(selectedTranslation?.id,selectedBook?.id,chapter) {
+        selectedVerseNumber=null
+        selectedTranslation?.let{readingPrefs.edit().putString("translation_id",it.id).apply()}
+        selectedBook?.let{readingPrefs.edit().putString("book_id",it.id).apply()}
+        readingPrefs.edit().putInt("chapter",chapter).apply()
+    }
+
+
 
     fun refresh() {
         translations=database.listTranslations()
