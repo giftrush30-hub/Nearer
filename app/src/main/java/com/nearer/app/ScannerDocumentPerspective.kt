@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.media.ExifInterface
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.cos
@@ -160,10 +161,40 @@ internal object ScannerDocumentPerspective {
         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "The page could not be opened." }
         var sample = 1
         while (max(bounds.outWidth / sample, bounds.outHeight / sample) > 2400) sample *= 2
-        val source = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
+        val decoded = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.RGB_565
         }) ?: throw IllegalArgumentException("The page could not be opened.")
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val orientationMatrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> orientationMatrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> orientationMatrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                orientationMatrix.setRotate(180f)
+                orientationMatrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                orientationMatrix.setRotate(90f)
+                orientationMatrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> orientationMatrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                orientationMatrix.setRotate(-90f)
+                orientationMatrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> orientationMatrix.setRotate(-90f)
+        }
+        val source = if (orientation == ExifInterface.ORIENTATION_NORMAL ||
+            orientation == ExifInterface.ORIENTATION_UNDEFINED
+        ) decoded else Bitmap.createBitmap(
+            decoded, 0, 0, decoded.width, decoded.height, orientationMatrix, true
+        ).also { decoded.recycle() }
         val analysisScale = min(1f, MAX_ANALYSIS_EDGE.toFloat() / max(source.width, source.height))
         val analysis = if (analysisScale < 1f) Bitmap.createScaledBitmap(
             source, (source.width * analysisScale).roundToInt().coerceAtLeast(1),
