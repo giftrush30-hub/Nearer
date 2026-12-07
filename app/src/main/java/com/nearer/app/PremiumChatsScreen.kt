@@ -225,14 +225,17 @@ internal fun PremiumChatsScreen(
     val context = LocalContext.current
     val chatPreferences = remember(context) { context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE) }
     var remoteAbout by remember(selectedMeshRecipientId) { mutableStateOf("") }
+    var remoteProfileName by remember(selectedMeshRecipientId) { mutableStateOf("") }
     var remotePhotoBitmap by remember(selectedMeshRecipientId) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(selectedMeshRecipientId, chatNotice) {
         val peer = selectedMeshRecipientId
         if (peer == null) {
             remoteAbout = ""
+            remoteProfileName = ""
             remotePhotoBitmap = null
         } else {
             remoteAbout = chatPreferences.getString("profile_about_$peer", "").orEmpty()
+            remoteProfileName = chatPreferences.getString("profile_name_$peer", "").orEmpty()
             val path = chatPreferences.getString("profile_photo_$peer", null)
             val bitmap = withContext(Dispatchers.IO) { path?.let { BitmapFactory.decodeFile(it) } }
             remotePhotoBitmap = bitmap?.asImageBitmap()
@@ -414,7 +417,8 @@ internal fun PremiumChatsScreen(
     val selectedPeerBlocked = BlockedPeerPolicy.isBlocked(selectedMeshRecipientId, blockedPeerIds)
     val selectedRecipientUnavailable = selectedMeshRecipientId != null && selectedRecipient == null
     val chatAvailable = selectedRecipient != null || (selectedMeshRecipientId == null && chatReady)
-    val activeName = selectedRecipient?.displayName
+    val activeName = remoteProfileName.takeIf { it.isNotBlank() }
+        ?: selectedRecipient?.displayName
         ?: selectedMeshRecipientId?.let { "NeaRer ${it.takeLast(4)}" }
         ?: connectedDeviceName
     val visibleMessages = selectedMeshRecipientId?.let { conversationId ->
