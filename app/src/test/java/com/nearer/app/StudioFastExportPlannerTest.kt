@@ -33,6 +33,9 @@ class StudioFastExportPlannerTest {
         assertFalse(StudioFastExportPlanner.canCopyOriginal(eligible().copy(hasMusic = true)))
         assertFalse(StudioFastExportPlanner.canCopyOriginal(eligible().copy(hasReplacementBackground = true)))
         assertFalse(StudioFastExportPlanner.canCopyOriginal(eligible().copy(hasTransition = true)))
+        assertFalse(StudioFastExportPlanner.canCopyOriginal(eligible().copy(hasAdditionalAudio = true)))
+        assertFalse(StudioFastExportPlanner.canCopyOriginal(eligible().copy(hasClipAudioProcessing = true)))
+        assertFalse(StudioFastExportPlanner.canCopyOriginal(eligible().copy(has3DScene = true)))
     }
 
     @Test fun rejectsNonMp4AndUnknownMimeTypes() {
