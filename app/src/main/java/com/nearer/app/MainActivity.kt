@@ -542,9 +542,10 @@ class MainActivity : ComponentActivity() {
                                 replyToMessageId = replyToMessageId,
                                 replyToPreview = replyToPreview,
                                 replyToSender = replyToSender,
-                                expiresAtMillis = decodedExpiry.expiresAtMillis ?: ChatPrivacyPolicy.expiresAtMillis(
-                                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
-                                )
+                                expiresAtMillis = if (decodedExpiry.hasSenderPolicy) decodedExpiry.expiresAtMillis else
+                                    ChatPrivacyPolicy.expiresAtMillis(
+                                        System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                                    )
                             ))
                             safelyStored = persistMessages()
                             if (safelyStored) {
@@ -633,9 +634,10 @@ class MainActivity : ComponentActivity() {
                                 conversationId = originPeerId, conversationName = senderName,
                                 replyToMessageId = replyToMessageId, replyToPreview = replyToPreview,
                                 replyToSender = replyToSender,
-                                expiresAtMillis = decodedExpiry.expiresAtMillis ?: ChatPrivacyPolicy.expiresAtMillis(
-                                    System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
-                                )
+                                expiresAtMillis = if (decodedExpiry.hasSenderPolicy) decodedExpiry.expiresAtMillis else
+                                    ChatPrivacyPolicy.expiresAtMillis(
+                                        System.currentTimeMillis(), ChatLocalPrivacyStore.expiryDuration(this@MainActivity)
+                                    )
                             ))
                             safelyStored = persistMessages()
                             if (safelyStored) {
