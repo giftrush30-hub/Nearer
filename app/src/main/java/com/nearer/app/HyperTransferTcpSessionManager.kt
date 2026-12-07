@@ -317,7 +317,6 @@ internal class HyperTransferTcpSessionManager(
         }
         throw IOException("The Wi-Fi Direct receiver did not become ready in time", lastError)
     }
-
     private fun copyAndHash(uri: Uri, destination: File): Pair<Long, String> {
         val input = appContext.contentResolver.openInputStream(uri)
             ?: throw IOException("The selected file could not be opened")
