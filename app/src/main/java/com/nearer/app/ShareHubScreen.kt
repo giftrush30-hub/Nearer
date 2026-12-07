@@ -408,12 +408,7 @@ internal fun NeaRerShareHub(
 
         Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recent transfers", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = onOpenTransferHistory) {
-                        Text("View all", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                Text("Recent transfers", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 if (recentTransfers.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("↗", color = ShareGold, fontSize = 18.sp)
