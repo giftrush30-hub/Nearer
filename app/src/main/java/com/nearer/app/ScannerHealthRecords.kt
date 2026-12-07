@@ -31,6 +31,10 @@ internal class ScannerHealthRecordStore(private val directory: File) {
 
     fun save(record: ScannerHealthRecord): Boolean = runCatching {
         require(record.id.matches(Regex("[A-Za-z0-9-]{1,80}"))) { "Invalid record ID" }
+        require(record.examination.length in 1..120) { "The examination title is too long." }
+        require(record.notes.length <= 4_000 && record.observations.length <= 4_000 && record.status.length <= 240) {
+            "This health note is too long. Please shorten it and try again."
+        }
         check(directory.mkdirs() || directory.isDirectory)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -48,7 +52,7 @@ internal class ScannerHealthRecordStore(private val directory: File) {
         true
     }.getOrDefault(false)
 
-    fun list(): List<ScannerHealthRecord> = directory.listFiles { file -> file.extension == "health" }
+    fun list(): List<ScannerHealthRecord> = directory.listFiles { file -> file.extension == "health" && file.length() in 1..32_768 }
         ?.mapNotNull { file -> runCatching { decrypt(file) }.getOrNull() }
         ?.sortedByDescending { it.createdAtMillis } ?: emptyList()
 
