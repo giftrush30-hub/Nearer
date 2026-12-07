@@ -1155,12 +1155,6 @@ class MainActivity : ComponentActivity() {
                     connectedPeerStableId = hybridConnectedStableId,
                     messages = chatMessages,
                     chatNotice = chatNotice,
-                    incomingRateBytesPerSecond = incomingRateBytesPerSecond,
-                    incomingAverageRateBytesPerSecond = incomingAverageRateBytesPerSecond,
-                    incomingPeakRateBytesPerSecond = incomingPeakRateBytesPerSecond,
-                    outgoingRateBytesPerSecond = outgoingRateBytesPerSecond,
-                    outgoingAverageRateBytesPerSecond = outgoingAverageRateBytesPerSecond,
-                    outgoingPeakRateBytesPerSecond = outgoingPeakRateBytesPerSecond,
                     externalShareUris = pendingExternalShareUris,
                     onExternalShareConsumed = { pendingExternalShareUris = emptyList() },
                     receivedFiles = receivedFiles,
@@ -5966,19 +5960,6 @@ private fun NeaRerHome(
                     onBackToInbox = { onSelectMeshRecipient(null) },
                     onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
                     onSendVoiceNote = { uri -> onSendFiles(listOf(uri)) },
-                    receivedFiles = receivedFiles,
-                    onOpenFile = onOpenFile,
-                    transferHistory = transferHistory,
-                    outgoingTransferId = outgoingTransferId,
-                    outgoingProgress = outgoingProgress,
-                    incomingTransferName = incomingTransferName,
-                    incomingProgress = incomingProgress,
-                    onCancelTransfer = onCancelTransfer,
-                    transferPaused = outgoingTransferPaused,
-                    canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
-                    canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
-                    onPauseTransfer = onPauseOutgoingTransfer,
-                    onResumeTransfer = onResumeOutgoingTransfer
                 )
             }
 
