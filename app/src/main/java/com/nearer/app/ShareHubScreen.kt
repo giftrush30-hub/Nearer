@@ -396,7 +396,7 @@ internal fun NeaRerShareHub(
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Surface(shape = RoundedCornerShape(11.dp), color = ShareMidnight.copy(alpha = 0.9f)) {
-                                    Text(symbol, color = ShareGold, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                                    ShareCategoryIcon(symbol)
                                 }
                                 Text(label, color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
@@ -703,6 +703,60 @@ internal fun NeaRerShareHub(
     }
 }
 
+
+@Composable
+private fun ShareCategoryIcon(symbol: String) {
+    Canvas(Modifier.size(30.dp)) {
+        val ink = ShareGold
+        val stroke = 1.8.dp.toPx()
+        val left = 4.dp.toPx()
+        val top = 4.dp.toPx()
+        val right = size.width - left
+        val bottom = size.height - top
+        when (symbol) {
+            "▧" -> {
+                drawRect(ink, Offset(left, top), Size(right - left, bottom - top), style = Stroke(stroke))
+                drawCircle(ink, 2.dp.toPx(), Offset(size.width * 0.34f, size.height * 0.34f), style = Stroke(stroke))
+                drawLine(ink, Offset(left + 2.dp.toPx(), bottom - 3.dp.toPx()), Offset(size.width * 0.43f, size.height * 0.55f), stroke, cap = StrokeCap.Round)
+                drawLine(ink, Offset(size.width * 0.43f, size.height * 0.55f), Offset(right - 2.dp.toPx(), bottom - 3.dp.toPx()), stroke, cap = StrokeCap.Round)
+            }
+            "▶" -> {
+                drawRect(ink, Offset(left, top + 2.dp.toPx()), Size(right - left, bottom - top - 4.dp.toPx()), style = Stroke(stroke))
+                drawLine(ink, Offset(size.width * 0.43f, size.height * 0.34f), Offset(size.width * 0.43f, size.height * 0.66f), stroke, cap = StrokeCap.Round)
+                drawLine(ink, Offset(size.width * 0.43f, size.height * 0.34f), Offset(size.width * 0.69f, size.height * 0.5f), stroke, cap = StrokeCap.Round)
+                drawLine(ink, Offset(size.width * 0.69f, size.height * 0.5f), Offset(size.width * 0.43f, size.height * 0.66f), stroke, cap = StrokeCap.Round)
+            }
+            "♫" -> {
+                drawLine(ink, Offset(size.width * 0.48f, top), Offset(size.width * 0.48f, bottom - 4.dp.toPx()), stroke, cap = StrokeCap.Round)
+                drawLine(ink, Offset(size.width * 0.48f, top), Offset(size.width * 0.78f, top + 2.dp.toPx()), stroke, cap = StrokeCap.Round)
+                drawLine(ink, Offset(size.width * 0.78f, top + 2.dp.toPx()), Offset(size.width * 0.78f, bottom - 6.dp.toPx()), stroke, cap = StrokeCap.Round)
+                drawCircle(ink, 3.dp.toPx(), Offset(size.width * 0.36f, bottom - 3.dp.toPx()))
+                drawCircle(ink, 3.dp.toPx(), Offset(size.width * 0.66f, bottom - 5.dp.toPx()))
+            }
+            "APP" -> {
+                val cell = 7.dp.toPx()
+                val gap = 3.dp.toPx()
+                val startX = (size.width - (cell * 2f + gap)) / 2f
+                val startY = (size.height - (cell * 2f + gap)) / 2f
+                for (row in 0..1) for (column in 0..1) {
+                    drawRect(ink, Offset(startX + column * (cell + gap), startY + row * (cell + gap)), Size(cell, cell), style = Stroke(stroke))
+                }
+            }
+            "PDF" -> {
+                drawRect(ink, Offset(left + 2.dp.toPx(), top), Size(right - left - 4.dp.toPx(), bottom - top), style = Stroke(stroke))
+                for (line in 0..2) {
+                    val y = size.height * (0.38f + line * 0.17f)
+                    drawLine(ink, Offset(size.width * 0.32f, y), Offset(size.width * 0.68f, y), stroke, cap = StrokeCap.Round)
+                }
+            }
+            else -> {
+                listOf(0.28f, 0.5f, 0.72f).forEach { x ->
+                    drawCircle(ink, 2.dp.toPx(), Offset(size.width * x, size.height * 0.5f))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun ShareTransferProgressCard(
