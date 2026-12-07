@@ -79,7 +79,7 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
     }
 
     Column(Modifier.fillMaxSize().background(Midnight).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("‹  LIBRARY", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        Text("‹  LIBRARY", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
         Text("AUDIO PLAYER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text(title, color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -95,13 +95,13 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
                     Text(formatTime(duration), color = Muted, fontSize = 10.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Button(onClick = { controller?.seekBack() }, colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("−15s") }
+                    Button(onClick = { controller?.seekBack() }, colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("−15s") }
                     Button(onClick = {
                         controller?.let { if (it.isPlaying) it.pause() else it.play() }
-                    }, enabled = controller != null, colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
+                    }, enabled = controller != null, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
                         Text(if (playing) "PAUSE" else "PLAY")
                     }
-                    Button(onClick = { controller?.seekForward() }, colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("+15s") }
+                    Button(onClick = { controller?.seekForward() }, colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("+15s") }
                 }
             }
         }
@@ -109,7 +109,7 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf(15, 30, 45, 60).forEach { minutes ->
                 Button(onClick = { timerMinutes = minutes; setSleepTimer(context, minutes) },
-                    colors = ButtonDefaults.buttonColors(containerColor = if (timerMinutes == minutes) Mint else Panel,
+                    colors = ButtonDefaults.buttonColors(containerColor = if (timerMinutes == minutes) Gold else Panel,
                         contentColor = if (timerMinutes == minutes) Midnight else White)) { Text("${minutes}m") }
             }
         }
