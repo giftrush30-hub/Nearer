@@ -14,8 +14,8 @@ internal data class ChatAttachmentRequest(
     val origin: ChatAttachmentOrigin
 ) {
     fun normalizedUriStrings(): List<String> = uriStrings
-        .map(String::trim)
-        .filter(String::isNotEmpty)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
         .distinct()
 }
 
