@@ -29,6 +29,17 @@ class LudoRoomAuthorityTest {
         assertNull(LudoRoomAuthority.apply(room, "peer-guest", 0L, LudoRoomAction(LudoRoomActionType.ROLL), Random(2)))
     }
 
+    @Test fun rejectsOversizedPeerIdsAndSequenceOverflow() {
+        assertNull(LudoRoomAuthority.create(
+            "room", "h".repeat(65), "guest", "Host", "Guest"
+        ))
+        val exhausted = room().copy(sequence = Long.MAX_VALUE)
+        assertNull(LudoRoomAuthority.apply(
+            exhausted, "peer-host", Long.MAX_VALUE,
+            LudoRoomAction(LudoRoomActionType.ROLL), Random(2)
+        ))
+    }
+
     @Test fun rejectsStaleSequenceAndMalformedAction() {
         val room = room()
         assertNull(LudoRoomAuthority.apply(room, "peer-host", 1L, LudoRoomAction(LudoRoomActionType.ROLL), Random(2)))
