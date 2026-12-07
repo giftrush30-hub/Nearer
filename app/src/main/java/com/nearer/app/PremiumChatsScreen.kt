@@ -740,6 +740,7 @@ internal fun PremiumChatsScreen(
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     Text(
                                                         when {
+                                                            message.deletedForEveryone && message.outgoing && message.deleteAcknowledgedAt <= 0L -> "Delete pending"
                                                             message.deletedForEveryone -> "Deleted"
                                                             message.outgoing && message.readAt > 0L -> "Read"
                                                             message.outgoing -> ChatDeliveryLabelPolicy.label(message.delivery)
