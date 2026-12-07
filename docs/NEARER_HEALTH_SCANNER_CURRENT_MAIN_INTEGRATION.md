@@ -64,3 +64,34 @@ A fresh full validation is required for the latest merge commit `afefefb`. The A
 - Temporary decrypted preview files are deleted when the preview closes or the screen is disposed; the encrypted original remains in the private vault until the user deletes it.
 - Audio recordings have a hard 20-second capture limit and encrypted in-app playback with temporary cache cleanup.
 - These changes require fresh CI on the latest commit. No emulator, APK build, or physical-device test is claimed.
+
+
+## Corrected live audit — 2026-12-07
+
+This section supersedes the older branch-count and main-sync statements above. The live comparison now shows this branch is **154 commits ahead and 19 commits behind** `main`; it is diverged and is not current with main.
+
+Current `main` has since received newer Studio work (freeze-frame capture and its planner/tests, audio-lane export coverage, Movie/Audio/Photo Studio home changes), Chats/onboarding fixes, and launcher/splash refinements. These changes must be retained during reconciliation.
+
+### Scanner overlap found on current main
+
+- `ScannerMotionAnalyzer.kt`, `ScannerObservationStore.kt`, and `ScannerReferenceMeasure.kt` exist on both branches with identical blob contents.
+- `ScannerMeasureScreen.kt`, `ScannerMotionScreen.kt`, and `ScannerObservationScreen.kt` exist on both branches but have different blob contents; compare behavior and keep the best compatible implementation rather than overwriting current main.
+- Current main has `ScannerHistoryStore.kt`; the integration branch has `ScannerHistory.kt`. Both define `ScannerHistoryEntry` and `ScannerHistoryStore` in the same package. They cannot simply be copied together: consolidate the versioned metadata and v1 migration behavior into one implementation, update all callers/tests, and remove the duplicate declaration.
+- The integration branch's full Scanner catalogue, camera/QR/document/colour/health/sound modules, workspace screen, and their tests are not yet present on current main. They still need a controlled integration.
+- `MainActivity.kt`, `app/build.gradle.kts`, and `AndroidManifest.xml` require a three-way reconciliation so current main's recent app/Studio changes survive while Scanner routes, CameraX and bundled face-guidance dependencies are added correctly.
+
+### Validation truth
+
+- Integration head at the time of this audit: `23619ce5f309a980a02839b1d54277303d7660a0`.
+- No Actions workflow run was returned for that exact head for either push or pull-request events.
+- Current main head `7519a2027a97fb9e20516c7f2e446a1ee93e3011` has a successful Android validation run. This is not validation of the Scanner branch.
+- PR #514 remains open, draft and unmerged. No unresolved review threads were returned.
+- No emulator testing, APK build, or physical-phone validation is claimed.
+
+### Required reconciliation sequence
+
+1. Start from the latest `main` and preserve all current Studio, Chats, onboarding, launcher and splash changes.
+2. Consolidate the duplicate Scanner history store into one schema-compatible implementation and update callers.
+3. Port the remaining Scanner modules, workspace navigation, manifest/dependencies and tests without duplicating the three identical Scanner files.
+4. Run exact-head Android JVM/manifest validation, Library SQLite/Robolectric validation and Word validation. Do not run emulator jobs.
+5. Keep PR #514 draft until those exact-head checks pass and the resulting diff has been reviewed.
