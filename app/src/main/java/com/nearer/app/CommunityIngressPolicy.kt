@@ -10,7 +10,7 @@ import org.json.JSONObject
 internal object CommunityIngressPolicy {
     private val groupTypes = setOf(
         "group_created", "group_join", "group_members", "group_message", "group_read_receipt", "group_removed",
-        "group_invite", "group_tool", "group_tool_vote", "group_tool_rsvp", "group_tool_close"
+        "group_invite", "group_tool", "group_tool_vote", "group_tool_rsvp", "group_tool_close", "group_message_delete"
     )
     private val ludoTypes = setOf(
         "ludo_invite", "ludo_accept", "ludo_reject", "ludo_action",
@@ -61,6 +61,9 @@ internal object CommunityIngressPolicy {
                 packet.optString("rsvpPeerId") == stableId && packet.optString("answer") in setOf("yes", "maybe", "no")
             "group_tool_close" -> packet.optString("code").matches(GROUP_CODE) &&
                 packet.optString("toolId").isNotBlank() && packet.optString("toolId").length <= 80 &&
+                packet.optString("actorPeerId") == stableId
+            "group_message_delete" -> packet.optString("code").matches(GROUP_CODE) &&
+                packet.optString("messageId").isNotBlank() && packet.optString("messageId").length <= 80 &&
                 packet.optString("actorPeerId") == stableId
             "group_members" -> {
                 val ids = packet.optJSONArray("memberPeerIds")
