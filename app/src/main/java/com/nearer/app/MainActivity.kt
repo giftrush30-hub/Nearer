@@ -1974,7 +1974,8 @@ class MainActivity : ComponentActivity() {
                 )
             ) ?: return@forEach
             if (transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))) {
-                sharedAfterQueue.add(peerId)
+                if (photoAllowed || aboutAllowed) sharedAfterQueue.add(peerId)
+                else sharedAfterQueue.remove(peerId)
             }
         }
         prefs.edit().putStringSet("profile_shared_peer_ids", sharedAfterQueue).commit()
