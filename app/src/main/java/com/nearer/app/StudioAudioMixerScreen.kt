@@ -302,6 +302,26 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
         Text("Bring your sound together.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Add a voice recording, beat or music. Each layer is one sound you can arrange and adjust before saving your finished mix.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Your sound, step by step", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("1" to "Add sound", "2" to "Arrange", "3" to "Mix", "4" to "Save").forEach { (number, label) ->
+                        Surface(color = Midnight, shape = RoundedCornerShape(11.dp), modifier = Modifier.weight(1f)) {
+                            Column(
+                                Modifier.padding(vertical = 9.dp, horizontal = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(number, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(label, color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                Text("A layer is one recording, instrument or sound. You can build a mix one layer at a time.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Your audio projects  ·  ${projects.size}/20", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Text(currentProject.name, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -321,7 +341,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Beat and timing guide", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Fine-tune your timing", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("${currentProject.bpm} BPM  ·  ${when (currentProject.beatDivision) { 1 -> "QUARTER NOTES"; 2 -> "EIGHTH NOTES"; else -> "SIXTEENTH NOTES" }}",
                     color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Slider(
@@ -353,7 +373,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text("SNAP TRACK STARTS TO GRID", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Line sounds up with the beat", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Text(if (currentProject.snapEnabled) "Track positions lock to the nearest grid line" else "Free positioning · no beat snapping",
                             color = Muted, fontSize = 9.sp)
                     }
@@ -366,7 +386,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                     )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Arrange your audio", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Arrange your sounds", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         StudioAudioTimelineViewportPolicy.ZOOM_LEVELS.forEach { zoom ->
                             Button(
@@ -425,7 +445,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
         Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your audio layers", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Sounds in this mix", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("${tracks.size}/8", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 if (tracks.isEmpty()) {
@@ -568,7 +588,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                     drawCircle(Color(0xFFFFC857), 4.dp.toPx(), Offset(startX, size.height / 2f))
                                     drawCircle(Color(0xFFFFC857), 4.dp.toPx(), Offset(endX, size.height / 2f))
                                 }
-                                Text("DRAG THE GOLD IN / OUT HANDLES TO TRIM · USE THE SLIDERS BELOW FOR PRECISION",
+                                Text("Move the gold handles to trim a sound. Use the sliders below for precise changes.",
                                     color = Muted, fontSize = 8.sp, lineHeight = 11.sp)
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -602,11 +622,11 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                                 }.padding(vertical = 5.dp)
                             )
                             if (effectsExpanded) {
-                                Text("LOW EQ  ·  ${track.lowGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("LOW TONE  ·  ${track.lowGainDb.toInt()} dB", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Slider(value = track.lowGainDb, onValueChange = { tracks[index] = track.copy(lowGainDb = it); exported = null }, valueRange = -12f..12f)
-                                Text("MID EQ  ·  ${track.midGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("MID TONE  ·  ${track.midGainDb.toInt()} dB", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Slider(value = track.midGainDb, onValueChange = { tracks[index] = track.copy(midGainDb = it); exported = null }, valueRange = -12f..12f)
-                                Text("HIGH EQ  ·  ${track.highGainDb.toInt()} dB", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("HIGH TONE  ·  ${track.highGainDb.toInt()} dB", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Slider(value = track.highGainDb, onValueChange = { tracks[index] = track.copy(highGainDb = it); exported = null }, valueRange = -12f..12f)
                                 Text("ROOM REVERB  ·  ${(track.reverbMix * 100).toInt()}%", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Slider(value = track.reverbMix, onValueChange = { tracks[index] = track.copy(reverbMix = it); exported = null }, valueRange = 0f..0.35f)
