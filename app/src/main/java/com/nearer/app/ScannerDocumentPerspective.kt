@@ -187,24 +187,28 @@ internal object ScannerDocumentPerspective {
         var maxSum = Int.MIN_VALUE
         var minDiff = Int.MAX_VALUE
         var maxDiff = Int.MIN_VALUE
+        var topLeft = 0 to 0
+        var topRight = 0 to 0
+        var bottomRight = 0 to 0
+        var bottomLeft = 0 to 0
         var brightCount = 0
         for (y in 0 until height) for (x in 0 until width) {
             if (gray[y * width + x] < threshold) continue
             brightCount++
             val sum = x + y
             val diff = x - y
-            minSum = min(minSum, sum)
-            maxSum = max(maxSum, sum)
-            minDiff = min(minDiff, diff)
-            maxDiff = max(maxDiff, diff)
+            if (sum < minSum) { minSum = sum; topLeft = x to y }
+            if (sum > maxSum) { maxSum = sum; bottomRight = x to y }
+            if (diff < minDiff) { minDiff = diff; bottomLeft = x to y }
+            if (diff > maxDiff) { maxDiff = diff; topRight = x to y }
         }
         val imageArea = width.toLong() * height
         if (brightCount < imageArea * 0.20 || brightCount > imageArea * 0.92) return null
         val corners = ScannerDocumentCorners(
-            topLeft = ((minSum - minDiff) / 2f) to ((minSum + minDiff) / 2f),
-            topRight = ((maxDiff + minSum) / 2f) to ((minSum - maxDiff) / 2f),
-            bottomRight = ((maxSum + maxDiff) / 2f) to ((maxSum - maxDiff) / 2f),
-            bottomLeft = ((maxSum - minDiff) / 2f) to ((maxSum + minDiff) / 2f)
+            topLeft = topLeft.first.toFloat() to topLeft.second.toFloat(),
+            topRight = topRight.first.toFloat() to topRight.second.toFloat(),
+            bottomRight = bottomRight.first.toFloat() to bottomRight.second.toFloat(),
+            bottomLeft = bottomLeft.first.toFloat() to bottomLeft.second.toFloat()
         )
         val points = listOf(corners.topLeft, corners.topRight, corners.bottomRight, corners.bottomLeft)
         if (points.any { it.first !in 0f..(width - 1).toFloat() || it.second !in 0f..(height - 1).toFloat() }) return null
