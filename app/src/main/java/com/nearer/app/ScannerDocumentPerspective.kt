@@ -41,7 +41,6 @@ internal object ScannerDocumentPerspective {
         val cosines = DoubleArray(THETA_STEPS) { cos(Math.toRadians(it.toDouble())) }
         val sines = DoubleArray(THETA_STEPS) { sin(Math.toRadians(it.toDouble())) }
         val edgePoints = ArrayList<Pair<Int, Int>>(width * height / 8)
-        var totalStrength = 0L
 
         for (y in 1 until height - 1 step 1) {
             for (x in 1 until width - 1 step 1) {
@@ -54,7 +53,6 @@ internal object ScannerDocumentPerspective {
                 val strength = abs(gx) + abs(gy)
                 if (strength >= 170) {
                     edgePoints += x to y
-                    totalStrength += strength
                 }
             }
         }
@@ -95,7 +93,7 @@ internal object ScannerDocumentPerspective {
         val horizontalLines = candidates(false)
         fun linePointX(line: Line): Double {
             val theta = Math.toRadians(line.theta.toDouble())
-            return line.rho / cos(theta).coerceAtLeast(0.0001)
+            return line.rho / cos(theta)
         }
         fun linePointY(line: Line): Double {
             val theta = Math.toRadians(line.theta.toDouble())
