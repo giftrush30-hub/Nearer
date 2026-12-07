@@ -11,6 +11,7 @@ The reliability work from PR #553 is merged into `main`. The follow-on Scanner b
 This follow-on batch adds:
 - On-device page boundary detection and four-corner perspective correction using bounded image processing and Android graphics APIs. Users explicitly start the correction and are asked to review the result. Manual trim remains available when detection fails.
 - Tests for page-edge detection, blank/invalid image rejection and perspective correction.
+- An interactive body map that opens the existing guided face, eye, mouth, skin/wound, movement and breathing observations. The map is a navigation aid, not a body scan or internal-organ analysis.
 - A private health timeline that compares the two latest user-saved manual breathing counts only. It reports the numerical difference without describing it as healthy, harmful or clinically meaningful.
 - Timestamps on private health notes and an explicit user-triggered text report export. Exported copies are written only to the destination the user chooses; they are outside the app's encrypted private storage and the UI warns the user to keep them private.
 - Off-main-thread encryption of saved health photos, duplicate-capture guards, camera lifecycle cleanup and bounds on private record/media reads and writes.
