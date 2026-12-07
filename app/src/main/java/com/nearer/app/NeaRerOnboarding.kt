@@ -10,9 +10,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,11 +32,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,7 +59,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -56,7 +72,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -68,18 +87,21 @@ import androidx.compose.ui.unit.sp
 
 private data class NeaRerAvatarChoice(
     val id: String, val glyph: String, val label: String, val tint: Color,
-    val skin: Color, val hair: Color, val outfit: Color, val hairStyle: Int
+    val skin: Color, val hair: Color, val outfit: Color,
+    val hairStyle: Int, val faceShape: Int, val eyeShape: Int, val accessory: Int
 )
 
+// Eight deliberately art-directed identities. IDs stay stable so existing saved profiles
+// keep their selected avatar after this visual refresh.
 private val NeaRerAvatarChoices = listOf(
-    NeaRerAvatarChoice("aurora", "✦", "Aurora", Color(0xFF285D91), Color(0xFFF0C8A6), Color(0xFF382A3C), Color(0xFFD7B65C), 0),
-    NeaRerAvatarChoice("spark", "✧", "Spark", Color(0xFF7655A5), Color(0xFF8F583F), Color(0xFF211E2B), Color(0xFF8B6EC5), 1),
-    NeaRerAvatarChoice("wave", "≈", "Wave", Color(0xFF247C88), Color(0xFFE4B18A), Color(0xFF1D3446), Color(0xFF4B9EA6), 2),
-    NeaRerAvatarChoice("sun", "☼", "Sunrise", Color(0xFF9A6A28), Color(0xFFA66B49), Color(0xFF2A1C17), Color(0xFFD78C3D), 3),
-    NeaRerAvatarChoice("orbit", "◉", "Orbit", Color(0xFF425C86), Color(0xFFD49B73), Color(0xFF39251F), Color(0xFF5678A9), 0),
-    NeaRerAvatarChoice("bloom", "❋", "Bloom", Color(0xFF9A5274), Color(0xFFF1C9B4), Color(0xFFB96E8C), Color(0xFFB45D83), 1),
-    NeaRerAvatarChoice("leaf", "❧", "Leaf", Color(0xFF47745A), Color(0xFF9A664A), Color(0xFF1D2922), Color(0xFF568A64), 2),
-    NeaRerAvatarChoice("star", "✴", "Starlight", Color(0xFF6B629D), Color(0xFFD8A17B), Color(0xFF3D2F5B), Color(0xFF8273C7), 3)
+    NeaRerAvatarChoice("aurora", "✦", "Aurora", Color(0xFF285D91), Color(0xFFF0C8A6), Color(0xFF382A3C), Color(0xFFD7B65C), 0, 0, 0, 1),
+    NeaRerAvatarChoice("spark", "✧", "Spark", Color(0xFF7655A5), Color(0xFF8F583F), Color(0xFF211E2B), Color(0xFF8B6EC5), 1, 1, 1, 2),
+    NeaRerAvatarChoice("wave", "≈", "Wave", Color(0xFF247C88), Color(0xFFE4B18A), Color(0xFF1D3446), Color(0xFF4B9EA6), 2, 2, 2, 3),
+    NeaRerAvatarChoice("sun", "☼", "Sunrise", Color(0xFF9A6A28), Color(0xFFA66B49), Color(0xFF2A1C17), Color(0xFFD78C3D), 3, 3, 0, 4),
+    NeaRerAvatarChoice("orbit", "◉", "Orbit", Color(0xFF425C86), Color(0xFFD49B73), Color(0xFF39251F), Color(0xFF5678A9), 4, 0, 2, 5),
+    NeaRerAvatarChoice("bloom", "❋", "Bloom", Color(0xFF9A5274), Color(0xFFF1C9B4), Color(0xFFB96E8C), Color(0xFFB45D83), 5, 1, 1, 6),
+    NeaRerAvatarChoice("leaf", "❧", "Leaf", Color(0xFF47745A), Color(0xFF9A664A), Color(0xFF1D2922), Color(0xFF568A64), 6, 2, 2, 7),
+    NeaRerAvatarChoice("star", "✴", "Starlight", Color(0xFF6B629D), Color(0xFFD8A17B), Color(0xFF3D2F5B), Color(0xFF8273C7), 7, 3, 0, 8)
 )
 
 
@@ -114,32 +136,581 @@ private fun NeaRerWelcomeArtwork() {
 }
 
 @Composable
-internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) {
+internal fun NeaRerAvatarBadge(
+    avatarId: String,
+    modifier: Modifier = Modifier,
+    animateMotion: Boolean = true
+) {
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
-    Canvas(modifier = modifier.clip(CircleShape).background(avatar.tint)) {
+    // Small, offline Compose animations: a natural blink, gentle breathing and a barely
+    // perceptible head sway. They pause automatically when this composable leaves composition.
+    val motion = rememberInfiniteTransition(label = "nearer-avatar-motion")
+    val avatarIndex = NeaRerAvatarChoices.indexOfFirst { it.id == avatarId }.coerceAtLeast(0)
+    val blinkCycle = 4_350 + (avatarIndex * 190)
+    // Keep animation state reads in the draw/layer phases. This avoids recomposing the
+    // onboarding/profile screen for every animation frame on entry-level devices.
+    val blinkState = if (animateMotion) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = blinkCycle
+                0f at 0
+                0f at (blinkCycle - 580)
+                1f at (blinkCycle - 490)
+                0f at (blinkCycle - 400)
+                0f at blinkCycle
+            }
+        ),
+        label = "avatar-blink-draw"
+    ) else remember { mutableStateOf(0f) }
+    val swayState = if (animateMotion) motion.animateFloat(
+        initialValue = -0.38f,
+        targetValue = 0.38f,
+        animationSpec = infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "avatar-sway-layer"
+    ) else remember { mutableStateOf(0f) }
+    val breathState = if (animateMotion) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "avatar-breath-draw"
+    ) else remember { mutableStateOf(0f) }
+    val gazeState = if (animateMotion) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 5_200
+                0f at 0
+                0f at 1_700
+                1f at 1_920
+                1f at 2_180
+                0f at 2_460
+                0f at 5_200
+            }
+        ),
+        label = "avatar-gaze"
+    ) else remember { mutableStateOf(0f) }
+    Canvas(
+        modifier = modifier
+            .graphicsLayer {
+                rotationZ = swayState.value
+                translationY = (breathState.value - 0.5f) * 0.8f
+            }
+            .clip(CircleShape)
+    ) {
+        val eyeOpen = 1f - (blinkState.value * 0.97f)
+        val breath = breathState.value
+        val gazeOffset = if (animateMotion) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
         val w = size.width
         val h = size.height
-        drawRoundRect(avatar.outfit, Offset(w * 0.08f, h * 0.70f), Size(w * 0.84f, h * 0.42f), CornerRadius(w * 0.28f, w * 0.28f))
-        drawRoundRect(avatar.skin, Offset(w * 0.43f, h * 0.54f), Size(w * 0.14f, h * 0.20f), CornerRadius(w * 0.04f, w * 0.04f))
-        drawCircle(avatar.hair, w * 0.275f, Offset(w * 0.5f, h * 0.39f))
-        drawCircle(avatar.skin, w * 0.205f, Offset(w * 0.5f, h * 0.405f))
-        drawArc(avatar.hair, 180f, 180f, true, Offset(w * 0.285f, h * 0.19f), Size(w * 0.43f, h * 0.42f))
+        val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
+        val skinShade = Color(
+            red = (avatar.skin.red * 0.78f).coerceAtLeast(0f),
+            green = (avatar.skin.green * 0.73f).coerceAtLeast(0f),
+            blue = (avatar.skin.blue * 0.70f).coerceAtLeast(0f)
+        )
+        val ink = Color(0xFF251F25)
+        val eyeColor = when (avatar.id) {
+            "aurora", "bloom" -> Color(0xFF4A6C70)
+            "spark", "star" -> Color(0xFF493C63)
+            "wave", "leaf" -> Color(0xFF4A5947)
+            else -> Color(0xFF62483B)
+        }
+        val cheekTint = Color(0xFFD77D79).copy(alpha = 0.16f)
+        val hairHighlight = Color.White.copy(alpha = 0.12f)
+
+        drawRect(brush = Brush.linearGradient(listOf(avatar.tint, avatar.tint.copy(red = (avatar.tint.red * 0.72f).coerceAtLeast(0f), green = (avatar.tint.green * 0.72f).coerceAtLeast(0f), blue = (avatar.tint.blue * 0.78f).coerceAtLeast(0f))), start = Offset(0f, 0f), end = Offset(w, h)))
+        drawCircle(Color.White.copy(alpha = 0.08f), w * 0.39f, Offset(w * 0.50f, h * 0.39f))
+        drawCircle(Color.White.copy(alpha = 0.045f), w * 0.31f, Offset(w * 0.50f, h * 0.39f))
+
+        // Shoulders and neck use a natural bust crop rather than toy-like blocks.
+        val shoulders = Path().apply {
+            moveTo(w * 0.02f, h)
+            cubicTo(w * 0.05f, h * 0.78f, w * 0.27f, h * 0.70f, w * 0.39f, h * 0.70f)
+            lineTo(w * 0.61f, h * 0.70f)
+            cubicTo(w * 0.77f, h * 0.70f, w * 0.96f, h * 0.80f, w * 0.99f, h)
+            close()
+        }
+        drawPath(shoulders, brush = Brush.verticalGradient(listOf(avatar.outfit.copy(red = (avatar.outfit.red + 0.10f).coerceAtMost(1f), green = (avatar.outfit.green + 0.10f).coerceAtMost(1f), blue = (avatar.outfit.blue + 0.10f).coerceAtMost(1f)), avatar.outfit, avatar.outfit.copy(red = (avatar.outfit.red * 0.72f), green = (avatar.outfit.green * 0.72f), blue = (avatar.outfit.blue * 0.72f))), startY = h * 0.70f, endY = h))
+        val lapel = Path().apply {
+            moveTo(w * 0.34f, h * 0.76f)
+            lineTo(w * 0.50f, h * 0.91f)
+            lineTo(w * 0.66f, h * 0.76f)
+            cubicTo(w * 0.60f, h * 0.73f, w * 0.40f, h * 0.73f, w * 0.34f, h * 0.76f)
+            close()
+        }
+        drawPath(lapel, Color.White.copy(alpha = 0.12f))
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.19f, h * 0.91f)
+                quadraticTo(w * 0.50f, h * 0.82f, w * 0.81f, h * 0.91f)
+            },
+            avatar.outfit.copy(alpha = 0.55f),
+            style = Stroke(width = w * 0.012f)
+        )
+
+        val neck = Path().apply {
+            moveTo(w * 0.41f, h * 0.58f)
+            lineTo(w * 0.59f, h * 0.58f)
+            lineTo(w * 0.62f, h * 0.76f)
+            cubicTo(w * 0.55f, h * 0.82f, w * 0.45f, h * 0.82f, w * 0.38f, h * 0.76f)
+            close()
+        }
+        drawPath(neck, skinShade)
+        drawOval(skinLight.copy(alpha = 0.45f), Offset(w * 0.43f, h * 0.61f), Size(w * 0.14f, h * 0.12f))
+
+        // Hair silhouette behind the face.
+        val hairBack = Path().apply {
+            when (avatar.hairStyle) {
+                // Neat cropped silhouette with a softly tapered nape.
+                0 -> {
+                    moveTo(w * 0.25f, h * 0.43f)
+                    cubicTo(w * 0.20f, h * 0.17f, w * 0.34f, h * 0.08f, w * 0.51f, h * 0.08f)
+                    cubicTo(w * 0.72f, h * 0.07f, w * 0.82f, h * 0.22f, w * 0.75f, h * 0.46f)
+                    lineTo(w * 0.69f, h * 0.60f)
+                    cubicTo(w * 0.64f, h * 0.66f, w * 0.60f, h * 0.60f, w * 0.61f, h * 0.55f)
+                    lineTo(w * 0.39f, h * 0.55f)
+                    cubicTo(w * 0.39f, h * 0.64f, w * 0.32f, h * 0.66f, w * 0.29f, h * 0.58f)
+                    close()
+                }
+                // Longer layered hair framing the jaw and shoulders.
+                1 -> {
+                    moveTo(w * 0.21f, h * 0.43f)
+                    cubicTo(w * 0.17f, h * 0.12f, w * 0.34f, h * 0.06f, w * 0.51f, h * 0.07f)
+                    cubicTo(w * 0.78f, h * 0.06f, w * 0.84f, h * 0.25f, w * 0.79f, h * 0.50f)
+                    lineTo(w * 0.82f, h * 0.77f)
+                    cubicTo(w * 0.73f, h * 0.83f, w * 0.68f, h * 0.68f, w * 0.67f, h * 0.61f)
+                    lineTo(w * 0.34f, h * 0.61f)
+                    cubicTo(w * 0.32f, h * 0.72f, w * 0.25f, h * 0.83f, w * 0.18f, h * 0.76f)
+                    lineTo(w * 0.24f, h * 0.48f)
+                    close()
+                }
+                // Natural textured coils, broad but softly rounded.
+                2 -> {
+                    moveTo(w * 0.22f, h * 0.47f)
+                    cubicTo(w * 0.15f, h * 0.24f, w * 0.21f, h * 0.08f, w * 0.38f, h * 0.09f)
+                    cubicTo(w * 0.42f, h * 0.01f, w * 0.58f, h * 0.02f, w * 0.62f, h * 0.09f)
+                    cubicTo(w * 0.80f, h * 0.08f, w * 0.86f, h * 0.25f, w * 0.77f, h * 0.48f)
+                    lineTo(w * 0.72f, h * 0.62f)
+                    cubicTo(w * 0.66f, h * 0.69f, w * 0.62f, h * 0.62f, w * 0.62f, h * 0.57f)
+                    lineTo(w * 0.38f, h * 0.57f)
+                    cubicTo(w * 0.36f, h * 0.67f, w * 0.29f, h * 0.69f, w * 0.27f, h * 0.59f)
+                    close()
+                }
+                // Soft tapered bob with a curved silhouette.
+                3 -> {
+                    moveTo(w * 0.22f, h * 0.43f)
+                    cubicTo(w * 0.18f, h * 0.13f, w * 0.35f, h * 0.06f, w * 0.52f, h * 0.07f)
+                    cubicTo(w * 0.78f, h * 0.08f, w * 0.84f, h * 0.26f, w * 0.78f, h * 0.53f)
+                    cubicTo(w * 0.75f, h * 0.68f, w * 0.67f, h * 0.72f, w * 0.63f, h * 0.59f)
+                    lineTo(w * 0.37f, h * 0.59f)
+                    cubicTo(w * 0.31f, h * 0.72f, w * 0.23f, h * 0.68f, w * 0.21f, h * 0.55f)
+                    close()
+                }
+                // Side-parted medium cut with extra crown volume.
+                4 -> {
+                    moveTo(w * 0.20f, h * 0.44f)
+                    cubicTo(w * 0.18f, h * 0.14f, w * 0.33f, h * 0.05f, w * 0.53f, h * 0.08f)
+                    cubicTo(w * 0.79f, h * 0.08f, w * 0.85f, h * 0.27f, w * 0.77f, h * 0.51f)
+                    lineTo(w * 0.70f, h * 0.62f)
+                    cubicTo(w * 0.64f, h * 0.64f, w * 0.63f, h * 0.57f, w * 0.63f, h * 0.53f)
+                    lineTo(w * 0.36f, h * 0.53f)
+                    cubicTo(w * 0.34f, h * 0.65f, w * 0.25f, h * 0.66f, w * 0.23f, h * 0.55f)
+                    close()
+                }
+                // Braided crown, with a wider gathered profile.
+                5 -> {
+                    moveTo(w * 0.20f, h * 0.44f)
+                    cubicTo(w * 0.18f, h * 0.20f, w * 0.30f, h * 0.09f, w * 0.44f, h * 0.10f)
+                    cubicTo(w * 0.50f, h * 0.01f, w * 0.66f, h * 0.06f, w * 0.69f, h * 0.14f)
+                    cubicTo(w * 0.84f, h * 0.22f, w * 0.83f, h * 0.39f, w * 0.77f, h * 0.53f)
+                    lineTo(w * 0.72f, h * 0.63f)
+                    lineTo(w * 0.28f, h * 0.63f)
+                    close()
+                }
+                // Short textured curls, rounded at the temples.
+                6 -> {
+                    moveTo(w * 0.22f, h * 0.46f)
+                    cubicTo(w * 0.14f, h * 0.27f, w * 0.20f, h * 0.08f, w * 0.39f, h * 0.10f)
+                    cubicTo(w * 0.46f, h * 0.01f, w * 0.59f, h * 0.03f, w * 0.65f, h * 0.11f)
+                    cubicTo(w * 0.83f, h * 0.12f, w * 0.86f, h * 0.31f, w * 0.77f, h * 0.48f)
+                    lineTo(w * 0.69f, h * 0.57f)
+                    lineTo(w * 0.31f, h * 0.57f)
+                    close()
+                }
+                // High ponytail profile, swept away from the face.
+                7 -> {
+                    moveTo(w * 0.23f, h * 0.45f)
+                    cubicTo(w * 0.19f, h * 0.19f, w * 0.32f, h * 0.08f, w * 0.49f, h * 0.10f)
+                    cubicTo(w * 0.64f, h * 0.00f, w * 0.82f, h * 0.09f, w * 0.82f, h * 0.25f)
+                    cubicTo(w * 0.87f, h * 0.42f, w * 0.78f, h * 0.54f, w * 0.73f, h * 0.60f)
+                    lineTo(w * 0.30f, h * 0.60f)
+                    close()
+                }
+                // High gathered style with visible crown volume.
+                else -> {
+                    moveTo(w * 0.24f, h * 0.44f)
+                    cubicTo(w * 0.19f, h * 0.19f, w * 0.31f, h * 0.10f, w * 0.43f, h * 0.12f)
+                    cubicTo(w * 0.42f, h * 0.00f, w * 0.61f, h * 0.00f, w * 0.64f, h * 0.12f)
+                    cubicTo(w * 0.80f, h * 0.13f, w * 0.83f, h * 0.28f, w * 0.76f, h * 0.49f)
+                    lineTo(w * 0.71f, h * 0.63f)
+                    cubicTo(w * 0.66f, h * 0.70f, w * 0.62f, h * 0.62f, w * 0.62f, h * 0.56f)
+                    lineTo(w * 0.38f, h * 0.56f)
+                    cubicTo(w * 0.35f, h * 0.66f, w * 0.29f, h * 0.68f, w * 0.27f, h * 0.59f)
+                    close()
+                }
+            }
+        }
+        drawPath(hairBack, avatar.hair)
+
+        // Ears sit behind the face and remain visible at the sides.
+        drawOval(skinShade, Offset(w * 0.245f, h * 0.39f), Size(w * 0.12f, h * 0.17f))
+        drawOval(skinShade, Offset(w * 0.635f, h * 0.39f), Size(w * 0.12f, h * 0.17f))
+        drawOval(avatar.skin, Offset(w * 0.27f, h * 0.40f), Size(w * 0.075f, h * 0.13f))
+        drawOval(avatar.skin, Offset(w * 0.655f, h * 0.40f), Size(w * 0.075f, h * 0.13f))
+
+        val jawWidth = when (avatar.faceShape) {
+            1 -> 0.150f
+            2 -> 0.142f
+            3 -> 0.130f
+            else -> 0.125f
+        }
+        val face = Path().apply {
+            moveTo(w * 0.29f, h * 0.30f)
+            cubicTo(w * 0.32f, h * 0.17f, w * 0.68f, h * 0.17f, w * 0.71f, h * 0.30f)
+            lineTo(w * (0.50f + jawWidth), h * 0.51f)
+            cubicTo(w * (0.50f + jawWidth * 0.78f), h * 0.62f, w * 0.56f, h * 0.67f, w * 0.50f, h * 0.68f)
+            cubicTo(w * 0.44f, h * 0.67f, w * (0.50f - jawWidth * 0.78f), h * 0.62f, w * (0.50f - jawWidth), h * 0.51f)
+            close()
+        }
+        drawPath(face, brush = Brush.verticalGradient(listOf(skinLight, avatar.skin, skinShade), startY = h * 0.22f, endY = h * 0.70f))
+        drawOval(Color.White.copy(alpha = 0.075f), Offset(w * 0.37f, h * 0.29f), Size(w * 0.24f, h * 0.27f))
+        drawOval(skinShade.copy(alpha = 0.12f), Offset(w * 0.32f, h * 0.49f), Size(w * 0.12f, h * 0.12f))
+        drawOval(skinShade.copy(alpha = 0.12f), Offset(w * 0.56f, h * 0.49f), Size(w * 0.12f, h * 0.12f))
+
+        // Hairline and fringe vary by the saved avatar choice.
         when (avatar.hairStyle) {
+            0 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.27f, h * 0.38f)
+                    cubicTo(w * 0.24f, h * 0.14f, w * 0.40f, h * 0.08f, w * 0.54f, h * 0.12f)
+                    cubicTo(w * 0.72f, h * 0.12f, w * 0.77f, h * 0.25f, w * 0.70f, h * 0.40f)
+                    cubicTo(w * 0.64f, h * 0.31f, w * 0.58f, h * 0.28f, w * 0.50f, h * 0.30f)
+                    cubicTo(w * 0.41f, h * 0.31f, w * 0.34f, h * 0.35f, w * 0.27f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
             1 -> {
-                drawRoundRect(avatar.hair, Offset(w * 0.22f, h * 0.34f), Size(w * 0.12f, h * 0.40f), CornerRadius(w * 0.08f, w * 0.08f))
-                drawRoundRect(avatar.hair, Offset(w * 0.66f, h * 0.34f), Size(w * 0.12f, h * 0.40f), CornerRadius(w * 0.08f, w * 0.08f))
+                val fringe = Path().apply {
+                    moveTo(w * 0.27f, h * 0.40f)
+                    cubicTo(w * 0.23f, h * 0.14f, w * 0.40f, h * 0.08f, w * 0.55f, h * 0.12f)
+                    cubicTo(w * 0.74f, h * 0.15f, w * 0.76f, h * 0.31f, w * 0.70f, h * 0.40f)
+                    cubicTo(w * 0.61f, h * 0.30f, w * 0.60f, h * 0.22f, w * 0.54f, h * 0.21f)
+                    cubicTo(w * 0.47f, h * 0.31f, w * 0.37f, h * 0.32f, w * 0.27f, h * 0.40f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
             }
             2 -> {
-                drawCircle(avatar.hair, w * 0.10f, Offset(w * 0.29f, h * 0.34f))
-                drawCircle(avatar.hair, w * 0.10f, Offset(w * 0.71f, h * 0.34f))
-                drawCircle(avatar.hair, w * 0.09f, Offset(w * 0.38f, h * 0.20f))
-                drawCircle(avatar.hair, w * 0.09f, Offset(w * 0.62f, h * 0.20f))
+                val fringe = Path().apply {
+                    moveTo(w * 0.28f, h * 0.39f)
+                    cubicTo(w * 0.27f, h * 0.15f, w * 0.40f, h * 0.10f, w * 0.52f, h * 0.12f)
+                    cubicTo(w * 0.69f, h * 0.11f, w * 0.75f, h * 0.25f, w * 0.71f, h * 0.40f)
+                    cubicTo(w * 0.63f, h * 0.30f, w * 0.57f, h * 0.28f, w * 0.50f, h * 0.29f)
+                    cubicTo(w * 0.40f, h * 0.29f, w * 0.34f, h * 0.34f, w * 0.28f, h * 0.39f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+                for (i in 0..5) {
+                    val x = w * (0.30f + i * 0.075f)
+                    drawLine(hairHighlight, Offset(x, h * 0.20f), Offset(x + w * 0.025f, h * 0.32f), strokeWidth = w * 0.012f)
+                }
             }
-            3 -> drawRoundRect(avatar.hair, Offset(w * 0.30f, h * 0.18f), Size(w * 0.40f, h * 0.15f), CornerRadius(w * 0.08f, w * 0.08f))
+            4 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.25f, h * 0.38f)
+                    cubicTo(w * 0.22f, h * 0.15f, w * 0.38f, h * 0.07f, w * 0.55f, h * 0.11f)
+                    cubicTo(w * 0.75f, h * 0.13f, w * 0.78f, h * 0.27f, w * 0.69f, h * 0.39f)
+                    cubicTo(w * 0.60f, h * 0.29f, w * 0.47f, h * 0.28f, w * 0.25f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            5 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.25f, h * 0.39f)
+                    cubicTo(w * 0.22f, h * 0.14f, w * 0.38f, h * 0.08f, w * 0.53f, h * 0.11f)
+                    cubicTo(w * 0.72f, h * 0.12f, w * 0.77f, h * 0.28f, w * 0.70f, h * 0.40f)
+                    cubicTo(w * 0.63f, h * 0.29f, w * 0.59f, h * 0.27f, w * 0.50f, h * 0.29f)
+                    cubicTo(w * 0.40f, h * 0.30f, w * 0.32f, h * 0.34f, w * 0.25f, h * 0.39f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+                for (i in 0..4) {
+                    val x = w * (0.34f + i * 0.07f)
+                    drawArc(hairHighlight, 190f, 95f, false, Offset(x, h * 0.19f), Size(w * 0.05f, h * 0.09f), style = Stroke(width = w * 0.008f))
+                }
+            }
+            6 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.24f, h * 0.40f)
+                    cubicTo(w * 0.22f, h * 0.17f, w * 0.39f, h * 0.08f, w * 0.53f, h * 0.12f)
+                    cubicTo(w * 0.72f, h * 0.11f, w * 0.78f, h * 0.26f, w * 0.72f, h * 0.41f)
+                    cubicTo(w * 0.63f, h * 0.29f, w * 0.40f, h * 0.29f, w * 0.24f, h * 0.40f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            7 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.27f, h * 0.38f)
+                    cubicTo(w * 0.24f, h * 0.15f, w * 0.41f, h * 0.09f, w * 0.55f, h * 0.12f)
+                    cubicTo(w * 0.73f, h * 0.14f, w * 0.77f, h * 0.25f, w * 0.69f, h * 0.38f)
+                    cubicTo(w * 0.61f, h * 0.29f, w * 0.43f, h * 0.29f, w * 0.27f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            else -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.29f, h * 0.38f)
+                    cubicTo(w * 0.27f, h * 0.17f, w * 0.40f, h * 0.11f, w * 0.51f, h * 0.13f)
+                    cubicTo(w * 0.66f, h * 0.11f, w * 0.74f, h * 0.22f, w * 0.71f, h * 0.38f)
+                    cubicTo(w * 0.61f, h * 0.29f, w * 0.42f, h * 0.30f, w * 0.29f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
         }
-        drawCircle(Color(0xFF292532), w * 0.018f, Offset(w * 0.43f, h * 0.41f))
-        drawCircle(Color(0xFF292532), w * 0.018f, Offset(w * 0.57f, h * 0.41f))
-        drawLine(Color(0xFF8B4F4A), Offset(w * 0.46f, h * 0.51f), Offset(w * 0.54f, h * 0.51f), strokeWidth = w * 0.012f)
+
+        // Character-specific hair accents create visibly different silhouettes at avatar size.
+        when (avatar.hairStyle) {
+            1 -> {
+                // Long, softly tapered side locks.
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.255f, h * 0.34f)
+                        cubicTo(w * 0.22f, h * 0.49f, w * 0.22f, h * 0.66f, w * 0.18f, h * 0.77f)
+                        quadraticTo(w * 0.30f, h * 0.74f, w * 0.32f, h * 0.57f)
+                        close()
+                    },
+                    avatar.hair
+                )
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.745f, h * 0.34f)
+                        cubicTo(w * 0.78f, h * 0.49f, w * 0.78f, h * 0.66f, w * 0.82f, h * 0.77f)
+                        quadraticTo(w * 0.70f, h * 0.74f, w * 0.68f, h * 0.57f)
+                        close()
+                    },
+                    avatar.hair
+                )
+            }
+            2 -> {
+                // Small overlapping coils, kept inside the crown so they read as natural texture.
+                for (i in 0..6) {
+                    val x = w * (0.29f + i * 0.07f)
+                    val y = if (i % 2 == 0) h * 0.16f else h * 0.115f
+                    drawCircle(avatar.hair, w * 0.047f, Offset(x, y))
+                    drawArc(
+                        hairHighlight,
+                        startAngle = 205f,
+                        sweepAngle = 105f,
+                        useCenter = false,
+                        topLeft = Offset(x - w * 0.034f, y - w * 0.034f),
+                        size = Size(w * 0.068f, w * 0.068f),
+                        style = Stroke(width = w * 0.008f)
+                    )
+                }
+            }
+            3 -> {
+                // A gathered crown bun and a refined hairline.
+                drawCircle(avatar.hair, w * 0.105f, Offset(w * 0.57f, h * 0.075f))
+                drawCircle(hairHighlight, w * 0.052f, Offset(w * 0.55f, h * 0.045f))
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.29f, h * 0.37f)
+                        quadraticTo(w * 0.40f, h * 0.28f, w * 0.50f, h * 0.30f)
+                        quadraticTo(w * 0.61f, h * 0.27f, w * 0.71f, h * 0.37f)
+                    },
+                    hairHighlight.copy(alpha = 0.85f),
+                    style = Stroke(width = w * 0.012f)
+                )
+            }
+            else -> {
+                // A side-swept part and soft highlight on the short style.
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.35f, h * 0.19f)
+                        cubicTo(w * 0.43f, h * 0.13f, w * 0.55f, h * 0.13f, w * 0.65f, h * 0.20f)
+                    },
+                    hairHighlight,
+                    style = Stroke(width = w * 0.012f)
+                )
+            }
+        }
+
+        // Individually art-directed hairline accents for the expanded eight-style set.
+        when (avatar.hairStyle) {
+            4 -> {
+                drawPath(Path().apply { moveTo(w * 0.31f, h * 0.19f); quadraticTo(w * 0.47f, h * 0.12f, w * 0.68f, h * 0.22f) }, hairHighlight, style = Stroke(width = w * 0.012f))
+            }
+            5 -> {
+                for (i in 0..5) {
+                    val x = w * (0.30f + i * 0.075f)
+                    drawCircle(hairHighlight, w * 0.018f, Offset(x, h * 0.13f + (i % 2) * h * 0.018f))
+                }
+            }
+            6 -> {
+                for (i in 0..5) {
+                    val x = w * (0.28f + i * 0.075f)
+                    drawArc(hairHighlight, 190f, 135f, false, Offset(x, h * 0.12f), Size(w * 0.06f, h * 0.08f), style = Stroke(width = w * 0.009f))
+                }
+            }
+            7 -> {
+                drawPath(Path().apply { moveTo(w * 0.33f, h * 0.18f); cubicTo(w * 0.45f, h * 0.10f, w * 0.57f, h * 0.12f, w * 0.68f, h * 0.20f) }, hairHighlight, style = Stroke(width = w * 0.014f))
+            }
+        }
+
+        // Quiet, carefully placed facial details keep the portraits mature and readable.
+        val eyeHalfHeight = h * (when (avatar.eyeShape) { 1 -> 0.037f; 2 -> 0.025f; else -> 0.032f }) * eyeOpen
+        val eyeTilt = when (avatar.eyeShape) {
+            1 -> -h * 0.0045f
+            2 -> h * 0.0035f
+            else -> 0f
+        }
+        val leftEye = Path().apply {
+            moveTo(w * 0.385f, h * 0.435f)
+            cubicTo(w * 0.405f, h * 0.435f - eyeHalfHeight + eyeTilt, w * 0.455f, h * 0.435f - eyeHalfHeight - eyeTilt, w * 0.475f, h * 0.435f)
+            cubicTo(w * 0.455f, h * 0.435f + eyeHalfHeight, w * 0.405f, h * 0.435f + eyeHalfHeight, w * 0.385f, h * 0.435f)
+            close()
+        }
+        val rightEye = Path().apply {
+            moveTo(w * 0.525f, h * 0.435f)
+            cubicTo(w * 0.545f, h * 0.435f - eyeHalfHeight - eyeTilt, w * 0.595f, h * 0.435f - eyeHalfHeight + eyeTilt, w * 0.615f, h * 0.435f)
+            cubicTo(w * 0.595f, h * 0.435f + eyeHalfHeight, w * 0.545f, h * 0.435f + eyeHalfHeight, w * 0.525f, h * 0.435f)
+            close()
+        }
+        drawPath(leftEye, Color(0xFFFFF5EA))
+        drawPath(rightEye, Color(0xFFFFF5EA))
+        val irisSize = if (avatar.eyeShape == 1) 0.015f else 0.013f
+        drawCircle(eyeColor, w * irisSize * eyeOpen, Offset(w * 0.438f + gazeOffset, h * 0.436f))
+        drawCircle(eyeColor, w * irisSize * eyeOpen, Offset(w * 0.562f + gazeOffset, h * 0.436f))
+        if (eyeOpen > 0.18f) {
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.442f + gazeOffset, h * 0.431f))
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.566f + gazeOffset, h * 0.431f))
+        }
+
+        // Small, distinct accessories are rendered as part of the portrait, not emoji overlays.
+        when (avatar.accessory) {
+            1 -> {
+                drawCircle(Color(0xFFE9C77C), w * 0.019f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFE9C77C), w * 0.019f, Offset(w * 0.715f, h * 0.55f))
+            }
+            2 -> {
+                drawCircle(Color(0xFFD9B8F4), w * 0.022f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFD9B8F4), w * 0.022f, Offset(w * 0.715f, h * 0.55f))
+            }
+            3 -> {
+                drawCircle(Color(0xFFE8C98D), w * 0.013f, Offset(w * 0.50f, h * 0.565f))
+                drawCircle(Color(0xFFB9E0DC), w * 0.009f, Offset(w * 0.50f, h * 0.565f))
+            }
+            4 -> {
+                drawPath(Path().apply { moveTo(w * 0.47f, h * 0.075f); quadraticTo(w * 0.50f, h * 0.04f, w * 0.53f, h * 0.075f) }, Color(0xFFE7C477), style = Stroke(width = w * 0.018f))
+            }
+            5 -> {
+                drawCircle(Color(0xFFE5C17D), w * 0.016f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFE5C17D), w * 0.016f, Offset(w * 0.715f, h * 0.55f))
+                drawLine(Color(0xFFE5C17D), Offset(w * 0.285f, h * 0.55f), Offset(w * 0.285f, h * 0.59f), w * 0.006f)
+                drawLine(Color(0xFFE5C17D), Offset(w * 0.715f, h * 0.55f), Offset(w * 0.715f, h * 0.59f), w * 0.006f)
+            }
+            6 -> {
+                drawCircle(Color(0xFFE8B7C9), w * 0.021f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFE8B7C9), w * 0.021f, Offset(w * 0.715f, h * 0.55f))
+            }
+            7 -> {
+                drawCircle(Color(0xFFB8D2B6), w * 0.015f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFB8D2B6), w * 0.015f, Offset(w * 0.715f, h * 0.55f))
+            }
+            8 -> {
+                drawCircle(Color(0xFFE9C77C), w * 0.016f, Offset(w * 0.50f, h * 0.56f))
+            }
+        }
+
+        // Slightly different brow shapes stop the set from feeling like one face recoloured.
+        val browLift = when (avatar.faceShape) {
+            1 -> 0.370f
+            2 -> 0.388f
+            3 -> 0.382f
+            else -> 0.378f
+        }
+        val brows = Path().apply {
+            moveTo(w * 0.38f, h * 0.405f)
+            quadraticTo(w * 0.43f, h * browLift, w * 0.48f, h * 0.405f)
+            moveTo(w * 0.52f, h * 0.405f)
+            quadraticTo(w * 0.57f, h * browLift, w * 0.62f, h * 0.405f)
+        }
+        drawPath(brows, avatar.hair.copy(alpha = 0.88f), style = Stroke(width = w * 0.014f))
+        val nose = Path().apply {
+            moveTo(w * 0.50f, h * 0.445f)
+            quadraticTo(w * 0.485f, h * 0.49f, w * 0.50f, h * 0.50f)
+        }
+        drawPath(nose, skinShade.copy(alpha = 0.72f), style = Stroke(width = w * 0.009f))
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.505f, h * 0.454f)
+                quadraticTo(w * 0.512f, h * 0.478f, w * 0.505f, h * 0.490f)
+            },
+            skinLight.copy(alpha = 0.52f),
+            style = Stroke(width = w * 0.008f)
+        )
+        drawLine(skinShade.copy(alpha = 0.65f), Offset(w * 0.485f, h * 0.505f), Offset(w * 0.50f, h * 0.508f), strokeWidth = w * 0.006f)
+        // Gentle cheek warmth gives the faces a little life without a glossy toy finish.
+        drawOval(cheekTint, Offset(w * 0.345f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
+        drawOval(cheekTint, Offset(w * 0.57f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
+        val smileDepth = when (avatar.faceShape) {
+            1 -> 0.558f
+            2 -> 0.548f
+            3 -> 0.551f
+            else -> 0.553f
+        }
+        val smile = Path().apply {
+            moveTo(w * 0.455f, h * 0.540f)
+            quadraticTo(w * 0.50f, h * (smileDepth + breath * 0.003f), w * 0.545f, h * 0.540f)
+        }
+        drawPath(smile, Color(0xFF9B4F55).copy(alpha = 0.92f), style = Stroke(width = w * 0.012f))
+        drawOval(
+            Color(0xFFB96C70).copy(alpha = 0.18f),
+            Offset(w * 0.465f, h * 0.535f),
+            Size(w * 0.07f, h * 0.022f)
+        )
+        drawLine(Color(0xFFFFD8C9).copy(alpha = 0.78f), Offset(w * 0.475f, h * 0.538f), Offset(w * 0.525f, h * 0.538f), strokeWidth = w * 0.004f)
+
+        // A soft highlight and small accessories add personality without clutter.
+        drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.35f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
+        drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.58f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
+        if (avatar.hairStyle == 1 || avatar.hairStyle == 3) {
+            drawCircle(Color(0xFFFFD36A), w * 0.018f, Offset(w * 0.285f, h * 0.55f))
+            drawCircle(Color(0xFFFFD36A), w * 0.018f, Offset(w * 0.715f, h * 0.55f))
+        }
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.36f, h * 0.77f)
+                quadraticTo(w * 0.50f, h * 0.83f, w * 0.64f, h * 0.77f)
+            },
+            Color.White.copy(alpha = 0.14f),
+            style = Stroke(width = w * 0.009f)
+        )
+        // Restrained champagne-gold rim ties the portrait back to NeaRer's royal identity.
+        drawCircle(
+            color = Color(0x99E6C779),
+            radius = w * 0.485f,
+            center = Offset(w * 0.5f, h * 0.5f),
+            style = Stroke(width = w * 0.012f)
+        )
     }
 }
 
@@ -212,6 +783,7 @@ internal fun NeaRerOnboarding(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    var idCopied by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(0) }
     var questionIndex by remember { mutableStateOf(0) }
     BackHandler(enabled = page > 0) {
@@ -260,25 +832,44 @@ internal fun NeaRerOnboarding(
         // Android's native sans-serif (Roboto on Android) keeps the clean, familiar reading feel.
         CompositionLocalProvider(LocalTextStyle provides NeaRerTypography.Body) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 26.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Nea", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Text("R", color = Color(0xFFFFD12D), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Text("er", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.weight(1f))
-                Text("LET’S GET TO KNOW YOU", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            }
-            Spacer(Modifier.height(28.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                pages.forEachIndexed { index, _ ->
-                    Box(modifier = Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (index <= page) Color(0xFFFFD12D) else Color(0xFF26374D)))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.nearer_logo),
+                        contentDescription = "NeaRer",
+                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                    )
+                    Text(
+                        text = buildAnnotatedString {
+                            append("Nea")
+                            withStyle(SpanStyle(color = Color(0xFFFFD12D))) { append("R") }
+                            append("er")
+                        },
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.6).sp
+                    )
+                }
+                Surface(color = Color(0xFF1B304B), shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334A67))) {
+                    Text("YOUR SPACE STARTS HERE", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFFB9CBE1), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.45.sp)
                 }
             }
-            Spacer(Modifier.height(26.dp))
-            Text("STEP ${page + 1} OF ${pages.size}", color = Color(0xFFFFD12D), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(22.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                pages.forEachIndexed { index, _ ->
+                    Box(modifier = Modifier.weight(1f).height(if (index == page) 6.dp else 4.dp).clip(CircleShape).background(if (index <= page) Color(0xFFFFD12D) else Color(0xFF26374D)))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("STEP ${page + 1} OF ${pages.size}", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(pages[page].uppercase(), color = Color(0xFF8195AF), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            }
+            Spacer(Modifier.height(22.dp))
             Text(
                 when (page) {
                     0 -> "Hey there! 👋 Welcome to NeaRer."
@@ -287,7 +878,7 @@ internal fun NeaRerOnboarding(
                     3 -> "Let’s add your look! 🎨"
                     else -> "You’re all set! 🎉"
                 },
-                color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 35.sp, letterSpacing = (-0.5).sp
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -305,40 +896,62 @@ internal fun NeaRerOnboarding(
             when (page) {
                 0 -> {
                     Box(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF142A45)).padding(vertical = 30.dp, horizontal = 20.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF1B3554), Color(0xFF13243A), Color(0xFF1B2D45)))).border(1.dp, Color(0xFF38516E), RoundedCornerShape(28.dp)).padding(vertical = 26.dp, horizontal = 20.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer logo", modifier = Modifier.size(76.dp).clip(RoundedCornerShape(20.dp)))
-                            Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            Image(painterResource(R.drawable.nearer_logo), contentDescription = "NeaRer logo", modifier = Modifier.size(82.dp).clip(RoundedCornerShape(22.dp)))
+                            Text("NeaRer", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
                             NeaRerWelcomeArtwork()
-                            Text("ONE APP, MANY POSSIBILITIES", color = Color(0xFFFFD12D), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Chat 💬  Share 📁  Create 🎬  Play 🎮  Learn 📚", color = Color(0xFFB9CBE1), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
+                            Text("YOUR PEOPLE. YOUR WORLD.", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                            Text("Chat, share, create, play and learn — all in one place.", color = Color(0xFFD0DCEC), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+                            Surface(color = Color(0xFF0F2034).copy(alpha = 0.72f), shape = RoundedCornerShape(50)) {
+                                Text("BUILT TO KEEP YOU CONNECTED, EVEN OFFLINE", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Color(0xFF9FB2CC), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
+                            }
                         }
                     }
                 }
                 1 -> {
-                    OutlinedTextField(
-                        value = displayName,
-                        onValueChange = { displayName = it.take(40) },
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Your display name") },
-                        placeholder = { Text("e.g. Gift, Daniel, Zee…") },
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = optionalPhoneNumber,
-                        onValueChange = { value -> optionalPhoneNumber = value.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' || it == '(' || it == ')' }.take(24) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Phone number (optional)") },
-                        placeholder = { Text("e.g. +234 800 000 0000") },
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Your phone number is optional and stays private on this device. Your NeaRer ID remains your main identity.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center)
+                        color = Color(0xFF172A43),
+                        shape = RoundedCornerShape(24.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF304762))
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                            Text("YOUR PROFILE", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                            Text("Start with the name people know you by.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
+                            OutlinedTextField(
+                                value = displayName,
+                                onValueChange = { displayName = it.take(24) },
+                                modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                singleLine = true,
+                                label = { Text("Display name") },
+                                placeholder = { Text("e.g. Gift, Daniel, Zee…") },
+                                supportingText = {
+                                    Text(
+                                        "${cleanName.length}/24",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = TextAlign.End,
+                                        color = Color(0xFF9FB2CC)
+                                    )
+                                },
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            OutlinedTextField(
+                                value = optionalPhoneNumber,
+                                onValueChange = { value -> optionalPhoneNumber = value.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' || it == '(' || it == ')' }.take(24) },
+                                modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                singleLine = true,
+                                label = { Text("Phone number (optional)") },
+                                placeholder = { Text("e.g. +234 800 000 0000") },
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            Text("You can leave the phone number blank. Your NeaRer ID is your main identity, and this number stays private on this device.", color = Color(0xFF9FB2CC), fontSize = 11.sp, lineHeight = 17.sp)
+                        }
+                    }
                 }
                 2 -> {
                     val question = NeaRerOnboardingQuestions[questionIndex]
@@ -357,18 +970,42 @@ internal fun NeaRerOnboarding(
                                 Text(if (question.id == "interests") "Pick as many as you like." else "Choose the one that feels most like you.", color = Color(0xFFB9CBE1), fontSize = 12.sp)
                                 Text("Take your time. You can skip this if you like. 💛", color = Color(0xFF8195AF), fontSize = 11.sp)
                                 question.options.chunked(2).forEach { optionRow ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                                         optionRow.forEach { option ->
-                                            FilterChip(
-                                                selected = option in selectedOptions,
-                                                onClick = {
-                                                    val updated = updateNeaRerOnboardingSelection(question.id, selectedOptions, option)
-                                                    if (updated.isEmpty()) answers.remove(question.id)
-                                                    else answers[question.id] = updated.joinToString(" | ")
-                                                },
-                                                label = { Text(option, fontSize = 11.sp) },
+                                            val isSelected = option in selectedOptions
+                                            Row(
                                                 modifier = Modifier.weight(1f)
-                                            )
+                                                    .height(54.dp)
+                                                    .clip(RoundedCornerShape(15.dp))
+                                                    .background(if (isSelected) Color(0xFF493D24) else Color(0xFF1A2B42))
+                                                    .border(1.dp, if (isSelected) Color(0xFFFFD12D) else Color(0xFF304762), RoundedCornerShape(15.dp))
+                                                    .semantics { selected = isSelected }
+                                                    .clickable(role = Role.Button) {
+                                                        val updated = updateNeaRerOnboardingSelection(question.id, selectedOptions, option)
+                                                        if (updated.isEmpty()) answers.remove(question.id)
+                                                        else answers[question.id] = updated.joinToString(" | ")
+                                                    }
+                                                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    option,
+                                                    modifier = Modifier.weight(1f),
+                                                    color = if (isSelected) Color(0xFFFFE39A) else Color(0xFFDCE7F5),
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 16.sp,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                                )
+                                                if (isSelected) {
+                                                    Box(
+                                                        modifier = Modifier.padding(start = 5.dp).size(19.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text("✓", color = Color(0xFF17263A), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                                    }
+                                                }
+                                            }
                                         }
                                         if (optionRow.size == 1) Spacer(Modifier.weight(1f))
                                     }
@@ -392,16 +1029,29 @@ internal fun NeaRerOnboarding(
                     NeaRerAvatarChoices.chunked(4).forEach { rowChoices ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             rowChoices.forEach { choice ->
+                                val isSelected = avatarId == choice.id && photoUri == null
                                 Column(
-                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                                        .background(if (avatarId == choice.id && photoUri == null) Color(0xFF263D5B) else Color(0xFF17263A))
-                                        .semantics { selected = avatarId == choice.id && photoUri == null }
-                                        .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }.padding(vertical = 10.dp),
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                        .background(if (isSelected) Color(0xFF263D5B) else Color(0xFF17263A))
+                                        .border(1.dp, if (isSelected) Color(0xFFFFD12D) else Color(0xFF2B3D55), RoundedCornerShape(16.dp))
+                                        .semantics { selected = isSelected }
+                                        .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }
+                                        .padding(vertical = 11.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    NeaRerAvatarBadge(choice.id, Modifier.size(48.dp))
-                                    Spacer(Modifier.height(5.dp))
-                                    Text(choice.label, color = Color(0xFFDCE7F5), fontSize = 10.sp)
+                                    Box(contentAlignment = Alignment.TopEnd) {
+                                        NeaRerAvatarBadge(choice.id, Modifier.size(52.dp), animateMotion = false)
+                                        if (isSelected) {
+                                            Box(
+                                                modifier = Modifier.padding(1.dp).size(17.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("✓", color = Color(0xFF17263A), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(choice.label, color = if (isSelected) Color(0xFFFFE39A) else Color(0xFFDCE7F5), fontSize = 10.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
                                 }
                             }
                         }
@@ -412,7 +1062,7 @@ internal fun NeaRerOnboarding(
                 }
                 4 -> {
                     Box(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF142A45)).padding(vertical = 28.dp, horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF203B5D), Color(0xFF13263E), Color(0xFF182D47)))).border(1.dp, Color(0xFF49617B), RoundedCornerShape(26.dp)).padding(vertical = 28.dp, horizontal = 18.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -426,19 +1076,28 @@ internal fun NeaRerOnboarding(
                             Spacer(Modifier.height(8.dp))
                             Text(cleanName.ifBlank { "NeaRer friend" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
-                            Text(publicId.ifBlank { "Preparing your ID…" }, color = Color(0xFFFFD12D), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Text("KEEP THIS ID SAFE", color = Color(0xFF9FB2CC), fontSize = 10.sp, letterSpacing = 1.5.sp)
+                            Surface(color = Color(0xFF0D1D30), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B7330))) {
+                                Text(publicId.ifBlank { "Preparing your ID…" }, modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp), color = Color(0xFFFFD12D), fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text("YOUR PERSONAL NEARER ID", color = Color(0xFFB9CBE1), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
                     Text("Your ID helps people find and recognise you nearby. It is not a password or a recovery key.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
                     Spacer(Modifier.height(12.dp))
                     Button(
-                        onClick = { clipboard.setText(AnnotatedString(publicId)) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)),
-                        shape = RoundedCornerShape(14.dp)
-                    ) { Text("Copy my NeaRer ID") }
+                        onClick = {
+                            clipboard.setText(AnnotatedString(publicId))
+                            idCopied = true
+                        },
+                        enabled = publicId.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (idCopied) Color(0xFF245847) else Color(0xFF244B78)),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                    ) {
+                        Text(if (idCopied) "Copied to clipboard ✓" else "Copy my NeaRer ID", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -496,7 +1155,7 @@ internal fun NeaRerOnboarding(
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("No data needed to get started. You’re welcome here! 💛", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("Your profile is saved on this phone. You can update it whenever you like.", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
         }
         }
     }
@@ -562,11 +1221,14 @@ internal fun NeaRerProfileEditor(
         containerColor = Color(0xFF17263A),
         title = { Text("Your NeaRer profile", color = Color.White, fontWeight = FontWeight.Bold) },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = minOf(420.dp, maxHeight * 0.62f))
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 if (loadedPreview != null) {
                     Image(loadedPreview.asImageBitmap(), contentDescription = "Profile photo preview", modifier = Modifier.size(92.dp).clip(CircleShape))
                 } else {
@@ -574,24 +1236,47 @@ internal fun NeaRerProfileEditor(
                 }
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it.take(40) },
+                    onValueChange = { name = it.take(24) },
                     modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     singleLine = true,
-                    label = { Text("Display name") }
+                    label = { Text("Display name") },
+                    supportingText = {
+                        Text(
+                            "${name.length}/24",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End,
+                            color = Color(0xFF9FB2CC)
+                        )
+                    }
                 )
                 Text("YOUR AVATAR", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 NeaRerAvatarChoices.chunked(4).forEach { choices ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         choices.forEach { choice ->
+                            val isSelected = avatarId == choice.id && photoUri == null && (removePhoto || currentPhotoPath == null)
                             Column(
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                    .background(if (avatarId == choice.id && photoUri == null && (removePhoto || currentPhotoPath == null)) Color(0xFF263D5B) else Color(0xFF203047))
-                                    .clickable { avatarId = choice.id; photoUri = null; removePhoto = true }
-                                    .padding(vertical = 8.dp),
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSelected) Color(0xFF263D5B) else Color(0xFF203047))
+                                    .border(1.dp, if (isSelected) Color(0xFFFFD12D) else Color(0xFF344A64), RoundedCornerShape(14.dp))
+                                    .semantics { selected = isSelected }
+                                    .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null; removePhoto = true }
+                                    .padding(vertical = 9.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                NeaRerAvatarBadge(choice.id, Modifier.size(42.dp))
-                                Text(choice.label, color = Color(0xFFDCE7F5), fontSize = 9.sp)
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    NeaRerAvatarBadge(choice.id, Modifier.size(46.dp), animateMotion = false)
+                                    if (isSelected) {
+                                        Box(
+                                            modifier = Modifier.padding(1.dp).size(16.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("✓", color = Color(0xFF17263A), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(choice.label, color = if (isSelected) Color(0xFFFFE39A) else Color(0xFFDCE7F5), fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
                     }
@@ -606,7 +1291,8 @@ internal fun NeaRerProfileEditor(
                         Text("Remove profile photo", color = Color(0xFFFFC1B8))
                     }
                 }
-                Text("Your name, avatar and photo stay on this phone until you share or back them up.", color = Color(0xFF9FB2CC), fontSize = 11.sp, textAlign = TextAlign.Center)
+                    Text("Your name, avatar and photo stay on this phone until you share or back them up.", color = Color(0xFF9FB2CC), fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
             }
         },
         confirmButton = {
