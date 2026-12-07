@@ -26,6 +26,13 @@ class ChatDeletePolicyTest {
         assertFalse(ChatDeletePolicy.canApplyIncoming(false, "PEER\nA", "PEER_A", false))
     }
 
+    @Test fun duplicateDeleteCanOnlyBeAcknowledgedForItsOriginalSender() {
+        assertTrue(ChatDeletePolicy.canAcknowledgeIncoming(false, " peer_a ", "PEER_A"))
+        assertFalse(ChatDeletePolicy.canAcknowledgeIncoming(true, "PEER_A", "PEER_A"))
+        assertFalse(ChatDeletePolicy.canAcknowledgeIncoming(false, "PEER_B", "PEER_A"))
+        assertFalse(ChatDeletePolicy.canAcknowledgeIncoming(false, "PEER_A", "PEER\\u0000A"))
+    }
+
     @Test fun rejectsControlCharactersInMessageIds() {
         assertFalse(ChatDeletePolicy.isValidPacket(1, "message\u0000id", 10L))
         assertFalse(ChatDeletePolicy.isValidPacket(1, "message\u007fid", 10L))
