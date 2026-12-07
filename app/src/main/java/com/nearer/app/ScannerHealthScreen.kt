@@ -102,22 +102,30 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("HEALTH SCANNER", color = NeaRerPalette.Gold, fontSize = 11.sp)
-        Button(
-            onClick = { showGuidedCamera = true },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-        ) { Text("START GUIDED CAMERA EXAMINATION") }
-        Text("MORE PHONE-BASED CHECKS", color = NeaRerPalette.Gold, fontSize = 10.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = { showRearPhotoCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("PHOTO CHECK", fontSize = 10.sp) }
-            Button(onClick = { showPulseCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("PULSE TEST", fontSize = 10.sp) }
-            Button(onClick = { showAudioCheck = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("SOUND TEST", fontSize = 10.sp) }
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("YOUR PERSONAL HEALTH SPACE", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("Your health,\nunderstood.", color = NeaRerPalette.TextPrimary, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("Let's take a calm, closer look at how you're feeling. Choose a check and I'll guide you one step at a time.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
+                Button(
+                    onClick = { showGuidedCamera = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("START HEALTH EXAMINATION", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+                Text("Uses your phone's camera when you choose to begin. No extra equipment.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
         }
-        Text("Let's check in with you", color = NeaRerPalette.TextPrimary, fontSize = 25.sp)
+        Text("MORE WAYS TO CHECK IN", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { showRearPhotoCheck = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("PHOTO", fontSize = 10.sp) }
+            Button(onClick = { showPulseCheck = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("PULSE*", fontSize = 10.sp) }
+            Button(onClick = { showAudioCheck = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("VOICE", fontSize = 10.sp) }
+        }
+        Text("A little guidance, at your pace", color = NeaRerPalette.TextPrimary, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Text(
-            "I'll guide you one step at a time. You can pause or go back whenever you want.",
-            color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp
+            "You can pause, go back or repeat an instruction whenever you need. You decide what to save.",
+            color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp
         )
         Button(
             onClick = {
@@ -127,17 +135,19 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
             },
             enabled = offlineVoiceReady,
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(13.dp),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
-        ) { Text(if (offlineVoiceReady) "HEAR THE INSTRUCTIONS" else "OFFLINE VOICE NOT AVAILABLE") }
+        ) { Text(if (offlineVoiceReady) "▶  HEAR THE INSTRUCTIONS" else "TEXT GUIDANCE IS READY · OFFLINE VOICE UNAVAILABLE", fontSize = 10.sp) }
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("A friendly reminder", color = NeaRerPalette.Gold, fontSize = 13.sp)
+                Text("Your safety comes first", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 Text(
-                    "NeaRer can help you notice things and think about what you are experiencing. It cannot diagnose illness or replace a health professional. Never delay urgent care for a phone check.",
+                    "NeaRer can help you notice things and keep track of changes. It cannot diagnose illness or replace a health professional. A normal phone result does not prove that everything is okay. Never delay urgent care for a phone check.",
                     color = NeaRerPalette.TextPrimary, fontSize = 12.sp, lineHeight = 18.sp
                 )
             }
         }
+        Text("*Pulse and other automatic measurements are experimental until properly validated. They are not medical readings.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
 
         if (selected == null) {
             if (pausedGuide != null) {
