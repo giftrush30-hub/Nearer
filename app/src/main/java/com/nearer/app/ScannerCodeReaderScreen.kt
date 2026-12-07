@@ -292,8 +292,8 @@ private fun decodeFrame(image: ImageProxy): ScannerCodeResult? {
     val width = image.width
     val height = image.height
     val sample = ScannerCodeDecoder.sampleSizeFor(width, height)
-    val sampledWidth = (width + sample - 1) / sample
-    val sampledHeight = (height + sample - 1) / sample
+    val sampledWidth = ((width.toLong() + sample - 1L) / sample).toInt()
+    val sampledHeight = ((height.toLong() + sample - 1L) / sample).toInt()
     val pixels = ScannerCodeDecoder.copySampledLuminance(
         buffer = plane.buffer,
         width = width,
