@@ -12,7 +12,9 @@ object LudoRoomStateCodec {
     private const val VERSION = 1
     private const val MAX_BYTES = 12_000
 
-    fun encode(state: LudoDoubleDiceState): String? = try {
+    fun encode(state: LudoDoubleDiceState): String? {
+        if (!isStructurallyValid(state)) return null
+        return try {
         val root = JSONObject()
             .put("version", VERSION)
             .put("players", JSONArray().apply {
@@ -47,7 +49,8 @@ object LudoRoomStateCodec {
             )
         }
         root.toString().takeIf { it.length <= MAX_BYTES }
-    } catch (_: Exception) { null }
+        } catch (_: Exception) { null }
+    }
 
     fun decode(raw: String): LudoDoubleDiceState? {
         if (raw.isBlank() || raw.length > MAX_BYTES) return null
@@ -107,6 +110,51 @@ object LudoRoomStateCodec {
                 lastAction = root.optString("lastAction").take(120)
             )
             LudoDoubleDiceState(game, turn, root.optBoolean("extraTurnPending", false))
+                .takeIf(::isStructurallyValid)
         } catch (_: Exception) { null }
+    }
+
+    /**
+     * Reject snapshots whose fields disagree with the actual two-dice rules.
+     * Range checks alone are not enough: a forged snapshot must not claim a
+     * different die value or highlight tokens that cannot legally move.
+     */
+    private fun isStructurallyValid(state: LudoDoubleDiceState): Boolean {
+        val game = state.game
+        val turn = state.turn
+        if (game.players.size !in 2..4 ||
+            game.players.map { it.id }.toSet().size != game.players.size ||
+            game.players.map { it.color }.toSet().size != game.players.size ||
+            game.activePlayerIndex !in game.players.indices ||
+            game.players.any { player ->
+                player.id.isBlank() || player.id.length > 64 ||
+                    player.name.isBlank() || player.name.length > 24 ||
+                    player.tokens.size != 4 || player.tokens.any { it !in -1..56 }
+            } ||
+            game.legalTokenIndexes.any { it !in 0..3 } ||
+            game.legalTokenIndexes.toSet().size != game.legalTokenIndexes.size ||
+            (game.winnerId != null && game.players.none { it.id == game.winnerId })
+        ) return false
+
+        if (turn == null) {
+            return game.dice == null &&
+                game.legalTokenIndexes.isEmpty() &&
+                !state.extraTurnPending
+        }
+
+        if (turn.remaining.any { it == LudoDieSlot.BOTH } ||
+            (turn.selected == null && turn.remaining.isEmpty()) ||
+            (turn.selected != null && turn.selected != LudoDieSlot.BOTH && turn.selected !in turn.remaining) ||
+            (turn.selected == LudoDieSlot.BOTH &&
+                !(LudoDieSlot.FIRST in turn.remaining && LudoDieSlot.SECOND in turn.remaining))
+        ) return false
+
+        if (turn.selected == null) {
+            return game.dice == null && game.legalTokenIndexes.isEmpty()
+        }
+
+        val expectedValue = turn.dice.value(turn.selected)
+        val expectedMoves = LudoEngine.legalMoves(game.activePlayer, expectedValue)
+        return game.dice == expectedValue && game.legalTokenIndexes == expectedMoves
     }
 }
