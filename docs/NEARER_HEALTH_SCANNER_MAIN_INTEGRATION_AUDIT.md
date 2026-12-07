@@ -1,3 +1,21 @@
+# Health Scanner integration audit — post-merge correction (7 December 2026)
+
+**Authoritative correction:** the historical pre-merge findings below are retained for traceability, but are no longer current.
+
+- Clean-mainline integration PR #549 was merged on 2026-12-07 at 11:26 UTC.
+- Merge commit: `09daf473ae2e8d856a3b178a308aa2547338a416`.
+- Verified `main` pointed to this merge commit immediately after merge.
+- The merged PR adds 57 files (5,427 additions, 85 deletions).
+- Exact PR-head Android JVM/manifest validation, instrumentation-source compilation, Android lint diagnostic job, Library SQLite/Robolectric validation and Word validation all completed successfully.
+- APK build/upload were skipped; no emulator or physical-device testing was done.
+- PR #506 and PR #514 are historical/superseded paths, not candidates for merging.
+- This confirms code integration and CI checks, not full product completion, medical validation or release readiness.
+- Current product gaps remain: no validated disease classifiers; experimental fingertip pulse only; no automatic document edge detection/perspective correction; no physical-device validation; Android minSdk remains 26 (Android 8).
+- Follow-up audit priorities: camera permission and lifecycle cleanup, capture cancellation and temp-file cleanup, encrypted health-media deletion and cache cleanup, PDF replacement/failure recovery, v1-to-v2 history migration, catalogue capability labels, and battery/thermal/device compatibility.
+- Preserve offline-first, no-cloud, no-AI first-release requirements and all medical safety boundaries in the Scanner blueprint.
+
+---
+
 # Health Scanner integration audit — 2026-12-06
 
 ## Current repository state
