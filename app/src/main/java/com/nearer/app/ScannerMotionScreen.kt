@@ -76,7 +76,7 @@ internal fun ScannerMotionScreen(onBack: () -> Unit) {
                     val result = ScannerMotionAnalyzer.analyze(samples.toList(), 10)
                     reading = result
                     status = if (result == null) "Not enough sensor readings were collected. Please try again." else "Movement reading complete. Nothing was uploaded."
-                    result?.let { ScannerHistoryStore.record(context, "interaction", "Movement reading", "${it.movementLevel} · %.2f m/s²".format(it.movementVariation)) }
+                    result?.let { ScannerHistoryStore.record(context, "interaction", "Movement reading", "${it.movementLevel} · %.2f m/s²".format(it.movementVariation), measurementValue = it.movementVariation.toDouble(), measurementUnit = "m/s²", quality = "${it.sampleCount} motion samples", limitation = "Describes phone movement only; not a balance, gait or health assessment") }
                 }
             }
         }, enabled = !collecting, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
