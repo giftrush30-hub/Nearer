@@ -176,7 +176,6 @@ internal fun NeaRerShareHub(
     onResumeTransfer: () -> Unit,
     pendingApp: AppShareArchiveInfo?,
     onInstallPendingApp: () -> Unit,
-    nearbySearching: Boolean,
     modifier: Modifier = Modifier
 ) {
     var search by remember { mutableStateOf("") }
@@ -203,16 +202,7 @@ internal fun NeaRerShareHub(
                             Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.15f)) {
                                 Text("●", color = ShareMint, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                             }
-                            Text(
-                                when {
-                                    connectedPeers.isNotEmpty() -> "${connectedPeers.size} connected"
-                                    nearbySearching -> "Finding nearby NeaRer phones"
-                                    else -> "Nearby discovery paused"
-                                },
-                                color = if (connectedPeers.isNotEmpty() || nearbySearching) ShareMint else ShareMuted,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Text(if (connectedPeers.isNotEmpty()) "${connectedPeers.size} connected" else "Ready • works offline", color = ShareMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -222,7 +212,7 @@ internal fun NeaRerShareHub(
                             modifier = Modifier.size(42.dp)
                         )
                         ShareConnectionRadar(
-                            scanning = nearbySearching,
+                            scanning = false,
                             connected = connectedPeers.isNotEmpty(),
                             modifier = Modifier.size(64.dp)
                         )
@@ -491,32 +481,20 @@ internal fun NeaRerShareHub(
             if (selectedAdvancedTool == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareAdvancedToolTile(
-                            title = "Phone folders",
-                            subtitle = "Choose what to share",
-                            modifier = Modifier.weight(1f),
-                            onClick = { advancedTool = ShareAdvancedTool.FOLDERS }
-                        )
-                        ShareAdvancedToolTile(
-                            title = "Computer",
-                            subtitle = "Share through a browser",
-                            modifier = Modifier.weight(1f),
-                            onClick = { advancedTool = ShareAdvancedTool.COMPUTER }
-                        )
+                        ShareAdvancedToolTile("Phone folders", "Choose what to share", Modifier.weight(1f)) {
+                            advancedTool = ShareAdvancedTool.FOLDERS
+                        }
+                        ShareAdvancedToolTile("Computer", "Share through a browser", Modifier.weight(1f)) {
+                            advancedTool = ShareAdvancedTool.COMPUTER
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareAdvancedToolTile(
-                            title = "Share NeaRer",
-                            subtitle = "Send the app to a phone",
-                            modifier = Modifier.weight(1f),
-                            onClick = { advancedTool = ShareAdvancedTool.NEARER }
-                        )
-                        ShareAdvancedToolTile(
-                            title = "Share apps",
-                            subtitle = "Choose installed apps",
-                            modifier = Modifier.weight(1f),
-                            onClick = { advancedTool = ShareAdvancedTool.APPS }
-                        )
+                        ShareAdvancedToolTile("Share NeaRer", "Send the app to a phone", Modifier.weight(1f)) {
+                            advancedTool = ShareAdvancedTool.NEARER
+                        }
+                        ShareAdvancedToolTile("Share apps", "Choose installed apps", Modifier.weight(1f)) {
+                            advancedTool = ShareAdvancedTool.APPS
+                        }
                     }
                 }
             } else {
@@ -542,7 +520,7 @@ internal fun NeaRerShareHub(
                         letterSpacing = 1.sp
                     )
                 }
-            if (selectedAdvancedTool == ShareAdvancedTool.FOLDERS) {
+                if (selectedAdvancedTool == ShareAdvancedTool.FOLDERS) {
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("PHONE FOLDERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -570,9 +548,8 @@ internal fun NeaRerShareHub(
                 }
             }
         }
-
-            if (selectedAdvancedTool == ShareAdvancedTool.NEARER) {
-            }
+                }
+                if (selectedAdvancedTool == ShareAdvancedTool.NEARER) {
         Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("SHARE NEARER", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
@@ -626,9 +603,8 @@ internal fun NeaRerShareHub(
                 Text("Bluetooth opens Android’s sharing menu. Choose Bluetooth, Quick Share or another nearby sharing app. The other phone can receive the APK without NeaRer installed.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
-
-            if (selectedAdvancedTool == ShareAdvancedTool.COMPUTER) {
-            }
+                }
+                if (selectedAdvancedTool == ShareAdvancedTool.COMPUTER) {
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Share with a computer", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -663,9 +639,8 @@ internal fun NeaRerShareHub(
                 Text("Keep these details private. Anyone who has both the Wi-Fi access and web address may be able to download your selected files. Stop sharing as soon as you finish.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
-
-            if (selectedAdvancedTool == ShareAdvancedTool.APPS) {
-            }
+                }
+                if (selectedAdvancedTool == ShareAdvancedTool.APPS) {
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("SHARE APPS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -758,8 +733,8 @@ internal fun NeaRerShareHub(
                 Text("A phone without NeaRer can receive apps that come as one file. Apps with several parts need NeaRer on the receiving phone. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
+                }
             }
-
         }
 
         if (pendingApp != null) {
