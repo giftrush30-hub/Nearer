@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import java.util.concurrent.atomic.AtomicBoolean
 import java.io.Closeable
 
 data class OpenSendHotspotCredentials(
@@ -26,6 +27,17 @@ class OpenSendHotspot(context: Context) : Closeable {
     private val appContext = context.applicationContext
     private val wifiManager = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     @Volatile private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+    private val starting = AtomicBoolean(false)
+    private val startupResolved = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val startupTimeout = Runnable {
+        if (startupResolved.compareAndSet(false, true)) {
+            starting.set(false)
+            onUnavailableCallback?.invoke("Android is taking too long to prepare the sharing hotspot. Check Wi-Fi, then try again.")
+            onUnavailableCallback = null
+        }
+    }
+    @Volatile private var onUnavailableCallback: ((String) -> Unit)? = null
 
     fun start(
         onReady: (OpenSendHotspotCredentials) -> Unit,
@@ -40,12 +52,19 @@ class OpenSendHotspot(context: Context) : Closeable {
             ContextCompat.checkSelfPermission(appContext, permission) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
-            onUnavailable("Allow nearby Wi-Fi access in NeaRer before sharing with a computer.")
+            resolveStartupFailure("Allow nearby Wi-Fi access in NeaRer before sharing with a computer.", onUnavailable)
             return
         }
         try {
             wifiManager.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
             override fun onStarted(value: WifiManager.LocalOnlyHotspotReservation) {
+                if (!startupResolved.compareAndSet(false, true)) {
+                    value.close()
+                    return
+                }
+                mainHandler.removeCallbacks(startupTimeout)
+                onUnavailableCallback = null
+                starting.set(false)
                 reservation = value
                 val credentials = try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -79,21 +98,36 @@ class OpenSendHotspot(context: Context) : Closeable {
 
             override fun onFailed(reason: Int) {
                 reservation = null
-                onUnavailable(when (reason) {
+                val message = when (reason) {
                     ERROR_NO_CHANNEL -> "Wi-Fi is busy. Close other hotspot or Wi-Fi Direct sessions and try again."
                     ERROR_GENERIC -> "Android could not start the temporary sharing hotspot."
                     ERROR_INCOMPATIBLE_MODE -> "This phone is using an incompatible Wi-Fi mode. Turn off its existing hotspot and try again."
                     ERROR_TETHERING_DISALLOWED -> "This phone or its administrator does not allow a local sharing hotspot."
                     else -> "Could not start the sharing hotspot (Android error $reason)."
-                })
+                }
+                resolveStartupFailure(message, onUnavailable)
             }
             }, Handler(Looper.getMainLooper()))
         } catch (_: SecurityException) {
-            onUnavailable("Android blocked the temporary sharing hotspot. Allow nearby Wi-Fi access and try again.")
+            resolveStartupFailure("Android blocked the temporary sharing hotspot. Allow nearby Wi-Fi access and try again.", onUnavailable)
+        } catch (error: Exception) {
+            resolveStartupFailure(error.localizedMessage ?: "Android could not prepare the sharing hotspot.", onUnavailable)
         }
     }
 
+    private fun resolveStartupFailure(message: String, callback: (String) -> Unit) {
+        if (!startupResolved.compareAndSet(false, true)) return
+        mainHandler.removeCallbacks(startupTimeout)
+        starting.set(false)
+        onUnavailableCallback = null
+        callback(message)
+    }
+
     override fun close() {
+        mainHandler.removeCallbacks(startupTimeout)
+        startupResolved.set(true)
+        starting.set(false)
+        onUnavailableCallback = null
         try { reservation?.close() } catch (_: Exception) { }
         reservation = null
     }
