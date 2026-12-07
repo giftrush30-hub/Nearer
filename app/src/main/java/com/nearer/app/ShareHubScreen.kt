@@ -136,6 +136,7 @@ private fun DrawShareConnectionRadar(
 
 @Composable
 internal fun NeaRerShareHub(
+    ownPackageName: String,
     apps: List<ShareableApp>,
     recentTransfers: List<String>,
     receivedFiles: List<ReceivedFile>,
@@ -182,7 +183,7 @@ internal fun NeaRerShareHub(
     }
     val selectedApps = apps.filter { it.packageName in selected }
     val canSendToAnyAndroidPhone = selectedApps.isNotEmpty() && selectedApps.all { it.packageFiles.size == 1 }
-    val ownNeaRerApp = apps.firstOrNull { it.packageName == "com.nearer.app" }
+    val ownNeaRerApp = apps.firstOrNull { it.packageName == ownPackageName }
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
