@@ -26,6 +26,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
@@ -47,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -119,7 +127,45 @@ private fun NeaRerWelcomeArtwork() {
 @Composable
 internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) {
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
-    Canvas(modifier = modifier.clip(CircleShape)) {
+    // Small, offline Compose animations: a natural blink, gentle breathing and a barely
+    // perceptible head sway. They pause automatically when this composable leaves composition.
+    val motion = rememberInfiniteTransition(label = "nearer-avatar-motion")
+    val blink by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 4_600
+                0f at 0
+                0f at 4_020
+                1f at 4_110
+                0f at 4_200
+                0f at 4_600
+            }
+        ),
+        label = "avatar-blink"
+    )
+    val sway by motion.animateFloat(
+        initialValue = -0.45f,
+        targetValue = 0.45f,
+        animationSpec = infiniteRepeatable(tween(3_600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "avatar-sway"
+    )
+    val breath by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2_700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "avatar-breath"
+    )
+    val eyeOpen = 1f - (blink * 0.96f)
+    Canvas(
+        modifier = modifier
+            .graphicsLayer {
+                rotationZ = sway
+                translationY = (breath - 0.5f) * 1.2f
+            }
+            .clip(CircleShape)
+    ) {
         val w = size.width
         val h = size.height
         val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
@@ -245,24 +291,27 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
         }
 
         // Quiet, carefully placed facial details keep the portraits mature and readable.
+        val eyeHalfHeight = h * 0.030f * eyeOpen
         val leftEye = Path().apply {
             moveTo(w * 0.385f, h * 0.435f)
-            quadraticTo(w * 0.435f, h * 0.405f, w * 0.475f, h * 0.435f)
-            quadraticTo(w * 0.435f, h * 0.465f, w * 0.385f, h * 0.435f)
+            quadraticTo(w * 0.435f, h * 0.435f - eyeHalfHeight, w * 0.475f, h * 0.435f)
+            quadraticTo(w * 0.435f, h * 0.435f + eyeHalfHeight, w * 0.385f, h * 0.435f)
             close()
         }
         val rightEye = Path().apply {
             moveTo(w * 0.525f, h * 0.435f)
-            quadraticTo(w * 0.565f, h * 0.405f, w * 0.615f, h * 0.435f)
-            quadraticTo(w * 0.565f, h * 0.465f, w * 0.525f, h * 0.435f)
+            quadraticTo(w * 0.565f, h * 0.435f - eyeHalfHeight, w * 0.615f, h * 0.435f)
+            quadraticTo(w * 0.565f, h * 0.435f + eyeHalfHeight, w * 0.525f, h * 0.435f)
             close()
         }
         drawPath(leftEye, Color(0xFFFFF5EA))
         drawPath(rightEye, Color(0xFFFFF5EA))
-        drawCircle(ink, w * 0.014f, Offset(w * 0.438f, h * 0.436f))
-        drawCircle(ink, w * 0.014f, Offset(w * 0.562f, h * 0.436f))
-        drawCircle(Color.White, w * 0.005f, Offset(w * 0.442f, h * 0.431f))
-        drawCircle(Color.White, w * 0.005f, Offset(w * 0.566f, h * 0.431f))
+        drawCircle(ink, w * 0.014f * eyeOpen, Offset(w * 0.438f, h * 0.436f))
+        drawCircle(ink, w * 0.014f * eyeOpen, Offset(w * 0.562f, h * 0.436f))
+        if (eyeOpen > 0.18f) {
+            drawCircle(Color.White, w * 0.005f * eyeOpen, Offset(w * 0.442f, h * 0.431f))
+            drawCircle(Color.White, w * 0.005f * eyeOpen, Offset(w * 0.566f, h * 0.431f))
+        }
 
         val brows = Path().apply {
             moveTo(w * 0.38f, h * 0.405f)
@@ -277,8 +326,12 @@ internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) 
         }
         drawPath(nose, skinShade.copy(alpha = 0.75f), style = Stroke(width = w * 0.009f))
         drawLine(skinShade.copy(alpha = 0.65f), Offset(w * 0.485f, h * 0.505f), Offset(w * 0.50f, h * 0.508f), strokeWidth = w * 0.006f)
-        drawOval(Color(0xFF9B4F55).copy(alpha = 0.90f), Offset(w * 0.455f, h * 0.535f), Size(w * 0.09f, h * 0.025f))
-        drawLine(Color(0xFFFFC3B2).copy(alpha = 0.8f), Offset(w * 0.47f, h * 0.542f), Offset(w * 0.53f, h * 0.542f), strokeWidth = w * 0.005f)
+        val smile = Path().apply {
+            moveTo(w * 0.455f, h * 0.540f)
+            quadraticTo(w * 0.50f, h * (0.552f + breath * 0.004f), w * 0.545f, h * 0.540f)
+        }
+        drawPath(smile, Color(0xFF9B4F55).copy(alpha = 0.92f), style = Stroke(width = w * 0.012f))
+        drawLine(Color(0xFFFFC3B2).copy(alpha = 0.75f), Offset(w * 0.475f, h * 0.538f), Offset(w * 0.525f, h * 0.538f), strokeWidth = w * 0.004f)
 
         // A soft highlight and small accessories add personality without clutter.
         drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.35f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
