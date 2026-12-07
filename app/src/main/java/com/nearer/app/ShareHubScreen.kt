@@ -304,7 +304,7 @@ internal fun NeaRerShareHub(
             }
         }
 
-        if (connectedPeers.size > 1) {
+        if (connectedPeers.isNotEmpty()) {
             var selectedGroupPeers by remember(connectedPeers.keys) { mutableStateOf(emptySet<String>()) }
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
