@@ -1028,7 +1028,7 @@ The current Share-only presentation work is isolated in draft PR #577:
 - recent transfers, received files and history shortcuts combined into one activity panel;
 - advanced folder, computer, app and NeaRer hand-off options grouped under one “More ways to share” disclosure;
 - File Centre categories grouped into common and secondary sets, with sorting collapsed until requested;
-- a compact file-selection header and persistent send basket.
+- a compact file-selection header and persistent send basket, with a review step showing selected files and sizes before sending.
 
 Only Share home and File Centre presentation are changed by the code batch. The existing transfer engine, trust flow, approval, resume, measured throughput, receipt verification, received-file storage and local history are reused rather than duplicated.
 
