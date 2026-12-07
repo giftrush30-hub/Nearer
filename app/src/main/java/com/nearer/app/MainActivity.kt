@@ -4145,8 +4145,7 @@ class MainActivity : ComponentActivity() {
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null): Boolean {
         val group = communityGroups.firstOrNull { it.code == code } ?: return false
         val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
-        val localRole = CommunityAdminPolicy.roleFor(localPeerId, group.ownerPeerId, group.adminPeerIds.toSet())
-        if (localRole != CommunityAdminPolicy.Role.OWNER && localRole != CommunityAdminPolicy.Role.ADMIN) return false
+        if (!CommunityGroupPolicy.canManageGroup(group, localPeerId)) return false
         val requested = (targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId
         val recipients = allowedChatRecipients(requested)
         if (recipients.isEmpty()) return requested.isEmpty()
