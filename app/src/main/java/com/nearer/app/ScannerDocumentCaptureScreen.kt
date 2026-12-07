@@ -315,6 +315,29 @@ internal fun ScannerDocumentCaptureScreen(onBack: () -> Unit) {
                 val page = pages.getOrNull(selectedPageIndex) ?: return@Button
                 val pageNumber = selectedPageIndex + 1
                 busy = true
+                status = "Finding the page edges and straightening page $pageNumber…"
+                executor.execute {
+                    val result = runCatching { ScannerDocumentPerspective.straighten(page) }
+                    ContextCompat.getMainExecutor(context).execute {
+                        status = if (result.isSuccess) {
+                            "Page $pageNumber straightened. Please review the corners and text before making your PDF."
+                        } else {
+                            result.exceptionOrNull()?.message ?: "We could not find the page edges. The original page is unchanged."
+                        }
+                        busy = false
+                    }
+                }
+            },
+            enabled = selectedPageIndex in pages.indices && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+        ) { Text("AUTO-FIND EDGES AND STRAIGHTEN") }
+
+        Button(
+            onClick = {
+                val page = pages.getOrNull(selectedPageIndex) ?: return@Button
+                val pageNumber = selectedPageIndex + 1
+                busy = true
                 status = "Improving text on page $pageNumber…"
                 executor.execute {
                     try {
