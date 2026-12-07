@@ -1923,7 +1923,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         }
         if (selectedEditorSection == "Clips") {
-        }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -2144,7 +2143,6 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Text(if (photoMotionEnabled) "GENTLE PHOTO MOTION · ON" else "ADD GENTLE PHOTO MOTION")
                 }
             }
-        }
         }
         }
         if (selectedEditorSection == "Audio") {
