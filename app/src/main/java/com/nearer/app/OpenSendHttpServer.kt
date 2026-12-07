@@ -104,22 +104,34 @@ class OpenSendHttpServer(
             try {
                 val requestLine = readAsciiLine(input, 8_192) ?: return
                 val parts = requestLine.split(' ')
-                if (parts.size < 2) {
+                if (parts.size != 3 || parts[2] !in setOf("HTTP/1.0", "HTTP/1.1") || parts[1].isBlank()) {
                     respond(output, 400, "Bad Request", "Invalid request.")
                     return
                 }
                 val method = parts[0]
                 if (method != "GET" && method != "HEAD") {
-                    respond(output, 405, "Method Not Allowed", "Only GET and HEAD are supported.", "Allow: GET, HEAD\r\n")
+                    respond(output, 405, "Method Not Allowed", "Only GET and HEAD are supported.", "Allow: GET, HEAD\\r\\n")
                     return
                 }
                 val target = parts[1]
                 val headers = mutableMapOf<String, String>()
+                var headerBytes = 0
+                var headerCount = 0
                 while (true) {
                     val line = readAsciiLine(input, 8_192) ?: break
+                    headerBytes += line.length + 2
+                    headerCount += 1
+                    if (headerBytes > 32_768 || headerCount > 64) {
+                        respond(output, 431, "Request Header Fields Too Large", "Request headers are too large.")
+                        return
+                    }
                     if (line.isEmpty()) break
                     val colon = line.indexOf(':')
-                    if (colon > 0) headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
+                    if (colon <= 0) {
+                        respond(output, 400, "Bad Request", "Invalid request header.")
+                        return
+                    }
+                    headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
                 }
                 val path = target.substringBefore('?')
                 val query = parseQuery(target.substringAfter('?', ""))
@@ -280,11 +292,17 @@ class OpenSendHttpServer(
 
     private fun readAsciiLine(input: BufferedInputStream, maxBytes: Int): String? {
         val bytes = ArrayList<Byte>()
-        while (bytes.size < maxBytes) {
+        while (true) {
             val value = input.read()
-            if (value < 0) return if (bytes.isEmpty()) null else String(bytes.toByteArray(), StandardCharsets.US_ASCII)
+            if (value < 0) {
+                if (bytes.isEmpty()) return null
+                throw java.io.IOException("Incomplete HTTP line.")
+            }
             if (value == 10) break
-            if (value != 13) bytes += value.toByte()
+            if (value != 13) {
+                if (bytes.size >= maxBytes) throw java.io.IOException("HTTP line is too long.")
+                bytes += value.toByte()
+            }
         }
         return String(bytes.toByteArray(), StandardCharsets.US_ASCII)
     }
