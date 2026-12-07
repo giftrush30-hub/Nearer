@@ -2224,7 +2224,7 @@ private fun PremiumChatsGroupsScreen(
                                         if (tool.kind == "POLL") {
                                             tool.options.forEachIndexed { optionIndex, option ->
                                                 val votes = tool.votes.values.count { it == optionIndex }
-                                                val myVote = tool.votes[ChatPrivacyPolicy.normalizePeerId(localPeerId)]
+                                                val myVote = ChatPrivacyPolicy.normalizePeerId(localPeerId)?.let { tool.votes[it] }
                                                 TextButton(onClick = { onVotePoll(selected.code, tool.id, optionIndex) }, enabled = !tool.closed) {
                                                     Text((if (myVote == optionIndex) "✓ " else "") + option + " · " + votes,
                                                         color = if (myVote == optionIndex) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextPrimary,
@@ -2237,7 +2237,7 @@ private fun PremiumChatsGroupsScreen(
                                             Text("Starts · " + tool.startsAtMillis?.let {
                                                 java.text.SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(Date(it))
                                             }.orEmpty(), color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
-                                            val myRsvp = tool.rsvps[ChatPrivacyPolicy.normalizePeerId(localPeerId)]
+                                            val myRsvp = ChatPrivacyPolicy.normalizePeerId(localPeerId)?.let { tool.rsvps[it] }
                                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 listOf("yes", "maybe", "no").forEach { answer ->
                                                     TextButton(onClick = { onRsvpEvent(selected.code, tool.id, answer) }, enabled = !tool.closed) {
