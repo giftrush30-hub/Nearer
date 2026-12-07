@@ -319,6 +319,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("‹  MORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(bottom = 2.dp))
                 Text("YOUR LIBRARY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                 Text("A world of words.", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Read, discover and keep what matters.", color = Muted, fontSize = 12.sp)
