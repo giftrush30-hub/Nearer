@@ -27,6 +27,17 @@ internal object ChatNotificationPolicy {
         ).none(body::startsWith)
     }
 
+    /** Stable conversation key keeps group alerts together without exposing message text. */
+    fun conversationId(peerId: String, body: String): String {
+        if (!body.startsWith("NR_COMMUNITY:")) return peerId
+        val packet = runCatching { JSONObject(body.removePrefix("NR_COMMUNITY:")) }.getOrNull()
+            ?: return peerId
+        val code = packet.optString("code")
+        return if (packet.optString("type") == "group_message" &&
+            code.length == 6 && code.all { it.isDigit() }
+        ) "group:$code" else peerId
+    }
+
     /** Stable, non-negative ID so an ACK retry cannot create a second alert. */
     fun notificationId(messageId: String): Int {
         val id = messageId.hashCode() and Int.MAX_VALUE
