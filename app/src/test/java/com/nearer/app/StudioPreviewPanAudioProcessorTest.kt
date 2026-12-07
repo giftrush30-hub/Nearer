@@ -116,4 +116,42 @@ class StudioPreviewPanAudioProcessorTest {
         assertTrue(output[6_000 * 2 + 1].toInt() > 3_000)
     }
 
+
+    private fun stereoTone(frequencyHz: Double, frames: Int = 48_000): ShortArray {
+        val samples = ShortArray(frames * 2)
+        repeat(frames) { frame ->
+            val sample = (5_000.0 * kotlin.math.sin(2.0 * Math.PI * frequencyHz * frame / 48_000.0)).toInt().toShort()
+            samples[frame * 2] = sample
+            samples[frame * 2 + 1] = sample
+        }
+        return samples
+    }
+
+    private fun rms(samples: ShortArray, startFrame: Int): Double {
+        var sum = 0.0
+        var count = 0
+        for (frame in startFrame until samples.size / 2) {
+            val left = samples[frame * 2].toDouble()
+            val right = samples[frame * 2 + 1].toDouble()
+            sum += left * left + right * right
+            count += 2
+        }
+        return kotlin.math.sqrt(sum / count)
+    }
+
+    @Test fun middleBandBoostChangesOneKilohertzTone() {
+        val input = stereoTone(1_000.0)
+        val processor = StudioPreviewPanAudioProcessor().apply { midGainDb = 6f }
+        val output = render(processor, input, channels = 2)
+        assertTrue(rms(output, 12_000) > rms(input, 12_000) * 1.8)
+    }
+
+    @Test fun highBandBoostChangesEightKilohertzTone() {
+        val input = stereoTone(8_000.0)
+        val processor = StudioPreviewPanAudioProcessor().apply { highGainDb = 6f }
+        val output = render(processor, input, channels = 2)
+        assertTrue(rms(output, 12_000) > rms(input, 12_000) * 1.8)
+    }
+
+
 }
