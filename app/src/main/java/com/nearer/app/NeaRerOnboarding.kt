@@ -26,6 +26,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
@@ -47,7 +54,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -116,30 +127,305 @@ private fun NeaRerWelcomeArtwork() {
 @Composable
 internal fun NeaRerAvatarBadge(avatarId: String, modifier: Modifier = Modifier) {
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
-    Canvas(modifier = modifier.clip(CircleShape).background(avatar.tint)) {
+    // Small, offline Compose animations: a natural blink, gentle breathing and a barely
+    // perceptible head sway. They pause automatically when this composable leaves composition.
+    val motion = rememberInfiniteTransition(label = "nearer-avatar-motion")
+    val avatarIndex = NeaRerAvatarChoices.indexOfFirst { it.id == avatarId }.coerceAtLeast(0)
+    val blinkCycle = 4_350 + (avatarIndex * 190)
+    // Keep animation state reads in the draw/layer phases. This avoids recomposing the
+    // onboarding/profile screen for every animation frame on entry-level devices.
+    val blinkState = motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = blinkCycle
+                0f at 0
+                0f at (blinkCycle - 580)
+                1f at (blinkCycle - 490)
+                0f at (blinkCycle - 400)
+                0f at blinkCycle
+            }
+        ),
+        label = "avatar-blink-draw"
+    )
+    val swayState = motion.animateFloat(
+        initialValue = -0.38f,
+        targetValue = 0.38f,
+        animationSpec = infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "avatar-sway-layer"
+    )
+    val breathState = motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "avatar-breath-draw"
+    )
+    Canvas(
+        modifier = modifier
+            .graphicsLayer {
+                rotationZ = swayState.value
+                translationY = (breathState.value - 0.5f) * 0.8f
+            }
+            .clip(CircleShape)
+    ) {
+        val eyeOpen = 1f - (blinkState.value * 0.97f)
+        val breath = breathState.value
         val w = size.width
         val h = size.height
-        drawRoundRect(avatar.outfit, Offset(w * 0.08f, h * 0.70f), Size(w * 0.84f, h * 0.42f), CornerRadius(w * 0.28f, w * 0.28f))
-        drawRoundRect(avatar.skin, Offset(w * 0.43f, h * 0.54f), Size(w * 0.14f, h * 0.20f), CornerRadius(w * 0.04f, w * 0.04f))
-        drawCircle(avatar.hair, w * 0.275f, Offset(w * 0.5f, h * 0.39f))
-        drawCircle(avatar.skin, w * 0.205f, Offset(w * 0.5f, h * 0.405f))
-        drawArc(avatar.hair, 180f, 180f, true, Offset(w * 0.285f, h * 0.19f), Size(w * 0.43f, h * 0.42f))
+        val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
+        val skinShade = Color(
+            red = (avatar.skin.red * 0.78f).coerceAtLeast(0f),
+            green = (avatar.skin.green * 0.73f).coerceAtLeast(0f),
+            blue = (avatar.skin.blue * 0.70f).coerceAtLeast(0f)
+        )
+        val ink = Color(0xFF251F25)
+        val eyeColor = when (avatar.id) {
+            "aurora", "bloom" -> Color(0xFF4A6C70)
+            "spark", "star" -> Color(0xFF493C63)
+            "wave", "leaf" -> Color(0xFF4A5947)
+            else -> Color(0xFF62483B)
+        }
+        val cheekTint = Color(0xFFD77D79).copy(alpha = 0.16f)
+        val hairHighlight = Color.White.copy(alpha = 0.12f)
+
+        drawRect(brush = Brush.linearGradient(listOf(avatar.tint, avatar.tint.copy(red = (avatar.tint.red * 0.72f).coerceAtLeast(0f), green = (avatar.tint.green * 0.72f).coerceAtLeast(0f), blue = (avatar.tint.blue * 0.78f).coerceAtLeast(0f))), start = Offset(0f, 0f), end = Offset(w, h)))
+        drawCircle(Color.White.copy(alpha = 0.08f), w * 0.39f, Offset(w * 0.50f, h * 0.39f))
+        drawCircle(Color.White.copy(alpha = 0.045f), w * 0.31f, Offset(w * 0.50f, h * 0.39f))
+
+        // Shoulders and neck use a natural bust crop rather than toy-like blocks.
+        val shoulders = Path().apply {
+            moveTo(w * 0.02f, h)
+            cubicTo(w * 0.05f, h * 0.78f, w * 0.27f, h * 0.70f, w * 0.39f, h * 0.70f)
+            lineTo(w * 0.61f, h * 0.70f)
+            cubicTo(w * 0.77f, h * 0.70f, w * 0.96f, h * 0.80f, w * 0.99f, h)
+            close()
+        }
+        drawPath(shoulders, avatar.outfit)
+        val lapel = Path().apply {
+            moveTo(w * 0.34f, h * 0.76f)
+            lineTo(w * 0.50f, h * 0.91f)
+            lineTo(w * 0.66f, h * 0.76f)
+            cubicTo(w * 0.60f, h * 0.73f, w * 0.40f, h * 0.73f, w * 0.34f, h * 0.76f)
+            close()
+        }
+        drawPath(lapel, Color.White.copy(alpha = 0.10f))
+
+        val neck = Path().apply {
+            moveTo(w * 0.41f, h * 0.58f)
+            lineTo(w * 0.59f, h * 0.58f)
+            lineTo(w * 0.62f, h * 0.76f)
+            cubicTo(w * 0.55f, h * 0.82f, w * 0.45f, h * 0.82f, w * 0.38f, h * 0.76f)
+            close()
+        }
+        drawPath(neck, skinShade)
+        drawOval(skinLight.copy(alpha = 0.45f), Offset(w * 0.43f, h * 0.61f), Size(w * 0.14f, h * 0.12f))
+
+        // Hair silhouette behind the face.
+        val hairBack = Path().apply {
+            when (avatar.hairStyle) {
+                // Neat cropped silhouette with a softly tapered nape.
+                0 -> {
+                    moveTo(w * 0.25f, h * 0.43f)
+                    cubicTo(w * 0.20f, h * 0.17f, w * 0.34f, h * 0.08f, w * 0.51f, h * 0.08f)
+                    cubicTo(w * 0.72f, h * 0.07f, w * 0.82f, h * 0.22f, w * 0.75f, h * 0.46f)
+                    lineTo(w * 0.69f, h * 0.60f)
+                    cubicTo(w * 0.64f, h * 0.66f, w * 0.60f, h * 0.60f, w * 0.61f, h * 0.55f)
+                    lineTo(w * 0.39f, h * 0.55f)
+                    cubicTo(w * 0.39f, h * 0.64f, w * 0.32f, h * 0.66f, w * 0.29f, h * 0.58f)
+                    close()
+                }
+                // Longer layered hair framing the jaw and shoulders.
+                1 -> {
+                    moveTo(w * 0.21f, h * 0.43f)
+                    cubicTo(w * 0.17f, h * 0.12f, w * 0.34f, h * 0.06f, w * 0.51f, h * 0.07f)
+                    cubicTo(w * 0.78f, h * 0.06f, w * 0.84f, h * 0.25f, w * 0.79f, h * 0.50f)
+                    lineTo(w * 0.82f, h * 0.77f)
+                    cubicTo(w * 0.73f, h * 0.83f, w * 0.68f, h * 0.68f, w * 0.67f, h * 0.61f)
+                    lineTo(w * 0.34f, h * 0.61f)
+                    cubicTo(w * 0.32f, h * 0.72f, w * 0.25f, h * 0.83f, w * 0.18f, h * 0.76f)
+                    lineTo(w * 0.24f, h * 0.48f)
+                    close()
+                }
+                // Natural textured coils, broad but softly rounded.
+                2 -> {
+                    moveTo(w * 0.22f, h * 0.47f)
+                    cubicTo(w * 0.15f, h * 0.24f, w * 0.21f, h * 0.08f, w * 0.38f, h * 0.09f)
+                    cubicTo(w * 0.42f, h * 0.01f, w * 0.58f, h * 0.02f, w * 0.62f, h * 0.09f)
+                    cubicTo(w * 0.80f, h * 0.08f, w * 0.86f, h * 0.25f, w * 0.77f, h * 0.48f)
+                    lineTo(w * 0.72f, h * 0.62f)
+                    cubicTo(w * 0.66f, h * 0.69f, w * 0.62f, h * 0.62f, w * 0.62f, h * 0.57f)
+                    lineTo(w * 0.38f, h * 0.57f)
+                    cubicTo(w * 0.36f, h * 0.67f, w * 0.29f, h * 0.69f, w * 0.27f, h * 0.59f)
+                    close()
+                }
+                // High gathered style with visible crown volume.
+                else -> {
+                    moveTo(w * 0.24f, h * 0.44f)
+                    cubicTo(w * 0.19f, h * 0.19f, w * 0.31f, h * 0.10f, w * 0.43f, h * 0.12f)
+                    cubicTo(w * 0.42f, h * 0.00f, w * 0.61f, h * 0.00f, w * 0.64f, h * 0.12f)
+                    cubicTo(w * 0.80f, h * 0.13f, w * 0.83f, h * 0.28f, w * 0.76f, h * 0.49f)
+                    lineTo(w * 0.71f, h * 0.63f)
+                    cubicTo(w * 0.66f, h * 0.70f, w * 0.62f, h * 0.62f, w * 0.62f, h * 0.56f)
+                    lineTo(w * 0.38f, h * 0.56f)
+                    cubicTo(w * 0.35f, h * 0.66f, w * 0.29f, h * 0.68f, w * 0.27f, h * 0.59f)
+                    close()
+                }
+            }
+        }
+        drawPath(hairBack, avatar.hair)
+
+        // Ears sit behind the face and remain visible at the sides.
+        drawOval(skinShade, Offset(w * 0.245f, h * 0.39f), Size(w * 0.12f, h * 0.17f))
+        drawOval(skinShade, Offset(w * 0.635f, h * 0.39f), Size(w * 0.12f, h * 0.17f))
+        drawOval(avatar.skin, Offset(w * 0.27f, h * 0.40f), Size(w * 0.075f, h * 0.13f))
+        drawOval(avatar.skin, Offset(w * 0.655f, h * 0.40f), Size(w * 0.075f, h * 0.13f))
+
+        val jawWidth = when (avatar.id) {
+            "spark", "orbit", "leaf" -> 0.135f
+            "wave", "star" -> 0.145f
+            else -> 0.125f
+        }
+        val face = Path().apply {
+            moveTo(w * 0.32f, h * 0.30f)
+            cubicTo(w * 0.34f, h * 0.18f, w * 0.66f, h * 0.18f, w * 0.68f, h * 0.30f)
+            lineTo(w * (0.50f + jawWidth), h * 0.51f)
+            cubicTo(w * (0.50f + jawWidth * 0.78f), h * 0.62f, w * 0.56f, h * 0.67f, w * 0.50f, h * 0.68f)
+            cubicTo(w * 0.44f, h * 0.67f, w * (0.50f - jawWidth * 0.78f), h * 0.62f, w * (0.50f - jawWidth), h * 0.51f)
+            close()
+        }
+        drawPath(face, brush = Brush.verticalGradient(listOf(skinLight, avatar.skin, skinShade), startY = h * 0.22f, endY = h * 0.70f))
+        drawOval(Color.White.copy(alpha = 0.09f), Offset(w * 0.38f, h * 0.30f), Size(w * 0.22f, h * 0.25f))
+
+        // Hairline and fringe vary by the saved avatar choice.
         when (avatar.hairStyle) {
+            0 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.27f, h * 0.38f)
+                    cubicTo(w * 0.24f, h * 0.14f, w * 0.40f, h * 0.08f, w * 0.54f, h * 0.12f)
+                    cubicTo(w * 0.72f, h * 0.12f, w * 0.77f, h * 0.25f, w * 0.70f, h * 0.40f)
+                    cubicTo(w * 0.64f, h * 0.31f, w * 0.58f, h * 0.28f, w * 0.50f, h * 0.30f)
+                    cubicTo(w * 0.41f, h * 0.31f, w * 0.34f, h * 0.35f, w * 0.27f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
             1 -> {
-                drawRoundRect(avatar.hair, Offset(w * 0.22f, h * 0.34f), Size(w * 0.12f, h * 0.40f), CornerRadius(w * 0.08f, w * 0.08f))
-                drawRoundRect(avatar.hair, Offset(w * 0.66f, h * 0.34f), Size(w * 0.12f, h * 0.40f), CornerRadius(w * 0.08f, w * 0.08f))
+                val fringe = Path().apply {
+                    moveTo(w * 0.27f, h * 0.40f)
+                    cubicTo(w * 0.23f, h * 0.14f, w * 0.40f, h * 0.08f, w * 0.55f, h * 0.12f)
+                    cubicTo(w * 0.74f, h * 0.15f, w * 0.76f, h * 0.31f, w * 0.70f, h * 0.40f)
+                    cubicTo(w * 0.61f, h * 0.30f, w * 0.60f, h * 0.22f, w * 0.54f, h * 0.21f)
+                    cubicTo(w * 0.47f, h * 0.31f, w * 0.37f, h * 0.32f, w * 0.27f, h * 0.40f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
             }
             2 -> {
-                drawCircle(avatar.hair, w * 0.10f, Offset(w * 0.29f, h * 0.34f))
-                drawCircle(avatar.hair, w * 0.10f, Offset(w * 0.71f, h * 0.34f))
-                drawCircle(avatar.hair, w * 0.09f, Offset(w * 0.38f, h * 0.20f))
-                drawCircle(avatar.hair, w * 0.09f, Offset(w * 0.62f, h * 0.20f))
+                val fringe = Path().apply {
+                    moveTo(w * 0.28f, h * 0.39f)
+                    cubicTo(w * 0.27f, h * 0.15f, w * 0.40f, h * 0.10f, w * 0.52f, h * 0.12f)
+                    cubicTo(w * 0.69f, h * 0.11f, w * 0.75f, h * 0.25f, w * 0.71f, h * 0.40f)
+                    cubicTo(w * 0.63f, h * 0.30f, w * 0.57f, h * 0.28f, w * 0.50f, h * 0.29f)
+                    cubicTo(w * 0.40f, h * 0.29f, w * 0.34f, h * 0.34f, w * 0.28f, h * 0.39f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+                for (i in 0..5) {
+                    val x = w * (0.30f + i * 0.075f)
+                    drawLine(hairHighlight, Offset(x, h * 0.20f), Offset(x + w * 0.025f, h * 0.32f), strokeWidth = w * 0.012f)
+                }
             }
-            3 -> drawRoundRect(avatar.hair, Offset(w * 0.30f, h * 0.18f), Size(w * 0.40f, h * 0.15f), CornerRadius(w * 0.08f, w * 0.08f))
+            else -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.29f, h * 0.38f)
+                    cubicTo(w * 0.27f, h * 0.17f, w * 0.40f, h * 0.11f, w * 0.51f, h * 0.13f)
+                    cubicTo(w * 0.66f, h * 0.11f, w * 0.74f, h * 0.22f, w * 0.71f, h * 0.38f)
+                    cubicTo(w * 0.61f, h * 0.29f, w * 0.42f, h * 0.30f, w * 0.29f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
         }
-        drawCircle(Color(0xFF292532), w * 0.018f, Offset(w * 0.43f, h * 0.41f))
-        drawCircle(Color(0xFF292532), w * 0.018f, Offset(w * 0.57f, h * 0.41f))
-        drawLine(Color(0xFF8B4F4A), Offset(w * 0.46f, h * 0.51f), Offset(w * 0.54f, h * 0.51f), strokeWidth = w * 0.012f)
+
+        // Quiet, carefully placed facial details keep the portraits mature and readable.
+        val eyeHalfHeight = h * (if (avatar.hairStyle == 2) 0.027f else 0.032f) * eyeOpen
+        val eyeTilt = when (avatar.id) {
+            "spark", "bloom" -> -h * 0.003f
+            "wave", "leaf" -> h * 0.002f
+            else -> 0f
+        }
+        val leftEye = Path().apply {
+            moveTo(w * 0.385f, h * 0.435f)
+            cubicTo(w * 0.405f, h * 0.435f - eyeHalfHeight + eyeTilt, w * 0.455f, h * 0.435f - eyeHalfHeight - eyeTilt, w * 0.475f, h * 0.435f)
+            cubicTo(w * 0.455f, h * 0.435f + eyeHalfHeight, w * 0.405f, h * 0.435f + eyeHalfHeight, w * 0.385f, h * 0.435f)
+            close()
+        }
+        val rightEye = Path().apply {
+            moveTo(w * 0.525f, h * 0.435f)
+            cubicTo(w * 0.545f, h * 0.435f - eyeHalfHeight - eyeTilt, w * 0.595f, h * 0.435f - eyeHalfHeight + eyeTilt, w * 0.615f, h * 0.435f)
+            cubicTo(w * 0.595f, h * 0.435f + eyeHalfHeight, w * 0.545f, h * 0.435f + eyeHalfHeight, w * 0.525f, h * 0.435f)
+            close()
+        }
+        drawPath(leftEye, Color(0xFFFFF5EA))
+        drawPath(rightEye, Color(0xFFFFF5EA))
+        drawCircle(eyeColor, w * 0.014f * eyeOpen, Offset(w * 0.438f, h * 0.436f))
+        drawCircle(eyeColor, w * 0.014f * eyeOpen, Offset(w * 0.562f, h * 0.436f))
+        if (eyeOpen > 0.18f) {
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.442f, h * 0.431f))
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.0055f * eyeOpen, Offset(w * 0.566f, h * 0.431f))
+        }
+
+        // Slightly different brow shapes stop the set from feeling like one face recoloured.
+        val browLift = when (avatar.hairStyle) {
+            0 -> 0.375f
+            1 -> 0.382f
+            2 -> 0.390f
+            else -> 0.380f
+        }
+        val brows = Path().apply {
+            moveTo(w * 0.38f, h * 0.405f)
+            quadraticTo(w * 0.43f, h * browLift, w * 0.48f, h * 0.405f)
+            moveTo(w * 0.52f, h * 0.405f)
+            quadraticTo(w * 0.57f, h * browLift, w * 0.62f, h * 0.405f)
+        }
+        drawPath(brows, avatar.hair.copy(alpha = 0.88f), style = Stroke(width = w * 0.014f))
+        val nose = Path().apply {
+            moveTo(w * 0.50f, h * 0.445f)
+            quadraticTo(w * 0.485f, h * 0.49f, w * 0.50f, h * 0.50f)
+        }
+        drawPath(nose, skinShade.copy(alpha = 0.75f), style = Stroke(width = w * 0.009f))
+        drawLine(skinShade.copy(alpha = 0.65f), Offset(w * 0.485f, h * 0.505f), Offset(w * 0.50f, h * 0.508f), strokeWidth = w * 0.006f)
+        // Gentle cheek warmth gives the faces a little life without a glossy toy finish.
+        drawOval(cheekTint, Offset(w * 0.345f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
+        drawOval(cheekTint, Offset(w * 0.57f, h * 0.485f), Size(w * 0.085f, h * 0.045f))
+        val smileDepth = when (avatar.id) {
+            "spark", "bloom" -> 0.558f
+            "wave", "leaf" -> 0.548f
+            else -> 0.553f
+        }
+        val smile = Path().apply {
+            moveTo(w * 0.455f, h * 0.540f)
+            quadraticTo(w * 0.50f, h * (smileDepth + breath * 0.003f), w * 0.545f, h * 0.540f)
+        }
+        drawPath(smile, Color(0xFF9B4F55).copy(alpha = 0.92f), style = Stroke(width = w * 0.012f))
+        drawLine(Color(0xFFFFC3B2).copy(alpha = 0.75f), Offset(w * 0.475f, h * 0.538f), Offset(w * 0.525f, h * 0.538f), strokeWidth = w * 0.004f)
+
+        // A soft highlight and small accessories add personality without clutter.
+        drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.35f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
+        drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.58f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
+        if (avatar.hairStyle == 1 || avatar.hairStyle == 3) {
+            drawCircle(Color(0xFFFFD36A), w * 0.018f, Offset(w * 0.285f, h * 0.55f))
+            drawCircle(Color(0xFFFFD36A), w * 0.018f, Offset(w * 0.715f, h * 0.55f))
+        }
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.36f, h * 0.77f)
+                quadraticTo(w * 0.50f, h * 0.83f, w * 0.64f, h * 0.77f)
+            },
+            Color.White.copy(alpha = 0.14f),
+            style = Stroke(width = w * 0.009f)
+        )
     }
 }
 
