@@ -189,6 +189,8 @@ class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var nearbyTransport: NearbyConnectionsTransport? = null
     private var nearbyServiceBinder: NearbyTransportService.LocalBinder? = null
+    private var transferGateway: SharedTransferGateway? = null
+    private var messagingGateway: SharedMessagingGateway? = null
     private var nearbyServiceBound = false
     private var nearbyServiceBinding = false
     private var nearbyServiceStarted = false
@@ -201,6 +203,8 @@ class MainActivity : ComponentActivity() {
                 return
             }
             nearbyServiceBinder = local
+            transferGateway = local.transferGateway()
+            messagingGateway = local.messagingGateway()
             nearbyServiceBound = true
             nearbyServiceBinding = false
             nearbyTransport = local.transport()
@@ -216,6 +220,8 @@ class MainActivity : ComponentActivity() {
 
         override fun onServiceDisconnected(name: ComponentName?) {
             nearbyServiceBinder = null
+            transferGateway = null
+            messagingGateway = null
             nearbyServiceBound = false
             nearbyServiceBinding = false
             nearbyServiceStarted = false
@@ -231,6 +237,8 @@ class MainActivity : ComponentActivity() {
 
         override fun onBindingDied(name: ComponentName?) {
             nearbyServiceBinder = null
+            transferGateway = null
+            messagingGateway = null
             nearbyServiceBound = false
             nearbyServiceBinding = false
             nearbyServiceStarted = false
@@ -317,7 +325,7 @@ class MainActivity : ComponentActivity() {
             } }
             override fun onRequest(id: String, name: String, token: String) {
                 runOnUiThread {
-                    val advertisedStableId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                    val advertisedStableId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                     // Returning peers with both pinned keys reconnect without
                     // repeating first-contact approval. The handshake still verifies
                     // key continuity before accepting application data.
@@ -421,22 +429,22 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     var safelyStored = false
                     if (body.startsWith("NR_TYPING:")) {
-                        val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                        val actorPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                         safelyStored = applyIncomingTyping(body.removePrefix("NR_TYPING:"), actorPeerId)
                     } else if (body.startsWith("NR_DELETE:")) {
-                        val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                        val actorPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                         safelyStored = applyIncomingChatDelete(body.removePrefix("NR_DELETE:"), actorPeerId)
                     } else if (body.startsWith("NR_READ_RECEIPT:")) {
-                        val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                        val actorPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                         safelyStored = applyIncomingChatReadReceipt(body.removePrefix("NR_READ_RECEIPT:"), actorPeerId)
                     } else if (body.startsWith("NR_REACTION:")) {
-                        val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                        val actorPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                         safelyStored = applyIncomingChatReaction(body.removePrefix("NR_REACTION:"), actorPeerId)
                     } else if (body.startsWith("NR_EDIT:")) {
-                        val actorPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                        val actorPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                         safelyStored = applyIncomingChatEdit(body.removePrefix("NR_EDIT:"), actorPeerId)
                     } else if (body.startsWith("NR_COMMUNITY:")) {
-                        val senderPeerId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty()
+                        val senderPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                         val communityBody = body.removePrefix("NR_COMMUNITY:")
                         val packet = try { JSONObject(communityBody) } catch (_: Exception) { JSONObject() }
                         val type = packet.optString("type")
@@ -450,7 +458,7 @@ class MainActivity : ComponentActivity() {
                         val accepted = when (type) {
                             "group_created" -> group != null && group.ownerPeerId == senderPeerId &&
                                 NeaRerIdentity.normalize(senderPeerId) == senderPeerId
-                            "group_join" -> group != null && group.ownerPeerId == nearbyTransport?.localIdentityId() &&
+                            "group_join" -> group != null && group.ownerPeerId == messagingGateway?.localIdentityId() &&
                                 senderPeerId in group.memberPeerIds
                             "group_members" -> {
                                 val packetOwnerId = packet.optString("ownerPeerId")
@@ -458,7 +466,7 @@ class MainActivity : ComponentActivity() {
                                 val incomingPeerIds = packetIds?.let { array ->
                                     (0 until array.length()).map { array.optString(it) }
                                 }.orEmpty()
-                                val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+                                val localPeerId = messagingGateway?.localIdentityId().orEmpty()
                                 group != null && CommunityRosterPolicy.mayAcknowledgeRosterUpdate(
                                     packetOwnerId, senderPeerId, incomingPeerIds, localPeerId,
                                     group.ownerPeerId, group.memberPeerIds
@@ -488,7 +496,7 @@ class MainActivity : ComponentActivity() {
                         } else {
                             chatMessages.add(ChatMessage(
                                 messageId, body, outgoing = false, delivery = "Received",
-                                conversationId = nearbyTransport?.stableIdentityForEndpoint(id).orEmpty(),
+                                conversationId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty(),
                                 conversationName = senderName,
                                 replyToMessageId = replyToMessageId,
                                 replyToPreview = replyToPreview,
@@ -1205,12 +1213,12 @@ class MainActivity : ComponentActivity() {
                     groupShareProgress = groupShareProgress.values.toList(),
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onPauseGroupTransfer = { endpoint ->
-                        if (nearbyTransport?.pauseOutgoingHyperTransferForPeer(endpoint) == true) {
+                        if (transferGateway?.pauseForPeer(endpoint) == true) {
                             groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = true, canPause = false, status = "Sending paused") }
                         }
                     },
                     onResumeGroupTransfer = { endpoint ->
-                        if (nearbyTransport?.resumeOutgoingHyperTransferForPeer(endpoint) == true) {
+                        if (transferGateway?.resumeForPeer(endpoint) == true) {
                             groupShareProgress[endpoint]?.let { groupShareProgress[endpoint] = it.copy(paused = false, canPause = false, status = "Getting files ready") }
                         }
                     },
@@ -1224,11 +1232,11 @@ class MainActivity : ComponentActivity() {
                     activeOutgoingFileName = activeOutgoingFileName,
                     onPauseOutgoingTransfer = {
                         val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                        if (payloadId != null && nearbyTransport?.pauseOutgoingHyperTransfer(payloadId) == true) outgoingTransferPaused = true
+                        if (payloadId != null && transferGateway?.pause(payloadId) == true) outgoingTransferPaused = true
                     },
                     onResumeOutgoingTransfer = {
                         val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
-                        if (payloadId != null && nearbyTransport?.resumeOutgoingHyperTransfer(payloadId) == true) outgoingTransferPaused = false
+                        if (payloadId != null && transferGateway?.resume(payloadId) == true) outgoingTransferPaused = false
                     },
                     incomingTransferName = incomingTransferName,
                     incomingProgress = incomingProgress,
@@ -1428,6 +1436,8 @@ class MainActivity : ComponentActivity() {
         nearbyServiceBinder?.detachUiListener(nearbyListener)
         nearbyServiceBinder?.detachWifiDirectUiListener(wifiDirectUiListener)
         nearbyServiceBinder = null
+        transferGateway = null
+        messagingGateway = null
         if (nearbyServiceBound) runCatching { unbindService(nearbyServiceConnection) }
         nearbyServiceBound = false
         nearbyServiceBinding = false
@@ -2406,7 +2416,7 @@ class MainActivity : ComponentActivity() {
             return false
         }
         val peerId = previous.conversationId
-        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        val localPeerId = messagingGateway?.localIdentityId().orEmpty()
         if (!ChatReactionPolicy.isValidActor(localPeerId) || !ChatReactionPolicy.isValidActor(peerId)) {
             chatNotice = "Editing needs a verified NeaRer connection."
             return false
@@ -2435,11 +2445,11 @@ class MainActivity : ComponentActivity() {
         val eventId = UUID.randomUUID().toString()
         val meshRecipient = meshRecipients[peerId]
         var sent = if (meshRecipient != null) {
-            nearbyTransport?.sendMeshMessage(peerId, packet, eventId) == true
+            messagingGateway?.sendMesh(peerId, packet, eventId) == true
         } else false
         if (!sent && peerId == hybridConnectedStableId && !hybridConnectedEndpoint.isNullOrBlank() &&
             (meshRecipient == null || meshRecipient.isDirect)) {
-            sent = nearbyTransport?.send(packet, eventId, hybridConnectedEndpoint) == true
+            sent = messagingGateway?.sendDirect(packet, eventId, hybridConnectedEndpoint) == true
         }
         if (!sent) {
             chatMessages[index] = previous
@@ -2483,7 +2493,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val peerId = target.conversationId
-        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        val localPeerId = messagingGateway?.localIdentityId().orEmpty()
         if (!ChatReactionPolicy.isValidActor(localPeerId) || !ChatReactionPolicy.isValidActor(peerId)) {
             chatNotice = "Reactions need a verified NeaRer connection."
             return
@@ -2505,11 +2515,11 @@ class MainActivity : ComponentActivity() {
         val eventId = UUID.randomUUID().toString()
         val meshRecipient = meshRecipients[peerId]
         var sent = if (meshRecipient != null) {
-            nearbyTransport?.sendMeshMessage(peerId, packet, eventId) == true
+            messagingGateway?.sendMesh(peerId, packet, eventId) == true
         } else false
         if (!sent && peerId == hybridConnectedStableId && !hybridConnectedEndpoint.isNullOrBlank() &&
             (meshRecipient == null || meshRecipient.isDirect)) {
-            sent = nearbyTransport?.send(packet, eventId, hybridConnectedEndpoint) == true
+            sent = messagingGateway?.sendDirect(packet, eventId, hybridConnectedEndpoint) == true
         }
         if (!sent) {
             chatMessages[index] = previous
@@ -2545,7 +2555,7 @@ class MainActivity : ComponentActivity() {
             .put("version", 1)
             .put("typing", typing)
             .put("expiresAt", if (typing) System.currentTimeMillis() + 2_000L else System.currentTimeMillis())
-        nearbyTransport?.sendToPeerIds("NR_TYPING:$packet", setOf(target))
+        messagingGateway?.sendToPeerIds("NR_TYPING:$packet", setOf(target))
     }
 
     private fun applyIncomingTyping(raw: String, actorPeerId: String): Boolean {
@@ -2613,7 +2623,7 @@ class MainActivity : ComponentActivity() {
                 .put("messageIds", JSONArray(batch.map { it.id }))
                 .put("readAt", now)
                 .toString()
-            val queued = nearbyTransport?.sendDurableToPeerIds(packet, setOf(peerId)) == true
+            val queued = messagingGateway?.sendDurableToPeerIds(packet, setOf(peerId)) == true
             if (!queued) {
                 chatNotice = "Your read state is saved. NeaRer will retry the receipt when this person reconnects."
                 return
@@ -2699,7 +2709,7 @@ class MainActivity : ComponentActivity() {
             .put("messageId", messageId)
             .put("deletedAt", now)
             .toString()
-        if (nearbyTransport?.sendDurableToPeerIds(packet, setOf(peerId)) != true) {
+        if (messagingGateway?.sendDurableToPeerIds(packet, setOf(peerId)) != true) {
             chatMessages.clear()
             chatMessages.addAll(previousMessages)
             persistMessages()
@@ -2892,12 +2902,12 @@ class MainActivity : ComponentActivity() {
                 return
             }
             trimChatMessages()
-            var sent = nearbyTransport?.sendMeshMessage(meshRecipient.peerId, body, id, replyQuote) == true
+            var sent = messagingGateway?.sendMesh(meshRecipient.peerId, body, id, replyQuote) == true
             // Preserve the proven direct-chat path if the new recipient-encrypted route
             // cannot be used for a directly connected peer.
             if (!sent && meshRecipient.isDirect &&
                 meshRecipient.peerId == hybridConnectedStableId && hybridConnectedEndpoint != null) {
-                sent = nearbyTransport?.send(body, id, hybridConnectedEndpoint!!, replyQuote) == true
+                sent = messagingGateway?.sendDirect(body, id, hybridConnectedEndpoint!!, replyQuote) == true
             }
             if (!sent) {
                 val index = chatMessages.indexOfFirst { it.id == id }
@@ -2929,8 +2939,8 @@ class MainActivity : ComponentActivity() {
             // Add the pending bubble before dispatch so a very fast receipt cannot race the UI.
             chatMessages.add(ChatMessage(
                 id, body, outgoing = true, delivery = "Sending…",
-                conversationId = nearbyTransport?.stableIdentityForEndpoint(targetEndpoint).orEmpty(),
-                conversationName = nearbyTransport?.displayNameForEndpoint(targetEndpoint).orEmpty(),
+                conversationId = messagingGateway?.stableIdentityForEndpoint(targetEndpoint).orEmpty(),
+                conversationName = messagingGateway?.displayNameForEndpoint(targetEndpoint).orEmpty(),
                 replyToMessageId = replyQuote?.messageId, replyToPreview = replyQuote?.preview,
                 replyToSender = replyQuote?.sender
             ))
@@ -2940,7 +2950,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             trimChatMessages()
-            if (nearbyTransport?.send(body, id, targetEndpoint, replyQuote) != true) {
+            if (messagingGateway?.sendDirect(body, id, targetEndpoint, replyQuote) != true) {
                 val index = chatMessages.indexOfFirst { it.id == id }
                 if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Failed")
                 persistMessages()
@@ -3122,16 +3132,16 @@ class MainActivity : ComponentActivity() {
 
     private fun sendCommunityPacket(packet: JSONObject): Boolean {
         val body = "NR_COMMUNITY:$packet"
-        if (nearbyTransport?.send(body) == true) return true
+        if (messagingGateway?.sendDirect(body) == true) return true
         communityNotice = "Community and game messages require an authenticated, encrypted Nearby Connections session."
         return false
     }
 
     private fun sendCommunityToPeerIds(body: String, targetPeerIds: Set<String>): Boolean =
-        nearbyTransport?.sendToPeerIds(body, targetPeerIds) == true
+        messagingGateway?.sendToPeerIds(body, targetPeerIds) == true
 
     private fun sendCommunityToNames(body: String, targetNames: Set<String>): Boolean {
-        if (nearbyTransport?.sendToNames(body, targetNames) == true) return true
+        if (messagingGateway?.sendToNames(body, targetNames) == true) return true
         return false
     }
 
@@ -3145,7 +3155,7 @@ class MainActivity : ComponentActivity() {
         if (name.isBlank() || communityGroups.size >= 20) return
         var code = (100000..999999).random().toString()
         while (communityGroups.any { it.code == code }) code = (100000..999999).random().toString()
-        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        val localPeerId = messagingGateway?.localIdentityId().orEmpty()
         if (NeaRerIdentity.normalize(localPeerId) != localPeerId) {
             communityNotice = "This phone's secure NeaRer identity is not ready. The group was not created."
             return
@@ -3159,7 +3169,7 @@ class MainActivity : ComponentActivity() {
             communityNotice = "The new group could not be saved on this phone, so it was not announced."
             return
         }
-        val announced = nearbyTransport?.send(
+        val announced = messagingGateway?.sendDirect(
             "NR_COMMUNITY:" + JSONObject()
                 .put("type", "group_created")
                 .put("code", code)
@@ -3176,7 +3186,7 @@ class MainActivity : ComponentActivity() {
     private fun joinCommunityGroup(raw: String) {
         val code = raw.filter { it.isDigit() }.take(6)
         if (code.length != 6) return
-        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        val localPeerId = messagingGateway?.localIdentityId().orEmpty()
         if (NeaRerIdentity.normalize(localPeerId) != localPeerId) {
             communityNotice = "This phone's secure NeaRer identity is not ready. The group was not joined."
             return
@@ -3201,7 +3211,7 @@ class MainActivity : ComponentActivity() {
             communityNotice = "This group could not be saved on this phone, so no join request was sent."
             return
         }
-        val joinSent = nearbyTransport?.send(
+        val joinSent = messagingGateway?.sendDirect(
             "NR_COMMUNITY:" + JSONObject().put("type", "group_join").put("code", code).put("sender", displayName)
         ) == true
         communityNotice = if (joinSent) {
@@ -3212,7 +3222,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun sendGroupMembers(code: String, targetPeerIds: Set<String>? = null) {
         val group = communityGroups.firstOrNull { it.code == code } ?: return
-        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        val localPeerId = messagingGateway?.localIdentityId().orEmpty()
         if (group.ownerPeerId != localPeerId) return
         val recipients = (targetPeerIds ?: group.memberPeerIds.toSet()) - localPeerId
         if (recipients.isEmpty()) return
@@ -3224,12 +3234,12 @@ class MainActivity : ComponentActivity() {
             .put("memberPeerIds", JSONArray(group.memberPeerIds))
         // A roster contains private membership metadata. Send only to authenticated
         // stable identities already recorded in this group's member roster.
-        nearbyTransport?.sendToPeerIds("NR_COMMUNITY:$packet", recipients)
+        messagingGateway?.sendToPeerIds("NR_COMMUNITY:$packet", recipients)
     }
 
     private fun syncCommunityRostersForPeer(peerId: String) {
         if (peerId.isBlank()) return
-        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        val localPeerId = messagingGateway?.localIdentityId().orEmpty()
         communityGroups
             .filter { it.ownerPeerId == localPeerId && peerId in it.memberPeerIds }
             .forEach { sendGroupMembers(it.code, setOf(peerId)) }
@@ -3241,7 +3251,7 @@ class MainActivity : ComponentActivity() {
         val body = raw.trim().take(1500)
         if (body.isBlank()) return
         val id = UUID.randomUUID().toString()
-        val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+        val localPeerId = messagingGateway?.localIdentityId().orEmpty()
         val packet = JSONObject().put("type", "group_message").put("code", code).put("sender", displayName).put("body", body).put("id", id)
         val localMessage = CommunityChatMessage(
             id, code, displayName, body, System.currentTimeMillis(), senderPeerId = localPeerId
@@ -3315,7 +3325,7 @@ class MainActivity : ComponentActivity() {
                         val claimedOwner = packet.optString("ownerPeerId").ifBlank { senderId }
                         val owner = CommunityRosterPolicy.resolveOwner(old.ownerPeerId, senderId)
                         if (claimedOwner == senderId && owner != null) {
-                            val localId = nearbyTransport?.localIdentityId().orEmpty()
+                            val localId = messagingGateway?.localIdentityId().orEmpty()
                             communityGroups[i] = old.copy(
                                 members = (old.members + sender).distinct(),
                                 ownerPeerId = owner,
@@ -3328,7 +3338,7 @@ class MainActivity : ComponentActivity() {
                 "group_join" -> {
                     val i = communityGroups.indexOfFirst { it.code == code }
                     val senderId = NeaRerIdentity.normalize(senderPeerId)
-                    val localId = nearbyTransport?.localIdentityId().orEmpty()
+                    val localId = messagingGateway?.localIdentityId().orEmpty()
                     if (i >= 0 && senderId != null && TrustedPeerKeyStore.hasPinnedPeer(this, senderId)) {
                         val old = communityGroups[i]
                         if (old.ownerPeerId == localId) {
@@ -3353,7 +3363,7 @@ class MainActivity : ComponentActivity() {
                         val owner = CommunityRosterPolicy.resolveOwner(old.ownerPeerId, senderId)
                         val idsArray = packet.optJSONArray("memberPeerIds") ?: JSONArray()
                         val incomingIds = (0 until idsArray.length()).map { idsArray.optString(it) }
-                        val localId = nearbyTransport?.localIdentityId().orEmpty()
+                        val localId = messagingGateway?.localIdentityId().orEmpty()
                         val validatedIds = if (claimedOwner == senderId && owner != null) {
                             CommunityRosterPolicy.validateRoster(owner, senderId, incomingIds, localId)
                         } else null
@@ -3375,7 +3385,7 @@ class MainActivity : ComponentActivity() {
                 }
                 "group_read_receipt" -> {
                     val group = communityGroups.firstOrNull { it.code == code }
-                    val localPeerId = nearbyTransport?.localIdentityId().orEmpty()
+                    val localPeerId = messagingGateway?.localIdentityId().orEmpty()
                     val readerPeerId = packet.optString("readerPeerId")
                     val idsJson = packet.optJSONArray("messageIds") ?: JSONArray()
                     val ids = (0 until idsJson.length()).map { idsJson.optString(it) }
@@ -3807,7 +3817,7 @@ class MainActivity : ComponentActivity() {
             val sent = if (hybridConnected && game.hostPeerId.isNotBlank()) {
                 sendCommunityToPeerIds("NR_COMMUNITY:$syncPacket", setOf(game.hostPeerId))
             } else if (hybridConnected) {
-                nearbyTransport?.sendToNames("NR_COMMUNITY:$syncPacket", setOf(game.opponentName)) == true
+                messagingGateway?.sendToNames("NR_COMMUNITY:$syncPacket", setOf(game.opponentName)) == true
             } else {
                 sendCommunityPacket(syncPacket)
             }
@@ -4086,7 +4096,7 @@ class MainActivity : ComponentActivity() {
         if (id.startsWith("nearby:")) {
             val payloadId = id.substringAfter("nearby:").toLongOrNull()
             val endpoint = hybridConnectedEndpoint
-            if (payloadId != null && endpoint != null) nearbyTransport?.cancelFile(payloadId)
+            if (payloadId != null && endpoint != null) transferGateway?.cancel(payloadId)
             outgoingTransferId = null
             outgoingProgress = 0f
             outgoingTransferPaused = false
@@ -4187,7 +4197,7 @@ class MainActivity : ComponentActivity() {
                         chatNotice = "Finish or pause the current transfer before sending another folder."
                         return@runOnUiThread
                     }
-                    val started = nearbyTransport?.sendBundle(endpoint, rootName, sources) == true
+                    val started = transferGateway?.sendBundle(endpoint, rootName, sources) == true
                     if (started) {
                         outgoingTransferId = "bundle:preparing"
                         outgoingProgress = 0f
@@ -4216,7 +4226,7 @@ class MainActivity : ComponentActivity() {
             (groupShareRequested && pendingGroupShareEndpoints.any { it in connectedNearbyPeers })
         val expectedPeerId = if (hybridConnected) hybridConnectedStableId else
             pendingGroupShareEndpoints.firstOrNull { it in connectedNearbyPeers }
-                ?.let { nearbyTransport?.stableIdentityForEndpoint(it) }
+                ?.let { messagingGateway?.stableIdentityForEndpoint(it) }
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
@@ -4303,7 +4313,7 @@ class MainActivity : ComponentActivity() {
                             val status = if (endpoint in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
                             groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status, endpointId = endpoint)
                         }
-                        val results = nearbyTransport?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
+                        val results = transferGateway?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
                         val accepted = results.filterValues { it }.keys
                         endpoints.filter { it !in accepted }.forEach { endpoint ->
                             val previous = groupShareProgress[endpoint] ?: SharePeerProgress(
@@ -4334,7 +4344,7 @@ class MainActivity : ComponentActivity() {
                             chatNotice = "Your nearby connection changed. Reconnect and choose the files again."
                             return@runOnUiThread
                         }
-                        val started = nearbyTransport?.sendBundle(endpoint, "Shared files", bundleSources) == true
+                        val started = transferGateway?.sendBundle(endpoint, "Shared files", bundleSources) == true
                         if (started) {
                             outgoingTransferId = "bundle:preparing"
                             outgoingProgress = 0f
@@ -4454,7 +4464,7 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     groupShareProgress.clear()
-                    val payloadId = nearbyTransport?.sendFile(currentEndpoint, uri, fileName)
+                    val payloadId = transferGateway?.sendFile(currentEndpoint, uri, fileName)
                     if (payloadId != null) {
                         outgoingTransferId = "nearby:" + payloadId
                         outgoingProgress = 0f
@@ -4670,7 +4680,7 @@ class MainActivity : ComponentActivity() {
                 chatNotice = "Getting $fileName ready to send securely…"
                 return
             }
-            val payloadId = nearbyTransport?.sendFile(endpoint, uri, fileName)
+            val payloadId = transferGateway?.sendFile(endpoint, uri, fileName)
             if (payloadId != null) {
                 outgoingTransferId = "nearby:$payloadId"
                 outgoingProgress = 0f
@@ -5942,12 +5952,6 @@ private fun NeaRerHome(
                     usingNearbyConnections = usingNearbyConnections,
                     messages = messages,
                     chatNotice = chatNotice,
-                    incomingRateBytesPerSecond = incomingRateBytesPerSecond,
-                    incomingAverageRateBytesPerSecond = incomingAverageRateBytesPerSecond,
-                    incomingPeakRateBytesPerSecond = incomingPeakRateBytesPerSecond,
-                    outgoingRateBytesPerSecond = outgoingRateBytesPerSecond,
-                    outgoingAverageRateBytesPerSecond = outgoingAverageRateBytesPerSecond,
-                    outgoingPeakRateBytesPerSecond = outgoingPeakRateBytesPerSecond,
                     draft = draft,
                     onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
                     onSendMessage = { text, reply -> onSendMessage(text, reply); draft = "" },
@@ -5966,19 +5970,6 @@ private fun NeaRerHome(
                     onBackToInbox = { onSelectMeshRecipient(null) },
                     onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
                     onSendVoiceNote = { uri -> onSendFiles(listOf(uri)) },
-                    receivedFiles = receivedFiles,
-                    onOpenFile = onOpenFile,
-                    transferHistory = transferHistory,
-                    outgoingTransferId = outgoingTransferId,
-                    outgoingProgress = outgoingProgress,
-                    incomingTransferName = incomingTransferName,
-                    incomingProgress = incomingProgress,
-                    onCancelTransfer = onCancelTransfer,
-                    transferPaused = outgoingTransferPaused,
-                    canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
-                    canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
-                    onPauseTransfer = onPauseOutgoingTransfer,
-                    onResumeTransfer = onResumeOutgoingTransfer
                 )
             }
 
@@ -6267,7 +6258,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies" || space.first == "Scanner"
+                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies" || space.first == "Scanner
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
