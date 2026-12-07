@@ -488,6 +488,7 @@ internal fun FileCentreScreen(
     var gridMode by remember { mutableStateOf(true) }
     var sortMode by remember { mutableStateOf("Recent") }
     var showSortOptions by remember { mutableStateOf(false) }
+    var showBasketItems by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
@@ -1171,29 +1172,53 @@ internal fun FileCentreScreen(
             }
         }
         if (selectedItems.isNotEmpty()) {
-            Surface(color = Midnight, shape = RoundedCornerShape(21.dp)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}${if (selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) " + pending items" else ""}", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Surface(color = Midnight, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        selectedItems.forEach { selectedItem ->
-                            Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
-                                Row(
-                                    modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Column {
-                                        Text(selectedItem.name, color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                        Text(if (selectedItem.uri == null && (selectedItem.packageName != null || selectedItem.contactId != null)) "Size on send" else AndroidFileCatalog.formatSize(selectedItem.sizeBytes), color = Muted, fontSize = 8.sp)
-                                    }
-                                    TextButton(onClick = {
-                                        selected.remove(selectedItem.id)
-                                        notice = "${selectedItem.name} removed from your basket."
-                                    }) {
-                                        Text("×", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Send basket", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}${if (selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) " + pending items" else ""}",
+                                color = White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        TextButton(onClick = { showBasketItems = !showBasketItems }) {
+                            Text(if (showBasketItems) "Hide items" else "View items", color = Gold, fontSize = 10.sp)
+                        }
+                    }
+                    if (showBasketItems) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            selectedItems.forEach { selectedItem ->
+                                Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Column {
+                                            Text(selectedItem.name, color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Text(
+                                                if (selectedItem.uri == null && (selectedItem.packageName != null || selectedItem.contactId != null)) "Size on send"
+                                                else AndroidFileCatalog.formatSize(selectedItem.sizeBytes),
+                                                color = Muted,
+                                                fontSize = 8.sp
+                                            )
+                                        }
+                                        TextButton(onClick = {
+                                            selected.remove(selectedItem.id)
+                                            notice = "${selectedItem.name} removed from your basket."
+                                        }) {
+                                            Text("×", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
@@ -1201,16 +1226,16 @@ internal fun FileCentreScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { selected.clear() },
+                            onClick = { selected.clear(); showBasketItems = false },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Muted)
+                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Muted)
                         ) { Text("Clear") }
                         Button(
                             onClick = { showReview = true },
                             enabled = selectedItems.isNotEmpty(),
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Review") }
+                        ) { Text("Review and send") }
                     }
                 }
             }
