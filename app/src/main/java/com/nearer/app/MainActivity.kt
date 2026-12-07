@@ -983,6 +983,7 @@ class MainActivity : ComponentActivity() {
     private var activeGame by mutableStateOf<LudoNetworkMatch?>(null)
     private val gameChatMessages = mutableStateListOf<String>()
     private val receivedFiles = mutableStateListOf<ReceivedFile>()
+    private val sentMediaCatalog = mutableStateListOf<SentMediaEntry>()
     private var receivedFilesRestoreStarted = false
     private val nearbyTransferHistory = mutableStateListOf<NearbyTransferRecord>()
     // Do not write a partial transfer list over disk before its saved history is restored.
@@ -1164,6 +1165,7 @@ class MainActivity : ComponentActivity() {
             }
             traceStartupSection("NeaRer.restoreTransferHistory") {
                 runCatching { restoreNearbyTransferHistory() }
+                runCatching { restoreSentMediaCatalog() }
             }
             traceStartupSection("NeaRer.scheduleFileQueueRestore") {
                 runCatching { restoreNearbyFileQueue() }
@@ -1283,6 +1285,8 @@ class MainActivity : ComponentActivity() {
                     externalShareUris = pendingExternalShareUris,
                     onExternalShareConsumed = { pendingExternalShareUris = emptyList() },
                     receivedFiles = receivedFiles,
+                    sentMedia = sentMediaCatalog.toList(),
+                    onOpenSentMedia = ::openSentMedia,
                     transferHistory = nearbyTransferHistory.toList(),
                     onSendMessage = ::sendChatMessage,
                     activityResumed = activityResumed,
@@ -2575,6 +2579,60 @@ class MainActivity : ComponentActivity() {
             receivedFiles.removeAt(receivedFiles.lastIndex)
         }
         return saved
+    }
+
+    private fun persistSentMediaCatalog(): Boolean = runCatching {
+        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putString("sent_media_catalog_v1", SentMediaCatalogPolicy.encode(sentMediaCatalog.toList()))
+            .commit()
+    }.getOrDefault(false)
+
+    private fun restoreSentMediaCatalog() {
+        lifecycleScope.launch {
+            val restored = withContext(Dispatchers.IO) {
+                SentMediaCatalogPolicy.decode(
+                    getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                        .getString("sent_media_catalog_v1", null)
+                )
+            }
+            val merged = SentMediaCatalogPolicy.add(restored, sentMediaCatalog.toList())
+            sentMediaCatalog.clear()
+            sentMediaCatalog.addAll(merged)
+        }
+    }
+
+    private fun recordSentMedia(entries: List<SentMediaEntry>) {
+        if (entries.isEmpty()) return
+        val merged = SentMediaCatalogPolicy.add(sentMediaCatalog.toList(), entries)
+        sentMediaCatalog.clear()
+        sentMediaCatalog.addAll(merged)
+        if (!persistSentMediaCatalog()) {
+            chatNotice = "The files were queued, but the sent-media list could not be saved."
+        }
+    }
+
+    private fun openSentMedia(entry: SentMediaEntry) {
+        val uri = runCatching { Uri.parse(entry.uri) }.getOrNull()
+        if (uri == null || !runCatching {
+                contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+            }.getOrDefault(false)
+        ) {
+            sentMediaCatalog.removeAll { it.id == entry.id }
+            persistSentMediaCatalog()
+            chatNotice = "NeaRer can no longer access the original file. Choose it again from your phone to share it."
+            return
+        }
+        val mime = entry.mimeType ?: contentResolver.getType(uri) ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(contentResolver, entry.displayName, uri)
+        }
+        try {
+            startActivity(Intent.createChooser(intent, "Open " + entry.displayName))
+        } catch (_: Exception) {
+            chatNotice = "No app on this phone can open that file type."
+        }
     }
 
     private fun recordNearbyTransfer(direction: String, fileName: String, bytes: Long, status: String) {
@@ -4826,6 +4884,15 @@ class MainActivity : ComponentActivity() {
                 val safeName = displayName.replace("/", "_").replace("\\", "_").trim().ifBlank { "shared-file" }
                 NearbyBundleSource(uri, safeName, contentResolver.getType(uri))
             }
+            val sentMediaCandidates = bundleSources.mapNotNull { source ->
+                val bytes = runCatching {
+                    contentResolver.openAssetFileDescriptor(source.uri, "r")?.use { it.length }
+                }.getOrNull()?.coerceAtLeast(0L) ?: 0L
+                SentMediaCatalogPolicy.create(
+                    UUID.randomUUID().toString(), source.uri.toString(), source.displayName,
+                    source.mimeType, bytes, System.currentTimeMillis(), null
+                )
+            }
             val unavailableCount = selected.size - readable.size
             runOnUiThread {
                 fileSelectionCheckPending = false
@@ -4877,6 +4944,12 @@ class MainActivity : ComponentActivity() {
                         }
                         pendingGroupShareEndpoints = emptyList()
                         if (accepted.isNotEmpty()) {
+                            accepted.forEach { endpoint ->
+                                val recipientId = nearbyTransport?.stableIdentityForEndpoint(endpoint)
+                                if (!recipientId.isNullOrBlank()) {
+                                    recordSentMedia(sentMediaCandidates.map { it.copy(conversationId = recipientId) })
+                                }
+                            }
                             outgoingTransferId = "group:preparing"
                             outgoingProgress = 0f
                             outgoingTransferPaused = false
@@ -4896,6 +4969,7 @@ class MainActivity : ComponentActivity() {
                         }
                         val started = nearbyTransport?.sendBundle(endpoint, "Shared files", bundleSources) == true
                         if (started) {
+                            recordSentMedia(sentMediaCandidates.map { it.copy(conversationId = expectedPeerId) })
                             outgoingTransferId = "bundle:preparing"
                             outgoingProgress = 0f
                             chatNotice = "Preparing ${bundleSources.size} files as one transfer. You can keep using NeaRer."
@@ -4922,6 +4996,7 @@ class MainActivity : ComponentActivity() {
                     }
                     persistNearbyFileQueue { saved ->
                         if (saved) {
+                            recordSentMedia(sentMediaCandidates.map { it.copy(conversationId = expectedPeerId) })
                             startNextNearbyQueuedFile()
                         } else {
                             // The selection was never made durable. Release only the in-memory
@@ -4942,6 +5017,7 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     directFileQueue.enqueue(readable)
+                    recordSentMedia(sentMediaCandidates.map { it.copy(conversationId = expectedPeerId) })
                     chatNotice = readable.size.toString() + " files queued for direct Wi-Fi sharing."
                     if (unavailableCount > 0) {
                         chatNotice += " " + unavailableCount + " unavailable file(s) were skipped."
@@ -5590,6 +5666,8 @@ private fun NeaRerHome(
     outgoingAverageRateBytesPerSecond: Long,
     outgoingPeakRateBytesPerSecond: Long,
     receivedFiles: List<ReceivedFile>,
+    sentMedia: List<SentMediaEntry>,
+    onOpenSentMedia: (SentMediaEntry) -> Unit,
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
     transferHistory: List<NearbyTransferRecord>,
@@ -6564,6 +6642,8 @@ private fun NeaRerHome(
                     onSendFiles = { uris -> onSendFiles(uris) },
                     onSendVoiceNote = { uri -> onSendFiles(listOf(uri)) },
                     receivedFiles = receivedFiles,
+                    sentMedia = sentMedia,
+                    onOpenSentMedia = onOpenSentMedia,
                     onOpenFile = onOpenFile,
                     transferHistory = transferHistory,
                     outgoingTransferId = outgoingTransferId,
