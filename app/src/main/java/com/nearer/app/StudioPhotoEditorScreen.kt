@@ -106,6 +106,8 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
             Text("Photo Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Text(title, color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+        Text("Make it look the way you imagined.", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Try a quick look, then adjust the light and colours. Your original photo is never changed.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
             if (source != null) {
                 androidx.compose.foundation.Image(
@@ -123,7 +125,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         }
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Quick looks", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Choose a starting look", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text("Start with a look you like, then make small changes below. Your original photo stays safe; saving creates a separate copy.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Button(onClick = { brightness = 0f; contrast = 1f; saturation = 1f; warmth = 0f; rotation = 0; exported = null },
@@ -143,7 +145,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         }
         Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.weight(1.05f, fill = false)) {
             Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Light and colour", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Fine-tune the picture", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text("Brightness  ${brightness.toInt()}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Slider(value = brightness, onValueChange = { brightness = it; exported = null }, valueRange = -70f..70f, enabled = source != null)
                 Text("Contrast  ${String.format("%.2f", contrast)}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
