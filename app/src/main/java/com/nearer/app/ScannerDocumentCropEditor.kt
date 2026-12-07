@@ -63,16 +63,12 @@ internal object ScannerDocumentCropper {
         } finally {
             source.recycle()
         }
-        val temporary = File(file.parentFile, file.nameWithoutExtension + ".crop.part")
         try {
-            FileOutputStream(temporary).use { output ->
+            ScannerAtomicFile.write(file, ".crop.part") { output ->
                 check(cropped.compress(Bitmap.CompressFormat.JPEG, 94, output)) { "The cropped page could not be saved." }
-                output.fd.sync()
             }
-            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } finally {
             cropped.recycle()
-            if (temporary.exists()) temporary.delete()
         }
     }
 }
