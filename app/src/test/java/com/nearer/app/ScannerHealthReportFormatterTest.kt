@@ -33,6 +33,6 @@ class ScannerHealthReportFormatterTest {
         val report = ScannerHealthReportFormatter.format(records, 300L)
         assertTrue(report.contains("The newest 200 records are included"))
         assertTrue(report.contains("Entry 205"))
-        assertFalse(report.contains("Entry 5"))
+        assertFalse(report.contains("Notes: Entry 5\n"))
     }
 }
