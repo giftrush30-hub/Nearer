@@ -172,36 +172,30 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             Text("3 ready · 1 coming soon", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        // Each ready-to-use studio is presented as an equal, independent creative destination.
-        StudioDestinationCard(
-            symbol = "▶", category = "Movie Studio",
-            subtitle = "Video editing and movie making",
-            headline = "Bring your story to life.",
-            description = "Join your videos and photos. Add music, voice, titles and effects, then save your finished movie.",
-            buttonLabel = "Open Movie Studio", accent = Gold,
-            onClick = { videoProjects = true },
-            secondaryActionLabel = if (selectedVideoProjectId != null) "Continue your last movie" else null,
-            onSecondaryAction = if (selectedVideoProjectId != null) ({ videoTimeline = true }) else null
-        )
-
-        StudioDestinationCard(
-            symbol = "♫", category = "Audio Studio",
-            subtitle = "Recording, editing and mixing",
-            headline = "Make your sound yours.",
-            description = "Record your voice, edit audio, arrange tracks, mix music and shape your sound. This is its own workspace, separate from movie editing.",
-            buttonLabel = "Open Audio Studio", accent = Mint,
-            onClick = { mixingAudio = true }
-        )
+        // Compact two-column launch grid keeps the creative destinations visible without long stacked cards.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioDestinationTile("▶", "Movie Studio", "Video editing", Gold, Modifier.weight(1f)) { videoProjects = true }
+            StudioDestinationTile("♫", "Audio Studio", "Record and mix", Mint, Modifier.weight(1f)) { mixingAudio = true }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioDestinationTile("▧", "Photo Studio", "Edit pictures", Gold, Modifier.weight(1f)) {
+                picker.launch(arrayOf("image/*"))
+            }
+            StudioDestinationTile("✦", "Graphics Studio", "Coming soon", Muted, Modifier.weight(1f), enabled = false) { }
+        }
+        if (selectedVideoProjectId != null) {
+            Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().clickable { videoTimeline = true }.padding(horizontal = 13.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Continue your last movie", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Pick up where you stopped", color = Muted, fontSize = 10.sp)
+                    }
+                    Text("›", color = Gold, fontSize = 22.sp)
+                }
+            }
+        }
         StudioHomeAction("●", "Record audio", "Capture your voice or music") { recordingAudio = true }
-
-        StudioDestinationCard(
-            symbol = "▧", category = "Photo Studio",
-            subtitle = "Photo editing",
-            headline = "Give your pictures a fresh look.",
-            description = "Open a picture to adjust its light and colours, try a quick look and save an edited copy. Your original photo stays untouched.",
-            buttonLabel = "Choose a photo", accent = Gold,
-            onClick = { picker.launch(arrayOf("image/*")) }
-        )
 
         Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -299,6 +293,39 @@ private fun StudioHomeAction(
     }
 }
 
+
+@Composable
+private fun StudioDestinationTile(
+    symbol: String,
+    title: String,
+    subtitle: String,
+    accent: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = Panel,
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.heightIn(min = 112.dp).clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Surface(color = Midnight, shape = RoundedCornerShape(11.dp)) {
+                    Text(symbol, color = accent, fontSize = 19.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                }
+                Text(if (enabled) "OPEN  ›" else "SOON", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(subtitle, color = Muted, fontSize = 10.sp, maxLines = 1)
+            }
+        }
+    }
+}
 
 @Composable
 private fun StudioDestinationCard(
