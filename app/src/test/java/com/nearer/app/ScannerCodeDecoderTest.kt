@@ -44,14 +44,7 @@ class ScannerCodeDecoderTest {
     @Test fun rejectsInvalidFrameDimensions() {
         assertNull(ScannerCodeDecoder.decodeLuminance(byteArrayOf(0, 1, 2), 8, 8))
     }
-}
 
-
-private fun BitMatrix.toLuminanceBytes(): ByteArray = ByteArray(width * height) { index ->
-    val x = index % width
-    val y = index / width
-    if (get(x, y)) 0.toByte() else 255.toByte()
-}
     @Test fun copiesStridedCameraLuminanceWithoutAllocatingTheFullFrame() {
         val buffer = ByteBuffer.wrap(byteArrayOf(
             99, 99,
@@ -84,3 +77,9 @@ private fun BitMatrix.toLuminanceBytes(): ByteArray = ByteArray(width * height) 
         assertNull(ScannerCodeDecoder.copySampledLuminance(ByteBuffer.allocate(4), -1, 4, 4, 1))
     }
 
+    private fun BitMatrix.toLuminanceBytes(): ByteArray = ByteArray(width * height) { index ->
+        val x = index % width
+        val y = index / width
+        if (get(x, y)) 0.toByte() else 255.toByte()
+    }
+}
