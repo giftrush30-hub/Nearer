@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.util.Locale
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.concurrent.atomic.AtomicReference
 
 @Composable
@@ -78,6 +80,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
     var savedHealthRecords by remember { mutableStateOf<List<ScannerHealthRecord>>(emptyList()) }
     var recordMessage by remember { mutableStateOf("") }
     val healthRecordStore = remember(context) { ScannerHealthRecordStore(File(context.filesDir, "health-records")) }
+    val healthTimeline = ScannerHealthTimeline.summarize(savedHealthRecords)
 
     LaunchedEffect(healthRecordStore) { savedHealthRecords = healthRecordStore.list() }
 
@@ -259,10 +262,28 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                     ) { Text("SAVE MY NOTE") }
                     if (recordMessage.isNotBlank()) Text(recordMessage, color = NeaRerPalette.Mint, fontSize = 11.sp)
+                    Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("YOUR PRIVATE HEALTH TIMELINE", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                            Text("${healthTimeline.totalRecords} saved observation(s)", color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
+                            if (healthTimeline.latestBreathingPerMinute != null) {
+                                Text("Latest manual breathing count: ${healthTimeline.latestBreathingPerMinute} per minute", color = NeaRerPalette.TextPrimary, fontSize = 12.sp)
+                                if (healthTimeline.previousBreathingPerMinute != null) {
+                                    val change = healthTimeline.breathingChange ?: 0
+                                    val signed = if (change > 0) "+$change" else change.toString()
+                                    Text("Previous count: ${healthTimeline.previousBreathingPerMinute} per minute · recorded difference: $signed", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                                }
+                                Text("This compares your own saved counts only. It does not say whether a change is healthy or harmful.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                            } else {
+                                Text("When you save more manual breathing counts, their recorded values will appear here for comparison.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
                     savedHealthRecords.forEach { record ->
                         Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(record.examination, color = NeaRerPalette.Gold, fontSize = 12.sp)
+                                Text(SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault()).format(Date(record.createdAtMillis)), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                                 Text(record.notes, color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
                                 Text(record.status, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                                 Button(
