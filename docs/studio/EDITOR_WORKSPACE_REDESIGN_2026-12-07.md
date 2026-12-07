@@ -77,7 +77,14 @@ Use the available screen height deliberately. Avoid putting the preview and the 
 
 ## First implementation in this batch
 
-Photo Studio is being adjusted so the image preview receives more vertical space and the adjustment controls are constrained to a compact independently scrollable panel. This is an initial structural correction, not the full Photo Studio redesign.
+The first implementation batch now includes:
+
+- Studio home: compact two-column launch grid for Movie, Audio, Photo and Graphics (Coming Soon), replacing large stacked destination cards.
+- Movie Studio: move the existing Media3 preview and playhead to the top, enlarge the preview, and add a horizontally scrollable clip strip. Tapping a clip seeks to its timeline start; existing reorder, trim and effect controls remain intact.
+- Photo Studio: allocate more height to the image preview and constrain adjustments to a capped, independently scrollable panel.
+- Audio Studio: tighten the workspace and draw separate arrangement lanes for each sound, including start position, duration and muted state. This is an arrangement view, not a fabricated audio waveform.
+
+These are substantial structural improvements, but not the finished redesign. The remaining work is to turn the long Movie/Audio control catalogues into compact contextual tool panels and keep the main preview/timeline visible together across phone sizes.
 
 ## Acceptance gates
 
