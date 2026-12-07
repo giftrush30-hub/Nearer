@@ -1122,3 +1122,12 @@ Current main already contains the OpenSend hotspot, HTTP server, service client,
 ## 50. Receive workspace compact peer strips — 7 December 2026
 
 The Receive workspace now keeps both connected and discovered phones in horizontal, swipeable strips rather than expanding into a tall vertical list as more phones appear. Each discovered phone retains its own Connect action and continues through the existing Activity-owned authenticated connection request. Connected peers remain visually distinct from discovered-only peers. The heading shows the current discovered-phone count. This is a presentation-only change: it does not alter discovery, trust, approval, transfer routing or received-file storage.
+
+## 48. Receive discovery control — 8 December 2026
+
+The Receive workspace now exposes an explicit discovery control while the user is on that screen:
+- When the existing Nearby discovery state is active, the action is **Pause nearby search** and calls the app's existing discovery-stop operation.
+- When discovery is paused, the action is **Find nearby phones** and calls the existing start operation.
+- The state label and radar continue to reflect the actual discovery flags supplied by MainActivity; the button does not simulate a searching state.
+- This is a user-controlled battery/privacy affordance for the Receive screen. It does not change transport selection, peer authentication, connection approval, incoming-offer approval, or file-save behavior.
+- The control is presentation/orchestration only. It still needs exact-head Android validation and physical-device verification that pausing and restarting discovery behaves correctly across supported Android vendors.
