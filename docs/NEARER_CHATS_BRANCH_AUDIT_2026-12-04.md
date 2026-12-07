@@ -88,3 +88,22 @@ Do not copy these features from older branches a second time.
 - Exact-head CI is pending for the latest PR #496 commit.
 - No physical-device testing is claimed.
 - No user-downloadable APK is claimed.
+
+
+## Follow-up off-main branch inventory — 2026-12-07
+
+A fresh branch-name search and comparison against both `main` and `feature/chats-inbox-redesign` checked 19 older Chats-related branches: design/docs branches, stable-peer-thread branches, background-notification and forwarding branches, bounded-history and restart-recovery branches, retry/backoff branches, durable-deduplication branches, save-before-send branches, and the encrypted-chat branch.
+
+- The approved complete Chats design and screen blueprint are already present on `main` and the active Chats branch with matching file content. The design-only branches do not contain a missing design deliverable that should be merged again.
+- The older implementation branches are substantially behind current main/Chats history and modify core files such as `MainActivity.kt`, `NearbyConnectionsTransport.kt`, and `PremiumChatsScreen.kt`. They must not be merged wholesale.
+- Their useful standalone policy work is already represented in the active Chats branch/base: forwarding policy and tests, bounded chat history, process/restart recovery, retry/backoff, message-ID deduplication, notification policy, and encrypted-chat fallback policy. The current branch versions include later refinements in several cases (for example restart recovery reconciles queued and delivered IDs; retry policy includes connected-session behavior).
+- No additional old branch was found that is safe to merge as a complete branch. This inventory does not replace the outstanding three-way integration of the four files changed by both current Chats work and the latest mainline Share integration.
+
+## Current release blockers remain
+
+1. Three-way integrate `MainActivity.kt`, `NearbyConnectionsTransport.kt`, `NearbyTransportService.kt`, and `PremiumChatsScreen.kt` with the current Share changes, preserving both departments.
+2. Implement and validate authenticated, consent-aware cross-device profile photo/About exchange.
+3. Implement recipient-bound disappearing-message expiry/deletion acknowledgement; local expiry alone is not remote deletion.
+4. Index sent as well as received media with stable conversation ownership and safe reopening.
+5. Finish authenticated group invitations, roles/admin controls, polls, events and moderation.
+6. Obtain fresh exact-head Android/JVM/manifest validation; physical-phone checks remain separate.
