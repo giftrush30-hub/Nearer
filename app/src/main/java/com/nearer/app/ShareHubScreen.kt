@@ -122,7 +122,12 @@ private fun DrawShareConnectionRadar(
                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
             )
         }
-        drawCircle(if (connected) ShareMint else ShareGold, 6.dp.toPx(), center)
+        val centreColor = when {
+            connected -> ShareMint
+            searching -> ShareGold
+            else -> ShareMuted
+        }
+        drawCircle(centreColor, 6.dp.toPx(), center)
         val peerDotColor = when {
             connected -> ShareMint
             searching -> ShareGold
