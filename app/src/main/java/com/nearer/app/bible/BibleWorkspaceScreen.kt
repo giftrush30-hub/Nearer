@@ -40,6 +40,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Main offline Bible destination: import a licensed pack, select its books and read installed chapters. */
+private data class BibleInitialLoad(
+    val translations:List<BibleTranslation>,
+    val translation:BibleTranslation?,
+    val books:List<BibleBook>,
+    val book:BibleBook?,
+    val chapter:Int,
+    val verses:List<BibleVerse>
+)
+
 @Composable
 fun BibleWorkspaceScreen(onBack:()->Unit) {
     val context= LocalContext.current
@@ -75,20 +84,27 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
         val result = runCatching {
             withContext(Dispatchers.IO) {
                 BundledBibleInstaller.installIfMissing(context,database)
-                database.listTranslations()
+                val loaded=database.listTranslations()
+                val preferred=readingPrefs.getString("translation_id",null)
+                val translation=loaded.firstOrNull{it.id==preferred} ?: loaded.firstOrNull()
+                val loadedBooks=translation?.let{database.listBooks(it.id)}.orEmpty()
+                val preferredBook=readingPrefs.getString("book_id",null)
+                val book=loadedBooks.firstOrNull{it.id==preferredBook} ?: loadedBooks.firstOrNull()
+                val initialChapter=readingPrefs.getInt("chapter",1).coerceIn(1,book?.chapterCount ?: 1)
+                val initialVerses=if(translation!=null && book!=null)
+                    database.readChapter(translation.id,book.id,initialChapter) else emptyList()
+                BibleInitialLoad(loaded,translation,loadedBooks,book,initialChapter,initialVerses)
             }
         }
-        result.onSuccess { loaded ->
-            translations=loaded
-            selectedTranslation=loaded.firstOrNull{it.id==readingPrefs.getString("translation_id",null)} ?: loaded.firstOrNull()
-            compareTranslation=loaded.firstOrNull{it.id!=selectedTranslation?.id}
-            books=selectedTranslation?.let{database.listBooks(it.id)}.orEmpty()
-            selectedBook=books.firstOrNull{it.id==readingPrefs.getString("book_id",null)} ?: books.firstOrNull()
-            chapter=readingPrefs.getInt("chapter",1).coerceIn(1,selectedBook?.chapterCount ?: 1)
-            verses=if(selectedTranslation!=null && selectedBook!=null)
-                withContext(Dispatchers.IO) { database.readChapter(selectedTranslation!!.id,selectedBook!!.id,chapter) }
-                else emptyList()
-            notice=if(selectedTranslation!=null) "Your Bible is ready for offline reading."
+        result.onSuccess { initial ->
+            translations=initial.translations
+            selectedTranslation=initial.translation
+            compareTranslation=initial.translations.firstOrNull{it.id!=initial.translation?.id}
+            books=initial.books
+            selectedBook=initial.book
+            chapter=initial.chapter
+            verses=initial.verses
+            notice=if(initial.translation!=null) "Your Bible is ready for offline reading."
                 else "This build does not yet contain the starter Bible pack."
         }.onFailure { error ->
             notice="Bible setup could not finish: "+(error.message ?: "Please try again.")
