@@ -37,8 +37,8 @@ internal object ScannerCodeDecoder {
     ): ByteArray? {
         if (width <= 0 || height <= 0 || rowStride <= 0 || pixelStride <= 0 || maxEdge <= 0) return null
         val sample = sampleSizeFor(width, height, maxEdge)
-        val outputWidth = (width + sample - 1) / sample
-        val outputHeight = (height + sample - 1) / sample
+        val outputWidth = ((width.toLong() + sample - 1L) / sample).toInt()
+        val outputHeight = ((height.toLong() + sample - 1L) / sample).toInt()
         val outputSize = outputWidth.toLong() * outputHeight.toLong()
         if (outputSize <= 0L || outputSize > Int.MAX_VALUE) return null
         val output = ByteArray(outputSize.toInt())
@@ -61,7 +61,7 @@ internal object ScannerCodeDecoder {
     internal fun sampleSizeFor(width: Int, height: Int, maxEdge: Int = MAX_FRAME_EDGE): Int {
         require(width > 0 && height > 0 && maxEdge > 0)
         var sample = 1
-        while (maxOf(width / sample, height / sample) > maxEdge && sample <= (1 shl 29)) {
+        while (maxOf((width.toLong() + sample - 1L) / sample, (height.toLong() + sample - 1L) / sample) > maxEdge && sample <= (1 shl 29)) {
             sample *= 2
         }
         return sample
