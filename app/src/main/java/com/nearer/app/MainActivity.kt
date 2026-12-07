@@ -1846,17 +1846,19 @@ class MainActivity : ComponentActivity() {
     private fun syncChatProfileToTrustedPeers() {
         val transport = nearbyTransport ?: return
         val ownerId = ChatPrivacyPolicy.normalizePeerId(transport.localIdentityId()) ?: return
-        val candidates = (meshRecipients.keys + connectedNearbyPeers.keys.mapNotNull { endpoint ->
+        val prefs = getSharedPreferences("nearer_chat_privacy", Context.MODE_PRIVATE)
+        val previouslyShared = prefs.getStringSet("profile_shared_peer_ids", emptySet()).orEmpty()
+        val candidates = (meshRecipients.keys + previouslyShared + connectedNearbyPeers.keys.mapNotNull { endpoint ->
             transport.stableIdentityForEndpoint(endpoint).takeIf { it.isNotBlank() }
         }).mapNotNull(ChatPrivacyPolicy::normalizePeerId).toSet()
         val blocked = blockedChatPeerIds()
-        val prefs = getSharedPreferences("nearer_chat_privacy", Context.MODE_PRIVATE)
         val revision = (prefs.getLong("profile_revision", 0L) + 1L).coerceAtLeast(1L)
         if (!prefs.edit().putLong("profile_revision", revision).commit()) return
         val visibility = ChatLocalPrivacyStore.profileVisibility(this)
         val trusted = candidates.filter { TrustedPeerKeyStore.hasPinnedPeer(this, it) }.toSet()
         val photo = profilePhotoThumbnailBase64()
         val about = ChatLocalPrivacyStore.profileAbout(this)
+        val sharedAfterQueue = previouslyShared.toMutableSet()
         trusted.forEach { peerId ->
             if (BlockedPeerPolicy.isBlocked(peerId, blocked)) return@forEach
             val photoAllowed = ChatLocalPrivacyStore.canShareProfileField(
@@ -1876,8 +1878,11 @@ class MainActivity : ComponentActivity() {
                     photoVisible = photoAllowed
                 )
             ) ?: return@forEach
-            transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))
+            if (transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))) {
+                sharedAfterQueue.add(peerId)
+            }
         }
+        prefs.edit().putStringSet("profile_shared_peer_ids", sharedAfterQueue).commit()
     }
 
     private fun applyIncomingChatProfile(raw: String, authenticatedPeerId: String): Boolean {
@@ -1897,6 +1902,10 @@ class MainActivity : ComponentActivity() {
         if (profile.photoVisible && profile.photoBase64 != null) {
             val bytes = runCatching { Base64.getDecoder().decode(profile.photoBase64) }.getOrNull() ?: return false
             if (bytes.isEmpty() || bytes.size > 2_000) return false
+            val decodedPhoto = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() ?: return false
+            val photoDimensionsValid = decodedPhoto.width in 1..160 && decodedPhoto.height in 1..160
+            decodedPhoto.recycle()
+            if (!photoDimensionsValid) return false
             val folder = File(filesDir, "peer_profiles")
             if (!folder.exists() && !folder.mkdirs()) return false
             val target = File(folder, peerId.lowercase() + ".jpg")
