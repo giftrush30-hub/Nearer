@@ -47,7 +47,7 @@ internal class StudioPreviewPanAudioProcessor : BaseAudioProcessor() {
         }
         val rate = inputAudioFormat.sampleRate.coerceAtLeast(8_000)
         lowAlpha = exp((-2.0 * PI * 250.0 / rate).toFloat())
-        highAlpha = exp((-2.0 * PI * 3_500.0 / rate).toFloat())
+        highAlpha = exp((-2.0 * PI * 3_000.0 / rate).toFloat())
         delayFrames = (rate / 8).coerceAtLeast(1) // 125 ms room reflection
         roomDelay = FloatArray(delayFrames * 2)
         resetDspState()
