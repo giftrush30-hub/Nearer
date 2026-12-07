@@ -84,13 +84,21 @@ class OpenSendForegroundService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val stopSharing = PendingIntent.getService(
+            this,
+            4104,
+            Intent(this, OpenSendForegroundService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle("NeaRer is sharing files")
             .setContentText("Your temporary local Wi-Fi download page is active.")
             .setCategory(Notification.CATEGORY_SERVICE)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setContentIntent(openApp)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop sharing", stopSharing)
             .build()
 
         if (Build.VERSION.SDK_INT >= 29) {
@@ -115,7 +123,7 @@ class OpenSendForegroundService : Service() {
             onReady = { session ->
                 if (sessionManager !== manager) return@start
                 currentSession = session
-                currentMessage = "OpenSend is ready. Share the Wi-Fi details and download link with the receiver."
+                currentMessage = "NeaRer is ready. Share the Wi-Fi details and download link; sharing stays active while you switch apps."
                 publishState()
             },
             onFailure = { message ->
