@@ -22,6 +22,18 @@ internal object ChatDeletePolicy {
             ChatPrivacyPolicy.normalizePeerId(conversationId) ==
                 ChatPrivacyPolicy.normalizePeerId(actorPeerId)
 
+    /** An idempotent retry may be acknowledged only for the original sender's copy. */
+    fun canAcknowledgeIncoming(
+        outgoing: Boolean,
+        conversationId: String,
+        actorPeerId: String
+    ): Boolean =
+        !outgoing &&
+            ChatPrivacyPolicy.normalizePeerId(conversationId) != null &&
+            ChatPrivacyPolicy.normalizePeerId(actorPeerId) != null &&
+            ChatPrivacyPolicy.normalizePeerId(conversationId) ==
+                ChatPrivacyPolicy.normalizePeerId(actorPeerId)
+
     fun isValidPacket(version: Int, messageId: String, deletedAt: Long): Boolean =
         version == 1 && isValidMessageId(messageId) && deletedAt > 0L
 
