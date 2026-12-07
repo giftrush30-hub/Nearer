@@ -266,12 +266,24 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFF101A2B)).padding(14.dp),
         verticalArrangement=Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Text("‹  NEARER WORD",color=Color(0xFF69E0C0),fontSize=12.sp,fontWeight=FontWeight.Bold,
+            Text("‹  NEARER WORD",color=Color(0xFFFFD12D),fontSize=12.sp,fontWeight=FontWeight.Bold,
                 modifier=Modifier.padding(vertical=8.dp))
             TextButton(onClick={onBack}) { Text("BACK",color=Color(0xFFFFD12D)) }
         }
         Text("Your Bible library",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
         Text("Private, offline reading after a licensed translation pack is installed.",color=Color(0xFFA8B6C9),fontSize=11.sp)
+        androidx.compose.material3.Surface(
+            color = Color(0xFF1A2940),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("READ. REFLECT. UNDERSTAND.", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Make every reading count.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Compare Bible translations, save verses that speak to you, write private reflections, follow a reading plan and explore Hebrew or Greek word meanings where verified study data is installed.", color = Color(0xFFA8B6C9), fontSize = 12.sp, lineHeight = 18.sp)
+                Text("Tap a word in a passage to open its study page. Swipe the page to move between chapters.", color = Color(0xFFFFD12D), fontSize = 10.sp, lineHeight = 15.sp)
+            }
+        }
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Button(onClick={importerPicker.launch(arrayOf("application/zip","application/x-zip-compressed"))},
                 enabled=!busy) { Text("＋ Install Bible pack") }
@@ -285,7 +297,7 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
             Text("Explore Bible languages")
         }
         Text("Original-language meanings appear only where a verified word-alignment pack is installed.",color=Color(0xFFA8B6C9),fontSize=10.sp)
-        if(busy) CircularProgressIndicator(color=Color(0xFF69E0C0))
+        if(busy) CircularProgressIndicator(color=Color(0xFFFFD12D))
         if(translations.isNotEmpty()) {
             Text("INSTALLED VERSIONS",color=Color(0xFFFFD12D),fontSize=10.sp,fontWeight=FontWeight.Bold)
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -304,8 +316,8 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
         }
         if(translations.size>1 && selectedTranslation!=null) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick={showComparison=false}) { Text("SINGLE",color=if(!showComparison) Color(0xFF69E0C0) else Color.White) }
-                TextButton(onClick={showComparison=true}) { Text("COMPARE VERSIONS",color=if(showComparison) Color(0xFF69E0C0) else Color.White) }
+                TextButton(onClick={showComparison=false}) { Text("SINGLE",color=if(!showComparison) Color(0xFFFFD12D) else Color.White) }
+                TextButton(onClick={showComparison=true}) { Text("COMPARE VERSIONS",color=if(showComparison) Color(0xFFFFD12D) else Color.White) }
             }
             if(showComparison) {
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {

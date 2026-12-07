@@ -59,6 +59,41 @@ class LibraryDictionaryDatabaseRobolectricTest {
     }
 
     @Test
+    fun savedWordLearningNotesPersistAndCanBeEdited() {
+        val first = openDatabase()
+        first.install(sequenceOf(entry("curiosity", "A strong desire to know or learn something.")))
+        first.saveWord("curiosity")
+        first.updateSavedWordNote("curiosity", "Ask thoughtful questions and keep learning.")
+        assertEquals("Ask thoughtful questions and keep learning.", first.savedWordNote("curiosity"))
+        first.close()
+        database = null
+
+        val reopened = openDatabase()
+        assertEquals("Ask thoughtful questions and keep learning.", reopened.savedWordNote("curiosity"))
+        reopened.updateSavedWordNote("curiosity", "A better personal reminder.")
+        assertEquals("A better personal reminder.", reopened.savedWordNote("curiosity"))
+        assertTrue(runCatching {
+            reopened.updateSavedWordNote("curiosity", "x".repeat(2_001))
+        }.isFailure)
+    }
+
+    @Test
+    fun reopeningSavedWordFindsExactEntryAndResavingKeepsItsNote() {
+        val db = openDatabase()
+        db.install(sequenceOf(
+            entry("light", "Brightness from a source."),
+            entry("lightweight", "Having little weight.")
+        ))
+        db.saveWord("light")
+        db.updateSavedWordNote("light", "Remember the exact meaning.")
+        db.saveWord("light")
+
+        assertEquals("light", db.findExact("light")?.headword)
+        assertEquals("Brightness from a source.", db.findExact("light")?.definition)
+        assertEquals("Remember the exact meaning.", db.savedWordNote("light"))
+    }
+
+    @Test
     fun invalidPackEntryRollsBackEarlierRowsInSameImport() {
         val db = openDatabase()
         val failure = runCatching {

@@ -82,7 +82,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
             text = "‹"
             textSize = 25f
             contentDescription = "Back to Library"
-            setTextColor(AndroidColor.rgb(105, 224, 192))
+            setTextColor(AndroidColor.rgb(255, 209, 45))
             setPadding(0, dp(4), dp(12), dp(4))
             setOnClickListener { finish() }
         }
@@ -193,10 +193,10 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                     return@onSuccess
                 }
 
-                addToolbarAction(toolbar, "CONTENTS") {
+                addToolbarAction(toolbar, "Contents") {
                     showTableOfContents(publication.tableOfContents, navigator)
                 }
-                addToolbarAction(toolbar, "Aa") {
+                addToolbarAction(toolbar, "Text & page") {
                     showReaderSettings(progressPrefs, uriString, navigator)
                 }
                 (navigator as? OverflowableNavigator)?.addInputListener(
@@ -221,10 +221,10 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
     private fun addToolbarAction(toolbar: LinearLayout, label: String, action: () -> Unit) {
         val control = TextView(this).apply {
             text = label
-            textSize = 10f
+            textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(AndroidColor.rgb(255, 209, 45))
-            setPadding(dp(7), dp(10), dp(7), dp(10))
+            setPadding(dp(9), dp(10), dp(9), dp(10))
             contentDescription = label
             setOnClickListener { action() }
         }
@@ -253,7 +253,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
             ("   ".repeat(depth)) + (link.title?.takeIf { it.isNotBlank() } ?: link.href.toString())
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Contents")
+            .setTitle("Choose a chapter")
             .setItems(labels) { _, index -> navigator.go(flattened[index].first, true) }
             .setNegativeButton("Close", null)
             .show()
@@ -278,15 +278,15 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
         val current = activeReaderPreferences
         val currentFont = current.fontSize ?: 1.0
         val options = arrayOf(
-            "Smaller text",
-            "Larger text",
-            "Light page",
-            "Sepia page",
-            "Dark page",
+            "Make text smaller",
+            "Make text larger",
+            "Use a light page",
+            "Use a warm sepia page",
+            "Use a dark page",
             "Reset reading appearance"
         )
         AlertDialog.Builder(this)
-            .setTitle("Reading appearance")
+            .setTitle("Make reading comfortable")
             .setItems(options) { _, index ->
                 val updated = when (index) {
                     0 -> current.copy(fontSize = (currentFont - 0.1).coerceAtLeast(0.75))
