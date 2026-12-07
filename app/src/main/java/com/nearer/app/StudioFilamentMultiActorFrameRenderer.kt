@@ -37,6 +37,25 @@ internal object StudioFilamentMultiActorFramePolicy {
             "The combined GLB source files exceed Studio's 96 MiB import-data limit. Remove a model or use smaller GLB assets."
         else -> null
     }
+
+    /** Validate actual embedded image dimensions before Filament decodes native textures. */
+    fun validateDecodedTextureMemory(actors: List<StudioFilamentMovieActor>): List<String> {
+        val errors = mutableListOf<String>()
+        var aggregateBytes = 0L
+        actors.forEach { actor ->
+            val estimate = StudioGlbTextureMemoryEstimator.estimate(actor.glbBytes)
+            estimate.errors.forEach { errors += "${actor.actorId}: $it" }
+            if (estimate.decodedBytes > Long.MAX_VALUE - aggregateBytes) {
+                errors += "The combined 3D decoded-texture memory estimate overflowed."
+                aggregateBytes = Long.MAX_VALUE
+            } else {
+                aggregateBytes += estimate.decodedBytes
+            }
+        }
+        StudioGlbTextureMemoryEstimator.validateAggregate(aggregateBytes)?.let(errors::add)
+        return errors.distinct()
+    }
+
     const val BYTES_PER_PIXEL_WITH_DEPTH = 8
     const val MAX_TOTAL_TARGET_BYTES = 128L * 1024L * 1024L
 
@@ -63,7 +82,12 @@ internal object StudioFilamentMultiActorFramePolicy {
         if (actors.any { it.glbBytes.isEmpty() }) {
             errors += "Every 3D actor needs a locally available GLB model."
         }
-        validateTotalGlbBytes(actors.sumOf { it.glbBytes.size.toLong() })?.let(errors::add)
+        val totalSourceBytes = actors.sumOf { it.glbBytes.size.toLong() }
+        val sourceBudgetError = validateTotalGlbBytes(totalSourceBytes)
+        sourceBudgetError?.let(errors::add)
+        // Do not parse/decode embedded image payloads when the source-data cap is already
+        // exceeded; validation itself must not amplify an oversized import's memory pressure.
+        if (sourceBudgetError == null) errors += validateDecodedTextureMemory(actors)
         if (width > 0 && height > 0 && actors.isNotEmpty()) {
             val estimatedTargetBytes = width.toLong() * height.toLong() *
                 BYTES_PER_PIXEL_WITH_DEPTH.toLong() * actors.size.toLong()
