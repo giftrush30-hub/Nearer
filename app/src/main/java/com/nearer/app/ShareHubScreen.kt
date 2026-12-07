@@ -222,6 +222,7 @@ internal fun NeaRerShareHub(
                 transferIsIncoming = transferIsIncoming,
                 receivedFileCount = receivedFiles.size,
                 onOpenReceivedFiles = onOpenReceivedFiles,
+                onStartNearbySearch = onStartNearbySearch,
                 onBack = { showReceiveScreen = false }
             )
         } else {
@@ -948,6 +949,7 @@ private fun ShareReceiveWorkspace(
     transferIsIncoming: Boolean,
     receivedFileCount: Int,
     onOpenReceivedFiles: () -> Unit,
+    onStartNearbySearch: () -> Unit,
     onBack: () -> Unit
 ) {
     Column(
@@ -969,12 +971,20 @@ private fun ShareReceiveWorkspace(
                     when {
                         connectedPeers.isNotEmpty() -> "A NeaRer phone is connected. Ask the sender to choose files on their phone."
                         nearbySearching -> "NeaRer is looking for nearby phones. Keep this screen open while the sender opens Share."
-                        else -> "Nearby search is paused. Open NeaRer on both phones and make sure Bluetooth and Wi-Fi are on."
+                        else -> "Nearby search is paused. Check Bluetooth and Wi-Fi on both phones, then start a search."
                     },
                     color = ShareMuted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
                 )
+                if (!nearbySearching) {
+                    Button(
+                        onClick = onStartNearbySearch,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
+                    ) { Text("Find nearby phones", fontWeight = FontWeight.Bold) }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ShareConnectionRadar(
                         scanning = nearbySearching,
@@ -1044,11 +1054,14 @@ private fun ShareReceiveWorkspace(
             }
         }
 
-        if (discoveredPeers.isNotEmpty()) {
+        val notConnectedPeers = discoveredPeers.entries
+            .filter { (endpointId, _) -> endpointId !in connectedPeers }
+            .sortedBy { it.value.lowercase() }
+        if (notConnectedPeers.isNotEmpty()) {
             Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Nearby NeaRer phones", color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    discoveredPeers.entries.sortedBy { it.value.lowercase() }.forEach { (endpointId, peerName) ->
+                    notConnectedPeers.forEach { (endpointId, peerName) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(peerName, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
