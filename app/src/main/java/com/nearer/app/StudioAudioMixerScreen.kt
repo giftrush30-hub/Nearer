@@ -834,6 +834,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                     } else {
                         finalMixSelected = true
                         previewUri = null
+                        previewPanProcessor.pan = 0f
                         previewPlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
                         previewPlayer.volume = 1f
                         previewPlayer.prepare()
