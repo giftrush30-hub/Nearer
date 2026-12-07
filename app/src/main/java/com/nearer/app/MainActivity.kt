@@ -4123,6 +4123,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun declineCommunityInvite(code: String) {
+        val invite = pendingCommunityInvites.firstOrNull { it.code == code } ?: return
         pendingCommunityInvites.removeAll { it.code == code }
         if (!persistCommunityData()) {
             pendingCommunityInvites.add(invite)
