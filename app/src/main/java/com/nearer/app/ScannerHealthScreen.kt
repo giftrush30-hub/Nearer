@@ -105,7 +105,7 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("YOUR PERSONAL HEALTH SPACE", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Your health,\\nunderstood.", color = NeaRerPalette.TextPrimary, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("Your health,\nunderstood.", color = NeaRerPalette.TextPrimary, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 Text("Let's take a calm, closer look at how you're feeling. Choose a check and I'll guide you one step at a time.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
                 Button(
                     onClick = { showGuidedCamera = true },
