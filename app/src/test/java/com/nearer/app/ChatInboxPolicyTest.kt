@@ -31,9 +31,6 @@ class ChatInboxPolicyTest {
         assertEquals("14:00", ChatInboxPolicy.formatTimestamp(utc(2026, 12, 7, 14), now, Locale("en", "NG"), zone))
     }
 
-    private fun message(id: String, peer: String, time: Long, body: String, name: String = peer) =
-        ChatMessage(id, body, false, "Received", time, peer, name)
-
     @Test fun searchFindsOlderMessagesNotOnlyLatestPreview() {
         val messages = listOf(
             message("old", "peer-a", 1, "Need the blue notebook"),
