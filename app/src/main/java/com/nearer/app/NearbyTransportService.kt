@@ -39,6 +39,9 @@ class NearbyTransportService : Service() {
     inner class LocalBinder : Binder() {
         fun transport(): NearbyConnectionsTransport = nearbyTransport
 
+        /** Department entry point for the single service-owned transfer engine. */
+        fun transferGateway(): SharedTransferGateway = NearbySharedTransferGateway(nearbyTransport)
+
         fun sendHyperTransferTcpFile(endpointId: String, uri: android.net.Uri, displayName: String): Long? {
             val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
             return hyperTransferTcpManager?.sendFile(endpointId, peerId, uri, displayName)
