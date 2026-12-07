@@ -6128,124 +6128,236 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Nearby") {
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
-                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("MESSAGES THROUGH OTHER PHONES", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("We are working on a safe way for messages to pass through other phones.", color = White, fontSize = 12.sp, lineHeight = 17.sp)
-                        Text("This is paused for now to help keep your chats private. Direct chats still work.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
-                    }
-                    androidx.compose.material3.Switch(checked = false, onCheckedChange = { }, enabled = false)
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("PHONES NEAR YOU", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Spacer(modifier = Modifier.weight(1f))
-                Text("${devices.size} found", color = Mint, fontSize = 11.sp)
-            }
-
-            Surface(modifier = Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(24.dp), color = Panel) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("PEOPLE AROUND YOU", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(if (hybridPeers.isEmpty()) "Your nearby circle" else "${hybridPeers.size} active nearby", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    if (scanning && hybridPeers.isEmpty()) {
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(142.dp), contentAlignment = Alignment.Center) {
-                            Surface(shape = CircleShape, color = Panel, modifier = Modifier.size(118.dp).alpha(pulse)) {}
-                            Surface(shape = CircleShape, color = Panel, modifier = Modifier.size(82.dp).rotate(orbitRotation)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.TopCenter) { Surface(shape = CircleShape, color = Mint, modifier = Modifier.size(12.dp)) {} }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().animateContentSize(),
+                    shape = RoundedCornerShape(28.dp),
+                    color = Midnight
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(15.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("NEARER  /  NEARBY SHARE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                                Text("Share with people\nclose to you.", color = White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    "Find another NeaRer phone and send files directly. No internet or mobile data needed.",
+                                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                                )
                             }
-                            Surface(shape = CircleShape, color = Panel, modifier = Modifier.size(54.dp)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) { Text("N", color = White, fontSize = 24.sp, fontWeight = FontWeight.Black) }
-                            }
+                            ShareConnectionRadar(
+                                scanning = scanning,
+                                connected = chatReady,
+                                modifier = Modifier.size(104.dp)
+                            )
                         }
-                        Text("Looking for NeaRer people…", color = White, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
-                        Text("Your chosen name is visible to nearby NeaRer phones.", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-                    } else if (hybridPeers.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            hybridPeers.entries.take(5).forEachIndexed { index, entry ->
-                                val drift by searchMotion.animateFloat(0f, if (index % 2 == 0) 5f else -5f, infiniteRepeatable(tween(1300 + index * 170), RepeatMode.Reverse), label = "bubble-$index")
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                                    Surface(shape = CircleShape, color = Panel, modifier = Modifier.size(54.dp).rotate(drift)) {
-                                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) { Text(entry.value.take(1).uppercase(), color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                        Surface(shape = RoundedCornerShape(16.dp), color = Panel, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Surface(shape = CircleShape, color = if (chatReady) Mint.copy(alpha = 0.16f) else Gold.copy(alpha = 0.14f), modifier = Modifier.size(34.dp)) {
+                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                        Text(if (chatReady) "✓" else if (scanning) "…" else "•", color = if (chatReady) Mint else Gold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     }
-                                    Text(entry.value, color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text("Active now", color = Mint, fontSize = 9.sp)
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        when {
+                                            chatReady -> "You're connected"
+                                            scanning -> "Looking for nearby phones"
+                                            else -> "Ready when you are"
+                                        },
+                                        color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        when {
+                                            chatReady -> connectedDeviceName?.let { "Connected to $it" } ?: "Your nearby link is ready."
+                                            scanning -> "Keep this screen open while NeaRer searches."
+                                            else -> "Turn on Bluetooth and Wi-Fi to find nearby phones."
+                                        },
+                                        color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                                    )
                                 }
                             }
                         }
-                    } else {
-                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(78.dp), contentAlignment = Alignment.Center) {
-                            Surface(shape = CircleShape, color = Panel, modifier = Modifier.size(68.dp)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) { Text("•••", color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Button(
+                                onClick = onFindNearby,
+                                modifier = Modifier.weight(1f).height(50.dp),
+                                enabled = !scanning,
+                                shape = RoundedCornerShape(15.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                            ) { Text(if (scanning) "Searching…" else "Find nearby phones", fontWeight = FontWeight.Bold) }
+                            if (scanning) {
+                                Button(
+                                    onClick = onStopSearch,
+                                    modifier = Modifier.height(50.dp),
+                                    shape = RoundedCornerShape(15.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = White)
+                                ) { Text("Stop") }
                             }
                         }
-                        Text("Nearby names appear automatically. Keep NeaRer open with Bluetooth or Wi-Fi on.", color = Muted, fontSize = 11.sp)
-                    }
-                    AnimatedVisibility(visible = recentlySeenPeers.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("RECENTLY SEEN ON THIS PHONE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            recentlySeenPeers.values.sortedByDescending { it.lastSeenAt }.take(5).forEach { person ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(shape = CircleShape, color = Panel, modifier = Modifier.size(32.dp)) {
-                                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) { Text(person.name.take(1).uppercase(), color = Muted, fontWeight = FontWeight.Bold) }
-                                    }
-                                    Column(Modifier.weight(1f).padding(start = 9.dp)) {
-                                        Text(person.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("Not currently visible", color = Muted, fontSize = 9.sp)
-                                    }
-                                    Text(seenAgo(person.lastSeenAt), color = Muted, fontSize = 10.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (hybridPeers.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("CONNECT WITH A NEARBY PERSON", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    hybridPeers.forEach { (id, name) ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { onHybridConnect(id) },
-                            shape = RoundedCornerShape(16.dp),
-                            color = Panel
-                        ) {
-                            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(shape = CircleShape, color = Panel, modifier = Modifier.size(38.dp)) {
-                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) { Text(name.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold) }
-                                }
-                                Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(name, color = White, fontWeight = FontWeight.SemiBold)
-                                    Text("Active now • Tap to open chat", color = Mint, fontSize = 10.sp)
-                                }
-                                Text("Chat", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        }
+                        Text("Your phone name is visible to nearby NeaRer users while discovery is on. You choose who to connect with.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                 }
-            }
 
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Panel) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Button(onClick = { showWifiDirectFallback = !showWifiDirectFallback }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = White)) {
-                        Text(if (showWifiDirectFallback) "Hide other connection options" else "Other ways to connect (" + devices.size + ")")
+                if (chatReady || connectedDeviceName != null || pairingCode != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().animateContentSize(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFF173C3A)
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("YOUR CONNECTION", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                                Spacer(Modifier.weight(1f))
+                                Surface(shape = RoundedCornerShape(50), color = Color(0xFF174B43)) {
+                                    Text(if (chatReady) "CONNECTED" else "WAITING", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                                }
+                            }
+                            Text(connectedDeviceName?.let { "Connected to $it" } ?: connectionMessage, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(approvalMessage, color = Mint, fontSize = 11.sp, lineHeight = 16.sp)
+                            pairingCode?.let { code ->
+                                Surface(shape = RoundedCornerShape(15.dp), color = Midnight.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("CHECK THAT BOTH PHONES SHOW THIS CODE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                                        Text(code, color = Gold, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp)
+                                        Text("Only continue if the code matches on both phones and you recognise the person.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                                    }
+                                }
+                            }
+                            if (connectedDeviceName != null || connectingAddress != null) {
+                                Button(
+                                    onClick = onDisconnect,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(13.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
+                                ) { Text("Disconnect", fontWeight = FontWeight.Bold) }
+                            }
+                        }
                     }
-                    Text("Try this if the other phone does not show up. Both phones need to support this connection method.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-                    AnimatedVisibility(visible = showWifiDirectFallback) {
-                        if (devices.isEmpty()) {
-                            Text("No nearby phones found yet. Tap Find nearby phones to search again.", color = Muted, fontSize = 12.sp)
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth().animateContentSize(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = Panel
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("PEOPLE NEAR YOU", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                                Text(
+                                    if (hybridPeers.isEmpty()) "Your nearby circle" else "${hybridPeers.size} phones found",
+                                    color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                            Text("${devices.size} other devices", color = Muted, fontSize = 9.sp)
+                        }
+                        if (hybridPeers.isEmpty()) {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.fillMaxWidth().height(106.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(shape = CircleShape, color = Midnight, modifier = Modifier.size(76.dp)) {
+                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                        Text(if (scanning) "…" else "N", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                            Text(
+                                if (scanning) "Searching for NeaRer phones… Keep this screen open for a moment."
+                                else "No NeaRer phones are showing yet. Tap Find nearby phones to search again.",
+                                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                            )
                         } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                devices.forEach { device ->
-                                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = Midnight) {
-                                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(device.deviceName.ifBlank { "Nearby Android device" }, color = White, fontWeight = FontWeight.SemiBold)
-                                                Text(deviceStatus(device.status), color = Muted, fontSize = 11.sp)
+                            hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (id, name) ->
+                                val isConnected = connectedNearbyPeers.containsKey(id)
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clickable(enabled = !isConnected) { onHybridConnect(id) },
+                                    shape = RoundedCornerShape(17.dp),
+                                    color = Midnight
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                                    ) {
+                                        Surface(shape = RoundedCornerShape(14.dp), color = Panel, modifier = Modifier.size(43.dp)) {
+                                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                                Text(name.trim().firstOrNull()?.uppercase() ?: "N", color = Gold, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
                                             }
-                                            Button(onClick = { onConnect(device) }, enabled = connectingAddress == null && connectedDeviceName == null && device.status != WifiP2pDevice.UNAVAILABLE, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                                                Text(if (connectingAddress == device.deviceAddress) "Requesting…" else "Connect", fontWeight = FontWeight.Bold)
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(name, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(if (isConnected) "Connected and ready" else "Nearby · ready to connect", color = if (isConnected) Mint else Muted, fontSize = 10.sp)
+                                        }
+                                        Text(if (isConnected) "Ready ✓" else "Connect  →", color = if (isConnected) Mint else Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                        AnimatedVisibility(visible = recentlySeenPeers.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("SEEN BEFORE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                recentlySeenPeers.values.sortedByDescending { it.lastSeenAt }.take(4).forEach { person ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(shape = CircleShape, color = Midnight, modifier = Modifier.size(32.dp)) {
+                                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                                Text(person.name.trim().firstOrNull()?.uppercase() ?: "N", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        Column(Modifier.weight(1f).padding(start = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(person.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Not nearby right now", color = Muted, fontSize = 9.sp)
+                                        }
+                                        Text(seenAgo(person.lastSeenAt), color = Muted, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Panel
+                ) {
+                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("OTHER CONNECTION OPTIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("${devices.size} found", color = Muted, fontSize = 10.sp)
+                        }
+                        Text("If a phone does not appear above, you can try a direct Wi-Fi connection instead.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Button(
+                            onClick = { showWifiDirectFallback = !showWifiDirectFallback },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = White)
+                        ) { Text(if (showWifiDirectFallback) "Hide other phones" else "Show other phones") }
+                        AnimatedVisibility(visible = showWifiDirectFallback) {
+                            if (devices.isEmpty()) {
+                                Text("No other phones found yet. Try searching again.", color = Muted, fontSize = 11.sp)
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    devices.forEach { device ->
+                                        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = Midnight) {
+                                            Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text(device.deviceName.ifBlank { "Nearby Android device" }, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                    Text(deviceStatus(device.status), color = Muted, fontSize = 10.sp)
+                                                }
+                                                Button(
+                                                    onClick = { onConnect(device) },
+                                                    enabled = connectingAddress == null && connectedDeviceName == null && device.status != WifiP2pDevice.UNAVAILABLE,
+                                                    shape = RoundedCornerShape(11.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                                                ) { Text(if (connectingAddress == device.deviceAddress) "Requesting…" else "Connect", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                                             }
                                         }
                                     }
@@ -6254,7 +6366,6 @@ private fun NeaRerHome(
                         }
                     }
                 }
-            }
             }
 
             if (selectedTab == "Wallet") {
