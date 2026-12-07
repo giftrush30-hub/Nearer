@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
@@ -125,7 +127,21 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
             Text("PDF READER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Text(title, color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-        Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth().pointerInput(pageIndex, pageCount, loading) {
+            var dragDistance = 0f
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { change, amount ->
+                    dragDistance += amount
+                    change.consume()
+                },
+                onDragEnd = {
+                    if (!loading && pageCount > 0 && dragDistance < -72f) pageIndex = (pageIndex + 1).coerceAtMost(pageCount - 1)
+                    else if (!loading && pageCount > 0 && dragDistance > 72f) pageIndex = (pageIndex - 1).coerceAtLeast(0)
+                    dragDistance = 0f
+                },
+                onDragCancel = { dragDistance = 0f }
+            )
+        }) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 when {
                     loading -> Text("Rendering page…", color = Muted, modifier = Modifier.padding(30.dp))
