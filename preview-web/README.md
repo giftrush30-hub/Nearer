@@ -6,7 +6,7 @@ This static browser companion is connected to the NeaRer repository through Verc
 - Searchable, section-based navigation for the app's screen inventory.
 - Displays verified native screenshots when present and clearly marks missing captures.
 - Temporarily previews a screenshot selected from the reviewer's device. This local preview is not uploaded or published.
-- Deploys the browser companion from reviewed changes on `main`.
+- Vercel creates branch previews from pull-request commits and deploys the reviewed production version from `main`; each branch preview reads that branch's own screen inventory.
 
 ## Native screen capture policy
 Jetpack Compose does not run in a normal browser. Never recreate a screen in HTML and label it an exact native capture. Only screenshots taken from the running Android app may be committed as native captures.
