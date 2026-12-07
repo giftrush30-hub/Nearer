@@ -123,7 +123,7 @@ class OpenSendForegroundService : Service() {
             onReady = { session ->
                 if (sessionManager !== manager) return@start
                 currentSession = session
-                currentMessage = "OpenSend is ready. Share the Wi-Fi details and download link with the receiver."
+                currentMessage = "NeaRer is ready. Share the Wi-Fi details and download link; sharing stays active while you switch apps."
                 publishState()
             },
             onFailure = { message ->
