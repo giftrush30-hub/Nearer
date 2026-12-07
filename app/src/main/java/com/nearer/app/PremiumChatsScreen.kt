@@ -165,7 +165,7 @@ internal fun PremiumChatsScreen(
         AlertDialog(
             onDismissRequest = { pendingDeleteForEveryone = null },
             title = { Text("Delete for both of you?") },
-            text = { Text("This removes the message from both phones after the other phone receives the deletion. Only delivered messages can be recalled.") },
+            text = { Text("This removes the message from both phones after the other phone gets the request. You can only take back messages that were delivered.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (onDeleteMessageForEveryone(target.id) && replyingTo?.id == target.id) replyingTo = null
@@ -179,7 +179,7 @@ internal fun PremiumChatsScreen(
         AlertDialog(
             onDismissRequest = { pendingDeleteMessage = null },
             title = { Text("Delete this message?") },
-            text = { Text("This removes the message from this phone only. It will still remain on the other person's phone.") },
+            text = { Text("This removes the message from your phone only. The other person will still have it.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (onDeleteMessage(target.id) && replyingTo?.id == target.id) replyingTo = null
@@ -238,7 +238,7 @@ internal fun PremiumChatsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-            ) { Text("Enable private message alerts", fontSize = 11.sp) }
+            ) { Text("Turn on chat alerts", fontSize = 11.sp) }
             Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
             Text("Your private chats, all in one place.", color = Muted, fontSize = 13.sp)
         }
@@ -321,7 +321,7 @@ internal fun PremiumChatsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Text(activeName ?: "Choose someone nearby", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(activeName ?: "Choose someone close by", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
                         Text(
@@ -408,7 +408,7 @@ internal fun PremiumChatsScreen(
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text("✦", color = Gold, fontSize = 25.sp)
-                                Text(if (selectedRecipientUnavailable) "This chat is saved on this phone" else "Start a new chat", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(if (selectedRecipientUnavailable) "This chat is saved on your phone" else "Start a new chat", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     when {
                                         selectedRecipientUnavailable -> "This person is offline. Your previous messages remain available here; reconnect when they are nearby to continue."
