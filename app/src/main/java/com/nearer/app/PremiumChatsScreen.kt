@@ -133,10 +133,6 @@ internal fun PremiumChatsScreen(
     onResumeTransfer: () -> Unit = {}
 ) {
     var mediaConversationId by remember { mutableStateOf<String?>(null) }
-    var showProfilePrivacyDialog by remember { mutableStateOf(false) }
-    var aboutDraft by remember(profileAbout) { mutableStateOf(profileAbout) }
-    var photoVisibilityMenu by remember { mutableStateOf(false) }
-    var aboutVisibilityMenu by remember { mutableStateOf(false) }
     fun formatTransferRate(bytesPerSecond: Long): String {
         val safeRate = bytesPerSecond.coerceAtLeast(0L)
         return when {
@@ -438,10 +434,9 @@ internal fun PremiumChatsScreen(
                         onDismissRequest = { chatHeaderMenuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Profile & privacy") },
+                            text = { Text("Privacy and message expiry") },
                             onClick = {
-                                aboutDraft = profileAbout
-                                showProfilePrivacyDialog = true
+                                showPrivacySettings = true
                                 chatHeaderMenuExpanded = false
                             }
                         )
@@ -504,65 +499,6 @@ internal fun PremiumChatsScreen(
                     }
                 }
             }
-        }
-
-        if (showProfilePrivacyDialog) {
-            AlertDialog(
-                onDismissRequest = { showProfilePrivacyDialog = false },
-                containerColor = NeaRerPalette.Panel,
-                title = { Text("Your profile privacy", color = Color.White, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("About", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
-                        OutlinedTextField(
-                            value = aboutDraft,
-                            onValueChange = { aboutDraft = ChatPrivacyPolicy.normalizeAbout(it) },
-                            label = { Text("A short line about you") },
-                            supportingText = { Text("Up to 120 characters. Shared only according to your choice below.") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("Who can see your profile photo?", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Box {
-                            TextButton(onClick = { photoVisibilityMenu = true }) {
-                                Text(profileVisibility.photo.name.lowercase().replaceFirstChar { it.uppercase() }, color = NeaRerPalette.Gold)
-                            }
-                            DropdownMenu(expanded = photoVisibilityMenu, onDismissRequest = { photoVisibilityMenu = false }) {
-                                ChatPrivacyPolicy.Visibility.values().forEach { choice ->
-                                    DropdownMenuItem(text = { Text(choice.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = {
-                                        onSaveProfileVisibility(profileVisibility.copy(photo = choice))
-                                        photoVisibilityMenu = false
-                                    })
-                                }
-                            }
-                        }
-                        Text("Who can see your About?", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Box {
-                            TextButton(onClick = { aboutVisibilityMenu = true }) {
-                                Text(profileVisibility.about.name.lowercase().replaceFirstChar { it.uppercase() }, color = NeaRerPalette.Gold)
-                            }
-                            DropdownMenu(expanded = aboutVisibilityMenu, onDismissRequest = { aboutVisibilityMenu = false }) {
-                                ChatPrivacyPolicy.Visibility.values().forEach { choice ->
-                                    DropdownMenuItem(text = { Text(choice.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = {
-                                        onSaveProfileVisibility(profileVisibility.copy(about = choice))
-                                        aboutVisibilityMenu = false
-                                    })
-                                }
-                            }
-                        }
-                        Text("Contacts means people whose secure NeaRer identity you have already approved. Blocked people never receive profile updates.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        onSaveProfileAbout(aboutDraft)
-                        showProfilePrivacyDialog = false
-                    }) { Text("Save", color = NeaRerPalette.Gold) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showProfilePrivacyDialog = false }) { Text("Cancel", color = NeaRerPalette.TextMuted) }
-                }
-            )
         }
 
         if (conversationSearchVisible) {
@@ -1355,7 +1291,11 @@ private fun PremiumChatsInboxScreen(
     if (showPrivacySettings) {
         PremiumChatPrivacySettingsScreen(
             onBack = { showPrivacySettings = false },
-            onSaved = { showPrivacySettings = false }
+            onSaved = { showPrivacySettings = false },
+            initialAbout = profileAbout,
+            initialVisibility = profileVisibility,
+            onSaveAbout = onSaveProfileAbout,
+            onSaveVisibility = onSaveProfileVisibility
         )
         return
     }
@@ -2359,13 +2299,16 @@ private fun PremiumSharedMediaScreen(
 @Composable
 private fun PremiumChatPrivacySettingsScreen(
     onBack: () -> Unit,
-    onSaved: () -> Unit
+    onSaved: () -> Unit,
+    initialAbout: String,
+    initialVisibility: ChatPrivacyPolicy.ProfileVisibility,
+    onSaveAbout: (String) -> Boolean,
+    onSaveVisibility: (ChatPrivacyPolicy.ProfileVisibility) -> Boolean
 ) {
     val context = LocalContext.current
-    val saved = remember { ChatLocalPrivacyStore.profileVisibility(context) }
-    var photo by remember { mutableStateOf(saved.photo) }
-    var about by remember { mutableStateOf(saved.about) }
-    var aboutText by remember { mutableStateOf(ChatLocalPrivacyStore.profileAbout(context)) }
+    var photo by remember { mutableStateOf(initialVisibility.photo) }
+    var about by remember { mutableStateOf(initialVisibility.about) }
+    var aboutText by remember { mutableStateOf(initialAbout) }
     var expiry by remember { mutableStateOf(ChatLocalPrivacyStore.expiryDuration(context)) }
     val visibilityOptions = ChatPrivacyPolicy.Visibility.values().toList()
     val expiryOptions = ChatPrivacyPolicy.ExpiryDuration.values().toList()
@@ -2373,7 +2316,7 @@ private fun PremiumChatPrivacySettingsScreen(
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(onClick = onBack) { Text("‹ Back", color = NeaRerPalette.SignatureBlue) }
             Text("Privacy and message expiry", color = NeaRerPalette.LightTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("These choices are saved on this phone. Profile visibility will take effect for other people when profile sharing is connected.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Your photo and About are shared through approved, encrypted NeaRer connections. Blocked people never receive profile updates.", color = NeaRerPalette.LightTextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             Text("Profile photo", color = NeaRerPalette.LightTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 visibilityOptions.forEach { option ->
@@ -2404,10 +2347,10 @@ private fun PremiumChatPrivacySettingsScreen(
                 }
                 TextButton(onClick = { expiry = option }) { Text((if (expiry == option) "✓ " else "") + label, color = if (expiry == option) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted) }
             }
-            Text("Expiry removes messages from this phone when NeaRer next checks them. It does not erase copies on another phone.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("The sender's expiry choice travels with each new message. Both phones remove their own copy at expiry; a phone that is offline removes it when it reconnects or opens NeaRer.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp, lineHeight = 16.sp)
             Button(onClick = {
-                val profileSaved = ChatLocalPrivacyStore.saveProfileVisibility(context, ChatPrivacyPolicy.ProfileVisibility(photo, about))
-                val aboutSaved = ChatLocalPrivacyStore.saveProfileAbout(context, aboutText)
+                val profileSaved = onSaveVisibility(ChatPrivacyPolicy.ProfileVisibility(photo, about))
+                val aboutSaved = onSaveAbout(aboutText)
                 val expirySaved = ChatLocalPrivacyStore.saveExpiryDuration(context, expiry)
                 Toast.makeText(context, if (profileSaved && aboutSaved && expirySaved) "Privacy choices saved on this phone" else "Some choices could not be saved", Toast.LENGTH_SHORT).show()
                 if (profileSaved && aboutSaved && expirySaved) onSaved()
