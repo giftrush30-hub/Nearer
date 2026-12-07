@@ -178,6 +178,7 @@ internal fun NeaRerShareHub(
 ) {
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(setOf<String>()) }
+    var showMoreShareTools by remember { mutableStateOf(false) }
     val filteredApps = remember(apps, search) {
         apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
     }
@@ -436,11 +437,10 @@ internal fun NeaRerShareHub(
         }
         Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("YOUR SHARE LIBRARY", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Everything you have shared, in one place.", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Your files", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Surface(modifier = Modifier.weight(1f).clickable { onOpenReceivedFiles() }, shape = RoundedCornerShape(15.dp), color = ShareMidnight) {
-                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("↓", color = ShareMint, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text("Received files", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text("${receivedFiles.size} on this phone", color = ShareMuted, fontSize = 10.sp)
@@ -457,6 +457,23 @@ internal fun NeaRerShareHub(
             }
         }
 
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = SharePanel,
+            modifier = Modifier.fillMaxWidth().clickable { showMoreShareTools = !showMoreShareTools }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("More ways to share", color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Folders, apps and computer", color = ShareMuted, fontSize = 10.sp)
+                }
+                Text(if (showMoreShareTools) "Less  ↑" else "More  ↓", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (showMoreShareTools || openSendSession != null) {
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("PHONE FOLDERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -665,6 +682,8 @@ internal fun NeaRerShareHub(
                 if (appNotice.isNotBlank()) Text(appNotice, color = ShareMuted, fontSize = 11.sp)
                 Text("A phone without NeaRer can receive apps that come as one file. Apps with several parts need NeaRer on the receiving phone. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
+        }
+
         }
 
         if (pendingApp != null) {
