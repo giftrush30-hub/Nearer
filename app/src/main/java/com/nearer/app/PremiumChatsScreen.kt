@@ -119,6 +119,8 @@ internal fun PremiumChatsScreen(
     onSendFiles: (List<Uri>) -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
     receivedFiles: List<ReceivedFile>,
+    sentMedia: List<SentMediaEntry>,
+    onOpenSentMedia: (SentMediaEntry) -> Unit,
     onOpenFile: (ReceivedFile) -> Unit,
     transferHistory: List<NearbyTransferRecord>,
     outgoingTransferId: String?,
@@ -165,6 +167,8 @@ internal fun PremiumChatsScreen(
             onSelectConversation = onSelectMeshRecipient,
             onFindNearby = onFindNearby,
             receivedFiles = receivedFiles,
+            sentMedia = sentMedia,
+            onOpenSentMedia = onOpenSentMedia,
             transferHistory = transferHistory,
             onOpenFile = onOpenFile
         )
@@ -174,10 +178,12 @@ internal fun PremiumChatsScreen(
     if (mediaConversationId != null && mediaConversationId == selectedMeshRecipientId) {
         PremiumSharedMediaScreen(
             files = receivedFiles,
+            sentMedia = sentMedia,
             conversations = meshRecipients,
             transferHistory = transferHistory,
             onBack = { mediaConversationId = null },
             onOpenFile = onOpenFile,
+            onOpenSentMedia = onOpenSentMedia,
             initialConversationId = selectedMeshRecipientId
         )
         return
@@ -1280,10 +1286,12 @@ private fun PremiumChatsInboxScreen(
     if (showSharedMedia) {
         PremiumSharedMediaScreen(
             files = receivedFiles,
+            sentMedia = sentMedia,
             conversations = meshRecipients,
             transferHistory = transferHistory,
             onBack = { showSharedMedia = false },
-            onOpenFile = onOpenFile
+            onOpenFile = onOpenFile,
+            onOpenSentMedia = onOpenSentMedia
         )
         return
     }
@@ -2196,10 +2204,12 @@ private fun PremiumSavedMessagesScreen(
 @Composable
 private fun PremiumSharedMediaScreen(
     files: List<ReceivedFile>,
+    sentMedia: List<SentMediaEntry>,
     conversations: List<MeshRecipient>,
     transferHistory: List<NearbyTransferRecord>,
     onBack: () -> Unit,
     onOpenFile: (ReceivedFile) -> Unit,
+    onOpenSentMedia: (SentMediaEntry) -> Unit,
     initialConversationId: String? = null
 ) {
     var selectedType by remember { mutableStateOf("All") }
@@ -2213,13 +2223,25 @@ private fun PremiumSharedMediaScreen(
             else -> "Files"
         }
     }
+    fun sentCategory(entry: SentMediaEntry): String {
+        val mime = entry.mimeType.orEmpty().lowercase()
+        val ext = entry.displayName.substringAfterLast('.', "").lowercase()
+        return when {
+            mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp") -> "Photos"
+            mime.startsWith("video/") || ext in setOf("mp4", "mkv", "mov", "webm", "3gp") -> "Videos"
+            mime.startsWith("audio/") || ext in setOf("mp3", "m4a", "aac", "wav", "ogg", "flac") -> "Audio"
+            else -> "Files"
+        }
+    }
     val conversationFiles = files.filter { selectedConversationId == null || it.conversationId == selectedConversationId }
     val visible = conversationFiles.filter { selectedType == "All" || category(it) == selectedType }.sortedBy { it.displayName.lowercase() }
+    val conversationSent = sentMedia.filter { selectedConversationId == null || it.conversationId == selectedConversationId }
+    val visibleSent = conversationSent.filter { selectedType == "All" || sentCategory(it) == selectedType }.sortedByDescending { it.timestamp }
     Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(), color = NeaRerPalette.LightCanvas, shape = RoundedCornerShape(22.dp)) {
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TextButton(onClick = onBack) { Text("‹ Back", color = NeaRerPalette.SignatureBlue) }
             Text("Shared media and files", color = NeaRerPalette.LightTextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Files received and saved on this phone. The original files are kept unchanged.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
+            Text("Browse originals you shared and files received from nearby chats. NeaRer does not compress or alter your originals.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("All", "Photos", "Videos", "Audio", "Files").forEach { type ->
                     TextButton(onClick = { selectedType = type }) { Text((if (selectedType == type) "✓ " else "") + type, color = if (selectedType == type) NeaRerPalette.SignatureBlue else NeaRerPalette.LightTextMuted, fontSize = 11.sp) }
@@ -2258,36 +2280,49 @@ private fun PremiumSharedMediaScreen(
                     }
                 }
             }
-            if (selectedConversationId != null && conversationFiles.isEmpty()) {
-                Text("No received files are linked to this conversation yet. Older files without sender details stay under All chats.", color = NeaRerPalette.LightTextMuted, fontSize = 11.sp)
-            }
-            if (visible.isEmpty()) {
+            if (visible.isEmpty() && visibleSent.isEmpty()) {
                 Text(
-                    if (selectedConversationId != null) "No files from this conversation match this filter yet."
-                    else "Nothing here yet. Files you receive will appear here.",
+                    if (selectedConversationId != null) "No sent or received files from this conversation match this filter yet."
+                    else "Nothing here yet. Files you share or receive will appear here.",
                     color = NeaRerPalette.LightTextMuted,
                     fontSize = 13.sp
                 )
             } else {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    visible.forEach { file ->
-                        Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { onOpenFile(file) }) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Text(when (category(file)) { "Photos" -> "▧"; "Videos" -> "▶"; "Audio" -> "♫"; else -> "▤" }, color = NeaRerPalette.SignatureBlue, fontSize = 19.sp)
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(file.displayName, color = NeaRerPalette.LightTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    val details = buildString {
-                                        append(category(file))
-                                        append(" · ")
-                                        append(android.text.format.Formatter.formatShortFileSize(LocalContext.current, file.file.length()))
-                                        file.voiceNoteDurationMillis?.let { append(" · Voice note · "); append(VoiceNoteWaveformPolicy.formatDuration(it)) }
+                    if (visibleSent.isNotEmpty()) {
+                        Text("SENT FROM THIS PHONE", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        visibleSent.forEach { entry ->
+                            Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { onOpenSentMedia(entry) }) {
+                                Row(modifier = Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(when (sentCategory(entry)) { "Photos" -> "▧"; "Videos" -> "▶"; "Audio" -> "♫"; else -> "▤" }, color = NeaRerPalette.SignatureBlue, fontSize = 19.sp)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(entry.displayName, color = NeaRerPalette.LightTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("Original · ${sentCategory(entry)} · ${android.text.format.Formatter.formatShortFileSize(LocalContext.current, entry.sizeBytes)}", color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
                                     }
-                                    Text(details, color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
-                                    file.voiceNoteWaveform?.let { samples ->
-                                        VoiceNoteWaveform(samples)
-                                    }
+                                    Text("Open original", color = NeaRerPalette.SignatureBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text("Open", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (visible.isNotEmpty()) {
+                        Text("RECEIVED ON THIS PHONE", color = NeaRerPalette.LightTextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        visible.forEach { file ->
+                            Surface(color = NeaRerPalette.LightSurface, shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().clickable { onOpenFile(file) }) {
+                                Row(modifier = Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(when (category(file)) { "Photos" -> "▧"; "Videos" -> "▶"; "Audio" -> "♫"; else -> "▤" }, color = NeaRerPalette.SignatureBlue, fontSize = 19.sp)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(file.displayName, color = NeaRerPalette.LightTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        val details = buildString {
+                                            append(category(file))
+                                            append(" · ")
+                                            append(android.text.format.Formatter.formatShortFileSize(LocalContext.current, file.file.length()))
+                                            file.voiceNoteDurationMillis?.let { append(" · Voice note · "); append(VoiceNoteWaveformPolicy.formatDuration(it)) }
+                                        }
+                                        Text(details, color = NeaRerPalette.LightTextMuted, fontSize = 10.sp)
+                                        file.voiceNoteWaveform?.let { samples -> VoiceNoteWaveform(samples) }
+                                    }
+                                    Text("Open", color = NeaRerPalette.SignatureBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
