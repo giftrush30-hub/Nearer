@@ -162,13 +162,13 @@ internal fun NeaRerAvatarBadge(
     val swayState = motion.animateFloat(
         initialValue = if (animateMotion) -0.38f else 0f,
         targetValue = if (animateMotion) 0.38f else 0f,
-        animationSpec = if (animateMotion) infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse) else tween(0),
+        animationSpec = if (animateMotion) infiniteRepeatable(tween(4_200, easing = FastOutSlowInEasing), RepeatMode.Reverse) else infiniteRepeatable(tween(1)),
         label = "avatar-sway-layer"
     )
     val breathState = motion.animateFloat(
         initialValue = 0f,
         targetValue = if (animateMotion) 1f else 0f,
-        animationSpec = if (animateMotion) infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse) else tween(0),
+        animationSpec = if (animateMotion) infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse) else infiniteRepeatable(tween(1)),
         label = "avatar-breath-draw"
     )
     val gazeState = motion.animateFloat(
@@ -184,7 +184,7 @@ internal fun NeaRerAvatarBadge(
                 0f at 2_460
                 0f at 5_200
             }
-        ) else tween(0),
+        ) else infiniteRepeatable(tween(1)),
         label = "avatar-gaze"
     )
     Canvas(
