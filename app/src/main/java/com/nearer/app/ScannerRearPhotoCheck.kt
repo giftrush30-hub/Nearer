@@ -64,6 +64,7 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
     var message by remember { mutableStateOf("Choose what you want to photograph. The picture is not analysed.") }
     var pendingPhoto by remember { mutableStateOf<File?>(null) }
     var savingPhoto by remember { mutableStateOf(false) }
+    var capturingPhoto by remember { mutableStateOf(false) }
     var savedItems by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var previewBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var previewFile by remember { mutableStateOf<File?>(null) }
@@ -98,13 +99,13 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
             }
         }
     }
-    Dialog(onDismissRequest = { if (!savingPhoto) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { if (!savingPhoto && !capturingPhoto) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("GUIDED PHOTO CHECK", color = NeaRerPalette.Gold, fontSize = 11.sp)
             Text("Take a clear photo", color = NeaRerPalette.TextPrimary, fontSize = 23.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 listOf(ScannerRearPhotoPurpose.SKIN, ScannerRearPhotoPurpose.WOUND, ScannerRearPhotoPurpose.EYE, ScannerRearPhotoPurpose.MOUTH).forEach { item ->
-                    Button(onClick = { if (!savingPhoto) { purpose = item; pendingPhoto?.delete(); pendingPhoto = null; message = item.instruction } }, enabled = !savingPhoto, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (purpose == item) NeaRerPalette.Gold else NeaRerPalette.Panel, contentColor = if (purpose == item) NeaRerPalette.Midnight else NeaRerPalette.TextPrimary)) {
+                    Button(onClick = { if (!savingPhoto && !capturingPhoto) { purpose = item; pendingPhoto?.delete(); pendingPhoto = null; message = item.instruction } }, enabled = !savingPhoto && !capturingPhoto, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (purpose == item) NeaRerPalette.Gold else NeaRerPalette.Panel, contentColor = if (purpose == item) NeaRerPalette.Midnight else NeaRerPalette.TextPrimary)) {
                         Text(item.title.substringBefore(" "), fontSize = 10.sp)
                     }
                 }
@@ -144,15 +145,16 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
             } ?: Button(onClick = {
                 val useCase = capture ?: return@Button
                 val file = File(context.cacheDir, "health-photo-${System.nanoTime()}.jpg")
+                capturingPhoto = true
                 useCase.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(), executor, object : ImageCapture.OnImageSavedCallback {
                     override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                        Handler(Looper.getMainLooper()).post { pendingPhoto = file; message = "Photo captured. Choose Save Privately or Discard." }
+                        Handler(Looper.getMainLooper()).post { capturingPhoto = false; pendingPhoto = file; message = "Photo captured. Choose Save Privately or Discard." }
                     }
                     override fun onError(exception: ImageCaptureException) {
-                        file.delete(); Handler(Looper.getMainLooper()).post { message = "Photo capture failed. Try again in better light." }
+                        file.delete(); Handler(Looper.getMainLooper()).post { capturingPhoto = false; message = "Photo capture failed. Try again in better light." }
                     }
                 })
-            }, enabled = ready, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("TAKE PHOTO") }
+            }, enabled = ready && !capturingPhoto && !savingPhoto, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text(if (capturingPhoto) "TAKING PHOTO…" else "TAKE PHOTO") }
             if (savedItems.isNotEmpty()) {
                 Text("PRIVATE PHOTOS SAVED ON THIS PHONE", color = NeaRerPalette.Gold, fontSize = 10.sp)
                 savedItems.forEach { item ->
@@ -214,7 +216,7 @@ internal fun ScannerRearPhotoCheck(onClose: () -> Unit) {
             }
             Text("These photos are private observations only. NeaRer does not diagnose skin, wounds, eye or mouth conditions from them.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
             Spacer(Modifier.weight(0.1f))
-            Button(onClick = onClose, enabled = !savingPhoto, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("CLOSE") }
+            Button(onClick = onClose, enabled = !savingPhoto && !capturingPhoto, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("CLOSE") }
         }
     }
     DisposableEffect(Unit) {
