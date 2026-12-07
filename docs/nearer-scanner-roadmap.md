@@ -4,6 +4,31 @@
 **Product promise:** One phone. One scanner. Many possibilities.  
 **First-release constraints:** offline-first, no AI, no cloud dependency, no external equipment.
 
+## Implementation update — 7 December 2026
+
+The reliability work from PR #553 is merged into `main`. The follow-on Scanner batch is being validated in PR #561; it is not yet merged or release-validated.
+
+This follow-on batch adds:
+- On-device page boundary detection and four-corner perspective correction using bounded image processing and Android graphics APIs. Users explicitly start the correction and are asked to review the result. Manual trim remains available when detection fails.
+- Tests for page-edge detection, blank/invalid image rejection and perspective correction.
+- A private health timeline that compares the two latest user-saved manual breathing counts only. It reports the numerical difference without describing it as healthy, harmful or clinically meaningful.
+- Timestamps on private health notes and an explicit user-triggered text report export. Exported copies are written only to the destination the user chooses; they are outside the app's encrypted private storage and the UI warns the user to keep them private.
+- Off-main-thread encryption of saved health photos, duplicate-capture guards, camera lifecycle cleanup and bounds on private record/media reads and writes.
+
+The page-edge detector is a convenience aid, not a guarantee. Low contrast, busy backgrounds, curled pages and unusual page shapes can defeat automatic detection; users must review the result and can use manual trim instead. No AI, cloud processing, OCR, medical diagnosis or new external equipment is added.
+
+Still not claimed complete:
+- OCR/text recognition and automatic object dimensions.
+- Plant/species identification, exact material identification, authenticity/valuation and broad object recognition.
+- Fully unified guided capture/review/result/recovery stages across every Scanner department.
+- Validated clinical screening, diagnostic classifiers, and medical accuracy across Nigerian users/devices/skin tones.
+- Physical-device checks for camera focus, torch, rotation, low storage, sustained capture, PDF quality, battery and thermal behaviour.
+- Android 7 compatibility; the current app minimum remains Android 8 (API 26).
+
+The health report is an optional user export, not a clinician-ready medical report. The timeline compares only saved personal records. Clinical validation and real-phone tests cannot be substituted by JVM/CI checks.
+
+---
+
 ## Product shape
 
 NeaRer Scanner is one shared scanning department with multiple focused tools. It is not a health-only feature and it is not eleven disconnected mini-apps. A person can start from a universal scan entry or choose a department. Each tool uses the shared guidance, capture, processing, result, and local-history patterns.
