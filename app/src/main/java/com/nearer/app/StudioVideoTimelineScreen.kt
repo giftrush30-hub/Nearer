@@ -1238,12 +1238,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("VIDEO TIMELINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("Movie Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Shape the story.", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Arrange up to 12 clips in sequence. Trim each one, preview the ordered reel and optionally add a looping music bed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        Text("● TIMELINE AUTO-SAVED ON THIS PHONE", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        Text("Start with the simple movie tools. Extra effects and technical controls are optional.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Text("Let’s make your movie.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Put your videos and photos in order, trim the parts you want, add sound and preview your movie as you build it.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text("● Your edits are saved on this phone", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text("Start with the simple tools. You can explore extra effects whenever you feel ready.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Surface(color = Panel, shape = RoundedCornerShape(13.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(9.dp),
@@ -1255,18 +1255,18 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     enabled = timelineHistoryRevision >= 0 && (timelineHistory.canUndo || currentTimelineUndoSnapshot != timelineHistoryBaseline),
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint, disabledContainerColor = Midnight, disabledContentColor = Muted)
-                ) { Text("↶ UNDO", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("↶ Undo", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                 Button(
                     onClick = { redoTimelineEdit() },
                     enabled = timelineHistoryRevision >= 0 && currentTimelineUndoSnapshot == timelineHistoryBaseline && timelineHistory.canRedo,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold, disabledContainerColor = Midnight, disabledContentColor = Muted)
-                ) { Text("REDO ↷", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("Redo ↷", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("QUICK LOOKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("Quick looks", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("cinema", "blockbuster", "warm").mapNotNull { StudioCinematicLookCatalog.find(it) }.forEach { look ->
                         Button(onClick = {
@@ -1287,7 +1287,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
         ) {
-            Text(if (advancedTools) "HIDE ADVANCED TOOLS" else "SHOW ADVANCED TOOLS")
+            Text(if (advancedTools) "Hide advanced tools" else "Show advanced tools")
         }
         if (advancedTools || brightness != 0f || contrast != 0f || saturation != 0f) {
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
