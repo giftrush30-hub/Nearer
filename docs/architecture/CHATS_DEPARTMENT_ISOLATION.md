@@ -1,0 +1,108 @@
+# NeaRer Chats Department Isolation Plan
+
+**Status:** architecture boundary established; source extraction is staged, not yet complete.
+**Base:** `main` at the time this branch was created.
+**Scope:** separate the Chats department from Share, Community, Games, Studio, Library and other product departments while retaining one shared nearby messaging/transfer infrastructure.
+
+## Product rule
+
+Chats owns the user-facing private messaging department. It must not own, duplicate, or privately embed the shared nearby transport or file-transfer engines. Other departments may request shared capabilities through stable contracts, but must not reach into Chats screens, local UI state, or private conversation policies.
+
+## Source audit: current coupling observed on main
+
+The following observations were verified against current-main source:
+
+- `PremiumChatsScreen.kt` is a large Compose screen whose public internal entry currently receives both chat concerns and transfer concerns: received files, transfer history, active transfer IDs, progress, pause/resume and cancellation callbacks. This makes the Chats UI a consumer of Share/transfer state rather than a clean messaging-only surface.
+- `NearbyConnectionsTransport.kt` is a shared transport implementation. Its listener and implementation expose both message events and file-transfer events, as well as authenticated peer and mesh-route information. It must remain shared infrastructure; do not clone it for Chats or Share.
+- `NearbyTransportService.kt` owns the long-lived Nearby connection service and also exposes HyperTransfer TCP operations through its binder. It is already the lifecycle boundary for shared nearby work and should remain the single owner while department-facing APIs are extracted.
+- `ShareHubScreen.kt` is a distinct Share UI, but its callbacks and state are supplied by the app-level coordinator. Keep its UI and app-sharing/OpenSend flows in Share; keep the underlying transfer engine shared.
+- `MainActivity.kt` currently coordinates nearby discovery, connection state, chat readiness, message callbacks, transfer queues/progress, community synchronization and other department entry points. This is the main orchestration hotspot. Extracting all of it in one change would be high risk.
+- Current source files are largely in `com.nearer.app`; file naming alone does not create an enforceable department boundary.
+
+## Target ownership
+
+| Area | Owner | Allowed dependencies |
+|---|---|---|
+| Chats screens, inbox, conversation composer, message actions, chat preferences, local chat projections | Chats | Chats domain contracts; shared Messaging API |
+| Message encoding, encryption/session handling, durable outbox/inbox, acknowledgements, read receipts, authenticated peer delivery | Shared Messaging Core | Shared identity/security primitives; Nearby transport adapter |
+| Nearby discovery, authenticated connections, peer identity handshake, mesh routing | Shared Nearby Core | Android Nearby/Wi-Fi Direct platform APIs |
+| File payloads, HyperTransfer, resume journals, integrity checks, transfer receipts, speed telemetry | Shared Transfer Core | Shared Nearby Core; file/storage primitives |
+| Share screens, file/app selection, OpenSend, File Centre entry points, transfer presentation | Share | Shared Transfer API; shared identity/nearby discovery contracts |
+| Community group screens, membership, group tools and fan-out policy | Community | Shared Messaging API; shared identity/nearby delivery contracts |
+| Games, Studio, Library and other departments | Their own departments | Only the shared contracts they need; never Chats UI internals |
+
+## Intended dependency shape
+
+```text
+Chats UI ───────────────┐
+Community ─────────────┼──> Shared Messaging API ──> Messaging Core
+                       │                              │
+Share UI ──────────────┼──> Shared Transfer API ──────┤
+                       │                              v
+Games / other features ┘                    Nearby Transport Service
+                                                      │
+                                     Nearby Connections / Wi-Fi Direct
+```
+
+The diagram describes ownership and allowed dependency direction, not a claim that these interfaces already exist.
+
+## Non-negotiable compatibility rules
+
+1. Keep one Nearby connection service, one authenticated peer identity model, one message crypto/session implementation, one durable message outbox/inbox, and one transfer engine.
+2. Do not change on-wire message, acknowledgement, identity, mesh, HyperTransfer offer, resume-journal or transfer-receipt formats as part of UI extraction unless a separately reviewed, backward-compatible protocol change is required.
+3. Existing saved conversations, queued messages, read receipts, trusted peers, block lists, received files and transfer journals must remain readable after every stage. No preference-key or database migration may silently reset them.
+4. Preserve authenticated sender/recipient checks, first-contact approval, block filtering, transfer approval, SHA-256 verification, resume validation and idempotent receipts at the shared-engine boundary.
+5. Chats must not display Share's transfer dashboard inside its screen. Chats may attach a file through a small messaging-facing attachment contract; the shared transfer engine performs the payload work and returns a stable result/event.
+6. Share must not depend on Chats navigation or chat-screen state. If Share sends a file into a conversation, it uses a neutral attachment hand-off contract with an explicit target conversation.
+7. Community may use shared group-message delivery primitives, but its membership/roles/polls/events remain Community-owned. It must not call Chats UI functions.
+8. Keep the offline-first behavior. No Firebase, Supabase, Vercel, hosted message broker or mandatory internet dependency is introduced.
+9. Do not build or upload an APK during this development stage. Prefer focused JVM tests, manifest checks and no-APK Android compilation/validation.
+10. Do not merge a broad mixed-department branch wholesale. Forward-port only reviewed ownership-safe slices onto current `main`.
+
+## Staged extraction sequence
+
+### Stage 0 — map and freeze contracts (this document)
+- Inventory current ownership, callers, persisted keys, event flows and transport entry points.
+- Identify all references from non-Chats departments into chat-specific UI/state and all transfer UI/state passed into Chats.
+- Record the current on-wire and persistence compatibility constraints.
+
+### Stage 1 — establish neutral shared contracts
+- Define narrow interfaces/data contracts for message send/receive/status, authenticated peer identity, attachment hand-off, transfer lifecycle and progress.
+- Keep implementations in the existing service/engine first; adapters must delegate to existing code.
+- Add contract tests proving one send path and one transfer path are used.
+
+### Stage 2 — make Chats UI department-owned
+- Remove transfer dashboard/history/progress state from `PremiumChatsScreen` parameters.
+- Keep in-chat attachment selection as a Chats action, routed through the neutral attachment contract.
+- Move inbox/conversation UI state and chat-specific preferences behind a Chats coordinator/repository.
+- Preserve existing inbox and conversation behavior, including reply/edit/react/delete, read receipts, typing, voice notes and group/direct identity.
+
+### Stage 3 — make Share independent
+- Keep Share UI, file/app selection, OpenSend, incoming approval and transfer history within Share.
+- Share consumes the same shared transfer API and nearby service; it must not create another transport or transfer manager.
+- Validate multi-file, pause/resume, cancellation, incoming approval, app sharing and no-NeaRer receiver paths.
+
+### Stage 4 — remove app-wide department coupling
+- Replace direct MainActivity ownership of department-specific state with small department coordinators.
+- MainActivity becomes a composition/navigation host and permission/lifecycle bridge, not the implementation home for every department.
+- Community, Games, Studio, Library and future departments receive only the shared contracts they require.
+
+### Stage 5 — enforce and verify boundaries
+- Add package/module dependency checks so Chats cannot import Share/Studio/Library UI and those departments cannot import Chats UI.
+- Run focused unit tests, all relevant JVM tests, Android manifest processing and no-APK compilation on the exact head.
+- Review data migration and backward compatibility; leave real two-phone and physical-device validation explicitly outstanding until performed.
+
+## Initial acceptance criteria
+
+- Chats can be opened, used and tested without constructing Share UI state.
+- Share can send/receive files without constructing Chats UI state.
+- Both departments use the same authenticated Nearby service and same transfer implementation.
+- A message attachment sent from Chats and a file sent from Share use the same transfer engine, with different presentation/entry points.
+- Community group delivery continues to use shared message delivery without depending on Chats composables.
+- Existing local data and wire compatibility are preserved.
+- Dependency checks fail if a department imports another department's screen or private state.
+- No APK is built until the owner explicitly authorizes it after development is complete.
+
+## Immediate implementation target
+
+Start with Stage 1 and the narrowest low-risk seam: separate the messaging-facing attachment request/result contract from the transfer presentation model currently passed into `PremiumChatsScreen`. Do not move or duplicate the Nearby transport implementation. Before editing callers, map every construction site and test the existing send, receive, retry, cancellation and resume paths.
