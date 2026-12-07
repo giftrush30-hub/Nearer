@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
@@ -51,6 +52,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
     var videoProjects by remember { mutableStateOf(false) }
     var selectedVideoProjectId by remember { mutableStateOf<String?>(null) }
     var filmSchool by remember { mutableStateOf(false) }
+    var showMoreTools by remember { mutableStateOf(false) }
     var threeDScene by remember { mutableStateOf(false) }
     val preferences = remember(context) {
         context.getSharedPreferences("nearer_studio_workspace", android.content.Context.MODE_PRIVATE)
@@ -140,139 +142,186 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             else -> StudioAudioEditorScreen(uri = asset.uri, title = asset.name, onBack = { editingAsset = null })
         }
     } else Column(
-        modifier = Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier.fillMaxSize().background(Midnight)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("‹  Back", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp))
+            Text("‹  Back", color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Surface(color = Panel, shape = RoundedCornerShape(50.dp)) {
                 Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("●", color = Mint, fontSize = 8.sp)
-                    Text("Works offline", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Works offline", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)) {
-            Text("Make something you’ll love.", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-            Text("What would you like to make today?", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("Pick a space to begin. Your original files stay safe on this phone.",
-                color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Studio", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Text("What would you like to create?", color = Muted, fontSize = 14.sp)
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Choose your studio", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text("3 ready · 1 coming soon", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-        }
-
-        // Each ready-to-use studio is presented as an equal, independent creative destination.
-        StudioDestinationCard(
-            symbol = "▶", category = "Movie Studio",
-            subtitle = "Video editing and movie making",
-            headline = "Bring your story to life.",
-            description = "Join your videos and photos. Add music, voice, titles and effects, then save your finished movie.",
-            buttonLabel = "Open Movie Studio", accent = Gold,
-            onClick = { videoProjects = true },
-            secondaryActionLabel = if (selectedVideoProjectId != null) "Continue your last movie" else null,
-            onSecondaryAction = if (selectedVideoProjectId != null) ({ videoTimeline = true }) else null
-        )
-
-        StudioDestinationCard(
-            symbol = "♫", category = "Audio Studio",
-            subtitle = "Recording, editing and mixing",
-            headline = "Make your sound yours.",
-            description = "Record your voice, edit audio, arrange tracks, mix music and shape your sound. This is its own workspace, separate from movie editing.",
-            buttonLabel = "Open Audio Studio", accent = Mint,
-            onClick = { mixingAudio = true }
-        )
-        StudioHomeAction("●", "Record audio", "Capture your voice or music") { recordingAudio = true }
-
-        StudioDestinationCard(
-            symbol = "▧", category = "Photo Studio",
-            subtitle = "Photo editing",
-            headline = "Give your pictures a fresh look.",
-            description = "Open a picture to adjust its light and colours, try a quick look and save an edited copy. Your original photo stays untouched.",
-            buttonLabel = "Choose a photo", accent = Gold,
-            onClick = { picker.launch(arrayOf("image/*")) }
-        )
-
-        Surface(color = Panel, shape = RoundedCornerShape(22.dp)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
-                        Text("✦", color = Gold, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Graphics Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Designs, flyers and posters", color = Muted, fontSize = 11.sp)
-                    }
-                    Surface(color = Midnight, shape = RoundedCornerShape(50.dp)) {
-                        Text("Coming soon", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                    }
-                }
-                Text("Turn your ideas into designs.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Create flyers, posters, invitations, business adverts, banners and more. We're preparing a dedicated design space.",
-                    color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        // Four clear destinations replace the former long directory of tool cards.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StudioQuickActionCard(
+                    modifier = Modifier.weight(1f),
+                    symbol = "▶",
+                    title = "Video",
+                    subtitle = "Make a movie",
+                    accent = Gold,
+                    onClick = { videoProjects = true }
+                )
+                StudioQuickActionCard(
+                    modifier = Modifier.weight(1f),
+                    symbol = "▧",
+                    title = "Photo",
+                    subtitle = "Edit a picture",
+                    accent = Mint,
+                    onClick = { picker.launch(arrayOf("image/*")) }
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StudioQuickActionCard(
+                    modifier = Modifier.weight(1f),
+                    symbol = "♫",
+                    title = "Audio",
+                    subtitle = "Record and mix",
+                    accent = Mint,
+                    onClick = { mixingAudio = true }
+                )
+                StudioQuickActionCard(
+                    modifier = Modifier.weight(1f),
+                    symbol = "▤",
+                    title = "My projects",
+                    subtitle = if (assets.isEmpty()) "Your saved work" else "${assets.size} recent items",
+                    accent = Gold,
+                    onClick = { videoProjects = true }
+                )
             }
         }
 
-        Text("More creative tools", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudioHomeAction("◇", "Characters and 3D scenes", "Work with supported models and animations") { threeDScene = true }
-                StudioHomeAction("▶", "Film School", "Friendly lessons that teach you one step at a time") { filmSchool = true }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Recent work", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("${assets.size} items", color = Muted, fontSize = 11.sp)
             }
-        }
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Your Studio files", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("${assets.size} on this phone", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-        }
-        if (assets.isEmpty()) {
-            Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
-                Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Your creative work will appear here", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Choose a photo, video or audio file to start. Your original files stay unchanged.",
-                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                }
-            }
-        } else {
-            assets.forEach { asset ->
-                Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(asset.name, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                            Text(asset.kind, color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            if (assets.isEmpty()) {
+                Surface(color = Panel, shape = RoundedCornerShape(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(color = Midnight, shape = RoundedCornerShape(14.dp)) {
+                            Text("✦", color = Gold, fontSize = 22.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
                         }
-                        if (asset.kind == "VIDEO" || asset.kind == "PHOTO" || asset.kind == "AUDIO") Text("Edit", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { editingAsset = asset }.padding(7.dp))
-                        Text("Open", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable {
-                            runCatching {
-                                val localFile = if (asset.uri.scheme == "file") File(asset.uri.path.orEmpty()) else null
-                                val openUri = if (localFile != null) androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", localFile) else asset.uri
-                                val mime = context.contentResolver.getType(asset.uri) ?: if (asset.kind == "AUDIO") "audio/mp4" else "*/*"
-                                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(openUri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Your projects will appear here", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Start with a video, photo or recording.", color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    assets.take(6).forEach { asset ->
+                        Surface(
+                            modifier = Modifier.width(184.dp).clickable { editingAsset = asset },
+                            color = Panel,
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
+                                    Text(
+                                        when (asset.kind) { "VIDEO" -> "▶"; "PHOTO" -> "▧"; "AUDIO" -> "♫"; else -> "▤" },
+                                        color = Gold, fontSize = 20.sp,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp)
+                                    )
+                                }
+                                Text(asset.name, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                Text(asset.kind.lowercase().replaceFirstChar { it.uppercase() }, color = Mint, fontSize = 10.sp)
                             }
-                        }.padding(8.dp))
-                        Text("×", color = Muted, fontSize = 18.sp, modifier = Modifier.clickable {
-                            runCatching { context.contentResolver.releasePersistableUriPermission(asset.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                            assets.remove(asset)
-                            persistAssets()
-                        }.padding(6.dp))
+                        }
                     }
                 }
             }
         }
-        Text("Your work stays on this phone", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Text("Your original photos, videos and recordings stay unchanged. Finished exports are saved as separate files.",
-            color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { showMoreTools = !showMoreTools }.padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("More tools", color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Recording, lessons and 3D", color = Muted, fontSize = 11.sp)
+                }
+                Text(if (showMoreTools) "−" else "+", color = Gold, fontSize = 24.sp)
+            }
+            if (showMoreTools) {
+                Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                        StudioHomeAction("●", "Record audio", "Record your voice or music") { recordingAudio = true }
+                        StudioHomeAction("▶", "Film School", "Learn editing step by step") { filmSchool = true }
+                        StudioHomeAction("◇", "Characters and 3D", "Explore supported 3D scenes") { threeDScene = true }
+                    }
+                }
+            }
+        }
+
+        Text(
+            "Your original files stay safe. Finished edits are saved separately.",
+            color = Muted,
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun StudioQuickActionCard(
+    modifier: Modifier = Modifier,
+    symbol: String,
+    title: String,
+    subtitle: String,
+    accent: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.heightIn(min = 132.dp).clickable(onClick = onClick),
+        color = Panel,
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(color = Midnight, shape = RoundedCornerShape(13.dp)) {
+                Text(symbol, color = accent, fontSize = 21.sp,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = Muted, fontSize = 11.sp)
+            }
+        }
     }
 }
 
