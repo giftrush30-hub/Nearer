@@ -1,0 +1,12 @@
+{
+  "product": "NeaRer",
+  "schemaVersion": 1,
+  "sourceBranch": "main",
+  "capturePolicy": "Only screenshots captured from an approved native Android build may be displayed as exact native screens.",
+  "screens": [
+    {"id":"share-home","title":"Share","department":"Share","source":"app/src/main/java/com/nearer/app/ShareHubScreen.kt","image":null,"status":"awaiting-native-capture"},
+    {"id":"messaging-home","title":"Messaging","department":"Messaging","source":"app/src/main/java/com/nearer/app/MainActivity.kt","image":null,"status":"awaiting-native-capture"},
+    {"id":"studio-home","title":"Studio","department":"Studio","source":"app/src/main/java/com/nearer/app/MainActivity.kt","image":null,"status":"awaiting-native-capture"},
+    {"id":"library-home","title":"Library","department":"Library","source":"app/src/main/java/com/nearer/app/MainActivity.kt","image":null,"status":"awaiting-native-capture"}
+  ]
+}
