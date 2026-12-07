@@ -42,7 +42,7 @@ internal fun ScannerMeasureScreen(onBack: () -> Unit) {
                     result = ScannerReferenceMeasure.estimate(referenceLength.toDoubleOrNull() ?: Double.NaN, referencePixels.toDoubleOrNull() ?: Double.NaN, targetPixels.toDoubleOrNull() ?: Double.NaN, unit)
                     message = if (result == null) "Please enter three positive numbers and try again." else {
                         val saved = result!!
-                        ScannerHistoryStore.record(context, "space", "Photo size estimate", "%.2f %s · reference ratio".format(saved.estimatedLength, saved.unit))
+                        ScannerHistoryStore.record(context, "space", "Photo size estimate", "%.2f %s · reference ratio".format(saved.estimatedLength, saved.unit), measurementValue = saved.estimatedLength, measurementUnit = saved.unit, quality = "Reference-based estimate", limitation = "Perspective, angle and pixel measurement can cause substantial error")
                         "Estimate calculated from your reference."
                     }
                 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("CALCULATE ESTIMATE") }
