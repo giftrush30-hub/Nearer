@@ -3669,13 +3669,19 @@ class MainActivity : ComponentActivity() {
                                 val members = item.optJSONArray("members") ?: JSONArray()
                                 val memberPeerIds = item.optJSONArray("memberPeerIds") ?: JSONArray()
                                 val adminPeerIds = item.optJSONArray("adminPeerIds") ?: JSONArray()
+                                val ownerPeerId = item.optString("ownerPeerId")
+                                val stableMembers = (0 until memberPeerIds.length()).map { memberPeerIds.optString(it) }
+                                val candidateAdmins = (0 until adminPeerIds.length()).map { adminPeerIds.optString(it) }
+                                val safeAdmins = if (CommunityAdminPolicy.validAdminRoster(ownerPeerId, candidateAdmins, stableMembers.toSet())) {
+                                    candidateAdmins
+                                } else emptyList()
                                 add(CommunityGroup(
                                     item.getString("code"),
                                     item.optString("name"),
                                     (0 until members.length()).map { members.optString(it) },
-                                    item.optString("ownerPeerId"),
-                                    (0 until memberPeerIds.length()).map { memberPeerIds.optString(it) },
-                                    (0 until adminPeerIds.length()).map { adminPeerIds.optString(it) }
+                                    ownerPeerId,
+                                    stableMembers,
+                                    safeAdmins
                                 ))
                             }
                         }
