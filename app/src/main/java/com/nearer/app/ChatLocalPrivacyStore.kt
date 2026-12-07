@@ -2,7 +2,7 @@ package com.nearer.app
 
 import android.content.Context
 
-/** Local privacy choices. These preferences are device-local until profile sync is implemented. */
+/** Local privacy choices and the persistence gate used by authenticated nearby profile sync. */
 internal object ChatLocalPrivacyStore {
     private const val PREFS = "nearer_chat_privacy"
 
@@ -23,8 +23,8 @@ internal object ChatLocalPrivacyStore {
         .commit()
 
     /**
-     * The single permission check profile-sync code must call before including a
-     * photo or About field in a packet. No profile-sync sender currently exists.
+     * The single permission check profile-sync code calls before including a
+     * photo or About field in a recipient-specific packet.
      */
     fun canShareProfileField(
         context: Context,
