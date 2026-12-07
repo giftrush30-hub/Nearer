@@ -319,8 +319,8 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
 
     val filtered = movies
         .filter { movie ->
-            (filterMode != "FAVOURITES" || movie.favourite) &&
-                (filterMode != "CONTINUE" || movie.resumePositionMs > 0L) &&
+            (filterMode != "STARRED" || movie.favourite) &&
+                (filterMode != "KEEP WATCHING" || movie.resumePositionMs > 0L) &&
                 (query.isBlank() || movie.title.contains(query.trim(), ignoreCase = true))
         }
         .sortedByDescending { it.addedAt }
@@ -343,7 +343,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                     } else onBack()
                 }.padding(vertical = 8.dp)
             )
-            Text(if (selected == null) "OFFLINE FIRST" else "LOCAL PLAYBACK", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(if (selected == null) "WORKS WITHOUT INTERNET" else "PLAYING FROM PHONE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
 
         if (selected != null) {
@@ -363,7 +363,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             )
-            Text("Local files play without mobile data; cloud-backed files still depend on their provider.", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("Videos saved on your phone play without internet. Videos saved online may still need internet.", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("SPEED", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 listOf(1f, 1.25f, 1.5f, 2f).forEach { speed ->
@@ -395,15 +395,15 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
         } else if (libraryLoading) {
             Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("OPENING YOUR LIBRARY", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Checking saved videos and file access…", color = Muted, fontSize = 12.sp)
+                    Text("OPENING YOUR VIDEOS", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Checking your saved videos…", color = Muted, fontSize = 12.sp)
                 }
             }
         } else {
             Surface(color = Panel, shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.padding(19.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("NEARER MOVIES", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Your stories. Your screen. Your library.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Your videos, all in one place.", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         "Add videos stored on your phone or removable storage and watch them without mobile data. Cloud-only files still depend on their provider. NeaRer keeps a reference to the original file instead of duplicating a huge video into app storage.",
                         color = Muted,
@@ -414,19 +414,19 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                         Surface(color = Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                             Column(Modifier.padding(11.dp)) {
                                 Text(movies.size.toString(), color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("IN YOUR LIBRARY", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("SAVED VIDEOS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Surface(color = Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                             Column(Modifier.padding(11.dp)) {
                                 Text(movies.count { it.favourite }.toString(), color = Gold, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("FAVOURITES", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("STARRED", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Surface(color = Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                             Column(Modifier.padding(11.dp)) {
                                 Text(movies.count { it.resumePositionMs > 0L }.toString(), color = Mint, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("CONTINUE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("KEEP WATCHING", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -439,7 +439,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                     ) {
                         Text("＋  Add videos from phone", fontWeight = FontWeight.Bold)
                     }
-                    Text("${movies.size}/${MoviesLibraryCodec.MAX_MOVIES} local video references", color = Muted, fontSize = 9.sp)
+                    Text("${movies.size}/${MoviesLibraryCodec.MAX_MOVIES} videos saved", color = Muted, fontSize = 9.sp)
                 }
             }
             TextField(
@@ -447,7 +447,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                 onValueChange = { query = it.take(120) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("Search your movies", color = Muted) },
+                placeholder = { Text("Find a video", color = Muted) },
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Panel,
                     unfocusedContainerColor = Panel,
@@ -459,7 +459,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                 )
             )
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf("ALL", "FAVOURITES", "CONTINUE").forEach { mode ->
+                listOf("ALL", "STARRED", "KEEP WATCHING").forEach { mode ->
                     val active = filterMode == mode
                     Surface(
                         color = if (active) Mint.copy(alpha = 0.18f) else Panel,
@@ -481,15 +481,15 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
             if (libraryReadOnly) {
                 Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Library protected", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Update NeaRer to a compatible version before changing these saved video entries.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text("Your saved videos are safe", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Update NeaRer before changing these saved videos.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                     }
                 }
             } else if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(if (filterMode == "CONTINUE") "Nothing to continue yet" else "Your movie shelf is waiting", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("Add a video to start your private offline library.", color = Muted, fontSize = 12.sp)
+                        Text(if (filterMode == "KEEP WATCHING") "Nothing to watch again yet" else "Your videos will show here", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Add a video to start your video collection.", color = Muted, fontSize = 12.sp)
                     }
                 }
             } else {
@@ -508,7 +508,7 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(movie.title, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                     Text(
-                                        if (movie.resumePositionMs > 0L) "CONTINUE · ${formatMoviePosition(movie.resumePositionMs)}" else "LOCAL VIDEO",
+                                        if (movie.resumePositionMs > 0L) "KEEP WATCHING · ${formatMoviePosition(movie.resumePositionMs)}" else "LOCAL VIDEO",
                                         color = if (movie.resumePositionMs > 0L) Mint else Muted,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold
