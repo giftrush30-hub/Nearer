@@ -251,19 +251,42 @@ internal fun NeaRerShareHub(
             var selectedGroupPeers by remember(connectedPeers.keys) { mutableStateOf(emptySet<String>()) }
             Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Share with a group", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("One share. More people.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Pick the people you want to share with. Each person gets their own chance to accept, and their own progress.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("SHARE WITH PEOPLE NEARBY", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                    Text("One share. More people.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Choose who should receive these files. Each person can accept separately, and you can follow every transfer.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                     connectedPeers.toList().sortedBy { it.second }.forEach { (endpointId, peerName) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = endpointId in selectedGroupPeers,
-                                onCheckedChange = { checked ->
-                                    selectedGroupPeers = if (checked) selectedGroupPeers + endpointId else selectedGroupPeers - endpointId
+                        val peerSelected = endpointId in selectedGroupPeers
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (peerSelected) ShareGold.copy(alpha = 0.10f) else ShareMidnight,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(shape = RoundedCornerShape(13.dp), color = SharePanel, modifier = Modifier.size(40.dp)) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text(peerName.trim().firstOrNull()?.uppercase() ?: "N", color = ShareGold, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
                                 }
-                            )
-                            Text(peerName, color = ShareWhite, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            Text("Connected", color = ShareMint, fontSize = 10.sp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(peerName, color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Surface(shape = RoundedCornerShape(50), color = ShareMint.copy(alpha = 0.14f)) {
+                                            Text("●", color = ShareMint, fontSize = 7.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+                                        }
+                                        Text("Connected and ready", color = ShareMint, fontSize = 10.sp)
+                                    }
+                                }
+                                Checkbox(
+                                    checked = peerSelected,
+                                    onCheckedChange = { checked ->
+                                        selectedGroupPeers = if (checked) selectedGroupPeers + endpointId else selectedGroupPeers - endpointId
+                                    }
+                                )
+                            }
                         }
                     }
                     Button(
