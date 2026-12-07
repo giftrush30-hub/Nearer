@@ -3,6 +3,14 @@ package com.nearer.app
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal data class PendingCommunityInvite(
+    val code: String,
+    val groupName: String,
+    val ownerPeerId: String,
+    val inviterPeerId: String,
+    val createdAtMillis: Long
+)
+
 internal data class CommunityGroupTool(
     val id: String,
     val groupCode: String,
@@ -120,6 +128,19 @@ internal object CommunityGroupToolPolicy {
             json.optLong("createdAtMillis", 0L), json.optBoolean("closed", false), votes, rsvps
         )
         return tool.takeIf { isValid(it, memberPeerIds) }
+    }
+
+    fun validInvite(
+        code: String, groupName: String, ownerPeerId: String, inviterPeerId: String,
+        inviteePeerId: String, authenticatedSenderId: String, localPeerId: String, createdAtMillis: Long
+    ): Boolean {
+        val owner = ChatPrivacyPolicy.normalizePeerId(ownerPeerId) ?: return false
+        val inviter = ChatPrivacyPolicy.normalizePeerId(inviterPeerId) ?: return false
+        val invitee = ChatPrivacyPolicy.normalizePeerId(inviteePeerId) ?: return false
+        return code.matches(Regex("[0-9]{6}")) && groupName.isNotBlank() && groupName.length <= 32 &&
+            inviter == ChatPrivacyPolicy.normalizePeerId(authenticatedSenderId) &&
+            invitee == ChatPrivacyPolicy.normalizePeerId(localPeerId) && owner.isNotBlank() &&
+            createdAtMillis > 0L
     }
 
     fun mayInvite(actorPeerId: String, ownerPeerId: String, adminPeerIds: Set<String>, inviteePeerId: String, memberPeerIds: Set<String>): Boolean {
