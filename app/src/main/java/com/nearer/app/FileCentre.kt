@@ -869,10 +869,31 @@ internal fun FileCentreScreen(
             )
         }
         if (groupProgress.isNotEmpty()) {
+            var showAllPhoneProgress by remember(groupProgress.map { it.endpointId }) { mutableStateOf(false) }
+            val savedPhoneCount = groupProgress.count { it.status.contains("saved", ignoreCase = true) }
+            val failedPhoneCount = groupProgress.count { it.status.startsWith("Not sent:", ignoreCase = true) }
             Surface(shape = RoundedCornerShape(18.dp), color = Panel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("PHONE PROGRESS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    groupProgress.forEach { item ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("PHONE PROGRESS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                when {
+                                    failedPhoneCount > 0 -> "$savedPhoneCount of ${groupProgress.size} saved • $failedPhoneCount need attention"
+                                    savedPhoneCount == groupProgress.size -> "All ${groupProgress.size} phones saved the files"
+                                    else -> "Sending to ${groupProgress.size} phones"
+                                },
+                                color = Muted,
+                                fontSize = 10.sp
+                            )
+                        }
+                        if (groupProgress.size > 2) {
+                            TextButton(onClick = { showAllPhoneProgress = !showAllPhoneProgress }) {
+                                Text(if (showAllPhoneProgress) "Show less" else "All ${groupProgress.size}", color = Gold, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    groupProgress.take(if (showAllPhoneProgress) groupProgress.size else 2).forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val saved = item.status.contains("saved", ignoreCase = true)
