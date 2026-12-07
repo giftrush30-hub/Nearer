@@ -446,13 +446,6 @@ internal fun PremiumChatsScreen(
                         onDismissRequest = { chatHeaderMenuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Privacy and message expiry") },
-                            onClick = {
-                                showPrivacySettings = true
-                                chatHeaderMenuExpanded = false
-                            }
-                        )
-                        DropdownMenuItem(
                             text = { Text(if (readReceiptsEnabled) "Turn read receipts off" else "Turn read receipts on") },
                             onClick = {
                                 onReadReceiptsEnabledChange(!readReceiptsEnabled)
