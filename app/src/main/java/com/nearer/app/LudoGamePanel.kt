@@ -424,7 +424,7 @@ fun LudoGamePanel(
                 }
                 if (!nearbyConnected) Text("Connect to another NeaRer phone above to invite them to a private no-data match.", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
             }
-            Text("CLASSIC RULES  •  SIX TO EXIT  •  SAFE STARS  •  CAPTURES  •  EXACT home FINISH", color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
+            Text("CLASSIC RULES  •  SIX TO EXIT  •  SAFE STARS  •  CAPTURES  •  EXACT HOME FINISH", color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
         }
     }
 }
