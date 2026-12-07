@@ -32,7 +32,7 @@ internal class ScannerHealthPrivateMediaStore(private val directory: File) {
         id
     }.getOrNull()
 
-    fun list(): List<Pair<String, String>> = directory.listFiles { it.extension == "media" }
+    fun list(): List<Pair<String, String>> = directory.listFiles { it.extension == "media" && it.length() in 1..(28L * 1024L * 1024L) }
         ?.mapNotNull { file -> runCatching {
             val json = JSONObject(file.readText(Charsets.UTF_8))
             json.getString("id") to json.getString("kind")
@@ -41,7 +41,9 @@ internal class ScannerHealthPrivateMediaStore(private val directory: File) {
     /** Decrypts one user-saved item into a short-lived cache file for in-app preview/playback. */
     fun decryptToCache(id: String, cacheDirectory: File): File? = runCatching {
         require(id.matches(Regex("[A-Za-z0-9-]{1,80}")))
-        val envelope = JSONObject(File(directory, "$id.media").readText(Charsets.UTF_8))
+        val mediaFile = File(directory, "$id.media")
+        require(mediaFile.isFile && mediaFile.length() in 1..(28L * 1024L * 1024L))
+        val envelope = JSONObject(mediaFile.readText(Charsets.UTF_8))
         require(envelope.getString("id") == id)
         val kind = envelope.getString("kind")
         val iv = Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)
