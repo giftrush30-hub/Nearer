@@ -966,7 +966,7 @@ private fun ShareReceiveWorkspace(
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("RECEIVE FILES", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Your phone is ready to receive.", color = ShareWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Receive files from nearby NeaRer phones.", color = ShareWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
                     when {
                         connectedPeers.isNotEmpty() -> "A NeaRer phone is connected. Ask the sender to choose files on their phone."
