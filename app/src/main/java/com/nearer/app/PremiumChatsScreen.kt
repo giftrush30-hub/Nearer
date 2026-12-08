@@ -511,6 +511,7 @@ internal fun PremiumChatsScreen(
                             }
                         }
                     }
+                    }
 
                     if (typingIndicator) {
                         Text("Typing…", color = NeaRerPalette.Mint, fontSize = 11.sp, fontWeight = FontWeight.Medium)
