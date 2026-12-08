@@ -5208,6 +5208,18 @@ private fun NeaRerHome(
     }
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
+    val primaryNavigationTabs = remember { NeaRerNavigation.destinations.map { it.label }.toSet() }
+    var previousDepartmentTab by remember { mutableStateOf(selectedTab) }
+    var lastObservedTab by remember { mutableStateOf(selectedTab) }
+    LaunchedEffect(selectedTab) {
+        if (lastObservedTab != selectedTab) {
+            previousDepartmentTab = lastObservedTab
+            lastObservedTab = selectedTab
+        }
+    }
+    val returnToPreviousDepartment = {
+        selectedTab = previousDepartmentTab.takeIf { it != selectedTab } ?: "More"
+    }
     var shareSection by remember { mutableStateOf("Hub") }
     var requestedShareCategory by remember { mutableStateOf(FileCentreCategory.ALL_FILES) }
     LaunchedEffect(selectedTab, shareSection, context) {
@@ -5228,8 +5240,10 @@ private fun NeaRerHome(
             folderPreferencesLoaded = true
         }
     }
-    BackHandler(enabled = selectedTab == "Share" && (shareSection == "Received" || shareSection == "History")) { shareSection = "Hub" }
-    BackHandler(enabled = selectedTab == "Fast Share" || selectedTab == "Wallet" || selectedTab == "Studio" || selectedTab == "Academy" || selectedTab == "Library" || selectedTab == "Business Center" || selectedTab == "Movies" || selectedTab == "File Hub" || selectedTab == "Scanner") { selectedTab = "More" }
+    BackHandler(enabled = selectedTab == "Share" && shareSection in setOf("Files", "Received", "History")) { shareSection = "Hub" }
+    // Every non-primary department returns to the tab that opened it, whether that was Home,
+    // More, or another department. This keeps Back contextual instead of forcing users to More.
+    BackHandler(enabled = selectedTab !in primaryNavigationTabs) { returnToPreviousDepartment() }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
     var showRoyalLudo by remember { mutableStateOf(false) }
     BackHandler(enabled = showRoyalLudo) { showRoyalLudo = false }
@@ -6402,31 +6416,31 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Wallet") {
-                WalletComingSoonScreen(onBack = { selectedTab = "More" })
+                WalletComingSoonScreen(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Scanner") {
-                ScannerWorkspaceScreen(onBack = { selectedTab = "More" })
+                ScannerWorkspaceScreen(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Studio") {
-                StudioWorkspaceEntry(onBack = { selectedTab = "More" })
+                StudioWorkspaceEntry(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Academy") {
                 AcademyWorkspaceScreen(
-                    onBack = { selectedTab = "More" },
+                    onBack = { returnToPreviousDepartment() },
                     onOpenStudio = { selectedTab = "Studio" }
                 )
             }
             if (selectedTab == "Library") {
-                LibraryWorkspaceScreen(onBack = { selectedTab = "More" })
+                LibraryWorkspaceScreen(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Business Center") {
-                BusinessCenterWorkspaceScreen(onBack = { selectedTab = "More" })
+                BusinessCenterWorkspaceScreen(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Movies") {
-                MoviesWorkspaceEntry(onBack = { selectedTab = "More" })
+                MoviesWorkspaceEntry(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "File Hub") {
-                FileHubWorkspaceScreen(onBack = { selectedTab = "More" })
+                FileHubWorkspaceScreen(onBack = { returnToPreviousDepartment() })
             }
 
             if (selectedTab == "More") {
