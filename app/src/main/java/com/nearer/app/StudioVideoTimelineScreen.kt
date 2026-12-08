@@ -1110,6 +1110,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             if (cursor.moveToFirst()) cursor.getString(0) else null
                         } ?: "Video clip ${clips.size + 1}"
                         clips.add(StudioVideoClip(uri, name, duration))
+                        selectedTimelineClipIndex = clips.lastIndex
                     }
                 }
             }.onFailure { message = "A selected video could not be read: ${it.message ?: "unsupported video"}" }
@@ -1125,6 +1126,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         if (cursor.moveToFirst()) cursor.getString(0) else null
                     } ?: "Photo ${clips.size + 1}"
                     clips.add(StudioVideoClip(uri, name, 5_000L, isImage = true))
+                    selectedTimelineClipIndex = clips.lastIndex
                 }
             }.onFailure { message = "A selected photo could not be read: ${it.message ?: "unsupported image"}" }
         }
@@ -1330,8 +1332,9 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         val clipStartMs = clips.take(index).sumOf { it.timelineDurationMs }
                         val clipEndMs = clipStartMs + clip.timelineDurationMs
                         val isCurrent = previewTimelinePositionMs >= clipStartMs && previewTimelinePositionMs < clipEndMs
+                        val isSelected = selectedTimelineClipIndex == index
                         Surface(
-                            color = if (isCurrent) Panel else Midnight,
+                            color = if (isSelected) Panel else Midnight,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.clickable {
                                 selectedTimelineClipIndex = index
@@ -1932,7 +1935,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("SELECTED CLIP · \${selectedTimelineClipIndex + 1}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("SELECTED CLIP · ${selectedTimelineClipIndex + 1}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Text(focusedClip.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                         Text(formatStudioTimelineTime(focusedClip.timelineDurationMs), color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
