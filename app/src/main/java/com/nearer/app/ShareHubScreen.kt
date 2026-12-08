@@ -364,7 +364,7 @@ internal fun NeaRerShareHub(
                         },
                         shape = RoundedCornerShape(18.dp), color = SharePanel
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Surface(shape = RoundedCornerShape(14.dp), color = ShareWhite.copy(alpha = 0.09f)) {
                                 Text("↙", color = ShareMint, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
