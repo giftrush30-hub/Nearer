@@ -31,7 +31,7 @@ class StudioMovieExportCoverageGuardTest {
             durationMs = 3_000L
         )
 
-        assertTrue(StudioMovieExportCoverageGuard.validate(project).any { it.contains("Additional video lanes") })
+        assertTrue(StudioMovieExportCoverageGuard.validate(project).any { it.contains("second video row") })
     }
 
     @Test fun acceptsMultipleIndependentAudioLanesAndClips() {
@@ -69,7 +69,7 @@ class StudioMovieExportCoverageGuardTest {
         )
 
         val errors = StudioMovieExportCoverageGuard.validate(project)
-        assertTrue(errors.any { it.contains("one background-music item") })
+        assertTrue(errors.any { it.contains("more than one background-music item") })
         assertFalse(errors.any { it.contains("Additional audio lanes") })
     }
 
