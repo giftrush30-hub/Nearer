@@ -166,11 +166,11 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
      * unless the authenticated previous hop, origin signature, recipient identity,
      * proof prefix and encrypted Dead Drop transaction all validate.
      */
-    fun setMeshTransitEnabled(enabled: Boolean) {
+    fun setMeshTransitEnabled(enabled: Boolean): Boolean {
         if (enabled && !meshRouteWithdrawalStoreHealthy) {
             meshTransitEnabled = false
             listener.onStatus("Relay cannot start because protected route history is unavailable. Direct nearby chat remains available.")
-            return
+            return false
         }
         val wasEnabled = meshTransitEnabled
         if (wasEnabled && !enabled) {
@@ -192,6 +192,7 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         } else if (wasEnabled) {
             listener.onStatus("Nearby relay is off on this phone. Direct nearby chat remains available.")
         }
+        return true
     }
 
     private fun encodedName(): String = "${localName.take(23)}|$localStableId"
