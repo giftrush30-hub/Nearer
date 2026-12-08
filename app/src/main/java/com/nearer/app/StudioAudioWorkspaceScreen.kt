@@ -103,6 +103,10 @@ internal fun StudioAudioRecorderScreen(onBack: () -> Unit, onRecorded: (Uri, Str
     }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recording by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = recording) {
+        message = "Recording is active. Stop and save your take before leaving Studio."
+    }
     var elapsedSeconds by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf("Record voice, narration, music ideas or sound effects. Everything stays on this phone.") }
     var output by remember { mutableStateOf<File?>(null) }
