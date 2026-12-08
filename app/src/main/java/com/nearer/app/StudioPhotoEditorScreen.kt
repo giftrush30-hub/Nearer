@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -106,7 +109,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
             Text("Photo Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Text(title, color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().weight(1.65f)) {
             if (source != null) {
                 androidx.compose.foundation.Image(
                     bitmap = source!!.asImageBitmap(),
@@ -124,7 +127,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Quick looks", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Start with a look you like, then make small changes below. Your original photo stays safe; saving creates a separate copy.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Your original stays safe. Saving makes a new copy.", color = Muted, fontSize = 10.sp, lineHeight = 13.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Button(onClick = { brightness = 0f; contrast = 1f; saturation = 1f; warmth = 0f; rotation = 0; exported = null },
                         modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 8.dp),
@@ -141,8 +144,8 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                 }
             }
         }
-        Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.weight(1.05f, fill = false)) {
-            Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
+            Column(Modifier.padding(horizontal = 13.dp, vertical = 8.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Text("Light and colour", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text("Brightness  ${brightness.toInt()}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Slider(value = brightness, onValueChange = { brightness = it; exported = null }, valueRange = -70f..70f, enabled = source != null)
