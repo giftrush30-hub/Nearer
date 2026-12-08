@@ -187,19 +187,20 @@ internal fun PremiumChatsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("‹  All chats", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onBackToInbox).padding(vertical = 3.dp))
-            Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("‹  All chats", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable(onClick = onBackToInbox).padding(vertical = 5.dp))
+            Text("Chats", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Your private conversation", color = Muted, fontSize = 13.sp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Read receipts", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Read receipts", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (readReceiptsEnabled) "Show when you have read a message." else "Read receipts are turned off.",
-                        color = Muted, fontSize = 10.sp
+                        color = Muted, fontSize = 12.sp
                     )
                 }
                 Switch(checked = readReceiptsEnabled, onCheckedChange = onReadReceiptsEnabledChange)
@@ -209,9 +210,7 @@ internal fun PremiumChatsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-            ) { Text("Enable private message alerts", fontSize = 11.sp) }
-            Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Private conversations, closer than ever.", color = Muted, fontSize = 13.sp)
+            ) { Text("Enable private message alerts", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         }
 
         Surface(
@@ -391,17 +390,18 @@ internal fun PremiumChatsScreen(
                             }
                         }
                     } else {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().height(230.dp).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
+                        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color(0xFFFFF8E8)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().height(250.dp).verticalScroll(rememberScrollState()).padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                             visibleMessages.forEach { message ->
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start
                                 ) {
                                     Surface(
-                                        color = if (message.outgoing) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                                        color = if (message.outgoing) Color(0xFFFFE9A8) else Color.White,
                                         shape = RoundedCornerShape(
                                             topStart = 17.dp,
                                             topEnd = 17.dp,
@@ -412,18 +412,18 @@ internal fun PremiumChatsScreen(
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             if (!message.deletedForEveryone && !message.replyToPreview.isNullOrBlank()) {
-                                                Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(9.dp)) {
+                                                Surface(color = Color(0xFFFFF0CC), shape = RoundedCornerShape(9.dp)) {
                                                     Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text(message.replyToSender ?: "Reply", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                                        Text(message.replyToPreview.orEmpty(), color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                        Text(message.replyToSender ?: "Reply", color = Color(0xFF765500), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                        Text(message.replyToPreview.orEmpty(), color = Color(0xFF536174), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                     }
                                                 }
                                             }
                                             Text(
                                                 if (message.deletedForEveryone) "This message was deleted" else message.body,
-                                                color = if (message.deletedForEveryone) Muted else White,
+                                                color = if (message.deletedForEveryone) Color(0xFF687386) else Midnight,
                                                 fontSize = 14.sp,
-                                                lineHeight = 20.sp
+                                                lineHeight = 21.sp
                                             )
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -434,8 +434,8 @@ internal fun PremiumChatsScreen(
                                                             message.outgoing -> ChatDeliveryLabelPolicy.label(message.delivery)
                                                             else -> "Received"
                                                         },
-                                                        color = if (message.outgoing) NeaRerPalette.Mint else Muted,
-                                                        fontSize = 9.sp
+                                                        color = Color(0xFF536174),
+                                                        fontSize = 10.sp
                                                     )
                                                     if (message.editVersion > 0) Text("Edited", color = Gold, fontSize = 9.sp)
                                                 }
@@ -515,7 +515,7 @@ internal fun PremiumChatsScreen(
                                                         onReactToMessage(message.id, emoji)
                                                     }
                                                 ) {
-                                                    Text("$emoji $count", color = White, fontSize = 11.sp,
+                                                    Text("$emoji $count", color = Midnight, fontSize = 12.sp,
                                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                                                 }
                                             }
@@ -543,6 +543,7 @@ internal fun PremiumChatsScreen(
                                 }
                             }
                         }
+                    }
                     }
 
                     if (typingIndicator) {
@@ -585,7 +586,7 @@ internal fun PremiumChatsScreen(
                                 value = draft,
                                 onValueChange = onDraftChange,
                                 modifier = Modifier.weight(1f),
-                                placeholder = { Text("Write a message…", color = Muted, fontSize = 13.sp) },
+                                placeholder = { Text("Write a message…", color = Muted, fontSize = 14.sp) },
                                 shape = RoundedCornerShape(18.dp),
                                 singleLine = true
                             )
@@ -605,7 +606,7 @@ internal fun PremiumChatsScreen(
                                     }
                                 },
                                 enabled = draft.isNotBlank() && (editingMessage == null || draft.trim() != editingMessage?.body),
-                                modifier = Modifier.height(54.dp),
+                                modifier = Modifier.height(56.dp),
                                 shape = RoundedCornerShape(17.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
                             ) { Text(if (editingMessage != null) "Save" else "Send", fontWeight = FontWeight.Bold) }
@@ -748,9 +749,8 @@ private fun PremiumChatsInboxScreen(
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR CONVERSATIONS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Your messages and trusted nearby people, together.", color = Muted, fontSize = 13.sp)
+            Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Text("Your conversations, all in one place.", color = Muted, fontSize = 14.sp)
         }
 
         Button(
@@ -759,7 +759,7 @@ private fun PremiumChatsInboxScreen(
             shape = RoundedCornerShape(15.dp),
             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
         ) {
-            Text("＋  Find people and start a chat", fontWeight = FontWeight.Bold)
+            Text("＋  Find people nearby", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         OutlinedTextField(
@@ -767,8 +767,7 @@ private fun PremiumChatsInboxScreen(
             onValueChange = { searchQuery = it.take(80) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Search chats and messages") },
-            placeholder = { Text("Search a name, NeaRer ID or message") },
+            placeholder = { Text("Search people or messages") },
             shape = RoundedCornerShape(15.dp)
         )
 
@@ -783,9 +782,9 @@ private fun PremiumChatsInboxScreen(
                     Text(
                         filter,
                         color = if (selected) Midnight else Muted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -854,16 +853,16 @@ private fun PremiumChatsInboxScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
-                        Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(46.dp)) {
+                        Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(52.dp)) {
                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                                 Text(displayName.take(1).uppercase(), color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(displayName, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(displayName, color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 latest?.body?.take(62) ?: if (recipient?.isDirect == true) "Nearby and ready to chat" else if (recipient != null) "Reachable through nearby helpers" else "Previous conversation · reconnect when nearby",
-                                color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
