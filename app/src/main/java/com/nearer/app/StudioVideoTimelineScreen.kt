@@ -2596,7 +2596,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             } else if ((chromaKeyEnabled || manualMaskEnabled) && replacementBackground == null) {
                 message = "Choose a replacement image or video before exporting the chroma-keyed film."
             } else if (trackCoverageErrors.isNotEmpty()) {
-                message = "Export stopped to protect saved timeline layers: " + trackCoverageErrors.joinToString(" ")
+                message = "Your saved edits are safe, but this movie arrangement cannot be exported yet: " + trackCoverageErrors.joinToString(" ")
             } else if (!preflight.isValid) {
                 message = "Export preflight stopped: " + preflight.errors.joinToString(" ")
             } else if (capabilityAssessment != null && !capabilityAssessment.canStart) {
