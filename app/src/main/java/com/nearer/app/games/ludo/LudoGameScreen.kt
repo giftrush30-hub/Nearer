@@ -305,6 +305,22 @@ fun LudoGameScreen(
                 }
             }
 
+            Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, NeaRerPalette.Border), shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 5.dp)) {
+                        Text("THE BOARD", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("BRING ALL FOUR TOKENS HOME", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                    LudoBoard(game, pulse.value, Modifier.fillMaxWidth()) { token ->
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        moveToken(token)
+                    }
+                }
+            }
+
+
             Surface(color = Panel, shape = RoundedCornerShape(21.dp), border = BorderStroke(1.dp, NeaRerPalette.Border),
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -416,21 +432,6 @@ fun LudoGameScreen(
                 }
             }
 
-
-            Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, NeaRerPalette.Border), shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 5.dp)) {
-                        Text("THE BOARD", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("BRING ALL FOUR TOKENS HOME", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                    LudoBoard(game, pulse.value, Modifier.fillMaxWidth()) { token ->
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        moveToken(token)
-                    }
-                }
-            }
 
             if (game.isFinished) {
                 val champion = game.players.firstOrNull { it.id == game.winnerId }?.name ?: "Player"
