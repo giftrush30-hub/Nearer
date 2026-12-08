@@ -809,7 +809,7 @@ internal fun FileCentreScreen(
         // re-authorized before it is shown; the cache never grants file access.
         val cachedCatalog = withContext(Dispatchers.IO) { FileCentreIndexCache.read(context) }
         val permittedCached = withContext(Dispatchers.IO) {
-            cachedCatalog.filter { item ->
+            cachedCatalog.take(500).filter { item ->
                 (item.category == FileCentreCategory.APPS ||
                     AndroidFileCatalog.hasMediaAccess(context, item.category)) &&
                     AndroidFileCatalog.isCachedItemAvailable(context, item)
@@ -845,8 +845,6 @@ internal fun FileCentreScreen(
         } else {
             notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
         }
-        val availableIds = items.mapTo(HashSet()) { it.id }
-        selected.removeAll { it !in availableIds }
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
         loading = false
