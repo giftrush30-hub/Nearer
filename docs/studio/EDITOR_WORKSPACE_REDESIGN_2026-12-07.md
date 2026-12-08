@@ -133,3 +133,14 @@ These are substantial structural improvements, but not the finished redesign. Th
 
 - Latest tabbed-workspace commit: pending CI result. The tabs are Compose UI state only and do not alter the saved movie project format.
 - No APK build, emulator claim, or physical-device validation is made. The editor still needs visual review at narrow phone sizes, larger font settings, and with long project names / many tracks.
+
+
+## Selected-clip workflow follow-up — 2026-12-08
+
+- Added selected-clip state to the visible timeline strip. Selecting a clip seeks to its start and opens its contextual editing actions in the Clips section.
+- The contextual panel exposes move left/right, duplicate, split-in-half and remove actions. These operations reuse the existing caption-layer and mesh-warp keyframe remapping helpers so related overlays/keyframes follow the clip operation.
+- Newly imported video and photo clips become the active selection. The selected clip is identified in the contextual panel by its name and duration.
+- Corrected the selected-clip label so the displayed clip number is evaluated rather than printed as literal template text.
+- The latest Android validation workflow's APK build and upload steps were skipped; no installable APK artifact was produced by that run. No physical-device validation has been performed.
+- Commit: `23a40336dee1d4225ee96c0543a1c5ebf1c9f5fa`. CI for this exact commit is not yet visible in the workflow-run listing at the time of this update.
+- Current `main` has two Share commits beyond the redesign branch's merge base. They are unrelated to Studio and have not been copied into this branch. PR #581 remains open and unmerged; revalidate after the base advances.
