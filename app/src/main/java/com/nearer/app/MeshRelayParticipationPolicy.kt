@@ -15,4 +15,8 @@ internal object MeshRelayParticipationPolicy {
         enabled || receiptDestinationId == localId
 
     fun mayAdvertiseRoutes(enabled: Boolean): Boolean = enabled
+
+    /** A missing service during startup is not a failed safety check. */
+    fun shouldClearSavedOptIn(requested: Boolean, transportAvailable: Boolean, safetyCheckPassed: Boolean): Boolean =
+        requested && transportAvailable && !safetyCheckPassed
 }
