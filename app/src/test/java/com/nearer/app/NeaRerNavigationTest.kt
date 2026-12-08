@@ -27,8 +27,8 @@ class NeaRerNavigationTest {
     }
 
     @Test
-    fun chatsAreTheDefaultDestinationAfterSetup() {
-        assertEquals("chats", NeaRerNavigation.defaultDestinationId)
+    fun homeIsTheDefaultDestinationAfterOnboarding() {
+        assertEquals("home", NeaRerNavigation.defaultDestinationId)
         assertTrue(NeaRerNavigation.destinations.any { it.id == NeaRerNavigation.defaultDestinationId })
     }
 }
