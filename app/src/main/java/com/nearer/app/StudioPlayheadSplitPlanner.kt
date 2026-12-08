@@ -14,10 +14,11 @@ internal object StudioPlayheadSplitPlanner {
     ): Long? {
         if (clipStartTimelineMs < 0L || sourceInMs < 0L || sourceOutMs <= sourceInMs) return null
         if (minimumSegmentMs <= 0L || !playbackSpeed.isFinite() || playbackSpeed <= 0f) return null
+        if (playheadTimelineMs <= clipStartTimelineMs) return null
         val timelineOffsetMs = playheadTimelineMs - clipStartTimelineMs
-        if (timelineOffsetMs <= 0L) return null
-        val sourceOffsetMs = (timelineOffsetMs.toDouble() * playbackSpeed.toDouble()).roundToLong()
-        val splitTimeMs = sourceInMs + sourceOffsetMs
+        val splitAsDouble = sourceInMs.toDouble() + timelineOffsetMs.toDouble() * playbackSpeed.toDouble()
+        if (!splitAsDouble.isFinite() || splitAsDouble > Long.MAX_VALUE.toDouble()) return null
+        val splitTimeMs = splitAsDouble.roundToLong()
         return splitTimeMs.takeIf {
             it - sourceInMs >= minimumSegmentMs && sourceOutMs - it >= minimumSegmentMs
         }
