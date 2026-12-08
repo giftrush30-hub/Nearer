@@ -39,29 +39,35 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Main offline Bible destination: import a licensed pack, select its books and read installed chapters. */
+/** Main offline Bible destination: read the bundled starter translation or add other licensed packs. */
+private data class BibleInitialLoad(
+    val translations:List<BibleTranslation>,
+    val translation:BibleTranslation?,
+    val books:List<BibleBook>,
+    val book:BibleBook?,
+    val chapter:Int,
+    val verses:List<BibleVerse>
+)
+
 @Composable
 fun BibleWorkspaceScreen(onBack:()->Unit) {
     val context= LocalContext.current
     val database= remember(context) { BibleLocalDatabase(context) }
     val readingPrefs=remember(context){context.getSharedPreferences("nearer_word_reading",android.content.Context.MODE_PRIVATE)}
     val scope= rememberCoroutineScope()
-    var translations by remember { mutableStateOf(database.listTranslations()) }
-    var selectedTranslation by remember {
-        mutableStateOf(translations.firstOrNull{it.id==readingPrefs.getString("translation_id",null)} ?: translations.firstOrNull())
-    }
-    var compareTranslation by remember { mutableStateOf(translations.firstOrNull{it.id!=selectedTranslation?.id}) }
+    var translations by remember { mutableStateOf(emptyList<BibleTranslation>()) }
+    var selectedTranslation by remember { mutableStateOf<BibleTranslation?>(null) }
+    var compareTranslation by remember { mutableStateOf<BibleTranslation?>(null) }
     var showComparison by remember { mutableStateOf(false) }
-    var books by remember { mutableStateOf(selectedTranslation?.let{database.listBooks(it.id)}.orEmpty()) }
-    var selectedBook by remember {
-        mutableStateOf(books.firstOrNull{it.id==readingPrefs.getString("book_id",null)} ?: books.firstOrNull())
-    }
-    var chapter by remember { mutableStateOf(readingPrefs.getInt("chapter",1).coerceIn(1,selectedBook?.chapterCount ?: 1)) }
-    var verses by remember { mutableStateOf(selectedBook?.let{database.readChapter(selectedTranslation!!.id,it.id,chapter)}.orEmpty()) }
+    var books by remember { mutableStateOf(emptyList<BibleBook>()) }
+    var selectedBook by remember { mutableStateOf<BibleBook?>(null) }
+    var chapter by remember { mutableStateOf(readingPrefs.getInt("chapter",1).coerceAtLeast(1)) }
+    var verses by remember { mutableStateOf(emptyList<BibleVerse>()) }
     var search by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf(emptyList<BibleVerse>()) }
-    var busy by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf("Import a licensed NeaRer Bible pack to begin reading offline.") }
+    var busy by remember { mutableStateOf(true) }
+    var notice by remember { mutableStateOf("Preparing your offline Bible…") }
+
     var selectedWord by remember { mutableStateOf<Triple<BibleVerse,String,Int>?>(null) }
     var lexiconQuery by remember { mutableStateOf<String?>(null) }
     var lexiconLanguage by remember { mutableStateOf(BiblicalLanguage.GREEK) }
@@ -72,6 +78,39 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
     var selectedVerseAction by remember { mutableStateOf<BibleVerse?>(null) }
     var showExtras by remember { mutableStateOf(false) }
     var showCatalogue by remember { mutableStateOf(false) }
+
+
+    LaunchedEffect(database) {
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                BundledBibleInstaller.installIfMissing(context,database)
+                val loaded=database.listTranslations()
+                val preferred=readingPrefs.getString("translation_id",null)
+                val translation=loaded.firstOrNull{it.id==preferred} ?: loaded.firstOrNull()
+                val loadedBooks=translation?.let{database.listBooks(it.id)}.orEmpty()
+                val preferredBook=readingPrefs.getString("book_id",null)
+                val book=loadedBooks.firstOrNull{it.id==preferredBook} ?: loadedBooks.firstOrNull()
+                val initialChapter=readingPrefs.getInt("chapter",1).coerceIn(1,book?.chapterCount ?: 1)
+                val initialVerses=if(translation!=null && book!=null)
+                    database.readChapter(translation.id,book.id,initialChapter) else emptyList()
+                BibleInitialLoad(loaded,translation,loadedBooks,book,initialChapter,initialVerses)
+            }
+        }
+        result.onSuccess { initial ->
+            translations=initial.translations
+            selectedTranslation=initial.translation
+            compareTranslation=initial.translations.firstOrNull{it.id!=initial.translation?.id}
+            books=initial.books
+            selectedBook=initial.book
+            chapter=initial.chapter
+            verses=initial.verses
+            notice=if(initial.translation!=null) "Your Bible is ready for offline reading."
+                else "This build does not yet contain the starter Bible pack."
+        }.onFailure { error ->
+            notice="Bible setup could not finish: "+(error.message ?: "Please try again.")
+        }
+        busy=false
+    }
 
     if(showCatalogue) {
         NeaRerWordCatalogueScreen(onBack={showCatalogue=false})
@@ -113,6 +152,8 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
         selectedBook?.let{readingPrefs.edit().putString("book_id",it.id).apply()}
         readingPrefs.edit().putInt("chapter",chapter).apply()
     }
+
+
 
     fun refresh() {
         translations=database.listTranslations()
@@ -411,6 +452,13 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
                     },
                     modifier=Modifier.weight(1f)
                 )
+            }
+        } else if(busy && translations.isEmpty()) {
+            Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(color=Color(0xFFFFD12D))
+                Text("Preparing your offline Bible…",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold)
+                Text("NeaRer is checking its built-in Scripture library. No internet connection is needed.",
+                    color=Color(0xFFA8B6C9),fontSize=12.sp,lineHeight=18.sp)
             }
         } else {
             Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {

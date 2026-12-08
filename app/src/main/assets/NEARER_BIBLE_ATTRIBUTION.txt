@@ -1,0 +1,6 @@
+Starter Scripture: World English Bible (WEBP), English, Protestant 66-book edition.
+Source: https://ebible.org/engwebp/
+Text licence: Public domain. The text is reproduced faithfully and is not modified.
+Attribution: World English Bible text from eBible.org; public domain.
+Trademark note: “World English Bible” is used only to identify the source translation; observe the source publisher's trademark conditions.
+NeaRer pack format: manifest.json, books.ndjson and scripture.ndjson; SHA-256 verified before installation.
