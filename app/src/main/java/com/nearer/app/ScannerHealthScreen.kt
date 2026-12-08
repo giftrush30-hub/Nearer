@@ -1,6 +1,9 @@
 package com.nearer.app
 
 import android.speech.tts.TextToSpeech
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,14 +28,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.concurrent.atomic.AtomicReference
 
 @Composable
@@ -77,7 +86,28 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
     var privateHealthNote by remember { mutableStateOf("") }
     var savedHealthRecords by remember { mutableStateOf<List<ScannerHealthRecord>>(emptyList()) }
     var recordMessage by remember { mutableStateOf("") }
+    var reportMessage by remember { mutableStateOf("") }
+    val reportScope = rememberCoroutineScope()
     val healthRecordStore = remember(context) { ScannerHealthRecordStore(File(context.filesDir, "health-records")) }
+    val healthTimeline = ScannerHealthTimeline.summarize(savedHealthRecords)
+    val reportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { destination: Uri? ->
+        if (destination != null) {
+            val recordsToExport = savedHealthRecords.toList()
+            reportScope.launch {
+                reportMessage = "Preparing your private notes…"
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val output = context.contentResolver.openOutputStream(destination)
+                            ?: throw IllegalStateException("The chosen location could not be opened.")
+                        output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                            writer.write(ScannerHealthReportFormatter.format(recordsToExport, System.currentTimeMillis()))
+                        }
+                    }
+                }
+                reportMessage = if (result.isSuccess) "Your report was saved to the location you chose." else "We could not save the report. Please choose another location."
+            }
+        }
+    }
 
     LaunchedEffect(healthRecordStore) { savedHealthRecords = healthRecordStore.list() }
 
@@ -184,22 +214,15 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("CHOOSE AN AREA TO CHECK", color = NeaRerPalette.Gold, fontSize = 11.sp)
-                    Text("Start with the area you want to look at. These are guided observations, not diagnoses.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = { startGuide("face-skin") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("FACE", fontSize = 9.sp) }
-                        Button(onClick = { startGuide("eyes") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("EYES", fontSize = 9.sp) }
-                        Button(onClick = { startGuide("mouth") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("MOUTH", fontSize = 9.sp) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = { startGuide("wound") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("SKIN / WOUND", fontSize = 9.sp) }
-                        Button(onClick = { startGuide("movement") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("MOVEMENT", fontSize = 9.sp) }
-                        Button(onClick = { breathCount = 0; secondsLeft = 30; breathResult = -1; breathing = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("BREATHING", fontSize = 9.sp) }
-                    }
+            ScannerHealthBodyMap(
+                onSelectGuide = { guideId -> startGuide(guideId) },
+                onBreathing = {
+                    breathCount = 0
+                    secondsLeft = 30
+                    breathResult = -1
+                    breathing = true
                 }
-            }
+            )
             Text("CHOOSE A GUIDED CHECK", color = NeaRerPalette.Gold, fontSize = 10.sp)
             ScannerHealthGuides.guides.forEach { guide ->
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -250,6 +273,14 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("My private health notes", color = NeaRerPalette.Gold, fontSize = 16.sp)
                     Text("Write down what you noticed or what you want to discuss with a health professional. Notes stay on this phone and are encrypted.", color = NeaRerPalette.TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Button(
+                        onClick = { reportLauncher.launch("NeaRer-health-notes.txt") },
+                        enabled = savedHealthRecords.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)
+                    ) { Text("EXPORT MY PRIVATE HEALTH NOTES") }
+                    Text("The report contains your saved text notes and recorded breathing counts. It is written only after you choose a destination; exported copies are no longer protected by NeaRer's private storage.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                    if (reportMessage.isNotBlank()) Text(reportMessage, color = NeaRerPalette.Mint, fontSize = 11.sp)
                     OutlinedTextField(
                         value = privateHealthNote, onValueChange = { privateHealthNote = it },
                         modifier = Modifier.fillMaxWidth(), label = { Text("Your note") },
@@ -269,10 +300,28 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                     ) { Text("SAVE MY NOTE") }
                     if (recordMessage.isNotBlank()) Text(recordMessage, color = NeaRerPalette.Mint, fontSize = 11.sp)
+                    Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("YOUR PRIVATE HEALTH TIMELINE", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                            Text("${healthTimeline.totalRecords} saved observation(s)", color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
+                            if (healthTimeline.latestBreathingPerMinute != null) {
+                                Text("Latest manual breathing count: ${healthTimeline.latestBreathingPerMinute} per minute", color = NeaRerPalette.TextPrimary, fontSize = 12.sp)
+                                if (healthTimeline.previousBreathingPerMinute != null) {
+                                    val change = healthTimeline.breathingChange ?: 0
+                                    val signed = if (change > 0) "+$change" else change.toString()
+                                    Text("Previous count: ${healthTimeline.previousBreathingPerMinute} per minute · recorded difference: $signed", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                                }
+                                Text("This compares your own saved counts only. It does not say whether a change is healthy or harmful.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                            } else {
+                                Text("When you save more manual breathing counts, their recorded values will appear here for comparison.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
                     savedHealthRecords.forEach { record ->
                         Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(record.examination, color = NeaRerPalette.Gold, fontSize = 12.sp)
+                                Text(SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault()).format(Date(record.createdAtMillis)), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                                 Text(record.notes, color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
                                 Text(record.status, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                                 Button(
