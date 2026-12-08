@@ -35,6 +35,22 @@ internal object StudioMultiTrackVideoLanePlanner {
     const val MAX_ITEMS = 32
     private const val MAX_DURATION_MS = 86_400_000L
 
+    /** Retains independent user-created lanes when the editor regenerates its main lanes. */
+    fun preserveSecondaryLanes(
+        generated: StudioMultiTrackProject,
+        previous: StudioMultiTrackProject
+    ): StudioMultiTrackProject {
+        val preserved = previous.tracks.filter { track ->
+            (track.kind == StudioTrackKind.VIDEO && track.id != "video-main") ||
+                (track.kind == StudioTrackKind.AUDIO && track.id != "audio-music")
+        }
+        val preservedEndMs = preserved.flatMap { it.items }.maxOfOrNull { it.timelineEndMs } ?: 0L
+        return generated.copy(
+            tracks = generated.tracks + preserved,
+            durationMs = maxOf(generated.durationMs, preservedEndMs)
+        )
+    }
+
     fun build(
         project: StudioMultiTrackProject,
         mainTrackId: String = "video-main",
