@@ -284,7 +284,7 @@ internal fun PeopleScreen(
                             if (linkedId != null) {
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("ID · ${linkedId.takeLast(4)}", color = Muted, fontSize = 9.sp)
-                                    Text(if (linkedRecipient != null) "Message" else "Change", color = NeaRerPalette.Gold, fontSize = 10.sp,
+                                    Text(if (linkedRecipient != null) "Nearby · Message" else "ID linked · waiting nearby", color = NeaRerPalette.Gold, fontSize = 10.sp,
                                         modifier = Modifier.clickable {
                                             if (linkedRecipient != null) {
                                                 onSelectMeshRecipient(linkedRecipient.peerId)
@@ -320,14 +320,18 @@ internal fun PeopleScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TRUSTED NEARBY PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 meshRecipients.forEach { person ->
+                    val shownName = remember(person.peerId, profileRefreshKey) {
+                        context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+                            .getString("profile_name_${person.peerId}", null)?.takeIf { it.isNotBlank() } ?: person.displayName
+                    }
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()
                         .clickable { onSelectMeshRecipient(person.peerId); onOpenChat() }) {
                         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PeerProfileAvatar(person.peerId, person.displayName, profileRefreshKey, 40.dp)
+                            PeerProfileAvatar(person.peerId, shownName, profileRefreshKey, 40.dp)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(person.displayName, color = White, fontWeight = FontWeight.Bold)
+                                Text(shownName, color = White, fontWeight = FontWeight.Bold)
                                 Text("NR-${person.peerId}", color = Muted, fontSize = 9.sp)
-                                Text(if (person.isDirect) "Direct connection" else "Mesh · ${person.hopCount} relay(s)", color = Muted, fontSize = 10.sp)
+                                Text(if (person.isDirect) "Nearby now · Direct connection" else "Reachable through ${person.hopCount} nearby helper(s)", color = Muted, fontSize = 10.sp)
                             }
                             Text("Message  ›", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
