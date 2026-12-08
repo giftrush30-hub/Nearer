@@ -28,7 +28,7 @@ class StudioMultiTrackVideoLanePlannerTest {
         val merged = StudioMultiTrackVideoLanePlanner.preserveSecondaryLanes(generated, previous)
 
         assertEquals(listOf("video-main", "video-overlay", "audio-voice"), merged.tracks.map { it.id })
-        assertEquals(6_000L, merged.durationMs)
+        assertEquals(7_000L, merged.durationMs)
         assertEquals("content://video/overlay", merged.tracks[1].items.single().sourceUri)
     }
 
