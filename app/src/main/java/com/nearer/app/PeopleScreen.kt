@@ -320,10 +320,8 @@ internal fun PeopleScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TRUSTED NEARBY PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 meshRecipients.forEach { person ->
-                    val shownName = remember(person.peerId, profileRefreshKey) {
-                        context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
-                            .getString("profile_name_${person.peerId}", null)?.takeIf { it.isNotBlank() } ?: person.displayName
-                    }
+                    val shownName = context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+                        .getString("profile_name_${person.peerId}", null)?.takeIf { it.isNotBlank() } ?: person.displayName
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()
                         .clickable { onSelectMeshRecipient(person.peerId); onOpenChat() }) {
                         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
