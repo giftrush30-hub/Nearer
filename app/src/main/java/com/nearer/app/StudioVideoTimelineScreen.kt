@@ -621,20 +621,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             textItems = textItems,
             effectItems = effectItems
         )
-        // Keep user-added independent audio lanes and secondary picture lanes when the
-        // generated main picture/title lanes refresh. Never replace a user's saved overlay row
-        // with the generated single-row snapshot.
-        val preservedAudioLanes = multiTrackProject.tracks.filter {
-            it.kind == StudioTrackKind.AUDIO && it.id != "audio-music"
-        }
-        val preservedVideoLanes = multiTrackProject.tracks.filter {
-            it.kind == StudioTrackKind.VIDEO && it.id != "video-main"
-        }
-        val preservedLaneEndMs = (preservedAudioLanes + preservedVideoLanes)
-            .flatMap { it.items }.maxOfOrNull { it.timelineEndMs } ?: 0L
-        val withPreservedLanes = synchronized.copy(
-            tracks = synchronized.tracks + preservedVideoLanes + preservedAudioLanes,
-            durationMs = maxOf(synchronized.durationMs, preservedLaneEndMs)
+        // Keep user-created audio and secondary picture rows when generated main lanes refresh.
+        val withPreservedLanes = StudioMultiTrackVideoLanePlanner.preserveSecondaryLanes(
+            generated = synchronized,
+            previous = multiTrackProject
         )
         val withVideoLock = StudioMultiTrackEditor.setLocked(withPreservedLanes, "video-main", videoTrackLocked) ?: withPreservedLanes
         multiTrackProject = withVideoLock
