@@ -37,6 +37,7 @@ import android.os.IBinder
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 import java.util.zip.ZipFile
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -260,6 +261,7 @@ class MainActivity : ComponentActivity() {
     private var ultraSpeedMode by mutableStateOf(false)
     private var ultraSpeedRestartRequired by mutableStateOf(false)
     private val hybridPeers = mutableStateMapOf<String, String>()
+    private val hybridPeerStableIds = mutableStateMapOf<String, String>()
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
@@ -295,6 +297,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
                 hybridPeers[id] = name
+                if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
                 if (stableId.isNotBlank()) {
                     recentlySeenPeers.remove(stableId)
                     // Only identities whose cryptographic key was trusted in an
@@ -315,6 +318,7 @@ class MainActivity : ComponentActivity() {
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
                 val name = hybridPeers.remove(id)
+                hybridPeerStableIds.remove(id)
                 if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
                 if (hybridConnectedEndpoint == id) {
                     hybridConnected = false
@@ -351,6 +355,7 @@ class MainActivity : ComponentActivity() {
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
+                    syncChatProfileToTrustedPeers()
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = stableId.takeIf { it.isNotBlank() }
                     }
@@ -401,6 +406,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     connectedNearbyPeers.remove(id)
+                    hybridPeerStableIds.remove(id)
                     hybridConnected = false
                     hybridConnectedEndpoint = null
                     hybridConnectedStableId = null
@@ -445,6 +451,9 @@ class MainActivity : ComponentActivity() {
                     } else if (body.startsWith("NR_EDIT:")) {
                         val actorPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                         safelyStored = applyIncomingChatEdit(body.removePrefix("NR_EDIT:"), actorPeerId)
+                    } else if (body.startsWith("NR_PROFILE:")) {
+                        val actorPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
+                        safelyStored = applyIncomingChatProfile(body.removePrefix("NR_PROFILE:"), actorPeerId)
                     } else if (body.startsWith("NR_COMMUNITY:")) {
                         val senderPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                         val communityBody = body.removePrefix("NR_COMMUNITY:")
@@ -537,6 +546,9 @@ class MainActivity : ComponentActivity() {
                         safelyStored = applyIncomingChatReaction(body.removePrefix("NR_REACTION:"), originPeerId)
                     } else if (body.startsWith("NR_EDIT:")) {
                         safelyStored = applyIncomingChatEdit(body.removePrefix("NR_EDIT:"), originPeerId)
+                    } else if (body.startsWith("NR_PROFILE:")) {
+                        chatNotice = "A profile update received through a relay was ignored. Profile details update over a direct, authenticated connection."
+                        safelyStored = true
                     } else if (chatMessages.any { it.id == messageId }) {
                         safelyStored = true
                     } else {
@@ -1250,6 +1262,7 @@ class MainActivity : ComponentActivity() {
                     onAccept = ::approveIncoming,
                     onReject = ::rejectIncoming,
                     hybridPeers = hybridPeers.toMap(),
+                    hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     recentlySeenPeers = recentlySeenPeers.toMap(),
                     displayName = displayName,
                     profileAvatarId = profileAvatarId,
@@ -1403,6 +1416,7 @@ class MainActivity : ComponentActivity() {
                 profilePhotoPath = photoPath
                 runCatching { nearbyTransport?.setDisplayName(cleanName) }
                 onboardingComplete = true
+                syncChatProfileToTrustedPeers()
                 startAlwaysReadyDiscovery()
                 statusMessage = if (photoUri != null && photoPath == null) {
                     "Welcome to NeaRer, $cleanName. Your profile photo couldn't be saved, but you can add it later."
@@ -1664,6 +1678,126 @@ class MainActivity : ComponentActivity() {
         statusMessage = "Community relay is paused. This phone will not store or forward other people's mesh messages."
     }
 
+    private fun blockedChatPeerIds(): Set<String> =
+        getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+            .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+            .mapNotNull(BlockedPeerPolicy::normalize).toSet()
+
+    private fun profilePhotoThumbnailBase64(): String? {
+        val path = profilePhotoPath ?: return null
+        val source = runCatching { BitmapFactory.decodeFile(path) }.getOrNull() ?: return null
+        return try {
+            val ratio = minOf(1f, 160f / maxOf(source.width, source.height).coerceAtLeast(1))
+            val bitmap = if (ratio < 1f) android.graphics.Bitmap.createScaledBitmap(
+                source, (source.width * ratio).toInt().coerceAtLeast(1),
+                (source.height * ratio).toInt().coerceAtLeast(1), true
+            ) else source
+            val output = ByteArrayOutputStream()
+            if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 42, output)) return null
+            val bytes = output.toByteArray()
+            if (bitmap !== source) bitmap.recycle()
+            if (bytes.size > 2_000) return null
+            Base64.getEncoder().encodeToString(bytes)
+        } finally {
+            if (!source.isRecycled) source.recycle()
+        }
+    }
+
+    /** Publish a tiny profile thumbnail only over a direct authenticated session. */
+    private fun syncChatProfileToTrustedPeers() {
+        val transport = nearbyTransport ?: return
+        val ownerId = ChatPrivacyPolicy.normalizePeerId(transport.localIdentityId()) ?: return
+        val prefs = getSharedPreferences("nearer_chat_privacy", Context.MODE_PRIVATE)
+        val connectedById = transport.connectedPeersSnapshot().mapNotNull { peer ->
+            ChatPrivacyPolicy.normalizePeerId(peer.stablePeerId)?.let { it to peer.endpointId }
+        }.toMap()
+        if (connectedById.isEmpty()) return
+        val blocked = blockedChatPeerIds()
+        val trusted = connectedById.keys.filter { TrustedPeerKeyStore.hasPinnedPeer(this, it) }.toSet()
+        val revision = (prefs.getLong("profile_revision", 0L) + 1L).coerceAtLeast(1L)
+        if (!prefs.edit().putLong("profile_revision", revision).commit()) return
+        val photo = profilePhotoThumbnailBase64()
+        val about = ChatLocalPrivacyStore.profileAbout(this)
+        connectedById.forEach { (peerId, endpointId) ->
+            if (BlockedPeerPolicy.isBlocked(peerId, blocked)) return@forEach
+            val photoAllowed = ChatLocalPrivacyStore.canShareProfileField(
+                this, ChatPrivacyPolicy.ProfileField.PHOTO, ownerId, peerId, true, trusted, blocked
+            )
+            val aboutAllowed = ChatLocalPrivacyStore.canShareProfileField(
+                this, ChatPrivacyPolicy.ProfileField.ABOUT, ownerId, peerId, true, trusted, blocked
+            )
+            val payload = ChatProfileSyncPolicy.encode(
+                ChatProfileSyncPolicy.Profile(
+                    ownerPeerId = ownerId, displayName = displayName,
+                    about = if (aboutAllowed) about else null,
+                    photoBase64 = if (photoAllowed) photo else null,
+                    revision = revision, aboutVisible = aboutAllowed, photoVisible = photoAllowed
+                )
+            ) ?: return@forEach
+            val queued = if (TrustedPeerKeyStore.hasPinnedPeer(this, peerId)) {
+                transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))
+            } else {
+                transport.send("NR_PROFILE:$payload", UUID.randomUUID().toString(), endpointId)
+            }
+            if (queued) {
+                val shared = prefs.getStringSet("profile_shared_peer_ids", emptySet()).orEmpty().toMutableSet()
+                if (photoAllowed || aboutAllowed) shared.add(peerId) else shared.remove(peerId)
+                prefs.edit().putStringSet("profile_shared_peer_ids", shared).apply()
+            }
+        }
+    }
+
+    private fun applyIncomingChatProfile(raw: String, authenticatedPeerId: String): Boolean {
+        val peerId = ChatPrivacyPolicy.normalizePeerId(authenticatedPeerId) ?: return false
+        val profile = ChatProfileSyncPolicy.decode(raw, peerId, blockedChatPeerIds()) ?: return false
+        val prefs = getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+        val revisionKey = "profile_revision_$peerId"
+        if (!ChatProfileSyncPolicy.mayReplace(prefs.getLong(revisionKey, 0L), profile.revision)) return true
+        val editor = prefs.edit().putLong(revisionKey, profile.revision).putString("profile_name_$peerId", profile.displayName)
+        if (profile.aboutVisible) editor.putString("profile_about_$peerId", profile.about.orEmpty())
+        else editor.remove("profile_about_$peerId")
+        if (profile.photoVisible && profile.photoBase64 != null) {
+            val bytes = runCatching { Base64.getDecoder().decode(profile.photoBase64) }.getOrNull() ?: return false
+            if (bytes.isEmpty() || bytes.size > 2_000) return false
+            val decoded = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() ?: return false
+            val valid = decoded.width in 1..160 && decoded.height in 1..160
+            decoded.recycle()
+            if (!valid) return false
+            val folder = File(filesDir, "peer_profiles")
+            if (!folder.exists() && !folder.mkdirs()) return false
+            val target = File(folder, peerId.lowercase() + ".jpg")
+            val temporary = File(folder, peerId.lowercase() + ".jpg.tmp")
+            return try {
+                temporary.writeBytes(bytes)
+                if (!temporary.renameTo(target)) { temporary.delete(); return false }
+                editor.putString("profile_photo_$peerId", target.absolutePath)
+                if (!editor.commit()) return false
+                chatMessages.indices.forEach { index ->
+                    val message = chatMessages[index]
+                    if (ChatPrivacyPolicy.normalizePeerId(message.conversationId) == peerId)
+                        chatMessages[index] = message.copy(conversationName = profile.displayName)
+                }
+                persistMessages()
+                chatNotice = "Profile updated from ${profile.displayName}."
+                true
+            } catch (_: Exception) {
+                temporary.delete()
+                false
+            }
+        }
+        prefs.getString("profile_photo_$peerId", null)?.let { old -> runCatching { File(old).delete() } }
+        editor.remove("profile_photo_$peerId")
+        if (!editor.commit()) return false
+        chatMessages.indices.forEach { index ->
+            val message = chatMessages[index]
+            if (ChatPrivacyPolicy.normalizePeerId(message.conversationId) == peerId)
+                chatMessages[index] = message.copy(conversationName = profile.displayName)
+        }
+        persistMessages()
+        chatNotice = "Profile updated from ${profile.displayName}."
+        return true
+    }
+
     private fun storeProfilePhotoOnDisk(uri: Uri): String? {
         var decoded: android.graphics.Bitmap? = null
         var outputBitmap: android.graphics.Bitmap? = null
@@ -1736,6 +1870,7 @@ class MainActivity : ComponentActivity() {
                 profileAvatarId = avatarId
                 profilePhotoPath = newPhotoPath
                 runCatching { nearbyTransport?.setDisplayName(cleanName) }
+                syncChatProfileToTrustedPeers()
                 statusMessage = if (photoUri != null && newPhotoPath == oldPhotoPath) {
                     "Your profile details were updated, but the new photo couldn't be saved. You can try again."
                 } else {
@@ -1757,6 +1892,7 @@ class MainActivity : ComponentActivity() {
         displayName = cleanName
         getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putString("display_name", cleanName).apply()
         nearbyTransport?.setDisplayName(cleanName)
+        syncChatProfileToTrustedPeers()
         statusMessage = "Your nearby name is now $cleanName."
     }
 
@@ -5136,6 +5272,7 @@ private fun NeaRerHome(
     onAccept: () -> Unit,
     onReject: () -> Unit,
     hybridPeers: Map<String, String>,
+    hybridPeerStableIds: Map<String, String>,
     recentlySeenPeers: Map<String, NearbyPerson>,
     displayName: String,
     profileAvatarId: String,
@@ -5923,6 +6060,8 @@ private fun NeaRerHome(
                 PeopleScreen(
                     meshRecipients = meshRecipients,
                     hybridPeers = hybridPeers,
+                    hybridPeerStableIds = hybridPeerStableIds,
+                    profileRefreshKey = chatNotice,
                     scanning = scanning,
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
