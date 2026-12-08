@@ -13,7 +13,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -43,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -213,7 +211,7 @@ internal fun NeaRerShareHub(
     val ownNeaRerApp = apps.firstOrNull { it.packageName == ownPackageName }
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (showReceiveScreen) {
             ShareReceiveWorkspace(
                 connectedPeers = connectedPeers,
@@ -231,8 +229,8 @@ internal fun NeaRerShareHub(
                 onBack = { showReceiveScreen = false }
             )
         } else {
-        Surface(shape = RoundedCornerShape(30.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -258,30 +256,23 @@ internal fun NeaRerShareHub(
                             )
                         }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Image(
-                            painter = painterResource(R.drawable.nearer_logo),
-                            contentDescription = "NeaRer",
-                            modifier = Modifier.size(42.dp)
-                        )
-                        ShareConnectionRadar(
-                            scanning = nearbySearching,
-                            connected = connectedPeers.isNotEmpty(),
-                            modifier = Modifier.size(64.dp)
-                        )
-                    }
+                    ShareConnectionRadar(
+                        scanning = nearbySearching,
+                        connected = connectedPeers.isNotEmpty(),
+                        modifier = Modifier.size(56.dp)
+                    )
                 }
                 val unconnectedNearbyPeers = discoveredPeers.entries
                     .filter { (endpointId, _) -> endpointId !in connectedPeers }
                     .sortedBy { it.value.lowercase() }
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = SharePanel,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Nearby phones", color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -353,10 +344,10 @@ internal fun NeaRerShareHub(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
-                        modifier = Modifier.weight(1f).height(100.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
-                        shape = RoundedCornerShape(22.dp), color = ShareGold
+                        modifier = Modifier.weight(1f).height(88.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
+                        shape = RoundedCornerShape(18.dp), color = ShareGold
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Surface(shape = RoundedCornerShape(14.dp), color = ShareMidnight.copy(alpha = 0.10f)) {
                                 Text("↗", color = ShareMidnight, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
@@ -367,11 +358,11 @@ internal fun NeaRerShareHub(
                         }
                     }
                     Surface(
-                        modifier = Modifier.weight(1f).height(100.dp).clickable {
+                        modifier = Modifier.weight(1f).height(88.dp).clickable {
                             onOpenReceive()
                             showReceiveScreen = true
                         },
-                        shape = RoundedCornerShape(22.dp), color = SharePanel
+                        shape = RoundedCornerShape(18.dp), color = SharePanel
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Surface(shape = RoundedCornerShape(14.dp), color = ShareWhite.copy(alpha = 0.09f)) {
