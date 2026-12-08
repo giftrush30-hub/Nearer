@@ -5862,6 +5862,7 @@ private fun NeaRerHome(
             if (selectedTab == "Home") {
                 NeaRerHomeScreen(
                     displayName = displayName,
+                    avatarId = profileAvatarId,
                     onOpen = { destination -> selectedTab = destination }
                 )
             }
