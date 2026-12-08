@@ -135,6 +135,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     BackHandler(enabled = showBible) { showBible = false }
     BackHandler(enabled = showDictionary) { showDictionary = false }
     BackHandler(enabled = audioEntry != null) { audioEntry = null }
+    BackHandler(enabled = readingEntry != null) { readingEntry = null }
 
     fun saveCollection() {
         // Never replace a saved collection after a failed restore. Serialize writes so
