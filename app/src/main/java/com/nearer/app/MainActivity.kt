@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
             // saved opt-in and let the service-connection callback restore it once ready.
             nearbyTransport?.let { transport ->
                 val relayReady = runCatching { transport.setMeshTransitEnabled(relayRequested) }.getOrDefault(false)
-                if (relayRequested && !relayReady) {
+                if (MeshRelayParticipationPolicy.shouldClearSavedOptIn(relayRequested, true, relayReady)) {
                     meshRelayEnabled = false
                     getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
                     statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
