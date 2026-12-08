@@ -17,7 +17,7 @@ class ChatProfileSyncPolicyTest {
     @Test fun rejectsBlockedAndMalformedPhoto() {
         val packet = ChatProfileSyncPolicy.encode(sample)!!
         assertNull(ChatProfileSyncPolicy.decode(packet, peerA, setOf(peerA)))
-        val malformed = packet.replace("\\\"photo\\\":null", "\\\"photo\\\":\\\"not a photo!\\\"")
+        val malformed = packet.replace("\"photo\":null", "\"photo\":\"not a photo!\"")
         assertNull(ChatProfileSyncPolicy.decode(malformed, peerA, emptySet()))
     }
 
