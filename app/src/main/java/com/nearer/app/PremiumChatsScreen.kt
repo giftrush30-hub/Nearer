@@ -200,7 +200,7 @@ internal fun PremiumChatsScreen(
                     Text("Read receipts", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (readReceiptsEnabled) "Show when you have read a message." else "Read receipts are turned off.",
-                        color = Muted, fontSize = 10.sp
+                        color = Muted, fontSize = 12.sp
                     )
                 }
                 Switch(checked = readReceiptsEnabled, onCheckedChange = onReadReceiptsEnabledChange)
@@ -211,8 +211,6 @@ internal fun PremiumChatsScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
             ) { Text("Enable private message alerts", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-            Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Private conversations, closer than ever.", color = Muted, fontSize = 13.sp)
         }
 
         Surface(
