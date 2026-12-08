@@ -1226,7 +1226,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(Midnight).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (backgroundAudioUnavailable) {
             Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1390,6 +1390,10 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 ) { Text(section, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
             }
         }
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         if (selectedEditorSection == "Effects") {
         Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2864,6 +2868,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             }
         }
         Text("The timeline, trims, colour grade, title and timed caption layers are saved locally. Crossfades use separate overlapping video sequences with timed alpha and audio envelopes; the multi-input Media3 preview/export path still needs physical-device playback verification.", color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
+        }
         }
     }
 }
