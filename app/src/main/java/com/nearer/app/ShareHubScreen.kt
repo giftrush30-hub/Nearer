@@ -291,6 +291,17 @@ internal fun NeaRerShareHub(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            TextButton(
+                                onClick = if (nearbySearching) onStopNearbySearch else onStartNearbySearch,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    if (nearbySearching) "Pause" else "Find phones",
+                                    color = ShareGold,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                         if (unconnectedNearbyPeers.isEmpty()) {
                             Text(
@@ -342,6 +353,15 @@ internal fun NeaRerShareHub(
                             }
                         }
                     }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("●", color = ShareMint, fontSize = 8.sp)
+                    Text(
+                        "Share nearby without internet or mobile data.",
+                        color = ShareMuted,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
