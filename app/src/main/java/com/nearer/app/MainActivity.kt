@@ -187,6 +187,8 @@ private fun MoviesWorkspaceEntry(onBack: () -> Unit) {
 @androidx.media3.common.util.ExperimentalApi
 class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
+    // Ask once per app session; the user can enable both radios in Android settings.
+    private var nearbyRadioPromptShownThisSession = false
     private var nearbyTransport: NearbyConnectionsTransport? = null
     private var nearbyServiceBinder: NearbyTransportService.LocalBinder? = null
     private var transferGateway: SharedTransferGateway? = null
@@ -1401,6 +1403,7 @@ class MainActivity : ComponentActivity() {
                 profilePhotoPath = photoPath
                 runCatching { nearbyTransport?.setDisplayName(cleanName) }
                 onboardingComplete = true
+                startAlwaysReadyDiscovery()
                 statusMessage = if (photoUri != null && photoPath == null) {
                     "Welcome to NeaRer, $cleanName. Your profile photo couldn't be saved, but you can add it later."
                 } else {
@@ -1529,6 +1532,29 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * Android owns radio activation. NeaRer explains why both radios help and
+     * opens the system connection settings; it never silently changes radio state.
+     */
+    private fun maybePromptForNearbyRadios(bluetoothOn: Boolean, wifiOn: Boolean) {
+        if (!NearbyRadioPromptPolicy.shouldPrompt(
+                onboardingComplete = onboardingComplete,
+                bluetoothEnabled = bluetoothOn,
+                wifiEnabled = wifiOn,
+                alreadyPrompted = nearbyRadioPromptShownThisSession
+            )) return
+        nearbyRadioPromptShownThisSession = true
+        AlertDialog.Builder(this)
+            .setTitle("Turn on Wi-Fi and Bluetooth")
+            .setMessage("NeaRer can find nearby people more reliably when both Wi-Fi and Bluetooth are on. Turn them on in your phone settings. Nearby chats and sharing do not need mobile data.")
+            .setPositiveButton("Open connection settings") { _, _ ->
+                runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                    .onFailure { statusMessage = "Open your phone settings and turn on Wi-Fi and Bluetooth to find nearby people." }
+            }
+            .setNegativeButton("Not now", null)
+            .show()
+    }
+
+    /**
      * Starts the primary Nearby Connections engine without requiring a manual
      * Wi-Fi Direct peer scan. The SDK selects the available nearby transports.
      */
@@ -1537,6 +1563,7 @@ class MainActivity : ComponentActivity() {
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
+        maybePromptForNearbyRadios(bluetoothOn, wifiOn)
         val permissionsGranted = hasNearbyPermissions()
         val radioAvailable = SmartConnectPolicy.hasUsableRadio(bluetoothOn, wifiOn)
         val locationServicesEnabled = Build.VERSION.SDK_INT > Build.VERSION_CODES.R || isLocationEnabled()
