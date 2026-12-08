@@ -1209,7 +1209,10 @@ internal fun NeaRerOnboarding(
                                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                                         .background(if (isSelected) Color(0xFF263D5B) else Color(0xFF17263A))
                                         .border(1.dp, if (isSelected) Color(0xFFFFD12D) else Color(0xFF2B3D55), RoundedCornerShape(16.dp))
-                                        .semantics { selected = isSelected }
+                                        .semantics {
+                                            selected = isSelected
+                                            contentDescription = "${choice.label} avatar"
+                                        }
                                         .clickable(role = Role.Button) { avatarId = choice.id; photoUri = null }
                                         .padding(vertical = 11.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
