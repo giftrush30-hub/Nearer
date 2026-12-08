@@ -1062,11 +1062,15 @@ class MainActivity : ComponentActivity() {
             profilePhotoPath = initial.profilePhotoPath
             meshRelayEnabled = initial.meshRelayEnabled
             val relayRequested = meshRelayEnabled
-            val relayReady = runCatching { nearbyTransport?.setMeshTransitEnabled(relayRequested) ?: false }.getOrDefault(false)
-            if (relayRequested && !relayReady) {
-                meshRelayEnabled = false
-                getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
-                statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
+            // Do not erase a saved opt-in merely because the nearby service has not
+            // finished binding. The service-connection callback applies it when ready.
+            nearbyTransport?.let { transport ->
+                val relayReady = runCatching { transport.setMeshTransitEnabled(relayRequested) }.getOrDefault(false)
+                if (MeshRelayParticipationPolicy.shouldClearSavedOptIn(relayRequested, true, relayReady)) {
+                    meshRelayEnabled = false
+                    getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
+                    statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
+                }
             }
             runCatching { nearbyTransport?.setDisplayName(displayName) }
 
