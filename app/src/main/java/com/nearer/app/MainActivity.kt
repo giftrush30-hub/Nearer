@@ -214,7 +214,13 @@ class MainActivity : ComponentActivity() {
             local.attachWifiDirectUiListener(wifiDirectUiListener)
             local.startWifiDirect()
             runCatching { nearbyTransport?.setDisplayName(displayName) }
-            runCatching { nearbyTransport?.setMeshTransitEnabled(meshRelayEnabled) }
+            val relayRequested = meshRelayEnabled
+            val relayReady = runCatching { nearbyTransport?.setMeshTransitEnabled(relayRequested) ?: false }.getOrDefault(false)
+            if (relayRequested && !relayReady) {
+                meshRelayEnabled = false
+                getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
+                statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
+            }
             runCatching { restoreReceivedFiles() }
             reconcileNearbyStateAfterServiceAttach()
             startAlwaysReadyDiscovery()
@@ -1050,7 +1056,13 @@ class MainActivity : ComponentActivity() {
             profileAvatarId = initial.profileAvatarId
             profilePhotoPath = initial.profilePhotoPath
             meshRelayEnabled = initial.meshRelayEnabled
-            runCatching { nearbyTransport?.setMeshTransitEnabled(meshRelayEnabled) }
+            val relayRequested = meshRelayEnabled
+            val relayReady = runCatching { nearbyTransport?.setMeshTransitEnabled(relayRequested) ?: false }.getOrDefault(false)
+            if (relayRequested && !relayReady) {
+                meshRelayEnabled = false
+                getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
+                statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
+            }
             runCatching { nearbyTransport?.setDisplayName(displayName) }
 
             traceStartupSection("NeaRer.restoreLocalData") {
