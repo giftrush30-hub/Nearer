@@ -2031,7 +2031,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
                         ) { Text("Remove clip", fontSize = 9.sp) }
                     }
-                    Text("Choose a clip in the timeline above, then use these quick actions. Your captions and shape keyframes move with the clip.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text(
+                        if (transitionStyle != StudioVideoTransitionStyle.CUT) "For a precise split, choose Clean cut in Transitions first."
+                        else "Move the playhead to where you want the cut. Split becomes available when there is enough clip on both sides.",
+                        color = Muted, fontSize = 9.sp, lineHeight = 13.sp
+                    )
                 }
             }
         }
@@ -2206,11 +2210,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 }
                                 Text("Uses the playhead if it is on this clip; otherwise it captures the middle.", color = Muted, fontSize = 8.sp)
                             }
-                            Text("IN  ·  ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("TRIM THIS CLIP", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Choose where this clip starts and ends. Your original video stays unchanged.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                            Text("START · ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.inMs.toFloat(), onValueChange = { value ->
                                 clips[index] = clip.copy(inMs = value.toLong().coerceAtMost(clip.outMs - 500L)); exported = null
                             }, valueRange = 0f..(clip.durationMs - 500L).coerceAtLeast(0L).toFloat(), enabled = !videoTrackLocked)
-                            Text("OUT  ·  ${formatStudioTimelineTime(clip.outMs)}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("END · ${formatStudioTimelineTime(clip.outMs)}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.outMs.toFloat(), onValueChange = { value ->
                                 clips[index] = clip.copy(outMs = value.toLong().coerceAtLeast(clip.inMs + 500L).coerceAtMost(clip.durationMs)); exported = null
                             }, valueRange = (clip.inMs + 500L).coerceAtMost(clip.durationMs).toFloat()..clip.durationMs.toFloat(), enabled = !videoTrackLocked)
