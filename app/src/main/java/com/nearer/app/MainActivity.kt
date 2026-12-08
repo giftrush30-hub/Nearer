@@ -1683,8 +1683,8 @@ class MainActivity : ComponentActivity() {
             .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
             .mapNotNull(BlockedPeerPolicy::normalize).toSet()
 
-    private fun profilePhotoThumbnailBase64(): String? {
-        val path = profilePhotoPath ?: return null
+    private fun profilePhotoThumbnailBase64(path: String? = profilePhotoPath): String? {
+        path ?: return null
         val source = runCatching { BitmapFactory.decodeFile(path) }.getOrNull() ?: return null
         return try {
             val ratio = minOf(1f, 160f / maxOf(source.width, source.height).coerceAtLeast(1))
@@ -1707,42 +1707,46 @@ class MainActivity : ComponentActivity() {
     private fun syncChatProfileToTrustedPeers() {
         val transport = nearbyTransport ?: return
         val ownerId = ChatPrivacyPolicy.normalizePeerId(transport.localIdentityId()) ?: return
-        val prefs = getSharedPreferences("nearer_chat_privacy", Context.MODE_PRIVATE)
+        val nameSnapshot = displayName
+        val photoPathSnapshot = profilePhotoPath
         val connectedById = transport.connectedPeersSnapshot().mapNotNull { peer ->
             ChatPrivacyPolicy.normalizePeerId(peer.stablePeerId)?.let { it to peer.endpointId }
         }.toMap()
         if (connectedById.isEmpty()) return
         val blocked = blockedChatPeerIds()
         val trusted = connectedById.keys.filter { TrustedPeerKeyStore.hasPinnedPeer(this, it) }.toSet()
-        val revision = (prefs.getLong("profile_revision", 0L) + 1L).coerceAtLeast(1L)
-        if (!prefs.edit().putLong("profile_revision", revision).commit()) return
-        val photo = profilePhotoThumbnailBase64()
-        val about = ChatLocalPrivacyStore.profileAbout(this)
-        connectedById.forEach { (peerId, endpointId) ->
-            if (BlockedPeerPolicy.isBlocked(peerId, blocked)) return@forEach
-            val photoAllowed = ChatLocalPrivacyStore.canShareProfileField(
-                this, ChatPrivacyPolicy.ProfileField.PHOTO, ownerId, peerId, true, trusted, blocked
-            )
-            val aboutAllowed = ChatLocalPrivacyStore.canShareProfileField(
-                this, ChatPrivacyPolicy.ProfileField.ABOUT, ownerId, peerId, true, trusted, blocked
-            )
-            val payload = ChatProfileSyncPolicy.encode(
-                ChatProfileSyncPolicy.Profile(
-                    ownerPeerId = ownerId, displayName = displayName,
-                    about = if (aboutAllowed) about else null,
-                    photoBase64 = if (photoAllowed) photo else null,
-                    revision = revision, aboutVisible = aboutAllowed, photoVisible = photoAllowed
+        lifecycleScope.launch(Dispatchers.IO) {
+            val prefs = getSharedPreferences("nearer_chat_privacy", Context.MODE_PRIVATE)
+            val revision = (prefs.getLong("profile_revision", 0L) + 1L).coerceAtLeast(1L)
+            if (!prefs.edit().putLong("profile_revision", revision).commit()) return@launch
+            val photo = profilePhotoThumbnailBase64(photoPathSnapshot)
+            val about = ChatLocalPrivacyStore.profileAbout(this@MainActivity)
+            connectedById.forEach { (peerId, endpointId) ->
+                if (BlockedPeerPolicy.isBlocked(peerId, blocked)) return@forEach
+                val photoAllowed = ChatLocalPrivacyStore.canShareProfileField(
+                    this@MainActivity, ChatPrivacyPolicy.ProfileField.PHOTO, ownerId, peerId, true, trusted, blocked
                 )
-            ) ?: return@forEach
-            val queued = if (TrustedPeerKeyStore.hasPinnedPeer(this, peerId)) {
-                transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))
-            } else {
-                transport.send("NR_PROFILE:$payload", UUID.randomUUID().toString(), endpointId)
-            }
-            if (queued) {
-                val shared = prefs.getStringSet("profile_shared_peer_ids", emptySet()).orEmpty().toMutableSet()
-                if (photoAllowed || aboutAllowed) shared.add(peerId) else shared.remove(peerId)
-                prefs.edit().putStringSet("profile_shared_peer_ids", shared).apply()
+                val aboutAllowed = ChatLocalPrivacyStore.canShareProfileField(
+                    this@MainActivity, ChatPrivacyPolicy.ProfileField.ABOUT, ownerId, peerId, true, trusted, blocked
+                )
+                val payload = ChatProfileSyncPolicy.encode(
+                    ChatProfileSyncPolicy.Profile(
+                        ownerPeerId = ownerId, displayName = nameSnapshot,
+                        about = if (aboutAllowed) about else null,
+                        photoBase64 = if (photoAllowed) photo else null,
+                        revision = revision, aboutVisible = aboutAllowed, photoVisible = photoAllowed
+                    )
+                ) ?: return@forEach
+                val queued = if (TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, peerId)) {
+                    transport.sendDurableToPeerIds("NR_PROFILE:$payload", setOf(peerId))
+                } else {
+                    transport.send("NR_PROFILE:$payload", UUID.randomUUID().toString(), endpointId)
+                }
+                if (queued) {
+                    val shared = prefs.getStringSet("profile_shared_peer_ids", emptySet()).orEmpty().toMutableSet()
+                    if (photoAllowed || aboutAllowed) shared.add(peerId) else shared.remove(peerId)
+                    prefs.edit().putStringSet("profile_shared_peer_ids", shared).apply()
+                }
             }
         }
     }
