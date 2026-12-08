@@ -1,5 +1,8 @@
 name: NeaRer Word validation
 
+permissions:
+  contents: write
+
 on:
   pull_request:
     branches: [main]
@@ -175,3 +178,47 @@ jobs:
             gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.LibraryEpubReaderInstrumentedTest
             gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.LibraryStudyStorageInstrumentedTest
             gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.nearer.app.bible.BiblePackImporterInstrumentedTest
+
+  commit-bundled-bible:
+    # Only write back to a same-repository PR branch. Fork PRs remain read-only.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [bible-pack-tooling]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the PR source branch
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
+          persist-credentials: true
+      - name: Download the verified Scripture pack
+        uses: actions/download-artifact@v4
+        with:
+          name: nearer-word-webp-bible-pack
+          path: build/bible-artifact
+      - name: Install the Bible as an application asset
+        run: |
+          test -s build/bible-artifact/nearer-word-webp.zip
+          python -m pip --version
+          python tools/verify_nearer_bible_pack.py build/bible-artifact/nearer-word-webp.zip
+          mkdir -p app/src/main/assets
+          install -m 0644 build/bible-artifact/nearer-word-webp.zip app/src/main/assets/nearer-word-webp.zip
+          cat > app/src/main/assets/NEARER_BIBLE_ATTRIBUTION.txt <<'EOF'
+          Starter Scripture: World English Bible (WEBP), English, Protestant 66-book edition.
+          Source: https://ebible.org/engwebp/
+          Text licence: Public domain. The text is reproduced faithfully and is not modified.
+          Attribution: World English Bible text from eBible.org; public domain.
+          Trademark note: “World English Bible” is used only to identify the source translation; observe the source publisher's trademark conditions.
+          NeaRer pack format: manifest.json, books.ndjson and scripture.ndjson; SHA-256 verified before installation.
+          EOF
+      - name: Commit the preloaded Bible asset to the PR branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/nearer-word-webp.zip app/src/main/assets/NEARER_BIBLE_ATTRIBUTION.txt
+          if git diff --cached --quiet; then
+            echo "Bundled Bible asset is already current."
+          else
+            git commit -m "Bundle verified offline World English Bible"
+            git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          fi
