@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.speech.tts.TextToSpeech
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,15 @@ internal fun ScannerHealthScreen(onBack: () -> Unit) {
     var showPulseCheck by remember { mutableStateOf(false) }
     var showAudioCheck by remember { mutableStateOf(false) }
     var showRearPhotoCheck by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showGuidedCamera || showRearPhotoCheck || showPulseCheck || showAudioCheck) {
+        when {
+            showGuidedCamera -> showGuidedCamera = false
+            showRearPhotoCheck -> showRearPhotoCheck = false
+            showPulseCheck -> showPulseCheck = false
+            showAudioCheck -> showAudioCheck = false
+        }
+    }
     var offlineVoiceReady by remember { mutableStateOf(false) }
     var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     DisposableEffect(context) {
