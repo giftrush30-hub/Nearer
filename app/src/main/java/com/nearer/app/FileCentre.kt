@@ -101,12 +101,21 @@ internal object AndroidFileCatalog {
         else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
 
-    fun hasMediaAccess(context: Context, category: FileCentreCategory): Boolean {
-        if (category == FileCentreCategory.ALL_FILES) {
-            return if (Build.VERSION.SDK_INT < 33) context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-            else listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO).any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } || (Build.VERSION.SDK_INT >= 34 && context.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED)
+    fun mediaPermissionsFor(category: FileCentreCategory): Array<String> {
+        if (Build.VERSION.SDK_INT < 33) return arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        return when (category) {
+            FileCentreCategory.PICTURES -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES).let {
+                if (Build.VERSION.SDK_INT >= 34) it + Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED else it
+            }
+            FileCentreCategory.VIDEOS -> arrayOf(Manifest.permission.READ_MEDIA_VIDEO).let {
+                if (Build.VERSION.SDK_INT >= 34) it + Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED else it
+            }
+            FileCentreCategory.MUSIC -> arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
+            else -> mediaPermissions()
         }
-        if (category == FileCentreCategory.APPS || category == FileCentreCategory.DOCUMENTS || category == FileCentreCategory.DOWNLOADS || category == FileCentreCategory.OTHER || category == FileCentreCategory.CONTACTS) return true
+    }
+
+    fun hasMediaAccess(context: Context, category: FileCentreCategory): Boolean {
         if (Build.VERSION.SDK_INT < 33) {
             return context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
         }
@@ -114,23 +123,31 @@ internal object AndroidFileCatalog {
             FileCentreCategory.PICTURES -> listOf(Manifest.permission.READ_MEDIA_IMAGES)
             FileCentreCategory.VIDEOS -> listOf(Manifest.permission.READ_MEDIA_VIDEO)
             FileCentreCategory.MUSIC -> listOf(Manifest.permission.READ_MEDIA_AUDIO)
-            else -> emptyList()
+            FileCentreCategory.ALL_FILES -> listOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_AUDIO
+            )
+            else -> return true
         }
         val granted = required.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         val selectedVisualAccess = Build.VERSION.SDK_INT >= 34 &&
-            category in listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS) &&
+            category in listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.ALL_FILES) &&
             context.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
         return granted || selectedVisualAccess
     }
 
-    fun scanMedia(context: Context): List<FileCentreItem> {
+    fun scanMedia(context: Context, onlyCategory: FileCentreCategory? = null): List<FileCentreItem> {
         val resolver = context.contentResolver
         val result = ArrayList<FileCentreItem>()
         val collections = listOf(
             Triple(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, FileCentreCategory.PICTURES, MediaStore.Images.Media._ID),
             Triple(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, FileCentreCategory.VIDEOS, MediaStore.Video.Media._ID),
             Triple(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, FileCentreCategory.MUSIC, MediaStore.Audio.Media._ID)
-        )
+        ).filter { (_, category, _) ->
+            (onlyCategory == null || onlyCategory == FileCentreCategory.ALL_FILES || category == onlyCategory) &&
+                hasMediaAccess(context, category)
+        }
         val projection = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
@@ -659,12 +676,12 @@ internal fun FileCentreScreen(
         if (AndroidFileCatalog.hasMediaAccess(context, category)) {
             loading = true
             scope.launch {
-                val media = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMedia(context) }
-                items.removeAll {
-                    it.category == FileCentreCategory.PICTURES ||
-                        it.category == FileCentreCategory.VIDEOS ||
-                        it.category == FileCentreCategory.MUSIC
-                }
+                val requestedCategory = category
+                val media = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMedia(context, requestedCategory) }
+                val refreshedCategories = if (requestedCategory == FileCentreCategory.ALL_FILES) {
+                    setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
+                } else setOf(requestedCategory)
+                items.removeAll { it.category in refreshedCategories }
                 items.addAll(media)
                 val snapshot = items.toList()
                 withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
@@ -826,6 +843,21 @@ internal fun FileCentreScreen(
     }
     val selectedItems = items.filter { it.id in selected }
 
+    LaunchedEffect(category, hasAccess) {
+        if (category in listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC) && hasAccess) {
+            loading = true
+            val refreshed = withContext(Dispatchers.IO) {
+                AndroidFileCatalog.scanMedia(context, category)
+            }
+            items.removeAll { it.category == category }
+            items.addAll(refreshed)
+            val snapshot = items.toList()
+            withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
+            loading = false
+            notice = "${refreshed.size} ${category.label.lowercase(Locale.getDefault())} available."
+        }
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -838,7 +870,7 @@ internal fun FileCentreScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("${items.size} files • tap to add", color = Muted, fontSize = 11.sp)
+                    Text("${visible.size} shown here • ${selectedItemsCountPlaceholder}", color = Muted, fontSize = 11.sp)
                 }
                 Surface(
                     modifier = Modifier.clickable { gridMode = !gridMode },
@@ -1038,7 +1070,7 @@ internal fun FileCentreScreen(
                     Text("Let NeaRer organise your media", color = White, fontWeight = FontWeight.Bold)
                     Text("Android asks permission before NeaRer can list your photos, videos and music. You stay in control.", color = Muted, fontSize = 12.sp)
                     Button(
-                        onClick = { permissionLauncher.launch(AndroidFileCatalog.mediaPermissions()) },
+                        onClick = { permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(category)) },
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
                     ) { Text("Allow media access") }
                 }
@@ -1097,7 +1129,7 @@ internal fun FileCentreScreen(
                     if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
                         TextButton(
                             onClick = {
-                                permissionLauncher.launch(AndroidFileCatalog.mediaPermissions())
+                                permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(FileCentreCategory.ALL_FILES))
                             },
                         ) {
                             Text(
