@@ -6812,7 +6812,6 @@ private fun CommunityHub(
         }
 
     }
-    }
 }
 
 @androidx.compose.runtime.Composable
