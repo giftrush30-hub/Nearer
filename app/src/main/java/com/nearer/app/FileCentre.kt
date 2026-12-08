@@ -191,7 +191,7 @@ internal object AndroidFileCatalog {
     }
 
     /** Traverse only a folder tree explicitly approved by the user. */
-    fun scanFolderTree(context: Context, treeUri: Uri): List<FileCentreItem> {
+    fun scanFolderTree(context: Context, treeUri: Uri, categoryOverride: FileCentreCategory? = null): List<FileCentreItem> {
         val resolver = context.contentResolver
         val results = ArrayList<FileCentreItem>()
         val pending = ArrayDeque<Pair<String, Int>>()
@@ -225,7 +225,7 @@ internal object AndroidFileCatalog {
                             continue
                         }
                         val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
-                        val category = when {
+                        val detectedCategory = when {
                             mime?.startsWith("image/") == true -> FileCentreCategory.PICTURES
                             mime?.startsWith("video/") == true -> FileCentreCategory.VIDEOS
                             mime?.startsWith("audio/") == true -> FileCentreCategory.MUSIC
@@ -234,6 +234,7 @@ internal object AndroidFileCatalog {
                                 mime?.contains("sheet") == true || mime?.startsWith("text/") == true -> FileCentreCategory.DOCUMENTS
                             else -> FileCentreCategory.OTHER
                         }
+                        val category = categoryOverride ?: detectedCategory
                         results += FileCentreItem(
                             id = uri.toString(), name = name, category = category, uri = uri,
                             sizeBytes = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol).coerceAtLeast(0L) else 0L,
@@ -247,6 +248,21 @@ internal object AndroidFileCatalog {
             }
         }
         return results
+    }
+
+    fun isCachedItemAvailable(context: Context, item: FileCentreItem): Boolean {
+        if (item.category == FileCentreCategory.APPS) {
+            val packageName = item.packageName ?: return false
+            return runCatching {
+                context.packageManager.getApplicationInfo(packageName, 0)
+                true
+            }.getOrDefault(false)
+        }
+        val uri = item.uri ?: return false
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { it.moveToFirst() } ?: false
+        }.getOrDefault(false)
     }
 
     fun installedApps(context: Context): List<FileCentreItem> {
@@ -775,7 +791,7 @@ internal fun FileCentreScreen(
             notice = "Reading the folder you approved…"
             scope.launch {
                 val folderItems = withContext(Dispatchers.IO) {
-                    AndroidFileCatalog.scanFolderTree(context, treeUri)
+                    AndroidFileCatalog.scanFolderTree(context, treeUri, category.takeIf { it == FileCentreCategory.DOWNLOADS })
                 }
                 folderItems.forEach { found ->
                     if (items.none { it.id == found.id }) items.add(found)
@@ -792,9 +808,12 @@ internal fun FileCentreScreen(
         // Paint the last known catalogue first. Each cached media category is
         // re-authorized before it is shown; the cache never grants file access.
         val cachedCatalog = withContext(Dispatchers.IO) { FileCentreIndexCache.read(context) }
-        val permittedCached = cachedCatalog.filter { item ->
-            item.category == FileCentreCategory.APPS ||
-                AndroidFileCatalog.hasMediaAccess(context, item.category)
+        val permittedCached = withContext(Dispatchers.IO) {
+            cachedCatalog.filter { item ->
+                (item.category == FileCentreCategory.APPS ||
+                    AndroidFileCatalog.hasMediaAccess(context, item.category)) &&
+                    AndroidFileCatalog.isCachedItemAvailable(context, item)
+            }
         }
         if (permittedCached.isNotEmpty()) {
             val cachedCategories = setOf(
@@ -826,6 +845,8 @@ internal fun FileCentreScreen(
         } else {
             notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
         }
+        val availableIds = items.mapTo(HashSet()) { it.id }
+        selected.removeAll { it !in availableIds }
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
         loading = false
@@ -870,7 +891,7 @@ internal fun FileCentreScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("${visible.size} shown here • ${selectedItemsCountPlaceholder}", color = Muted, fontSize = 11.sp)
+                    Text("${visible.size} shown here • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
                 }
                 Surface(
                     modifier = Modifier.clickable { gridMode = !gridMode },
