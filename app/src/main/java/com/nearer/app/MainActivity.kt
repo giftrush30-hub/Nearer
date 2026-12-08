@@ -5209,16 +5209,27 @@ private fun NeaRerHome(
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     val primaryNavigationTabs = remember { NeaRerNavigation.destinations.map { it.label }.toSet() }
-    var previousDepartmentTab by remember { mutableStateOf(selectedTab) }
+    val departmentBackStack = remember { mutableStateListOf<String>() }
     var lastObservedTab by remember { mutableStateOf(selectedTab) }
+    var suppressNextTabPush by remember { mutableStateOf(false) }
     LaunchedEffect(selectedTab) {
         if (lastObservedTab != selectedTab) {
-            previousDepartmentTab = lastObservedTab
+            if (suppressNextTabPush) {
+                suppressNextTabPush = false
+            } else {
+                departmentBackStack.add(lastObservedTab)
+            }
             lastObservedTab = selectedTab
         }
     }
     val returnToPreviousDepartment = {
-        selectedTab = previousDepartmentTab.takeIf { it != selectedTab } ?: "More"
+        val destination = if (departmentBackStack.isNotEmpty()) {
+            departmentBackStack.removeAt(departmentBackStack.lastIndex)
+        } else {
+            "More"
+        }
+        suppressNextTabPush = true
+        selectedTab = destination
     }
     var shareSection by remember { mutableStateOf("Hub") }
     var requestedShareCategory by remember { mutableStateOf(FileCentreCategory.ALL_FILES) }
