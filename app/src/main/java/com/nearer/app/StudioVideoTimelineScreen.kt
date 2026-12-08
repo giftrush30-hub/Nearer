@@ -621,15 +621,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             textItems = textItems,
             effectItems = effectItems
         )
-        // Keep user-added independent audio lanes when the generated picture/title lanes refresh.
-        val preservedAudioLanes = multiTrackProject.tracks.filter {
-            it.kind == StudioTrackKind.AUDIO && it.id != "audio-music"
-        }
-        val withPreservedAudio = synchronized.copy(
-            tracks = synchronized.tracks + preservedAudioLanes,
-            durationMs = maxOf(synchronized.durationMs, preservedAudioLanes.flatMap { it.items }.maxOfOrNull { it.timelineEndMs } ?: 0L)
+        // Keep user-created audio and secondary picture rows when generated main lanes refresh.
+        val withPreservedLanes = StudioMultiTrackVideoLanePlanner.preserveSecondaryLanes(
+            generated = synchronized,
+            previous = multiTrackProject
         )
-        val withVideoLock = StudioMultiTrackEditor.setLocked(withPreservedAudio, "video-main", videoTrackLocked) ?: withPreservedAudio
+        val withVideoLock = StudioMultiTrackEditor.setLocked(withPreservedLanes, "video-main", videoTrackLocked) ?: withPreservedLanes
         multiTrackProject = withVideoLock
         val saved = withContext(Dispatchers.IO) { multiTrackStore.write(withVideoLock) }
         if (!saved) message = "Your movie is still editable, but the multi-track backup could not be saved. Check phone storage and try again."
