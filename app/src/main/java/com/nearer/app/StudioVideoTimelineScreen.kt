@@ -1986,25 +1986,38 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
                         ) { Text("Duplicate", fontSize = 9.sp) }
                     }
+                    val selectedClipStartMs = clips.take(selectedTimelineClipIndex).sumOf { it.timelineDurationMs }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(onClick = {
                             val index = selectedTimelineClipIndex
                             val clip = clips.getOrNull(index)
-                            if (clip != null && !videoTrackLocked && clips.size < 12 && clip.outMs - clip.inMs >= 1_000L) {
-                                val splitOffsetMs = (clip.outMs - clip.inMs) / 2L
-                                val splitSourceMs = clip.inMs + splitOffsetMs
+                            val splitSourceMs = StudioPlayheadSplitPlanner.sourceSplitTimeMs(
+                                selectedClipStartMs, previewTimelinePositionMs,
+                                focusedClip.inMs, focusedClip.outMs, focusedClip.playbackSpeed
+                            )
+                            if (clip != null && splitSourceMs != null && !videoTrackLocked &&
+                                clips.size < 12 && transitionStyle == StudioVideoTransitionStyle.CUT) {
+                                val splitSourceOffsetMs = splitSourceMs - focusedClip.inMs
+                                val splitTimelineOffsetMs = previewTimelinePositionMs - selectedClipStartMs
                                 clips[index] = clip.copy(outMs = splitSourceMs)
                                 clips.add(index + 1, clip.copy(inMs = splitSourceMs))
-                                captionLayers.toList().let { split -> captionLayers.clear(); captionLayers.addAll(splitStudioCaptionLayersForClip(split, index, splitOffsetMs)) }
-                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.split(meshWarpKeyframes.value, index, splitOffsetMs)
+                                captionLayers.toList().let { split -> captionLayers.clear(); captionLayers.addAll(splitStudioCaptionLayersForClip(split, index, splitTimelineOffsetMs)) }
+                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.split(meshWarpKeyframes.value, index, splitSourceOffsetMs)
+                                if (meshWarpKeyframeClipIndex > index) meshWarpKeyframeClipIndex++
                                 selectedTimelineClipIndex = index + 1
                                 exported = null
+                                message = "Clip split at the playhead."
                             }
                         }, modifier = Modifier.weight(1f),
-                            enabled = !videoTrackLocked && clips.size < 12 && focusedClip.outMs - focusedClip.inMs >= 1_000L,
+                            enabled = !videoTrackLocked && clips.size < 12 &&
+                                transitionStyle == StudioVideoTransitionStyle.CUT &&
+                                StudioPlayheadSplitPlanner.sourceSplitTimeMs(
+                                    selectedClipStartMs, previewTimelinePositionMs,
+                                    focusedClip.inMs, focusedClip.outMs, focusedClip.playbackSpeed
+                                ) != null,
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
-                        ) { Text("Split in half", fontSize = 9.sp) }
+                        ) { Text("Split at playhead", fontSize = 9.sp) }
                         Button(onClick = {
                             val index = selectedTimelineClipIndex
                             if (index in clips.indices && !videoTrackLocked) {
@@ -2019,7 +2032,11 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
                         ) { Text("Remove clip", fontSize = 9.sp) }
                     }
-                    Text("Choose a clip in the timeline above, then use these quick actions. Your captions and shape keyframes move with the clip.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text(
+                        if (transitionStyle != StudioVideoTransitionStyle.CUT) "For a precise split, choose Clean cut in Transitions first."
+                        else "Move the playhead to where you want the cut. Split becomes available when there is enough clip on both sides.",
+                        color = Muted, fontSize = 9.sp, lineHeight = 13.sp
+                    )
                 }
             }
         }
@@ -2084,26 +2101,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
                                 ) { Text("FIND THIS ${if (clip.isImage) "PHOTO" else "VIDEO"} AGAIN", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
                             }
-                            Text(
-                                "SPLIT CLIP IN HALF",
-                                color = if (!videoTrackLocked && clips.size < 12 && clip.outMs - clip.inMs >= 1_000L) Mint else Muted,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable(
-                                    enabled = !videoTrackLocked && clips.size < 12 && clip.outMs - clip.inMs >= 1_000L
-                                ) {
-                                    val splitOffsetMs = (clip.outMs - clip.inMs) / 2L
-                                    val splitSourceMs = clip.inMs + splitOffsetMs
-                                    clips[index] = clip.copy(outMs = splitSourceMs)
-                                    clips.add(index + 1, clip.copy(inMs = splitSourceMs))
-                                    val remapped = splitStudioCaptionLayersForClip(captionLayers.toList(), index, splitOffsetMs)
-                                    captionLayers.clear()
-                                    captionLayers.addAll(remapped)
-                                    meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.split(meshWarpKeyframes.value, index, splitOffsetMs)
-                                    if (meshWarpKeyframeClipIndex > index) meshWarpKeyframeClipIndex++
-                                    exported = null
-                                }.padding(vertical = 4.dp)
-                            )
+                            Text("Move the playhead inside this clip, then use Split at playhead above.", color = Muted, fontSize = 8.sp, lineHeight = 12.sp)
+
                             if (!clip.isImage) {
                                 Text("CLIP SPEED · " + "%.2f".format(clip.playbackSpeed) + "×", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Slider(
@@ -2212,11 +2211,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 }
                                 Text("Uses the playhead if it is on this clip; otherwise it captures the middle.", color = Muted, fontSize = 8.sp)
                             }
-                            Text("IN  ·  ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("TRIM THIS CLIP", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Choose where this clip starts and ends. Your original video stays unchanged.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                            Text("START · ${formatStudioTimelineTime(clip.inMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.inMs.toFloat(), onValueChange = { value ->
                                 clips[index] = clip.copy(inMs = value.toLong().coerceAtMost(clip.outMs - 500L)); exported = null
                             }, valueRange = 0f..(clip.durationMs - 500L).coerceAtLeast(0L).toFloat(), enabled = !videoTrackLocked)
-                            Text("OUT  ·  ${formatStudioTimelineTime(clip.outMs)}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("END · ${formatStudioTimelineTime(clip.outMs)}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Slider(value = clip.outMs.toFloat(), onValueChange = { value ->
                                 clips[index] = clip.copy(outMs = value.toLong().coerceAtLeast(clip.inMs + 500L).coerceAtMost(clip.durationMs)); exported = null
                             }, valueRange = (clip.inMs + 500L).coerceAtMost(clip.durationMs).toFloat()..clip.durationMs.toFloat(), enabled = !videoTrackLocked)
