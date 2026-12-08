@@ -1111,15 +1111,15 @@ internal fun FileCentreScreen(
             category == FileCentreCategory.OTHER
         ) {
             val browseTitle = when (category) {
-                FileCentreCategory.ALL_FILES -> "Browse your phone storage"
-                FileCentreCategory.DOCUMENTS -> "Browse documents"
-                FileCentreCategory.DOWNLOADS -> "Browse downloads"
-                else -> "Browse other files"
+                FileCentreCategory.ALL_FILES -> "Find files on your phone"
+                FileCentreCategory.DOCUMENTS -> "Find documents"
+                FileCentreCategory.DOWNLOADS -> "Find downloads"
+                else -> "Find other files"
             }
             val browseDescription = when (category) {
-                FileCentreCategory.ALL_FILES -> "Choose a storage folder below to show its files. Android requires your approval; NeaRer cannot scan private app data."
-                FileCentreCategory.DOWNLOADS -> "Choose files from your Downloads folder. Android controls access, so NeaRer only lists files you select."
-                else -> "Android protects documents and many folders. Choose files using the system file picker; NeaRer can then send them without scanning private folders."
+                FileCentreCategory.ALL_FILES -> "Choose files or a folder. You stay in control of access."
+                FileCentreCategory.DOWNLOADS -> "Pick the files you want from Downloads."
+                else -> "Choose the files or folders you want to share."
             }
             Surface(
                 color = Panel,
@@ -1127,33 +1127,37 @@ internal fun FileCentreScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(browseTitle, color = White, fontWeight = FontWeight.Bold)
+                    Text(browseTitle, color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(
                         text = browseDescription,
                         color = Muted,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
                     )
-                    Button(
-                        onClick = { documentPicker.launch(arrayOf("*/*")) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Mint,
-                            contentColor = Midnight,
-                        ),
-                    ) {
-                        Text("Choose files")
-                    }
-                    Button(
-                        onClick = { folderPicker.launch(null) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Panel,
-                            contentColor = Gold,
-                        ),
-                    ) {
-                        Text("Browse a folder")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { documentPicker.launch(arrayOf("*/*")) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Mint,
+                                contentColor = Midnight,
+                            ),
+                        ) {
+                            Text("Choose files", fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = { folderPicker.launch(null) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Panel,
+                                contentColor = Gold,
+                            ),
+                        ) {
+                            Text("Browse folder", fontSize = 11.sp)
+                        }
                     }
                     if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
                         TextButton(

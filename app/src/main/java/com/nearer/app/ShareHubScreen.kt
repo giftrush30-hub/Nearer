@@ -13,7 +13,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -43,18 +42,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ShareMidnight = Color(0xFF101A2B)
-private val SharePanel = Color(0xFF192A42)
-private val ShareGold = Color(0xFFFFD45A)
+// Share inherits the app-wide royal palette so every department feels like one product.
+private val ShareMidnight = NeaRerPalette.Midnight
+private val SharePanel = NeaRerPalette.Panel
+private val ShareGold = NeaRerPalette.Gold
 private val ShareMint = NeaRerPalette.Mint
-private val ShareWhite = Color(0xFFF6F8FC)
-private val ShareMuted = Color(0xFFA8B6C9)
+private val ShareWhite = NeaRerPalette.TextPrimary
+private val ShareMuted = NeaRerPalette.TextMuted
 
 internal data class ShareTransferHistoryItem(
     val direction: String,
@@ -213,7 +212,7 @@ internal fun NeaRerShareHub(
     val ownNeaRerApp = apps.firstOrNull { it.packageName == ownPackageName }
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (showReceiveScreen) {
             ShareReceiveWorkspace(
                 connectedPeers = connectedPeers,
@@ -231,8 +230,8 @@ internal fun NeaRerShareHub(
                 onBack = { showReceiveScreen = false }
             )
         } else {
-        Surface(shape = RoundedCornerShape(30.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -250,7 +249,7 @@ internal fun NeaRerShareHub(
                                 when {
                                     connectedPeers.isNotEmpty() -> "${connectedPeers.size} phones connected"
                                     nearbySearching -> "Finding nearby phones…"
-                                    else -> "Nearby search is paused"
+                                    else -> "Nearby search is off"
                                 },
                                 color = discoveryColor,
                                 fontSize = 10.sp,
@@ -258,30 +257,23 @@ internal fun NeaRerShareHub(
                             )
                         }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Image(
-                            painter = painterResource(R.drawable.nearer_logo),
-                            contentDescription = "NeaRer",
-                            modifier = Modifier.size(42.dp)
-                        )
-                        ShareConnectionRadar(
-                            scanning = nearbySearching,
-                            connected = connectedPeers.isNotEmpty(),
-                            modifier = Modifier.size(64.dp)
-                        )
-                    }
+                    ShareConnectionRadar(
+                        scanning = nearbySearching,
+                        connected = connectedPeers.isNotEmpty(),
+                        modifier = Modifier.size(56.dp)
+                    )
                 }
                 val unconnectedNearbyPeers = discoveredPeers.entries
                     .filter { (endpointId, _) -> endpointId !in connectedPeers }
                     .sortedBy { it.value.lowercase() }
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = SharePanel,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Nearby phones", color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -303,7 +295,7 @@ internal fun NeaRerShareHub(
                         if (unconnectedNearbyPeers.isEmpty()) {
                             Text(
                                 if (nearbySearching) "Keep NeaRer open. Nearby NeaRer phones will appear here."
-                                else "Nearby search is paused. Open the app's nearby connection to look for phones.",
+                                else "Nearby search is off. Start looking for nearby phones.",
                                 color = ShareMuted,
                                 fontSize = 10.sp,
                                 lineHeight = 15.sp
@@ -353,10 +345,10 @@ internal fun NeaRerShareHub(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
-                        modifier = Modifier.weight(1f).height(100.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
-                        shape = RoundedCornerShape(22.dp), color = ShareGold
+                        modifier = Modifier.weight(1f).height(88.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
+                        shape = RoundedCornerShape(18.dp), color = ShareGold
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Surface(shape = RoundedCornerShape(14.dp), color = ShareMidnight.copy(alpha = 0.10f)) {
                                 Text("↗", color = ShareMidnight, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
@@ -367,13 +359,13 @@ internal fun NeaRerShareHub(
                         }
                     }
                     Surface(
-                        modifier = Modifier.weight(1f).height(100.dp).clickable {
+                        modifier = Modifier.weight(1f).height(88.dp).clickable {
                             onOpenReceive()
                             showReceiveScreen = true
                         },
-                        shape = RoundedCornerShape(22.dp), color = SharePanel
+                        shape = RoundedCornerShape(18.dp), color = SharePanel
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Surface(shape = RoundedCornerShape(14.dp), color = ShareWhite.copy(alpha = 0.09f)) {
                                 Text("↙", color = ShareMint, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
@@ -967,24 +959,24 @@ private fun ShareReceiveWorkspace(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         TextButton(onClick = onBack) {
             Text("← Back to Share", color = ShareGold, fontWeight = FontWeight.SemiBold)
         }
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             color = ShareMidnight,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("RECEIVE FILES", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Receive files from nearby NeaRer phones.", color = ShareWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Receive files from nearby NeaRer phones.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text(
                     when {
                         connectedPeers.isNotEmpty() -> "A NeaRer phone is connected. Ask the sender to choose files on their phone."
                         nearbySearching -> "NeaRer is looking for nearby phones. Keep this screen open while the sender opens Share."
-                        else -> "Nearby search is paused. Check Bluetooth and Wi-Fi on both phones, then start a search."
+                        else -> "Nearby search is off. Check Bluetooth and Wi-Fi on both phones, then start a search."
                     },
                     color = ShareMuted,
                     fontSize = 12.sp,
@@ -1000,7 +992,7 @@ private fun ShareReceiveWorkspace(
                     )
                 ) {
                     Text(
-                        if (nearbySearching) "Pause nearby search" else "Find nearby phones",
+                        if (nearbySearching) "Stop searching" else "Find nearby phones",
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1008,7 +1000,7 @@ private fun ShareReceiveWorkspace(
                     ShareConnectionRadar(
                         scanning = nearbySearching,
                         connected = connectedPeers.isNotEmpty(),
-                        modifier = Modifier.size(70.dp)
+                        modifier = Modifier.size(58.dp)
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
@@ -1028,8 +1020,8 @@ private fun ShareReceiveWorkspace(
         }
 
         if (activeTransferName.isNotBlank() && transferIsIncoming) {
-            Surface(shape = RoundedCornerShape(19.dp), color = Color(0xFF173C3A), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF173C3A), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("RECEIVING NOW", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(activeTransferName, color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     LinearProgressIndicator(
@@ -1043,8 +1035,8 @@ private fun ShareReceiveWorkspace(
             }
         }
 
-        Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Connected phones", color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text(connectedPeers.size.toString(), color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1089,8 +1081,8 @@ private fun ShareReceiveWorkspace(
             .filter { (endpointId, _) -> endpointId !in connectedPeers }
             .sortedBy { it.value.lowercase() }
         if (notConnectedPeers.isNotEmpty()) {
-            Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Nearby NeaRer phones", color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text("${notConnectedPeers.size} found", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -1137,9 +1129,9 @@ private fun ShareReceiveWorkspace(
             }
         }
 
-        Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenReceivedFiles).padding(15.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenReceivedFiles).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
