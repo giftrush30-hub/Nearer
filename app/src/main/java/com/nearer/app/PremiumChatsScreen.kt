@@ -82,6 +82,10 @@ internal fun PremiumChatsScreen(
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
 ) {
+    BackHandler(enabled = selectedMeshRecipientId != null) {
+        onBackToInbox()
+    }
+
     if (selectedMeshRecipientId == null && !chatReady) {
         PremiumChatsInboxScreen(
             meshRecipients = meshRecipients,
