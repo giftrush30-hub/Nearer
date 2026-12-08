@@ -47,12 +47,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ShareMidnight = Color(0xFF101A2B)
-private val SharePanel = Color(0xFF192A42)
-private val ShareGold = Color(0xFFFFD45A)
+// Share inherits the app-wide royal palette so every department feels like one product.
+private val ShareMidnight = NeaRerPalette.Midnight
+private val SharePanel = NeaRerPalette.Panel
+private val ShareGold = NeaRerPalette.Gold
 private val ShareMint = NeaRerPalette.Mint
-private val ShareWhite = Color(0xFFF6F8FC)
-private val ShareMuted = Color(0xFFA8B6C9)
+private val ShareWhite = NeaRerPalette.TextPrimary
+private val ShareMuted = NeaRerPalette.TextMuted
 
 internal data class ShareTransferHistoryItem(
     val direction: String,
