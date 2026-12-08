@@ -1550,13 +1550,13 @@ class MainActivity : ComponentActivity() {
      * Android owns radio activation. NeaRer explains why both radios help and
      * opens the system connection settings; it never silently changes radio state.
      */
-    private fun maybePromptForNearbyRadios(bluetoothOn: Boolean, wifiOn: Boolean) {
+    private fun maybePromptForNearbyRadios(bluetoothOn: Boolean, wifiOn: Boolean): Boolean {
         if (!NearbyRadioPromptPolicy.shouldPrompt(
                 onboardingComplete = onboardingComplete,
                 bluetoothEnabled = bluetoothOn,
                 wifiEnabled = wifiOn,
                 alreadyPrompted = nearbyRadioPromptShownThisSession
-            )) return
+            )) return false
         nearbyRadioPromptShownThisSession = true
         AlertDialog.Builder(this)
             .setTitle("Turn on Wi-Fi and Bluetooth")
@@ -1565,8 +1565,11 @@ class MainActivity : ComponentActivity() {
                 runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
                     .onFailure { statusMessage = "Open your phone settings and turn on Wi-Fi and Bluetooth to find nearby people." }
             }
-            .setNegativeButton("Not now", null)
+            .setNegativeButton("Not now") { _, _ ->
+                discoveryHandler.post { startAlwaysReadyDiscovery() }
+            }
             .show()
+        return true
     }
 
     /**
@@ -1578,7 +1581,7 @@ class MainActivity : ComponentActivity() {
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
-        maybePromptForNearbyRadios(bluetoothOn, wifiOn)
+        if (maybePromptForNearbyRadios(bluetoothOn, wifiOn)) return
         val permissionsGranted = hasNearbyPermissions()
         val radioAvailable = SmartConnectPolicy.hasUsableRadio(bluetoothOn, wifiOn)
         if (NearbyStartupPermissionPolicy.shouldRequest(
