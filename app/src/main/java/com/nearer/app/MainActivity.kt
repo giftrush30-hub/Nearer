@@ -1638,14 +1638,14 @@ class MainActivity : ComponentActivity() {
             statusMessage = "Nearby service is not ready yet. Try enabling relay again when NeaRer is connected."
             return
         }
-        meshRelayEnabled = enabled
+        val accepted = transport?.setMeshTransitEnabled(enabled) ?: !enabled
+        meshRelayEnabled = enabled && accepted
         getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
-            .putBoolean("mesh_relay_enabled", enabled).apply()
-        transport?.setMeshTransitEnabled(enabled)
-        statusMessage = if (enabled) {
-            "Community relay is on. This phone may temporarily store encrypted messages and pass them to their next nearby phone."
-        } else {
-            "Community relay is off. This phone will no longer accept or forward other people's messages."
+            .putBoolean("mesh_relay_enabled", meshRelayEnabled).apply()
+        statusMessage = when {
+            enabled && !accepted -> "Relay could not start because its protected route history failed a safety check. Direct nearby chat is still available."
+            enabled -> "Community relay is on. This phone may temporarily store encrypted messages and pass them to their next nearby phone."
+            else -> "Community relay is off. This phone will no longer accept or forward other people's messages."
         }
     }
 
