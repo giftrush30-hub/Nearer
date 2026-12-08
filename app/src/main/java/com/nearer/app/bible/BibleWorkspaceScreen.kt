@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Main offline Bible destination: import a licensed pack, select its books and read installed chapters. */
+/** Main offline Bible destination: read the bundled starter translation or add other licensed packs. */
 private data class BibleInitialLoad(
     val translations:List<BibleTranslation>,
     val translation:BibleTranslation?,
