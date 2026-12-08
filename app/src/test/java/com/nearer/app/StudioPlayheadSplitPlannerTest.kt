@@ -19,6 +19,11 @@ class StudioPlayheadSplitPlannerTest {
         assertNull(StudioPlayheadSplitPlanner.sourceSplitTimeMs(2_000L, 5_600L, 0L, 4_000L, 1f))
     }
 
+    @Test fun rejectsAPlayheadAfterTheClipAndArithmeticOverflow() {
+        assertNull(StudioPlayheadSplitPlanner.sourceSplitTimeMs(0L, 10_000L, 0L, 4_000L, 1f))
+        assertNull(StudioPlayheadSplitPlanner.sourceSplitTimeMs(0L, Long.MAX_VALUE, 0L, Long.MAX_VALUE, Float.MAX_VALUE))
+    }
+
     @Test fun rejectsInvalidSourceRangesAndPlaybackSpeeds() {
         assertNull(StudioPlayheadSplitPlanner.sourceSplitTimeMs(0L, 1_000L, 5_000L, 4_000L, 1f))
         assertNull(StudioPlayheadSplitPlanner.sourceSplitTimeMs(0L, 1_000L, 0L, 4_000L, 0f))
