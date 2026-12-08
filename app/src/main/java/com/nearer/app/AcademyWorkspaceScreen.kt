@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +92,14 @@ internal fun AcademyWorkspaceScreen(onBack: () -> Unit, onOpenStudio: () -> Unit
     var selectedLessonId by remember { mutableStateOf<String?>(null) }
     val selectedCourse = academyCourses.firstOrNull { it.id == selectedCourseId }
     val selectedLesson = selectedCourse?.lessons?.firstOrNull { it.id == selectedLessonId }
+
+    BackHandler(enabled = selectedLessonId != null || selectedCourseId != null) {
+        when {
+            selectedLessonId != null -> selectedLessonId = null
+            selectedCourseId != null -> selectedCourseId = null
+            else -> onBack()
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(20.dp),
