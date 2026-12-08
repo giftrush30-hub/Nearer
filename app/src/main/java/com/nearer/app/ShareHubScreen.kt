@@ -249,7 +249,7 @@ internal fun NeaRerShareHub(
                                 when {
                                     connectedPeers.isNotEmpty() -> "${connectedPeers.size} phones connected"
                                     nearbySearching -> "Finding nearby phones…"
-                                    else -> "Nearby search is paused"
+                                    else -> "Nearby search is off"
                                 },
                                 color = discoveryColor,
                                 fontSize = 10.sp,
@@ -295,7 +295,7 @@ internal fun NeaRerShareHub(
                         if (unconnectedNearbyPeers.isEmpty()) {
                             Text(
                                 if (nearbySearching) "Keep NeaRer open. Nearby NeaRer phones will appear here."
-                                else "Nearby search is paused. Open the app's nearby connection to look for phones.",
+                                else "Nearby search is off. Start looking for nearby phones.",
                                 color = ShareMuted,
                                 fontSize = 10.sp,
                                 lineHeight = 15.sp
@@ -976,7 +976,7 @@ private fun ShareReceiveWorkspace(
                     when {
                         connectedPeers.isNotEmpty() -> "A NeaRer phone is connected. Ask the sender to choose files on their phone."
                         nearbySearching -> "NeaRer is looking for nearby phones. Keep this screen open while the sender opens Share."
-                        else -> "Nearby search is paused. Check Bluetooth and Wi-Fi on both phones, then start a search."
+                        else -> "Nearby search is off. Check Bluetooth and Wi-Fi on both phones, then start a search."
                     },
                     color = ShareMuted,
                     fontSize = 12.sp,
@@ -992,7 +992,7 @@ private fun ShareReceiveWorkspace(
                     )
                 ) {
                     Text(
-                        if (nearbySearching) "Pause nearby search" else "Find nearby phones",
+                        if (nearbySearching) "Stop searching" else "Find nearby phones",
                         fontWeight = FontWeight.Bold
                     )
                 }
