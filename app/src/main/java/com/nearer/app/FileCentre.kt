@@ -12,6 +12,7 @@ import android.provider.DocumentsContract
 import android.Manifest
 import android.graphics.drawable.Drawable
 import androidx.core.content.FileProvider
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -533,6 +534,13 @@ internal fun FileCentreScreen(
     var showSortOptions by remember { mutableStateOf(false) }
     var showBasketItems by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showBasketItems || showSortOptions) {
+        when {
+            showBasketItems -> showBasketItems = false
+            showSortOptions -> showSortOptions = false
+        }
+    }
     var loading by remember { mutableStateOf(false) }
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
