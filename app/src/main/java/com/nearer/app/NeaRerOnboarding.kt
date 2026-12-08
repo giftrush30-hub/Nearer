@@ -69,6 +69,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
@@ -1174,6 +1176,7 @@ internal fun NeaRerOnboarding(
                                 Image(
                                     selectedPhotoBitmap.asImageBitmap(),
                                     contentDescription = "Your chosen profile photo",
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(142.dp).clip(CircleShape)
                                 )
                             } else {
@@ -1239,7 +1242,7 @@ internal fun NeaRerOnboarding(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             if (selectedPhotoBitmap != null) {
-                                Image(selectedPhotoBitmap.asImageBitmap(), contentDescription = "Your profile photo", modifier = Modifier.size(64.dp).clip(CircleShape))
+                                Image(selectedPhotoBitmap.asImageBitmap(), contentDescription = "Your profile photo", contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(CircleShape))
                             } else {
                                 NeaRerAvatarBadge(avatarId, Modifier.size(64.dp))
                             }
