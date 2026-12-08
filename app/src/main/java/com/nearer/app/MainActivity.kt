@@ -190,6 +190,7 @@ class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     // Ask once per app session; the user can enable both radios in Android settings.
     private var nearbyRadioPromptShownThisSession = false
+    private var nearbyPermissionRequestShownThisSession = false
     private var nearbyTransport: NearbyConnectionsTransport? = null
     private var nearbyServiceBinder: NearbyTransportService.LocalBinder? = null
     private var transferGateway: SharedTransferGateway? = null
@@ -1580,6 +1581,17 @@ class MainActivity : ComponentActivity() {
         maybePromptForNearbyRadios(bluetoothOn, wifiOn)
         val permissionsGranted = hasNearbyPermissions()
         val radioAvailable = SmartConnectPolicy.hasUsableRadio(bluetoothOn, wifiOn)
+        if (NearbyStartupPermissionPolicy.shouldRequest(
+                onboardingComplete = onboardingComplete,
+                radioAvailable = radioAvailable,
+                permissionsGranted = permissionsGranted,
+                alreadyRequested = nearbyPermissionRequestShownThisSession
+            )) {
+            nearbyPermissionRequestShownThisSession = true
+            statusMessage = "Allow NeaRer to use nearby devices so it can find people without mobile data."
+            ActivityCompat.requestPermissions(this, nearbyPermissionList(), REQUEST_DISCOVERY_PERMISSION)
+            return
+        }
         val locationServicesEnabled = Build.VERSION.SDK_INT > Build.VERSION_CODES.R || isLocationEnabled()
         val platformReady = NearbyServiceStartPolicy.shouldStartDiscovery(
             onboardingComplete = onboardingComplete,
