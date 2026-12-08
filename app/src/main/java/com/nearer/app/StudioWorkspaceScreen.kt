@@ -3,6 +3,7 @@ package com.nearer.app
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -74,6 +75,18 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
             }
         }
     }
+    BackHandler(enabled = threeDScene || filmSchool || videoTimeline || videoProjects || mixingAudio || recordingAudio || editingAsset != null) {
+        when {
+            threeDScene -> threeDScene = false
+            filmSchool -> filmSchool = false
+            videoTimeline -> { videoTimeline = false; videoProjects = true }
+            videoProjects -> videoProjects = false
+            mixingAudio -> mixingAudio = false
+            recordingAudio -> recordingAudio = false
+            editingAsset != null -> editingAsset = null
+        }
+    }
+
     fun persistAssets() {
         val json = JSONArray()
         assets.forEach { asset ->
