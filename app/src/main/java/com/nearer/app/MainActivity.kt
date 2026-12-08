@@ -407,7 +407,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     connectedNearbyPeers.remove(id)
-                    hybridPeerStableIds.remove(id)
                     hybridConnected = false
                     hybridConnectedEndpoint = null
                     hybridConnectedStableId = null
