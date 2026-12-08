@@ -215,11 +215,16 @@ class MainActivity : ComponentActivity() {
             local.startWifiDirect()
             runCatching { nearbyTransport?.setDisplayName(displayName) }
             val relayRequested = meshRelayEnabled
-            val relayReady = runCatching { nearbyTransport?.setMeshTransitEnabled(relayRequested) ?: false }.getOrDefault(false)
-            if (relayRequested && !relayReady) {
-                meshRelayEnabled = false
-                getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
-                statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
+            // The nearby service may still be binding while startup preferences load.
+            // A missing transport is not a failed safety check: preserve the user's
+            // saved opt-in and let the service-connection callback restore it once ready.
+            nearbyTransport?.let { transport ->
+                val relayReady = runCatching { transport.setMeshTransitEnabled(relayRequested) }.getOrDefault(false)
+                if (relayRequested && !relayReady) {
+                    meshRelayEnabled = false
+                    getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
+                    statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
+                }
             }
             runCatching { restoreReceivedFiles() }
             reconcileNearbyStateAfterServiceAttach()
