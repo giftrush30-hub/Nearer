@@ -6690,132 +6690,20 @@ private fun CommunityHub(
     var groupText by remember { mutableStateOf("") }
     var broadcastText by remember { mutableStateOf("") }
     val selected = groups.firstOrNull { it.code == selectedCode }
-    val gamesMotion = rememberInfiniteTransition(label = "gamesHeroMotion")
-    val diceTilt by gamesMotion.animateFloat(
-        initialValue = -5f,
-        targetValue = 5f,
-        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "featuredDiceTilt"
-    )
-    val heroGlow by gamesMotion.animateFloat(
-        initialValue = 0.10f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "gamesHeroGlow"
-    )
+    var showCommunityHub by remember { mutableStateOf(false) }
     LaunchedEffect(selectedCode, messages.size, selected?.memberPeerIds, isCommunityVisible, connectionEpoch, readReceiptsEnabled) {
         if (isCommunityVisible && readReceiptsEnabled) selectedCode?.let(onMarkGroupRead)
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(15.dp)) {
-        // A welcoming, game-first landing area. Community tools remain available below,
-        // but no longer compete visually with the games people came here to play.
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF142A45),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .45f))
-        ) {
-            Column(
-                Modifier.fillMaxWidth().background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(Color(0xFF1D4770), Color(0xFF142A45), Color(0xFF101A2B))
-                    )
-                ).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Gold.copy(alpha = heroGlow), shape = RoundedCornerShape(50)) {
-                        Text("✦  PLAY TOGETHER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text("NEARER GAMES", color = Color(0xFFBFD7F2), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                }
-                Text("A little fun brings us closer.", color = White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Play on your own or invite people nearby. Your games are easy to find, easy to start and ready when you are.",
-                    color = Color(0xFFD2DFEE), fontSize = 12.sp, lineHeight = 18.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
-                        Text("●  OFFLINE PLAY", color = Color(0xFF8AE5C9), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                    }
-                    Surface(color = Color(0xFF273A55), shape = RoundedCornerShape(50)) {
-                        Text("✦  MADE FOR FRIENDS", color = Color(0xFFE5D5A6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                    }
-                }
-            }
-        }
+    GamesLandingScreen(
+        showCommunityHub = showCommunityHub,
+        onShowGames = { showCommunityHub = false },
+        onShowCommunity = { showCommunityHub = true },
+        onOpenRoyalLudo = onOpenRoyalLudo,
+        nearbyConnected = nearbyConnected
+    )
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("PICK A GAME", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                Text("What shall we play?", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            }
-            Text("2 GAMES", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(23.dp),
-            color = Color(0xFF1B304A),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f))
-        ) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color(0xFF5A4520).copy(alpha = .95f), shape = RoundedCornerShape(15.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .45f))) {
-                        Text("🎲", fontSize = 29.sp, modifier = Modifier.padding(11.dp).rotate(diceTilt))
-                    }
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("ROYAL DOUBLE DICE", color = Gold, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("A fresh twist on the Ludo you love", color = White, fontSize = 11.sp)
-                    }
-                    Surface(color = Color(0xFF25483F), shape = RoundedCornerShape(50)) {
-                        Text("OFFLINE", color = Color(0xFF91E6C6), fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                    }
-                }
-                Text("Roll two dice, plan your moves and race all four tokens home. Challenge computer players without using data.",
-                    color = Color(0xFFC4D1E0), fontSize = 11.sp, lineHeight = 16.sp)
-                Button(
-                    onClick = onOpenRoyalLudo,
-                    modifier = Modifier.fillMaxWidth().height(49.dp),
-                    shape = RoundedCornerShape(15.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                ) { Text("PLAY ROYAL LUDO   →", fontWeight = FontWeight.Black, fontSize = 12.sp) }
-            }
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = Panel,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35516D))
-        ) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(12.dp)) {
-                        Text("🏆", fontSize = 23.sp, modifier = Modifier.padding(10.dp))
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("CLASSIC LUDO", color = White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("The timeless four-colour board", color = Muted, fontSize = 11.sp)
-                    }
-                    Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
-                        Text("NEARBY", color = Color(0xFF8AE5C9), fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                    }
-                }
-                Text("Play solo, take turns on one phone, or invite a nearby NeaRer player when connected.",
-                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-                Text("Choose a game above, or start playing Classic Ludo here.", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
+    if (showCommunityHub) {
         // Keep the playable board close to its game card: people should not have to
         // scroll past community tools to reach the game they just chose.
         LudoGamePanel(game, invite, nearbyConnected, onInviteGame, onAccept, onReject, onMove, gameChat, onGameChat,
@@ -6924,7 +6812,127 @@ private fun CommunityHub(
         }
 
     }
+    }
 }
+
+@androidx.compose.runtime.Composable
+private fun GamesLandingScreen(
+    showCommunityHub: Boolean,
+    onShowGames: () -> Unit,
+    onShowCommunity: () -> Unit,
+    onOpenRoyalLudo: () -> Unit,
+    nearbyConnected: Boolean
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("GAMES" to !showCommunityHub, "COMMUNITY" to showCommunityHub).forEach { (label, selected) ->
+                Surface(
+                    modifier = Modifier.weight(1f).clickable { if (label == "GAMES") onShowGames() else onShowCommunity() },
+                    color = if (selected) Color(0xFF314967) else Panel,
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold.copy(alpha = .8f) else Color(0xFF344A64))
+                ) {
+                    Text(label, color = if (selected) Gold else Muted, fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp,
+                        modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
+        if (!showCommunityHub) {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Color(0xFF142A45),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .48f))) {
+                Column(Modifier.fillMaxWidth().background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF244D78), Color(0xFF172F4D), Color(0xFF101A2B)))
+                ).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("NEARER GAMES", color = Color(0xFFBFD7F2), fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
+                        Spacer(Modifier.weight(1f))
+                        Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
+                            Text("2 GAMES READY", color = Color(0xFF91E6C6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                        }
+                    }
+                    Text("Your next game\nstarts here.", color = White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Play solo offline or meet up with nearby players. Pick a game and jump straight in.",
+                        color = Color(0xFFD2DFEE), fontSize = 13.sp, lineHeight = 19.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("✦  OFFLINE PLAY", "NEARBY MATCHES").forEach { item ->
+                            Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
+                                Text(item, color = Color(0xFFE5D5A6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("YOUR GAME LIBRARY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                    Text("Choose what to play", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("02 TITLES", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(Modifier.weight(1f).clickable(onClick = onOpenRoyalLudo), shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF1B304A), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f))) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Surface(Modifier.fillMaxWidth().height(104.dp), shape = RoundedCornerShape(16.dp), color = Color(0xFF57431F)) {
+                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Text("🎲", fontSize = 48.sp)
+                                Text("DOUBLE THE ROLL", color = Color(0xFFFFE7A0), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                            }
+                        }
+                        Text("ROYAL DOUBLE DICE", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("The Ludo you love, with two dice and fresh strategy.", color = Color(0xFFC4D1E0), fontSize = 10.sp, lineHeight = 15.sp)
+                        Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
+                            Text("OFFLINE • SOLO", color = Color(0xFF91E6C6), fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                        }
+                        Surface(Modifier.fillMaxWidth(), color = Gold, shape = RoundedCornerShape(12.dp)) {
+                            Text("PLAY NOW  →", color = Midnight, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                }
+                Surface(Modifier.weight(1f).clickable(onClick = onShowCommunity), shape = RoundedCornerShape(22.dp),
+                    color = Panel, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF45617F))) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Surface(Modifier.fillMaxWidth().height(104.dp), shape = RoundedCornerShape(16.dp), color = Color(0xFF263D5C)) {
+                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Text("🏆", fontSize = 44.sp)
+                                Text("FOUR-PLAYER CLASSIC", color = Color(0xFFD4E4F7), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
+                            }
+                        }
+                        Text("CLASSIC LUDO", color = White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Bring friends together for a familiar board-game match.", color = Color(0xFFC4D1E0), fontSize = 10.sp, lineHeight = 15.sp)
+                        Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
+                            Text(if (nearbyConnected) "NEARBY • CONNECTED" else "NEARBY MULTIPLAYER", color = Color(0xFFBFD7F2),
+                                fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                        }
+                        Surface(Modifier.fillMaxWidth(), color = Color(0xFF314967), shape = RoundedCornerShape(12.dp)) {
+                            Text("OPEN MATCH  →", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                }
+            }
+            Surface(Modifier.fillMaxWidth().clickable(onClick = onShowCommunity), shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF17263B), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF344A64))) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("👥", fontSize = 25.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Play with your people", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Create a group, join with a code or find a nearby match.", color = Muted, fontSize = 10.sp)
+                    }
+                    Text("OPEN  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
+}
+
 private data class CommunityGroup(
     val code: String,
     val name: String,
