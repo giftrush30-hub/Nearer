@@ -162,16 +162,14 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
 
 
     /**
-     * Transit relay remains hard-disabled after proof-chain integration until
-     * trust/key-rotation, recovery, security review and physical multi-phone gates pass.
-     * Direct delivery and receipt handling for this phone's own messages remain
-     * available. This transport-level guard is intentional defense in depth: a
-     * future UI toggle or stale preference must not activate unverified transit.
+     * Relay is an explicit per-device opt-in. Packet acceptance still fails closed
+     * unless the authenticated previous hop, origin signature, recipient identity,
+     * proof prefix and encrypted Dead Drop transaction all validate.
      */
     fun setMeshTransitEnabled(enabled: Boolean) {
-        if (enabled) {
+        if (enabled && !meshRouteWithdrawalStoreHealthy) {
             meshTransitEnabled = false
-            listener.onStatus("Multi-hop relay is paused until signed forwarding proofs are verified and committed with each stored packet. Direct nearby delivery remains available.")
+            listener.onStatus("Relay cannot start because protected route history is unavailable. Direct nearby chat remains available.")
             return
         }
         val wasEnabled = meshTransitEnabled
@@ -182,8 +180,17 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         }
         meshTransitEnabled = enabled
         if (enabled) {
+            // A newly opted-in phone must announce the routes it already knows;
+            // otherwise peers would wait for a future connection event.
+            val endpoints = synchronized(activeEndpoints) {
+                activeEndpoints.filter { authenticatedEndpoints.contains(it) }
+            }
+            endpoints.forEach(::publishKnownRoutesTo)
             forwardDueMeshPackets()
             flushPendingMeshReceipts()
+            listener.onStatus("Nearby relay is enabled on this phone. Only verified, recipient-encrypted packets can be forwarded.")
+        } else if (wasEnabled) {
+            listener.onStatus("Nearby relay is off on this phone. Direct nearby chat remains available.")
         }
     }
 
