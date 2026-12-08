@@ -20,3 +20,13 @@ class NearbyRadioPromptPolicyTest {
         assertFalse(NearbyRadioPromptPolicy.shouldPrompt(true, false, false, true))
     }
 }
+
+class NearbyStartupPermissionPolicyTest {
+    @org.junit.Test fun asksOnlyAfterOnboardingWhenARadioIsAvailable() {
+        org.junit.Assert.assertTrue(NearbyStartupPermissionPolicy.shouldRequest(true, true, false, false))
+        org.junit.Assert.assertFalse(NearbyStartupPermissionPolicy.shouldRequest(false, true, false, false))
+        org.junit.Assert.assertFalse(NearbyStartupPermissionPolicy.shouldRequest(true, false, false, false))
+        org.junit.Assert.assertFalse(NearbyStartupPermissionPolicy.shouldRequest(true, true, true, false))
+        org.junit.Assert.assertFalse(NearbyStartupPermissionPolicy.shouldRequest(true, true, false, true))
+    }
+}
