@@ -116,6 +116,16 @@ internal object AndroidFileCatalog {
     }
 
     fun hasMediaAccess(context: Context, category: FileCentreCategory): Boolean {
+        if (category in listOf(
+                FileCentreCategory.APPS,
+                FileCentreCategory.DOCUMENTS,
+                FileCentreCategory.DOWNLOADS,
+                FileCentreCategory.OTHER,
+                FileCentreCategory.CONTACTS,
+                FileCentreCategory.FAVOURITES,
+                FileCentreCategory.RECENT
+            )
+        ) return true
         if (Build.VERSION.SDK_INT < 33) {
             return context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
         }
