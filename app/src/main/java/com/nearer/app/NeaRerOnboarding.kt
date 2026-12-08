@@ -1070,7 +1070,26 @@ internal fun NeaRerOnboarding(
                                 placeholder = { Text("e.g. +234 800 000 0000") },
                                 shape = RoundedCornerShape(16.dp)
                             )
-                            Text("You can leave the phone number blank. Your NeaRer ID is your main identity, and this number stays private on this device.", color = Color(0xFF9FB2CC), fontSize = 11.sp, lineHeight = 17.sp)
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFF102239),
+                                shape = RoundedCornerShape(14.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2B435E))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    Text("🔒", fontSize = 16.sp)
+                                    Text(
+                                        "Your phone number is optional. Your NeaRer ID is your main identity, and your number stays private on this phone.",
+                                        color = Color(0xFFB9CBE1),
+                                        fontSize = 11.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1286,7 +1305,7 @@ internal fun NeaRerOnboarding(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Color(0xFF152238)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (page == 4) "Let’s go! 🎉" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question →" else "Continue", fontWeight = FontWeight.Bold)
+                    Text(if (page == 4) "Go to Home  →" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question →" else if (page == 0) "Let’s get started 💛" else "Continue  →", fontWeight = FontWeight.Bold)
                 }
             }
             if (page == 2) {
