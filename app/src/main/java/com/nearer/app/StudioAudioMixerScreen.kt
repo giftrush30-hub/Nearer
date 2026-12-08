@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -325,20 +326,21 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
         dismissButton = { Button(onClick = { showDeleteProjectDialog = false }) { Text("Cancel") } }
     )
     Column(
-        Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("‹  Studio", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
             Text("Audio Studio", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text("Bring your sound together.", color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Add a voice recording, beat or music. Each layer is one sound you can arrange and adjust before saving your finished mix.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(currentProject.name, color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("${tracks.size} TRACKS", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Your audio projects  ·  ${projects.size}/20", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Text(currentProject.name, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("${tracks.size} audio layers · Saved on this phone", color = Muted, fontSize = 11.sp)
+                Text("Manage projects saved on this phone", color = Muted, fontSize = 10.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(onClick = { showProjectPicker = true }, modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("Open", fontSize = 10.sp) }
@@ -353,7 +355,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Beat and timing guide", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("${currentProject.bpm} BPM  ·  ${when (currentProject.beatDivision) { 1 -> "QUARTER NOTES"; 2 -> "EIGHTH NOTES"; else -> "SIXTEENTH NOTES" }}",
                     color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -422,24 +424,36 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                     val contentWidth = viewportWidth * timelineZoom.toFloat()
                     Row(Modifier.fillMaxWidth().horizontalScroll(timelineScrollState)) {
                         Column(Modifier.width(contentWidth)) {
-                            Canvas(Modifier.fillMaxWidth().height(34.dp)) {
+                            Canvas(Modifier.fillMaxWidth().height(76.dp)) {
+                                val windowMs = StudioAudioTimelineViewportPolicy.DURATION_MS
                                 val interval = StudioAudioBeatGridPolicy.gridIntervalMs(currentProject.bpm, currentProject.beatDivision)
-                                val tickCount = (StudioAudioBeatGridPolicy.MAX_TIMELINE_OFFSET_MS / interval).toInt()
-                                val showSubdivisions = interval / StudioAudioBeatGridPolicy.MAX_TIMELINE_OFFSET_MS * size.width >= 4.dp.toPx()
+                                val tickCount = (windowMs / interval).toInt()
+                                val showSubdivisions = interval.toFloat() / windowMs.toFloat() * size.width >= 4.dp.toPx()
                                 for (tick in 0..tickCount) {
                                     val isBar = tick % (currentProject.beatDivision * 4) == 0
                                     val isBeat = tick % currentProject.beatDivision == 0
                                     if (isBar || isBeat || showSubdivisions) {
-                                        val x = (tick * interval / StudioAudioBeatGridPolicy.MAX_TIMELINE_OFFSET_MS * size.width).toFloat()
-                                        val tickHeight = when { isBar -> size.height; isBeat -> size.height * 0.68f; else -> size.height * 0.34f }
+                                        val x = tick.toFloat() * interval.toFloat() / windowMs.toFloat() * size.width
+                                        val tickHeight = when { isBar -> 7.dp.toPx(); isBeat -> 5.dp.toPx(); else -> 3.dp.toPx() }
                                         val color = when { isBar -> Gold; isBeat -> Mint; else -> Color(0xFF52636D) }
-                                        drawLine(color, Offset(x, size.height - tickHeight), Offset(x, size.height), if (isBar) 2.dp.toPx() else 1.dp.toPx())
+                                        drawLine(color, Offset(x, 0f), Offset(x, tickHeight), if (isBar) 2.dp.toPx() else 1.dp.toPx())
                                     }
                                 }
-                                tracks.forEach { track ->
-                                    val x = (track.startOffsetMs.coerceIn(0L, StudioAudioTimelineViewportPolicy.DURATION_MS).toFloat() /
-                                        StudioAudioTimelineViewportPolicy.DURATION_MS * size.width)
-                                    drawLine(White, Offset(x, size.height * 0.42f), Offset(x, size.height), 2.dp.toPx(), cap = StrokeCap.Round)
+                                val laneHeight = 6.dp.toPx()
+                                val laneGap = 2.dp.toPx()
+                                tracks.forEachIndexed { index, track ->
+                                    val startMs = track.startOffsetMs.coerceIn(0L, windowMs)
+                                    val remainingMs = (windowMs - startMs).coerceAtLeast(1L)
+                                    val clipMs = (track.durationMs.takeIf { it > 0L } ?: 1_500L).coerceAtMost(remainingMs)
+                                    val left = startMs.toFloat() / windowMs * size.width
+                                    val barWidth = (clipMs.toFloat() / windowMs * size.width).coerceAtLeast(3.dp.toPx())
+                                    val top = 12.dp.toPx() + index * (laneHeight + laneGap)
+                                    drawRect(Color(0xFF26364E), Offset(0f, top), Size(size.width, laneHeight))
+                                    drawRect(
+                                        color = if (track.muted) Color(0xFF667085) else if (index % 2 == 0) Gold else Mint,
+                                        topLeft = Offset(left, top),
+                                        size = Size(barWidth.coerceAtMost((size.width - left).coerceAtLeast(0f)), laneHeight)
+                                    )
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
