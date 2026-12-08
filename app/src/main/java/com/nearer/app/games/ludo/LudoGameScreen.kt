@@ -237,8 +237,8 @@ fun LudoGameScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("NEARER GAME ZONE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                    Text("LUDO", color = White, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("NEARER GAMES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                    Text("ROYAL DOUBLE DICE", color = White, fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 }
                 Surface(
                     color = NeaRerPalette.RaisedPanel,
@@ -246,7 +246,7 @@ fun LudoGameScreen(
                     border = BorderStroke(1.dp, Gold.copy(alpha = 0.75f)),
                     modifier = Modifier.clickable { showRules = true }
                 ) {
-                    Text("RULES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
+                    Text("HOW TO PLAY", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
                 }
                 Spacer(Modifier.width(6.dp))
@@ -260,7 +260,7 @@ fun LudoGameScreen(
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (game.isFinished) "MATCH COMPLETE" else "CURRENT TURN", color = Gold,
+                        Text(if (game.isFinished) "MATCH COMPLETE" else "YOUR TURN", color = Gold,
                             fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp)
                         Spacer(Modifier.weight(1f))
                         Text("ROUND " + game.turnNumber, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -310,13 +310,13 @@ fun LudoGameScreen(
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("ROLL THE DICE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                            Text("MAKE YOUR MOVE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
                             Text(when {
                                 game.isFinished -> "A champion has been crowned"
                                 rolling -> "The dice are rolling…"
                                 game.activePlayer.isComputer -> "NeaRer is taking its turn"
-                                doubleGame.turn == null -> "Tap either die to roll both together"
-                                doubleGame.turn?.selected == null -> "Choose one of your remaining dice"
+                                doubleGame.turn == null -> "Roll both dice to begin your turn"
+                                doubleGame.turn?.selected == null -> "Choose which die to use"
                                 game.legalTokenIndexes.isEmpty() -> "No legal move with this die"
                                 else -> "Choose a token to move"
                             }, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
@@ -390,7 +390,7 @@ fun LudoGameScreen(
                         Text("NEARER BOT • THINKING", color = NeaRerPalette.Mint, fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
                     } else if (doubleGame.turn?.selected != null && game.legalTokenIndexes.isNotEmpty()) {
-                        Text("SELECT YOUR TOKEN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                        Text("CHOOSE A TOKEN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                             game.legalTokenIndexes.forEach { tokenIndex ->
                                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(13.dp),
@@ -421,9 +421,9 @@ fun LudoGameScreen(
                 border = BorderStroke(1.dp, NeaRerPalette.Border), shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 5.dp)) {
-                        Text("THE ROYAL BOARD", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                        Text("THE BOARD", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
                         Spacer(Modifier.weight(1f))
-                        Text("4 TOKENS EACH", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text("BRING ALL FOUR TOKENS HOME", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                     LudoBoard(game, pulse.value, Modifier.fillMaxWidth()) { token ->
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
