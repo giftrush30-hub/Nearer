@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import android.util.LruCache
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -178,6 +179,12 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     // Do not allocate the decoder/audio pipeline just because someone opened the library.
     // The player is created only after the user chooses a video and released when playback closes.
     var player by remember(context) { mutableStateOf<ExoPlayer?>(null) }
+
+    BackHandler(enabled = selected != null) {
+        selected?.let { persistPosition(it.uri, player?.currentPosition ?: it.resumePositionMs) }
+        player?.pause()
+        selected = null
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (!libraryLoading && !libraryReadOnly) {
