@@ -83,6 +83,6 @@ class StudioMovieExportCoverageGuardTest {
         )
 
         assertFalse(StudioMovieExportCoverageGuard.validate(project).isEmpty())
-        assertTrue(StudioMovieExportCoverageGuard.validate(project).single().contains("Overlapping clips"))
+        assertTrue(StudioMovieExportCoverageGuard.validate(project).single().contains("Two clips on your main video row overlap"))
     }
 }
