@@ -214,72 +214,6 @@ internal fun PremiumChatsScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
-            shape = RoundedCornerShape(24.dp),
-            color = NeaRerPalette.Panel
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(17.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(54.dp),
-                    shape = CircleShape,
-                    color = NeaRerPalette.AccentBlue
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            activeName?.take(1)?.uppercase() ?: "N",
-                            color = White,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        activeName ?: "Your nearby circle",
-                        color = White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            modifier = Modifier.size(7.dp),
-                            shape = CircleShape,
-                            color = if (chatAvailable) NeaRerPalette.Mint else Gold
-                        ) {}
-                        Text(
-                            when {
-                                selectedRecipientUnavailable -> "Selected recipient is currently unreachable"
-                                selectedRecipient?.isDirect == false -> "Reaching them through ${selectedRecipient.hopCount} nearby helper(s)"
-                                chatAvailable -> "Direct nearby · Private chat ready"
-                                else -> "Not connected yet"
-                            },
-                            color = if (chatAvailable) NeaRerPalette.Mint else Muted,
-                            fontSize = 11.sp,
-                            maxLines = 2
-                        )
-                    }
-                }
-                if (!chatAvailable) {
-                    Surface(
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onFindNearby),
-                        shape = RoundedCornerShape(12.dp),
-                        color = NeaRerPalette.Mint
-                    ) {
-                        Text("Find", color = Midnight, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-                    }
-                } else {
-                    Text("●", color = NeaRerPalette.Mint, fontSize = 12.sp)
-                }
-            }
-        }
-
-        Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             color = Panel
@@ -288,20 +222,49 @@ internal fun PremiumChatsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Surface(
+                        modifier = Modifier.size(48.dp),
+                        shape = CircleShape,
+                        color = NeaRerPalette.AccentBlue
+                    ) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Text(activeName?.take(1)?.uppercase() ?: "N", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Text(activeName ?: "Choose a nearby recipient", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(activeName ?: "Choose a nearby recipient", color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when {
+                                selectedRecipientUnavailable -> "Not reachable right now"
+                                selectedRecipient?.isDirect == false -> "Reaching them through nearby helpers"
+                                chatAvailable -> "Nearby connection ready"
+                                else -> "Not connected"
+                            },
+                            color = if (chatAvailable) NeaRerPalette.Mint else Muted,
+                            fontSize = 12.sp,
+                            maxLines = 2
+                        )
+                    }
+                    if (!chatAvailable) {
+                        Surface(
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onFindNearby),
+                            shape = RoundedCornerShape(12.dp),
+                            color = NeaRerPalette.Gold
+                        ) {
+                            Text("Find", color = Midnight, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+                        }
                     }
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
                         Text(
-                            if (selectedRecipientUnavailable) "ROUTE LOST"
+                            if (selectedRecipientUnavailable) "OFFLINE"
                             else if (selectedRecipient?.isDirect == false) "VIA OTHERS"
-                            else if (chatAvailable) "SECURE LINK" else "OFFLINE",
+                            else if (chatAvailable) "READY" else "OFFLINE",
                             color = if (chatAvailable) NeaRerPalette.Mint else Gold,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
                         )
                     }
                 }
