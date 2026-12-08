@@ -6848,7 +6848,7 @@ private fun GamesLandingScreen(
                             fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
                         Spacer(Modifier.weight(1f))
                         Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
-                            Text("2 GAMES READY", color = Color(0xFF91E6C6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            Text("OFFLINE GAME READY", color = Color(0xFF91E6C6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                         }
                     }
@@ -6867,10 +6867,10 @@ private fun GamesLandingScreen(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("YOUR GAME LIBRARY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                    Text("Choose what to play", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("YOUR GAME LOBBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                    Text("One game. More ways to play.", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("02 TITLES", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("SOLO  •  LOCAL PLAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(Modifier.weight(1f).clickable(onClick = onOpenRoyalLudo), shape = RoundedCornerShape(22.dp),
@@ -6903,14 +6903,14 @@ private fun GamesLandingScreen(
                                 Text("FOUR-PLAYER CLASSIC", color = Color(0xFFD4E4F7), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
                             }
                         }
-                        Text("CLASSIC LUDO", color = White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Bring friends together for a familiar board-game match.", color = Color(0xFFC4D1E0), fontSize = 10.sp, lineHeight = 15.sp)
+                        Text("PLAY WITH FRIENDS", color = White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Invite someone nearby and take the match off solo mode.", color = Color(0xFFC4D1E0), fontSize = 10.sp, lineHeight = 15.sp)
                         Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
-                            Text(if (nearbyConnected) "NEARBY • CONNECTED" else "NEARBY MULTIPLAYER", color = Color(0xFFBFD7F2),
+                            Text(if (nearbyConnected) "NEARBY • CONNECTED" else "NEARBY PLAY", color = Color(0xFFBFD7F2),
                                 fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                         }
                         Surface(Modifier.fillMaxWidth(), color = Color(0xFF314967), shape = RoundedCornerShape(12.dp)) {
-                            Text("OPEN MATCH  →", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                            Text("FIND PLAYERS  →", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black,
                                 modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
