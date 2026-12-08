@@ -1997,11 +1997,12 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                             )
                             if (clip != null && splitSourceMs != null && !videoTrackLocked &&
                                 clips.size < 12 && transitionStyle == StudioVideoTransitionStyle.CUT) {
-                                val splitOffsetMs = splitSourceMs - focusedClip.inMs
+                                val splitSourceOffsetMs = splitSourceMs - focusedClip.inMs
+                                val splitTimelineOffsetMs = previewTimelinePositionMs - selectedClipStartMs
                                 clips[index] = clip.copy(outMs = splitSourceMs)
                                 clips.add(index + 1, clip.copy(inMs = splitSourceMs))
-                                captionLayers.toList().let { split -> captionLayers.clear(); captionLayers.addAll(splitStudioCaptionLayersForClip(split, index, splitOffsetMs)) }
-                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.split(meshWarpKeyframes.value, index, splitOffsetMs)
+                                captionLayers.toList().let { split -> captionLayers.clear(); captionLayers.addAll(splitStudioCaptionLayersForClip(split, index, splitTimelineOffsetMs)) }
+                                meshWarpKeyframes.value = StudioTimelineKeyframeRemapper.split(meshWarpKeyframes.value, index, splitSourceOffsetMs)
                                 if (meshWarpKeyframeClipIndex > index) meshWarpKeyframeClipIndex++
                                 selectedTimelineClipIndex = index + 1
                                 exported = null
