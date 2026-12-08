@@ -2,6 +2,7 @@ package com.nearer.app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import android.graphics.BitmapFactory
@@ -127,6 +128,20 @@ internal fun PeopleScreen(
             stored.keys().forEach { key -> stored.optString(key).takeIf { it.isNotBlank() }?.let { linkedContactIds[key] = it } }
         }
         if (hasContactsPermission) loadContacts()
+    }
+
+    fun inviteContact(contact: LocalPhoneContact) {
+        val ownId = NeaRerIdentity.normalize(
+            context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE).getString("nearer_stable_id", null)
+        )
+        val identityLine = ownId?.let { "My NeaRer ID is NR-$it." } ?: "I'll share my NeaRer ID with you after setup."
+        val message = "Hi ${contact.name}, join me on NeaRer for nearby messaging and file sharing that can work without mobile data. $identityLine"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, message)
+        }
+        runCatching { context.startActivity(Intent.createChooser(intent, "Invite ${contact.name} to NeaRer")) }
+            .onFailure { notice = "No sharing app is available to send this invitation." }
     }
 
     fun saveId() {
@@ -296,12 +311,19 @@ internal fun PeopleScreen(
                                         }.padding(4.dp))
                                 }
                             } else {
-                                Text("Link ID", color = NeaRerPalette.Gold, fontSize = 10.sp,
-                                    modifier = Modifier.clickable {
-                                        selectedContactForLink = contact
-                                        idDraft = ""
-                                        notice = "Enter the NeaRer ID shared by ${contact.name}."
-                                    }.padding(4.dp))
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("No NeaRer ID linked", color = Muted, fontSize = 9.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Invite", color = NeaRerPalette.Gold, fontSize = 10.sp,
+                                            modifier = Modifier.clickable { inviteContact(contact) }.padding(4.dp))
+                                        Text("Link ID", color = NeaRerPalette.Gold, fontSize = 10.sp,
+                                            modifier = Modifier.clickable {
+                                                selectedContactForLink = contact
+                                                idDraft = ""
+                                                notice = "Enter the NeaRer ID shared by ${contact.name}."
+                                            }.padding(4.dp))
+                                    }
+                                }
                             }
                         }
                     }
