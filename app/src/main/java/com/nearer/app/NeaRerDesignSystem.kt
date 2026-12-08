@@ -80,8 +80,8 @@ internal data class NeaRerDestination(
 
 internal object NeaRerNavigation {
     /** Single source of truth for the five destinations actually shown by MainActivity. */
-    /** Chats stays selected after setup, even though Home is the first navigation item. */
-    const val defaultDestinationId = "chats"
+    /** A first-time user lands on the Home hub immediately after finishing setup. */
+    const val defaultDestinationId = "home"
 
     val destinations = listOf(
         NeaRerDestination("home", "Home", "⌂"),
