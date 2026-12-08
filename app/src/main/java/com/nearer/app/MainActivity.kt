@@ -6123,7 +6123,7 @@ private fun NeaRerHome(
                     onConnectDiscoveredPeer = onHybridConnect,
                     nearbySearching = nearbySearching || scanning,
                     onStartNearbySearch = onFindNearby,
-                    onStopNearbySearch = ::stopDiscovery,
+                    onStopNearbySearch = onStopSearch,
                     groupProgress = groupShareProgress,
                     onPauseGroupTransfer = onPauseGroupTransfer,
                     onResumeGroupTransfer = onResumeGroupTransfer,
