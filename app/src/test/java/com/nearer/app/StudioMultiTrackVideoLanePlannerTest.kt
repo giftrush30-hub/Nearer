@@ -6,6 +6,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioMultiTrackVideoLanePlannerTest {
+    @Test fun preservesUserAddedVideoAndAudioLanesWhenMainTracksRefresh() {
+        val generated = StudioMultiTrackProject(
+            tracks = listOf(StudioTimelineTrack("video-main", "Main", StudioTrackKind.VIDEO)),
+            durationMs = 0L
+        )
+        val previous = StudioMultiTrackProject(
+            tracks = listOf(
+                StudioTimelineTrack("video-main", "Old main", StudioTrackKind.VIDEO),
+                StudioTimelineTrack("video-overlay", "Overlay", StudioTrackKind.VIDEO, items = listOf(
+                    StudioTimelineItem("overlay", "content://video/overlay", 4_000L, 0L, 2_000L)
+                )),
+                StudioTimelineTrack("audio-voice", "Voice", StudioTrackKind.AUDIO, items = listOf(
+                    StudioTimelineItem("voice", "content://audio/voice", 1_000L, 0L, 6_000L)
+                )),
+                StudioTimelineTrack("audio-music", "Music", StudioTrackKind.AUDIO)
+            ),
+            durationMs = 6_000L
+        )
+
+        val merged = StudioMultiTrackVideoLanePlanner.preserveSecondaryLanes(generated, previous)
+
+        assertEquals(listOf("video-main", "video-overlay", "audio-voice"), merged.tracks.map { it.id })
+        assertEquals(6_000L, merged.durationMs)
+        assertEquals("content://video/overlay", merged.tracks[1].items.single().sourceUri)
+    }
+
     @Test fun mapsSavedOverlayClipsToStableTimelineWindows() {
         val project = StudioMultiTrackProject(
             tracks = listOf(
