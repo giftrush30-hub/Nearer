@@ -1073,8 +1073,8 @@ internal fun FileCentreScreen(
                     Text(
                         text = browseDescription,
                         color = Muted,
-                        fontSize = 10.sp,
-                        lineHeight = 14.sp
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
