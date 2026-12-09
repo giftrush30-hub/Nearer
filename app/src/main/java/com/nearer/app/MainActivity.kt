@@ -5549,38 +5549,50 @@ private fun NeaRerHome(
         val selectedApps = shareableApps.filter { it.packageName in packageNames }
         Thread {
             val result = runCatching {
-                selectedApps.map { app ->
-                    require(app.packageFiles.size == 1) { "This app has split APKs and needs NeaRer on the receiving phone." }
+                val files = selectedApps.map { app ->
                     val prepared = appCatalog.preparePackage(app)
-                    val directory = File(context.cacheDir, "appshare/bluetooth").apply { mkdirs() }
-                    val apkName = TransferFileNamePolicy.safeName(app.label).substringBeforeLast('.', app.label) + "-" + UUID.randomUUID().toString().take(8) + ".apk"
-                    val apk = File(directory, apkName)
-                    prepared.files.single().copyTo(apk, overwrite = true)
-                    apk
-                }.map { file -> androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file) }
+                    if (prepared.files.size == 1) {
+                        val directory = File(context.cacheDir, "appshare/bluetooth").apply { mkdirs() }
+                        val apkName = TransferFileNamePolicy.safeName(app.label).substringBeforeLast('.', app.label) + "-" + UUID.randomUUID().toString().take(8) + ".apk"
+                        File(directory, apkName).also { prepared.files.single().copyTo(it, overwrite = true) }
+                    } else {
+                        // Social apps can carry the complete signed split-APK set as one attachment.
+                        // A receiving phone needs NeaRer to verify and install this .nearerapp archive.
+                        AppShareArchive(context).create(prepared)
+                    }
+                }
+                val uris = files.map { file ->
+                    androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+                }
+                uris to files.any { it.extension.equals("nearerapp", ignoreCase = true) }
             }
             mainHandler.post {
-                result.onSuccess { uris ->
+                result.onSuccess { (uris, containsSplitArchive) ->
                     if (uris.isNotEmpty()) {
+                        val mimeType = if (containsSplitArchive || uris.size > 1) "application/octet-stream" else "application/vnd.android.package-archive"
                         val intent = if (uris.size == 1) {
                             Intent(Intent.ACTION_SEND).apply {
-                                type = "application/vnd.android.package-archive"
+                                type = mimeType
                                 putExtra(Intent.EXTRA_STREAM, uris.first())
-                                clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", uris.first())
+                                clipData = ClipData.newUri(context.contentResolver, "Android app package", uris.first())
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                         } else {
                             Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                                type = "application/vnd.android.package-archive"
+                                type = mimeType
                                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                                clipData = ClipData.newUri(context.contentResolver, "Android APK files", uris.first()).apply {
+                                clipData = ClipData.newUri(context.contentResolver, "Android app packages", uris.first()).apply {
                                     uris.drop(1).forEach { addItem(ClipData.Item(it)) }
                                 }
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                         }
-                        context.startActivity(Intent.createChooser(intent, "Send APK with Bluetooth or another app"))
-                        appNotice = "APK ready. Choose Bluetooth, Quick Share or another nearby sharing app. The receiver must approve Android's installation prompt."
+                        context.startActivity(Intent.createChooser(intent, "Share app with WhatsApp or another app"))
+                        appNotice = if (containsSplitArchive) {
+                            "App package ready to share. Split apps are sent as a .nearerapp attachment; the receiving phone needs NeaRer to verify and install it."
+                        } else {
+                            "APK ready. Choose WhatsApp, Bluetooth, Quick Share or another app. Android will ask the receiver before installation."
+                        }
                     }
                 }.onFailure { error ->
                     appNotice = error.localizedMessage ?: "Could not prepare the selected app package(s)."
