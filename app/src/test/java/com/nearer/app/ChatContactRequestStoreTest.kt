@@ -37,6 +37,13 @@ class ChatContactRequestStoreTest {
         assertEquals("Ada Lovelace", ChatContactRequestStore.pending(context).single().displayName)
     }
 
+    @Test fun manuallySavedIdDoesNotBypassFirstMessageRequest() {
+        context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE).edit()
+            .putStringSet("saved_nearer_ids", setOf(PEER)).commit()
+        assertTrue(ChatContactRequestStore.shouldCreateRequest(context, PEER))
+        assertNotNull(ChatContactRequestStore.upsert(context, PEER, "Ada"))
+    }
+
     @Test fun duplicatePendingRequestDoesNotCreateAnotherCardOrReplaceName() {
         val first = ChatContactRequestStore.upsert(context, PEER, "Ada")
         val second = ChatContactRequestStore.upsert(context, PEER, "Different name")
