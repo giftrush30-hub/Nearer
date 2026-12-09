@@ -741,8 +741,8 @@ internal fun NeaRerShareHub(
                 if (selectedAdvancedTool == ShareAdvancedTool.FOLDERS) {
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("PHONE FOLDERS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Choose files from a folder.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("FOLDERS ON YOUR PHONE", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Pick files from a folder.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "Pick a folder, then choose the files you want to share. NeaRer only reads what you select.",
                     color = ShareMuted,
