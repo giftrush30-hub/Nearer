@@ -925,6 +925,9 @@ private fun PremiumChatsInboxScreen(
                             "Find someone nearby or add a trusted NeaRer ID. Your conversations will stay here when you disconnect.",
                         color = Muted, fontSize = 12.sp, lineHeight = 18.sp
                     )
+                    if (selectedFilter == "All" && searchQuery.isBlank()) {
+                        NeaRerInvitationCard(compact = true)
+                    }
                     if (searchQuery.isNotBlank() || selectedFilter != "All") {
                         Text(
                             "Clear search and filters",
