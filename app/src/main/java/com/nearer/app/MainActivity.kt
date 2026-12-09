@@ -6572,34 +6572,52 @@ private fun NeaRerHome(
             if (selectedTab == "More") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("MORE OF NEARER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("We're keeping NeaRer focused.", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("Home, Chats, Share and Games are available now. Other departments will appear here when they are ready.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("YOUR NEARER SPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("One place to chat, share and have fun.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Your chats come first. You can find more things to enjoy here whenever you need them.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Open chats") }
+                            Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Find people") }
+                        }
                     }
                 }
+                NeaRerInvitationCard(compact = false)
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("COMING SOON", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
-                            "Studio" to "Create and edit videos, photos and sound",
-                            "Library" to "Books, dictionaries and reading",
-                            "Movies" to "Your offline movie experience",
-                            "Business" to "Business profiles and customer connections",
-                            "Wallet" to "Payments and money tools",
-                            "Academy" to "Learning and guided courses",
-                            "Directory" to "Countries, states and local communities",
-                            "Scanner" to "Document and other offline scanning tools"
-                        ).forEach { (name, description) ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).padding(13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(name, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(description, color = Muted, fontSize = 11.sp)
+                            "Fast Share" to "Send files to another phone nearby",
+                            "Games & Communities" to "Join a group or play with friends",
+                            "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
+                            "Studio" to "Make videos, photos and sounds",
+                            "Academy" to "Coming Soon · practical learning and guided courses",
+                            "Library" to "Read books, listen and learn",
+                            "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
+                            "Movies" to "Watch videos saved on your phone",
+                            "File Hub" to "Find and organise your files",
+                            "Scanner" to "Check, capture and explore with offline tools"
+                        ).forEach { space ->
+                            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
+                                when (space.first) {
+                                    "Fast Share" -> selectedTab = "Fast Share"
+                                    "Games & Communities" -> selectedTab = "Games"
+                                    "Wallet" -> selectedTab = "Wallet"
+                                    "Studio" -> selectedTab = "Studio"
+                                    "Academy" -> selectedTab = "Academy"
+                                    "Library" -> selectedTab = "Library"
+                                    "Business Center" -> selectedTab = "Business Center"
+                                    "Movies" -> selectedTab = "Movies"
+                                    "File Hub" -> selectedTab = "File Hub"
+                                    "Scanner" -> selectedTab = "Scanner"
                                 }
-                                Text("COMING SOON", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(space.second, color = Muted, fontSize = 11.sp)
+                                }
+                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner"
+                                Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -6658,49 +6676,6 @@ private fun NeaRerHome(
                             shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
                         ) { Text("Edit name, avatar and photo", fontWeight = FontWeight.Bold) }
-                    }
-                }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("YOUR NEARER", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Text("Everything closer, even without mobile data.", color = White, fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Your nearby identity and direct connections stay on this phone. NeaRer’s core nearby chat and file sharing are designed to work without mobile data.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-                        Button(
-                            onClick = {
-                                try {
-                                    val shareFolder = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
-                                    val apkCopy = java.io.File(shareFolder, "NeaRer.apk")
-                                    java.io.File(context.applicationInfo.sourceDir).copyTo(apkCopy, overwrite = true)
-                                    val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.files", apkCopy)
-                                    val apkIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/vnd.android.package-archive"
-                                        putExtra(Intent.EXTRA_STREAM, apkUri)
-                                        clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", apkUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(apkIntent, "Share NeaRer APK"))
-                                } catch (_: Exception) {
-                                    android.widget.Toast.makeText(context, "Could not prepare the NeaRer APK to share.", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Share NeaRer APK", fontWeight = FontWeight.Bold) }
-                        Text("Send the installed NeaRer app file using Bluetooth, Quick Share or another sharing app. The other phone can install it.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        Button(
-                            onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Try NeaRer")
-                                    putExtra(Intent.EXTRA_TEXT, "Let's connect with NeaRer — chat and share files nearby without mobile data. Get the project here: https://github.com/giftrush30-hub/Nearer")
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, "Share NeaRer link"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Share NeaRer link", fontWeight = FontWeight.Bold) }
                     }
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
