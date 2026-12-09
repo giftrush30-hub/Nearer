@@ -726,16 +726,6 @@ private fun PremiumChatsInboxScreen(
     var mutedIds by remember { mutableStateOf(inboxPreferences.mutedConversationIds()) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
 
-    // Inbox Back dismisses row actions first, then clears temporary search/filter state.
-    BackHandler(enabled = expandedConversationActions != null || searchQuery.isNotBlank() || selectedFilter != "All") {
-        if (expandedConversationActions != null) {
-            expandedConversationActions = null
-        } else {
-            searchQuery = ""
-            selectedFilter = "All"
-        }
-    }
-
     val conversationIds = ChatInboxPolicy.conversationIds(
         messages = messages,
         recipients = meshRecipients,
