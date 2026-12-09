@@ -1071,7 +1071,7 @@ class MainActivity : ComponentActivity() {
             if (activityResumed) startAlwaysReadyDiscovery()
         }
         setContent {
-            MaterialTheme(typography = NeaRerTypography, colorScheme = darkColorScheme(
+            MaterialTheme(typography = NeaRerMaterialTypography, colorScheme = darkColorScheme(
                 background = Midnight,
                 surface = Panel,
                 surfaceVariant = Panel,
