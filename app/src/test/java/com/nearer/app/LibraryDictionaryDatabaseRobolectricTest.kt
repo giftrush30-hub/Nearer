@@ -39,6 +39,8 @@ class LibraryDictionaryDatabaseRobolectricTest {
         assertEquals(2, installed)
         val results = db.search("CAFE")
         assertEquals("café", results.single().headword)
+        assertTrue(db.history().isEmpty())
+        db.findExact("café")
         assertEquals(listOf("café"), db.history())
     }
 
@@ -48,6 +50,8 @@ class LibraryDictionaryDatabaseRobolectricTest {
         first.install(sequenceOf(entry("reliable", "Able to be trusted.")))
         first.saveWord("reliable", "Important product principle")
         assertEquals(listOf("reliable"), first.search("reli").map { it.headword })
+        assertTrue(first.history().isEmpty())
+        first.findExact("reliable")
         first.close()
         database = null
 
