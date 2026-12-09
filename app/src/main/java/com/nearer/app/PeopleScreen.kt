@@ -54,6 +54,7 @@ private data class LocalPhoneContact(val id: String, val name: String, val numbe
 internal fun PeopleScreen(
     meshRecipients: List<MeshRecipient>,
     hybridPeers: Map<String, String>,
+    hybridPeerStableIds: Map<String, String>,
     scanning: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
@@ -192,7 +193,7 @@ internal fun PeopleScreen(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(peerName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Nearby · not yet connected", color = Muted, fontSize = 10.sp)
+                                Text(hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { "NeaRer ID · $it" } ?: "Nearby · not yet connected", color = Muted, fontSize = 10.sp)
                             }
                             Text("Connect", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable { onConnectNearby(endpointId) }.padding(7.dp))
