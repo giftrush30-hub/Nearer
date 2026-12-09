@@ -6814,7 +6814,6 @@ private fun GamesLandingScreen(
     showCommunityHub: Boolean,
     onShowGames: () -> Unit,
     onShowCommunity: () -> Unit,
-    onOpenRoyalLudo: () -> Unit,
     nearbyConnected: Boolean
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
