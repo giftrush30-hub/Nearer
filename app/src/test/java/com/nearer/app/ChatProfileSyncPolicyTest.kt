@@ -15,6 +15,13 @@ class ChatProfileSyncPolicyTest {
         assertNull(ChatProfileSyncPolicy.decode(packet, peerB, emptySet()))
     }
 
+    @Test fun acceptsFullLengthStablePeerId() {
+        val fullId = "0123456789ABCDEF0123456789ABCDEF"
+        val profile = ChatProfileSyncPolicy.Profile(fullId, "Ada", "Available", null, 1L)
+        val packet = ChatProfileSyncPolicy.encode(profile)!!
+        assertEquals(fullId, ChatProfileSyncPolicy.decode(packet, fullId, emptySet())?.ownerPeerId)
+    }
+
     @Test fun rejectsBlockedAndMalformedPhoto() {
         val packet = ChatProfileSyncPolicy.encode(sample)!!
         assertNull(ChatProfileSyncPolicy.decode(packet, peerA, setOf(peerA)))
