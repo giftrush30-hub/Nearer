@@ -4538,6 +4538,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    internal fun acceptChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.accept(this, peerId)) {
+            chatNotice = "Contact accepted. NeaRer is adding the held message to your chat."
+            nearbyServiceBinder?.replayPendingMessages()
+        } else {
+            chatNotice = "That contact request is no longer waiting. Refresh Chats and try again."
+        }
+    }
+
+    internal fun declineChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.decline(this, peerId)) {
+            nearbyServiceBinder?.discardPendingMessages(peerId)
+            chatNotice = "Contact request declined. Its held messages were removed from this phone."
+        }
+    }
+
+    internal fun blockChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.block(this, peerId)) {
+            nearbyServiceBinder?.discardPendingMessages(peerId)
+            chatNotice = "This person is blocked. Their held messages were removed from this phone."
+        }
+    }
+
     /**
      * Hold the first ordinary message from a verified, not-yet-accepted peer.
      * The service has already committed the encrypted inbox entry before this
