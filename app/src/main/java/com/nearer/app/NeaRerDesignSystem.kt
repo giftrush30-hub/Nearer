@@ -79,7 +79,7 @@ internal data class NeaRerDestination(
 )
 
 internal object NeaRerNavigation {
-    /** Single source of truth for the five destinations actually shown by MainActivity. */
+    /** Home, Chats, Share and Games are the only active primary departments. More is a Coming Soon directory. */
     /** A first-time user lands on the Home hub immediately after finishing setup. */
     const val defaultDestinationId = "home"
 
@@ -87,7 +87,7 @@ internal object NeaRerNavigation {
         NeaRerDestination("home", "Home", "⌂"),
         NeaRerDestination("chats", "Chats", "▤"),
         NeaRerDestination("share", "Share", "⇧"),
-        NeaRerDestination("people", "People", "♙"),
+        NeaRerDestination("games", "Games", "♟"),
         NeaRerDestination("more", "More", "⋯")
     )
 }
