@@ -245,6 +245,7 @@ internal fun NeaRerShareHub(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Text("Send and receive files nearby.", color = ShareMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text("Before connecting, turn on Bluetooth and Wi-Fi. NeaRer will ask for Nearby devices permission when needed. Mobile data is not required.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
                         val discoveryColor = when {
                             connectedPeers.isNotEmpty() -> ShareMint
                             nearbySearching -> ShareGold
