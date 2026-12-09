@@ -31,8 +31,22 @@ internal object StudioMultiTrackVideoCompositorPlanner {
         if (baseIds.any { it !in 0 until baseInputCount }) {
             errors += "Base composition layouts refer to an input that is not registered."
         }
-        if (extraVideoPlan.inputs.any { it.inputId !in baseInputCount until StudioMultiTrackVideoSequencePlanner.MAX_COMPOSITION_INPUTS }) {
-            errors += "An extra video layer is assigned outside the available composition input range."
+        val expectedExtraIds = (baseInputCount until (baseInputCount + extraVideoPlan.requiredInputCount)).toList()
+        if (extraVideoPlan.inputs.map { it.inputId }.sorted() != expectedExtraIds) {
+            errors += "Extra video input IDs must be contiguous and start after the base inputs."
+        }
+        if (extraVideoPlan.inputs.any { input ->
+                input.startUs < 0L || input.durationUs <= 0L || input.startUs > Long.MAX_VALUE - input.durationUs ||
+                    !input.opacity.isFinite() || input.opacity !in 0f..1f
+            }) {
+            errors += "An extra video layer has invalid timeline or opacity values."
+        }
+        val highestBaseZ = (0 until baseInputCount).maxOfOrNull { inputId ->
+            baseLayouts.firstOrNull { it.inputId == inputId }?.zIndex
+                ?: StudioGpuMedia3ZOrder.defaultSourceOverZIndex(inputId)
+        } ?: 0
+        if (extraVideoPlan.inputs.any { highestBaseZ.toLong() + it.zIndex.toLong() !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }) {
+            errors += "Extra video layer ordering exceeds the supported range."
         }
         if (errors.isNotEmpty()) return StudioMultiTrackVideoCompositorPlan(emptyList(), emptyMap(), errors.distinct())
 
