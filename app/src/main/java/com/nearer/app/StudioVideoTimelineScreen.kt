@@ -2381,16 +2381,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     onValueChange = { value ->
                                         val nextIn = value.toLong().coerceIn(0L, (overlayItem.sourceOutMs - 500L).coerceAtLeast(0L))
                                         val trimmed = overlayItem.copy(sourceInMs = nextIn)
+                                        val updatedTracks = multiTrackProject.tracks.map { track ->
+                                            if (track.id == overlayTrack.id) track.copy(items = listOf(trimmed)) else track
+                                        }
                                         multiTrackProject = multiTrackProject.copy(
-                                            tracks = multiTrackProject.tracks.map { track ->
-                                                if (track.id == overlayTrack.id) track.copy(items = listOf(trimmed)) else track
-                                            },
-                                            durationMs = maxOf(
-                                                multiTrackProject.tracks.flatMap { track ->
-                                                    if (track.id == overlayTrack.id) listOf(trimmed) else track.items
-                                                }.maxOfOrNull { it.timelineEndMs } ?: 0L,
-                                                multiTrackProject.durationMs.coerceAtMost(trimmed.timelineEndMs)
-                                            )
+                                            tracks = updatedTracks,
+                                            durationMs = updatedTracks.flatMap { it.items }
+                                                .maxOfOrNull { it.timelineEndMs } ?: 0L
                                         )
                                         exported = null
                                     },
