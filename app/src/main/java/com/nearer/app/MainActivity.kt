@@ -4580,7 +4580,8 @@ class MainActivity : ComponentActivity() {
         messageId: String,
         body: String
     ): Boolean {
-        if (body.startsWith("NR_")) return false
+        // Apply the same first-contact gate to protocol packets as ordinary
+        // messages. Otherwise an unaccepted peer could bypass approval with NR_*.
         val normalized = NeaRerIdentity.normalize(peerId) ?: return false
         if (!TrustedPeerKeyStore.hasPinnedPeer(this, normalized)) {
             nearbyServiceBinder?.discardPendingMessages(normalized)
