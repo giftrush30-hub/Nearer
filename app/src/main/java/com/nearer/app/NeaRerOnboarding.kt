@@ -854,7 +854,7 @@ internal fun moveNeaRerOnboardingNext(
 ): NeaRerOnboardingPosition = when {
     position.page == 2 && position.questionIndex < questionCount - 1 ->
         position.copy(questionIndex = position.questionIndex + 1)
-    position.page < 4 -> position.copy(page = position.page + 1)
+    position.page < 5 -> position.copy(page = position.page + 1)
     else -> position
 }
 
