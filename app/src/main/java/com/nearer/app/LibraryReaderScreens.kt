@@ -3,6 +3,7 @@ package com.nearer.app
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
@@ -255,6 +256,10 @@ internal fun LibraryTextReaderScreen(uri: Uri, title: String, onBack: () -> Unit
     var error by remember(uri) { mutableStateOf("") }
     var searchQuery by remember(uri) { mutableStateOf("") }
     var selectedMatchIndex by remember(uri) { mutableStateOf(0) }
+    BackHandler(enabled = searchQuery.isNotBlank()) {
+        searchQuery = ""
+        selectedMatchIndex = 0
+    }
     var textLayout by remember(uri) { mutableStateOf<TextLayoutResult?>(null) }
     val scrollState = rememberScrollState()
     val matches = remember(content, searchQuery) {
