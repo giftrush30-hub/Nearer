@@ -29,10 +29,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,28 +42,55 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val database = remember(context) { LibraryDictionaryDatabase(context) }
     DisposableEffect(database) { onDispose { database.close() } }
+    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var refresh by remember { mutableStateOf(0) }
     var selectedEntry by remember { mutableStateOf<DictionaryDefinition?>(null) }
     BackHandler(enabled = selectedEntry != null) { selectedEntry = null }
     var savedNote by remember { mutableStateOf("") }
-    val results = remember(query, refresh) { database.search(query) }
+    var results by remember { mutableStateOf(emptyList<DictionaryDefinition>()) }
+    var searchLoading by remember { mutableStateOf(false) }
+    var installingPack by remember { mutableStateOf(false) }
     val saved = remember(refresh) { database.savedWords() }
     val history = remember(refresh) { database.history() }
+    val installedEntryCount = remember(refresh) { database.entryCount() }
+
+    // A large offline dictionary must never run its search or pack import on the UI thread.
+    LaunchedEffect(query, refresh) {
+        searchLoading = true
+        val found = withContext(Dispatchers.IO) { database.search(query) }
+        results = found
+        searchLoading = false
+    }
+
     val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            LibraryDictionaryPackImporter(context).import(uri)
-        }.onSuccess { count ->
-            Toast.makeText(context, "Added $count dictionary entries. Your words are ready to explore.", Toast.LENGTH_LONG).show()
-            refresh++
-        }.onFailure { Toast.makeText(context, it.message ?: "Dictionary pack could not be installed.", Toast.LENGTH_LONG).show() }
+        if (uri != null && !installingPack) {
+            installingPack = true
+            scope.launch {
+                val imported = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        LibraryDictionaryPackImporter(context).import(uri)
+                    }
+                }
+                installingPack = false
+                imported.onSuccess { count ->
+                    Toast.makeText(context, "Added $count dictionary entries. Your words are ready to explore.", Toast.LENGTH_LONG).show()
+                    refresh++
+                }.onFailure {
+                    Toast.makeText(context, it.message ?: "Dictionary pack could not be installed.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     Column(
@@ -159,13 +188,13 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                         )
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { packPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        Button(onClick = { packPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, enabled = !installingPack,
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
-                            Text("＋ Add dictionary", fontWeight = FontWeight.Bold)
+                            Text(if (installingPack) "Installing…" else "＋ Add dictionary", fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(onClick = { query = ""; refresh++ }) { Text("Clear", color = Gold) }
                     }
-                    if (database.entryCount() == 0) {
+                    if (installedEntryCount == 0) {
                         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("Your word shelves are ready", color = White, fontWeight = FontWeight.Bold)
@@ -173,13 +202,18 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                             }
                         }
                     }
+                    if (searchLoading) {
+                        Text("Searching your offline dictionary…", color = Muted, fontSize = 11.sp)
+                    }
                     if (results.isNotEmpty()) {
                         Text(if (query.isBlank()) "WORDS" else "WORDS THAT MATCH", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         results.forEach { result ->
                             Surface(color = Panel, shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.fillMaxWidth().clickable {
+                                    database.recordLookup(result.headword)
                                     selectedEntry = result
                                     savedNote = if (saved.any { it.equals(result.headword, true) }) database.savedWordNote(result.headword) else ""
+                                    refresh++
                                 }) {
                                 Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween) {
@@ -192,8 +226,8 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                                 }
                             }
                         }
-                    } else if (query.isNotBlank() && database.entryCount() > 0) {
-                        Text("No installed word begins with “$query”. Try a shorter beginning or check the spelling.", color = Muted, fontSize = 12.sp)
+                    } else if (query.isNotBlank() && installedEntryCount > 0) {
+                        Text("No matching word was found. Try another spelling or a shorter part of the word.", color = Muted, fontSize = 12.sp)
                     }
                     if (saved.isNotEmpty()) {
                         Text("MY SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -210,7 +244,30 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                     }
                     if (history.isNotEmpty()) {
                         Text("RECENTLY EXPLORED", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(history.joinToString("  ·  "), color = Muted, fontSize = 11.sp)
+                        history.forEach { word ->
+                            Surface(
+                                color = Panel,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    val exact = database.findExact(word)
+                                    if (exact != null) {
+                                        query = word
+                                        selectedEntry = exact
+                                        savedNote = database.savedWordNote(word)
+                                        refresh++
+                                    }
+                                }
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(word, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("OPEN  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                     Text("Your saved words and notes stay on this phone.", color = Muted, fontSize = 10.sp)
                 }
