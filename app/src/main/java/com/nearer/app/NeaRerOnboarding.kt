@@ -429,6 +429,22 @@ internal fun NeaRerAvatarBadge(
         }
         drawPath(hairBack, avatar.hair)
 
+        // Fine, individually placed strand highlights give each hairstyle a finished illustrated look.
+        val strandInk = hairHighlight.copy(alpha = 0.72f)
+        when (avatar.hairStyle) {
+            0, 4, 6 -> for (i in 0..4) {
+                val x = w * (0.34f + i * 0.065f)
+                drawPath(Path().apply { moveTo(x, h * (0.17f + (i % 2) * 0.012f)); cubicTo(x + w * 0.012f, h * 0.205f, x + w * 0.018f, h * 0.245f, x + w * 0.035f, h * 0.275f) }, strandInk, style = Stroke(width = w * 0.006f))
+            }
+            1, 5, 7 -> for (i in 0..5) {
+                val x = w * (0.28f + i * 0.078f)
+                drawPath(Path().apply { moveTo(x, h * 0.205f); cubicTo(x + w * 0.018f, h * 0.25f, x - w * 0.006f, h * 0.29f, x + w * 0.012f, h * 0.335f) }, strandInk.copy(alpha = 0.58f), style = Stroke(width = w * 0.005f))
+            }
+            2, 3 -> for (i in 0..6) {
+                val x = w * (0.265f + i * 0.067f)
+                drawArc(strandInk.copy(alpha = 0.58f), 205f, 82f, false, Offset(x, h * 0.115f + (i % 2) * h * 0.018f), Size(w * 0.055f, h * 0.075f), style = Stroke(width = w * 0.005f))
+            }
+        }
         // Ears sit behind the face and remain visible at the sides.
         drawOval(skinShade, Offset(w * 0.245f, h * 0.39f), Size(w * 0.12f, h * 0.17f))
         drawOval(skinShade, Offset(w * 0.635f, h * 0.39f), Size(w * 0.12f, h * 0.17f))
@@ -454,6 +470,14 @@ internal fun NeaRerAvatarBadge(
         drawOval(skinShade.copy(alpha = 0.12f), Offset(w * 0.32f, h * 0.49f), Size(w * 0.12f, h * 0.12f))
         drawOval(skinShade.copy(alpha = 0.12f), Offset(w * 0.56f, h * 0.49f), Size(w * 0.12f, h * 0.12f))
 
+        // Soft facial contour lighting adds dimension while preserving the saved face identity.
+        drawOval(skinLight.copy(alpha = 0.12f), Offset(w * 0.345f, h * 0.335f), Size(w * 0.075f, h * 0.24f))
+        drawOval(skinShade.copy(alpha = 0.10f), Offset(w * 0.585f, h * 0.365f), Size(w * 0.055f, h * 0.22f))
+        drawPath(Path().apply {
+            moveTo(w * 0.315f, h * 0.47f)
+            cubicTo(w * 0.325f, h * 0.57f, w * 0.39f, h * 0.635f, w * 0.50f, h * 0.65f)
+            cubicTo(w * 0.61f, h * 0.635f, w * 0.675f, h * 0.57f, w * 0.685f, h * 0.47f)
+        }, skinShade.copy(alpha = 0.16f), style = Stroke(width = w * 0.008f))
         // Hairline and fringe vary by the saved avatar choice.
         when (avatar.hairStyle) {
             0 -> {
@@ -687,6 +711,22 @@ internal fun NeaRerAvatarBadge(
             }, lid, style = Stroke(width = w * 0.006f))
         }
 
+        // Fine upper lashes and warm lower-lid shading improve eye definition at profile size.
+        val lash = avatar.hair.copy(alpha = 0.72f)
+        drawPath(Path().apply {
+            moveTo(w * 0.382f, h * 0.432f); quadraticTo(w * 0.43f, h * 0.397f, w * 0.478f, h * 0.432f)
+            moveTo(w * 0.522f, h * 0.432f); quadraticTo(w * 0.57f, h * 0.397f, w * 0.618f, h * 0.432f)
+        }, lash, style = Stroke(width = w * 0.009f))
+        for (i in 0..2) {
+            val dx = w * (0.397f + i * 0.018f)
+            drawLine(lash, Offset(dx, h * 0.421f), Offset(dx - w * 0.006f, h * 0.409f), w * 0.0045f)
+            val rx = w * (0.603f - i * 0.018f)
+            drawLine(lash, Offset(rx, h * 0.421f), Offset(rx + w * 0.006f, h * 0.409f), w * 0.0045f)
+        }
+        drawPath(Path().apply {
+            moveTo(w * 0.395f, h * 0.463f); quadraticTo(w * 0.43f, h * 0.474f, w * 0.465f, h * 0.463f)
+            moveTo(w * 0.535f, h * 0.463f); quadraticTo(w * 0.57f, h * 0.474f, w * 0.605f, h * 0.463f)
+        }, skinShade.copy(alpha = 0.22f), style = Stroke(width = w * 0.005f))
         // Small, distinct accessories are rendered as part of the portrait, not emoji overlays.
         when (avatar.accessory) {
             1 -> {
@@ -791,6 +831,15 @@ internal fun NeaRerAvatarBadge(
             Color(0xFFB96C70).copy(alpha = 0.30f + expression * 0.12f),
             style = Stroke(width = w * 0.008f)
         )
+        // Softly filled lips give the smile more shape than a single outline.
+        drawPath(Path().apply {
+            moveTo(w * (0.50f - smileHalfWidth), h * 0.543f)
+            cubicTo(w * 0.465f, h * 0.535f, w * 0.482f, h * 0.531f, w * 0.50f, h * 0.538f)
+            cubicTo(w * 0.518f, h * 0.531f, w * 0.535f, h * 0.535f, w * (0.50f + smileHalfWidth), h * 0.543f)
+            cubicTo(w * 0.526f, h * 0.563f, w * 0.474f, h * 0.563f, w * (0.50f - smileHalfWidth), h * 0.543f)
+            close()
+        }, Color(0xFF9C555B).copy(alpha = 0.26f + expression * 0.10f))
+        drawPath(Path().apply { moveTo(w * 0.477f, h * 0.548f); quadraticTo(w * 0.50f, h * 0.553f, w * 0.523f, h * 0.548f) }, Color(0xFFFFD6C9).copy(alpha = 0.55f), style = Stroke(width = w * 0.004f))
         // Natural smile creases, almost invisible at small sizes.
         drawPath(Path().apply {
             moveTo(w * 0.432f, h * 0.536f)
