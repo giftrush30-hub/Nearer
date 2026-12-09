@@ -566,3 +566,8 @@ The merged royal-blue/gold palette change in PR #171 replaced the original mint 
 The main app theme again uses mint as its primary accent, while retaining distinct secondary blue and gold tokens where appropriate. The shared design-system palette, Share Hub, Ludo Double Dice screen and the active Classic Ludo multiplayer panel use the actual mint token and shared midnight/panel/raised-panel surfaces. The board's traditional red, green, yellow and blue player identities and ivory track artwork remain distinct. The palette regression test asserts the original mint and navy values.
 
 This is a colour-token correction only: no navigation, screen structure, transfer logic, messaging behavior, permissions, game rules, identity, or logo assets were changed. Existing features and logo artwork remain intact.
+
+## 2026-12-09 Share file-browser fix
+- PR #638 merged to main: visible bounded file grid/list, a clear return to Share home, Receive kept inside Share, and plain-language Bluetooth/Wi-Fi/Nearby permission guidance.
+- JVM tests, Android manifest validation, and instrumentation-source compilation passed on the corrected PR head. Android lint is diagnostic and is not a clean-baseline claim.
+- Physical-phone file browsing and two-phone transfer validation remain to be completed after installing the updated APK.
