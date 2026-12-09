@@ -207,7 +207,7 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f),
                     symbol = "♫",
                     title = "Audio",
-                    subtitle = "Record and mix",
+                    subtitle = "Record and combine sounds",
                     accent = Mint,
                     onClick = { mixingAudio = true }
                 )
@@ -243,8 +243,8 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Your projects will appear here", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Start with a video, photo or recording.", color = Muted, fontSize = 12.sp)
+                            Text("Your saved work will appear here", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Start by choosing a video, photo or sound.", color = Muted, fontSize = 12.sp)
                         }
                     }
                 }
@@ -283,8 +283,8 @@ internal fun StudioWorkspaceScreen(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("More tools", color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Recording, lessons and 3D", color = Muted, fontSize = 11.sp)
+                    Text("More things you can do", color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Record sound, learn and make 3D objects", color = Muted, fontSize = 11.sp)
                 }
                 Text(if (showMoreTools) "−" else "+", color = Gold, fontSize = 24.sp)
             }
