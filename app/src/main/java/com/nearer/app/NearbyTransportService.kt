@@ -134,6 +134,13 @@ class NearbyTransportService : Service() {
         fun replayPendingMessages() {
             replayInboxEntries()
         }
+
+        /** Discard staged messages only after the encrypted inbox removal commits. */
+        fun discardPendingMessages(peerId: String): Boolean {
+            val removed = inbox.removePeer(peerId) ?: return false
+            removed.forEach { inFlightMessageIds.remove(inboxKey(it.peerId, it.messageId)) }
+            return true
+        }
     }
 
     companion object {
