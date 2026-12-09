@@ -81,6 +81,18 @@ internal object StudioMoviePlaybackAudit {
             val first = extractor.sampleTime
             if (first < 0L) return null
 
+            fun scanLastFromCurrentPosition(): Long? {
+                var last = extractor.sampleTime
+                if (last < 0L) return null
+                while (true) {
+                    extractor.advance()
+                    val next = extractor.sampleTime
+                    if (next < 0L) break
+                    last = next
+                }
+                return last
+            }
+
             // Do not walk every encoded sample just to find the final timestamp.
             // Jump to the final sync window, then inspect only the tail of the track.
             if (durationUs != null) {
@@ -88,16 +100,18 @@ internal object StudioMoviePlaybackAudit {
                     (durationUs - 1L).coerceAtLeast(0L),
                     MediaExtractor.SEEK_TO_CLOSEST_SYNC
                 )
+                val tailLast = scanLastFromCurrentPosition()
+                if (tailLast != null && tailLast >= first) return first to tailLast
             }
-            var last = extractor.sampleTime
-            if (last < 0L) return null
-            while (true) {
-                extractor.advance()
-                val next = extractor.sampleTime
-                if (next < 0L) break
-                last = next
-            }
-            return if (last >= first) first to last else null
+
+            // Some extractors expose inaccurate duration/seek metadata. Preserve
+            // compatibility by falling back to the original full scan in that case.
+            extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val fallbackFirst = extractor.sampleTime
+            val fallbackLast = scanLastFromCurrentPosition()
+            return if (fallbackFirst >= 0L && fallbackLast != null && fallbackLast >= fallbackFirst) {
+                fallbackFirst to fallbackLast
+            } else null
         } finally { extractor.release() }
     }
 
