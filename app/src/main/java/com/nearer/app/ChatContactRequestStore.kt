@@ -13,8 +13,6 @@ internal object ChatContactRequestStore {
     private const val REQUESTS_KEY = "contact_requests"
     private const val ACCEPTED_KEY = "accepted_contact_request_ids"
     private const val BLOCKED_KEY = "blocked_peer_ids"
-    private const val PEOPLE_PREFS = "nearer_people"
-    private const val PEOPLE_KEY = "saved_nearer_ids"
     private const val MAX_REQUESTS = 100
 
     fun pending(context: Context): List<ChatPrivacyPolicy.ContactRequest> =
