@@ -95,7 +95,10 @@ internal class LibraryDictionaryDatabase(context: Context) :
         // Prefer prefix matches while typing; fall back to a bounded contains-search
         // so learners can find a word even when they remember only its middle.
         val prefixMatches = readMatches("$escapedPrefix%")
-        return if (prefixMatches.isNotEmpty()) prefixMatches else readMatches("%$escapedPrefix%")
+        val results = if (prefixMatches.isNotEmpty()) prefixMatches else readMatches("%$escapedPrefix%")
+        // Keep the learner's recent-word history in sync with successful searches.
+        results.firstOrNull()?.let { recordLookup(it.headword) }
+        return results
     }
 
     fun saveWord(headword: String, note: String = "") {
