@@ -1174,7 +1174,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: "Background audio"
             exported = null
-        }.onFailure { message = "Could not access background audio: ${it.message}" }
+        }.onFailure { message = "We could not open the music file: ${it.message}" }
     }
     val additionalVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1277,7 +1277,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }.onFailure { message = "Could not add that audio lane: ${it.message ?: "unsupported audio"}" }
                 }
             } else {
-                message = "Choose an audio file such as MP3, M4A or WAV."
+                message = "Choose a sound file such as MP3, M4A or WAV."
             }
         }
     }
@@ -1321,8 +1321,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("MUSIC SOURCE NOT AVAILABLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text("Your movie and edits are still saved. Choose the music file again to reconnect it.", color = Muted, fontSize = 9.sp)
+                        Text("MUSIC FILE NOT FOUND", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Your movie and changes are safe. Choose the music file again to add it back.", color = Muted, fontSize = 9.sp)
                     }
                     Button(onClick = { audioPicker.launch(arrayOf("audio/*")) },
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {

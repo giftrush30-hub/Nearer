@@ -138,25 +138,25 @@ internal fun StudioAudioRecorderScreen(onBack: () -> Unit, onRecorded: (Uri, Str
     Column(Modifier.fillMaxSize().background(Midnight).padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (recording) "● RECORDING" else "‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = !recording, onClick = onBack).padding(vertical = 8.dp))
-            Text("VOICE RECORDER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("RECORD SOUND", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
-        Text("Capture the moment.", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Offline recording · AAC audio · Original take preserved", color = Mint, fontSize = 12.sp)
+        Text("Record a sound.", color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Record without internet · Original recording kept safe", color = Mint, fontSize = 12.sp)
 
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("MICROPHONE INPUT", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(selectedUsbInput?.productName?.toString() ?: "Phone / Android default microphone", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("CHOOSE A MICROPHONE", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(selectedUsbInput?.productName?.toString() ?: "Phone microphone", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(onClick = { selectedUsbInputId = null }, enabled = !recording && selectedUsbInputId != null, modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = if (selectedUsbInputId == null) Mint else Midnight, contentColor = if (selectedUsbInputId == null) Midnight else White)) {
                         Text("PHONE DEFAULT", fontSize = 9.sp)
                     }
                     Button(onClick = { refreshUsbInputs() }, enabled = !recording, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("RESCAN USB", fontSize = 9.sp) }
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("CHECK USB MIC", fontSize = 9.sp) }
                 }
                 if (availableUsbInputs.isEmpty()) {
-                    Text("Connect a USB microphone or USB-C audio interface. Compatible input devices will appear here.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("Connect a USB microphone or USB-C audio device. If your phone can use it, it will show here.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 } else {
                     availableUsbInputs.forEach { device ->
                         Button(onClick = { selectedUsbInputId = device.id }, enabled = !recording && StudioPlatformCompatibility.supportsUsbMediaRecorderRouting(Build.VERSION.SDK_INT), modifier = Modifier.fillMaxWidth(),
@@ -165,7 +165,7 @@ internal fun StudioAudioRecorderScreen(onBack: () -> Unit, onRecorded: (Uri, Str
                         }
                     }
                 }
-                Text(if (StudioPlatformCompatibility.supportsUsbMediaRecorderRouting(Build.VERSION.SDK_INT)) "USB routing is selected before recording starts. If Android or the adapter does not expose a usable USB input, choose Phone Default." else "Direct USB microphone routing requires Android 9 or later. On Android 8, use Phone Default.", color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
+                Text(if (StudioPlatformCompatibility.supportsUsbMediaRecorderRouting(Build.VERSION.SDK_INT)) "The USB microphone is chosen before recording starts. If it does not work, choose Phone Microphone." else "USB microphones need Android 9 or later. On Android 8, use the phone microphone.", color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
             }
         }
         Text(
@@ -181,9 +181,9 @@ internal fun StudioAudioRecorderScreen(onBack: () -> Unit, onRecorded: (Uri, Str
         }
         Surface(color = Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
             Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (recording) "● RECORDING" else "READY TO RECORD", color = if (recording) Gold else Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(if (recording) "● RECORDING" else "READY", color = if (recording) Gold else Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Text(String.format("%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60), color = White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
-                Text(if (recording) "Keep the phone steady and speak clearly." else "Use your phone microphone or a compatible connected mic.", color = Muted, fontSize = 12.sp)
+                Text(if (recording) "Keep the phone steady and speak clearly." else "Use your phone microphone or a supported microphone connected to it.", color = Muted, fontSize = 12.sp)
                 Button(onClick = {
                     if (!recording) {
                         if (!permissionGranted) permission.launch(Manifest.permission.RECORD_AUDIO)
@@ -236,12 +236,12 @@ internal fun StudioAudioRecorderScreen(onBack: () -> Unit, onRecorded: (Uri, Str
                             if (file != null && file.exists() && file.length() > 1024L) {
                                 message = "Take saved safely. Open it in the audio editor to trim and export."
                                 onRecorded(Uri.fromFile(file), file.name)
-                            } else message = "The take was too short or empty. Please record again."
+                            } else message = "The recording is too short or empty. Please try again."
                         }.onFailure {
                             runCatching { active?.release() }
                             recorder = null
                             recording = false
-                            message = "Recording could not be finalised. Please try again."
+                            message = "We could not finish saving the recording. Please try again."
                         }
                     }
                 }, modifier = Modifier.fillMaxWidth().padding(top = 24.dp), shape = RoundedCornerShape(16.dp),
@@ -354,15 +354,15 @@ internal fun StudioAudioEditorScreen(uri: Uri, title: String, onBack: () -> Unit
     Column(Modifier.fillMaxSize().background(Midnight).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("‹  STUDIO", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("AUDIO EDIT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("EDIT SOUND", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Text(title, color = White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
         AndroidView(factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = true } },
             update = { it.player = player }, modifier = Modifier.fillMaxWidth().height(150.dp))
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("TRIM YOUR AUDIO", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("PLAYHEAD  ·  ${formatStudioAudioTime(playhead)} / ${formatStudioAudioTime(durationMs)}", color = Muted, fontSize = 10.sp)
+                Text("CUT YOUR SOUND", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("POSITION  ·  ${formatStudioAudioTime(playhead)} / ${formatStudioAudioTime(durationMs)}", color = Muted, fontSize = 10.sp)
                 Slider(value = playhead.toFloat().coerceIn(0f, durationMs.toFloat().coerceAtLeast(1f)), onValueChange = { player.seekTo(it.toLong()); playhead = it.toLong() }, valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f), enabled = durationMs > 0L)
                 Text("IN  ·  ${formatStudioAudioTime(startMs)}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Slider(value = startSeconds, onValueChange = { startMs = (it * 1000f).toLong().coerceAtMost((endMs - 250L).coerceAtLeast(0L)); exportedFile = null },
@@ -372,15 +372,15 @@ internal fun StudioAudioEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                     valueRange = (startSeconds + 0.25f).coerceAtMost(durationSeconds)..durationSeconds, enabled = durationMs > 0L)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { startMs = player.currentPosition.coerceAtMost((endMs - 250L).coerceAtLeast(0L)) }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("SET IN") }
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Mint)) { Text("SET START") }
                     Button(onClick = { endMs = player.currentPosition.coerceAtLeast(startMs + 250L).coerceAtMost(durationMs) }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("SET OUT") }
+                        colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) { Text("SET END") }
                 }
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("VOCAL PRO  ·  MANUAL STUDIO CONTROLS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("VOICE TOOLS  ·  MORE CONTROLS", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text("Fine-tune the vocal finish and mastering stage. These settings are applied to the rendered copy; the original take stays untouched.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                 Text("WARMTH  ·  " + "${(vocalControls.warmth * 100).toInt()}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Slider(value = vocalControls.warmth, onValueChange = { vocalControls = vocalControls.copy(warmth = it); exportedFile = null }, valueRange = -1f..1f)

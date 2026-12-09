@@ -206,7 +206,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
             try {
                 val waveform = StudioAudioWaveformExtractor.extract(context, target.uri, target.durationMs)
                 waveformByUri[key] = waveform.peaks
-                message = "Real audio waveform generated · ${waveform.peaks.size} amplitude windows."
+                message = "Sound shape is ready · ${waveform.peaks.size} parts."
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -244,7 +244,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                 }
             }.onFailure { message = "Could not add one of the selected files: ${it.message ?: "access unavailable"}" }
         }
-        if (tracks.size >= 8) message = "Eight tracks added. Each track now has its own mix controls."
+        if (tracks.size >= 8) message = "You have added eight sounds. You can change each one on its own."
         exported = null
     }
 
@@ -389,7 +389,7 @@ internal fun StudioAudioMixerScreen(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text("Line up sound clips with the beat", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(if (currentProject.snapEnabled) "Track positions lock to the nearest grid line" else "Free positioning · no beat snapping",
+                        Text(if (currentProject.snapEnabled) "Sounds move to the nearest beat line" else "Move sounds freely · no beat lining",
                             color = Muted, fontSize = 9.sp)
                     }
                     Switch(

@@ -265,7 +265,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     )
                 }.onSuccess { markOpened(entry) }
-                    .onFailure { Toast.makeText(context, it.message ?: "Unable to open this EPUB.", Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(context, it.message ?: "We could not open this book. Check that it is a supported EPUB file, then try again.", Toast.LENGTH_LONG).show() }
             }
             entry.kind == "TEXT" && (entry.name.endsWith(".txt", true) || entry.mime == "text/plain") ->
                 readingEntry = markOpened(entry)
@@ -276,7 +276,7 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 )
             }.onSuccess { markOpened(entry) }
-                .onFailure { Toast.makeText(context, it.message ?: "No installed app could open this file.", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, it.message ?: "There is no app on your phone that can open this file.", Toast.LENGTH_LONG).show() }
         }
     }
 

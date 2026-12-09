@@ -134,7 +134,7 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
     Column(Modifier.fillMaxSize().background(Midnight).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("‹  LIBRARY", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-            Text("PDF READER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("READ PDF", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Text(title, color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2)
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.weight(1f).fillMaxWidth().pointerInput(pageIndex, pageCount, loading) {
@@ -154,7 +154,7 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
         }) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 when {
-                    loading -> Text("Rendering page…", color = Muted, modifier = Modifier.padding(30.dp))
+                    loading -> Text("Opening page…", color = Muted, modifier = Modifier.padding(30.dp))
                     error.isNotBlank() -> Text(error, color = Gold, modifier = Modifier.padding(24.dp))
                     bitmap != null -> Image(
                         bitmap!!.asImageBitmap(),
@@ -236,15 +236,15 @@ internal fun LibraryPdfReaderScreen(uri: Uri, title: String, onBack: () -> Unit)
                 readingPrefs.edit().putInt(bookmarkKey, pageIndex).apply()
             }, enabled = pageCount > 0 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
-                Text(if (bookmarkedPage == pageIndex) "BOOKMARKED" else "BOOKMARK PAGE")
+                Text(if (bookmarkedPage == pageIndex) "PAGE SAVED" else "SAVE THIS PAGE")
             }
             Button(onClick = { pageIndex = bookmarkedPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)) },
                 enabled = bookmarkedPage >= 0 && pageCount > 0 && !loading, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) {
-                Text(if (bookmarkedPage >= 0) "GO TO PAGE ${bookmarkedPage + 1}" else "NO BOOKMARK")
+                Text(if (bookmarkedPage >= 0) "OPEN PAGE ${bookmarkedPage + 1}" else "NO BOOKMARK")
             }
         }
-        Text("Your last page and one bookmark are saved on this phone. Pages are rendered locally; no PDF upload or internet connection is required.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        Text("Your last page and saved page stay on this phone. You can read this PDF without sending it online or using the internet.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
 
@@ -401,14 +401,14 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
     }
     Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("MY NOTES & BOOKMARKS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("MY NOTES & SAVED PAGES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     database.save(documentKey, locationKey, "BOOKMARK")
                     refresh++
                 }, modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
-                    Text("BOOKMARK HERE")
+                    Text("SAVE THIS PAGE")
                 }
                 Button(onClick = {
                     if (note.isNotBlank()) {
@@ -421,18 +421,18 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
                     }
                 }, enabled = note.isNotBlank(), modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) {
-                    Text(if (editingId == null) "SAVE NOTE" else "UPDATE NOTE")
+                    Text(if (editingId == null) "SAVE NOTE" else "SAVE CHANGES")
                 }
             }
             TextField(value = note, onValueChange = { note = it.take(2_000) },
-                modifier = Modifier.fillMaxWidth(), placeholder = { Text("Write a private note for this location") },
+                modifier = Modifier.fillMaxWidth(), placeholder = { Text("Write a note about this page") },
                 colors = TextFieldDefaults.colors(focusedContainerColor = Midnight, unfocusedContainerColor = Midnight,
                     focusedTextColor = White, unfocusedTextColor = White, cursorColor = Gold,
                     focusedIndicatorColor = Gold, unfocusedIndicatorColor = Midnight))
             annotations.forEach { item ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (item.kind == "BOOKMARK") "Saved bookmark" else item.body.ifBlank { "Saved ${item.kind.lowercase()}" },
+                        Text(if (item.kind == "BOOKMARK") "Saved page" else item.body.ifBlank { "Saved ${item.kind.lowercase()}" },
                             color = White, fontSize = 11.sp, modifier = Modifier.weight(1f))
                         if (item.kind == "NOTE") Text("EDIT", color = Gold, fontSize = 9.sp,
                             modifier = Modifier.clickable { editingId = item.id; note = item.body })
@@ -450,7 +450,7 @@ private fun LibraryGenericAnnotationControls(documentKey: String, locationKey: S
                 Text("Editing a saved note", color = Gold, fontSize = 10.sp,
                     modifier = Modifier.clickable { editingId = null; note = "" })
             }
-            Text("Stored privately on this phone.", color = Muted, fontSize = 9.sp)
+            Text("Saved on this phone. Only you can see it here.", color = Muted, fontSize = 9.sp)
         }
     }
 }

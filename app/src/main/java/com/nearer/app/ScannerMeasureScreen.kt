@@ -29,14 +29,14 @@ internal fun ScannerMeasureScreen(onBack: () -> Unit) {
     var result by remember { mutableStateOf<ScannerReferenceMeasurement?>(null) }
     var message by remember { mutableStateOf("Enter the reference size and both pixel widths to calculate a rough estimate.") }
     Column(Modifier.fillMaxSize().background(NeaRerPalette.Midnight).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("SPACE & MEASUREMENT", color = NeaRerPalette.Gold, fontSize = 11.sp)
+        Text("MEASURE FROM A PHOTO", color = NeaRerPalette.Gold, fontSize = 11.sp)
         Text("Reference size calculator", color = NeaRerPalette.TextPrimary, fontSize = 24.sp)
         Text("This calculator does not measure a photo automatically yet. First, use an image tool that shows pixel dimensions to measure the known object and the target object in the same photo. Enter those two pixel widths here. Keep both objects on the same flat plane.", color = NeaRerPalette.TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(referenceLength, { referenceLength = it; result = null }, label = { Text("Known reference size ($unit)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(referencePixels, { referencePixels = it; result = null }, label = { Text("Reference width in pixels") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(targetPixels, { targetPixels = it; result = null }, label = { Text("Object width in pixels") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(referenceLength, { referenceLength = it; result = null }, label = { Text("Size of the guide object ($unit)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(referencePixels, { referencePixels = it; result = null }, label = { Text("Guide object's width in the photo") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(targetPixels, { targetPixels = it; result = null }, label = { Text("Other object's width in the photo") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                 Button(onClick = { unit = when (unit) { "mm" -> "cm"; "cm" -> "m"; "m" -> "in"; else -> "mm" }; result = null }, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Midnight, contentColor = NeaRerPalette.TextPrimary)) { Text("UNIT: $unit · CHANGE") }
                 Button(onClick = {
                     result = ScannerReferenceMeasure.estimate(referenceLength.toDoubleOrNull() ?: Double.NaN, referencePixels.toDoubleOrNull() ?: Double.NaN, targetPixels.toDoubleOrNull() ?: Double.NaN, unit)
@@ -45,7 +45,7 @@ internal fun ScannerMeasureScreen(onBack: () -> Unit) {
                         ScannerHistoryStore.record(context, "space", "Photo size estimate", "%.2f %s · reference ratio".format(saved.estimatedLength, saved.unit), measurementValue = saved.estimatedLength, measurementUnit = saved.unit, quality = "Reference-based estimate", limitation = "Perspective, angle and pixel measurement can cause substantial error")
                         "Estimate calculated from your reference."
                     }
-                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("CALCULATE ESTIMATE") }
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("GET ESTIMATE") }
                 result?.let {
                     Text("Estimated width: %.2f %s".format(it.estimatedLength, it.unit), color = NeaRerPalette.Gold, fontSize = 20.sp)
                 }
@@ -53,6 +53,6 @@ internal fun ScannerMeasureScreen(onBack: () -> Unit) {
             }
         }
         Text("This is only a calculator for manually measured pixel widths. NeaRer does not select the photo or find its edges automatically yet. Camera angle, perspective, curved surfaces and inaccurate pixel counts can cause large errors.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK TO SCANNERS") }
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Panel, contentColor = NeaRerPalette.TextPrimary)) { Text("BACK TO CHECKS") }
     }
 }
