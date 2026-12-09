@@ -142,13 +142,13 @@ internal fun PremiumChatsScreen(
     pendingDeleteForEveryone?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteForEveryone = null },
-            title = { Text("Delete for everyone?") },
-            text = { Text("This removes the message from both phones after the other phone receives the deletion. Only delivered messages can be recalled.") },
+            title = { Text("Delete for both of you?") },
+            text = { Text("This removes the message from both phones after the other phone gets the request. You can only take back messages that were delivered.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (onDeleteMessageForEveryone(target.id) && replyingTo?.id == target.id) replyingTo = null
                     pendingDeleteForEveryone = null
-                }) { Text("Delete for everyone", color = Color(0xFFE6A0A0)) }
+                }) { Text("Delete for both of you", color = Color(0xFFE6A0A0)) }
             },
             dismissButton = { TextButton(onClick = { pendingDeleteForEveryone = null }) { Text("Cancel") } }
         )
@@ -157,7 +157,7 @@ internal fun PremiumChatsScreen(
         AlertDialog(
             onDismissRequest = { pendingDeleteMessage = null },
             title = { Text("Delete this message?") },
-            text = { Text("This removes the message from this phone only. It will still remain on the other person's phone.") },
+            text = { Text("This removes the message from your phone only. The other person will still have it.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (onDeleteMessage(target.id) && replyingTo?.id == target.id) replyingTo = null
@@ -166,7 +166,7 @@ internal fun PremiumChatsScreen(
                         onDraftChange("")
                     }
                     pendingDeleteMessage = null
-                }) { Text("Delete for me", color = Color(0xFFE6A0A0)) }
+                }) { Text("Delete from my phone", color = Color(0xFFE6A0A0)) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteMessage = null }) { Text("Cancel") }
@@ -222,7 +222,7 @@ internal fun PremiumChatsScreen(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Read receipts", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (readReceiptsEnabled) "Show when you have read a message." else "Read receipts are turned off.",
+                        if (readReceiptsEnabled) "Show when you have read a message." else "Show when messages are read are turned off.",
                         color = Muted, fontSize = 12.sp
                     )
                 }
@@ -406,7 +406,7 @@ internal fun PremiumChatsScreen(
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text("✦", color = Gold, fontSize = 25.sp)
-                                Text(if (selectedRecipientUnavailable) "Conversation saved on this phone" else "A fresh conversation", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(if (selectedRecipientUnavailable) "This chat is saved on your phone" else "Start a new chat", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     when {
                                         selectedRecipientUnavailable -> "This person is offline. Your previous messages remain available here; reconnect when they are nearby to continue."
@@ -519,7 +519,7 @@ internal fun PremiumChatsScreen(
                                                             )
                                                         ) {
                                                             DropdownMenuItem(
-                                                                text = { Text("Delete for everyone") },
+                                                                text = { Text("Delete for both of you") },
                                                                 onClick = {
                                                                     pendingDeleteForEveryone = message
                                                                     expandedMessageActions = null
@@ -527,7 +527,7 @@ internal fun PremiumChatsScreen(
                                                             )
                                                         }
                                                         DropdownMenuItem(
-                                                            text = { Text("Delete for me") },
+                                                            text = { Text("Delete from my phone") },
                                                             onClick = {
                                                                 expandedMessageActions = null
                                                                 pendingDeleteMessage = message
