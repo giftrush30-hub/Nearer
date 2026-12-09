@@ -73,6 +73,38 @@ internal object StudioCompositorLayoutPlanner {
     }
 }
 
+/** Timeline interval in which a visual input is allowed to contribute pixels. */
+internal data class StudioCompositorVisibilityWindow(
+    val startUs: Long,
+    val endUs: Long
+)
+
+/** Pure visibility calculation shared by preview/export compositor settings and JVM tests. */
+internal object StudioCompositorVisibilityPlanner {
+    fun isVisible(presentationTimeUs: Long, window: StudioCompositorVisibilityWindow): Boolean =
+        presentationTimeUs >= window.startUs && presentationTimeUs < window.endUs
+
+    fun alphaAt(
+        inputId: Int,
+        presentationTimeUs: Long,
+        windowsByInputId: Map<Int, StudioCompositorVisibilityWindow>
+    ): Float {
+        val window = windowsByInputId[inputId] ?: return 1f
+        return if (isVisible(presentationTimeUs, window)) 1f else 0f
+    }
+
+    fun validate(windowsByInputId: Map<Int, StudioCompositorVisibilityWindow>): List<String> {
+        val errors = mutableListOf<String>()
+        windowsByInputId.forEach { (inputId, window) ->
+            if (inputId < 0) errors += "Visibility input IDs must be non-negative."
+            if (window.startUs < 0L || window.endUs <= window.startUs) {
+                errors += "Input $inputId has an invalid visibility interval."
+            }
+        }
+        return errors.distinct()
+    }
+}
+
 /**
  * Media3 adapter for per-sequence placement, scale, rotation and alpha.
  * It does not claim to implement non-source-over blend modes or masks.
@@ -87,7 +119,8 @@ internal class StudioMedia3VideoCompositorSettings(
     layouts: List<StudioCompositorLayerLayout>,
     private val fallbackOutputSize: Size = Size(1920, 1080),
     private val crossfadeTransitions: List<StudioCrossfadeTransitionWindow> = emptyList(),
-    private val blendModeCodes: Map<Int, Int> = emptyMap()
+    private val blendModeCodes: Map<Int, Int> = emptyMap(),
+    private val visibilityWindowsByInputId: Map<Int, StudioCompositorVisibilityWindow> = emptyMap()
 ) : VideoCompositorSettings, StudioGpuMedia3BlendModeSettings {
     private val compilation = StudioCompositorLayoutPlanner.plan(layouts)
     private val byInputId = compilation.placements.associateBy { it.inputId }
@@ -100,6 +133,9 @@ internal class StudioMedia3VideoCompositorSettings(
             "Output dimensions must be positive."
         }
         require(blendModeCodes.keys.all { it >= 0 }) { "Blend-mode input IDs must be non-negative." }
+        require(StudioCompositorVisibilityPlanner.validate(visibilityWindowsByInputId).isEmpty()) {
+            StudioCompositorVisibilityPlanner.validate(visibilityWindowsByInputId).joinToString(" ")
+        }
         require(blendModeCodes.values.all {
             it in StudioGpuBlendShaderProgram.MODE_NORMAL..StudioGpuBlendShaderProgram.MODE_LIGHTEN
         }) { "A composition contains an unsupported GPU blend mode." }
@@ -115,8 +151,11 @@ internal class StudioMedia3VideoCompositorSettings(
         val transitionAlpha = StudioCrossfadeCompositionPlanner.alphaAt(
             inputId, presentationTimeUs, crossfadeTransitions
         )
+        val visibilityAlpha = StudioCompositorVisibilityPlanner.alphaAt(
+            inputId, presentationTimeUs, visibilityWindowsByInputId
+        )
         val builder = StaticOverlaySettings.Builder()
-            .setAlphaScale((placement?.opacity ?: 1f) * transitionAlpha)
+            .setAlphaScale((placement?.opacity ?: 1f) * transitionAlpha * visibilityAlpha)
         if (placement != null) {
             builder
                 .setOverlayFrameAnchor(0f, 0f)
