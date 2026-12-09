@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +71,14 @@ internal fun FileHubWorkspaceScreen(onBack: () -> Unit) {
     var refreshKey by remember { mutableStateOf(0) }
     var transferStatus by remember { mutableStateOf("") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    BackHandler(enabled = stack.size > 1) {
+        if (stack.size > 1) {
+            stack.removeAt(stack.lastIndex)
+            query = ""
+            refreshKey++
+        }
+    }
 
     fun openTree(uri: Uri) {
         val root = DocumentFile.fromTreeUri(context, uri) ?: return

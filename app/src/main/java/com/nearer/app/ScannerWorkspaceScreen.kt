@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,21 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     var showMeasureScanner by remember { mutableStateOf(false) }
     var showObservationScanner by remember { mutableStateOf(false) }
     val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
+
+    BackHandler(enabled = showDocumentCapture || showSoundScanner || showColorScanner || showCodeReader ||
+        showMotionScanner || showMeasureScanner || showObservationScanner || showHealthScanner || selectedDepartmentId != null) {
+        when {
+            showDocumentCapture -> showDocumentCapture = false
+            showSoundScanner -> showSoundScanner = false
+            showColorScanner -> showColorScanner = false
+            showCodeReader -> showCodeReader = false
+            showMotionScanner -> showMotionScanner = false
+            showMeasureScanner -> showMeasureScanner = false
+            showObservationScanner -> showObservationScanner = false
+            showHealthScanner -> showHealthScanner = false
+            selectedDepartmentId != null -> selectedDepartmentId = null
+        }
+    }
 
     LaunchedEffect(showDocumentCapture, showSoundScanner, showColorScanner, showCodeReader, showMotionScanner, showMeasureScanner, showObservationScanner, showHealthScanner) {
         if (!showDocumentCapture && !showSoundScanner && !showColorScanner && !showCodeReader && !showMotionScanner && !showMeasureScanner && !showObservationScanner && !showHealthScanner) {

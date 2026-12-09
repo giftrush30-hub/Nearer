@@ -9,6 +9,7 @@ import android.net.Uri
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -179,6 +180,10 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
         editingDraftId = null
         photoMessage = ""
         showEditor = false
+    }
+
+    BackHandler(enabled = showEditor) {
+        resetEditor()
     }
 
     fun nextDraftId(): Long = maxOf(System.currentTimeMillis(), (drafts.maxOfOrNull { it.id } ?: 0L) + 1L)

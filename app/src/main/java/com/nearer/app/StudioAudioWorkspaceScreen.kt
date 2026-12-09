@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Build
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -96,10 +97,18 @@ internal fun StudioAudioRecorderScreen(onBack: () -> Unit, onRecorded: (Uri, Str
         audioManager?.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED)?.equals("true", ignoreCase = true) == true
     }
     var showPitchMonitor by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showPitchMonitor) {
+        showPitchMonitor = false
+    }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recording by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf("Record voice, narration, music ideas or sound effects. Everything stays on this phone.") }
+
+    BackHandler(enabled = recording) {
+        message = "Recording is active. Stop and save your take before leaving Studio."
+    }
     var output by remember { mutableStateOf<File?>(null) }
     var permissionGranted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

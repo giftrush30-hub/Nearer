@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -204,6 +205,14 @@ internal fun NeaRerShareHub(
     var showReceiveScreen by remember { mutableStateOf(false) }
     var advancedTool by remember { mutableStateOf<ShareAdvancedTool?>(null) }
     val selectedAdvancedTool = if (openSendSession != null) ShareAdvancedTool.COMPUTER else advancedTool
+
+    BackHandler(enabled = showReceiveScreen || (openSendSession == null && (advancedTool != null || showMoreShareTools))) {
+        when {
+            showReceiveScreen -> showReceiveScreen = false
+            openSendSession == null && advancedTool != null -> advancedTool = null
+            openSendSession == null && showMoreShareTools -> showMoreShareTools = false
+        }
+    }
     val filteredApps = remember(apps, search) {
         apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
     }

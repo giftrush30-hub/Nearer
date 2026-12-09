@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -82,6 +83,10 @@ internal fun PremiumChatsScreen(
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
 ) {
+    BackHandler(enabled = selectedMeshRecipientId != null) {
+        onBackToInbox()
+    }
+
     if (selectedMeshRecipientId == null && !chatReady) {
         PremiumChatsInboxScreen(
             meshRecipients = meshRecipients,
