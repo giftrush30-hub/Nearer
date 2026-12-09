@@ -5801,14 +5801,12 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "People") {
-                PeopleScreen(
-                    meshRecipients = meshRecipients,
-                    hybridPeers = hybridPeers,
-                    scanning = scanning,
-                    onSelectMeshRecipient = onSelectMeshRecipient,
-                    onOpenChat = { selectedTab = "Chats" },
-                    onFindNearby = onFindNearby,
-                    onConnectNearby = onHybridConnect
+                NeaRerComingSoonScreen(
+                    title = "People",
+                    subtitle = "Your people, brought together.",
+                    description = "The separate People directory is being prepared. You can still discover nearby NeaRer users from the single Nearby space on Home and open conversations from Chats.",
+                    highlights = listOf("Nearby NeaRer discovery", "Recognised profiles and NeaRer IDs", "People directory and contact discovery"),
+                    onBack = { returnToPreviousDepartment() }
                 )
             }
 
