@@ -164,21 +164,21 @@ internal fun PeopleScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("YOUR CONTACTS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Text("Find your people", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Connect by NeaRer ID, trusted nearby devices or your phone contacts.", color = Muted, fontSize = 13.sp)
+            Text("Find people using their NeaRer ID, nearby phones or your phone contacts.", color = Muted, fontSize = 13.sp)
         }
 
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("FIND SOMEONE NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Discover NeaRer users around you. Previously trusted devices can reconnect when they are nearby and available.", color = White, fontSize = 13.sp, lineHeight = 19.sp)
+                Text("Find NeaRer users close to you. Phones you have connected to before can connect again when they are nearby.", color = White, fontSize = 13.sp, lineHeight = 19.sp)
                 Button(onClick = onFindNearby, modifier = Modifier.fillMaxWidth().height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight),
                     shape = RoundedCornerShape(14.dp)) {
                     Text(if (scanning) "Searching nearby…" else "Find people nearby", fontWeight = FontWeight.Bold)
                 }
-                if (scanning) Text("NeaRer is looking for nearby devices. Keep Bluetooth and Wi-Fi available.", color = Muted, fontSize = 10.sp)
+                if (scanning) Text("NeaRer is looking for nearby phones. Keep Bluetooth and Wi-Fi turned on.", color = Muted, fontSize = 10.sp)
             }
         }
 
@@ -195,7 +195,7 @@ internal fun PeopleScreen(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(peerName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Nearby · not yet connected", color = Muted, fontSize = 10.sp)
+                                Text("Nearby · not connected yet", color = Muted, fontSize = 10.sp)
                             }
                             Text("Connect", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable { onConnectNearby(endpointId) }.padding(7.dp))
@@ -207,7 +207,7 @@ internal fun PeopleScreen(
 
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(if (selectedContactForLink == null) "ADD BY NEARER ID" else "LINK ID TO ${selectedContactForLink?.name?.uppercase()}", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(if (selectedContactForLink == null) "ADD BY NEARER ID" else "ADD ID FOR ${selectedContactForLink?.name?.uppercase()}", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 OutlinedTextField(
                     value = idDraft,
                     onValueChange = { idDraft = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(15) },
@@ -220,7 +220,7 @@ internal fun PeopleScreen(
                 Button(onClick = ::saveId, enabled = idDraft.isNotBlank(), modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
                     shape = RoundedCornerShape(14.dp)) { Text("Save NeaRer ID", fontWeight = FontWeight.Bold) }
-                Text("Saving an ID does not create an internet lookup or force a connection. It lets you keep the identity ready for nearby discovery.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Saving an ID does not search the internet or connect you to that person. It helps NeaRer find them when they are nearby.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
 
@@ -238,7 +238,7 @@ internal fun PeopleScreen(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("NeaRer ${id.takeLast(4)}", color = White, fontWeight = FontWeight.Bold)
-                                Text(if (recipient != null) "Trusted · available nearby" else "Saved · waiting to be discovered", color = Muted, fontSize = 10.sp)
+                                Text(if (recipient != null) "Connected before · nearby now" else "Saved · not found nearby yet", color = Muted, fontSize = 10.sp)
                             }
                             if (recipient != null) {
                                 Text("Chat", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
@@ -313,7 +313,7 @@ internal fun PeopleScreen(
                 }
             } else if (!hasContactsPermission) {
                 Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                    Text("Allow access to browse your phone contacts. NeaRer will not upload your address book.", color = Muted, fontSize = 12.sp,
+                    Text("Allow NeaRer to show your phone contacts. Your contacts will not be sent online.", color = Muted, fontSize = 12.sp,
                         modifier = Modifier.padding(14.dp))
                 }
             } else {
@@ -335,7 +335,7 @@ internal fun PeopleScreen(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(person.displayName, color = White, fontWeight = FontWeight.Bold)
-                                Text(if (person.isDirect) "Direct connection" else "Mesh · ${person.hopCount} relay(s)", color = Muted, fontSize = 10.sp)
+                                Text(if (person.isDirect) "Connected directly" else "Sent through ${person.hopCount} other phone(s)", color = Muted, fontSize = 10.sp)
                             }
                             Text("Message  ›", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
