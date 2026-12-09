@@ -150,7 +150,11 @@ internal fun NeaRerHomeScreen(
                 "Business" to "Tools for businesses",
                 "Wallet" to "Payments and money tools",
                 "Academy" to "Guided learning",
-                "Directory" to "Places and communities"
+                "Directory" to "Places and communities",
+            "People" to "A separate people directory",
+            "File Hub" to "A dedicated file organisation space",
+            "Flash" to "Quick nearby signals",
+            "Community" to "Groups and community spaces"
             ).forEach { (name, description) ->
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
