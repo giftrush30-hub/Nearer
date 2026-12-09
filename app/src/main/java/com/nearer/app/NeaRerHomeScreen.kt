@@ -58,7 +58,7 @@ internal fun NeaRerHomeScreen(
                     .padding(3.dp),
                 contentAlignment = Alignment.Center
             ) {
-                NeaRerAvatarBadge(avatarId, Modifier.size(56.dp), animateMotion = true)
+                Text(displayName.trim().firstOrNull()?.uppercase() ?: "N", color = NeaRerPalette.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("YOUR NEARER SPACE", color = NeaRerPalette.Gold, fontSize = 10.sp,
