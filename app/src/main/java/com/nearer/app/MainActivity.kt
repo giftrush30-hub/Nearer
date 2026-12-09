@@ -95,6 +95,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -142,7 +143,8 @@ private data class InitialPreferences(
     val displayName: String,
     val onboardingComplete: Boolean,
     val profileAvatarId: String,
-    val profilePhotoPath: String?
+    val profilePhotoPath: String?,
+    val meshRelayEnabled: Boolean
 )
 
 @Composable
@@ -212,7 +214,18 @@ class MainActivity : ComponentActivity() {
             local.attachWifiDirectUiListener(wifiDirectUiListener)
             local.startWifiDirect()
             runCatching { nearbyTransport?.setDisplayName(displayName) }
-            runCatching { nearbyTransport?.setMeshTransitEnabled(false) }
+            val relayRequested = meshRelayEnabled
+            // The nearby service may still be binding while startup preferences load.
+            // A missing transport is not a failed safety check: preserve the user's
+            // saved opt-in and let the service-connection callback restore it once ready.
+            nearbyTransport?.let { transport ->
+                val relayReady = runCatching { transport.setMeshTransitEnabled(relayRequested) }.getOrDefault(false)
+                if (MeshRelayParticipationPolicy.shouldClearSavedOptIn(relayRequested, true, relayReady)) {
+                    meshRelayEnabled = false
+                    getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
+                    statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
+                }
+            }
             runCatching { restoreReceivedFiles() }
             reconcileNearbyStateAfterServiceAttach()
             startAlwaysReadyDiscovery()
@@ -1001,7 +1014,6 @@ class MainActivity : ComponentActivity() {
         // A previous fatal crash must be shown before we start normal services or restore UI state.
         ultraSpeedRestartRequired = false
         nearbyTransport = null
-        meshRelayEnabled = false
         lifecycleScope.launch {
             val bootstrap = try {
                 withContext(Dispatchers.IO) {
@@ -1011,7 +1023,6 @@ class MainActivity : ComponentActivity() {
                         null to crashReport
                     } else {
                         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                        preferences.edit().putBoolean("mesh_relay_enabled", false).apply()
                         val initial = InitialPreferences(
                             ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                             readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
@@ -1019,7 +1030,8 @@ class MainActivity : ComponentActivity() {
                                 ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
                             onboardingComplete = preferences.getBoolean("onboarding_complete", false),
                             profileAvatarId = preferences.getString("profile_avatar_id", "orbit") ?: "orbit",
-                            profilePhotoPath = preferences.getString("profile_photo_path", null)
+                            profilePhotoPath = preferences.getString("profile_photo_path", null),
+                            meshRelayEnabled = preferences.getBoolean("mesh_relay_enabled", false)
                         )
                         initial to null
                     }
@@ -1048,6 +1060,18 @@ class MainActivity : ComponentActivity() {
             onboardingComplete = initial.onboardingComplete
             profileAvatarId = initial.profileAvatarId
             profilePhotoPath = initial.profilePhotoPath
+            meshRelayEnabled = initial.meshRelayEnabled
+            val relayRequested = meshRelayEnabled
+            // Do not erase a saved opt-in merely because the nearby service has not
+            // finished binding. The service-connection callback applies it when ready.
+            nearbyTransport?.let { transport ->
+                val relayReady = runCatching { transport.setMeshTransitEnabled(relayRequested) }.getOrDefault(false)
+                if (MeshRelayParticipationPolicy.shouldClearSavedOptIn(relayRequested, true, relayReady)) {
+                    meshRelayEnabled = false
+                    getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
+                    statusMessage = "Saved relay preference was paused because this phone could not verify its protected route history."
+                }
+            }
             runCatching { nearbyTransport?.setDisplayName(displayName) }
 
             traceStartupSection("NeaRer.restoreLocalData") {
@@ -1629,12 +1653,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateMeshRelayEnabled(enabled: Boolean) {
-        // Keep transit disabled until the explicit relay-consent onboarding and
-        // safety gates are shipped. The transport also enforces this default.
-        meshRelayEnabled = false
-        nearbyTransport?.setMeshTransitEnabled(false)
-        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().putBoolean("mesh_relay_enabled", false).apply()
-        statusMessage = "Community relay is paused. This phone will not store or forward other people's mesh messages."
+        val transport = nearbyTransport
+        if (enabled && transport == null) {
+            meshRelayEnabled = false
+            statusMessage = "Nearby service is not ready yet. Try enabling relay again when NeaRer is connected."
+            return
+        }
+        val accepted = transport?.setMeshTransitEnabled(enabled) ?: !enabled
+        meshRelayEnabled = enabled && accepted
+        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putBoolean("mesh_relay_enabled", meshRelayEnabled).apply()
+        statusMessage = when {
+            enabled && !accepted -> "Relay could not start because its protected route history failed a safety check. Direct nearby chat is still available."
+            enabled -> "Community relay is on. This phone may temporarily store encrypted messages and pass them to their next nearby phone."
+            else -> "Community relay is off. This phone will no longer accept or forward other people's messages."
+        }
     }
 
     private fun storeProfilePhotoOnDisk(uri: Uri): String? {
@@ -6608,7 +6641,15 @@ private fun NeaRerHome(
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("CONNECTION & PRIVACY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("Direct nearby chat is available after both phones approve a connection. Multi-hop relay remains paused while secure recipient routing is developed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("Direct nearby chat is available after both phones approve a connection. You can choose whether this phone helps other people’s encrypted messages travel through nearby phones.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Help relay nearby messages", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (meshRelayEnabled) "Relay is on for this phone." else "Relay is off. Your own direct chats still work.", color = Muted, fontSize = 11.sp)
+                            }
+                            Switch(checked = meshRelayEnabled, onCheckedChange = onMeshRelayChange)
+                        }
+                        Text("When on, NeaRer may keep a temporary encrypted copy for delivery and use Bluetooth or nearby Wi-Fi to pass it along. Only the intended recipient can read the message. Relaying can use battery; turn it off whenever you want.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
             }
