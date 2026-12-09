@@ -21,12 +21,14 @@ class ChatContactRequestStoreTest {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE).edit().clear().commit()
+        clearPeerPins()
         pin(PEER)
     }
 
     @After fun tearDown() {
         context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE).edit().clear().commit()
+        clearPeerPins()
     }
 
     @Test fun upsertRequiresPinnedIdentityAndSanitizesDisplayName() {
@@ -88,6 +90,14 @@ class ChatContactRequestStoreTest {
         assertFalse(ChatContactRequestStore.shouldCreateRequest(context, "endpoint-session"))
         assertFalse(ChatContactRequestStore.shouldCreateRequest(context, "23456789ABCI"))
         assertNull(ChatContactRequestStore.upsert(context, "endpoint-session", "Unknown"))
+    }
+
+    private fun clearPeerPins() {
+        context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .remove("nearby_peer_key_pins")
+            .remove("nearby_peer_encryption_key_pins")
+            .remove("nearby_peer_binding_sequences")
+            .commit()
     }
 
     private fun pin(id: String) {
