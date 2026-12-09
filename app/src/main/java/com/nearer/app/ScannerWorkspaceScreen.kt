@@ -61,7 +61,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
     val selected = ScannerCatalog.findDepartment(selectedDepartmentId.orEmpty())
 
     BackHandler(enabled = showDocumentCapture || showSoundScanner || showColorScanner || showCodeReader ||
-        showMotionScanner || showMeasureScanner || showObservationScanner || showHealthScanner || selectedDepartmentId != null) {
+        showMotionScanner || showMeasureScanner || showObservationScanner || showHealthScanner || selectedDepartmentId != null || search.isNotBlank()) {
         when {
             showDocumentCapture -> showDocumentCapture = false
             showSoundScanner -> showSoundScanner = false
@@ -72,6 +72,7 @@ internal fun ScannerWorkspaceScreen(onBack: () -> Unit) {
             showObservationScanner -> showObservationScanner = false
             showHealthScanner -> showHealthScanner = false
             selectedDepartmentId != null -> selectedDepartmentId = null
+            search.isNotBlank() -> search = ""
         }
     }
 
