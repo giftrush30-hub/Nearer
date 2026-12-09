@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -66,6 +67,10 @@ internal fun PeopleScreen(
     val linkedContactIds = remember { mutableStateMapOf<String, String>() }
     var selectedContactForLink by remember { mutableStateOf<LocalPhoneContact?>(null) }
     var idDraft by remember { mutableStateOf("") }
+    BackHandler(enabled = selectedContactForLink != null) {
+        selectedContactForLink = null
+        idDraft = ""
+    }
     var search by remember { mutableStateOf("") }
     var loadingContacts by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Your address book stays on this phone. NeaRer IDs can be linked when someone shares theirs with you.") }
