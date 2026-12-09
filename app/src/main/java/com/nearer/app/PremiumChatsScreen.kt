@@ -854,7 +854,18 @@ private fun PremiumChatsInboxScreen(
                             }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(displayName, color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(displayName, modifier = Modifier.weight(1f, fill = false), color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (id in pinnedIds) {
+                                    Text("★", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) {
+                                    Text("♥", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                             Text(
                                 latest?.body?.take(62) ?: if (recipient?.isDirect == true) "Nearby and ready to chat" else if (recipient != null) "Reachable through nearby helpers" else "Previous conversation · reconnect when nearby",
                                 color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
