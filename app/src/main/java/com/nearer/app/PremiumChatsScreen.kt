@@ -189,8 +189,8 @@ internal fun PremiumChatsScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("‹  All chats", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clickable(onClick = onBackToInbox).padding(vertical = 5.dp))
-            Text("Chats", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Text("Your private conversation", color = Muted, fontSize = 13.sp)
+            Text("Conversation", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Your messages, together in one place.", color = Muted, fontSize = 13.sp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -290,8 +290,8 @@ internal fun PremiumChatsScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("PRIVATE CHAT", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Text(activeName ?: "Choose a nearby recipient", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("CHAT WITH", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text(activeName ?: "Choose a nearby person", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                     Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
                         Text(
@@ -308,7 +308,7 @@ internal fun PremiumChatsScreen(
 
                 if (meshRecipients.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("SEND TO A TRUSTED RECIPIENT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("SWITCH PERSON", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Surface(
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
                                 recipientMenuExpanded = true
@@ -322,17 +322,8 @@ internal fun PremiumChatsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(activeName ?: "Choose a person", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        when {
-                                            selectedRecipientUnavailable -> "Route unavailable · waiting for a path"
-                                            selectedRecipient == null -> "Select someone you have securely paired with"
-                                            selectedRecipient.isDirect -> "Direct nearby connection"
-                                            else -> "Through ${selectedRecipient.hopCount} trusted nearby helper(s)"
-                                        },
-                                        color = Muted,
-                                        fontSize = 10.sp
-                                    )
+                                    Text("Choose another trusted contact", color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Your current conversation stays selected until you choose someone else.", color = Muted, fontSize = 10.sp)
                                 }
                                 Text("⌄", color = NeaRerPalette.Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
@@ -936,7 +927,6 @@ private fun PremiumChatsInboxScreen(
                                     }
                                 }
                             }
-                            Text("›", color = NeaRerPalette.Mint, fontSize = 21.sp)
                         }
                     }
                 }
