@@ -123,6 +123,13 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
         matchesSearch && matchesFilter
     }
 
+    // On the catalogue, Back first clears temporary search and category filtering.
+    // Keep editor dismissal higher priority so unsaved form work is handled first.
+    BackHandler(enabled = !showEditor && (searchQuery.isNotBlank() || catalogueFilter != "ALL")) {
+        searchQuery = ""
+        catalogueFilter = "ALL"
+    }
+
     fun editDraft(draft: BusinessDraft) {
         editingDraftId = draft.id
         title = draft.title
