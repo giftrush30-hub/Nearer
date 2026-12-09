@@ -1139,6 +1139,62 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             exported = null
         }.onFailure { message = "Could not access background audio: ${it.message}" }
     }
+    val additionalVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                .onFailure { message = "Could not keep access to that video: ${it.message}" }
+            if (runCatching { context.contentResolver.getType(uri).orEmpty().startsWith("video/") }.getOrDefault(false)) {
+                exportScope.launch {
+                    runCatching {
+                        require(multiTrackProject.tracks.count { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" } < StudioMultiTrackVideoLanePlanner.MAX_SECONDARY_LANES) {
+                            "A movie can have up to eight extra video rows."
+                        }
+                        require(multiTrackProject.tracks.filter { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" }.sumOf { it.items.size } < StudioMultiTrackVideoLanePlanner.MAX_ITEMS) {
+                            "This movie already has the maximum number of extra video clips."
+                        }
+                        val durationMs = withContext(Dispatchers.IO) {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(context, uri)
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                                    ?: error("Could not read the video duration.")
+                            } finally { runCatching { retriever.release() } }
+                        }
+                        require(durationMs > 500L) { "The selected video is too short or could not be read." }
+                        val name = withContext(Dispatchers.IO) {
+                            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            }
+                        } ?: "Overlay video"
+                        val lane = StudioTimelineTrack(
+                            id = "video-overlay-${UUID.randomUUID()}",
+                            name = name.take(80).ifBlank { "Extra video" },
+                            kind = StudioTrackKind.VIDEO,
+                            items = listOf(StudioTimelineItem(
+                                id = "video-item-${UUID.randomUUID()}",
+                                sourceUri = uri.toString(),
+                                timelineStartMs = 0L,
+                                sourceInMs = 0L,
+                                sourceOutMs = durationMs
+                            ))
+                        )
+                        val updated = multiTrackProject.copy(
+                            tracks = multiTrackProject.tracks + lane,
+                            durationMs = maxOf(multiTrackProject.durationMs, durationMs)
+                        )
+                        require(withContext(Dispatchers.IO) { multiTrackStore.write(updated) }) {
+                            "The extra video row could not be saved on this phone."
+                        }
+                        multiTrackProject = updated
+                        exported = null
+                        message = "Added $name as an extra video row. It is saved; layered preview and final export are still being connected."
+                    }.onFailure { message = "Could not add that extra video row: ${it.message ?: "unsupported video"}" }
+                }
+            } else {
+                message = "Choose a video file such as MP4 or MOV."
+            }
+        }
+    }
     val additionalAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -2228,6 +2284,79 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = clips.size < 12 && !videoTrackLocked, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)) {
                     Text("＋  Add photos", fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = { additionalVideoPicker.launch(arrayOf("video/*")) },
+                    enabled = !videoTrackLocked && multiTrackProject.tracks.count { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" } < StudioMultiTrackVideoLanePlanner.MAX_SECONDARY_LANES,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                ) { Text("＋  Add an extra video row", fontWeight = FontWeight.Bold) }
+                multiTrackProject.tracks.filter { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" }.forEach { overlayTrack ->
+                    val overlayItem = overlayTrack.items.singleOrNull()
+                    Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(overlayTrack.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Extra video row · saved on this phone", color = Mint, fontSize = 9.sp)
+                                }
+                                Text("REMOVE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        val updated = multiTrackProject.copy(tracks = multiTrackProject.tracks.filterNot { it.id == overlayTrack.id })
+                                        multiTrackProject = updated
+                                        exportScope.launch {
+                                            if (!withContext(Dispatchers.IO) { multiTrackStore.write(updated) }) {
+                                                message = "The extra video row could not be removed from the saved project."
+                                            }
+                                        }
+                                        exported = null
+                                    }.padding(6.dp))
+                            }
+                            if (overlayItem != null) {
+                                val maxStart = maxOf(multiTrackProject.durationMs, overlayItem.timelineEndMs).coerceAtLeast(overlayItem.durationMs)
+                                Text("START · ${formatStudioTimelineTime(overlayItem.timelineStartMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Slider(
+                                    value = overlayItem.timelineStartMs.toFloat(),
+                                    onValueChange = { value ->
+                                        val moved = overlayItem.copy(timelineStartMs = value.toLong().coerceAtLeast(0L))
+                                        multiTrackProject = multiTrackProject.copy(
+                                            tracks = multiTrackProject.tracks.map { track ->
+                                                if (track.id == overlayTrack.id) track.copy(items = listOf(moved)) else track
+                                            },
+                                            durationMs = maxOf(multiTrackProject.durationMs, moved.timelineEndMs)
+                                        )
+                                        exported = null
+                                    },
+                                    valueRange = 0f..maxStart.coerceAtMost(600_000L).toFloat(),
+                                    enabled = !videoTrackLocked
+                                )
+                                Text("OPACITY · ${(overlayItem.opacity * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Slider(
+                                    value = overlayItem.opacity,
+                                    onValueChange = { value ->
+                                        val changed = overlayItem.copy(opacity = value.coerceIn(0f, 1f))
+                                        multiTrackProject = multiTrackProject.copy(tracks = multiTrackProject.tracks.map { track ->
+                                            if (track.id == overlayTrack.id) track.copy(items = listOf(changed)) else track
+                                        })
+                                        exported = null
+                                    },
+                                    onValueChangeFinished = {
+                                        val snapshot = multiTrackProject
+                                        exportScope.launch {
+                                            if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) {
+                                                message = "The extra video row adjustment could not be saved."
+                                            }
+                                        }
+                                    },
+                                    valueRange = 0f..1f,
+                                    enabled = !videoTrackLocked
+                                )
+                                Text("These clips are saved, but the layered preview and finished-movie export are not enabled yet.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                            } else {
+                                Text("This row needs one video clip before it can be edited.", color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
                 }
                 Button(
                     onClick = { photoMotionEnabled = !photoMotionEnabled; exported = null },
