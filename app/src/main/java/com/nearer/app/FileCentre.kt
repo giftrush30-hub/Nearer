@@ -882,17 +882,20 @@ internal fun FileCentreScreen(
     val selectedItems = items.filter { it.id in selected }
 
     LaunchedEffect(category, hasAccess) {
-        if (category in listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC) && hasAccess) {
+        if (category in listOf(FileCentreCategory.ALL_FILES, FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC) && hasAccess) {
             loading = true
             val refreshed = withContext(Dispatchers.IO) {
                 AndroidFileCatalog.scanMedia(context, category)
             }
-            items.removeAll { it.category == category }
+            val refreshedCategories = if (category == FileCentreCategory.ALL_FILES) {
+                setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
+            } else setOf(category)
+            items.removeAll { it.category in refreshedCategories }
             items.addAll(refreshed)
             val snapshot = items.toList()
             withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
             loading = false
-            notice = "${refreshed.size} ${category.label.lowercase(Locale.getDefault())} available."
+            notice = "${refreshed.size} accessible photos, videos and music files available."
         }
     }
 
@@ -1105,15 +1108,16 @@ internal fun FileCentreScreen(
             ) { Text(if (allVisibleSelected) "Clear" else "Select all", fontSize = 10.sp) }
         }
         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Mint)
-        if (!hasAccess && category in listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)) {
-            Surface(color = Panel, shape = RoundedCornerShape(16.dp)) {
+        if (!hasAccess && category in listOf(FileCentreCategory.ALL_FILES, FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)) {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Let NeaRer organise your media", color = White, fontWeight = FontWeight.Bold)
-                    Text("Android asks permission before NeaRer can list your photos, videos and music. You stay in control.", color = Muted, fontSize = 12.sp)
+                    Text("Allow NeaRer to show your phone files", color = White, fontWeight = FontWeight.Bold)
+                    Text("Android will ask for permission to read the photos, videos and music you choose to make available. NeaRer cannot switch this on without your approval.", color = Muted, fontSize = 12.sp)
                     Button(
                         onClick = { permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(category)) },
+                        modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
-                    ) { Text("Allow media access") }
+                    ) { Text("Allow access to phone media") }
                 }
             }
         }
