@@ -11,8 +11,8 @@ class NeaRerNavigationTest {
         val destinations = NeaRerNavigation.destinations
         assertEquals(5, destinations.size)
         assertEquals(5, destinations.map { it.id }.distinct().size)
-        assertEquals(listOf("home", "chats", "share", "people", "more"), destinations.map { it.id })
-        assertEquals(listOf("Home", "Chats", "Share", "People", "More"), destinations.map { it.label })
+        assertEquals(listOf("home", "chats", "share", "games", "more"), destinations.map { it.id })
+        assertEquals(listOf("Home", "Chats", "Share", "Games", "More"), destinations.map { it.label })
     }
 
     @Test
@@ -21,7 +21,8 @@ class NeaRerNavigationTest {
         assertTrue(destinations.any { it.id == "home" })
         assertTrue(destinations.any { it.id == "chats" })
         assertTrue(destinations.any { it.id == "share" })
-        assertTrue(destinations.any { it.id == "people" })
+        assertTrue(destinations.any { it.id == "games" })
+        assertFalse(destinations.any { it.id == "people" })
         assertTrue(destinations.any { it.id == "more" })
         assertFalse(destinations.any { it.id == "studio" || it.id == "academy" || it.id == "movies" })
     }
