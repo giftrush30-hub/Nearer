@@ -180,7 +180,7 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
                 }
                 Button(onClick = { timerMinutes = 0; setSleepTimer(context, 0) },
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Muted)) {
-                    Text("Do not set a stop time")
+                    Text("Turn stop time off")
                 }
                 Text(
                     if (timerMinutes == 0) "No sleep timer is set."
