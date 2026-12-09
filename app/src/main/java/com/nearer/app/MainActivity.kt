@@ -5668,64 +5668,12 @@ private fun NeaRerHome(
             )
         }
     }
-    var pendingFastShareUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    val fastSharePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        val allowed = grants.values.all { it }
-        val pending = pendingFastShareUris
-        pendingFastShareUris = emptyList()
-        if (allowed && pending.isNotEmpty()) fastShare.start(pending)
-        else if (!allowed) android.widget.Toast.makeText(context, "Nearby Wi-Fi permission is needed for Fast Share.", android.widget.Toast.LENGTH_LONG).show()
-    }
-    val fastSharePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) {
-            val permission = NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
-            if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) fastShare.start(uris)
-            else {
-                pendingFastShareUris = uris
-                fastSharePermissionLauncher.launch(arrayOf(permission))
-            }
-        }
-    }
     androidx.compose.runtime.DisposableEffect(fastShare) {
         onDispose { fastShare.stop() }
     }
     val searchMotion = rememberInfiniteTransition(label = "nearby-search")
     val orbitRotation by searchMotion.animateFloat(0f, 360f, infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing)), label = "orbit")
     val pulse by searchMotion.animateFloat(0.72f, 1f, infiniteRepeatable(tween(1050), RepeatMode.Reverse), label = "pulse")
-    // Native Android sharing allows Bluetooth/Quick Share recipients without NeaRer.
-    val anyPhonePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = context.contentResolver.getType(uri) ?: "*/*"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    clipData = ClipData.newUri(context.contentResolver, "File to share", uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Send file to another phone"))
-            } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Could not open sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-    val anyPhoneMultiplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) {
-            try {
-                val shareIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                    type = "*/*"
-                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                    val first = uris.first()
-                    clipData = ClipData.newUri(context.contentResolver, "Files to share", first).apply {
-                        uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-                    }
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Send files to another phone"))
-            } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Could not open multi-file sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
