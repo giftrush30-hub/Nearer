@@ -6572,52 +6572,34 @@ private fun NeaRerHome(
             if (selectedTab == "More") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("YOUR NEARER SPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("One place to chat, share and have fun.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Your chats come first. You can find more things to enjoy here whenever you need them.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Open chats") }
-                            Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Find people") }
-                        }
+                        Text("MORE OF NEARER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("We're keeping NeaRer focused.", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Home, Chats, Share and Games are available now. Other departments will appear here when they are ready.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
-                NeaRerInvitationCard(compact = false)
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("COMING SOON", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         listOf(
-                            "Fast Share" to "Send files to another phone nearby",
-                            "Games & Communities" to "Join a group or play with friends",
-                            "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
-                            "Studio" to "Make videos, photos and sounds",
-                            "Academy" to "Coming Soon · practical learning and guided courses",
-                            "Library" to "Read books, listen and learn",
-                            "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
-                            "Movies" to "Watch videos saved on your phone",
-                            "File Hub" to "Find and organise your files",
-                            "Scanner" to "Check, capture and explore with offline tools"
-                        ).forEach { space ->
-                            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
-                                when (space.first) {
-                                    "Fast Share" -> selectedTab = "Fast Share"
-                                    "Games & Communities" -> selectedTab = "Games"
-                                    "Wallet" -> selectedTab = "Wallet"
-                                    "Studio" -> selectedTab = "Studio"
-                                    "Academy" -> selectedTab = "Academy"
-                                    "Library" -> selectedTab = "Library"
-                                    "Business Center" -> selectedTab = "Business Center"
-                                    "Movies" -> selectedTab = "Movies"
-                                    "File Hub" -> selectedTab = "File Hub"
-                                    "Scanner" -> selectedTab = "Scanner"
-                                }
-                            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            "Studio" to "Create and edit videos, photos and sound",
+                            "Library" to "Books, dictionaries and reading",
+                            "Movies" to "Your offline movie experience",
+                            "Business" to "Business profiles and customer connections",
+                            "Wallet" to "Payments and money tools",
+                            "Academy" to "Learning and guided courses",
+                            "Directory" to "Countries, states and local communities",
+                            "Scanner" to "Document and other offline scanning tools"
+                        ).forEach { (name, description) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).padding(13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(space.second, color = Muted, fontSize = 11.sp)
+                                    Text(name, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(description, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner"
-                                Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("COMING SOON", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
