@@ -4,8 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChatProfileSyncPolicyTest {
-    private val peerA = "ABCDEF234567"
-    private val peerB = "BCDEFG345678"
+    // Stable peer IDs follow BlockedPeerPolicy's 6- or 32-hex-character format.
+    private val peerA = "ABCDEF"
+    private val peerB = "BCDEFA"
     private val sample = ChatProfileSyncPolicy.Profile(peerA, "Ada", "Available", null, 1L)
 
     @Test fun acceptsOnlyAuthenticatedOwner() {
