@@ -121,7 +121,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                 ) {
                     Surface(color = Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("YOUR WORD PAGE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text("WORD MEANING", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             Text(entry.headword, color = White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                             val pronunciationLine = listOf(entry.pronunciation, entry.partOfSpeech)
                                 .filter { it.isNotBlank() }.joinToString("   ·   ")
@@ -131,12 +131,12 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                             if (entry.examples.isNotBlank()) {
                                 Surface(color = Midnight, shape = RoundedCornerShape(16.dp)) {
                                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("SEE IT IN USE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("EXAMPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                         Text(entry.examples, color = White, fontSize = 13.sp, lineHeight = 20.sp)
                                     }
                                 }
                             }
-                            Text("SOURCE & RIGHTS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("WORD LIST SOURCE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Text("${entry.source} · ${entry.license}", color = Muted, fontSize = 10.sp)
                             Text(entry.attribution, color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
                         }
@@ -152,12 +152,12 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                         shape = RoundedCornerShape(14.dp)
                     ) { Text(if (isSaved) "★  SAVED — REMOVE FROM MY WORDS" else "＋  SAVE THIS WORD", fontWeight = FontWeight.Bold) }
                     if (isSaved) {
-                        Text("MY LEARNING NOTE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("MY NOTE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         TextField(
                             value = savedNote,
                             onValueChange = { if (it.length <= 2_000) savedNote = it },
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Write what this word means to you, or how you want to use it…", color = Muted) },
+                            placeholder = { Text("Write what you learned about this word…", color = Muted) },
                             minLines = 3,
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Panel, unfocusedContainerColor = Panel,
@@ -171,12 +171,12 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                             Toast.makeText(context, "Your note is saved on this phone.", Toast.LENGTH_SHORT).show()
                         }, modifier = Modifier.fillMaxWidth()) { Text("SAVE MY NOTE", color = Gold) }
                     }
-                    Text("A good way to learn: say the word, read its meaning, then make your own sentence.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("Learn the word: say it, read its meaning, then use it in your own sentence.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             } else {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Your Dictionary", color = White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Open a word like a page in a book. Learn its meaning, see it in use and keep the words you want to remember.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                    Text("Choose a word to see what it means and how to use it. Save words you want to remember.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
                     TextField(
                         value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                         singleLine = true, placeholder = { Text("What word would you like to learn?", color = Muted) },
@@ -198,12 +198,12 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                         Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("Your word shelves are ready", color = White, fontWeight = FontWeight.Bold)
-                                Text("Add a rights-cleared offline dictionary file to begin. NeaRer will show meanings from that source only; it will not invent definitions or quietly use mobile data.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                Text("Add a dictionary file to see word meanings. NeaRer only shows meanings from that file. It will not make up meanings or use mobile data without telling you.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             }
                         }
                     }
                     if (searchLoading) {
-                        Text("Searching your offline dictionary…", color = Muted, fontSize = 11.sp)
+                        Text("Looking up the word…", color = Muted, fontSize = 11.sp)
                     }
                     if (results.isNotEmpty()) {
                         Text(if (query.isBlank()) "WORDS" else "WORDS THAT MATCH", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -227,7 +227,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
                             }
                         }
                     } else if (query.isNotBlank() && installedEntryCount > 0) {
-                        Text("No matching word was found. Try another spelling or a shorter part of the word.", color = Muted, fontSize = 12.sp)
+                        Text("We could not find that word. Check the spelling or try fewer letters.", color = Muted, fontSize = 12.sp)
                     }
                     if (saved.isNotEmpty()) {
                         Text("MY SAVED WORDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
