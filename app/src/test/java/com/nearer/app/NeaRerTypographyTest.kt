@@ -8,7 +8,7 @@ class NeaRerTypographyTest {
     @Test
     fun everyMaterialTextStyleUsesTheAndroidSystemSansSerif() {
         val styles = listOf(
-            NeaRerTypography.displayLarge,
+            NeaRerMaterialTypography.displayLarge,
             NeaRerTypography.displayMedium,
             NeaRerTypography.displaySmall,
             NeaRerTypography.headlineLarge,
