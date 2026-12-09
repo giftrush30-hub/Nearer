@@ -36,7 +36,7 @@ internal object PrivateMessageNotification {
             if (Build.VERSION.SDK_INT >= 26) {
                 manager.createNotificationChannel(
                     NotificationChannel(CHANNEL_ID, "NeaRer messages", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = "Private alerts for newly received nearby messages"
+                        description = "Alerts for new messages from nearby phones"
                         lockscreenVisibility = Notification.VISIBILITY_PRIVATE
                     }
                 )
@@ -53,7 +53,7 @@ internal object PrivateMessageNotification {
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentTitle("New message on NeaRer")
-                .setContentText("Open NeaRer to read your message")
+                .setContentText("Open NeaRer to read it")
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
