@@ -28,6 +28,20 @@ internal object ChatContactRequestStore {
             .mapNotNull(NeaRerIdentity::normalize)
             .toSet()
 
+    fun isDeclinedOrBlocked(context: Context, peerId: String?): Boolean {
+        val normalized = NeaRerIdentity.normalize(peerId) ?: return true
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val blocked = prefs.getStringSet(BLOCKED_KEY, emptySet()).orEmpty()
+        if (BlockedPeerPolicy.isBlocked(normalized, blocked)) return true
+        return loadAll(context).any {
+            NeaRerIdentity.normalize(it.peerId) == normalized &&
+                it.state in setOf(
+                    ChatPrivacyPolicy.RequestState.DECLINED,
+                    ChatPrivacyPolicy.RequestState.BLOCKED
+                )
+        }
+    }
+
     /**
      * This gate is deliberately checked inside upsert too; callers cannot create
      * requests for an unverified, already trusted, declined, or blocked peer.
