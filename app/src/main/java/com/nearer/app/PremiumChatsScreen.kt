@@ -759,7 +759,7 @@ private fun PremiumChatsInboxScreen(
                         }
                     }
                 }
-                results.distinctBy { it.number.filter(Char::isDigit) }
+                results.distinctBy { it.number.filter { character -> character.isDigit() } }
             }
         } else {
             phoneContacts = emptyList()
