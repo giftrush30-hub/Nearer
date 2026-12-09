@@ -4549,15 +4549,23 @@ class MainActivity : ComponentActivity() {
 
     internal fun declineChatContactRequest(peerId: String) {
         if (ChatContactRequestStore.decline(this, peerId)) {
-            nearbyServiceBinder?.discardPendingMessages(peerId)
-            chatNotice = "Contact request declined. Its held messages were removed from this phone."
+            val discarded = nearbyServiceBinder?.discardPendingMessages(peerId) == true
+            chatNotice = if (discarded) {
+                "Contact request declined. Its held messages were removed from this phone."
+            } else {
+                "Contact request declined. Any held message remains encrypted and will not appear in Chats."
+            }
         }
     }
 
     internal fun blockChatContactRequest(peerId: String) {
         if (ChatContactRequestStore.block(this, peerId)) {
-            nearbyServiceBinder?.discardPendingMessages(peerId)
-            chatNotice = "This person is blocked. Their held messages were removed from this phone."
+            val discarded = nearbyServiceBinder?.discardPendingMessages(peerId) == true
+            chatNotice = if (discarded) {
+                "This person is blocked. Their held messages were removed from this phone."
+            } else {
+                "This person is blocked. Any held message remains encrypted and will not appear in Chats."
+            }
         }
     }
 
