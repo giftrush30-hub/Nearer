@@ -2364,7 +2364,15 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                         )
                                         exported = null
                                     },
-                                    valueRange = 0f..maxStart.coerceAtMost(600_000L).toFloat(),
+                                    onValueChangeFinished = {
+                                        val snapshot = multiTrackProject
+                                        exportScope.launch {
+                                            if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) {
+                                                message = "The extra video row position could not be saved."
+                                            }
+                                        }
+                                    },
+                                    valueRange = 0f..maxStart.coerceAtMost(86_400_000L).toFloat(),
                                     enabled = !videoTrackLocked
                                 )
                                 Text("OPACITY · ${(overlayItem.opacity * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
