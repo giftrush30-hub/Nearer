@@ -427,6 +427,10 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
+                    val stablePeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
+                    if (holdIncomingMessageForContactRequest(stablePeerId, senderName, messageId, body)) {
+                        return@runOnUiThread
+                    }
                     var safelyStored = false
                     if (body.startsWith("NR_TYPING:")) {
                         val actorPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
@@ -524,6 +528,9 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
+                    if (holdIncomingMessageForContactRequest(originPeerId, senderName, messageId, body)) {
+                        return@runOnUiThread
+                    }
                     var safelyStored = false
                     if (body.startsWith("NR_TYPING:")) {
                         safelyStored = applyIncomingTyping(body.removePrefix("NR_TYPING:"), originPeerId)
@@ -4529,6 +4536,71 @@ class MainActivity : ComponentActivity() {
                 chatNotice = "The recipient confirmed delivery, but NeaRer could not save queue progress. The source file was retained; do not resend until you review the transfer."
             }
         }
+    }
+
+    internal fun acceptChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.accept(this, peerId)) {
+            chatNotice = "Contact accepted. NeaRer is adding the held message to your chat."
+            nearbyServiceBinder?.replayPendingMessages()
+        } else {
+            chatNotice = "That contact request is no longer waiting. Refresh Chats and try again."
+        }
+    }
+
+    internal fun declineChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.decline(this, peerId)) {
+            val discarded = nearbyServiceBinder?.discardPendingMessages(peerId) == true
+            chatNotice = if (discarded) {
+                "Contact request declined. Its held messages were removed from this phone."
+            } else {
+                "Contact request declined. Any held message remains encrypted and will not appear in Chats."
+            }
+        }
+    }
+
+    internal fun blockChatContactRequest(peerId: String) {
+        if (ChatContactRequestStore.block(this, peerId)) {
+            val discarded = nearbyServiceBinder?.discardPendingMessages(peerId) == true
+            chatNotice = if (discarded) {
+                "This person is blocked. Their held messages were removed from this phone."
+            } else {
+                "This person is blocked. Any held message remains encrypted and will not appear in Chats."
+            }
+        }
+    }
+
+    /**
+     * Hold the first ordinary message from a verified, not-yet-accepted peer.
+     * The service has already committed the encrypted inbox entry before this
+     * callback; defer only releases its in-flight guard so approval can replay it.
+     */
+    private fun holdIncomingMessageForContactRequest(
+        peerId: String,
+        senderName: String,
+        messageId: String,
+        body: String
+    ): Boolean {
+        if (body.startsWith("NR_")) return false
+        val normalized = NeaRerIdentity.normalize(peerId) ?: return false
+        if (!TrustedPeerKeyStore.hasPinnedPeer(this, normalized)) {
+            nearbyServiceBinder?.discardPendingMessages(normalized)
+            chatNotice = "A message from an unverified nearby identity was rejected."
+            return true
+        }
+        if (ChatContactRequestStore.isDeclinedOrBlocked(this, normalized)) {
+            nearbyServiceBinder?.discardPendingMessages(normalized)
+            chatNotice = "A message from a declined or blocked contact was discarded."
+            return true
+        }
+        if (!ChatContactRequestStore.shouldCreateRequest(this, normalized)) return false
+        val request = ChatContactRequestStore.upsert(this, normalized, senderName)
+        nearbyServiceBinder?.deferPendingMessage(normalized, messageId)
+        chatNotice = if (request != null) {
+            "Message request from ${request.displayName} · NR-${request.peerId.takeLast(4)}. Review it before replying."
+        } else {
+            "A new message is safely held while NeaRer saves its contact request. It has not been added to Chats."
+        }
+        return true
     }
 
     private fun persistNearbyFileQueue(onSaved: (Boolean) -> Unit = {}) {

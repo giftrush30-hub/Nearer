@@ -3,6 +3,7 @@ package com.nearer.app
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +92,7 @@ internal fun PremiumChatsScreen(
         PremiumChatsInboxScreen(
             meshRecipients = meshRecipients,
             messages = messages,
+            chatNotice = chatNotice,
             onSelectConversation = onSelectMeshRecipient,
             onFindNearby = onFindNearby
         )
@@ -709,6 +711,7 @@ internal fun PremiumChatsScreen(
 private fun PremiumChatsInboxScreen(
     meshRecipients: List<MeshRecipient>,
     messages: List<ChatMessage>,
+    chatNotice: String,
     onSelectConversation: (String) -> Unit,
     onFindNearby: () -> Unit
 ) {
@@ -717,6 +720,10 @@ private fun PremiumChatsInboxScreen(
         .groupBy { it.conversationId }
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
+    var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
+    LaunchedEffect(chatNotice) {
+        contactRequests = ChatContactRequestStore.pending(context)
+    }
     val inboxPreferences = remember(context) { ChatInboxPreferences(context) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
@@ -796,6 +803,60 @@ private fun PremiumChatsInboxScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
             Text("Your conversations, all in one place.", color = Muted, fontSize = 14.sp)
+        }
+
+        if (contactRequests.isNotEmpty()) {
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Text("Contact requests", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Review a first message before adding the person to your chats.",
+                        color = Muted, fontSize = 12.sp
+                    )
+                    contactRequests.forEach { request ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                .background(NeaRerPalette.RaisedPanel).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text(request.displayName, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("NeaRer ID · NR-${request.peerId.takeLast(4)}", color = Muted, fontSize = 11.sp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        (context as? MainActivity)?.acceptChatContactRequest(request.peerId)
+                                        contactRequests = ChatContactRequestStore.pending(context)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NeaRerPalette.Gold,
+                                        contentColor = Midnight
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) { Text("Accept", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                TextButton(onClick = {
+                                    (context as? MainActivity)?.declineChatContactRequest(request.peerId)
+                                    contactRequests = ChatContactRequestStore.pending(context)
+                                }) { Text("Decline", color = Muted, fontSize = 12.sp) }
+                                TextButton(onClick = {
+                                    (context as? MainActivity)?.blockChatContactRequest(request.peerId)
+                                    contactRequests = ChatContactRequestStore.pending(context)
+                                }) { Text("Block", color = Color(0xFFE6A0A0), fontSize = 12.sp) }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         Button(

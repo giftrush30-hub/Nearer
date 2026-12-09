@@ -135,6 +135,22 @@ class NearbyTransportService : Service() {
             replayInboxEntries()
         }
 
+        /**
+         * Release only the in-flight dispatch guard while retaining the encrypted
+         * inbox copy. Contact-request handling uses this when a peer is awaiting
+         * approval, so the same message can be replayed after acceptance.
+         */
+        fun deferPendingMessage(peerId: String, messageId: String): Boolean {
+            val normalized = NeaRerIdentity.normalize(peerId) ?: return false
+            if (messageId.isBlank()) return false
+            val exists = inbox.snapshot().any {
+                NeaRerIdentity.normalize(it.peerId) == normalized && it.messageId == messageId
+            }
+            if (!exists) return false
+            inFlightMessageIds.remove(inboxKey(normalized, messageId))
+            return true
+        }
+
         /** Discard staged messages only after the encrypted inbox removal commits. */
         fun discardPendingMessages(peerId: String): Boolean {
             val removed = inbox.removePeer(peerId) ?: return false
