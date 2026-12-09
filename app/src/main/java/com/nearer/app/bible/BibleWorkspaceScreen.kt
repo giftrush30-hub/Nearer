@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,20 @@ fun BibleWorkspaceScreen(onBack:()->Unit) {
     var selectedVerseAction by remember { mutableStateOf<BibleVerse?>(null) }
     var showExtras by remember { mutableStateOf(false) }
     var showCatalogue by remember { mutableStateOf(false) }
+
+    // System Back follows the visible Bible sub-screen before leaving the Library.
+    BackHandler(enabled = showCatalogue || showExtras || showJournal || lexiconQuery != null ||
+        selectedLexicalEntry != null || selectedVerseAction != null || selectedWord != null) {
+        when {
+            selectedVerseAction != null -> selectedVerseAction = null
+            selectedWord != null -> selectedWord = null
+            selectedLexicalEntry != null -> selectedLexicalEntry = null
+            lexiconQuery != null -> lexiconQuery = null
+            showJournal -> showJournal = false
+            showExtras -> showExtras = false
+            showCatalogue -> showCatalogue = false
+        }
+    }
 
     if(showCatalogue) {
         NeaRerWordCatalogueScreen(onBack={showCatalogue=false})
