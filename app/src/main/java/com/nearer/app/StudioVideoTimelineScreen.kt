@@ -862,7 +862,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         } else {
             useCompositionPreview = false
             previewSceneFingerprint = null
-            val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage && !it.isFreezeFrame }) || remembered3DModelUri != null) && !compositionPreviewFailed)
+            val hasExtraVideoRows = multiTrackProject.tracks.any { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" && it.items.isNotEmpty() }
+            val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage && !it.isFreezeFrame }) || remembered3DModelUri != null || hasExtraVideoRows) && !compositionPreviewFailed)
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
                     (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
@@ -917,6 +918,40 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundIsImage).build())
                 }
 
+                val previewHasReplacementBackground = replacementBackground != null && (chromaKeyEnabled || manualMaskEnabled)
+                val previewOverlayAssembly = if (hasExtraVideoRows) {
+                    val backgroundLayouts = if (previewHasReplacementBackground) {
+                        StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)
+                    } else emptyList()
+                    val baseInputCount = (crossfadeComposition?.videoSequences?.size ?: 1) +
+                        if (previewHasReplacementBackground) 1 else 0
+                    val baseLayouts = if (crossfadeComposition != null) {
+                        val foregroundTemplate = backgroundLayouts.firstOrNull()
+                            ?: StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f, zIndex = 1)
+                        crossfadeComposition.plan.clips.map { window ->
+                            foregroundTemplate.copy(inputId = window.inputId, zIndex = clips.size - window.inputId)
+                        } + if (previewHasReplacementBackground) {
+                            listOf(backgroundLayouts.last().copy(inputId = clips.size, zIndex = 0))
+                        } else emptyList()
+                    } else if (previewHasReplacementBackground) {
+                        backgroundLayouts
+                    } else {
+                        listOf(StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f, zIndex = 0))
+                    }
+                    StudioMultiTrackVideoSequenceAssembler.build(
+                        project = multiTrackProject,
+                        baseInputCount = baseInputCount,
+                        baseLayouts = baseLayouts,
+                        crossfadeTransitions = crossfadeComposition?.plan?.transitions ?: emptyList(),
+                        speedProviderForSpeed = { speed -> speedProviderForClip(speed) }
+                    ).also { assembly ->
+                        require(assembly.isValid) {
+                            "Extra video rows cannot be previewed: ${assembly.errors.joinToString(" ")}"
+                        }
+                    }
+                } else null
+                previewOverlayAssembly?.let { sequences.addAll(it.sequences) }
+
                 if (backgroundAudio != null && !musicMuted) {
                     val musicUri = backgroundAudio!!
                     val musicDurationMs = withContext(Dispatchers.IO) {
@@ -957,6 +992,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                 }
                 when {
+                    previewOverlayAssembly != null -> compositionBuilder
+                        .setVideoCompositorSettings(previewOverlayAssembly.compositorSettings)
                     crossfadeComposition != null -> compositionBuilder
                         .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
                     replacementBackground != null && (chromaKeyEnabled || manualMaskEnabled) -> compositionBuilder
@@ -1138,6 +1175,62 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
             } ?: "Background audio"
             exported = null
         }.onFailure { message = "Could not access background audio: ${it.message}" }
+    }
+    val additionalVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                .onFailure { message = "Could not keep access to that video: ${it.message}" }
+            if (runCatching { context.contentResolver.getType(uri).orEmpty().startsWith("video/") }.getOrDefault(false)) {
+                exportScope.launch {
+                    runCatching {
+                        require(multiTrackProject.tracks.count { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" } < StudioMultiTrackVideoLanePlanner.MAX_SECONDARY_LANES) {
+                            "A movie can have up to eight extra video rows."
+                        }
+                        require(multiTrackProject.tracks.filter { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" }.sumOf { it.items.size } < StudioMultiTrackVideoLanePlanner.MAX_ITEMS) {
+                            "This movie already has the maximum number of extra video clips."
+                        }
+                        val durationMs = withContext(Dispatchers.IO) {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(context, uri)
+                                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                                    ?: error("Could not read the video duration.")
+                            } finally { runCatching { retriever.release() } }
+                        }
+                        require(durationMs > 500L) { "The selected video is too short or could not be read." }
+                        val name = withContext(Dispatchers.IO) {
+                            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            }
+                        } ?: "Overlay video"
+                        val lane = StudioTimelineTrack(
+                            id = "video-overlay-${UUID.randomUUID()}",
+                            name = name.take(80).ifBlank { "Extra video" },
+                            kind = StudioTrackKind.VIDEO,
+                            items = listOf(StudioTimelineItem(
+                                id = "video-item-${UUID.randomUUID()}",
+                                sourceUri = uri.toString(),
+                                timelineStartMs = 0L,
+                                sourceInMs = 0L,
+                                sourceOutMs = durationMs
+                            ))
+                        )
+                        val updated = multiTrackProject.copy(
+                            tracks = multiTrackProject.tracks + lane,
+                            durationMs = maxOf(multiTrackProject.durationMs, durationMs)
+                        )
+                        require(withContext(Dispatchers.IO) { multiTrackStore.write(updated) }) {
+                            "The extra video row could not be saved on this phone."
+                        }
+                        multiTrackProject = updated
+                        exported = null
+                        message = "Added $name as an extra video row. It is saved; layered preview and final export are still being connected."
+                    }.onFailure { message = "Could not add that extra video row: ${it.message ?: "unsupported video"}" }
+                }
+            } else {
+                message = "Choose a video file such as MP4 or MOV."
+            }
+        }
     }
     val additionalAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -2230,6 +2323,87 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     Text("＋  Add photos", fontWeight = FontWeight.Bold)
                 }
                 Button(
+                    onClick = { additionalVideoPicker.launch(arrayOf("video/*")) },
+                    enabled = !videoTrackLocked && multiTrackProject.tracks.count { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" } < StudioMultiTrackVideoLanePlanner.MAX_SECONDARY_LANES,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Gold)
+                ) { Text("＋  Add an extra video row", fontWeight = FontWeight.Bold) }
+                multiTrackProject.tracks.filter { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" }.forEach { overlayTrack ->
+                    val overlayItem = overlayTrack.items.singleOrNull()
+                    Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(overlayTrack.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Extra video row · saved on this phone", color = Mint, fontSize = 9.sp)
+                                }
+                                Text("REMOVE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        val updated = multiTrackProject.copy(tracks = multiTrackProject.tracks.filterNot { it.id == overlayTrack.id })
+                                        multiTrackProject = updated
+                                        exportScope.launch {
+                                            if (!withContext(Dispatchers.IO) { multiTrackStore.write(updated) }) {
+                                                message = "The extra video row could not be removed from the saved project."
+                                            }
+                                        }
+                                        exported = null
+                                    }.padding(6.dp))
+                            }
+                            if (overlayItem != null) {
+                                val maxStart = maxOf(multiTrackProject.durationMs, overlayItem.timelineEndMs).coerceAtLeast(overlayItem.durationMs)
+                                Text("START · ${formatStudioTimelineTime(overlayItem.timelineStartMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Slider(
+                                    value = overlayItem.timelineStartMs.toFloat(),
+                                    onValueChange = { value ->
+                                        val moved = overlayItem.copy(timelineStartMs = value.toLong().coerceAtLeast(0L))
+                                        multiTrackProject = multiTrackProject.copy(
+                                            tracks = multiTrackProject.tracks.map { track ->
+                                                if (track.id == overlayTrack.id) track.copy(items = listOf(moved)) else track
+                                            },
+                                            durationMs = maxOf(multiTrackProject.durationMs, moved.timelineEndMs)
+                                        )
+                                        exported = null
+                                    },
+                                    onValueChangeFinished = {
+                                        val snapshot = multiTrackProject
+                                        exportScope.launch {
+                                            if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) {
+                                                message = "The extra video row position could not be saved."
+                                            }
+                                        }
+                                    },
+                                    valueRange = 0f..maxStart.coerceAtMost(86_400_000L).toFloat(),
+                                    enabled = !videoTrackLocked
+                                )
+                                Text("OPACITY · ${(overlayItem.opacity * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Slider(
+                                    value = overlayItem.opacity,
+                                    onValueChange = { value ->
+                                        val changed = overlayItem.copy(opacity = value.coerceIn(0f, 1f))
+                                        multiTrackProject = multiTrackProject.copy(tracks = multiTrackProject.tracks.map { track ->
+                                            if (track.id == overlayTrack.id) track.copy(items = listOf(changed)) else track
+                                        })
+                                        exported = null
+                                    },
+                                    onValueChangeFinished = {
+                                        val snapshot = multiTrackProject
+                                        exportScope.launch {
+                                            if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) {
+                                                message = "The extra video row adjustment could not be saved."
+                                            }
+                                        }
+                                    },
+                                    valueRange = 0f..1f,
+                                    enabled = !videoTrackLocked
+                                )
+                                Text("The layered preview is connected. Finished-movie export stays protected until the new composition path passes validation.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                            } else {
+                                Text("This row needs one video clip before it can be edited.", color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+                Button(
                     onClick = { photoMotionEnabled = !photoMotionEnabled; exported = null },
                     enabled = clips.any { it.isImage && !it.isFreezeFrame },
                     modifier = Modifier.fillMaxWidth(),
@@ -2675,9 +2849,47 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     sequences.add(EditedMediaItemSequence.Builder(listOf(backgroundItem))
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
+                val exportHasReplacementBackground = (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null
+                val exportHasExtraVideoRows = multiTrackProject.tracks.any {
+                    it.kind == StudioTrackKind.VIDEO && it.id != "video-main" && it.items.isNotEmpty()
+                }
+                val exportOverlayAssembly = if (exportHasExtraVideoRows) {
+                    val backgroundLayouts = if (exportHasReplacementBackground) {
+                        StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)
+                    } else emptyList()
+                    val baseInputCount = (crossfadeComposition?.videoSequences?.size ?: 1) +
+                        if (exportHasReplacementBackground) 1 else 0
+                    val baseLayouts = if (crossfadeComposition != null) {
+                        val foregroundTemplate = backgroundLayouts.firstOrNull()
+                            ?: StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f, zIndex = 1)
+                        crossfadeComposition.plan.clips.map { window ->
+                            foregroundTemplate.copy(inputId = window.inputId, zIndex = clips.size - window.inputId)
+                        } + if (exportHasReplacementBackground) {
+                            listOf(backgroundLayouts.last().copy(inputId = clips.size, zIndex = 0))
+                        } else emptyList()
+                    } else if (exportHasReplacementBackground) {
+                        backgroundLayouts
+                    } else {
+                        listOf(StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f, zIndex = 0))
+                    }
+                    StudioMultiTrackVideoSequenceAssembler.build(
+                        project = multiTrackProject,
+                        baseInputCount = baseInputCount,
+                        baseLayouts = baseLayouts,
+                        crossfadeTransitions = crossfadeComposition?.plan?.transitions ?: emptyList(),
+                        speedProviderForSpeed = { speed -> speedProviderForClip(speed) }
+                    ).also { assembly ->
+                        require(assembly.isValid) {
+                            "Extra video rows cannot be exported: ${assembly.errors.joinToString(" ")}"
+                        }
+                    }
+                } else null
+                exportOverlayAssembly?.let { sequences.addAll(it.sequences) }
                 val compositionBuilder = Composition.Builder(sequences)
                 var exportScene: StudioFilamentMovieScene? = null
                 when {
+                    exportOverlayAssembly != null -> compositionBuilder
+                        .setVideoCompositorSettings(exportOverlayAssembly.compositorSettings)
                     crossfadeComposition != null -> compositionBuilder
                         .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
                     (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null -> compositionBuilder
