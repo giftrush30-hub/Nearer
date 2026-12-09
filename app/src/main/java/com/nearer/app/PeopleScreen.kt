@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -65,6 +66,10 @@ internal fun PeopleScreen(
     val savedIds = remember { mutableStateListOf<String>() }
     val linkedContactIds = remember { mutableStateMapOf<String, String>() }
     var selectedContactForLink by remember { mutableStateOf<LocalPhoneContact?>(null) }
+    BackHandler(enabled = selectedContactForLink != null) {
+        selectedContactForLink = null
+        idDraft = ""
+    }
     var idDraft by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var loadingContacts by remember { mutableStateOf(false) }
