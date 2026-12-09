@@ -222,7 +222,7 @@ internal fun PremiumChatsScreen(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Read receipts", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (readReceiptsEnabled) "Show when you have read a message." else "Show when messages are read are turned off.",
+                        if (readReceiptsEnabled) "Show when you have read a message." else "Read receipts are off.",
                         color = Muted, fontSize = 12.sp
                     )
                 }
