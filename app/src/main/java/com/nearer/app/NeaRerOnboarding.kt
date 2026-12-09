@@ -5,6 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
@@ -851,7 +854,7 @@ internal fun moveNeaRerOnboardingNext(
 ): NeaRerOnboardingPosition = when {
     position.page == 2 && position.questionIndex < questionCount - 1 ->
         position.copy(questionIndex = position.questionIndex + 1)
-    position.page < 4 -> position.copy(page = position.page + 1)
+    position.page < 5 -> position.copy(page = position.page + 1)
     else -> position
 }
 
@@ -909,6 +912,17 @@ internal fun NeaRerOnboarding(
     var avatarId by remember { mutableStateOf("orbit") }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     val answers = remember { mutableStateMapOf<String, String>() }
+    var permissionSummary by remember { mutableStateOf("You can choose what to allow. You can change permissions later in Android settings.") }
+    val setupPermissionsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        val granted = results.count { it.value }
+        val total = results.size
+        permissionSummary = when {
+            total == 0 -> "Your phone does not need any extra setup permissions right now."
+            granted == total -> "Great — the requested Share and nearby permissions are enabled."
+            granted > 0 -> "$granted of $total permissions were allowed. You can enable the others later in Android settings."
+            else -> "No permissions were allowed. You can still finish setup and grant them later when you use Share."
+        }
+    }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
@@ -937,7 +951,7 @@ internal fun NeaRerOnboarding(
         }
     }
     val selectedPhotoBitmap = photoBitmap
-    val pages = listOf("Welcome", "Your name", "A little about you", "Your look", "Your NeaRer ID")
+    val pages = listOf("Welcome", "Your name", "A little about you", "Your look", "Your NeaRer ID", "Permissions")
     val cleanName = normalizeNeaRerDisplayName(displayName)
     val canContinue = page != 1 || cleanName.isNotBlank()
 
@@ -989,7 +1003,8 @@ internal fun NeaRerOnboarding(
                     1 -> "What should we call you? 😊"
                     2 -> "Tell us a little about you 💛"
                     3 -> "Let’s add your look! 🎨"
-                    else -> "You’re all set! 🎉"
+                    4 -> "You’re all set! 🎉"
+                    else -> "Let’s get your phone ready 💛"
                 },
                 color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 35.sp, letterSpacing = (-0.5).sp
             )
@@ -1000,7 +1015,8 @@ internal fun NeaRerOnboarding(
                     1 -> "This is the name your friends will see. You can change it later."
                     2 -> "There are no wrong answers. Pick what feels right, or skip this part. 😊"
                     3 -> "Pick a friendly face or add your photo. You can always do this later."
-                    else -> "Here’s your NeaRer ID! It helps people find you nearby."
+                    4 -> "Here’s your NeaRer ID! It helps people find you nearby."
+                    else -> "A quick setup helps NeaRer show your media and find nearby phones. You stay in control of every permission."
                 },
                 color = Color(0xFFAAB9CC), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
             )
@@ -1277,6 +1293,40 @@ internal fun NeaRerOnboarding(
                         Text(if (idCopied) "Copied to clipboard ✓" else "Copy my NeaRer ID", fontWeight = FontWeight.Bold)
                     }
                 }
+                else -> {
+                    val mediaPermissions = listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
+                        .flatMap { AndroidFileCatalog.mediaPermissionsFor(it).toList() }.distinct()
+                    val nearbyPermissions = NearbyPermissionPolicy.runtimePermissions(Build.VERSION.SDK_INT).toTypedArray()
+                    val requiredPermissions = (mediaPermissions.toList() + nearbyPermissions.toList()).distinct()
+                    val missingPermissions = requiredPermissions.filter {
+                        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                            .background(Color(0xFF172A43)).border(1.dp, Color(0xFF304762), RoundedCornerShape(24.dp)).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text("📁  PHONE MEDIA", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Allow NeaRer to display your photos, videos and music in Share. Android will show its own permission request. You decide whether to allow it.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("📡  NEARBY CONNECTIONS", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Allow nearby-device access so NeaRer can discover another phone for offline sharing. On older Android versions, Android may also ask for Location access for nearby radio discovery.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("Documents and downloads are chosen through Android’s secure file picker when you open those sections. NeaRer does not get unrestricted access to every file.", color = Color(0xFF9FB2CC), fontSize = 11.sp, lineHeight = 16.sp)
+                        Button(
+                            onClick = {
+                                if (missingPermissions.isEmpty()) {
+                                    permissionSummary = "All requested Share and nearby permissions are already enabled."
+                                } else {
+                                    setupPermissionsLauncher.launch(missingPermissions.toTypedArray())
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Color(0xFF152238)),
+                            shape = RoundedCornerShape(14.dp)
+                        ) { Text(if (missingPermissions.isEmpty()) "Permissions already enabled ✓" else "Set up Share and nearby access") }
+                        Text(permissionSummary, color = Color(0xFFB9CBE1), fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("You can continue without allowing these now. NeaRer will ask again when you use the feature.", color = Color(0xFF8195AF), fontSize = 11.sp, lineHeight = 16.sp)
+                    }
+                }
             }
 
             Spacer(Modifier.height(28.dp))
@@ -1295,7 +1345,7 @@ internal fun NeaRerOnboarding(
                 }
                 Button(
                     onClick = {
-                        if (page == 4) {
+                        if (page == 5) {
                             onComplete(cleanName, avatarId, photoUri, answers.toMap(), optionalPhoneNumber.trim().ifBlank { null })
                         } else {
                             val next = moveNeaRerOnboardingNext(
@@ -1311,7 +1361,7 @@ internal fun NeaRerOnboarding(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Color(0xFF152238)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(if (page == 4) "Go to Home  →" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question →" else if (page == 0) "Let’s get started 💛" else "Continue  →", fontWeight = FontWeight.Bold)
+                    Text(if (page == 5) "Go to Home  →" else if (page == 2 && questionIndex < NeaRerOnboardingQuestions.lastIndex) "Next question →" else if (page == 0) "Let’s get started 💛" else "Continue  →", fontWeight = FontWeight.Bold)
                 }
             }
             if (page == 2) {

@@ -38,6 +38,9 @@ class NeaRerOnboardingQuestionsTest {
     fun nextAdvancesQuestionsThenMovesToPhotoStep() {
         assertEquals(NeaRerOnboardingPosition(2, 1), moveNeaRerOnboardingNext(NeaRerOnboardingPosition(2, 0), 6))
         assertEquals(NeaRerOnboardingPosition(3, 5), moveNeaRerOnboardingNext(NeaRerOnboardingPosition(2, 5), 6))
+        assertEquals(NeaRerOnboardingPosition(4, 0), moveNeaRerOnboardingNext(NeaRerOnboardingPosition(3, 0), 6))
+        assertEquals(NeaRerOnboardingPosition(5, 0), moveNeaRerOnboardingNext(NeaRerOnboardingPosition(4, 0), 6))
+        assertEquals(NeaRerOnboardingPosition(5, 0), moveNeaRerOnboardingNext(NeaRerOnboardingPosition(5, 0), 6))
     }
 
     @Test
