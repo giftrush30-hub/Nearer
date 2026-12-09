@@ -154,6 +154,12 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val meshRouteWithdrawalStore = MeshRouteWithdrawalStore(appContext)
     @Volatile private var meshRouteWithdrawalStoreHealthy = true
     @Volatile private var meshTransitEnabled = false
+
+    /** Any route-history integrity failure immediately disables third-party transit. */
+    private fun failClosedMeshTransit() {
+        meshRouteWithdrawalStoreHealthy = false
+        meshTransitEnabled = false
+    }
     private val meshReceiptOutbox = MeshReceiptOutbox(appContext)
     private val receiptSendInFlightUntil = ConcurrentHashMap<String, Long>()
     @Volatile private var receiptRetryScheduled = false
@@ -162,17 +168,15 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
 
 
     /**
-     * Transit relay remains hard-disabled after proof-chain integration until
-     * trust/key-rotation, recovery, security review and physical multi-phone gates pass.
-     * Direct delivery and receipt handling for this phone's own messages remain
-     * available. This transport-level guard is intentional defense in depth: a
-     * future UI toggle or stale preference must not activate unverified transit.
+     * Relay is an explicit per-device opt-in. Packet acceptance still fails closed
+     * unless the authenticated previous hop, origin signature, recipient identity,
+     * proof prefix and encrypted Dead Drop transaction all validate.
      */
-    fun setMeshTransitEnabled(enabled: Boolean) {
-        if (enabled) {
+    fun setMeshTransitEnabled(enabled: Boolean): Boolean {
+        if (enabled && !meshRouteWithdrawalStoreHealthy) {
             meshTransitEnabled = false
-            listener.onStatus("Multi-hop relay is paused until signed forwarding proofs are verified and committed with each stored packet. Direct nearby delivery remains available.")
-            return
+            listener.onStatus("Relay cannot start because protected route history is unavailable. Direct nearby chat remains available.")
+            return false
         }
         val wasEnabled = meshTransitEnabled
         if (wasEnabled && !enabled) {
@@ -182,9 +186,19 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         }
         meshTransitEnabled = enabled
         if (enabled) {
+            // A newly opted-in phone must announce the routes it already knows;
+            // otherwise peers would wait for a future connection event.
+            val endpoints = synchronized(activeEndpoints) {
+                activeEndpoints.filter { authenticatedEndpoints.contains(it) }
+            }
+            endpoints.forEach(::publishKnownRoutesTo)
             forwardDueMeshPackets()
             flushPendingMeshReceipts()
+            listener.onStatus("Nearby relay is enabled on this phone. Only verified, recipient-encrypted packets can be forwarded.")
+        } else if (wasEnabled) {
+            listener.onStatus("Nearby relay is off on this phone. Direct nearby chat remains available.")
         }
+        return true
     }
 
     private fun encodedName(): String = "${localName.take(23)}|$localStableId"
@@ -677,7 +691,7 @@ internal object IncomingFilePayloadPolicy {
             val withdrawalHistorySaved = disconnectTombstones.isEmpty() ||
                 meshRouteWithdrawalStore.saveAll(disconnectTombstones)
             if (!withdrawalHistorySaved) {
-                meshRouteWithdrawalStoreHealthy = false
+                failClosedMeshTransit()
                 listener.onStatus("Mesh route history could not be saved. Multi-hop routing is paused on this phone.")
             }
             val withdrawnDestinations = meshRouteTable.removeNextHop(lostPeerId)
@@ -1266,7 +1280,7 @@ internal object IncomingFilePayloadPolicy {
             )
             if (!meshRouteWithdrawalStore.record(tombstone)) {
                 val disabledMarkerSaved = meshRouteWithdrawalStore.disableRouting()
-                meshRouteWithdrawalStoreHealthy = false
+                failClosedMeshTransit()
                 // A full/corrupt tombstone ledger must not leave an old route
                 // cache that could be restored after process death.
                 val routeCacheCleared = meshRoutePersistence.clearAll()
@@ -1289,7 +1303,7 @@ internal object IncomingFilePayloadPolicy {
                     withdrawal.destinationId, senderId, withdrawal.sequence
                 )) {
                 val disabledMarkerSaved = meshRouteWithdrawalStore.disableRouting()
-                meshRouteWithdrawalStoreHealthy = false
+                failClosedMeshTransit()
                 val routeCacheCleared = meshRoutePersistence.clearAll()
                 meshDestinationEncryptionKeys.clear()
                 listener.onStatus(
