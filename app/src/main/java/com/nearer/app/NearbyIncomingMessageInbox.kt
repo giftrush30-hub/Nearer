@@ -55,6 +55,20 @@ internal class NearbyIncomingMessageInbox(context: Context) {
         }
     }
 
+    /** Remove every staged message from one peer as a single durable operation. */
+    fun removePeer(peerId: String): List<Entry>? = synchronized(lock) {
+        val normalized = NeaRerIdentity.normalize(peerId) ?: return null
+        val removed = entries.values.filter { NearbyInboxPeerPolicy.matches(it.peerId, normalized) }
+        if (removed.isEmpty()) return emptyList()
+        val previous = LinkedHashMap(entries)
+        removed.forEach { entries.remove(key(it.peerId, it.messageId)) }
+        if (persistLocked()) removed else {
+            entries.clear()
+            entries.putAll(previous)
+            null
+        }
+    }
+
     private fun isValid(entry: Entry): Boolean {
         if (entry.messageId.isBlank() || entry.messageId.length > 80) return false
         if (NeaRerIdentity.normalize(entry.peerId) == null) return false
@@ -116,5 +130,13 @@ internal class NearbyIncomingMessageInbox(context: Context) {
     private companion object {
         const val KEY = "nearby_incoming_message_inbox_v1"
         const val MAX_ENTRIES = 200
+    }
+}
+
+/** Stable-identity matching for per-peer inbox operations. */
+internal object NearbyInboxPeerPolicy {
+    fun matches(entryPeerId: String?, requestedPeerId: String?): Boolean {
+        val requested = NeaRerIdentity.normalize(requestedPeerId) ?: return false
+        return NeaRerIdentity.normalize(entryPeerId) == requested
     }
 }
