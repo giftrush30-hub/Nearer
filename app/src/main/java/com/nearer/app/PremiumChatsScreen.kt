@@ -183,6 +183,17 @@ internal fun PremiumChatsScreen(
     } ?: messages
     var conversationSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
     val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
+    // Dismiss the most local conversation state before leaving the conversation itself.
+    BackHandler(enabled = reactingToMessageId != null) {
+        reactingToMessageId = null
+    }
+    BackHandler(enabled = editingMessage != null) {
+        editingMessage = null
+        onDraftChange("")
+    }
+    BackHandler(enabled = replyingTo != null) {
+        replyingTo = null
+    }
     BackHandler(enabled = selectedMeshRecipientId != null && conversationSearchQuery.isNotBlank()) {
         conversationSearchQuery = ""
     }
