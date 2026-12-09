@@ -2,10 +2,13 @@ package com.nearer.app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -36,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +59,8 @@ private data class LocalPhoneContact(val id: String, val name: String, val numbe
 internal fun PeopleScreen(
     meshRecipients: List<MeshRecipient>,
     hybridPeers: Map<String, String>,
+    hybridPeerStableIds: Map<String, String>,
+    profileRefreshKey: String,
     scanning: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
@@ -122,6 +130,20 @@ internal fun PeopleScreen(
         if (hasContactsPermission) loadContacts()
     }
 
+    fun inviteContact(contact: LocalPhoneContact) {
+        val ownId = NeaRerIdentity.normalize(
+            context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE).getString("nearer_stable_id", null)
+        )
+        val identityLine = ownId?.let { "My NeaRer ID is NR-$it." } ?: "I'll share my NeaRer ID with you after setup."
+        val message = "Hi ${contact.name}, join me on NeaRer for nearby messaging and file sharing that can work without mobile data. $identityLine"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, message)
+        }
+        runCatching { context.startActivity(Intent.createChooser(intent, "Invite ${contact.name} to NeaRer")) }
+            .onFailure { notice = "No sharing app is available to send this invitation." }
+    }
+
     fun saveId() {
         val normalized = NeaRerIdentity.normalize(idDraft.trim().removePrefix("NR-").removePrefix("nr-"))
         if (normalized == null) {
@@ -180,14 +202,10 @@ internal fun PeopleScreen(
                 hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (endpointId, peerName) ->
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(38.dp)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text(peerName.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            PeerProfileAvatar(hybridPeerStableIds[endpointId], peerName, profileRefreshKey, 38.dp)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(peerName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Nearby · not yet connected", color = Muted, fontSize = 10.sp)
+                                Text(hybridPeerStableIds[endpointId]?.let { "Nearby · NR-$it" } ?: "Nearby · verifying NeaRer ID", color = Muted, fontSize = 10.sp)
                             }
                             Text("Connect", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable { onConnectNearby(endpointId) }.padding(7.dp))
@@ -281,7 +299,7 @@ internal fun PeopleScreen(
                             if (linkedId != null) {
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("ID · ${linkedId.takeLast(4)}", color = Muted, fontSize = 9.sp)
-                                    Text(if (linkedRecipient != null) "Message" else "Change", color = NeaRerPalette.Gold, fontSize = 10.sp,
+                                    Text(if (linkedRecipient != null) "Nearby · Message" else "ID linked · waiting nearby", color = NeaRerPalette.Gold, fontSize = 10.sp,
                                         modifier = Modifier.clickable {
                                             if (linkedRecipient != null) {
                                                 onSelectMeshRecipient(linkedRecipient.peerId)
@@ -293,12 +311,19 @@ internal fun PeopleScreen(
                                         }.padding(4.dp))
                                 }
                             } else {
-                                Text("Link ID", color = NeaRerPalette.Gold, fontSize = 10.sp,
-                                    modifier = Modifier.clickable {
-                                        selectedContactForLink = contact
-                                        idDraft = ""
-                                        notice = "Enter the NeaRer ID shared by ${contact.name}."
-                                    }.padding(4.dp))
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("No NeaRer ID linked", color = Muted, fontSize = 9.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Invite", color = NeaRerPalette.Gold, fontSize = 10.sp,
+                                            modifier = Modifier.clickable { inviteContact(contact) }.padding(4.dp))
+                                        Text("Link ID", color = NeaRerPalette.Gold, fontSize = 10.sp,
+                                            modifier = Modifier.clickable {
+                                                selectedContactForLink = contact
+                                                idDraft = ""
+                                                notice = "Enter the NeaRer ID shared by ${contact.name}."
+                                            }.padding(4.dp))
+                                    }
+                                }
                             }
                         }
                     }
@@ -317,17 +342,16 @@ internal fun PeopleScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TRUSTED NEARBY PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 meshRecipients.forEach { person ->
+                    val shownName = context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+                        .getString("profile_name_${person.peerId}", null)?.takeIf { it.isNotBlank() } ?: person.displayName
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()
                         .clickable { onSelectMeshRecipient(person.peerId); onOpenChat() }) {
                         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(40.dp)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text(person.displayName.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            PeerProfileAvatar(person.peerId, shownName, profileRefreshKey, 40.dp)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(person.displayName, color = White, fontWeight = FontWeight.Bold)
-                                Text(if (person.isDirect) "Direct connection" else "Mesh · ${person.hopCount} relay(s)", color = Muted, fontSize = 10.sp)
+                                Text(shownName, color = White, fontWeight = FontWeight.Bold)
+                                Text("NR-${person.peerId}", color = Muted, fontSize = 9.sp)
+                                Text(if (person.isDirect) "Nearby now · Direct connection" else "Reachable through ${person.hopCount} nearby helper(s)", color = Muted, fontSize = 10.sp)
                             }
                             Text("Message  ›", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
@@ -338,5 +362,26 @@ internal fun PeopleScreen(
 
         Text(notice, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun PeerProfileAvatar(peerId: String?, displayName: String, refreshKey: String, size: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    val image = produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, peerId, refreshKey) {
+        value = withContext(Dispatchers.IO) {
+            val normalized = NeaRerIdentity.normalize(peerId) ?: return@withContext null
+            val path = context.getSharedPreferences("nearer_chat_inbox", Context.MODE_PRIVATE)
+                .getString("profile_photo_$normalized", null) ?: return@withContext null
+            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(size)) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            val bitmap = image.value
+            if (bitmap != null) Image(bitmap = bitmap, contentDescription = "$displayName profile photo",
+                modifier = Modifier.size(size), contentScale = ContentScale.Crop)
+            else Text(displayName.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold)
+        }
     }
 }
