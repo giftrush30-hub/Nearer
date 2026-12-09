@@ -889,21 +889,16 @@ private fun PremiumChatsInboxScreen(
                                         }
                                     }
                                 }
-                                Text(
-                                    if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) "♥" else "♡",
-                                    color = if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) Gold else Muted,
-                                    fontSize = 15.sp,
-                                    modifier = Modifier.clip(CircleShape).clickable { toggleFavourite(id) }.padding(5.dp)
-                                )
-                                Text(
-                                    if (id in pinnedIds) "★" else "☆",
-                                    color = if (id in pinnedIds) Gold else Muted,
-                                    fontSize = 17.sp,
-                                    modifier = Modifier.clip(CircleShape).clickable { togglePinned(id) }.padding(5.dp)
-                                )
                                 Box {
-                                    Text("⋮", color = NeaRerPalette.Mint, fontSize = 20.sp,
-                                        modifier = Modifier.clickable { expandedConversationActions = id }.padding(horizontal = 5.dp))
+                                    Text(
+                                        "⋮",
+                                        color = NeaRerPalette.Mint,
+                                        fontSize = 20.sp,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { expandedConversationActions = id }
+                                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    )
                                     DropdownMenu(
                                         expanded = expandedConversationActions == id,
                                         onDismissRequest = { expandedConversationActions = null }
