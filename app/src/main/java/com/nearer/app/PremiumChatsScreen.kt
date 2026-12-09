@@ -183,6 +183,9 @@ internal fun PremiumChatsScreen(
     } ?: messages
     var conversationSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
     val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
+    BackHandler(enabled = selectedMeshRecipientId != null && conversationSearchQuery.isNotBlank()) {
+        conversationSearchQuery = ""
+    }
     // File transfer still uses the single active direct endpoint. Never offer it
     // when another direct peer is selected or when the selected peer is remote.
     val directConversation = chatReady && (
