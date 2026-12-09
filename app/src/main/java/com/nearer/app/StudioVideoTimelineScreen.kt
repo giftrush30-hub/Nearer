@@ -2413,8 +2413,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                         value = overlayItem.sourceOutMs.toFloat(),
                                         onValueChange = { value ->
                                             val nextOut = value.toLong().coerceIn(
-                                                (overlayItem.sourceInMs + 500L).coerceAtMost(overlayItem.sourceOutMs),
-                                                overlayItem.sourceOutMs
+                                                (overlayItem.sourceInMs + 500L).coerceAtMost(overlayItem.durationMs),
+                                                overlayItem.durationMs
                                             )
                                             val trimmed = overlayItem.copy(sourceOutMs = nextOut)
                                             val updatedTracks = multiTrackProject.tracks.map { track ->
@@ -2436,7 +2436,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             }
                                         },
                                         valueRange = (overlayItem.sourceInMs + 500L)
-                                            .coerceAtMost(overlayItem.sourceOutMs).toFloat()..overlayItem.sourceOutMs.toFloat(),
+                                            .coerceAtMost(overlayItem.durationMs).toFloat()..overlayItem.durationMs.toFloat(),
                                         enabled = !videoTrackLocked
                                     )
                                 } else {
