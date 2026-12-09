@@ -217,7 +217,6 @@ internal fun NeaRerShareHub(
         apps.filter { it.packageName != ownPackageName && (it.label.contains(search, true) || it.packageName.contains(search, true)) }
     }
     val selectedApps = apps.filter { it.packageName in selected && it.packageName != ownPackageName }
-    val canSendToAnyAndroidPhone = selectedApps.isNotEmpty() && selectedApps.all { it.packageFiles.size == 1 }
     val ownNeaRerApp = apps.firstOrNull { it.packageName == ownPackageName }
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
@@ -897,19 +896,19 @@ internal fun NeaRerShareHub(
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
                     ) { Text("Send selected apps", fontWeight = FontWeight.Bold) }
                     if (selectedApps.any { it.packageFiles.size > 1 }) {
-                        Text("Some apps come in several parts. NeaRer keeps those parts together. A phone without NeaRer can receive only apps that come as one file.", color = ShareGold, fontSize = 10.sp, lineHeight = 15.sp)
+                        Text("Apps with several APK parts are bundled into one NeaRer package so they can be sent as a single attachment. The receiving phone needs NeaRer to verify and install it.", color = ShareGold, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                     Button(
                         onClick = { onShareAppsToAnyPhone(selected.toList()) },
-                        enabled = canSendToAnyAndroidPhone,
+                        enabled = selected.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                    ) { Text("Share single-file apps with Android phones", fontWeight = FontWeight.Bold) }
+                    ) { Text("Share selected apps with WhatsApp or another app", fontWeight = FontWeight.Bold) }
                 }
                 Text("NeaRer reads app names on this phone to make the list. The list stays here unless you choose an app to share. App accounts, chats, passwords and private data are never copied.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
                 if (appNotice.isNotBlank()) Text(appNotice, color = ShareMuted, fontSize = 11.sp)
-                Text("A phone without NeaRer can receive apps that come as one file. Apps with several parts need NeaRer on the receiving phone. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Single-file apps are shared as APK attachments. Apps made of multiple APK parts are shared as one .nearerapp attachment and need NeaRer on the receiving phone for safe verification and installation. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
                 }
