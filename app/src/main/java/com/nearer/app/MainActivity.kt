@@ -6110,7 +6110,6 @@ private fun NeaRerHome(
                     meshRecipients = meshRecipients,
                     hybridPeers = hybridPeers,
                     hybridPeerStableIds = hybridPeerStableIds,
-                    profileRefreshKey = chatNotice,
                     scanning = scanning,
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
