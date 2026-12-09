@@ -6516,7 +6516,11 @@ private fun NeaRerHome(
                             "Wallet" to "Payments and money tools",
                             "Academy" to "Learning and guided courses",
                             "Directory" to "Countries, states and local communities",
-                            "Scanner" to "Document and other offline scanning tools"
+                            "Scanner" to "Document and other offline scanning tools",
+                            "People" to "A separate people directory",
+                            "File Hub" to "A dedicated file organisation space",
+                            "Flash" to "Quick nearby signals",
+                            "Community" to "Groups and community spaces"
                         ).forEach { (name, description) ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).padding(13.dp),
