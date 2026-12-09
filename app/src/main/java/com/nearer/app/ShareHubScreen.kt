@@ -272,7 +272,9 @@ internal fun NeaRerShareHub(
                         modifier = Modifier.size(56.dp)
                     )
                 }
-                NeaRerInvitationCard(compact = true)
+                if (openSendSession == null && selectedAdvancedTool == null) {
+                    NeaRerInvitationCard(compact = true)
+                }
                 val unconnectedNearbyPeers = discoveredPeers.entries
                     .filter { (endpointId, _) -> endpointId !in connectedPeers }
                     .sortedBy { it.value.lowercase() }
