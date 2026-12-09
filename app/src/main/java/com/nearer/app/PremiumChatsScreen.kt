@@ -701,12 +701,10 @@ internal fun PremiumChatsScreen(
                             },
                             color = Muted, fontSize = 12.sp, lineHeight = 19.sp
                         )
-                        Button(
-                            onClick = onFindNearby,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(15.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
-                        ) { Text("Find people nearby", fontWeight = FontWeight.Bold) }
+                        Text(
+                            "Nearby discovery is managed from the single Nearby NeaRer space on Home. Your conversations stay here when you return.",
+                            color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp
+                        )
                         Text(connectionMessage, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                 }
