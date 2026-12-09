@@ -1841,9 +1841,31 @@ class MainActivity : ComponentActivity() {
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
-        if (!bluetoothOn && !wifiOn) {
+        if (!bluetoothOn || !wifiOn) {
             finishDiscovery()
-            statusMessage = "Turn Bluetooth or Wi-Fi ON on both phones. NeaRer does not need mobile data or an internet connection for nearby play."
+            statusMessage = if (!bluetoothOn && !wifiOn) {
+                "Turn on Bluetooth and Wi-Fi to find nearby phones. Android will open the relevant system control; mobile data is not required."
+            } else if (!bluetoothOn) {
+                "Please switch Bluetooth on in the Android prompt, then tap Find nearby again."
+            } else {
+                "Please switch Wi-Fi on in Android settings, return to NeaRer, then tap Find nearby again."
+            }
+            // Android does not allow apps to silently enable radios. Ask the
+            // operating system to show its user-controlled enable/settings UI.
+            try {
+                if (!bluetoothOn) {
+                    startActivity(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                } else {
+                    val wifiSettingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        Intent(Settings.Panel.ACTION_WIFI)
+                    } else {
+                        Intent(Settings.ACTION_WIFI_SETTINGS)
+                    }
+                    startActivity(wifiSettingsIntent)
+                }
+            } catch (_: Exception) {
+                runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+            }
             return
         }
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R && !isLocationEnabled()) {
