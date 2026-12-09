@@ -107,6 +107,7 @@ fun LudoGameScreen(
     var soundEnabled by remember { mutableStateOf(true) }
     var aiDifficulty by remember { mutableStateOf(LudoAiDifficulty.MEDIUM) }
     var showRules by remember { mutableStateOf(false) }
+    var showMatchOptions by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val soundFx = remember(context) { LudoSoundEffects(context) }
     DisposableEffect(soundFx) { onDispose { soundFx.release() } }
@@ -237,8 +238,8 @@ fun LudoGameScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("NEARER GAME ZONE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                    Text("LUDO", color = White, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("NEARER GAMES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                    Text("ROYAL DOUBLE DICE", color = White, fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 }
                 Surface(
                     color = NeaRerPalette.RaisedPanel,
@@ -246,7 +247,7 @@ fun LudoGameScreen(
                     border = BorderStroke(1.dp, Gold.copy(alpha = 0.75f)),
                     modifier = Modifier.clickable { showRules = true }
                 ) {
-                    Text("RULES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
+                    Text("HOW TO PLAY", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
                 }
                 Spacer(Modifier.width(6.dp))
@@ -260,7 +261,7 @@ fun LudoGameScreen(
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (game.isFinished) "MATCH COMPLETE" else "CURRENT TURN", color = Gold,
+                        Text(if (game.isFinished) "MATCH COMPLETE" else "YOUR TURN", color = Gold,
                             fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp)
                         Spacer(Modifier.weight(1f))
                         Text("ROUND " + game.turnNumber, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -305,18 +306,34 @@ fun LudoGameScreen(
                 }
             }
 
+            Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, NeaRerPalette.Border), shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 5.dp)) {
+                        Text("THE BOARD", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("BRING ALL FOUR TOKENS HOME", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                    LudoBoard(game, pulse.value, Modifier.fillMaxWidth()) { token ->
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        moveToken(token)
+                    }
+                }
+            }
+
+
             Surface(color = Panel, shape = RoundedCornerShape(21.dp), border = BorderStroke(1.dp, NeaRerPalette.Border),
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("ROLL THE DICE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                            Text("MAKE YOUR MOVE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
                             Text(when {
                                 game.isFinished -> "A champion has been crowned"
                                 rolling -> "The dice are rolling…"
                                 game.activePlayer.isComputer -> "NeaRer is taking its turn"
-                                doubleGame.turn == null -> "Tap either die to roll both together"
-                                doubleGame.turn?.selected == null -> "Choose one of your remaining dice"
+                                doubleGame.turn == null -> "Roll both dice to begin your turn"
+                                doubleGame.turn?.selected == null -> "Choose which die to use"
                                 game.legalTokenIndexes.isEmpty() -> "No legal move with this die"
                                 else -> "Choose a token to move"
                             }, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
@@ -390,7 +407,7 @@ fun LudoGameScreen(
                         Text("NEARER BOT • THINKING", color = NeaRerPalette.Mint, fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
                     } else if (doubleGame.turn?.selected != null && game.legalTokenIndexes.isNotEmpty()) {
-                        Text("SELECT YOUR TOKEN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                        Text("CHOOSE A TOKEN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                             game.legalTokenIndexes.forEach { tokenIndex ->
                                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(13.dp),
@@ -416,21 +433,6 @@ fun LudoGameScreen(
                 }
             }
 
-
-            Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, NeaRerPalette.Border), shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 5.dp)) {
-                        Text("THE ROYAL BOARD", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("4 TOKENS EACH", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                    LudoBoard(game, pulse.value, Modifier.fillMaxWidth()) { token ->
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        moveToken(token)
-                    }
-                }
-            }
 
             if (game.isFinished) {
                 val champion = game.players.firstOrNull { it.id == game.winnerId }?.name ?: "Player"
@@ -467,159 +469,178 @@ fun LudoGameScreen(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("MATCH MODE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(color = if (computerOpponents) Mint else Panel, shape = RoundedCornerShape(11.dp),
-                        border = BorderStroke(1.dp, if (computerOpponents) Gold else NeaRerPalette.Border),
-                        modifier = Modifier.clickable(enabled = !roomReady) {
-                            computerOpponents = true
-                            doubleGame = LudoDoubleDiceState(LudoEngine.newGame(playerName, playerCount, computerOpponents = true))
-                        }) {
-                        Text("VS COMPUTER", color = if (computerOpponents) NeaRerPalette.Midnight else White, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { showMatchOptions = !showMatchOptions },
+                color = NeaRerPalette.Panel,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Gold.copy(alpha = 0.55f))
+            ) {
+                Row(Modifier.padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("MATCH SETTINGS & NEARBY PLAY", color = Gold, fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                        Text("Players, difficulty, sound and local multiplayer", color = Muted, fontSize = 10.sp)
                     }
-                    Surface(color = if (!computerOpponents) Mint else Panel, shape = RoundedCornerShape(11.dp),
-                        border = BorderStroke(1.dp, if (!computerOpponents) Gold else NeaRerPalette.Border),
-                        modifier = Modifier.clickable(enabled = !roomReady) {
-                            computerOpponents = false
-                            doubleGame = LudoDoubleDiceState(LudoEngine.newGame(playerName, playerCount, computerOpponents = false))
-                        }) {
-                        Text("PASS & PLAY", color = if (!computerOpponents) NeaRerPalette.Midnight else White, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp))
-                    }
+                    Text(if (showMatchOptions) "HIDE  −" else "OPTIONS  +", color = White,
+                        fontSize = 9.sp, fontWeight = FontWeight.Black)
                 }
             }
-
-            if (computerOpponents) {
+            if (showMatchOptions) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("COMPUTER SKILL", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                    Text("MATCH MODE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        LudoAiDifficulty.values().forEach { level ->
-                            Surface(color = if (aiDifficulty == level) Mint else Panel, shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, if (aiDifficulty == level) Gold else NeaRerPalette.Border),
-                                modifier = Modifier.clickable { aiDifficulty = level }) {
-                                Text(level.label, color = if (aiDifficulty == level) NeaRerPalette.Midnight else White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp))
-                            }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(color = if (computerOpponents) Mint else Panel, shape = RoundedCornerShape(11.dp),
+                            border = BorderStroke(1.dp, if (computerOpponents) Gold else NeaRerPalette.Border),
+                            modifier = Modifier.clickable(enabled = !roomReady) {
+                                computerOpponents = true
+                                doubleGame = LudoDoubleDiceState(LudoEngine.newGame(playerName, playerCount, computerOpponents = true))
+                            }) {
+                            Text("VS COMPUTER", color = if (computerOpponents) NeaRerPalette.Midnight else White, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp))
+                        }
+                        Surface(color = if (!computerOpponents) Mint else Panel, shape = RoundedCornerShape(11.dp),
+                            border = BorderStroke(1.dp, if (!computerOpponents) Gold else NeaRerPalette.Border),
+                            modifier = Modifier.clickable(enabled = !roomReady) {
+                                computerOpponents = false
+                                doubleGame = LudoDoubleDiceState(LudoEngine.newGame(playerName, playerCount, computerOpponents = false))
+                            }) {
+                            Text("PASS & PLAY", color = if (!computerOpponents) NeaRerPalette.Midnight else White, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp))
                         }
                     }
                 }
-                Text(aiDifficulty.description, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
-            }
-
-            Surface(color = Panel, shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, Gold.copy(alpha = 0.48f)), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("NEARBY MULTIPLAYER", color = Gold, fontSize = 10.sp,
-                            fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+    
+                if (computerOpponents) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("COMPUTER SKILL", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                         Spacer(Modifier.weight(1f))
-                        Text(if (roomReady) "ROOM ACTIVE" else if (roomPeerName != null) "INVITE PENDING" else "OFFLINE READY",
-                            color = if (roomPeerName != null) NeaRerPalette.Mint else Muted,
-                            fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    Text(roomStatus, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-                    if (incomingInviteName != null) {
-                        Text("$incomingInviteName wants to play Ludo with you.",
-                            color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onAcceptInvite, modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = NeaRerPalette.Midnight)) {
-                                Text("ACCEPT", fontWeight = FontWeight.Black)
-                            }
-                            Button(onClick = onDeclineInvite, modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Raised, contentColor = White)) {
-                                Text("DECLINE", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    } else if (roomPeerName == null) {
-                        Button(onClick = onInvitePeer, enabled = connectedPeerName != null,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = NeaRerPalette.Midnight)) {
-                            Text(if (connectedPeerName != null) "INVITE $connectedPeerName" else "CONNECT A NEARBY PLAYER FIRST",
-                                fontWeight = FontWeight.Black, fontSize = 11.sp)
-                        }
-                    } else if (!roomReady) {
-                        Text("Waiting for $roomPeerName to accept the invitation.", color = White, fontSize = 11.sp)
-                        Button(onClick = onLeaveRoom, modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Raised, contentColor = White)) {
-                            Text("CANCEL INVITATION", fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                        }
-                    } else {
-                        Text("Playing with $roomPeerName", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        if (roomMessages.isNotEmpty()) {
-                            Column(Modifier.fillMaxWidth().heightIn(max = 130.dp)
-                                .clip(RoundedCornerShape(12.dp)).background(NeaRerPalette.Midnight).padding(9.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                roomMessages.takeLast(12).forEach { message ->
-                                    Text(message, color = White, fontSize = 10.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            LudoAiDifficulty.values().forEach { level ->
+                                Surface(color = if (aiDifficulty == level) Mint else Panel, shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, if (aiDifficulty == level) Gold else NeaRerPalette.Border),
+                                    modifier = Modifier.clickable { aiDifficulty = level }) {
+                                    Text(level.label, color = if (aiDifficulty == level) NeaRerPalette.Midnight else White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp))
                                 }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = roomChatDraft, onValueChange = { roomChatDraft = it.take(300) },
-                                modifier = Modifier.weight(1f), singleLine = true,
-                                placeholder = { Text("Message your opponent…", color = Muted, fontSize = 10.sp) })
-                            Button(onClick = {
-                                onSendRoomChat(roomChatDraft)
-                                roomChatDraft = ""
-                            }, enabled = roomChatDraft.isNotBlank(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = NeaRerPalette.Midnight)) {
-                                Text("SEND", fontWeight = FontWeight.Black, fontSize = 10.sp)
+                    }
+                    Text(aiDifficulty.description, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                }
+    
+                Surface(color = Panel, shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, Gold.copy(alpha = 0.48f)), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("NEARBY MULTIPLAYER", color = Gold, fontSize = 10.sp,
+                                fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text(if (roomReady) "ROOM ACTIVE" else if (roomPeerName != null) "INVITE PENDING" else "OFFLINE READY",
+                                color = if (roomPeerName != null) NeaRerPalette.Mint else Muted,
+                                fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Text(roomStatus, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                        if (incomingInviteName != null) {
+                            Text("$incomingInviteName wants to play Ludo with you.",
+                                color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = onAcceptInvite, modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = NeaRerPalette.Midnight)) {
+                                    Text("ACCEPT", fontWeight = FontWeight.Black)
+                                }
+                                Button(onClick = onDeclineInvite, modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Raised, contentColor = White)) {
+                                    Text("DECLINE", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else if (roomPeerName == null) {
+                            Button(onClick = onInvitePeer, enabled = connectedPeerName != null,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = NeaRerPalette.Midnight)) {
+                                Text(if (connectedPeerName != null) "INVITE $connectedPeerName" else "CONNECT A NEARBY PLAYER FIRST",
+                                    fontWeight = FontWeight.Black, fontSize = 11.sp)
+                            }
+                        } else if (!roomReady) {
+                            Text("Waiting for $roomPeerName to accept the invitation.", color = White, fontSize = 11.sp)
+                            Button(onClick = onLeaveRoom, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Raised, contentColor = White)) {
+                                Text("CANCEL INVITATION", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            }
+                        } else {
+                            Text("Playing with $roomPeerName", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            if (roomMessages.isNotEmpty()) {
+                                Column(Modifier.fillMaxWidth().heightIn(max = 130.dp)
+                                    .clip(RoundedCornerShape(12.dp)).background(NeaRerPalette.Midnight).padding(9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    roomMessages.takeLast(12).forEach { message ->
+                                        Text(message, color = White, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(value = roomChatDraft, onValueChange = { roomChatDraft = it.take(300) },
+                                    modifier = Modifier.weight(1f), singleLine = true,
+                                    placeholder = { Text("Message your opponent…", color = Muted, fontSize = 10.sp) })
+                                Button(onClick = {
+                                    onSendRoomChat(roomChatDraft)
+                                    roomChatDraft = ""
+                                }, enabled = roomChatDraft.isNotBlank(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = NeaRerPalette.Midnight)) {
+                                    Text("SEND", fontWeight = FontWeight.Black, fontSize = 10.sp)
+                                }
+                            }
+                            Button(onClick = onLeaveRoom, modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Raised, contentColor = White)) {
+                                Text("LEAVE ROOM", fontWeight = FontWeight.Bold, fontSize = 10.sp)
                             }
                         }
-                        Button(onClick = onLeaveRoom, modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Raised, contentColor = White)) {
-                            Text("LEAVE ROOM", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    }
+                }
+    
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text("PLAYERS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(2, 3, 4).forEach { count ->
+                            Surface(color = if (playerCount == count) Mint else Panel, shape = RoundedCornerShape(11.dp),
+                                border = BorderStroke(1.dp, if (playerCount == count) Gold else NeaRerPalette.Border),
+                                modifier = Modifier.clickable {
+                                    playerCount = count
+                                    doubleGame = LudoDoubleDiceState(LudoEngine.newGame(playerName, count, computerOpponents = computerOpponents))
+                                    rolling = false
+                                }) {
+                                Text(count.toString(), color = if (playerCount == count) NeaRerPalette.Midnight else White, fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 17.dp, vertical = 10.dp))
+                            }
                         }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = if (soundEnabled) NeaRerPalette.Panel else Panel,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, if (soundEnabled) Gold.copy(alpha = 0.7f) else NeaRerPalette.Border),
+                        modifier = Modifier.clickable { soundEnabled = !soundEnabled }
+                    ) {
+                        Text(
+                            if (soundEnabled) "♫  GAME SOUNDS ON" else "♫  GAME SOUNDS OFF",
+                            color = if (soundEnabled) Gold else Muted,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+                Text(if (computerOpponents) "TRADITIONAL LUDO  •  YOU VS COMPUTER OPPONENTS  •  OFFLINE" else "TRADITIONAL LUDO  •  LOCAL PASS & PLAY  •  OFFLINE",
+                    color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.7.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("PLAYERS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(2, 3, 4).forEach { count ->
-                        Surface(color = if (playerCount == count) Mint else Panel, shape = RoundedCornerShape(11.dp),
-                            border = BorderStroke(1.dp, if (playerCount == count) Gold else NeaRerPalette.Border),
-                            modifier = Modifier.clickable {
-                                playerCount = count
-                                doubleGame = LudoDoubleDiceState(LudoEngine.newGame(playerName, count, computerOpponents = computerOpponents))
-                                rolling = false
-                            }) {
-                            Text(count.toString(), color = if (playerCount == count) NeaRerPalette.Midnight else White, fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 17.dp, vertical = 10.dp))
-                        }
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    color = if (soundEnabled) NeaRerPalette.Panel else Panel,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, if (soundEnabled) Gold.copy(alpha = 0.7f) else NeaRerPalette.Border),
-                    modifier = Modifier.clickable { soundEnabled = !soundEnabled }
-                ) {
-                    Text(
-                        if (soundEnabled) "♫  GAME SOUNDS ON" else "♫  GAME SOUNDS OFF",
-                        color = if (soundEnabled) Gold else Muted,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)
-                    )
-                }
-            }
-            Text(if (computerOpponents) "TRADITIONAL LUDO  •  YOU VS COMPUTER OPPONENTS  •  OFFLINE" else "TRADITIONAL LUDO  •  LOCAL PASS & PLAY  •  OFFLINE",
-                color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = 0.7.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
         }
     }
 }
