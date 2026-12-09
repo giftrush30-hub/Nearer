@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
@@ -48,6 +49,7 @@ internal fun LibraryDictionaryScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var refresh by remember { mutableStateOf(0) }
     var selectedEntry by remember { mutableStateOf<DictionaryDefinition?>(null) }
+    BackHandler(enabled = selectedEntry != null) { selectedEntry = null }
     var savedNote by remember { mutableStateOf("") }
     val results = remember(query, refresh) { database.search(query) }
     val saved = remember(refresh) { database.savedWords() }
