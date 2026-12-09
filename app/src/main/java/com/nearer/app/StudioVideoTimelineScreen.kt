@@ -2408,13 +2408,13 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 }
                                 Text("This trims the beginning of this extra clip. Its current ending stays in place.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                                 Text("TRIM END · ${formatStudioTimelineTime(overlayItem.sourceOutMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                if (overlayItem.durationMs - overlayItem.sourceInMs >= 500L) {
+                                if (overlayItem.sourceOutMs - overlayItem.sourceInMs >= 500L) {
                                     Slider(
                                         value = overlayItem.sourceOutMs.toFloat(),
                                         onValueChange = { value ->
                                             val nextOut = value.toLong().coerceIn(
-                                                (overlayItem.sourceInMs + 500L).coerceAtMost(overlayItem.durationMs),
-                                                overlayItem.durationMs
+                                                (overlayItem.sourceInMs + 500L).coerceAtMost(overlayItem.sourceOutMs),
+                                                overlayItem.sourceOutMs
                                             )
                                             val trimmed = overlayItem.copy(sourceOutMs = nextOut)
                                             val updatedTracks = multiTrackProject.tracks.map { track ->
@@ -2436,7 +2436,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                             }
                                         },
                                         valueRange = (overlayItem.sourceInMs + 500L)
-                                            .coerceAtMost(overlayItem.durationMs).toFloat()..overlayItem.durationMs.toFloat(),
+                                            .coerceAtMost(overlayItem.sourceOutMs).toFloat()..overlayItem.sourceOutMs.toFloat(),
                                         enabled = !videoTrackLocked
                                     )
                                 } else {
