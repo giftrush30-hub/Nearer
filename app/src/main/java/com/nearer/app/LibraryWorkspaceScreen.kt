@@ -136,6 +136,13 @@ internal fun LibraryWorkspaceScreen(onBack: () -> Unit) {
     BackHandler(enabled = showDictionary) { showDictionary = false }
     BackHandler(enabled = audioEntry != null) { audioEntry = null }
     BackHandler(enabled = readingEntry != null) { readingEntry = null }
+    // On the Library shelf, Back first clears collection search and temporary filters.
+    // The next Back is then free to leave Library through the parent department stack.
+    BackHandler(enabled = query.isNotBlank() || filter != "ALL" || showFavourites) {
+        query = ""
+        filter = "ALL"
+        showFavourites = false
+    }
 
     fun saveCollection() {
         // Never replace a saved collection after a failed restore. Serialize writes so
