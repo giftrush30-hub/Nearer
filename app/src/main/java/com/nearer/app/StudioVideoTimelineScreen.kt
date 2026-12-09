@@ -2406,7 +2406,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                 } else {
                                     Text("This clip is shorter than the 500 ms minimum trim length, so its start cannot be moved.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                                 }
-                                Text("This trims the beginning of this extra clip. Its current ending stays in place.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                                Text("Use Trim start and Trim end to choose which part of this clip appears in your movie.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                                 Text("TRIM END · ${formatStudioTimelineTime(overlayItem.sourceOutMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 if (overlayItem.sourceOutMs - overlayItem.sourceInMs >= 500L) {
                                     Slider(
