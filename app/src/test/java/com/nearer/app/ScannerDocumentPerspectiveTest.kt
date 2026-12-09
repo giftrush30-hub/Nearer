@@ -2,10 +2,7 @@ package com.nearer.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
@@ -37,19 +34,28 @@ class ScannerDocumentPerspectiveTest {
     }
 
     @Test fun straightenCorrectsAPerspectivePageAndKeepsAnImageFile() {
-        val bitmap = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.rgb(35, 38, 43))
-        val path = Path().apply {
-            moveTo(45f, 20f)
-            lineTo(270f, 38f)
-            lineTo(292f, 212f)
-            lineTo(25f, 198f)
-            close()
+        val width = 320
+        val height = 240
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val background = Color.rgb(35, 38, 43)
+        val pixels = IntArray(width * height) { background }
+        // Fill the synthetic perspective page directly so the fixture does not
+        // depend on Robolectric Canvas path rasterisation behaviour.
+        val corners = listOf(45f to 20f, 270f to 38f, 292f to 212f, 25f to 198f)
+        for (y in 0 until height) for (x in 0 until width) {
+            var inside = false
+            var previous = corners.lastIndex
+            for (current in corners.indices) {
+                val a = corners[current]
+                val b = corners[previous]
+                if ((a.second > y) != (b.second > y) &&
+                    x < (b.first - a.first) * (y - a.second) / (b.second - a.second) + a.first
+                ) inside = !inside
+                previous = current
+            }
+            if (inside) pixels[y * width + x] = Color.WHITE
         }
-        canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         assertNotNull("The synthetic page should have four detectable edges", ScannerDocumentPerspective.detect(bitmap.width, bitmap.height, pixels))
         val file = File.createTempFile("nearer-perspective", ".jpg")
         try {
