@@ -113,8 +113,8 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("♫", color = Gold, fontSize = 66.sp, fontWeight = FontWeight.Light)
-                Text("NEARER LISTENING ROOM", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("A quiet place to listen and learn", color = Color(0xFFD8D2C4), fontSize = 11.sp)
+                Text("YOUR AUDIO", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("Listen to your saved audio", color = Color(0xFFD8D2C4), fontSize = 11.sp)
             }
         }
 
@@ -167,8 +167,8 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
 
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("SLEEP TIMER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Let NeaRer stop playback when it is time to rest.", color = Muted, fontSize = 11.sp)
+                Text("STOP PLAYING AFTER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Choose when NeaRer should stop playing your audio.", color = Muted, fontSize = 11.sp)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf(15, 30, 45, 60).forEach { minutes ->
                         Button(onClick = { timerMinutes = minutes; setSleepTimer(context, minutes) },
@@ -180,7 +180,7 @@ internal fun LibraryAudioPlayerScreen(uri: Uri, title: String, onBack: () -> Uni
                 }
                 Button(onClick = { timerMinutes = 0; setSleepTimer(context, 0) },
                     colors = ButtonDefaults.buttonColors(containerColor = Midnight, contentColor = Muted)) {
-                    Text("Turn timer off")
+                    Text("Do not set a stop time")
                 }
                 Text(
                     if (timerMinutes == 0) "No sleep timer is set."
