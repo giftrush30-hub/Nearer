@@ -71,6 +71,7 @@ class ChatContactRequestStoreTest {
         assertTrue(ChatContactRequestStore.decline(context, PEER))
         assertTrue(ChatContactRequestStore.pending(context).isEmpty())
         assertFalse(ChatContactRequestStore.shouldCreateRequest(context, PEER))
+        assertTrue(ChatContactRequestStore.isDeclinedOrBlocked(context, PEER))
         assertNull(ChatContactRequestStore.upsert(context, PEER, "Ada again"))
         assertFalse(ChatContactRequestStore.decline(context, PEER))
     }
@@ -83,6 +84,7 @@ class ChatContactRequestStoreTest {
         assertTrue(BlockedPeerPolicy.isBlocked(PEER.lowercase(), blocked))
         assertTrue(ChatContactRequestStore.pending(context).isEmpty())
         assertFalse(ChatContactRequestStore.shouldCreateRequest(context, PEER))
+        assertTrue(ChatContactRequestStore.isDeclinedOrBlocked(context, PEER))
         assertNull(ChatContactRequestStore.upsert(context, PEER, "Ada again"))
     }
 
