@@ -2388,7 +2388,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     valueRange = 0f..1f,
                                     enabled = !videoTrackLocked
                                 )
-                                Text("These clips are saved, but the layered preview and finished-movie export are not enabled yet.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                                Text("The layered preview is connected. Finished-movie export stays protected until the new composition path passes validation.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                             } else {
                                 Text("This row needs one video clip before it can be edited.", color = Muted, fontSize = 9.sp)
                             }
