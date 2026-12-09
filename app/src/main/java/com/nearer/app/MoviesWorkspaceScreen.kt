@@ -180,6 +180,12 @@ internal fun MoviesWorkspaceScreen(onBack: () -> Unit) {
     // The player is created only after the user chooses a video and released when playback closes.
     var player by remember(context) { mutableStateOf<ExoPlayer?>(null) }
 
+    // Keep the player Back action higher priority; when the library is visible,
+    // the next Back clears the catalogue search/filter before leaving Movies.
+    BackHandler(enabled = selected == null && (query.isNotBlank() || filterMode != "ALL")) {
+        if (query.isNotBlank()) query = "" else filterMode = "ALL"
+    }
+
     BackHandler(enabled = selected != null) {
         selected?.let { persistPosition(it.uri, player?.currentPosition ?: it.resumePositionMs) }
         player?.pause()
