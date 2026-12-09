@@ -4551,6 +4551,16 @@ class MainActivity : ComponentActivity() {
     ): Boolean {
         if (body.startsWith("NR_")) return false
         val normalized = NeaRerIdentity.normalize(peerId) ?: return false
+        if (!TrustedPeerKeyStore.hasPinnedPeer(this, normalized)) {
+            nearbyServiceBinder?.discardPendingMessages(normalized)
+            chatNotice = "A message from an unverified nearby identity was rejected."
+            return true
+        }
+        if (ChatContactRequestStore.isDeclinedOrBlocked(this, normalized)) {
+            nearbyServiceBinder?.discardPendingMessages(normalized)
+            chatNotice = "A message from a declined or blocked contact was discarded."
+            return true
+        }
         if (!ChatContactRequestStore.shouldCreateRequest(this, normalized)) return false
         val request = ChatContactRequestStore.upsert(this, normalized, senderName)
         nearbyServiceBinder?.deferPendingMessage(normalized, messageId)
