@@ -66,11 +66,11 @@ internal fun PeopleScreen(
     val savedIds = remember { mutableStateListOf<String>() }
     val linkedContactIds = remember { mutableStateMapOf<String, String>() }
     var selectedContactForLink by remember { mutableStateOf<LocalPhoneContact?>(null) }
+    var idDraft by remember { mutableStateOf("") }
     BackHandler(enabled = selectedContactForLink != null) {
         selectedContactForLink = null
         idDraft = ""
     }
-    var idDraft by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var loadingContacts by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Your address book stays on this phone. NeaRer IDs can be linked when someone shares theirs with you.") }
