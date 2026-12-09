@@ -1294,7 +1294,8 @@ internal fun NeaRerOnboarding(
                     }
                 }
                 else -> {
-                    val mediaPermissions = AndroidFileCatalog.mediaPermissionsFor(FileCentreCategory.PICTURES)
+                    val mediaPermissions = listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
+                        .flatMap { AndroidFileCatalog.mediaPermissionsFor(it).toList() }.distinct()
                     val nearbyPermissions = NearbyPermissionPolicy.runtimePermissions(Build.VERSION.SDK_INT).toTypedArray()
                     val requiredPermissions = (mediaPermissions.toList() + nearbyPermissions.toList()).distinct()
                     val missingPermissions = requiredPermissions.filter {
