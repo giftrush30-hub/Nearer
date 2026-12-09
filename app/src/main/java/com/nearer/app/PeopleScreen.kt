@@ -72,6 +72,9 @@ internal fun PeopleScreen(
         idDraft = ""
     }
     var search by remember { mutableStateOf("") }
+    BackHandler(enabled = selectedContactForLink == null && search.isNotBlank()) {
+        search = ""
+    }
     var loadingContacts by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Your address book stays on this phone. NeaRer IDs can be linked when someone shares theirs with you.") }
     val hasContactsPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
