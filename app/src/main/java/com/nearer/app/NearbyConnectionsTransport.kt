@@ -154,6 +154,12 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val meshRouteWithdrawalStore = MeshRouteWithdrawalStore(appContext)
     @Volatile private var meshRouteWithdrawalStoreHealthy = true
     @Volatile private var meshTransitEnabled = false
+
+    /** Any route-history integrity failure immediately disables third-party transit. */
+    private fun failClosedMeshTransit() {
+        meshRouteWithdrawalStoreHealthy = false
+        meshTransitEnabled = false
+    }
     private val meshReceiptOutbox = MeshReceiptOutbox(appContext)
     private val receiptSendInFlightUntil = ConcurrentHashMap<String, Long>()
     @Volatile private var receiptRetryScheduled = false
@@ -685,7 +691,7 @@ internal object IncomingFilePayloadPolicy {
             val withdrawalHistorySaved = disconnectTombstones.isEmpty() ||
                 meshRouteWithdrawalStore.saveAll(disconnectTombstones)
             if (!withdrawalHistorySaved) {
-                meshRouteWithdrawalStoreHealthy = false
+                failClosedMeshTransit()
                 listener.onStatus("Mesh route history could not be saved. Multi-hop routing is paused on this phone.")
             }
             val withdrawnDestinations = meshRouteTable.removeNextHop(lostPeerId)
@@ -1274,7 +1280,7 @@ internal object IncomingFilePayloadPolicy {
             )
             if (!meshRouteWithdrawalStore.record(tombstone)) {
                 val disabledMarkerSaved = meshRouteWithdrawalStore.disableRouting()
-                meshRouteWithdrawalStoreHealthy = false
+                failClosedMeshTransit()
                 // A full/corrupt tombstone ledger must not leave an old route
                 // cache that could be restored after process death.
                 val routeCacheCleared = meshRoutePersistence.clearAll()
@@ -1297,7 +1303,7 @@ internal object IncomingFilePayloadPolicy {
                     withdrawal.destinationId, senderId, withdrawal.sequence
                 )) {
                 val disabledMarkerSaved = meshRouteWithdrawalStore.disableRouting()
-                meshRouteWithdrawalStoreHealthy = false
+                failClosedMeshTransit()
                 val routeCacheCleared = meshRoutePersistence.clearAll()
                 meshDestinationEncryptionKeys.clear()
                 listener.onStatus(
