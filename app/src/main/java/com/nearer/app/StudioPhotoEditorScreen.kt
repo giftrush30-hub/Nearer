@@ -126,7 +126,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         }
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Quick looks", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Ready-made looks", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Your original stays safe. Saving makes a new copy.", color = Muted, fontSize = 10.sp, lineHeight = 13.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Button(onClick = { brightness = 0f; contrast = 1f; saturation = 1f; warmth = 0f; rotation = 0; exported = null },
@@ -146,14 +146,14 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
         }
         Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
             Column(Modifier.padding(horizontal = 13.dp, vertical = 8.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                Text("Light and colour", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Make the photo lighter or darker", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text("Brightness  ${brightness.toInt()}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Slider(value = brightness, onValueChange = { brightness = it; exported = null }, valueRange = -70f..70f, enabled = source != null)
-                Text("Contrast  ${String.format("%.2f", contrast)}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Light and dark  ${String.format("%.2f", contrast)}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Slider(value = contrast, onValueChange = { contrast = it; exported = null }, valueRange = 0.5f..1.8f, enabled = source != null)
-                Text("Colour strength  ${String.format("%.2f", saturation)}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Colour amount  ${String.format("%.2f", saturation)}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Slider(value = saturation, onValueChange = { saturation = it; exported = null }, valueRange = 0f..2f, enabled = source != null)
-                Text("Warmth  ${warmth.toInt()}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Warm or cool  ${warmth.toInt()}", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Slider(value = warmth, onValueChange = { warmth = it; exported = null }, valueRange = -45f..45f, enabled = source != null)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { rotation = (rotation + 90) % 360; exported = null }, modifier = Modifier.weight(1f),
@@ -205,7 +205,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                     }
                     exported = output
                     exporting = false
-                    message = if (output != null) "Edited copy saved · ${output.length() / 1024L} KB." else "Could not export this image. Try a smaller photo."
+                    message = if (output != null) "Edited copy saved · ${output.length() / 1024L} KB." else "We could not save this photo. Try a smaller one."
                 }
             }
         }, enabled = source != null && !exporting, modifier = Modifier.fillMaxWidth(),
@@ -224,7 +224,7 @@ internal fun StudioPhotoEditorScreen(uri: Uri, title: String, onBack: () -> Unit
                     val outUri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/jpeg")
                         .putExtra(Intent.EXTRA_STREAM, outUri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share edited photo"))
-                }.onFailure { message = "Could not share this photo: ${it.message}" }
+                }.onFailure { message = "We could not share this photo: ${it.message}" }
             }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
                 Text("Share edited photo")
             }
