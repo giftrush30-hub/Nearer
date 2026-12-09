@@ -189,7 +189,7 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
                     as? EpubNavigatorFragment
                 if (navigator == null) {
                     statusText.visibility = View.VISIBLE
-                    statusText.text = "The EPUB reader could not be attached. Please reopen the book."
+                    statusText.text = "We could not open the book reader. Please close the book and open it again."
                     return@onSuccess
                 }
 
