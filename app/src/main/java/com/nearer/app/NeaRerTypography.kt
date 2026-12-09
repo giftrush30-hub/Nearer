@@ -11,7 +11,7 @@ import androidx.compose.ui.text.font.FontFamily
  * Individual screens may adjust size and weight for hierarchy, but should inherit
  * this family rather than selecting unrelated typefaces.
  */
-internal val NeaRerTypography: Typography = Typography().let { base ->
+internal val NeaRerMaterialTypography: Typography = Typography().let { base ->
     val family = FontFamily.SansSerif
     base.copy(
         displayLarge = base.displayLarge.copy(fontFamily = family),
