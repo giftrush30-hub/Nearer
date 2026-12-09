@@ -1,6 +1,6 @@
 # Mesh forwarding-proof transport integration plan
 
-Status: proof-sidecar framing and atomic encrypted Dead Drop acceptance have been implemented on the Batch Two branch. Relay remains hard-disabled pending CI, security review, recovery validation and physical multi-device testing.
+Status: proof-sidecar framing and atomic encrypted Dead Drop acceptance were already present in main before this change. This change adds an explicit per-device relay opt-in, defaults off, and fails closed if protected route-history validation fails. This is an implementation milestone, not a production-readiness claim; exact-head CI, independent security review, recovery validation and physical multi-device testing remain outstanding.
 
 ## Current transport behavior observed in this branch
 
@@ -67,4 +67,4 @@ For each accepted packet:
 - Mesh population simulations at 10, 50 and 100+ identities with bounded discovery and route tables.
 - Physical A → B → C → D tests with forced disconnects and app restarts, followed by longer multi-hop trials.
 
-Relay remains disabled until these gates and the separately tracked first-contact identity and recovery gates are satisfied.
+The opt-in implementation must not be described as production-ready until these gates and the separately tracked first-contact identity and recovery gates are satisfied. Keep the default off on new installs; users should only opt in on test devices until physical multi-device validation is complete.
