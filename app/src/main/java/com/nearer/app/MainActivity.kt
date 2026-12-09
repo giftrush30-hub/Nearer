@@ -428,7 +428,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 runOnUiThread {
                     val stablePeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
-                    if (holdIncomingMessageForContactRequest(stablePeerId, senderName, messageId, body)) {
+                    if (holdIncomingMessageForContactRequest(stablePeerId, senderName, messageId, body, acknowledge)) {
                         return@runOnUiThread
                     }
                     var safelyStored = false
@@ -528,7 +528,7 @@ class MainActivity : ComponentActivity() {
                 acknowledge: () -> Boolean
             ) {
                 runOnUiThread {
-                    if (holdIncomingMessageForContactRequest(originPeerId, senderName, messageId, body)) {
+                    if (holdIncomingMessageForContactRequest(originPeerId, senderName, messageId, body, acknowledge)) {
                         return@runOnUiThread
                     }
                     var safelyStored = false
@@ -4578,22 +4578,32 @@ class MainActivity : ComponentActivity() {
         peerId: String,
         senderName: String,
         messageId: String,
-        body: String
+        body: String,
+        acknowledge: () -> Boolean
     ): Boolean {
         // Apply the same first-contact gate to protocol packets as ordinary
         // messages. Otherwise an unaccepted peer could bypass approval with NR_*.
         val normalized = NeaRerIdentity.normalize(peerId) ?: return false
         if (!TrustedPeerKeyStore.hasPinnedPeer(this, normalized)) {
             nearbyServiceBinder?.discardPendingMessages(normalized)
+            acknowledge()
             chatNotice = "A message from an unverified nearby identity was rejected."
             return true
         }
         if (ChatContactRequestStore.isDeclinedOrBlocked(this, normalized)) {
             nearbyServiceBinder?.discardPendingMessages(normalized)
+            acknowledge()
             chatNotice = "A message from a declined or blocked contact was discarded."
             return true
         }
-        if (!ChatContactRequestStore.shouldCreateRequest(this, normalized)) return false
+        val requiresApproval = ChatContactRequestStore.shouldCreateRequest(this, normalized)
+        if (body.startsWith("NR_TYPING:") && requiresApproval) {
+            // Typing is transient, not a contact request. Ignore it until this peer
+            // is accepted, then release its transport/inbox delivery callback.
+            acknowledge()
+            return true
+        }
+        if (!requiresApproval) return false
         val request = ChatContactRequestStore.upsert(this, normalized, senderName)
         nearbyServiceBinder?.deferPendingMessage(normalized, messageId)
         chatNotice = if (request != null) {
