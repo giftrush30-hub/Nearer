@@ -476,6 +476,7 @@ internal fun FileCentreScreen(
     initialCategory: FileCentreCategory = FileCentreCategory.ALL_FILES,
     onSendFiles: (List<Uri>) -> Unit,
     onFindNearby: () -> Unit,
+    onBackToShareHome: () -> Unit = {},
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
     activeTransferName: String = "",
@@ -899,6 +900,9 @@ internal fun FileCentreScreen(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        TextButton(onClick = onBackToShareHome) {
+            Text("← Back to Share home", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+        }
         Surface(modifier = Modifier.fillMaxWidth(), color = Midnight, shape = RoundedCornerShape(22.dp)) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1199,13 +1203,13 @@ internal fun FileCentreScreen(
         }
         Text(notice, color = Muted, fontSize = 10.sp)
         if (visible.isEmpty() && !loading && (category == FileCentreCategory.APPS || category == FileCentreCategory.ALL_FILES || hasAccess)) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 220.dp), contentAlignment = Alignment.Center) {
                 Text(if (search.isBlank()) "Nothing found in this category yet." else "No matches. Try another search.", color = Muted)
             }
         } else if (gridMode) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 124.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 440.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -1236,7 +1240,7 @@ internal fun FileCentreScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 440.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(visible, key = { it.id }) { item ->
