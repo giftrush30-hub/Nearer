@@ -6263,10 +6263,22 @@ private fun NeaRerHome(
                 WalletComingSoonScreen(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Scanner") {
-                ScannerWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Scanner",
+                    subtitle = "Capture and organise with ease.",
+                    description = "The Scanner department is paused while the four core destinations are being refined.",
+                    highlights = listOf("Document scanning", "Offline capture tools", "Saved scans and exports"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Studio") {
-                StudioWorkspaceEntry(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Studio",
+                    subtitle = "Create videos, photos and sound.",
+                    description = "Studio is being prepared as a complete offline creative space. It will return when its editing and export experience is ready.",
+                    highlights = listOf("Simple video editing", "Photo and sound tools", "Fast offline exports"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Academy") {
                 NeaRerComingSoonScreen(
@@ -6278,7 +6290,13 @@ private fun NeaRerHome(
                 )
             }
             if (selectedTab == "Library") {
-                LibraryWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Library",
+                    subtitle = "Read, learn and listen offline.",
+                    description = "The Library department is paused while NeaRer focuses on Chats, Share and Games.",
+                    highlights = listOf("Books and reading", "Offline dictionaries", "Audio and study tools"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Business Center") {
                 NeaRerComingSoonScreen(
@@ -6290,10 +6308,22 @@ private fun NeaRerHome(
                 )
             }
             if (selectedTab == "Movies") {
-                MoviesWorkspaceEntry(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Movies",
+                    subtitle = "Your entertainment space.",
+                    description = "Movies is being prepared and will return when the experience is ready.",
+                    highlights = listOf("Offline movie library", "Nearby viewing", "Simple playback controls"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "File Hub") {
-                FileHubWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer File Hub",
+                    subtitle = "Organise your files.",
+                    description = "The separate File Hub is paused. Phone files remain available inside Share.",
+                    highlights = listOf("File organisation", "Storage overview", "Saved downloads"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
 
             if (selectedTab == "More") {
