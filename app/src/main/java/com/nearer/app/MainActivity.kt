@@ -6436,16 +6436,25 @@ private fun NeaRerHome(
                 StudioWorkspaceEntry(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Academy") {
-                AcademyWorkspaceScreen(
-                    onBack = { returnToPreviousDepartment() },
-                    onOpenStudio = { selectedTab = "Studio" }
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Academy",
+                    subtitle = "Learn skills you can use in real life.",
+                    description = "A future learning space for practical courses, guided lessons and personal growth. Academy will connect learning with hands-on practice in NeaRer Studio.",
+                    highlights = listOf("Practical courses and short lessons", "Guided learning paths and progress", "Skills you can practise in Studio"),
+                    onBack = { returnToPreviousDepartment() }
                 )
             }
             if (selectedTab == "Library") {
                 LibraryWorkspaceScreen(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Business Center") {
-                BusinessCenterWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Business Center",
+                    subtitle = "Give your business room to grow.",
+                    description = "A future home for business profiles, products, services and customer connections. The full business experience is being prepared.",
+                    highlights = listOf("Business profiles and storefronts", "Products, services and promotions", "Customer discovery and enquiries"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Movies") {
                 MoviesWorkspaceEntry(onBack = { returnToPreviousDepartment() })
@@ -6466,6 +6475,7 @@ private fun NeaRerHome(
                         }
                     }
                 }
+                NeaRerInvitationCard(compact = false)
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -6475,9 +6485,9 @@ private fun NeaRerHome(
                             "Games & Communities" to "Join a group or play with friends",
                             "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
                             "Studio" to "Make videos, photos and sounds",
-                            "Academy" to "Learn new things, one step at a time",
+                            "Academy" to "Coming Soon · practical learning and guided courses",
                             "Library" to "Read books, listen and learn",
-                            "Business Center" to "Tools to help your business grow",
+                            "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
                             "Movies" to "Watch videos saved on your phone",
                             "File Hub" to "Find and organise your files",
                             "Scanner" to "Check, capture and explore with offline tools"
@@ -6500,7 +6510,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Academy" || space.first == "Library" || space.first == "Business Center" || space.first == "Movies" || space.first == "Scanner"
+                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner"
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
