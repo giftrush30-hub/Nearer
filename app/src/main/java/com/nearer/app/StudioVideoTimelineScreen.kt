@@ -2375,6 +2375,38 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     valueRange = 0f..maxStart.coerceAtMost(86_400_000L).toFloat(),
                                     enabled = !videoTrackLocked
                                 )
+                                Text("TRIM START · ${formatStudioTimelineTime(overlayItem.sourceInMs)}", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                if (overlayItem.sourceOutMs - overlayItem.sourceInMs >= 500L) {
+                                    Slider(
+                                        value = overlayItem.sourceInMs.toFloat(),
+                                        onValueChange = { value ->
+                                            val nextIn = value.toLong().coerceIn(0L, (overlayItem.sourceOutMs - 500L).coerceAtLeast(0L))
+                                            val trimmed = overlayItem.copy(sourceInMs = nextIn)
+                                            val updatedTracks = multiTrackProject.tracks.map { track ->
+                                                if (track.id == overlayTrack.id) track.copy(items = listOf(trimmed)) else track
+                                            }
+                                            multiTrackProject = multiTrackProject.copy(
+                                                tracks = updatedTracks,
+                                                durationMs = updatedTracks.flatMap { it.items }
+                                                    .maxOfOrNull { it.timelineEndMs } ?: 0L
+                                            )
+                                            exported = null
+                                        },
+                                        onValueChangeFinished = {
+                                            val snapshot = multiTrackProject
+                                            exportScope.launch {
+                                                if (!withContext(Dispatchers.IO) { multiTrackStore.write(snapshot) }) {
+                                                    message = "The trim adjustment could not be saved."
+                                                }
+                                            }
+                                        },
+                                        valueRange = 0f..(overlayItem.sourceOutMs - 500L).toFloat(),
+                                        enabled = !videoTrackLocked
+                                    )
+                                } else {
+                                    Text("This clip is shorter than the 500 ms minimum trim length, so its start cannot be moved.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                                }
+                                Text("This trims the beginning of this extra clip. Its current ending stays in place.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                                 Text("OPACITY · ${(overlayItem.opacity * 100).toInt()}%", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 Slider(
                                     value = overlayItem.opacity,
@@ -2396,7 +2428,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                                     valueRange = 0f..1f,
                                     enabled = !videoTrackLocked
                                 )
-                                Text("The layered preview is connected. Finished-movie export stays protected until the new composition path passes validation.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                                Text("This extra row appears in the layered preview and finished-movie export. Check the preview before saving your movie.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                             } else {
                                 Text("This row needs one video clip before it can be edited.", color = Muted, fontSize = 9.sp)
                             }
