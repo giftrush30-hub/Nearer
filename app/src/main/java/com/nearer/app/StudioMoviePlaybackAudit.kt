@@ -73,20 +73,45 @@ internal object StudioMoviePlaybackAudit {
             val track = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith(mimePrefix) == true
             } ?: return null
+            val durationUs = runCatching {
+                extractor.getTrackFormat(track).getLong(MediaFormat.KEY_DURATION)
+            }.getOrNull()?.takeIf { it > 0L }
             extractor.selectTrack(track)
             extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            var first = -1L
-            var last = -1L
-            var count = 0L
-            var pts = extractor.sampleTime
-            while (pts >= 0L) {
-                if (count == 0L) first = pts
-                last = pts
-                count++
-                extractor.advance()
-                pts = extractor.sampleTime
+            val first = extractor.sampleTime
+            if (first < 0L) return null
+
+            fun scanLastFromCurrentPosition(): Long? {
+                var last = extractor.sampleTime
+                if (last < 0L) return null
+                while (true) {
+                    extractor.advance()
+                    val next = extractor.sampleTime
+                    if (next < 0L) break
+                    last = next
+                }
+                return last
             }
-            return if (count > 0L) first to last else null
+
+            // Do not walk every encoded sample just to find the final timestamp.
+            // Jump to the final sync window, then inspect only the tail of the track.
+            if (durationUs != null) {
+                extractor.seekTo(
+                    (durationUs - 1L).coerceAtLeast(0L),
+                    MediaExtractor.SEEK_TO_CLOSEST_SYNC
+                )
+                val tailLast = scanLastFromCurrentPosition()
+                if (tailLast != null && tailLast >= first) return first to tailLast
+            }
+
+            // Some extractors expose inaccurate duration/seek metadata. Preserve
+            // compatibility by falling back to the original full scan in that case.
+            extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val fallbackFirst = extractor.sampleTime
+            val fallbackLast = scanLastFromCurrentPosition()
+            return if (fallbackFirst >= 0L && fallbackLast != null && fallbackLast >= fallbackFirst) {
+                fallbackFirst to fallbackLast
+            } else null
         } finally { extractor.release() }
     }
 

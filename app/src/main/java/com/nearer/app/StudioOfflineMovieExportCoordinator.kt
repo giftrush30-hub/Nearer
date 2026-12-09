@@ -174,14 +174,15 @@ internal object StudioOfflineMovieExportCoordinator {
                     Pair(facts.durationMs, temporary.length())
                 }
             }
+            val fastSaveDeviceSnapshot = StudioMovieExportDeviceDiagnostics.capture(context)
             progress("Movie saved without re-encoding", 100)
             return StudioOfflineMovieExportResult(
                 file = request.outputFile, durationMs = result.first,
                 videoSamples = 0L, audioSamples = 0L, bytes = result.second,
                 warnings = listOf("Fast save copied the original MP4 unchanged; no effects or edits were rendered."),
                 elapsedMs = (SystemClock.elapsedRealtime() - exportStartedAtMs).coerceAtLeast(0L),
-                availableMemoryBytes = StudioMovieExportDeviceDiagnostics.capture(context).availableMemoryBytes,
-                thermalStatus = StudioMovieExportDeviceDiagnostics.capture(context).thermalStatus
+                availableMemoryBytes = fastSaveDeviceSnapshot.availableMemoryBytes,
+                thermalStatus = fastSaveDeviceSnapshot.thermalStatus
             )
         }
 
