@@ -1174,7 +1174,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: "Background audio"
             exported = null
-        }.onFailure { message = "Could not access background audio: ${it.message}" }
+        }.onFailure { message = "We could not open the music file: ${it.message}" }
     }
     val additionalVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1277,7 +1277,7 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }.onFailure { message = "Could not add that audio lane: ${it.message ?: "unsupported audio"}" }
                 }
             } else {
-                message = "Choose an audio file such as MP3, M4A or WAV."
+                message = "Choose a sound file such as MP3, M4A or WAV."
             }
         }
     }
