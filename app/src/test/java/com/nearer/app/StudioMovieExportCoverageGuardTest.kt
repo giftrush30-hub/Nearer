@@ -18,7 +18,7 @@ class StudioMovieExportCoverageGuardTest {
         assertTrue(StudioMovieExportCoverageGuard.validate(project).isEmpty())
     }
 
-    @Test fun rejectsAnAdditionalVideoLaneRatherThanDroppingIt() {
+    @Test fun acceptsAnAdditionalVideoLaneNowThatCompositionAssemblyIsConnected() {
         val project = StudioMultiTrackProject(
             tracks = listOf(
                 StudioTimelineTrack("video-main", "Main", StudioTrackKind.VIDEO, items = listOf(
@@ -31,7 +31,10 @@ class StudioMovieExportCoverageGuardTest {
             durationMs = 3_000L
         )
 
-        assertTrue(StudioMovieExportCoverageGuard.validate(project).any { it.contains("second video row") })
+        assertTrue(StudioMovieExportCoverageGuard.validate(project).isEmpty())
+        val plan = StudioMultiTrackVideoLanePlanner.build(project)
+        assertTrue(plan.isValid)
+        assertTrue(plan.windows.size == 1)
     }
 
     @Test fun acceptsMultipleIndependentAudioLanesAndClips() {
