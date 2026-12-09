@@ -43,9 +43,10 @@ internal object ChatContactRequestStore {
                     )
             }) return false
 
-        val people = context.getSharedPreferences(PEOPLE_PREFS, Context.MODE_PRIVATE)
-            .getStringSet(PEOPLE_KEY, emptySet()).orEmpty()
-        val trusted = people + acceptedPeerIds(context)
+        // A manually saved NeaRer ID is only an address-book entry, not consent
+        // to bypass the first-message request. Only an explicitly accepted request
+        // suppresses a new request; cryptographic pinning is checked separately.
+        val trusted = acceptedPeerIds(context)
         val blocked = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet(BLOCKED_KEY, emptySet()).orEmpty()
         val verified = TrustedPeerKeyStore.hasPinnedPeer(context, normalized)
