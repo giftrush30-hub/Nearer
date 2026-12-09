@@ -73,12 +73,16 @@ class StudioMultiTrackVideoCompositorPlannerTest {
         assertFalse(duplicate.isValid)
         assertTrue(duplicate.errors.any { it.contains("duplicate") })
 
+        val twoExtras = extraPlan().copy(
+            inputs = listOf(
+                extraPlan().inputs.single().copy(inputId = 31),
+                extraPlan().inputs.single().copy(inputId = 32, itemId = "clip-b")
+            )
+        )
         val overflow = StudioMultiTrackVideoCompositorPlanner.build(
             baseInputCount = 31,
             baseLayouts = emptyList(),
-            extraVideoPlan = extraPlan().copy(
-                inputs = listOf(extraPlan().inputs.single().copy(inputId = 31))
-            )
+            extraVideoPlan = twoExtras
         )
         assertFalse(overflow.isValid)
         assertTrue(overflow.errors.any { it.contains("32 visual-input limit") })
