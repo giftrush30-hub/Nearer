@@ -862,7 +862,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
         } else {
             useCompositionPreview = false
             previewSceneFingerprint = null
-            val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage && !it.isFreezeFrame }) || remembered3DModelUri != null) && !compositionPreviewFailed)
+            val hasExtraVideoRows = multiTrackProject.tracks.any { it.kind == StudioTrackKind.VIDEO && it.id != "video-main" && it.items.isNotEmpty() }
+            val canLayerPreview = ((((chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null) || transitionStyle == StudioVideoTransitionStyle.CROSSFADE || (photoMotionEnabled && clips.any { it.isImage && !it.isFreezeFrame }) || remembered3DModelUri != null || hasExtraVideoRows) && !compositionPreviewFailed)
             val layered = if (canLayerPreview) runCatching {
                 val movieDurationMs = if (transitionStyle == StudioVideoTransitionStyle.CROSSFADE) {
                     (StudioCrossfadeCompositionPlanner.plan(clips.map { it.timelineDurationMs }, transitionDurationMs).durationUs / 1_000L).coerceAtLeast(1L)
@@ -917,6 +918,40 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                         .setIsLooping(!backgroundIsImage).build())
                 }
 
+                val previewHasReplacementBackground = replacementBackground != null && (chromaKeyEnabled || manualMaskEnabled)
+                val previewOverlayAssembly = if (hasExtraVideoRows) {
+                    val backgroundLayouts = if (previewHasReplacementBackground) {
+                        StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)
+                    } else emptyList()
+                    val baseInputCount = (crossfadeComposition?.videoSequences?.size ?: 1) +
+                        if (previewHasReplacementBackground) 1 else 0
+                    val baseLayouts = if (crossfadeComposition != null) {
+                        val foregroundTemplate = backgroundLayouts.firstOrNull()
+                            ?: StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f, zIndex = 1)
+                        crossfadeComposition.plan.clips.map { window ->
+                            foregroundTemplate.copy(inputId = window.inputId, zIndex = clips.size - window.inputId)
+                        } + if (previewHasReplacementBackground) {
+                            listOf(backgroundLayouts.last().copy(inputId = clips.size, zIndex = 0))
+                        } else emptyList()
+                    } else if (previewHasReplacementBackground) {
+                        backgroundLayouts
+                    } else {
+                        listOf(StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f, zIndex = 0))
+                    }
+                    StudioMultiTrackVideoSequenceAssembler.build(
+                        project = multiTrackProject,
+                        baseInputCount = baseInputCount,
+                        baseLayouts = baseLayouts,
+                        crossfadeTransitions = crossfadeComposition?.plan?.transitions ?: emptyList(),
+                        speedProviderForSpeed = { speed -> speedProviderForClip(speed) }
+                    ).also { assembly ->
+                        require(assembly.isValid) {
+                            "Extra video rows cannot be previewed: ${assembly.errors.joinToString(" ")}"
+                        }
+                    }
+                } else null
+                previewOverlayAssembly?.let { sequences.addAll(it.sequences) }
+
                 if (backgroundAudio != null && !musicMuted) {
                     val musicUri = backgroundAudio!!
                     val musicDurationMs = withContext(Dispatchers.IO) {
@@ -957,6 +992,8 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     }
                 }
                 when {
+                    previewOverlayAssembly != null -> compositionBuilder
+                        .setVideoCompositorSettings(previewOverlayAssembly.compositorSettings)
                     crossfadeComposition != null -> compositionBuilder
                         .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
                     replacementBackground != null && (chromaKeyEnabled || manualMaskEnabled) -> compositionBuilder
@@ -2804,9 +2841,47 @@ internal fun StudioVideoTimelineScreen(projectId: String, onBack: () -> Unit) {
                     sequences.add(EditedMediaItemSequence.Builder(listOf(backgroundItem))
                         .setIsLooping(!backgroundMime.startsWith("image/")).build())
                 }
+                val exportHasReplacementBackground = (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null
+                val exportHasExtraVideoRows = multiTrackProject.tracks.any {
+                    it.kind == StudioTrackKind.VIDEO && it.id != "video-main" && it.items.isNotEmpty()
+                }
+                val exportOverlayAssembly = if (exportHasExtraVideoRows) {
+                    val backgroundLayouts = if (exportHasReplacementBackground) {
+                        StudioReplacementBackgroundLayoutPlanner.layouts(backgroundLayout)
+                    } else emptyList()
+                    val baseInputCount = (crossfadeComposition?.videoSequences?.size ?: 1) +
+                        if (exportHasReplacementBackground) 1 else 0
+                    val baseLayouts = if (crossfadeComposition != null) {
+                        val foregroundTemplate = backgroundLayouts.firstOrNull()
+                            ?: StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f, zIndex = 1)
+                        crossfadeComposition.plan.clips.map { window ->
+                            foregroundTemplate.copy(inputId = window.inputId, zIndex = clips.size - window.inputId)
+                        } + if (exportHasReplacementBackground) {
+                            listOf(backgroundLayouts.last().copy(inputId = clips.size, zIndex = 0))
+                        } else emptyList()
+                    } else if (exportHasReplacementBackground) {
+                        backgroundLayouts
+                    } else {
+                        listOf(StudioCompositorLayerLayout(0, -1f, -1f, 1f, 1f, zIndex = 0))
+                    }
+                    StudioMultiTrackVideoSequenceAssembler.build(
+                        project = multiTrackProject,
+                        baseInputCount = baseInputCount,
+                        baseLayouts = baseLayouts,
+                        crossfadeTransitions = crossfadeComposition?.plan?.transitions ?: emptyList(),
+                        speedProviderForSpeed = { speed -> speedProviderForClip(speed) }
+                    ).also { assembly ->
+                        require(assembly.isValid) {
+                            "Extra video rows cannot be exported: ${assembly.errors.joinToString(" ")}"
+                        }
+                    }
+                } else null
+                exportOverlayAssembly?.let { sequences.addAll(it.sequences) }
                 val compositionBuilder = Composition.Builder(sequences)
                 var exportScene: StudioFilamentMovieScene? = null
                 when {
+                    exportOverlayAssembly != null -> compositionBuilder
+                        .setVideoCompositorSettings(exportOverlayAssembly.compositorSettings)
                     crossfadeComposition != null -> compositionBuilder
                         .setVideoCompositorSettings(crossfadeComposition.compositorSettings)
                     (chromaKeyEnabled || manualMaskEnabled) && replacementBackground != null -> compositionBuilder
