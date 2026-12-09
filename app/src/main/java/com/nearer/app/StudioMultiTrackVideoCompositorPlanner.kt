@@ -41,11 +41,11 @@ internal object StudioMultiTrackVideoCompositorPlanner {
             }) {
             errors += "An extra video layer has invalid timeline or opacity values."
         }
-        val highestBaseZ = (0 until baseInputCount).maxOfOrNull { inputId ->
+        val highestBaseZForValidation = (0 until baseInputCount).maxOfOrNull { inputId ->
             baseLayouts.firstOrNull { it.inputId == inputId }?.zIndex
                 ?: StudioGpuMedia3ZOrder.defaultSourceOverZIndex(inputId)
         } ?: 0
-        if (extraVideoPlan.inputs.any { highestBaseZ.toLong() + it.zIndex.toLong() !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }) {
+        if (extraVideoPlan.inputs.any { highestBaseZForValidation.toLong() + it.zIndex.toLong() !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }) {
             errors += "Extra video layer ordering exceeds the supported range."
         }
         if (errors.isNotEmpty()) return StudioMultiTrackVideoCompositorPlan(emptyList(), emptyMap(), errors.distinct())
