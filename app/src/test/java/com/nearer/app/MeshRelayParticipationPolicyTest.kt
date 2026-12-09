@@ -18,6 +18,13 @@ class MeshRelayParticipationPolicyTest {
         assertFalse(MeshRelayParticipationPolicy.mayAdvertiseRoutes(false))
     }
 
+    @Test fun startupDoesNotEraseSavedOptInBeforeNearbyServiceIsReady() {
+        assertFalse(MeshRelayParticipationPolicy.shouldClearSavedOptIn(true, false, false))
+        assertFalse(MeshRelayParticipationPolicy.shouldClearSavedOptIn(true, true, true))
+        assertTrue(MeshRelayParticipationPolicy.shouldClearSavedOptIn(true, true, false))
+        assertFalse(MeshRelayParticipationPolicy.shouldClearSavedOptIn(false, true, false))
+    }
+
     @Test fun explicitRelayParticipationEnablesTransitActions() {
         assertTrue(MeshRelayParticipationPolicy.mayAcceptPacket(true, "OTHER", "LOCAL"))
         assertTrue(MeshRelayParticipationPolicy.mayForwardPacket(true, "OTHER", "LOCAL"))
