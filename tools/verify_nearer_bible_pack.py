@@ -40,6 +40,7 @@ def verify(path: Path) -> dict:
 
     seen=set()
     chapters={code:set() for code in book_by_id}
+    verse_numbers={}
     for verse in verses:
         translation=verse.get("translationId")
         book=verse.get("bookId")
@@ -57,6 +58,7 @@ def verify(path: Path) -> dict:
             raise ValueError(f"Duplicate verse reference: {key}.")
         seen.add(key)
         chapters[book].add(chapter)
+        verse_numbers.setdefault((book,chapter),set()).add(number)
         if re.search(r"\s+[,.;:!?]",text):
             raise ValueError(f"Unexpected whitespace before punctuation in {book} {chapter}:{number}.")
 
@@ -64,6 +66,13 @@ def verify(path: Path) -> dict:
         expected=set(range(1,EXPECTED_CHAPTERS[code]+1))
         if chapter_set!=expected:
             raise ValueError(f"Missing chapter(s) in {code}.")
+
+    # A COMPLETE_BIBLE pack must not silently skip numbered verses inside a chapter.
+    # The source builder normalizes verse suffixes and rejects verse bridges, so
+    # every chapter's remaining numeric sequence must be contiguous from verse 1.
+    for (code, chapter), numbers in verse_numbers.items():
+        if numbers != set(range(1, max(numbers) + 1)):
+            raise ValueError(f"Missing verse number(s) in {code} {chapter}.")
 
     return {
         "translation":manifest["translationName"],
