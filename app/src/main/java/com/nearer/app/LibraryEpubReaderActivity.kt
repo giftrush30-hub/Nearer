@@ -146,12 +146,12 @@ internal class LibraryEpubReaderActivity : FragmentActivity() {
             }.onSuccess { publication ->
                 if (publication.isRestricted) {
                     publication.close()
-                    statusText.text = "This book is protected by a licence NeaRer does not yet support. It has not been copied or altered."
+                    statusText.text = "This book has copy protection that NeaRer cannot open yet. We have not copied or changed the file."
                     return@onSuccess
                 }
                 if (!publication.conformsTo(org.readium.r2.shared.publication.Publication.Profile.EPUB)) {
                     publication.close()
-                    statusText.text = "This file is not a supported EPUB publication."
+                    statusText.text = "This is not a book file that NeaRer can open."
                     return@onSuccess
                 }
 
