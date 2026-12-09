@@ -304,22 +304,12 @@ internal fun NeaRerShareHub(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            TextButton(
-                                onClick = if (nearbySearching) onStopNearbySearch else onStartNearbySearch,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    if (nearbySearching) "Pause" else "Find phones",
-                                    color = ShareGold,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            Text("Managed from Home", color = ShareMuted, fontSize = 9.sp, fontWeight = FontWeight.Medium)
                         }
                         if (unconnectedNearbyPeers.isEmpty()) {
                             Text(
-                                if (nearbySearching) "Keep NeaRer open. Nearby NeaRer phones will appear here."
-                                else "Nearby search is off. Start looking for nearby phones.",
+                                if (nearbySearching) "NeaRer is looking for nearby phones. Select a person here when they appear."
+                                else "Open Nearby NeaRer from Home to manage discovery and connections.",
                                 color = ShareMuted,
                                 fontSize = 10.sp,
                                 lineHeight = 15.sp
@@ -1015,20 +1005,12 @@ private fun ShareReceiveWorkspace(
                     fontSize = 12.sp,
                     lineHeight = 18.sp
                 )
-                Button(
-                    onClick = if (nearbySearching) onStopNearbySearch else onStartNearbySearch,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (nearbySearching) SharePanel else ShareGold,
-                        contentColor = if (nearbySearching) ShareWhite else ShareMidnight
-                    )
-                ) {
-                    Text(
-                        if (nearbySearching) "Stop searching" else "Find nearby phones",
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Text(
+                    "Nearby discovery is managed from the single Nearby NeaRer space on Home. Return there to check your connection.",
+                    color = ShareMuted,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ShareConnectionRadar(
                         scanning = nearbySearching,
