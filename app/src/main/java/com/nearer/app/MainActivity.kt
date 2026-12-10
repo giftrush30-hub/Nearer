@@ -5745,6 +5745,42 @@ private fun NeaRerHome(
                 }
             }
 
+            if (selectedTab == "Home" && !scanning && !chatReady &&
+                (status.contains("Turn on", ignoreCase = true) ||
+                    status.contains("permission", ignoreCase = true) ||
+                    status.contains("Location", ignoreCase = true) ||
+                    status.contains("paused", ignoreCase = true))
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF3A3020),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Surface(shape = CircleShape, color = Gold.copy(alpha = 0.16f), modifier = Modifier.size(44.dp)) {
+                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                Text("!", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("TURN ON WI-FI AND BLUETOOTH", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Switch on both connections and allow nearby access so NeaRer can find people around you. Mobile data is not needed.", color = White, fontSize = 11.sp, lineHeight = 16.sp)
+                            Text(status, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                        }
+                        Button(
+                            onClick = { selectedTab = "Nearby"; onFindNearby() },
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                        ) { Text("Set up", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                    }
+                }
+            }
+
             if (selectedTab == "Home") {
                 NeaRerHomeScreen(
                     displayName = displayName,
