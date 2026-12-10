@@ -5941,8 +5941,6 @@ private fun NeaRerHome(
                     connectedPeers = connectedNearbyPeers,
                     discoveredPeers = hybridPeers,
                     nearbySearching = nearbySearching || scanning,
-                    onStartNearbySearch = onFindNearby,
-                    onStopNearbySearch = onStopSearch,
                     groupProgress = groupShareProgress,
                     onPauseGroupTransfer = onPauseGroupTransfer,
                     onResumeGroupTransfer = onResumeGroupTransfer,
