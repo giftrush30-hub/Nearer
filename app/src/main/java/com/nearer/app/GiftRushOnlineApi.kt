@@ -346,7 +346,6 @@ internal object GiftRushOnlineApi {
                     .header("Upload-Offset", offset.toString())
                     .header("x-signature", ticket.token)
                     .header("apikey", ticket.publishableKey)
-                    .header("Authorization", "Bearer $accessToken")
                     .build()
                 tusClient.newCall(patchRequest).execute().use { response ->
                     if (response.code != 204) {
