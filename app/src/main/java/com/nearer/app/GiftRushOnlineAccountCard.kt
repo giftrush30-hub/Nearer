@@ -60,13 +60,13 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 ?.takeIf { !it.isNullOrBlank() }
                 ?: user?.optString("fullName")?.takeIf { !it.isNullOrBlank() }
                 ?: "Your account is connected"
-            notice = "Your GiftRush account is ready for online services."
+            notice = "Your account is ready for NeaRer online services."
         } catch (error: Exception) {
             val status = (error as? GiftRushOnlineException)?.statusCode
             if (status == 401 || status == 403) {
                 sessionStore.clear()
                 token = null
-                accountLabel = "GiftRush account"
+                accountLabel = "online account"
                 notice = "Your saved session has expired. Connect your account again."
             } else {
                 notice = error.message ?: "Could not verify the saved account right now."
@@ -101,7 +101,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             )
             Text(
                 when {
-                    !onlineMode -> "Optional. Switch to Online when you want to connect your GiftRush account and use internet-powered services."
+                    !onlineMode -> "Optional. Switch to Online when you want to connect your online account and use internet-powered services."
                     token.isNullOrBlank() -> "Use your existing GiftRush login to access supported online services. Your NeaRer local profile remains separate."
                     else -> "Your account session is stored securely on this phone. Your nearby chats and files are not uploaded automatically."
                 },
@@ -129,7 +129,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                             onClick = {
                                 sessionStore.clear()
                                 token = null
-                                accountLabel = "GiftRush account"
+                                accountLabel = "online account"
                                 notice = "Your account is disconnected from this phone."
                             },
                             enabled = !busy
@@ -150,7 +150,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "This is optional. Your GiftRush account unlocks online services; it does not replace your NeaRer ID.",
+                        "This is optional. Your online account unlocks online services; it does not replace your NeaRer ID.",
                         fontSize = 12.sp
                     )
                     OutlinedTextField(
@@ -163,7 +163,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("GiftRush password") },
+                        label = { Text("Account password") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         enabled = !busy
