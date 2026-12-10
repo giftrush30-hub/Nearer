@@ -35,6 +35,7 @@ internal object NeaRerInvitationPolicy {
 internal fun NeaRerInvitationCard(
     compact: Boolean,
     apkAvailable: Boolean = false,
+    loadingApk: Boolean = false,
     onShareApk: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -76,7 +77,7 @@ internal fun NeaRerInvitationCard(
             }
             Button(
                 onClick = onShareApk,
-                enabled = apkAvailable,
+                enabled = !loadingApk,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -86,7 +87,11 @@ internal fun NeaRerInvitationCard(
                     disabledContentColor = NeaRerPalette.TextMuted
                 )
             ) {
-                Text(if (apkAvailable) "Share NeaRer APK" else "Load apps to share NeaRer APK", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    when { loadingApk -> "Finding NeaRer installer…"; apkAvailable -> "Share NeaRer APK"; else -> "Find NeaRer APK" },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
             }
             Text(
                 "Share the installed NeaRer app file directly, or send the official download link. Some social apps may block APK attachments; use Bluetooth or Nearby Share if they do.",
