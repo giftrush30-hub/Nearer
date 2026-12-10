@@ -322,6 +322,11 @@ class MainActivity : ComponentActivity() {
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
                 val name = hybridPeers.remove(id)
+                if (stableId.isNotBlank()) {
+                    contactIdentityPeerOptIns.remove(stableId)
+                    contactIdentitySentForMutualOptIn.remove(stableId)
+                    verifiedPeerPhoneNumbers.remove(stableId)
+                }
                 if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
                 if (hybridConnectedEndpoint == id) {
                     hybridConnected = false
@@ -409,6 +414,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     connectedNearbyPeers.remove(id)
+                    contactIdentityPeerOptIns.remove(stableId)
+                    contactIdentitySentForMutualOptIn.remove(stableId)
+                    verifiedPeerPhoneNumbers.remove(stableId)
                     hybridConnected = false
                     hybridConnectedEndpoint = null
                     hybridConnectedStableId = null
@@ -2682,6 +2690,7 @@ class MainActivity : ComponentActivity() {
         preferences.edit().putBoolean("contact_identity_sharing_enabled", enabled).apply()
         if (!enabled) {
             verifiedPeerPhoneNumbers.clear()
+            contactIdentityPeerOptIns.clear()
             contactIdentitySentForMutualOptIn.clear()
         }
         val connectedIds = connectedNearbyPeers.keys.mapNotNull { endpoint ->

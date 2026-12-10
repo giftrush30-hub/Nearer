@@ -1,5 +1,13 @@
 package com.nearer.app
 
+import kotlinx.coroutines.withContext
+
+import kotlinx.coroutines.Dispatchers
+
+import androidx.activity.result.contract.ActivityResultContracts
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
@@ -966,7 +974,7 @@ private fun PremiumChatsInboxScreen(
                         Text(
                             if (contactIdentitySharingEnabled) "Both people have opted in. Only verified matches are highlighted."
                             else "Optional. Both people must opt in before their numbers can be matched.",
-                            color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.dp
+                            color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp
                         )
                     }
                     Switch(
