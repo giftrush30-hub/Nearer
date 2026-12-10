@@ -42,7 +42,7 @@ internal fun NeaRerHomeScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().clickable { onOpen("More") },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
@@ -65,8 +65,8 @@ internal fun NeaRerHomeScreen(
                     fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 Text("Good to see you, $firstName", color = NeaRerPalette.TextPrimary,
                     style = NeaRerTypography.Display, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Your world, a little closer.", color = NeaRerPalette.TextMuted,
-                    style = NeaRerTypography.Supporting)
+                Text("Your world, a little closer.  •  Tap to view your profile",
+                    color = NeaRerPalette.TextMuted, style = NeaRerTypography.Supporting)
             }
         }
 
