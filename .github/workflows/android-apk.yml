@@ -49,3 +49,4 @@ jobs:
           retention-days: 14
 
 # Release build requested by project owner on 2026-12-10.
+# Trigger a fresh APK build from the latest merged main source.
