@@ -75,10 +75,10 @@ internal fun ShareConnectionRadar(
     connected: Boolean,
     modifier: Modifier = Modifier
 ) {
-    if (scanning) {
-        AnimatedShareConnectionRadar(connected = connected, searching = true, modifier = modifier)
+    if (scanning || connected) {
+        AnimatedShareConnectionRadar(connected = connected, searching = scanning, modifier = modifier)
     } else {
-        DrawShareConnectionRadar(phase = 42f, connected = connected, searching = false, modifier = modifier)
+        DrawShareConnectionRadar(phase = 42f, connected = false, searching = false, modifier = modifier)
     }
 }
 
@@ -130,6 +130,10 @@ private fun DrawShareConnectionRadar(
             connected -> ShareMint
             searching -> ShareGold
             else -> ShareMuted
+        }
+        if (connected) {
+            drawCircle(ShareMint.copy(alpha = 0.16f), radius * 0.30f, center)
+            drawCircle(ShareGold.copy(alpha = 0.12f), radius * 0.43f, center, style = Stroke(line))
         }
         drawCircle(centreColor, 6.dp.toPx(), center)
         val peerDotColor = when {
