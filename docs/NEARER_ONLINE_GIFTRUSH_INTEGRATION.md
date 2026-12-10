@@ -23,7 +23,7 @@ When a person chooses to connect an existing GiftRush account, NeaRer can use th
 - The online account is optional; a NeaRer local identity/ID remains valid without a GiftRush account.
 - Home now includes an optional GiftRush account-linking card. Login is offered only in Online mode and only when Android reports validated internet. The password is held only in the dialog state and cleared after success; the returned bearer token is stored using the Keystore-backed session store.
 - Chats now has separate Nearby and Online views. Nearby continues to use the existing local peer transport; Online loads GiftRush conversations and contacts through the existing authenticated API.
-- Online Chats reuses the native voice-note recorder, copies the recorded file into a temporary upload file, requests a short-lived server-authorised upload ticket, and streams the file directly to the private GiftRush chat-media bucket using Supabase TUS in 6 MiB chunks. It then posts the storage path as a voice-note message; the authorized conversation fetch creates a fresh signed playback URL. The existing Nearby voice-note transfer flow remains unchanged.
+- Online Chats reuses the native voice-note recorder, copies the recorded file into a temporary upload file, requests a short-lived server-authorised upload ticket, and streams the file directly to the private GiftRush chat-media bucket using the Supabase TUS protocol in 6 MiB chunks. It then posts the storage path as a voice-note message; the authorized conversation fetch creates a fresh signed playback URL. The existing Nearby voice-note transfer flow remains unchanged.
 
 ## Remaining integration work
 
