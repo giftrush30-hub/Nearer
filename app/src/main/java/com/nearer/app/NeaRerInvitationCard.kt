@@ -32,7 +32,11 @@ internal object NeaRerInvitationPolicy {
 }
 
 @Composable
-internal fun NeaRerInvitationCard(compact: Boolean) {
+internal fun NeaRerInvitationCard(
+    compact: Boolean,
+    apkAvailable: Boolean = false,
+    onShareApk: () -> Unit = {}
+) {
     val context = LocalContext.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -70,8 +74,22 @@ internal fun NeaRerInvitationCard(compact: Boolean) {
                     modifier = Modifier.weight(1f)
                 ) { Text("Copy link", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             }
+            Button(
+                onClick = onShareApk,
+                enabled = apkAvailable,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NeaRerPalette.RaisedPanel,
+                    contentColor = NeaRerPalette.TextPrimary,
+                    disabledContainerColor = NeaRerPalette.RaisedPanel.copy(alpha = 0.55f),
+                    disabledContentColor = NeaRerPalette.TextMuted
+                )
+            ) {
+                Text(if (apkAvailable) "Share NeaRer APK" else "Load apps to share NeaRer APK", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
             Text(
-                "The public APK download will appear on the official releases page when a release is published.",
+                "Share the installed NeaRer app file directly, or send the official download link. Some social apps may block APK attachments; use Bluetooth or Nearby Share if they do.",
                 color = NeaRerPalette.TextMuted,
                 fontSize = 9.sp,
                 lineHeight = 13.sp
