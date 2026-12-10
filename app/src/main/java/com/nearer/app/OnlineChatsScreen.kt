@@ -65,6 +65,7 @@ internal fun OnlineChatsScreen(
     var draft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var pendingVoiceNotes by remember { mutableStateOf(OnlineVoiceNoteQueue(context).list()) }
 
     suspend fun loadConversations() {
         val activeToken = token ?: return
@@ -120,6 +121,7 @@ internal fun OnlineChatsScreen(
     }
 
     LaunchedEffect(token) {
+        pendingVoiceNotes = OnlineVoiceNoteQueue(context).list()
         if (token != null) {
             try {
                 val account = GiftRushOnlineApi.getMyAccount(token)
@@ -244,6 +246,43 @@ internal fun OnlineChatsScreen(
                 }
                 Text(selectedConversationTitle, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 11.dp))
             }
+            val conversationOutbox = pendingVoiceNotes.filter { it.conversationId == selectedConversationId }
+            if (conversationOutbox.isNotEmpty()) {
+                Surface(
+                    color = NeaRerPalette.RaisedPanel,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.45f))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Voice notes waiting to send", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("These recordings are saved on this phone. Retry when your connection is stable.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                        conversationOutbox.forEach { pending ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Voice note · ${pending.durationSeconds}s", color = NeaRerPalette.TextPrimary, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                TextButton(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            GiftRushOnlineApi.sendVoiceNote(token, pending.conversationId, OnlineVoiceNoteQueue(context).fileFor(pending), pending.durationSeconds)
+                                            OnlineVoiceNoteQueue(context).remove(pending.id)
+                                            pendingVoiceNotes = OnlineVoiceNoteQueue(context).list()
+                                            loadMessages(pending.conversationId)
+                                            notice = "Saved voice note sent."
+                                        } catch (error: Exception) {
+                                            notice = error.message ?: "Voice note is still saved. Please retry."
+                                        } finally { busy = false }
+                                    }
+                                }) { Text("Retry", color = NeaRerPalette.Gold) }
+                                TextButton(enabled = !busy, onClick = {
+                                    OnlineVoiceNoteQueue(context).remove(pending.id)
+                                    pendingVoiceNotes = OnlineVoiceNoteQueue(context).list()
+                                    notice = "Saved voice note deleted from this phone."
+                                }) { Text("Delete", color = NeaRerPalette.TextMuted) }
+                            }
+                        }
+                    }
+                }
+            }
             LazyColumn(
                 modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -295,24 +334,25 @@ internal fun OnlineChatsScreen(
                     val id = selectedConversationId ?: return@VoiceNoteComposer
                     scope.launch {
                         busy = true
-                        val temp = File(context.cacheDir, "nearer_online_voice_${System.currentTimeMillis()}.m4a")
                         try {
-                            context.contentResolver.openInputStream(uri)?.use { input ->
-                                temp.outputStream().use { output -> input.copyTo(output) }
-                            } ?: throw IllegalStateException("Could not read the recorded voice note.")
                             val retriever = MediaMetadataRetriever()
                             val duration = try {
-                                retriever.setDataSource(temp.absolutePath)
+                                retriever.setDataSource(context, uri)
                                 ((retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) / 1000L)
                                     .toInt().coerceIn(1, 600)
                             } finally { retriever.release() }
-                            GiftRushOnlineApi.sendVoiceNote(token, id, temp, duration)
+                            val queue = OnlineVoiceNoteQueue(context)
+                            val pending = queue.enqueue(uri, id, duration)
+                            pendingVoiceNotes = queue.list()
+                            GiftRushOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending), duration)
+                            queue.remove(pending.id)
+                            pendingVoiceNotes = queue.list()
                             loadMessages(id)
                             notice = "Voice note sent to your online chat."
                         } catch (error: Exception) {
-                            notice = error.message ?: "Voice note could not be sent. Your nearby voice-note feature is still available."
+                            pendingVoiceNotes = OnlineVoiceNoteQueue(context).list()
+                            notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
                         } finally {
-                            temp.delete()
                             busy = false
                         }
                     }
