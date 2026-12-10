@@ -185,8 +185,6 @@ internal fun NeaRerShareHub(
     connectedPeers: Map<String, String>,
     discoveredPeers: Map<String, String>,
     nearbySearching: Boolean,
-    onStartNearbySearch: () -> Unit,
-    onStopNearbySearch: () -> Unit,
     groupProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
     onPauseGroupTransfer: (String) -> Unit,
@@ -236,8 +234,6 @@ internal fun NeaRerShareHub(
                 transferIsIncoming = transferIsIncoming,
                 receivedFileCount = receivedFiles.size,
                 onOpenReceivedFiles = onOpenReceivedFiles,
-                onStartNearbySearch = onStartNearbySearch,
-                onStopNearbySearch = onStopNearbySearch,
                 onBack = { showReceiveScreen = false }
             )
         } else {
