@@ -8,10 +8,10 @@ import java.util.UUID
 /**
  * Privacy-limited, offline-first installation measurement.
  *
- * This records one anonymous first-launch event locally. It does not access
- * contacts, messages, files, advertising IDs, location, or hardware identifiers.
- * Uploading is deliberately not configured until NeaRer's reporting endpoint
- * and user-facing privacy notice have been approved.
+ * This stores a pseudonymous first-launch event only after the user opts in.
+ * It does not access contacts, messages, files, advertising IDs, location,
+ * hardware identifiers, account identity, or raw network addresses. Uploading
+ * remains separate and must occur only after explicit consent.
  */
 internal object InstallTelemetryStore {
     private const val PREFS = "nearer_install_telemetry"
