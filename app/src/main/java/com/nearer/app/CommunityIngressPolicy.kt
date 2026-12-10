@@ -71,10 +71,16 @@ internal object CommunityIngressPolicy {
                 packet.optString("body").length <= 500
             "ludo_invite", "ludo_accept", "ludo_reject", "ludo_end", "ludo_rematch", "ludo_sync" ->
                 validMatchId(packet)
-            "ludo_action" -> validMatchId(packet) &&
-                packet.optString("action") in setOf("roll", "move", "pass") &&
-                packet.optInt("token", -1) in -1..3 &&
-                packet.optLong("revision", -1L) >= 0L
+            "ludo_action" -> {
+                val action = packet.optString("action")
+                val token = packet.optInt("token", -1)
+                val revision = packet.optLong("revision", -1L)
+                validMatchId(packet) && revision >= 0L && when (action) {
+                    "roll", "pass" -> token == -1
+                    "move" -> token in 0..3
+                    else -> false
+                }
+            }
             "ludo_chat" -> validMatchId(packet) &&
                 packet.optString("body").isNotBlank() && packet.optString("body").length <= 300
             "ludo_state" -> validMatchId(packet) &&
