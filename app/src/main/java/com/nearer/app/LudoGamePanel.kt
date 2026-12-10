@@ -146,7 +146,8 @@ fun LudoGamePanel(
     onGameChat: (String) -> Unit,
     onRematch: () -> Unit,
     onEndMatch: () -> Unit,
-    localAvatarId: String
+    localAvatarId: String,
+    onOpenNearby: () -> Unit = {}
 ) {
     var localHumanPlayers by remember { mutableIntStateOf(1) }
     var localGame by remember { mutableStateOf(LudoEngine.newLocalGame(1)) }
@@ -253,21 +254,6 @@ fun LudoGamePanel(
                 }
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(30.dp)) {
                     Text(if (networkMode) "BLUETOOTH / WI-FI" else if (localHumanPlayers == 1) "OFFLINE VS BOTS" else "ONE PHONE • LOCAL", color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
-                }
-            }
-
-            if (networkMode && networkMatch!!.isHost && game.players.size < 4 &&
-                game.turnNumber == 1L && game.diceValue == null && !game.isFinished) {
-                Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("NEARBY TABLE • ${game.players.size}/4 PLAYERS", color = LudoGold, fontWeight = FontWeight.Black, fontSize = 10.sp)
-                            Text("Invite more people before the first roll.", color = Color.White, fontSize = 9.sp)
-                        }
-                        Button(onClick = onInviteNearby, enabled = nearbyConnected, colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) {
-                            Text("INVITE", fontWeight = FontWeight.Black, fontSize = 10.sp)
-                        }
-                    }
                 }
             }
 
@@ -524,12 +510,17 @@ fun LudoGamePanel(
                     Button(onClick = { resetLocalGame() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) {
                         Text("NEW GAME", color = Color.White, fontWeight = FontWeight.Bold)
                     }
-                    Button(onClick = onInviteNearby, enabled = nearbyConnected && incomingInvite == null, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) {
-                        Text(if (nearbyConnected) "INVITE NEARBY" else "CONNECT FIRST", color = LudoGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    Button(
+                        onClick = { if (nearbyConnected) onInviteNearby() else onOpenNearby() },
+                        enabled = incomingInvite == null && (!networkMode || game.players.size < 4),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)
+                    ) {
+                        Text(if (nearbyConnected) "INVITE NEARBY" else "OPEN NEARBY", color = LudoGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                     }
                 }
-                if (!nearbyConnected) Text("Connect to another NeaRer phone above to invite them to a private no-data match.", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                if (!nearbyConnected) Text("Open Nearby on Home to connect. When the other NeaRer phone is connected, invite them here.", color = NeaRerPalette.TextMuted, fontSize = 9.sp, lineHeight = 14.sp)
             }
             Text("CLASSIC RULES  •  SIX TO EXIT  •  SAFE STARS  •  CAPTURES  •  EXACT HOME FINISH", color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
         }
