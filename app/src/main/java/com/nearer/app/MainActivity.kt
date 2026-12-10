@@ -6055,14 +6055,13 @@ private fun NeaRerHome(
                         }
                         if (hybridPeers.isEmpty()) {
                             androidx.compose.foundation.layout.Box(
-                                Modifier.fillMaxWidth().height(106.dp),
+                                Modifier.fillMaxWidth().height(138.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Surface(shape = CircleShape, color = Midnight, modifier = Modifier.size(76.dp)) {
-                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                        Text(if (scanning) "…" else "N", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                                    }
-                                }
+                                ShareConnectionRadar(
+                                    scanning = scanning,
+                                    connected = chatReady
+                                )
                             }
                             Text(
                                 if (scanning) "Searching for NeaRer phones… Keep this screen open for a moment."
@@ -6083,9 +6082,22 @@ private fun NeaRerHome(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(11.dp)
                                     ) {
-                                        Surface(shape = RoundedCornerShape(14.dp), color = Panel, modifier = Modifier.size(43.dp)) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (isConnected) Mint.copy(alpha = 0.12f) else Gold.copy(alpha = 0.10f),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                1.dp,
+                                                if (isConnected) Mint.copy(alpha = 0.72f) else Gold.copy(alpha = 0.62f)
+                                            ),
+                                            modifier = Modifier.size(48.dp)
+                                        ) {
                                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                                Text(name.trim().firstOrNull()?.uppercase() ?: "N", color = Gold, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                                Text(
+                                                    name.trim().firstOrNull()?.uppercase() ?: "N",
+                                                    color = if (isConnected) Mint else Gold,
+                                                    fontSize = 18.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
                                             }
                                         }
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
