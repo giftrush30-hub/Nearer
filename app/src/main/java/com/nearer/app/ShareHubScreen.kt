@@ -173,7 +173,6 @@ internal fun NeaRerShareHub(
     onLoadApps: () -> Unit,
     onShareApps: (List<String>) -> Unit,
     onShareAppsToAnyPhone: (List<String>) -> Unit,
-    onShareNeaRerViaHotspot: () -> Unit,
     openSendSession: OpenSendSession?,
     openSendNotice: String,
     onPickOpenSendFiles: () -> Unit,
@@ -760,35 +759,8 @@ internal fun NeaRerShareHub(
                 Text("Send NeaRer to a phone that does not have it yet. Choose a direct Bluetooth / Quick Share hand-off, or create a private Wi-Fi hotspot download. Android always asks the other person before installation.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 NeaRerInvitationCard(compact = false)
                 Button(
-                    onClick = { if (apps.isEmpty()) onLoadApps() else onShareNeaRerViaHotspot() },
-                    enabled = openSendSession == null && !appsLoading && (apps.isEmpty() || ownNeaRerSingleApk),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                ) {
-                    Text(
-                        when {
-                            appsLoading -> "Finding NeaRer installer…"
-                            apps.isEmpty() -> "Find NeaRer installer"
-                            ownNeaRerApp == null -> "NeaRer installer not found"
-                            !ownNeaRerSingleApk -> "Single-file installer needed"
-                            else -> "Share NeaRer over Wi-Fi hotspot"
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    when {
-                        apps.isEmpty() -> "Load installed apps first. NeaRer can then prepare its installer for a nearby phone."
-                        ownNeaRerApp == null -> "NeaRer was not found in the visible installed-app list. Check Android app visibility."
-                        !ownNeaRerSingleApk -> "This installed copy has split APK parts. It can be shared to another NeaRer phone, but direct installation on a phone without NeaRer needs a universal single-file APK."
-                        else -> "No mobile data is used. The receiver joins your temporary Wi-Fi and downloads NeaRer in a browser."
-                    },
-                    color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp
-                )
-                Button(
                     onClick = { if (apps.isEmpty()) onLoadApps() else onShareAppsToAnyPhone(listOf(ownPackageName)) },
-                    enabled = !appsLoading && (apps.isEmpty() || ownNeaRerSingleApk),
+                    enabled = !appsLoading && (apps.isEmpty() || ownNeaRerApp != null),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
@@ -798,13 +770,20 @@ internal fun NeaRerShareHub(
                             appsLoading -> "Finding NeaRer installer…"
                             apps.isEmpty() -> "Find NeaRer installer"
                             ownNeaRerApp == null -> "NeaRer installer not found"
-                            !ownNeaRerSingleApk -> "Single-file installer needed"
-                            else -> "Share NeaRer with Bluetooth / Quick Share"
+                            else -> "Share NeaRer APK"
                         },
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Text("Bluetooth opens Android’s sharing menu. Choose Bluetooth, Quick Share or another nearby sharing app. The other phone can receive the APK without NeaRer installed.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text(
+                    when {
+                        apps.isEmpty() -> "Load installed apps first so NeaRer can prepare the installer."
+                        ownNeaRerApp == null -> "NeaRer was not found in the visible installed-app list."
+                        ownNeaRerSingleApk -> "Choose WhatsApp, Bluetooth, Quick Share or another app that accepts APK attachments."
+                        else -> "This installation contains split APK parts. NeaRer bundles them into one .nearerapp attachment; the receiving phone needs NeaRer to verify and install it."
+                    },
+                    color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp
+                )
             }
         }
                 }
