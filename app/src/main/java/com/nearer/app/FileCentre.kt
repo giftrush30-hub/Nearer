@@ -1159,7 +1159,7 @@ internal fun FileCentreScreen(
             }
         } else if (gridMode) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 156.dp),
+                columns = GridCells.Adaptive(minSize = 112.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 700.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
