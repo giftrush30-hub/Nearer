@@ -5,6 +5,50 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NeaRerOnboardingQuestionsTest {
+    
+    @Test
+    fun allEightAvatarIdsResolveToTheirStableAtlasSlots() {
+        assertEquals(
+            listOf(0, 1, 2, 3, 4, 5, 6, 7),
+            listOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star")
+                .map(::nearerAvatarPortraitIndex)
+        )
+    }
+
+    @Test
+    fun unknownAvatarIdSafelyUsesTheFirstPortrait() {
+        assertEquals(0, nearerAvatarPortraitIndex("unknown-legacy-avatar"))
+    }
+
+
+
+    @Test
+    fun visibleAvatarsReceiveStableStaggeredAnimationPhases() {
+        val ids = listOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star")
+        val phases = ids.map(::nearerAvatarMotionPhaseMillis)
+
+        assertEquals(listOf(0, 137, 274, 411, 548, 685, 822, 959), phases)
+        assertEquals(8, phases.distinct().size)
+        assertEquals(0, nearerAvatarMotionPhaseMillis("unknown-legacy-avatar"))
+    }
+
+    @Test
+    fun everyAvatarHasADistinctCalmMotionRhythm() {
+        val ids = listOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star")
+        val profiles = ids.map(::nearerAvatarMotionProfile)
+
+        assertEquals(8, profiles.map { it.breathingMillis }.distinct().size)
+        assertEquals(8, profiles.map { it.swayMillis }.distinct().size)
+        assertEquals(8, profiles.map { it.blinkMillis }.distinct().size)
+        assertTrue(profiles.all { it.blinkMillis in 5_000..6_610 })
+        assertTrue(profiles.all { it.blinkLeadMillis in 700..880 })
+    }
+
+    @Test
+    fun unknownAvatarUsesTheSafeDefaultMotionRhythm() {
+        assertEquals(nearerAvatarMotionProfile("aurora"), nearerAvatarMotionProfile("old-avatar-id"))
+    }
+
     @Test
     fun allSixFriendlyQuestionsRemainAvailableInTheAgreedOrder() {
         assertEquals(
