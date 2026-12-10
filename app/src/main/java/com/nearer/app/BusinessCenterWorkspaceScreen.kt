@@ -556,7 +556,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                         ) {
                             Text(
                                 when {
-                                    draft.id in onlinePublishedDraftIds -> "Published online"
+                                    "$onlineAccountId:${draft.id}" in onlinePublishedDraftIds -> "Published online"
                                     publishingDraftId == draft.id -> "Publishing…"
                                     else -> "Publish online"
                                 },
@@ -631,7 +631,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
                             ) {
                                 Text(
-                                    if (draft.id in onlinePublishedCapabilityDraftIds) "Added to Skills & Services"
+                                    if ("$onlineAccountId:${draft.id}" in onlinePublishedCapabilityDraftIds) "Added to Skills & Services"
                                     else "Add to Skills & Services",
                                     fontWeight = FontWeight.Bold
                                 )
