@@ -55,7 +55,7 @@ internal object NeaRerDimensions {
 /** Shared accent token used by separate Compose screens. */
 internal val BlueAccent = NeaRerPalette.AccentBlue
 
-/** Five persistent destinations keep the phone navigation clear and thumb-friendly. */
+/** Four active destinations only; future departments are listed as Coming Soon on Home. */
 internal data class NeaRerDestination(
     val id: String,
     val label: String,
@@ -63,7 +63,7 @@ internal data class NeaRerDestination(
 )
 
 internal object NeaRerNavigation {
-    /** Home, Chats, Share and Games are the only active primary departments. More is a Coming Soon directory. */
+    /** Home, Chats, Share and Games are the only active destinations. */
     /** A first-time user lands on the Home hub immediately after finishing setup. */
     const val defaultDestinationId = "home"
 
@@ -71,8 +71,7 @@ internal object NeaRerNavigation {
         NeaRerDestination("home", "Home", "⌂"),
         NeaRerDestination("chats", "Chats", "▤"),
         NeaRerDestination("share", "Share", "⇧"),
-        NeaRerDestination("games", "Games", "♟"),
-        NeaRerDestination("more", "More", "⋯")
+        NeaRerDestination("games", "Games", "♟")
     )
 }
 
