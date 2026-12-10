@@ -729,7 +729,6 @@ internal fun PremiumChatsScreen(
     }
 }
 
-@Composable
 private data class ChatsPhoneContact(val name: String, val number: String)
 
 @Composable
