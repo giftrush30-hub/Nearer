@@ -707,7 +707,7 @@ internal fun NeaRerOnboarding(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Box(contentAlignment = Alignment.TopEnd) {
-                                        NeaRerAvatarBadge(choice.id, Modifier.size(52.dp), animateMotion = isSelected)
+                                        NeaRerAvatarBadge(choice.id, Modifier.size(52.dp), animateMotion = true)
                                         if (isSelected) {
                                             Box(
                                                 modifier = Modifier.padding(1.dp).size(17.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
@@ -966,7 +966,7 @@ internal fun NeaRerProfileEditor(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(contentAlignment = Alignment.TopEnd) {
-                                    NeaRerAvatarBadge(choice.id, Modifier.size(46.dp), animateMotion = false)
+                                    NeaRerAvatarBadge(choice.id, Modifier.size(46.dp), animateMotion = true)
                                     if (isSelected) {
                                         Box(
                                             modifier = Modifier.padding(1.dp).size(16.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
