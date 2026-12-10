@@ -6609,7 +6609,7 @@ private fun NeaRerHome(
             if (selectedTab == "Library") {
                 LibraryWorkspaceScreen(onBack = { returnToPreviousDepartment() })
             }
-            if (selectedTab == "Business Center") {
+            if (selectedTab == "Community") {\n                SocialWorkspaceScreen(onlineMode = onlineMode, onBack = { returnToPreviousDepartment() })\n            }\n            if (selectedTab == "Business Center") {
                 NeaRerComingSoonScreen(
                     title = "NeaRer Business Center",
                     subtitle = "Give your business room to grow.",
