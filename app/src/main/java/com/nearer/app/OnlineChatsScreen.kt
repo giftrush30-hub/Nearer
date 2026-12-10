@@ -371,7 +371,7 @@ internal fun OnlineChatsScreen(
                             val queue = OnlineVoiceNoteQueue(context)
                             val pending = queue.enqueue(uri, id, duration, myUserId)
                             pendingVoiceNotes = queue.listForAccount(myUserId)
-                            GiftRushOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending), duration)
+                            GiftRushOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
                             queue.remove(pending.id)
                             pendingVoiceNotes = queue.listForAccount(myUserId)
                             loadMessages(id)
