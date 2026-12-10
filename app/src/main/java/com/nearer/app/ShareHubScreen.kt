@@ -694,7 +694,7 @@ internal fun NeaRerShareHub(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareAdvancedToolTile("Send NeaRer APK", "Bring the installer to another phone", Modifier.weight(1f)) {
+                        ShareAdvancedToolTile("Share NeaRer", "Invitation link and APK installer", Modifier.weight(1f)) {
                             advancedTool = ShareAdvancedTool.NEARER
                         }
                         ShareAdvancedToolTile("Share apps", "Choose installed apps", Modifier.weight(1f)) {
@@ -757,8 +757,8 @@ internal fun NeaRerShareHub(
                 if (selectedAdvancedTool == ShareAdvancedTool.NEARER) {
         Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("SEND NEARER APK", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                Text("Bring NeaRer to another Android phone.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("SHARE NEARER", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                Text("Share the link or the app itself.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Send NeaRer to a phone that does not have it yet. Choose a direct Bluetooth / Quick Share hand-off, or create a private Wi-Fi hotspot download. Android always asks the other person before installation.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 NeaRerInvitationCard(compact = false)
                 Button(
