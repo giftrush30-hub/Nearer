@@ -67,7 +67,7 @@ internal fun OnlineChatsScreen(
     var draft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var pendingVoiceNotes by remember { mutableStateOf(OnlineVoiceNoteQueue(context).list()) }
+    var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
     var showCreateGroup by remember { mutableStateOf(false) }
     var newGroupTitle by remember { mutableStateOf("") }
     var selectedGroupMembers by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -127,11 +127,12 @@ internal fun OnlineChatsScreen(
     }
 
     LaunchedEffect(token) {
-        pendingVoiceNotes = OnlineVoiceNoteQueue(context).list()
+        pendingVoiceNotes = emptyList()
         if (token != null) {
             try {
                 val account = GiftRushOnlineApi.getMyAccount(token)
                 myUserId = account.optJSONObject("user")?.optString("id").orEmpty()
+                if (myUserId.isNotBlank()) pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
             } catch (error: Exception) {
                 notice = error.message ?: "Could not verify your online account."
             }
@@ -291,7 +292,7 @@ internal fun OnlineChatsScreen(
                                         try {
                                             GiftRushOnlineApi.sendVoiceNote(token, pending.conversationId, OnlineVoiceNoteQueue(context).fileFor(pending), pending.durationSeconds)
                                             OnlineVoiceNoteQueue(context).remove(pending.id)
-                                            pendingVoiceNotes = OnlineVoiceNoteQueue(context).list()
+                                            pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                                             loadMessages(pending.conversationId)
                                             notice = "Saved voice note sent."
                                         } catch (error: Exception) {
@@ -368,7 +369,7 @@ internal fun OnlineChatsScreen(
                                     .toInt().coerceIn(1, 600)
                             } finally { retriever.release() }
                             val queue = OnlineVoiceNoteQueue(context)
-                            val pending = queue.enqueue(uri, id, duration)
+                            val pending = queue.enqueue(uri, id, duration, myUserId)
                             pendingVoiceNotes = queue.list()
                             GiftRushOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending), duration)
                             queue.remove(pending.id)
