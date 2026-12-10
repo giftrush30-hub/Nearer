@@ -1469,7 +1469,7 @@ internal fun FileCentreScreen(
                                                 // Use ACTION_SEND for one item: several Android targets do not
                                                 // accept EXTRA_STREAM as a list when only one file is selected.
                                                 // Use ACTION_SEND_MULTIPLE only for a real multi-file selection.
-                                                val shareIntent = if (uris.size == 1) {
+                                                val shareIntent = (if (uris.size == 1) {
                                                     Intent(Intent.ACTION_SEND).apply {
                                                         type = context.contentResolver.getType(uris.first()) ?: "*/*"
                                                         putExtra(Intent.EXTRA_STREAM, uris.first())
@@ -1479,7 +1479,7 @@ internal fun FileCentreScreen(
                                                         type = "*/*"
                                                         putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
                                                     }
-                                                }.apply {
+                                                }).apply {
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                     clipData = android.content.ClipData.newUri(context.contentResolver, "NeaRer files", uris.first()).also { clip ->
                                                         uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
