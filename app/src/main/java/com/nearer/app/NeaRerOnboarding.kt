@@ -37,6 +37,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
@@ -111,6 +113,13 @@ private val NeaRerAvatarChoices = listOf(
 )
 
 
+
+/**
+ * A small per-avatar phase offset prevents the picker from looking like eight copies
+ * breathing and blinking together when several portraits are visible at once.
+ */
+internal fun nearerAvatarMotionPhaseMillis(avatarId: String): Int =
+    nearerAvatarPortraitIndex(avatarId) * 137
 
 internal data class NeaRerAvatarMotionProfile(
     val breathingMillis: Int,
@@ -207,7 +216,8 @@ internal fun NeaRerAvatarBadge(
         targetValue = 1.014f,
         animationSpec = infiniteRepeatable(
             animation = tween(breathingDuration, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
+            repeatMode = RepeatMode.Reverse,
+            initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-breathing"
     ) else remember { mutableStateOf(1f) }
