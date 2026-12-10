@@ -515,7 +515,8 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                             val listingType = if (draft.kind.equals("SERVICE", true)) "SERVICE" else "PRODUCT"
                                             val priceText = draft.price.trim()
                                             val ambiguousScale = Regex("""(?i)\b\d+(?:\.\d+)?\s*[km]\b""").containsMatchIn(priceText)
-                                            val numericPrice = if (priceText.isBlank() || ambiguousScale) null else {
+                                            val priceRange = Regex("""\d\s*[-–]\s*\d""").containsMatchIn(priceText)
+                                            val numericPrice = if (priceText.isBlank() || ambiguousScale || priceRange) null else {
                                                 Regex("""\d+(?:\.\d+)?""").find(priceText.replace(",", ""))?.value?.toDoubleOrNull()
                                             }
                                             val currency = when {
