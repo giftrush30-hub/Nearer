@@ -941,8 +941,6 @@ private fun ShareReceiveWorkspace(
     transferIsIncoming: Boolean,
     receivedFileCount: Int,
     onOpenReceivedFiles: () -> Unit,
-    onStartNearbySearch: () -> Unit,
-    onStopNearbySearch: () -> Unit,
     onBack: () -> Unit
 ) {
     Column(
