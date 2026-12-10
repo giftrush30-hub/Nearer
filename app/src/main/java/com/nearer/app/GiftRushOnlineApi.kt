@@ -191,6 +191,51 @@ internal object GiftRushOnlineApi {
             )
         }
 
+    suspend fun getIncomingCalls(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/calls/incoming", "GET", token = accessToken)
+        }
+
+    suspend fun acceptCall(accessToken: String, callId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/calls/${segment(callId)}/accept", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun declineCall(accessToken: String, callId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/calls/${segment(callId)}/decline", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun endCall(accessToken: String, callId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/calls/${segment(callId)}/end", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun sendCallSignal(
+        accessToken: String,
+        callId: String,
+        signalType: String,
+        payload: JSONObject
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(signalType in setOf("offer", "answer", "ice"))
+        request(
+            "/api/calls/${segment(callId)}/signals",
+            "POST",
+            JSONObject().put("signalType", signalType).put("payload", payload),
+            accessToken
+        )
+    }
+
+    suspend fun getCallSignals(
+        accessToken: String,
+        callId: String,
+        after: String? = null
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val query = after?.takeIf { it.isNotBlank() }
+            ?.let { "?after=" + java.net.URLEncoder.encode(it, "UTF-8") }.orEmpty()
+        request("/api/calls/${segment(callId)}/signals$query", "GET", token = accessToken)
+    }
+
     private fun request(
         path: String,
         method: String,
