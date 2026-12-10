@@ -18,6 +18,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1210,6 +1212,63 @@ private fun ShareCategoryIcon(symbol: String) {
 }
 
 @Composable
+private fun ShareTransferGlowRing(
+    progress: Float,
+    incoming: Boolean,
+    active: Boolean
+) {
+    val transition = rememberInfiniteTransition(label = "transfer-ring-glow")
+    val glow by transition.animateFloat(
+        initialValue = 0.24f,
+        targetValue = 0.62f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1150, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "transfer-ring-pulse"
+    )
+    val accent = if (incoming) ShareMint else ShareGold
+    Box(modifier = Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val radius = minOf(size.width, size.height) * 0.39f
+            val bounds = Offset(center.x - radius, center.y - radius)
+            val arcSize = Size(radius * 2f, radius * 2f)
+            drawCircle(accent.copy(alpha = if (active) glow * 0.13f else 0.07f), radius * 1.24f, center)
+            drawArc(
+                color = accent.copy(alpha = 0.13f),
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = bounds,
+                size = arcSize,
+                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+            )
+            if (progress > 0f) {
+                drawArc(
+                    color = accent.copy(alpha = if (active) glow * 0.42f else 0.2f),
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                    useCenter = false,
+                    topLeft = bounds,
+                    size = arcSize,
+                    style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = accent,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                    useCenter = false,
+                    topLeft = bounds,
+                    size = arcSize,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+        }
+        Text(if (incoming) "↓" else "↑", color = accent, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
 internal fun ShareTransferProgressCard(
     fileName: String,
     progress: Float,
@@ -1232,15 +1291,11 @@ internal fun ShareTransferProgressCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (incoming) Color(0xFF244D4A) else ShareMidnight,
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text(if (incoming) "↓" else "↑", color = ShareGold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                ShareTransferGlowRing(
+                    progress = animatedProgress,
+                    incoming = incoming,
+                    active = !paused && progress < 1f && !status.contains("saved", ignoreCase = true)
+                )
                 Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         when {
