@@ -10,8 +10,6 @@ import android.util.Log
 class NeaRerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Record an anonymous first launch locally; no network is required.
-        InstallTelemetryStore.recordFirstLaunch(this)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
