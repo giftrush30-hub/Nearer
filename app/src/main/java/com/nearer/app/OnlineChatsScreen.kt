@@ -372,3 +372,33 @@ private fun JSONArray?.toObjectList(): List<JSONObject> {
         for (index in 0 until length()) optJSONObject(index)?.let(::add)
     }
 }
+
+@Composable
+internal fun ChatsModeSwitcher(
+    onlineSelected: Boolean,
+    onSelectNearby: () -> Unit,
+    onSelectOnline: () -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        listOf("Nearby" to !onlineSelected, "Online" to onlineSelected).forEach { (label, selected) ->
+            Surface(
+                modifier = Modifier.weight(1f).clickable {
+                    if (label == "Nearby") onSelectNearby() else onSelectOnline()
+                },
+                color = if (selected) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                shape = RoundedCornerShape(13.dp),
+                border = BorderStroke(1.dp, if (selected) NeaRerPalette.Gold else NeaRerPalette.Border)
+            ) {
+                Text(
+                    label,
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    color = if (selected) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
