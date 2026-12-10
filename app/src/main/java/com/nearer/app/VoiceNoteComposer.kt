@@ -40,7 +40,8 @@ import java.io.File
 internal fun VoiceNoteComposer(
     enabled: Boolean,
     onSend: (Uri) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    successMessage: String = "Voice note added to the nearby file transfer."
 ) {
     val context = LocalContext.current
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
@@ -92,7 +93,7 @@ internal fun VoiceNoteComposer(
             return
         }
         onSend(uri)
-        notice = "Voice note added to the nearby file transfer."
+        notice = successMessage
     }
 
     fun startRecording() {
