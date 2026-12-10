@@ -1440,7 +1440,54 @@ internal fun FileCentreScreen(
                     ) { Text(if (connected) "Send" else "Find nearby phone") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showReview = false }) { Text("Back") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            enabled = selectedItems.isNotEmpty(),
+                            onClick = {
+                                showReview = false
+                                notice = "Preparing files for your other apps…"
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            val contactItems = selectedItems.filter { it.contactId != null }
+                                            val fileItems = selectedItems.filter { it.contactId == null }
+                                            val preparedFiles = fileItems.map { item ->
+                                                if (item.packageName == null || item.uri != null) item
+                                                else AndroidFileCatalog.exportAppBundle(context, item)
+                                            }
+                                            val contactBundle = if (contactItems.isNotEmpty()) {
+                                                AndroidFileCatalog.exportContactsBundle(context, contactItems)
+                                            } else null
+                                            preparedFiles + listOfNotNull(contactBundle)
+                                        }
+                                    }.onSuccess { prepared ->
+                                        val uris = prepared.mapNotNull { it.uri }.distinct()
+                                        if (uris.isEmpty()) {
+                                            notice = "NeaRer could not prepare those files for sharing."
+                                        } else {
+                                            runCatching {
+                                                val shareIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                                    type = "*/*"
+                                                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    clipData = android.content.ClipData.newUri(context.contentResolver, "NeaRer files", uris.first()).also { clip ->
+                                                        uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
+                                                    }
+                                                }
+                                                context.startActivity(Intent.createChooser(shareIntent, "Share files with"))
+                                                notice = "Choose an app to share your selected files."
+                                            }.onFailure { error ->
+                                                notice = "Could not open the Android sharing menu: ${error.localizedMessage ?: "try again"}"
+                                            }
+                                        }
+                                    }.onFailure { error ->
+                                        notice = "Could not prepare the selected files: ${error.localizedMessage ?: "check access"}"
+                                    }
+                                }
+                            }
+                        ) { Text("Share to apps", color = Mint, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { showReview = false }) { Text("Back") }
+                    }
                 }
             )
         }
