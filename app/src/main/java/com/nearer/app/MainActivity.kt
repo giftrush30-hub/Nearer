@@ -5987,59 +5987,7 @@ private fun NeaRerHome(
                                 modifier = Modifier.size(104.dp)
                             )
                         }
-                        Surface(shape = RoundedCornerShape(16.dp), color = Panel, modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
-                            ) {
-                                Surface(shape = CircleShape, color = if (chatReady) Mint.copy(alpha = 0.16f) else Gold.copy(alpha = 0.14f), modifier = Modifier.size(34.dp)) {
-                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                        Text(if (chatReady) "✓" else if (scanning) "…" else "•", color = if (chatReady) Mint else Gold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        when {
-                                            chatReady -> "You're connected"
-                                            scanning -> "Looking for nearby phones"
-                                            else -> "Ready when you are"
-                                        },
-                                        color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        when {
-                                            chatReady -> connectedDeviceName?.let { "Connected to $it" } ?: "Your nearby link is ready."
-                                            scanning -> "Keep this screen open while NeaRer searches."
-                                            else -> "Turn on Bluetooth and Wi-Fi to find nearby phones."
-                                        },
-                                        color = Muted, fontSize = 10.sp, lineHeight = 15.sp
-                                    )
-                                }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Button(
-                                onClick = onFindNearby,
-                                modifier = Modifier.weight(1f).height(50.dp),
-                                enabled = !scanning,
-                                shape = RoundedCornerShape(15.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                            ) { Text(if (scanning) "Searching…" else "Find nearby phones", fontWeight = FontWeight.Bold) }
-                            if (scanning) {
-                                Button(
-                                    onClick = onStopSearch,
-                                    modifier = Modifier.height(50.dp),
-                                    shape = RoundedCornerShape(15.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = White)
-                                ) { Text("Stop") }
-                            }
-                        }
-                        Text("Your phone name is visible to nearby NeaRer users while discovery is on. You choose who to connect with.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-                    }
-                }
-
-                if (chatReady || connectedDeviceName != null || pairingCode != null) {
+                        if (chatReady || connectedDeviceName != null || pairingCode != null) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().animateContentSize(),
                         shape = RoundedCornerShape(22.dp),
