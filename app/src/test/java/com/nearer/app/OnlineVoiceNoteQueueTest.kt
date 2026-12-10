@@ -25,7 +25,7 @@ class OnlineVoiceNoteQueueTest {
         val item = firstQueue.enqueue(Uri.fromFile(source), "conversation-123", 14, "account-abc")
 
         assertTrue(firstQueue.fileFor(item, "account-abc").isFile)
-        assertEquals(4096L, firstQueue.fileFor(item).length())
+        assertEquals(4096L, firstQueue.fileFor(item, "account-abc").length())
 
         val recreatedQueue = OnlineVoiceNoteQueue(context)
         val restored = recreatedQueue.list().single()
@@ -36,6 +36,9 @@ class OnlineVoiceNoteQueueTest {
         assertTrue(recreatedQueue.listForAccount("another-account").isEmpty())
         assertEquals(14, restored.durationSeconds)
         assertTrue(recreatedQueue.fileFor(restored, "account-abc").isFile)
+        runCatching { recreatedQueue.fileFor(restored, "another-account") }.onSuccess {
+            throw AssertionError("A different account must not read this queued recording.")
+        }
 
         recreatedQueue.remove(restored.id)
         assertTrue(recreatedQueue.list().isEmpty())
