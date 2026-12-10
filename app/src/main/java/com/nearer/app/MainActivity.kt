@@ -6603,26 +6603,6 @@ private fun seenAgo(timestamp: Long): String {
     }
 }
 
-internal data class ChatMessage(
-    val id: String,
-    val body: String,
-    val outgoing: Boolean,
-    val delivery: String,
-    val timestamp: Long = System.currentTimeMillis(),
-    val conversationId: String = "",
-    val conversationName: String = "",
-    val replyToMessageId: String? = null,
-    val replyToPreview: String? = null,
-    val replyToSender: String? = null,
-    val reactions: Map<String, String> = emptyMap(),
-    val editVersion: Int = 0,
-    val editedAt: Long = 0L,
-    val readAt: Long = 0L,
-    val readReceiptSentAt: Long = 0L,
-    val deletedForEveryone: Boolean = false,
-    val deletedAt: Long = 0L
-)
-
 private fun isNeaRerAppBundle(file: File): Boolean {
     if (!file.isFile || !(file.extension.equals("zip", ignoreCase = true) ||
             file.extension.equals("nearerapp", ignoreCase = true))) return false
@@ -6632,8 +6612,6 @@ private fun isNeaRerAppBundle(file: File): Boolean {
         }
     }.getOrDefault(false)
 }
-
-internal data class ReceivedFile(val displayName: String, val file: File, val isAppBundle: Boolean = false)
 
 private data class UnifiedTransferHistoryEntry(
     val direction: String,
