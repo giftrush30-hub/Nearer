@@ -5940,7 +5940,6 @@ private fun NeaRerHome(
                     },
                     connectedPeers = connectedNearbyPeers,
                     discoveredPeers = hybridPeers,
-                    onConnectDiscoveredPeer = onHybridConnect,
                     nearbySearching = nearbySearching || scanning,
                     onStartNearbySearch = onFindNearby,
                     onStopNearbySearch = onStopSearch,
