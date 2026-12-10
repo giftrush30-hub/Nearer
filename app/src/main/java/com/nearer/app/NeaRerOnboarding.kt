@@ -112,6 +112,31 @@ private val NeaRerAvatarChoices = listOf(
 
 
 
+internal data class NeaRerAvatarMotionProfile(
+    val breathingMillis: Int,
+    val swayMillis: Int,
+    val glintMillis: Int,
+    val cheekMillis: Int,
+    val blinkMillis: Int,
+    val blinkLeadMillis: Int
+)
+
+/**
+ * Give each portrait a distinct, calm rhythm rather than making the whole avatar picker
+ * blink and breathe in lockstep. Values are deterministic for stable, testable behavior.
+ */
+internal fun nearerAvatarMotionProfile(avatarId: String): NeaRerAvatarMotionProfile {
+    val index = nearerAvatarPortraitIndex(avatarId)
+    return NeaRerAvatarMotionProfile(
+        breathingMillis = 3_600 + index * 95,
+        swayMillis = 6_400 + index * 260,
+        glintMillis = 3_800 + index * 310,
+        cheekMillis = 3_000 + index * 170,
+        blinkMillis = 5_000 + index * 230,
+        blinkLeadMillis = 700 + (index % 3) * 90
+    )
+}
+
 /** Stable atlas slot lookup; unknown legacy values safely fall back to the first portrait. */
 internal fun nearerAvatarPortraitIndex(avatarId: String): Int = when (avatarId) {
     "aurora" -> 0
@@ -169,11 +194,13 @@ internal fun NeaRerAvatarBadge(
     // Every illustrated identity receives the same living treatment, with slightly varied rhythms
     // so a row of avatars does not look like a synchronized animation loop.
     val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
-    val breathingDuration = 3_600 + portraitIndex * 50
-    val swayDuration = 6_400 + portraitIndex * 200
-    val glintDuration = 3_800 + portraitIndex * 200
-    val cheekDuration = 3_000 + portraitIndex * 100
-    val blinkDuration = 5_000 + portraitIndex * 150
+    val motionProfile = nearerAvatarMotionProfile(avatar.id)
+    val breathingDuration = motionProfile.breathingMillis
+    val swayDuration = motionProfile.swayMillis
+    val glintDuration = motionProfile.glintMillis
+    val cheekDuration = motionProfile.cheekMillis
+    val blinkDuration = motionProfile.blinkMillis
+    val blinkLead = motionProfile.blinkLeadMillis
     val motion = rememberInfiniteTransition(label = "nearer-living-avatar")
     val breathing = if (motionEnabled) motion.animateFloat(
         initialValue = 1f,
@@ -195,8 +222,8 @@ internal fun NeaRerAvatarBadge(
     ) else remember { mutableStateOf(0f) }
     // Tiny changing catchlights keep every portrait subtly attentive without moving the whole face.
     val eyeGlint = if (motionEnabled) motion.animateFloat(
-        initialValue = -0.004f,
-        targetValue = 0.004f,
+        initialValue = -0.012f,
+        targetValue = 0.012f,
         animationSpec = infiniteRepeatable(
             animation = tween(glintDuration, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -221,10 +248,10 @@ internal fun NeaRerAvatarBadge(
             animation = keyframes {
                 durationMillis = blinkDuration
                 0f at 0
-                0f at blinkDuration - 750
-                0.82f at blinkDuration - 670
-                1f at blinkDuration - 610
-                0f at blinkDuration - 520
+                0f at blinkDuration - blinkLead
+                0.82f at blinkDuration - blinkLead + 80
+                1f at blinkDuration - blinkLead + 140
+                0f at blinkDuration - blinkLead + 230
                 0f at blinkDuration
             }
         ),
