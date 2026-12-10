@@ -25,6 +25,14 @@ When a person chooses to connect an existing GiftRush account, NeaRer can use th
 - Chats now has separate Nearby and Online views. Nearby continues to use the existing local peer transport; Online loads GiftRush conversations and contacts through the existing authenticated API.
 - Online Chats reuses the native voice-note recorder, copies each recording into a durable app-private outbox before attempting upload, requests a short-lived server-authorised upload ticket, and streams the file directly to the private GiftRush chat-media bucket using the Supabase TUS protocol in 6 MiB chunks. It then posts the storage path as a voice-note message; the authorized conversation fetch creates a fresh signed playback URL. Failed sends remain queued across app restarts and can be retried or deleted by the user. The existing Nearby voice-note transfer flow remains unchanged.
 
+## Online Community workspace added
+
+- Home exposes a Community shortcut and the Android navigation opens a dedicated community workspace.
+- When Online mode is selected and a valid optional GiftRush session is connected, the workspace loads the authenticated social feed (first page, 25 posts), allows text-only post creation, and supports Like, Love, and comment read/write actions.
+- The client uses the existing GiftRush contracts: `GET /api/social/feed`, `POST /api/social/posts`, `POST /api/social/posts/:id/like`, `POST /api/social/posts/:id/love`, `GET /api/social/posts/:id/comments`, and `POST /api/social/posts/:id/comments`.
+- The screen does not upload local files, profile photos, contacts, or local chat history. It does not attempt feed access while Offline mode is selected or when no online account is connected.
+- Media posts, stories, realtime feed updates, pagination controls, post deletion, and push delivery are not included in this first community batch. The composer is deliberately text-only until media upload and moderation rules are validated end to end.
+
 ## Remaining integration work
 
 - Mapping between a local NeaRer peer/ID and a verified GiftRush account UUID.
