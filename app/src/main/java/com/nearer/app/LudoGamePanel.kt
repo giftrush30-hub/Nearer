@@ -17,6 +17,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import com.nearer.app.games.ludo.LudoSound
+import com.nearer.app.games.ludo.LudoSoundEffects
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -143,7 +146,8 @@ fun LudoGamePanel(
     onGameChat: (String) -> Unit,
     onRematch: () -> Unit,
     onEndMatch: () -> Unit,
-    localAvatarId: String
+    localAvatarId: String,
+    onOpenNearby: () -> Unit = {}
 ) {
     var localHumanPlayers by remember { mutableIntStateOf(1) }
     var localGame by remember { mutableStateOf(LudoEngine.newLocalGame(1)) }
@@ -155,6 +159,11 @@ fun LudoGamePanel(
     var gameText by remember { mutableStateOf("") }
     var networkActionPending by remember(networkMatch?.matchId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val soundEffects = remember(context) { LudoSoundEffects(context) }
+    DisposableEffect(soundEffects) {
+        onDispose { soundEffects.release() }
+    }
     val game = networkMatch?.state ?: localGame
     val current = game.currentPlayer
     val moves = LudoEngine.legalMoves(game)
@@ -179,6 +188,7 @@ fun LudoGamePanel(
     fun requestNetworkAction(action: String, token: Int) {
         if (networkActionPending) return
         networkActionPending = true
+        soundEffects.play(if (action == "roll") LudoSound.ROLL else if (action == "move") LudoSound.MOVE else LudoSound.LAND)
         onNetworkAction(action, token)
         scope.launch {
             delay(4000)
@@ -190,6 +200,7 @@ fun LudoGamePanel(
         if (!networkMode && !game.isFinished && game.currentPlayer.isComputer) {
             delay(750)
             if (localGame.diceValue == null) {
+                soundEffects.play(LudoSound.ROLL)
                 rolling = true
                 repeat(7) {
                     rollingFace = (1..6).random()
@@ -198,6 +209,7 @@ fun LudoGamePanel(
                 localGame = LudoEngine.rollDice(localGame)
                 rollingFace = localGame.diceValue ?: rollingFace
                 rolling = false
+                soundEffects.play(LudoSound.LAND)
                 message = "${current.name} rolled ${localGame.diceValue}"
             } else {
                 val choice = LudoEngine.chooseComputerMove(localGame, difficulty)
@@ -207,6 +219,12 @@ fun LudoGamePanel(
                 } else {
                     val result = LudoEngine.moveToken(localGame, choice)
                     localGame = result.state
+                    soundEffects.play(when {
+                        result.state.isFinished -> LudoSound.WIN
+                        result.captured.isNotEmpty() -> LudoSound.CAPTURE
+                        result.tokenFinished -> LudoSound.HOME
+                        else -> LudoSound.MOVE
+                    })
                     message = when {
                         result.state.isFinished -> "${current.name} wins the match!"
                         result.captured.isNotEmpty() -> "${current.name} captured a token — bonus roll!"
@@ -236,21 +254,6 @@ fun LudoGamePanel(
                 }
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(30.dp)) {
                     Text(if (networkMode) "BLUETOOTH / WI-FI" else if (localHumanPlayers == 1) "OFFLINE VS BOTS" else "ONE PHONE • LOCAL", color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
-                }
-            }
-
-            if (networkMode && networkMatch!!.isHost && game.players.size < 4 &&
-                game.turnNumber == 1L && game.diceValue == null && !game.isFinished) {
-                Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("NEARBY TABLE • ${game.players.size}/4 PLAYERS", color = LudoGold, fontWeight = FontWeight.Black, fontSize = 10.sp)
-                            Text("Invite more people before the first roll.", color = Color.White, fontSize = 9.sp)
-                        }
-                        Button(onClick = onInviteNearby, enabled = nearbyConnected, colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) {
-                            Text("INVITE", fontWeight = FontWeight.Black, fontSize = 10.sp)
-                        }
-                    }
                 }
             }
 
@@ -326,6 +329,12 @@ fun LudoGamePanel(
                 if (networkMode) requestNetworkAction("move", index) else {
                     val result = LudoEngine.moveToken(localGame, index)
                     localGame = result.state
+                    soundEffects.play(when {
+                        result.state.isFinished -> LudoSound.WIN
+                        result.captured.isNotEmpty() -> LudoSound.CAPTURE
+                        result.tokenFinished -> LudoSound.HOME
+                        else -> LudoSound.MOVE
+                    })
                     message = when {
                         result.state.isFinished -> "Champion! You brought all four tokens home."
                         result.captured.isNotEmpty() -> "Capture! ${result.captured.size} opponent token sent home — bonus roll."
@@ -351,6 +360,7 @@ fun LudoGamePanel(
             if (!game.isFinished && myTurn && ready && game.diceValue == null) {
                 Button(onClick = {
                     if (networkMode) requestNetworkAction("roll", -1) else {
+                        soundEffects.play(LudoSound.ROLL)
                         rolling = true
                         scope.launch {
                             repeat(9) {
@@ -360,6 +370,7 @@ fun LudoGamePanel(
                             localGame = LudoEngine.rollDice(localGame)
                             rollingFace = localGame.diceValue ?: rollingFace
                             rolling = false
+                            soundEffects.play(LudoSound.LAND)
                             message = if (localGame.consecutiveSixes >= 3) "Third six! Your turn is forfeited." else "You rolled ${localGame.diceValue}. Choose a glowing token."
                         }
                     }
@@ -499,12 +510,17 @@ fun LudoGamePanel(
                     Button(onClick = { resetLocalGame() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) {
                         Text("NEW GAME", color = Color.White, fontWeight = FontWeight.Bold)
                     }
-                    Button(onClick = onInviteNearby, enabled = nearbyConnected && incomingInvite == null, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) {
-                        Text(if (nearbyConnected) "INVITE NEARBY" else "CONNECT FIRST", color = LudoGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    Button(
+                        onClick = { if (nearbyConnected) onInviteNearby() else onOpenNearby() },
+                        enabled = incomingInvite == null && (!networkMode || game.players.size < 4),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)
+                    ) {
+                        Text(if (nearbyConnected) "INVITE NEARBY" else "OPEN NEARBY", color = LudoGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                     }
                 }
-                if (!nearbyConnected) Text("Connect to another NeaRer phone above to invite them to a private no-data match.", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                if (!nearbyConnected) Text("Open Nearby on Home to connect. When the other NeaRer phone is connected, invite them here.", color = NeaRerPalette.TextMuted, fontSize = 9.sp, lineHeight = 14.sp)
             }
             Text("CLASSIC RULES  •  SIX TO EXIT  •  SAFE STARS  •  CAPTURES  •  EXACT HOME FINISH", color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
         }

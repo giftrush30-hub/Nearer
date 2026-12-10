@@ -96,6 +96,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -139,6 +140,8 @@ private data class PendingHyperTransferOfferUi(
 private data class InitialPreferences(
     val ultraSpeedMode: Boolean,
     val readReceiptsEnabled: Boolean,
+    val contactIdentitySharingEnabled: Boolean,
+    val contactPhoneNumber: String,
     val displayName: String,
     val onboardingComplete: Boolean,
     val profileAvatarId: String,
@@ -258,10 +261,17 @@ class MainActivity : ComponentActivity() {
     private var ultraSpeedMode by mutableStateOf(false)
     private var ultraSpeedRestartRequired by mutableStateOf(false)
     private val hybridPeers = mutableStateMapOf<String, String>()
+    // Stable IDs are only displayed after the nearby transport supplies an authenticated identity.
+    private val hybridPeerStableIds = mutableStateMapOf<String, String>()
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
+    private var contactIdentitySharingEnabled by mutableStateOf(false)
+    private var contactPhoneNumber by mutableStateOf("")
+    private val verifiedPeerPhoneNumbers = mutableStateMapOf<String, String>()
+    private val contactIdentityPeerOptIns = mutableSetOf<String>()
+    private val contactIdentitySentForMutualOptIn = mutableSetOf<String>()
     private var selectedMeshRecipientId by mutableStateOf<String?>(null)
     private val recentlySeenPeers = mutableStateMapOf<String, NearbyPerson>()
     // Serialize recently-seen read/modify/write operations away from the UI thread.
@@ -294,6 +304,7 @@ class MainActivity : ComponentActivity() {
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
                 hybridPeers[id] = name
                 if (stableId.isNotBlank()) {
+                    hybridPeerStableIds[id] = stableId
                     recentlySeenPeers.remove(stableId)
                     // Only identities whose cryptographic key was trusted in an
                     // earlier in-person pairing are reconnected automatically.
@@ -313,6 +324,7 @@ class MainActivity : ComponentActivity() {
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
                 val name = hybridPeers.remove(id)
+                hybridPeerStableIds.remove(id)
                 if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
                 if (hybridConnectedEndpoint == id) {
                     hybridConnected = false
@@ -349,6 +361,7 @@ class MainActivity : ComponentActivity() {
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
+                    if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = stableId.takeIf { it.isNotBlank() }
                     }
@@ -371,6 +384,7 @@ class MainActivity : ComponentActivity() {
                     incomingRequesterName = null
                     connectedDeviceName = name
                     chatReady = true
+                    if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
                     resumeLudoAfterReconnect(name, stableId)
@@ -428,6 +442,28 @@ class MainActivity : ComponentActivity() {
             ) {
                 runOnUiThread {
                     val stablePeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
+                    if (body.startsWith(ContactIdentityDisclosureCodec.PREFIX)) {
+                        val disclosure = ContactIdentityDisclosureCodec.decode(body, stablePeerId)
+                        if (disclosure != null && TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, stablePeerId)) {
+                            if (!disclosure.optedIn) {
+                                contactIdentityPeerOptIns.remove(stablePeerId)
+                                contactIdentitySentForMutualOptIn.remove(stablePeerId)
+                                verifiedPeerPhoneNumbers.remove(stablePeerId)
+                            } else {
+                                contactIdentityPeerOptIns.add(stablePeerId)
+                                if (contactIdentitySharingEnabled && disclosure.phoneDigits != null) {
+                                    verifiedPeerPhoneNumbers[stablePeerId] = disclosure.phoneDigits
+                                    if (contactIdentitySentForMutualOptIn.add(stablePeerId)) {
+                                        sendContactIdentityDisclosure(stablePeerId)
+                                    }
+                                } else {
+                                    verifiedPeerPhoneNumbers.remove(stablePeerId)
+                                }
+                            }
+                        }
+                        acknowledge()
+                        return@runOnUiThread
+                    }
                     if (holdIncomingMessageForContactRequest(stablePeerId, senderName, messageId, body, acknowledge)) {
                         return@runOnUiThread
                     }
@@ -1022,6 +1058,8 @@ class MainActivity : ComponentActivity() {
                         val initial = InitialPreferences(
                             ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                             readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
+                            contactIdentitySharingEnabled = preferences.getBoolean("contact_identity_sharing_enabled", false),
+                            contactPhoneNumber = preferences.getString("optional_phone_number", "").orEmpty(),
                             displayName = preferences.getString("display_name", "NeaRer User")
                                 ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
                             onboardingComplete = preferences.getBoolean("onboarding_complete", false),
@@ -1051,6 +1089,8 @@ class MainActivity : ComponentActivity() {
             }
             ultraSpeedMode = initial.ultraSpeedMode
             readReceiptsEnabled = initial.readReceiptsEnabled
+            contactIdentitySharingEnabled = initial.contactIdentitySharingEnabled
+            contactPhoneNumber = initial.contactPhoneNumber
             displayName = initial.displayName
             onboardingComplete = initial.onboardingComplete
             profileAvatarId = initial.profileAvatarId
@@ -1163,6 +1203,11 @@ class MainActivity : ComponentActivity() {
                     approvalMessage = approvalMessage,
                     pairingCode = pairingCode,
                     chatReady = chatReady,
+                    contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+                    contactPhoneNumber = contactPhoneNumber,
+                    onSaveContactPhoneNumber = ::setContactPhoneNumber,
+                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
+                    onContactIdentitySharingEnabledChange = ::setContactIdentitySharingEnabled,
                     usingNearbyConnections = hybridConnected,
                     meshRecipients = meshRecipients.values.toList(),
                     selectedMeshRecipientId = selectedMeshRecipientId,
@@ -1255,6 +1300,7 @@ class MainActivity : ComponentActivity() {
                     onAccept = ::approveIncoming,
                     onReject = ::rejectIncoming,
                     hybridPeers = hybridPeers.toMap(),
+                    hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     recentlySeenPeers = recentlySeenPeers.toMap(),
                     displayName = displayName,
                     profileAvatarId = profileAvatarId,
@@ -2579,6 +2625,64 @@ class MainActivity : ComponentActivity() {
         } else {
             chatNotice = "Reaction saved and queued for secure nearby delivery."
         }
+    }
+
+    private fun setContactPhoneNumber(raw: String) {
+        val cleaned = raw.trim().take(24)
+        if (cleaned.isNotBlank() && ContactIdentityDisclosureCodec.normalizePhoneNumber(cleaned) == null) {
+            chatNotice = "Enter a valid phone number with its country code."
+            return
+        }
+        contactPhoneNumber = cleaned
+        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putString("optional_phone_number", cleaned.ifBlank { null }).apply()
+        if (cleaned.isBlank() && contactIdentitySharingEnabled) {
+            setContactIdentitySharingEnabled(false)
+            return
+        }
+        if (contactIdentitySharingEnabled) {
+            val connectedIds = connectedNearbyPeers.keys.mapNotNull { endpoint -> hybridPeerStableIds[endpoint] }
+                .toMutableSet()
+            hybridConnectedStableId?.let(connectedIds::add)
+            connectedIds.forEach(::sendContactIdentityDisclosure)
+        }
+        chatNotice = if (cleaned.isBlank()) "Your phone number was cleared from this NeaRer profile."
+            else "Your phone number was saved on this device."
+    }
+
+    private fun setContactIdentitySharingEnabled(enabled: Boolean) {
+        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        if (enabled && ContactIdentityDisclosureCodec.normalizePhoneNumber(contactPhoneNumber) == null) {
+            contactIdentitySharingEnabled = false
+            chatNotice = "Add a valid phone number to your NeaRer profile before enabling contact matching."
+            return
+        }
+        contactIdentitySharingEnabled = enabled
+        preferences.edit().putBoolean("contact_identity_sharing_enabled", enabled).apply()
+        if (!enabled) {
+            verifiedPeerPhoneNumbers.clear()
+            contactIdentityPeerOptIns.clear()
+            contactIdentitySentForMutualOptIn.clear()
+        }
+        val connectedIds = connectedNearbyPeers.keys.mapNotNull { endpoint -> hybridPeerStableIds[endpoint] }
+            .toMutableSet()
+        hybridConnectedStableId?.let(connectedIds::add)
+        connectedIds.forEach(::sendContactIdentityDisclosure)
+        chatNotice = if (enabled) {
+            "Contact matching is on. Your number is shared only with authenticated NeaRer peers who also opt in."
+        } else {
+            "Contact matching is off. Your phone number will no longer be shared for matching."
+        }
+    }
+
+    private fun sendContactIdentityDisclosure(peerId: String) {
+        val target = NeaRerIdentity.normalize(peerId) ?: return
+        val packet = ContactIdentityDisclosureCodec.encode(
+            localNeaRerIdentityId(),
+            contactPhoneNumber,
+            contactIdentitySharingEnabled
+        ) ?: return
+        messagingGateway?.sendToPeerIds(packet, setOf(target))
     }
 
     private fun persistReadReceiptsEnabled(enabled: Boolean) {
@@ -4515,19 +4619,23 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     groupShareProgress.clear()
+                    // Prefer the secure resumable Wi-Fi Direct path when this pair has
+                    // already established it. If it is unavailable, use the normal
+                    // Nearby payload route without asking the user to choose a mode.
+                    val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(currentEndpoint, uri, fileName)
+                    if (hyperPayloadId != null) {
+                        outgoingTransferId = "hyper:" + hyperPayloadId
+                        outgoingProgress = 0f
+                        outgoingTransferPaused = false
+                        chatNotice = "Preparing the faster secure transfer for " + fileName + "…"
+                        return@runOnUiThread
+                    }
                     val payloadId = transferGateway?.sendFile(currentEndpoint, uri, fileName)
                     if (payloadId != null) {
                         outgoingTransferId = "nearby:" + payloadId
                         outgoingProgress = 0f
                         outgoingTransferPaused = false
-                        chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
-                        return@runOnUiThread
-                    }
-                    val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(currentEndpoint, uri, fileName)
-                    if (hyperPayloadId != null) {
-                        outgoingTransferId = "hyper:" + hyperPayloadId
-                        outgoingProgress = 0f
-                        chatNotice = "Preparing secure file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
+                        chatNotice = "Sending with standard nearby sharing: " + fileName + "…"
                     } else {
                         chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
                     }
@@ -5144,6 +5252,11 @@ private fun NeaRerHome(
     connectedPeerStableId: String?,
     messages: List<ChatMessage>,
     chatNotice: String,
+    contactIdentitySharingEnabled: Boolean,
+    contactPhoneNumber: String,
+    onSaveContactPhoneNumber: (String) -> Unit,
+    verifiedPeerPhoneNumbers: Map<String, String>,
+    onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     incomingRateBytesPerSecond: Long,
     incomingAverageRateBytesPerSecond: Long,
     incomingPeakRateBytesPerSecond: Long,
@@ -5214,6 +5327,7 @@ private fun NeaRerHome(
     onAccept: () -> Unit,
     onReject: () -> Unit,
     hybridPeers: Map<String, String>,
+    hybridPeerStableIds: Map<String, String>,
     recentlySeenPeers: Map<String, NearbyPerson>,
     displayName: String,
     profileAvatarId: String,
@@ -5314,7 +5428,15 @@ private fun NeaRerHome(
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     val primaryNavigationTabs = remember { NeaRerNavigation.destinations.map { it.label }.toSet() }
+    val allowedWorkspaceTabs = remember { primaryNavigationTabs + "Nearby" }
     val departmentBackStack = remember { mutableStateListOf<String>() }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab !in allowedWorkspaceTabs) {
+            selectedTab = "Home"
+            departmentBackStack.clear()
+        }
+    }
     var lastObservedTab by remember { mutableStateOf(selectedTab) }
     var suppressNextTabPush by remember { mutableStateOf(false) }
     LaunchedEffect(selectedTab) {
@@ -5331,7 +5453,7 @@ private fun NeaRerHome(
         val destination = if (departmentBackStack.isNotEmpty()) {
             departmentBackStack.removeAt(departmentBackStack.lastIndex)
         } else {
-            "More"
+            "Home"
         }
         suppressNextTabPush = true
         selectedTab = destination
@@ -5361,8 +5483,6 @@ private fun NeaRerHome(
     // More, or another department. This keeps Back contextual instead of forcing users to More.
     BackHandler(enabled = selectedTab !in primaryNavigationTabs) { returnToPreviousDepartment() }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
-    var showRoyalLudo by remember { mutableStateOf(false) }
-    BackHandler(enabled = showRoyalLudo) { showRoyalLudo = false }
     val chatAttachmentGateway = remember(onSendFiles) { CallbackChatAttachmentGateway(onSendFiles) }
     val chatAttachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
@@ -5393,7 +5513,6 @@ private fun NeaRerHome(
     var openSendNotice by remember { mutableStateOf("Choose files to create a temporary local Wi-Fi download page.") }
     val openSendClient = remember(context) { OpenSendServiceClient(context) }
     var openSendPermissionPending by remember { mutableStateOf(false) }
-    var pendingOpenSendFiles by remember { mutableStateOf<List<OpenSendFile>?>(null) }
 
     val startOpenSendSession: (List<OpenSendFile>) -> Unit = { files ->
         openSendClient.start(files) { session, message ->
@@ -5448,11 +5567,8 @@ private fun NeaRerHome(
     }
     val openSendPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val shouldPick = openSendPermissionPending
-        val queuedFiles = pendingOpenSendFiles
         openSendPermissionPending = false
-        pendingOpenSendFiles = null
-        if (granted && queuedFiles != null) startOpenSendSession(queuedFiles)
-        else if (granted && shouldPick) openSendPicker.launch(arrayOf("*/*"))
+        if (granted && shouldPick) openSendPicker.launch(arrayOf("*/*"))
         else if (!granted) openSendNotice = "Android's nearby Wi-Fi permission is required to start local sharing."
     }
     val pickOpenSendFiles: () -> Unit = {
@@ -5462,48 +5578,6 @@ private fun NeaRerHome(
         } else {
             openSendPermissionPending = true
             openSendPermissionLauncher.launch(permission)
-        }
-    }
-    val shareNeaRerOverHotspot: () -> Unit = {
-        val nearer = shareableApps.firstOrNull { it.packageName == context.packageName }
-        if (nearer == null) {
-            openSendNotice = "Load installed apps first, then try Share NeaRer again."
-        } else if (nearer.packageFiles.size != 1) {
-            openSendNotice = "This installed NeaRer copy uses split APK files. A universal single-file release APK is needed for no-app installation on other phones."
-        } else {
-            openSendNotice = "Preparing NeaRer for a private Wi-Fi share…"
-            Thread {
-                val result = runCatching {
-                    val prepared = appCatalog.preparePackage(nearer)
-                    val folder = File(context.cacheDir, "opensend/app").apply {
-                        if (!exists() && !mkdirs()) throw IllegalStateException("Could not prepare the NeaRer installer.")
-                        if (!isDirectory) throw IllegalStateException("The NeaRer installer folder is unavailable.")
-                    }
-                    val apk = File(folder, "NeaRer.apk")
-                    val preparedApk = prepared.files.single()
-                    preparedApk.copyTo(apk, overwrite = true)
-                    preparedApk.parentFile?.deleteRecursively()
-                    listOf(OpenSendFile(
-                        displayName = "NeaRer.apk",
-                        file = apk,
-                        mimeType = "application/vnd.android.package-archive"
-                    ))
-                }
-                mainHandler.post {
-                    result.onSuccess { files ->
-                        val permission = NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
-                        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
-                            startOpenSendSession(files)
-                        } else {
-                            pendingOpenSendFiles = files
-                            openSendPermissionPending = false
-                            openSendPermissionLauncher.launch(permission)
-                        }
-                    }.onFailure { error ->
-                        openSendNotice = error.localizedMessage ?: "Could not prepare NeaRer for sharing."
-                    }
-                }
-            }.apply { isDaemon = true; start() }
         }
     }
     val loadShareableApps: () -> Unit = {
@@ -5551,38 +5625,50 @@ private fun NeaRerHome(
         val selectedApps = shareableApps.filter { it.packageName in packageNames }
         Thread {
             val result = runCatching {
-                selectedApps.map { app ->
-                    require(app.packageFiles.size == 1) { "This app has split APKs and needs NeaRer on the receiving phone." }
+                val files = selectedApps.map { app ->
                     val prepared = appCatalog.preparePackage(app)
-                    val directory = File(context.cacheDir, "appshare/bluetooth").apply { mkdirs() }
-                    val apkName = TransferFileNamePolicy.safeName(app.label).substringBeforeLast('.', app.label) + "-" + UUID.randomUUID().toString().take(8) + ".apk"
-                    val apk = File(directory, apkName)
-                    prepared.files.single().copyTo(apk, overwrite = true)
-                    apk
-                }.map { file -> androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file) }
+                    if (prepared.files.size == 1) {
+                        val directory = File(context.cacheDir, "appshare/bluetooth").apply { mkdirs() }
+                        val apkName = TransferFileNamePolicy.safeName(app.label).substringBeforeLast('.', app.label) + "-" + UUID.randomUUID().toString().take(8) + ".apk"
+                        File(directory, apkName).also { prepared.files.single().copyTo(it, overwrite = true) }
+                    } else {
+                        // Social apps can carry the complete signed split-APK set as one attachment.
+                        // A receiving phone needs NeaRer to verify and install this .nearerapp archive.
+                        AppShareArchive(context).create(prepared)
+                    }
+                }
+                val uris = files.map { file ->
+                    androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+                }
+                uris to files.any { it.extension.equals("nearerapp", ignoreCase = true) }
             }
             mainHandler.post {
-                result.onSuccess { uris ->
+                result.onSuccess { (uris, containsSplitArchive) ->
                     if (uris.isNotEmpty()) {
+                        val mimeType = if (containsSplitArchive || uris.size > 1) "application/octet-stream" else "application/vnd.android.package-archive"
                         val intent = if (uris.size == 1) {
                             Intent(Intent.ACTION_SEND).apply {
-                                type = "application/vnd.android.package-archive"
+                                type = mimeType
                                 putExtra(Intent.EXTRA_STREAM, uris.first())
-                                clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", uris.first())
+                                clipData = ClipData.newUri(context.contentResolver, "Android app package", uris.first())
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                         } else {
                             Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                                type = "application/vnd.android.package-archive"
+                                type = mimeType
                                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                                clipData = ClipData.newUri(context.contentResolver, "Android APK files", uris.first()).apply {
+                                clipData = ClipData.newUri(context.contentResolver, "Android app packages", uris.first()).apply {
                                     uris.drop(1).forEach { addItem(ClipData.Item(it)) }
                                 }
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                         }
-                        context.startActivity(Intent.createChooser(intent, "Send APK with Bluetooth or another app"))
-                        appNotice = "APK ready. Choose Bluetooth, Quick Share or another nearby sharing app. The receiver must approve Android's installation prompt."
+                        context.startActivity(Intent.createChooser(intent, "Share app with WhatsApp or another app"))
+                        appNotice = if (containsSplitArchive) {
+                            "App package ready to share. Split apps are sent as a .nearerapp attachment; the receiving phone needs NeaRer to verify and install it."
+                        } else {
+                            "APK ready. Choose WhatsApp, Bluetooth, Quick Share or another app. Android will ask the receiver before installation."
+                        }
                     }
                 }.onFailure { error ->
                     appNotice = error.localizedMessage ?: "Could not prepare the selected app package(s)."
@@ -5658,72 +5744,12 @@ private fun NeaRerHome(
             )
         }
     }
-    var pendingFastShareUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    val fastSharePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        val allowed = grants.values.all { it }
-        val pending = pendingFastShareUris
-        pendingFastShareUris = emptyList()
-        if (allowed && pending.isNotEmpty()) fastShare.start(pending)
-        else if (!allowed) android.widget.Toast.makeText(context, "Nearby Wi-Fi permission is needed for Fast Share.", android.widget.Toast.LENGTH_LONG).show()
-    }
-    val fastSharePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) {
-            val permission = NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
-            if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) fastShare.start(uris)
-            else {
-                pendingFastShareUris = uris
-                fastSharePermissionLauncher.launch(arrayOf(permission))
-            }
-        }
-    }
     androidx.compose.runtime.DisposableEffect(fastShare) {
         onDispose { fastShare.stop() }
     }
     val searchMotion = rememberInfiniteTransition(label = "nearby-search")
     val orbitRotation by searchMotion.animateFloat(0f, 360f, infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing)), label = "orbit")
     val pulse by searchMotion.animateFloat(0.72f, 1f, infiniteRepeatable(tween(1050), RepeatMode.Reverse), label = "pulse")
-    // Native Android sharing allows Bluetooth/Quick Share recipients without NeaRer.
-    val anyPhonePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = context.contentResolver.getType(uri) ?: "*/*"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    clipData = ClipData.newUri(context.contentResolver, "File to share", uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Send file to another phone"))
-            } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Could not open sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-    val anyPhoneMultiplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) {
-            try {
-                val shareIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                    type = "*/*"
-                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                    val first = uris.first()
-                    clipData = ClipData.newUri(context.contentResolver, "Files to share", first).apply {
-                        uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-                    }
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Send files to another phone"))
-            } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Could not open multi-file sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-    if (showRoyalLudo) {
-        com.nearer.app.games.ludo.LudoGameScreen(
-            playerName = displayName,
-            onExit = { showRoyalLudo = false },
-            roomStatus = "Royal Double Dice is playable offline against computer opponents. Classic Ludo below remains available for nearby multiplayer."
-        )
-        return
-    }
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -5752,7 +5778,7 @@ private fun NeaRerHome(
 
             // Keep the live transfer meter visible when the user navigates away
             // from Chats to the file centre, People, Games or another section.
-            if (selectedTab != "Chats" && (outgoingTransferId != null || incomingTransferName != null)) {
+            if (selectedTab != "Chats" && selectedTab != "Share" && (outgoingTransferId != null || incomingTransferName != null)) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().animateContentSize(),
                     shape = RoundedCornerShape(16.dp),
@@ -5790,201 +5816,38 @@ private fun NeaRerHome(
                 }
             }
 
-            if (selectedTab == "Fast Share") {
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("STAY CLOSE, EVEN OFFLINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                Text("Stay close. Share freely.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
+            if (selectedTab == "Home" && !scanning && !chatReady &&
+                (status.contains("Turn on", ignoreCase = true) ||
+                    status.contains("permission", ignoreCase = true) ||
+                    status.contains("Location", ignoreCase = true) ||
+                    status.contains("paused", ignoreCase = true))
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF3A3020),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Surface(shape = CircleShape, color = Gold.copy(alpha = 0.16f), modifier = Modifier.size(44.dp)) {
+                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                Text("!", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                             }
-                            androidx.compose.foundation.Image(
-                                painter = androidx.compose.ui.res.painterResource(R.drawable.nearer_logo),
-                                contentDescription = "NeaRer logo",
-                                modifier = Modifier.size(48.dp)
-                            )
                         }
-                        Text("Find people around you, chat and share files — without mobile data.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("TURN ON WI-FI AND BLUETOOTH", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Switch on both connections and allow nearby access so NeaRer can find people around you. Mobile data is not needed.", color = White, fontSize = 11.sp, lineHeight = 16.sp)
+                            Text(status, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                        }
                         Button(
                             onClick = { selectedTab = "Nearby"; onFindNearby() },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
-                        ) { Text(if (scanning) "Refreshing nearby…" else "Refresh nearby people", fontWeight = FontWeight.Bold) }
-                        Button(
-                            onClick = { selectedTab = "Share" },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Midnight)
-                        ) { Text("Open files on this phone", fontWeight = FontWeight.Bold) }
-                        Text(
-                            if (chatReady) "Choose photos, videos, music or documents. You can browse the phone at any time."
-                            else "Browse your phone now; connect to a nearby NeaRer user when you are ready to send.",
-                            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-                        )
-                        Button(
-                            onClick = { fastSharePicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
-                        ) { Text("Send big files with Fast Share", fontWeight = FontWeight.Bold) }
-                        Text("Send a large video to a phone without NeaRer using a temporary local Wi-Fi connection. No mobile data.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-                        Text(fastShare.status, color = if (fastShare.details != null) Mint else Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        if (fastShare.details != null) {
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("LET OTHER PHONES SEND TO YOU", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text(if (fastShare.allowUploads) "On · connected devices can send files to this phone" else "Off · downloads only until you turn this on", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
-                                }
-                                androidx.compose.material3.Switch(checked = fastShare.allowUploads, onCheckedChange = fastShare::setUploadsAllowed)
-                            }
-                        }
-                        if (fastShare.activeTransfers.isNotEmpty()) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().background(Midnight, RoundedCornerShape(16.dp)).padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text("FILES MOVING · ${fastShare.activeTransfers.count { !it.isQueued }} active · ${fastShare.activeTransfers.count { it.isQueued }} waiting", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                fastShare.activeTransfers.forEach { transfer ->
-                                    val percent = if (transfer.totalBytes > 0L) ((transfer.bytesSent.toDouble() / transfer.totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100) else -1
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(transfer.fileName, color = White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text(
-                                                if (transfer.isQueued) "Waiting for a transfer slot…"
-                                                else if (percent >= 0) "${if (transfer.isReceiving) "Receiving" else "Sending"} ${formatTransferBytes(transfer.bytesSent)} / ${formatTransferBytes(transfer.totalBytes)} · $percent%"
-                                                else "${if (transfer.isReceiving) "Receiving" else "Sending"} ${formatTransferBytes(transfer.bytesSent)} · size unknown",
-                                                color = Muted, fontSize = 10.sp
-                                            )
-                                            Text("${formatTransferBytes(transfer.bytesPerSecond)}/s", color = Mint, fontSize = 10.sp)
-                                        }
-                                        if (percent >= 0 && !transfer.isQueued) {
-                                            androidx.compose.material3.LinearProgressIndicator(
-                                                progress = { percent / 100f },
-                                                modifier = Modifier.fillMaxWidth().height(5.dp),
-                                                color = Gold,
-                                                trackColor = Panel
-                                            )
-                                        } else {
-                                            androidx.compose.material3.LinearProgressIndicator(
-                                                modifier = Modifier.fillMaxWidth().height(5.dp),
-                                                color = Mint,
-                                                trackColor = Panel
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (unifiedTransferHistory.isNotEmpty()) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("RECENT FILE SHARES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("Clear Fast Share", color = Muted, fontSize = 10.sp, modifier = Modifier.clickable { fastShare.clearHistory() })
-                            }
-                            unifiedTransferHistory.take(8).forEach { entry ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("${entry.source} · ${entry.direction} · ${entry.fileName}", color = White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${formatTransferBytes(entry.bytes)} · ${entry.result}", color = Muted, fontSize = 10.sp)
-                                    }
-                                    Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(entry.timestamp)), color = Muted, fontSize = 10.sp)
-                                }
-                            }
-                        }
-                        fastShare.details?.let { share ->
-                            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Midnight) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Text("CONNECT ANOTHER PHONE OR COMPUTER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text("1. On the receiving phone or computer, join this Wi-Fi network:", color = Muted, fontSize = 12.sp)
-                                    Text(share.ssid, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                    Text("Password: ${share.password}", color = White, fontSize = 14.sp)
-                                    Text("2. Open a web browser on that device and visit:", color = Muted, fontSize = 12.sp)
-                                    Text(share.url, color = Mint, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                    Text("3. Choose the files to download. Keep NeaRer open and stay connected until they finish.", color = Muted, fontSize = 12.sp)
-                                    Text("4. To send files back to this phone, first turn on Allow incoming uploads in NeaRer. It is off by default.", color = Muted, fontSize = 12.sp)
-                                    Button(onClick = {
-                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                        clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer Fast Share link", share.url))
-                                        android.widget.Toast.makeText(context, "Download link copied.", android.widget.Toast.LENGTH_SHORT).show()
-                                    }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)) {
-                                        Text("Copy download link")
-                                    }
-                                    Button(onClick = { fastShare.stop() }, modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)) {
-                                        Text("Stop Fast Share")
-                                    }
-                                }
-                            }
-                        }
-                        Button(
-                            onClick = { anyPhonePicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
-                        ) { Text("Send to any phone • no NeaRer needed", fontWeight = FontWeight.Bold) }
-                        Text("Choose a file, then select Bluetooth or Quick Share. The receiving phone does not need NeaRer.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-                        Button(
-                            onClick = { anyPhoneMultiplePicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                        ) { Text("Send multiple files to any phone", fontWeight = FontWeight.Bold) }
-                        Button(
-                            onClick = {
-                                try {
-                                    val shareFolder = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
-                                    val apkCopy = java.io.File(shareFolder, "NeaRer.apk")
-                                    java.io.File(context.applicationInfo.sourceDir).copyTo(apkCopy, overwrite = true)
-                                    val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.files", apkCopy)
-                                    val apkIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/vnd.android.package-archive"
-                                        putExtra(Intent.EXTRA_STREAM, apkUri)
-                                        clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", apkUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(apkIntent, "Share NeaRer APK"))
-                                } catch (_: Exception) {
-                                    android.widget.Toast.makeText(context, "Could not prepare the NeaRer APK to share.", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                        ) { Text("Share NeaRer app (APK)", fontWeight = FontWeight.Bold) }
-                    }
-                }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("THE NAME PEOPLE NEAR YOU WILL SEE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        OutlinedTextField(
-                            value = nameDraft,
-                            onValueChange = { nameDraft = it.take(24) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            placeholder = { Text("Choose a name people will see", color = Muted) },
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        Button(
-                            onClick = { onSaveDisplayName(nameDraft) },
-                            enabled = nameDraft.trim().isNotBlank(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
-                        ) { Text("Save my nearby name") }
-                        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Midnight))
-                        Text("YOUR NEARER ID", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("NR-$nearbyIdentityId", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text("This is your public nearby identity. Share it so people can recognise the right NeaRer profile.", color = Muted, fontSize = 12.sp)
-                        Button(
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer ID", "NR-$nearbyIdentityId"))
-                                android.widget.Toast.makeText(context, "NeaRer ID copied", android.widget.Toast.LENGTH_SHORT).show()
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                        ) { Text("Copy my NeaRer ID") }
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                        ) { Text("Set up", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                     }
                 }
             }
@@ -5998,14 +5861,12 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "People") {
-                PeopleScreen(
-                    meshRecipients = meshRecipients,
-                    hybridPeers = hybridPeers,
-                    scanning = scanning,
-                    onSelectMeshRecipient = onSelectMeshRecipient,
-                    onOpenChat = { selectedTab = "Chats" },
-                    onFindNearby = onFindNearby,
-                    onConnectNearby = onHybridConnect
+                NeaRerComingSoonScreen(
+                    title = "People",
+                    subtitle = "Your people, brought together.",
+                    description = "The separate People directory is being prepared. You can still discover nearby NeaRer users from the single Nearby space on Home and open conversations from Chats.",
+                    highlights = listOf("Nearby NeaRer discovery", "Recognised profiles and NeaRer IDs", "People directory and contact discovery"),
+                    onBack = { returnToPreviousDepartment() }
                 )
             }
 
@@ -6044,14 +5905,16 @@ private fun NeaRerHome(
                         connected = chatReady || usingNearbyConnections,
                         initialCategory = requestedShareCategory,
                         onSendFiles = onSendFiles,
-                        onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
-                        onBackToShareHome = { shareSection = "Hub" },
+                            onBackToShareHome = { shareSection = "Hub" },
                         externalShareUris = externalShareUris,
                         onExternalShareConsumed = onExternalShareConsumed,
                         activeTransferName = if (outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true) activeOutgoingFileName else if (outgoingTransferId == null) incomingTransferName.orEmpty() else "",
                         transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
                         transferStatus = chatNotice,
                         transferIsIncoming = outgoingTransferId == null,
+                        transferSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingRateBytesPerSecond else incomingRateBytesPerSecond,
+                        transferAverageSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingAverageRateBytesPerSecond else incomingAverageRateBytesPerSecond,
+                        transferPeakSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingPeakRateBytesPerSecond else incomingPeakRateBytesPerSecond,
                         transferPaused = outgoingTransferPaused,
                         canPauseTransfer = canPauseOutgoingTransfer,
                         canResumeTransfer = canResumeOutgoingTransfer,
@@ -6063,108 +5926,6 @@ private fun NeaRerHome(
                         modifier = Modifier.weight(1f)
                     )
                 }
-            }
-
-            if (selectedTab == "Nearby") {
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Panel) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("NEARBY PHONES", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Find a phone to share with.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        "Your phone shows the name you chose while it looks for other NeaRer phones. NeaRer uses nearby Bluetooth and Wi-Fi to find them. You do not need internet or mobile data.",
-                        color = Muted, fontSize = 14.sp, lineHeight = 21.sp
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ShareConnectionRadar(
-                            scanning = scanning,
-                            connected = chatReady,
-                            modifier = Modifier.size(124.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                when {
-                                    chatReady -> "You're connected"
-                                    scanning -> "Looking for nearby phones…"
-                                    else -> "Ready to connect"
-                                },
-                                color = White,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                when {
-                                    chatReady -> "Your phone is ready to share with this person."
-                                    scanning -> "Keep this screen open. Nearby phones will appear here."
-                                    else -> "Tap Find nearby phones to start."
-                                },
-                                color = Muted,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onFindNearby, modifier = Modifier.weight(1f).height(52.dp), enabled = !scanning,
-                            shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                            Text(if (scanning) "Searching…" else "Find nearby phones", fontWeight = FontWeight.Bold)
-                        }
-                        if (scanning) {
-                            Button(onClick = onStopSearch, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = White)) { Text("Stop") }
-                        }
-                    }
-                    Surface(shape = RoundedCornerShape(16.dp), color = Midnight, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("EASY CONNECTION", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Automatic", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Text(
-                                "NeaRer picks the best way to connect. You do not need to change your Wi-Fi settings or enter a password.",
-                                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-                            )
-                        }
-                    }
-                    Text("To get files from another NeaRer phone, tap Find nearby phones and keep this screen open. When a request appears, tap Accept. For other phones, use your phone's usual sharing options.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    Text(status, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                }
-            }
-
-            Surface(modifier = Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), color = if (chatReady) Color(0xFF173C3A) else Panel) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("CONNECTION", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Spacer(modifier = Modifier.weight(1f))
-                        if (chatReady) Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFF174B43), modifier = Modifier.alpha(pulse)) {
-                            Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("✓", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                                Text("CONNECTED", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                    Text(connectedDeviceName?.let { "You are connected to $it" } ?: connectionMessage, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(connectionMessage, color = Muted, fontSize = 11.sp)
-                    Text(approvalMessage, color = if (chatReady) Mint else Muted, fontSize = 12.sp)
-                    pairingCode?.let { code ->
-                        Text("CHECK THIS CODE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text(code, color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                        Text("Never approve by guesswork. Both phones must show the same code, and you must recognize the person requesting the connection.", color = Muted, fontSize = 10.sp)
-                    }
-                    if (connectedDeviceName != null || connectingAddress != null) {
-                        Button(
-                            onClick = onDisconnect,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
-                        ) { Text("Disconnect") }
-                    }
-                }
-            }
-
             }
 
             if (selectedTab == "Chats") {
@@ -6179,6 +5940,11 @@ private fun NeaRerHome(
                     usingNearbyConnections = usingNearbyConnections,
                     messages = messages,
                     chatNotice = chatNotice,
+                    contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+                    contactPhoneNumber = contactPhoneNumber,
+                    onSaveContactPhoneNumber = onSaveContactPhoneNumber,
+                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers,
+                    onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
                     draft = draft,
                     onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
                     onSendMessage = { text, reply -> onSendMessage(text, reply); draft = "" },
@@ -6193,7 +5959,6 @@ private fun NeaRerHome(
                     onDeleteMessage = onDeleteMessage,
                     onEditMessage = onEditMessage,
                     onReactToMessage = onReactToMessage,
-                    onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
                     onBackToInbox = { onSelectMeshRecipient(null) },
                     onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
                     onSendVoiceNote = { uri ->
@@ -6219,7 +5984,6 @@ private fun NeaRerHome(
                     onLoadApps = loadShareableApps,
                     onShareApps = shareAppsNearby,
                     onShareAppsToAnyPhone = shareAppsToAnyPhone,
-                    onShareNeaRerViaHotspot = shareNeaRerOverHotspot,
                     openSendSession = openSendSession,
                     openSendNotice = openSendNotice,
                     onPickOpenSendFiles = pickOpenSendFiles,
@@ -6251,11 +6015,6 @@ private fun NeaRerHome(
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
                     },
                     connectedPeers = connectedNearbyPeers,
-                    discoveredPeers = hybridPeers,
-                    onConnectDiscoveredPeer = onHybridConnect,
-                    nearbySearching = nearbySearching || scanning,
-                    onStartNearbySearch = onFindNearby,
-                    onStopNearbySearch = onStopSearch,
                     groupProgress = groupShareProgress,
                     onPauseGroupTransfer = onPauseGroupTransfer,
                     onResumeGroupTransfer = onResumeGroupTransfer,
@@ -6268,6 +6027,9 @@ private fun NeaRerHome(
                     transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
                     transferStatus = chatNotice,
                     transferIsIncoming = outgoingTransferId == null,
+                    transferSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingRateBytesPerSecond else incomingRateBytesPerSecond,
+                    transferAverageSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingAverageRateBytesPerSecond else incomingAverageRateBytesPerSecond,
+                    transferPeakSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingPeakRateBytesPerSecond else incomingPeakRateBytesPerSecond,
                     transferPaused = outgoingTransferPaused,
                     canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
                     canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
@@ -6279,15 +6041,21 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Games") {
-            CommunityHub(groups, groupMessages, selectedGroupCode, communityNotice, incomingGameInvite,
-                activeGame, gameChatMessages, (usingNearbyConnections || chatReady), onCreateGroup, onJoinGroup, onSelectGroup,
-                onSendGroupMessage, onBroadcast, onGameInvite, onAcceptGameInvite,
-                onRejectGameInvite, onGameMove, onGameChat, onGameRematch, onEndGame, profileAvatarId,
-                onOpenRoyalLudo = { showRoyalLudo = true },
-                isCommunityVisible = activityResumed && selectedTab == "Games",
-                connectionEpoch = connectionEpoch,
-                readReceiptsEnabled = readReceiptsEnabled,
-                onMarkGroupRead = onMarkGroupRead)
+            CommunityHub(
+                invite = incomingGameInvite,
+                game = activeGame,
+                gameChat = gameChatMessages,
+                nearbyConnected = usingNearbyConnections || chatReady,
+                onInviteGame = onGameInvite,
+                onAccept = onAcceptGameInvite,
+                onReject = onRejectGameInvite,
+                onMove = onGameMove,
+                onGameChat = onGameChat,
+                onGameRematch = onGameRematch,
+                onEndGame = onEndGame,
+                localAvatarId = profileAvatarId,
+                onOpenNearby = { selectedTab = "Nearby"; onFindNearby() }
+            )
 
             }
 
@@ -6309,6 +6077,35 @@ private fun NeaRerHome(
                                     "Find another NeaRer phone and send files directly. No internet or mobile data needed.",
                                     color = Muted, fontSize = 12.sp, lineHeight = 18.sp
                                 )
+                                if (!scanning && !chatReady) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = Color(0xFF3A3020),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.55f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                                        ) {
+                                            Surface(shape = CircleShape, color = Gold.copy(alpha = 0.16f), modifier = Modifier.size(42.dp)) {
+                                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                                    Text("!", color = Gold, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                                                }
+                                            }
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("TURN ON WI-FI AND BLUETOOTH", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                                Text("Switch on both connections so NeaRer can find nearby phones. Mobile data is not needed.", color = White, fontSize = 11.sp, lineHeight = 16.sp)
+                                            }
+                                            Button(
+                                                onClick = onFindNearby,
+                                                shape = RoundedCornerShape(11.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                                            ) { Text("Set up", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                                        }
+                                    }
+                                }
                             }
                             ShareConnectionRadar(
                                 scanning = scanning,
@@ -6316,59 +6113,7 @@ private fun NeaRerHome(
                                 modifier = Modifier.size(104.dp)
                             )
                         }
-                        Surface(shape = RoundedCornerShape(16.dp), color = Panel, modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
-                            ) {
-                                Surface(shape = CircleShape, color = if (chatReady) Mint.copy(alpha = 0.16f) else Gold.copy(alpha = 0.14f), modifier = Modifier.size(34.dp)) {
-                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                        Text(if (chatReady) "✓" else if (scanning) "…" else "•", color = if (chatReady) Mint else Gold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        when {
-                                            chatReady -> "You're connected"
-                                            scanning -> "Looking for nearby phones"
-                                            else -> "Ready when you are"
-                                        },
-                                        color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        when {
-                                            chatReady -> connectedDeviceName?.let { "Connected to $it" } ?: "Your nearby link is ready."
-                                            scanning -> "Keep this screen open while NeaRer searches."
-                                            else -> "Turn on Bluetooth and Wi-Fi to find nearby phones."
-                                        },
-                                        color = Muted, fontSize = 10.sp, lineHeight = 15.sp
-                                    )
-                                }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Button(
-                                onClick = onFindNearby,
-                                modifier = Modifier.weight(1f).height(50.dp),
-                                enabled = !scanning,
-                                shape = RoundedCornerShape(15.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                            ) { Text(if (scanning) "Searching…" else "Find nearby phones", fontWeight = FontWeight.Bold) }
-                            if (scanning) {
-                                Button(
-                                    onClick = onStopSearch,
-                                    modifier = Modifier.height(50.dp),
-                                    shape = RoundedCornerShape(15.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = White)
-                                ) { Text("Stop") }
-                            }
-                        }
-                        Text("Your phone name is visible to nearby NeaRer users while discovery is on. You choose who to connect with.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-                    }
-                }
-
-                if (chatReady || connectedDeviceName != null || pairingCode != null) {
+                        if (chatReady || connectedDeviceName != null || pairingCode != null) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().animateContentSize(),
                         shape = RoundedCornerShape(22.dp),
@@ -6423,14 +6168,13 @@ private fun NeaRerHome(
                         }
                         if (hybridPeers.isEmpty()) {
                             androidx.compose.foundation.layout.Box(
-                                Modifier.fillMaxWidth().height(106.dp),
+                                Modifier.fillMaxWidth().height(138.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Surface(shape = CircleShape, color = Midnight, modifier = Modifier.size(76.dp)) {
-                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                        Text(if (scanning) "…" else "N", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                                    }
-                                }
+                                ShareConnectionRadar(
+                                    scanning = scanning,
+                                    connected = chatReady
+                                )
                             }
                             Text(
                                 if (scanning) "Searching for NeaRer phones… Keep this screen open for a moment."
@@ -6440,6 +6184,7 @@ private fun NeaRerHome(
                         } else {
                             hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (id, name) ->
                                 val isConnected = connectedNearbyPeers.containsKey(id)
+                                val verifiedPeerId = hybridPeerStableIds[id].orEmpty()
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().clickable(enabled = !isConnected) { onHybridConnect(id) },
                                     shape = RoundedCornerShape(17.dp),
@@ -6450,13 +6195,29 @@ private fun NeaRerHome(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(11.dp)
                                     ) {
-                                        Surface(shape = RoundedCornerShape(14.dp), color = Panel, modifier = Modifier.size(43.dp)) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (isConnected) Mint.copy(alpha = 0.12f) else Gold.copy(alpha = 0.10f),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                1.dp,
+                                                if (isConnected) Mint.copy(alpha = 0.72f) else Gold.copy(alpha = 0.62f)
+                                            ),
+                                            modifier = Modifier.size(48.dp)
+                                        ) {
                                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                                Text(name.trim().firstOrNull()?.uppercase() ?: "N", color = Gold, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                                Text(
+                                                    name.trim().firstOrNull()?.uppercase() ?: "N",
+                                                    color = if (isConnected) Mint else Gold,
+                                                    fontSize = 18.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
                                             }
                                         }
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(name, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (verifiedPeerId.isNotBlank()) {
+                                                Text("NeaRer ID · NR-$verifiedPeerId", color = Gold, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
                                             Text(if (isConnected) "Connected and ready" else "Nearby · ready to connect", color = if (isConnected) Mint else Muted, fontSize = 10.sp)
                                         }
                                         Text(if (isConnected) "Ready ✓" else "Connect  →", color = if (isConnected) Mint else Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -6467,7 +6228,7 @@ private fun NeaRerHome(
                         AnimatedVisibility(visible = recentlySeenPeers.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("SEEN BEFORE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                recentlySeenPeers.values.sortedByDescending { it.lastSeenAt }.take(4).forEach { person ->
+                                recentlySeenPeers.entries.sortedByDescending { it.value.lastSeenAt }.take(4).forEach { (stableId, person) ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Surface(shape = CircleShape, color = Midnight, modifier = Modifier.size(32.dp)) {
                                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
@@ -6476,6 +6237,7 @@ private fun NeaRerHome(
                                         }
                                         Column(Modifier.weight(1f).padding(start = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(person.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("NeaRer ID · NR-$stableId", color = Muted, fontSize = 9.sp)
                                             Text("Not nearby right now", color = Muted, fontSize = 9.sp)
                                         }
                                         Text(seenAgo(person.lastSeenAt), color = Muted, fontSize = 9.sp)
@@ -6531,15 +6293,29 @@ private fun NeaRerHome(
                     }
                 }
             }
+        }
+    }
 
             if (selectedTab == "Wallet") {
                 WalletComingSoonScreen(onBack = { returnToPreviousDepartment() })
             }
             if (selectedTab == "Scanner") {
-                ScannerWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Scanner",
+                    subtitle = "Capture and organise with ease.",
+                    description = "The Scanner department is paused while the four core destinations are being refined.",
+                    highlights = listOf("Document scanning", "Offline capture tools", "Saved scans and exports"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Studio") {
-                StudioWorkspaceEntry(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Studio",
+                    subtitle = "Create videos, photos and sound.",
+                    description = "Studio is being prepared as a complete offline creative space. It will return when its editing and export experience is ready.",
+                    highlights = listOf("Simple video editing", "Photo and sound tools", "Fast offline exports"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Academy") {
                 NeaRerComingSoonScreen(
@@ -6551,7 +6327,13 @@ private fun NeaRerHome(
                 )
             }
             if (selectedTab == "Library") {
-                LibraryWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Library",
+                    subtitle = "Read, learn and listen offline.",
+                    description = "The Library department is paused while NeaRer focuses on Chats, Share and Games.",
+                    highlights = listOf("Books and reading", "Offline dictionaries", "Audio and study tools"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Business Center") {
                 NeaRerComingSoonScreen(
@@ -6563,61 +6345,59 @@ private fun NeaRerHome(
                 )
             }
             if (selectedTab == "Movies") {
-                MoviesWorkspaceEntry(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Movies",
+                    subtitle = "Your entertainment space.",
+                    description = "Movies is being prepared and will return when the experience is ready.",
+                    highlights = listOf("Offline movie library", "Nearby viewing", "Simple playback controls"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "File Hub") {
-                FileHubWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer File Hub",
+                    subtitle = "Organise your files.",
+                    description = "The separate File Hub is paused. Phone files remain available inside Share.",
+                    highlights = listOf("File organisation", "Storage overview", "Saved downloads"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
 
             if (selectedTab == "More") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("YOUR NEARER SPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("One place to chat, share and have fun.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Your chats come first. You can find more things to enjoy here whenever you need them.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Open chats") }
-                            Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Find people") }
-                        }
+                        Text("MORE OF NEARER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("We're keeping NeaRer focused.", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Home, Chats, Share and Games are available now. Other departments will appear here when they are ready.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
-                NeaRerInvitationCard(compact = false)
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("COMING SOON", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         listOf(
-                            "Fast Share" to "Send files to another phone nearby",
-                            "Games & Communities" to "Join a group or play with friends",
-                            "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
-                            "Studio" to "Make videos, photos and sounds",
-                            "Academy" to "Coming Soon · practical learning and guided courses",
-                            "Library" to "Read books, listen and learn",
-                            "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
-                            "Movies" to "Watch videos saved on your phone",
-                            "File Hub" to "Find and organise your files",
-                            "Scanner" to "Check, capture and explore with offline tools"
-                        ).forEach { space ->
-                            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
-                                when (space.first) {
-                                    "Fast Share" -> selectedTab = "Fast Share"
-                                    "Games & Communities" -> selectedTab = "Games"
-                                    "Wallet" -> selectedTab = "Wallet"
-                                    "Studio" -> selectedTab = "Studio"
-                                    "Academy" -> selectedTab = "Academy"
-                                    "Library" -> selectedTab = "Library"
-                                    "Business Center" -> selectedTab = "Business Center"
-                                    "Movies" -> selectedTab = "Movies"
-                                    "File Hub" -> selectedTab = "File Hub"
-                                    "Scanner" -> selectedTab = "Scanner"
-                                }
-                            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            "Studio" to "Create and edit videos, photos and sound",
+                            "Library" to "Books, dictionaries and reading",
+                            "Movies" to "Your offline movie experience",
+                            "Business" to "Business profiles and customer connections",
+                            "Wallet" to "Payments and money tools",
+                            "Academy" to "Learning and guided courses",
+                            "Directory" to "Countries, states and local communities",
+                            "Scanner" to "Document and other offline scanning tools",
+                            "People" to "A separate people directory",
+                            "File Hub" to "A dedicated file organisation space",
+                            "Flash" to "Quick nearby signals",
+                            "Community" to "Groups and community spaces"
+                        ).forEach { (name, description) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).padding(13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(space.second, color = Muted, fontSize = 11.sp)
+                                    Text(name, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(description, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner"
-                                Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("COMING SOON", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -6676,49 +6456,6 @@ private fun NeaRerHome(
                             shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
                         ) { Text("Edit name, avatar and photo", fontWeight = FontWeight.Bold) }
-                    }
-                }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("YOUR NEARER", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Text("Everything closer, even without mobile data.", color = White, fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Your nearby identity and direct connections stay on this phone. NeaRer’s core nearby chat and file sharing are designed to work without mobile data.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-                        Button(
-                            onClick = {
-                                try {
-                                    val shareFolder = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
-                                    val apkCopy = java.io.File(shareFolder, "NeaRer.apk")
-                                    java.io.File(context.applicationInfo.sourceDir).copyTo(apkCopy, overwrite = true)
-                                    val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.files", apkCopy)
-                                    val apkIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/vnd.android.package-archive"
-                                        putExtra(Intent.EXTRA_STREAM, apkUri)
-                                        clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", apkUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(apkIntent, "Share NeaRer APK"))
-                                } catch (_: Exception) {
-                                    android.widget.Toast.makeText(context, "Could not prepare the NeaRer APK to share.", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Share NeaRer APK", fontWeight = FontWeight.Bold) }
-                        Text("Send the installed NeaRer app file using Bluetooth, Quick Share or another sharing app. The other phone can install it.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        Button(
-                            onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Try NeaRer")
-                                    putExtra(Intent.EXTRA_TEXT, "Let's connect with NeaRer — chat and share files nearby without mobile data. Get the project here: https://github.com/giftrush30-hub/Nearer")
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, "Share NeaRer link"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Share NeaRer link", fontWeight = FontWeight.Bold) }
                     }
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
@@ -6815,262 +6552,136 @@ private fun NeaRerHome(
 
 @androidx.compose.runtime.Composable
 private fun CommunityHub(
-    groups: List<CommunityGroup>, messages: List<CommunityChatMessage>, selectedCode: String?, notice: String,
-    invite: GameInvite?, game: LudoNetworkMatch?, gameChat: List<String>, nearbyConnected: Boolean,
-    onCreate: (String) -> Unit, onJoin: (String) -> Unit, onSelect: (String) -> Unit,
-    onGroupMessage: (String) -> Unit, onBroadcast: (String) -> Unit, onInviteGame: () -> Unit,
-    onAccept: () -> Unit, onReject: () -> Unit, onMove: (String, Int) -> Unit, onGameChat: (String) -> Unit, onGameRematch: () -> Unit, onEndGame: () -> Unit,
+    invite: GameInvite?,
+    game: LudoNetworkMatch?,
+    gameChat: List<String>,
+    nearbyConnected: Boolean,
+    onInviteGame: () -> Unit,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+    onMove: (String, Int) -> Unit,
+    onGameChat: (String) -> Unit,
+    onGameRematch: () -> Unit,
+    onEndGame: () -> Unit,
     localAvatarId: String,
-    onOpenRoyalLudo: () -> Unit,
-    isCommunityVisible: Boolean,
-    connectionEpoch: Int,
-    readReceiptsEnabled: Boolean,
-    onMarkGroupRead: (String) -> Unit
+    onOpenNearby: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
-    var groupText by remember { mutableStateOf("") }
-    var broadcastText by remember { mutableStateOf("") }
-    val selected = groups.firstOrNull { it.code == selectedCode }
-    var showCommunityHub by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedCode, messages.size, selected?.memberPeerIds, isCommunityVisible, connectionEpoch, readReceiptsEnabled) {
-        if (isCommunityVisible && readReceiptsEnabled) selectedCode?.let(onMarkGroupRead)
+    var showClassicLudo by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(invite?.matchId) {
+        if (invite != null) showClassicLudo = true
+    }
+    androidx.activity.compose.BackHandler(enabled = showClassicLudo) {
+        showClassicLudo = false
     }
 
-    GamesLandingScreen(
-        showCommunityHub = showCommunityHub,
-        onShowGames = { showCommunityHub = false },
-        onShowCommunity = { showCommunityHub = true },
-        onOpenRoyalLudo = onOpenRoyalLudo,
-        nearbyConnected = nearbyConnected
-    )
-
-    if (showCommunityHub) {
-        // Keep the playable board close to its game card: people should not have to
-        // scroll past community tools to reach the game they just chose.
-        LudoGamePanel(game, invite, nearbyConnected, onInviteGame, onAccept, onReject, onMove, gameChat, onGameChat,
-            onGameRematch, onEndGame, localAvatarId = localAvatarId)
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("PLAY WITH PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-                Text("Your groups, your people", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            }
-            Text("${groups.size} GROUPS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    if (showClassicLudo) {
+        TextButton(onClick = { showClassicLudo = false }) {
+            Text("← Back to Games", color = Gold, fontWeight = FontWeight.SemiBold)
         }
-
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(21.dp), color = Panel) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("START A GROUP", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Make a group and share its code with people nearby.", color = Muted, fontSize = 11.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(name, { name = it.take(32) }, Modifier.weight(1f), singleLine = true, label = { Text("Group name") })
-                    Button(onClick = { onCreate(name); name = "" }, enabled = name.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Create") }
-                }
-                androidx.compose.material3.HorizontalDivider(color = Color(0xFF344A64))
-                Text("JOIN WITH A CODE", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, Modifier.weight(1f), singleLine = true, label = { Text("6-digit group code") })
-                    Button(onClick = { onJoin(code); code = "" }, enabled = code.length == 6,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C4C6D), contentColor = White)) { Text("Join") }
-                }
-                if (groups.isEmpty()) {
-                    Surface(color = Midnight, shape = RoundedCornerShape(14.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("👋", fontSize = 21.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Your groups will appear here", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Create one or enter a friend's code to get started.", color = Muted, fontSize = 10.sp)
-                            }
-                        }
-                    }
-                } else {
-                    groups.forEach { group ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { onSelect(group.code) },
-                            color = if (selectedCode == group.code) Color(0xFF294765) else Midnight,
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedCode == group.code) Gold.copy(alpha = .65f) else Color.Transparent)
-                        ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("👥", fontSize = 20.sp)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(group.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("${group.members.size} members  •  Code ${group.code}", color = Muted, fontSize = 10.sp)
-                                }
-                                Text(if (selectedCode == group.code) "OPEN" else "VIEW  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                if (selected != null) {
-                    androidx.compose.material3.HorizontalDivider(color = Color(0xFF344A64))
-                    Text(selected.name.uppercase(), color = Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Share code ${selected.code} with connected members.", color = Muted, fontSize = 10.sp)
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        messages.filter { it.groupCode == selected.code }.takeLast(40).forEach { message ->
-                            Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(message.sender, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    Text(message.body, color = White, fontSize = 12.sp)
-                                    if (message.readByPeerId.isNotEmpty()) Text("Read by ${message.readByPeerId.size}", color = Mint, fontSize = 9.sp)
-                                    if (message.deliveryByPeerId.isNotEmpty()) {
-                                        val summary = CommunityDeliveryPolicy.summarize(message.deliveryByPeerId)
-                                        val receiptText = buildList {
-                                            add("${summary.delivered}/${summary.total} delivered")
-                                            if (summary.queued > 0) add("${summary.queued} queued")
-                                            if (summary.notVerified > 0) add("${summary.notVerified} not verified")
-                                        }.joinToString(" • ")
-                                        Text(receiptText, color = Muted, fontSize = 9.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(groupText, { groupText = it.take(1500) }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Write a group message") })
-                        Button(onClick = { onGroupMessage(groupText); groupText = "" }, enabled = groupText.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Send") }
-                    }
-                }
-            }
-        }
-
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(21.dp), color = Panel) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("SHARE AN UPDATE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                Text("Send a note to people connected nearby.", color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(broadcastText, { broadcastText = it.take(500) }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Write an announcement") })
-                    Button(onClick = { onBroadcast(broadcastText); broadcastText = "" }, enabled = broadcastText.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C4C6D), contentColor = White)) { Text("Send") }
-                }
-                Text("Only currently connected NeaRer devices receive these updates.", color = Muted, fontSize = 10.sp)
-                if (notice.isNotBlank()) Text(notice, color = Mint, fontSize = 10.sp, lineHeight = 14.sp)
-            }
-        }
-
+        LudoGamePanel(
+            game,
+            invite,
+            nearbyConnected,
+            onInviteGame,
+            onAccept,
+            onReject,
+            onMove,
+            gameChat,
+            onGameChat,
+            onGameRematch,
+            onEndGame,
+            localAvatarId = localAvatarId,
+            onOpenNearby = onOpenNearby
+        )
+    } else {
+        GamesLandingScreen(
+            nearbyConnected = nearbyConnected,
+            onPlayClassicLudo = { showClassicLudo = true }
+        )
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun GamesLandingScreen(
-    showCommunityHub: Boolean,
-    onShowGames: () -> Unit,
-    onShowCommunity: () -> Unit,
-    onOpenRoyalLudo: () -> Unit,
-    nearbyConnected: Boolean
+    nearbyConnected: Boolean,
+    onPlayClassicLudo: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("GAMES" to !showCommunityHub, "COMMUNITY" to showCommunityHub).forEach { (label, selected) ->
-                Surface(
-                    modifier = Modifier.weight(1f).clickable { if (label == "GAMES") onShowGames() else onShowCommunity() },
-                    color = if (selected) Color(0xFF314967) else Panel,
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold.copy(alpha = .8f) else Color(0xFF344A64))
-                ) {
-                    Text(label, color = if (selected) Gold else Muted, fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp,
-                        modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
-        }
-        if (!showCommunityHub) {
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Color(0xFF142A45),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .48f))) {
-                Column(Modifier.fillMaxWidth().background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF244D78), Color(0xFF172F4D), Color(0xFF101A2B)))
-                ).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("NEARER GAMES", color = Color(0xFFBFD7F2), fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
-                        Spacer(Modifier.weight(1f))
-                        Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
-                            Text("OFFLINE GAME READY", color = Color(0xFF91E6C6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                        }
-                    }
-                    Text("Your next game\nstarts here.", color = White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Play solo offline or meet up with nearby players. Pick a game and jump straight in.",
-                        color = Color(0xFFD2DFEE), fontSize = 13.sp, lineHeight = 19.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("✦  OFFLINE PLAY", "NEARBY MATCHES").forEach { item ->
-                            Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
-                                Text(item, color = Color(0xFFE5D5A6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
-                            }
-                        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            color = Color(0xFF142A45),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .48f))
+        ) {
+            Column(
+                Modifier.fillMaxWidth().background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(Color(0xFF244D78), Color(0xFF172F4D), Color(0xFF101A2B))
+                    )
+                ).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("NEARER GAMES", color = Color(0xFFBFD7F2), fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
+                    Spacer(Modifier.weight(1f))
+                    Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
+                        Text("CLASSIC LUDO", color = Color(0xFF91E6C6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                     }
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("YOUR GAME LOBBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                    Text("One game. More ways to play.", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                }
-                Text("SOLO  •  LOCAL PLAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(Modifier.weight(1f).clickable(onClick = onOpenRoyalLudo), shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF1B304A), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f))) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Surface(Modifier.fillMaxWidth().height(104.dp), shape = RoundedCornerShape(16.dp), color = Color(0xFF57431F)) {
-                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text("🎲", fontSize = 48.sp)
-                                Text("DOUBLE THE ROLL", color = Color(0xFFFFE7A0), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                            }
-                        }
-                        Text("ROYAL DOUBLE DICE", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("The Ludo you love, with two dice and fresh strategy.", color = Color(0xFFC4D1E0), fontSize = 10.sp, lineHeight = 15.sp)
-                        Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
-                            Text("OFFLINE • SOLO", color = Color(0xFF91E6C6), fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                        }
-                        Surface(Modifier.fillMaxWidth(), color = Gold, shape = RoundedCornerShape(12.dp)) {
-                            Text("PLAY NOW  →", color = Midnight, fontSize = 11.sp, fontWeight = FontWeight.Black,
-                                modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                }
-                Surface(Modifier.weight(1f).clickable(onClick = onShowCommunity), shape = RoundedCornerShape(22.dp),
-                    color = Panel, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF45617F))) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Surface(Modifier.fillMaxWidth().height(104.dp), shape = RoundedCornerShape(16.dp), color = Color(0xFF263D5C)) {
-                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text("🏆", fontSize = 44.sp)
-                                Text("FOUR-PLAYER CLASSIC", color = Color(0xFFD4E4F7), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
-                            }
-                        }
-                        Text("PLAY WITH FRIENDS", color = White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Invite someone nearby and take the match off solo mode.", color = Color(0xFFC4D1E0), fontSize = 10.sp, lineHeight = 15.sp)
+                Text("One classic game.\nPlay your way.", color = White, fontSize = 27.sp,
+                    lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Play solo offline, pass the phone around, or invite a nearby NeaRer friend into a live match.",
+                    color = Color(0xFFD2DFEE), fontSize = 13.sp, lineHeight = 19.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("✦  OFFLINE PLAY", if (nearbyConnected) "NEARBY • READY" else "NEARBY MATCHES").forEach { item ->
                         Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
-                            Text(if (nearbyConnected) "NEARBY • CONNECTED" else "NEARBY PLAY", color = Color(0xFFBFD7F2),
-                                fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                        }
-                        Surface(Modifier.fillMaxWidth(), color = Color(0xFF314967), shape = RoundedCornerShape(12.dp)) {
-                            Text("FIND PLAYERS  →", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black,
-                                modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Text(item, color = Color(0xFFE5D5A6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
                         }
                     }
-                }
-            }
-            Surface(Modifier.fillMaxWidth().clickable(onClick = onShowCommunity), shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF17263B), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF344A64))) {
-                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("👥", fontSize = 25.sp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Play with your people", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text("Create a group, join with a code or find a nearby match.", color = Muted, fontSize = 10.sp)
-                    }
-                    Text("OPEN  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onPlayClassicLudo),
+            shape = RoundedCornerShape(22.dp),
+            color = Panel,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF45617F))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    Modifier.fillMaxWidth().height(122.dp),
+                    shape = RoundedCornerShape(17.dp),
+                    color = Color(0xFF263D5C)
+                ) {
+                    Column(
+                        Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("🏆", fontSize = 46.sp)
+                        Text("FOUR-PLAYER CLASSIC", color = Color(0xFFD4E4F7), fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("CLASSIC LUDO", color = White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Solo • Pass-and-play • Nearby multiplayer", color = Color(0xFFC4D1E0), fontSize = 11.sp)
+                    }
+                    Text("PLAY  →", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                }
+                Text(
+                    if (nearbyConnected) "A nearby NeaRer phone is connected. You can invite them from inside the game."
+                    else "Open Nearby on Home to connect first. Your game and turns stay simple.",
+                    color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+            }
+        }
+        Text("More games and Community are coming soon. Classic Ludo is the only game available right now.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
 
@@ -7107,26 +6718,6 @@ private fun seenAgo(timestamp: Long): String {
     }
 }
 
-internal data class ChatMessage(
-    val id: String,
-    val body: String,
-    val outgoing: Boolean,
-    val delivery: String,
-    val timestamp: Long = System.currentTimeMillis(),
-    val conversationId: String = "",
-    val conversationName: String = "",
-    val replyToMessageId: String? = null,
-    val replyToPreview: String? = null,
-    val replyToSender: String? = null,
-    val reactions: Map<String, String> = emptyMap(),
-    val editVersion: Int = 0,
-    val editedAt: Long = 0L,
-    val readAt: Long = 0L,
-    val readReceiptSentAt: Long = 0L,
-    val deletedForEveryone: Boolean = false,
-    val deletedAt: Long = 0L
-)
-
 private fun isNeaRerAppBundle(file: File): Boolean {
     if (!file.isFile || !(file.extension.equals("zip", ignoreCase = true) ||
             file.extension.equals("nearerapp", ignoreCase = true))) return false
@@ -7136,8 +6727,6 @@ private fun isNeaRerAppBundle(file: File): Boolean {
         }
     }.getOrDefault(false)
 }
-
-internal data class ReceivedFile(val displayName: String, val file: File, val isAppBundle: Boolean = false)
 
 private data class UnifiedTransferHistoryEntry(
     val direction: String,

@@ -477,7 +477,6 @@ internal fun FileCentreScreen(
     connected: Boolean,
     initialCategory: FileCentreCategory = FileCentreCategory.ALL_FILES,
     onSendFiles: (List<Uri>) -> Unit,
-    onFindNearby: () -> Unit,
     onBackToShareHome: () -> Unit = {},
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
@@ -485,6 +484,9 @@ internal fun FileCentreScreen(
     transferProgress: Float = 0f,
     transferStatus: String = "",
     transferIsIncoming: Boolean = false,
+    transferSpeedBytesPerSecond: Long = 0L,
+    transferAverageSpeedBytesPerSecond: Long = 0L,
+    transferPeakSpeedBytesPerSecond: Long = 0L,
     transferPaused: Boolean = false,
     canPauseTransfer: Boolean = false,
     canResumeTransfer: Boolean = false,
@@ -943,6 +945,9 @@ internal fun FileCentreScreen(
                 progress = transferProgress,
                 status = transferStatus,
                 incoming = transferIsIncoming,
+                currentSpeedBytesPerSecond = transferSpeedBytesPerSecond,
+                averageSpeedBytesPerSecond = transferAverageSpeedBytesPerSecond,
+                peakSpeedBytesPerSecond = transferPeakSpeedBytesPerSecond,
                 paused = transferPaused,
                 canPause = canPauseTransfer,
                 canResume = canResumeTransfer,
@@ -1395,8 +1400,7 @@ internal fun FileCentreScreen(
                         onClick = {
                             showReview = false
                             if (!connected) {
-                                notice = "Your basket is saved. Find and connect to a nearby phone to send."
-                                onFindNearby()
+                                notice = "Your basket is saved. Open Nearby NeaRer from Home whenever you are ready to connect."
                             } else if (selectedItems.isNotEmpty()) {
                                 notice = "Preparing your selected files…"
                                 scope.launch {
@@ -1427,7 +1431,7 @@ internal fun FileCentreScreen(
                                 }
                             }
                         }
-                    ) { Text(if (connected) "Send" else "Find nearby phone") }
+                    ) { Text(if (connected) "Send" else "Open Nearby NeaRer") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showReview = false }) { Text("Back") }

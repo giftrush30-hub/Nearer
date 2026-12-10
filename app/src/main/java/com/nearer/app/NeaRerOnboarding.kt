@@ -1310,6 +1310,17 @@ internal fun NeaRerOnboarding(
                         Text("Allow NeaRer to display your photos, videos and music in Share. Android will show its own permission request. You decide whether to allow it.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
                         Text("📡  NEARBY CONNECTIONS", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text("Allow nearby-device access so NeaRer can discover another phone for offline sharing. On older Android versions, Android may also ask for Location access for nearby radio discovery.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF3A3020),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD12D).copy(alpha = 0.62f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("TURN ON WI-FI + BLUETOOTH", color = Color(0xFFFFD12D), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
+                                Text("Switch on both in your phone settings for the best nearby discovery and file sharing. Mobile data is not required. Android will ask before NeaRer opens a system control.", color = Color(0xFFDCE7F5), fontSize = 12.sp, lineHeight = 17.sp)
+                            }
+                        }
                         Text("Documents and downloads are chosen through Android’s secure file picker when you open those sections. NeaRer does not get unrestricted access to every file.", color = Color(0xFF9FB2CC), fontSize = 11.sp, lineHeight = 16.sp)
                         Button(
                             onClick = {

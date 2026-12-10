@@ -1,21 +1,5 @@
 package com.nearer.app
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -71,7 +55,7 @@ internal object NeaRerDimensions {
 /** Shared accent token used by separate Compose screens. */
 internal val BlueAccent = NeaRerPalette.AccentBlue
 
-/** Five persistent destinations keep the phone navigation clear and thumb-friendly. */
+/** Four active destinations only; future departments are listed as Coming Soon on Home. */
 internal data class NeaRerDestination(
     val id: String,
     val label: String,
@@ -79,7 +63,7 @@ internal data class NeaRerDestination(
 )
 
 internal object NeaRerNavigation {
-    /** Single source of truth for the five destinations actually shown by MainActivity. */
+    /** Home, Chats, Share and Games are the only active destinations. */
     /** A first-time user lands on the Home hub immediately after finishing setup. */
     const val defaultDestinationId = "home"
 
@@ -87,91 +71,7 @@ internal object NeaRerNavigation {
         NeaRerDestination("home", "Home", "⌂"),
         NeaRerDestination("chats", "Chats", "▤"),
         NeaRerDestination("share", "Share", "⇧"),
-        NeaRerDestination("people", "People", "♙"),
-        NeaRerDestination("more", "More", "⋯")
+        NeaRerDestination("games", "Games", "♟")
     )
 }
 
-@Composable
-internal fun NeaRerMoreHub(
-    onOpenGames: () -> Unit,
-    onOpenFlash: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "YOUR NEARER TOOLS",
-                color = NeaRerPalette.Gold,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.5.sp
-            )
-            Text(
-                "More ways to stay close",
-                color = NeaRerPalette.TextPrimary,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Find more things to enjoy without filling up your main menu.",
-                color = NeaRerPalette.TextMuted,
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
-        }
-        MoreHubCard(
-            glyph = "♜",
-            title = "Game Zone",
-            description = "Play Ludo and other games with people you connect with.",
-            accent = NeaRerPalette.Gold,
-            onClick = onOpenGames
-        )
-        MoreHubCard(
-            glyph = "⌁",
-            title = "NeaRer Flash",
-            description = "Send and receive quick signals when your phones can connect.",
-            accent = NeaRerPalette.Gold,
-            onClick = onOpenFlash
-        )
-    }
-}
-
-@Composable
-private fun MoreHubCard(
-    glyph: String,
-    title: String,
-    description: String,
-    accent: Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        color = NeaRerPalette.Panel,
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, NeaRerPalette.Border)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                color = NeaRerPalette.RaisedPanel,
-                shape = RoundedCornerShape(15.dp)
-            ) {
-                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                    Text(glyph, color = accent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(description, color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
-            }
-            Text("›", color = accent, fontSize = 26.sp, fontWeight = FontWeight.Light)
-        }
-    }
-}

@@ -1,6 +1,12 @@
 package com.nearer.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.provider.ContactsContract
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -52,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PremiumChatsScreen(
@@ -65,6 +73,11 @@ internal fun PremiumChatsScreen(
     usingNearbyConnections: Boolean,
     messages: List<ChatMessage>,
     chatNotice: String,
+    contactIdentitySharingEnabled: Boolean,
+    contactPhoneNumber: String,
+    onSaveContactPhoneNumber: (String) -> Unit,
+    verifiedPeerPhoneNumbers: Map<String, String>,
+    onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     draft: String,
     onDraftChange: (String) -> Unit,
     onSendMessage: (String, ChatMessage?) -> Unit,
@@ -79,7 +92,6 @@ internal fun PremiumChatsScreen(
     onDeleteMessage: (String) -> Boolean,
     onEditMessage: (String, String) -> Boolean,
     onReactToMessage: (String, String) -> Unit,
-    onFindNearby: () -> Unit,
     onBackToInbox: () -> Unit,
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
@@ -93,8 +105,12 @@ internal fun PremiumChatsScreen(
             meshRecipients = meshRecipients,
             messages = messages,
             chatNotice = chatNotice,
+            contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+            contactPhoneNumber = contactPhoneNumber,
+            onSaveContactPhoneNumber = onSaveContactPhoneNumber,
+            verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers,
+            onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
             onSelectConversation = onSelectMeshRecipient,
-            onFindNearby = onFindNearby
         )
         return
     }
@@ -269,35 +285,7 @@ internal fun PremiumChatsScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            modifier = Modifier.size(7.dp),
-                            shape = CircleShape,
-                            color = if (chatAvailable) NeaRerPalette.Mint else Gold
-                        ) {}
-                        Text(
-                            when {
-                                selectedRecipientUnavailable -> "Selected recipient is currently unreachable"
-                                selectedRecipient?.isDirect == false -> "Reaching them through ${selectedRecipient.hopCount} nearby helper(s)"
-                                chatAvailable -> "Direct nearby · Private chat ready"
-                                else -> "Not connected yet"
-                            },
-                            color = if (chatAvailable) NeaRerPalette.Mint else Muted,
-                            fontSize = 11.sp,
-                            maxLines = 2
-                        )
-                    }
-                }
-                if (!chatAvailable) {
-                    Surface(
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onFindNearby),
-                        shape = RoundedCornerShape(12.dp),
-                        color = NeaRerPalette.Mint
-                    ) {
-                        Text("Find", color = Midnight, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-                    }
-                } else {
-                    Text("●", color = NeaRerPalette.Mint, fontSize = 12.sp)
+                    Text("Private conversation", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                 }
             }
         }
@@ -693,12 +681,10 @@ internal fun PremiumChatsScreen(
                             },
                             color = Muted, fontSize = 12.sp, lineHeight = 19.sp
                         )
-                        Button(
-                            onClick = onFindNearby,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(15.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
-                        ) { Text("Find people nearby", fontWeight = FontWeight.Bold) }
+                        Text(
+                            "Nearby discovery is managed from the single Nearby NeaRer space on Home. Your conversations stay here when you return.",
+                            color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp
+                        )
                         Text(connectionMessage, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                 }
@@ -707,19 +693,63 @@ internal fun PremiumChatsScreen(
     }
 }
 
+private data class ChatsPhoneContact(val name: String, val number: String)
+
 @Composable
 private fun PremiumChatsInboxScreen(
     meshRecipients: List<MeshRecipient>,
     messages: List<ChatMessage>,
     chatNotice: String,
+    contactIdentitySharingEnabled: Boolean,
+    contactPhoneNumber: String,
+    onSaveContactPhoneNumber: (String) -> Unit,
+    verifiedPeerPhoneNumbers: Map<String, String>,
+    onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onSelectConversation: (String) -> Unit,
-    onFindNearby: () -> Unit
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
         .groupBy { it.conversationId }
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
+    var phoneDraft by remember(contactPhoneNumber) { mutableStateOf(contactPhoneNumber) }
+    var phoneContacts by remember { mutableStateOf<List<ChatsPhoneContact>>(emptyList()) }
+    var contactsPermissionGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
+    }
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsPermissionGranted = granted
+    }
+    LaunchedEffect(contactsPermissionGranted) {
+        if (contactsPermissionGranted) {
+            phoneContacts = withContext(Dispatchers.IO) {
+                val results = mutableListOf<ChatsPhoneContact>()
+                runCatching {
+                    context.contentResolver.query(
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        arrayOf(
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER
+                        ),
+                        null,
+                        null,
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+                    )?.use { cursor ->
+                        val nameColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                        val numberColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                        while (cursor.moveToNext() && results.size < 500) {
+                            val name = if (nameColumn >= 0) cursor.getString(nameColumn).orEmpty().trim() else ""
+                            val number = if (numberColumn >= 0) cursor.getString(numberColumn).orEmpty().trim() else ""
+                            if (name.isNotBlank() && number.isNotBlank()) results.add(ChatsPhoneContact(name, number))
+                        }
+                    }
+                }
+                results.distinctBy { it.number.filter { character -> character.isDigit() } }
+            }
+        } else {
+            phoneContacts = emptyList()
+        }
+    }
     var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
     LaunchedEffect(chatNotice) {
         contactRequests = ChatContactRequestStore.pending(context)
@@ -859,13 +889,96 @@ private fun PremiumChatsInboxScreen(
             }
         }
 
-        Button(
-            onClick = onFindNearby,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(15.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = NeaRerPalette.Panel,
+            shape = RoundedCornerShape(17.dp)
         ) {
-            Text("＋  Find people nearby", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("PHONE CONTACTS", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        Text(if (contactsPermissionGranted) "${phoneContacts.size} contacts available on this phone" else "Find people you already know", color = NeaRerPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (!contactsPermissionGranted) {
+                        Button(
+                            onClick = { contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) },
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
+                        ) { Text("Allow", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                    }
+                }
+                Text(
+                    if (contactsPermissionGranted) "Your address book is read on this phone only. NeaRer does not upload your contacts."
+                    else "Allow contact access to see your phone contacts inside Chats. You can change this permission in Android settings.",
+                    color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp
+                )
+                OutlinedTextField(
+                    value = phoneDraft,
+                    onValueChange = { phoneDraft = it.take(24) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Your phone number") },
+                    placeholder = { Text("+ country code and number") }
+                )
+                Button(
+                    onClick = { onSaveContactPhoneNumber(phoneDraft) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
+                ) { Text("Save phone number", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("MATCH VERIFIED NEARER CONTACTS", color = NeaRerPalette.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (contactIdentitySharingEnabled) "Both people have opted in. Only verified matches are highlighted."
+                            else "Optional. Both people must opt in before their numbers can be matched.",
+                            color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp
+                        )
+                    }
+                    Switch(
+                        checked = contactIdentitySharingEnabled,
+                        onCheckedChange = onContactIdentitySharingEnabledChange,
+                        enabled = contactsPermissionGranted
+                    )
+                }
+                Text(
+                    "NeaRer shares only your own phone number with a directly connected, authenticated NeaRer phone when you enable this. Your address book stays on this device. Exact country-code formatting is required for a match.",
+                    color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp
+                )
+                if (contactsPermissionGranted && phoneContacts.isNotEmpty()) {
+                    phoneContacts.filter { it.name.contains(searchQuery, true) || it.number.contains(searchQuery, true) }
+                        .take(12).forEach { contact ->
+                            val matchedPeerId = if (contactIdentitySharingEnabled) {
+                                ContactIdentityDisclosureCodec.findMatchingPeerId(contact.number, verifiedPeerPhoneNumbers)
+                            } else null
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .then(if (matchedPeerId != null) Modifier.clickable { onSelectConversation(matchedPeerId) } else Modifier)
+                                    .padding(vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(shape = CircleShape, color = NeaRerPalette.RaisedPanel, modifier = Modifier.size(36.dp)) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(contact.name.firstOrNull()?.uppercase() ?: "?", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(contact.name, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(contact.number, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                                }
+                                Text(
+                                    if (matchedPeerId != null) "NEARER USER" else "PHONE CONTACT",
+                                    color = if (matchedPeerId != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
+                                    fontSize = 8.sp, fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    if (phoneContacts.isEmpty()) Text("No saved phone contacts were found.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                }
+                Text("A phone contact is not labelled as a NeaRer user until NeaRer can verify that identity. Nearby discovery is shown separately to avoid false matches.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
         }
 
         OutlinedTextField(
