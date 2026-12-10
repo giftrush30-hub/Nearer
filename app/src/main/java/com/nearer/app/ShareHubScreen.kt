@@ -619,28 +619,70 @@ internal fun NeaRerShareHub(
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Browse your phone", color = ShareWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Choose what to share", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Your files, apps and media — all in their own places.", color = ShareMuted, fontSize = 12.sp)
             val categories = listOf(
-                listOf(Triple("▧", "Photos", FileCentreCategory.PICTURES), Triple("▶", "Videos", FileCentreCategory.VIDEOS), Triple("♫", "Music", FileCentreCategory.MUSIC)),
-                listOf(Triple("APP", "Apps", FileCentreCategory.APPS), Triple("PDF", "Documents", FileCentreCategory.DOCUMENTS), Triple("•••", "Other files", FileCentreCategory.OTHER))
+                Triple("▧", "Photos", FileCentreCategory.PICTURES),
+                Triple("▶", "Videos", FileCentreCategory.VIDEOS),
+                Triple("♫", "Music", FileCentreCategory.MUSIC),
+                Triple("APP", "Apps", FileCentreCategory.APPS),
+                Triple("PDF", "Documents", FileCentreCategory.DOCUMENTS),
+                Triple("↓", "Downloads", FileCentreCategory.DOWNLOADS),
+                Triple("•••", "Other files", FileCentreCategory.OTHER),
+                Triple("▦", "All files", FileCentreCategory.ALL_FILES)
             )
-            categories.forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            categories.chunked(2).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     rowItems.forEach { (symbol, label, category) ->
                         Surface(
-                            modifier = Modifier.weight(1f).height(88.dp).clickable { onOpenFiles(category) },
-                            shape = RoundedCornerShape(20.dp), color = SharePanel
+                            modifier = Modifier.weight(1f).height(92.dp).clickable { onOpenFiles(category) },
+                            shape = RoundedCornerShape(18.dp),
+                            color = SharePanel
                         ) {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Surface(shape = RoundedCornerShape(11.dp), color = ShareMidnight.copy(alpha = 0.9f)) {
-                                    ShareCategoryIcon(symbol)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(shape = RoundedCornerShape(12.dp), color = ShareMidnight) {
+                                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                                        ShareCategoryIcon(symbol)
+                                    }
                                 }
-                                Text(label, color = ShareWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(label, color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
+                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = SharePanel,
+            modifier = Modifier.fillMaxWidth().clickable {
+                showMoreShareTools = true
+                advancedTool = ShareAdvancedTool.NEARER
+            }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 17.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                Surface(shape = RoundedCornerShape(14.dp), color = ShareMidnight) {
+                    Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+                        Text("N", color = ShareGold, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("SEND NEARER TO A FRIEND", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text("Send NeaRer APK", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Share the app with another Android phone.", color = ShareMuted, fontSize = 11.sp)
+                }
+                Text("›", color = ShareGold, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
         }
 
