@@ -1062,54 +1062,6 @@ private fun ShareReceiveWorkspace(
         }
 
         Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Nearby NeaRer phones", color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("${notConnectedPeers.size} found", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        notConnectedPeers.forEach { (endpointId, peerName) ->
-                            Surface(
-                                modifier = Modifier.widthIn(min = 148.dp, max = 188.dp),
-                                shape = RoundedCornerShape(15.dp),
-                                color = ShareMidnight
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(11.dp),
-                                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Surface(shape = RoundedCornerShape(8.dp), color = ShareGold.copy(alpha = 0.12f)) {
-                                            Text(
-                                                peerName.trim().firstOrNull()?.uppercase() ?: "N",
-                                                color = ShareGold,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                                            )
-                                        }
-                                        Text(peerName, color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    }
-                                    Button(
-                                        onClick = { onConnectDiscoveredPeer(endpointId) },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                                    ) { Text("Connect", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenReceivedFiles).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
