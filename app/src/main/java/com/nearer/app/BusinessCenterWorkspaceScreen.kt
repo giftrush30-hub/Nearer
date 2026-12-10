@@ -507,6 +507,11 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                     else -> scope.launch {
                                         publishingDraftId = draft.id
                                         try {
+                                            val accountId = onlineAccountId.ifBlank {
+                                                GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
+                                            }
+                                            if (accountId.isBlank()) throw IllegalStateException("Could not verify the online account before publishing.")
+                                            onlineAccountId = accountId
                                             val listingType = if (draft.kind.equals("SERVICE", true)) "SERVICE" else "PRODUCT"
                                             val priceText = draft.price.trim()
                                             val ambiguousScale = Regex("""(?i)\b\d+(?:\.\d+)?\s*[km]\b""").containsMatchIn(priceText)
@@ -532,11 +537,6 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                             )
                                             val listingId = result.optJSONObject("listing")?.optString("id").orEmpty()
                                             if (listingId.isBlank()) throw IllegalStateException("The online service did not confirm the new listing.")
-                                            val accountId = onlineAccountId.ifBlank {
-                                                GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
-                                            }
-                                            if (accountId.isBlank()) throw IllegalStateException("Could not verify the online account that owns this listing.")
-                                            onlineAccountId = accountId
                                             val updatedIds = onlinePublishedDraftIds + "$accountId:${draft.id}"
                                             onlinePublishedDraftIds = updatedIds
                                             prefs.edit().putStringSet("online_published_listing_ids", updatedIds).apply()
@@ -576,6 +576,11 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                         else -> scope.launch {
                                             publishingDraftId = draft.id
                                             try {
+                                                val accountId = onlineAccountId.ifBlank {
+                                                    GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
+                                                }
+                                                if (accountId.isBlank()) throw IllegalStateException("Could not verify the online account before publishing this service.")
+                                                onlineAccountId = accountId
                                                 val current = GiftRushOnlineApi.getMyCapabilities(token).optJSONArray("capabilities")
                                                 val existing = if (current == null) null else (0 until current.length())
                                                     .mapNotNull { current.optJSONObject(it) }
@@ -604,11 +609,6 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                                         availability = availabilityStatus
                                                     )
                                                 }
-                                                val accountId = onlineAccountId.ifBlank {
-                                                    GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
-                                                }
-                                                if (accountId.isBlank()) throw IllegalStateException("Could not verify the online account that owns this service.")
-                                                onlineAccountId = accountId
                                                 val updatedIds = onlinePublishedCapabilityDraftIds + "$accountId:${draft.id}"
                                                 onlinePublishedCapabilityDraftIds = updatedIds
                                                 prefs.edit().putStringSet("online_published_capability_ids", updatedIds).apply()
