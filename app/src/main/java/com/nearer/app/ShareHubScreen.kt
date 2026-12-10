@@ -236,7 +236,7 @@ internal fun NeaRerShareHub(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text("Send and receive files nearby.", color = ShareMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                Text("Choose what you want to send. Nearby connections are managed from Home, so you only see connection status in one place.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Choose what you want to send. NeaRer automatically uses its faster resumable transfer when both phones support it, and falls back to standard nearby sharing when needed. Connection status stays on Home.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         modifier = Modifier.weight(1f).height(88.dp).clickable { onOpenFiles(FileCentreCategory.ALL_FILES) },
