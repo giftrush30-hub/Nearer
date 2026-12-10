@@ -284,9 +284,58 @@ internal fun NeaRerShareHub(
                         modifier = Modifier.size(56.dp)
                     )
                 }
-                if (openSendSession == null && selectedAdvancedTool == null) {
-                    NeaRerInvitationCard(compact = true)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Choose what to share", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Your files, apps and media — all in their own places.", color = ShareMuted, fontSize = 12.sp)
+            val categories = listOf(
+                Triple("▧", "Photos", FileCentreCategory.PICTURES),
+                Triple("▶", "Videos", FileCentreCategory.VIDEOS),
+                Triple("♫", "Music", FileCentreCategory.MUSIC),
+                Triple("APP", "Apps", FileCentreCategory.APPS),
+                Triple("PDF", "Documents", FileCentreCategory.DOCUMENTS),
+                Triple("↓", "Downloads", FileCentreCategory.DOWNLOADS),
+                Triple("•••", "Other files", FileCentreCategory.OTHER),
+                Triple("▦", "All files", FileCentreCategory.ALL_FILES)
+            )
+            // Four compact destinations per row keep the category shortcuts visible
+            // while giving the actual file library most of the screen height.
+            categories.chunked(4).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    rowItems.forEach { (symbol, label, category) ->
+                        Surface(
+                            modifier = Modifier.weight(1f).height(82.dp).clickable { onOpenFiles(category) },
+                            shape = RoundedCornerShape(15.dp),
+                            color = SharePanel
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Surface(shape = RoundedCornerShape(10.dp), color = ShareMidnight) {
+                                    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                                        ShareCategoryIcon(symbol)
+                                    }
+                                }
+                                Text(
+                                    label,
+                                    color = ShareWhite,
+                                    fontSize = 9.sp,
+                                    lineHeight = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
+            }
+        }
+
+
                 val unconnectedNearbyPeers = discoveredPeers.entries
                     .filter { (endpointId, _) -> endpointId !in connectedPeers }
                     .sortedBy { it.value.lowercase() }
@@ -618,57 +667,6 @@ internal fun NeaRerShareHub(
                 onPause = onPauseTransfer,
                 onResume = onResumeTransfer
             )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Choose what to share", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Your files, apps and media — all in their own places.", color = ShareMuted, fontSize = 12.sp)
-            val categories = listOf(
-                Triple("▧", "Photos", FileCentreCategory.PICTURES),
-                Triple("▶", "Videos", FileCentreCategory.VIDEOS),
-                Triple("♫", "Music", FileCentreCategory.MUSIC),
-                Triple("APP", "Apps", FileCentreCategory.APPS),
-                Triple("PDF", "Documents", FileCentreCategory.DOCUMENTS),
-                Triple("↓", "Downloads", FileCentreCategory.DOWNLOADS),
-                Triple("•••", "Other files", FileCentreCategory.OTHER),
-                Triple("▦", "All files", FileCentreCategory.ALL_FILES)
-            )
-            // Four compact destinations per row keep the category shortcuts visible
-            // while giving the actual file library most of the screen height.
-            categories.chunked(4).forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    rowItems.forEach { (symbol, label, category) ->
-                        Surface(
-                            modifier = Modifier.weight(1f).height(82.dp).clickable { onOpenFiles(category) },
-                            shape = RoundedCornerShape(15.dp),
-                            color = SharePanel
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Surface(shape = RoundedCornerShape(10.dp), color = ShareMidnight) {
-                                    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                                        ShareCategoryIcon(symbol)
-                                    }
-                                }
-                                Text(
-                                    label,
-                                    color = ShareWhite,
-                                    fontSize = 9.sp,
-                                    lineHeight = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                    repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
         }
 
         Surface(
