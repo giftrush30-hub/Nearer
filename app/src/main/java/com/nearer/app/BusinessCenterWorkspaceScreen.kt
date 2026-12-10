@@ -87,11 +87,12 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var profileSaved by remember { mutableStateOf(businessName.isNotBlank()) }
     var publishingDraftId by remember { mutableStateOf<Long?>(null) }
+    var onlineAccountId by remember { mutableStateOf("") }
     var onlinePublishedDraftIds by remember {
-        mutableStateOf(prefs.getStringSet("online_published_listing_ids", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet())
+        mutableStateOf(prefs.getStringSet("online_published_listing_ids", emptySet()).orEmpty())
     }
     var onlinePublishedCapabilityDraftIds by remember {
-        mutableStateOf(prefs.getStringSet("online_published_capability_ids", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet())
+        mutableStateOf(prefs.getStringSet("online_published_capability_ids", emptySet()).orEmpty())
     }
     // Catalogue JSON is bounded, but decoding it during composition still blocks first entry.
     // Keep the catalogue read-only until its saved data has been safely restored off the UI thread.
@@ -102,6 +103,17 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     val saveScope = remember(context) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     val saveMutex = remember(context) { Mutex() }
     val saveGeneration = remember(context) { AtomicLong(0L) }
+
+    LaunchedEffect(Unit) {
+        val onlineSelected = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+            .getBoolean("online_mode", false)
+        val token = NeaRerOnlineSessionStore(context).readToken()
+        if (onlineSelected && !token.isNullOrBlank()) {
+            runCatching {
+                onlineAccountId = GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
+            }
+        }
+    }
 
     LaunchedEffect(rawDrafts) {
         catalogueLoading = true
@@ -489,7 +501,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                     .getBoolean("online_mode", false)
                                 val token = NeaRerOnlineSessionStore(context).readToken()
                                 when {
-                                    draft.id in onlinePublishedDraftIds -> statusMessage = "This listing already has an online copy. Changes to this local draft do not change that online copy."
+                                    "$onlineAccountId:${draft.id}" in onlinePublishedDraftIds -> statusMessage = "This listing already has an online copy. Changes to this local draft do not change that online copy."
                                     !onlineMode -> statusMessage = "Switch NeaRer to Online mode before publishing. Your local catalogue remains available offline."
                                     token.isNullOrBlank() -> statusMessage = "Connect your online account from NeaRer Home before publishing."
                                     else -> scope.launch {
@@ -520,9 +532,14 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                             )
                                             val listingId = result.optJSONObject("listing")?.optString("id").orEmpty()
                                             if (listingId.isBlank()) throw IllegalStateException("The online service did not confirm the new listing.")
-                                            val updatedIds = onlinePublishedDraftIds + draft.id
+                                            val accountId = onlineAccountId.ifBlank {
+                                                GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
+                                            }
+                                            if (accountId.isBlank()) throw IllegalStateException("Could not verify the online account that owns this listing.")
+                                            onlineAccountId = accountId
+                                            val updatedIds = onlinePublishedDraftIds + "$accountId:${draft.id}"
                                             onlinePublishedDraftIds = updatedIds
-                                            prefs.edit().putStringSet("online_published_listing_ids", updatedIds.map { it.toString() }.toSet()).apply()
+                                            prefs.edit().putStringSet("online_published_listing_ids", updatedIds).apply()
                                             statusMessage = "Published online successfully. Your local catalogue is still saved on this phone."
                                         } catch (error: Exception) {
                                             statusMessage = error.message ?: "Could not publish this listing. Your local copy is safe."
@@ -532,7 +549,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                     }
                                 }
                             },
-                            enabled = publishingDraftId == null && draft.id !in onlinePublishedDraftIds,
+                            enabled = publishingDraftId == null && "$onlineAccountId:${draft.id}" !in onlinePublishedDraftIds,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(11.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
@@ -553,7 +570,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                         .getBoolean("online_mode", false)
                                     val token = NeaRerOnlineSessionStore(context).readToken()
                                     when {
-                                        draft.id in onlinePublishedCapabilityDraftIds -> statusMessage = "This service is already listed in online Skills & Services."
+                                        "$onlineAccountId:${draft.id}" in onlinePublishedCapabilityDraftIds -> statusMessage = "This service is already listed in online Skills & Services."
                                         !onlineMode -> statusMessage = "Switch NeaRer to Online mode before adding this service to Skills & Services."
                                         token.isNullOrBlank() -> statusMessage = "Connect your online account from NeaRer Home before publishing."
                                         else -> scope.launch {
@@ -587,9 +604,14 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                                         availability = availabilityStatus
                                                     )
                                                 }
-                                                val updatedIds = onlinePublishedCapabilityDraftIds + draft.id
+                                                val accountId = onlineAccountId.ifBlank {
+                                                    GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
+                                                }
+                                                if (accountId.isBlank()) throw IllegalStateException("Could not verify the online account that owns this service.")
+                                                onlineAccountId = accountId
+                                                val updatedIds = onlinePublishedCapabilityDraftIds + "$accountId:${draft.id}"
                                                 onlinePublishedCapabilityDraftIds = updatedIds
-                                                prefs.edit().putStringSet("online_published_capability_ids", updatedIds.map { it.toString() }.toSet()).apply()
+                                                prefs.edit().putStringSet("online_published_capability_ids", updatedIds).apply()
                                                 statusMessage = if (existing == null) {
                                                     "Added to online Skills & Services. Your local service draft is still saved."
                                                 } else {
@@ -603,7 +625,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                         }
                                     }
                                 },
-                                enabled = publishingDraftId == null && draft.id !in onlinePublishedCapabilityDraftIds,
+                                enabled = publishingDraftId == null && "$onlineAccountId:${draft.id}" !in onlinePublishedCapabilityDraftIds,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(11.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
