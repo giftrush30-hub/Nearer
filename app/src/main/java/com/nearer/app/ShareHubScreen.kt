@@ -257,7 +257,7 @@ internal fun NeaRerShareHub(
                                 when {
                                     connectedPeers.isNotEmpty() -> "${connectedPeers.size} phones connected"
                                     nearbySearching -> "Finding nearby phones…"
-                                    else -> "Nearby search is off"
+                                    else -> "Managed from Home"
                                 },
                                 color = discoveryColor,
                                 fontSize = 10.sp,
@@ -962,7 +962,7 @@ private fun ShareReceiveWorkspace(
                     when {
                         connectedPeers.isNotEmpty() -> "A NeaRer phone is connected. Ask the sender to choose files on their phone."
                         nearbySearching -> "NeaRer is looking for nearby phones. Keep this screen open while the sender opens Share."
-                        else -> "Nearby search is off. Check Bluetooth and Wi-Fi on both phones, then start a search."
+                        else -> "Nearby discovery is managed from Home. Open Nearby NeaRer there to check the connection."
                     },
                     color = ShareMuted,
                     fontSize = 12.sp,
