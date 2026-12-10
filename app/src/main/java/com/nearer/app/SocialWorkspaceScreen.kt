@@ -44,6 +44,8 @@ internal fun SocialWorkspaceScreen(
     val scope = rememberCoroutineScope()
     val token = remember(context) { NeaRerOnlineSessionStore(context).readToken() }
     val posts = remember { mutableStateListOf<JSONObject>() }
+    val stories = remember { mutableStateListOf<JSONObject>() }
+    var storyDraft by remember { mutableStateOf("") }
     val commentsByPost = remember { mutableStateMapOf<String, List<JSONObject>>() }
     val expandedComments = remember { mutableStateMapOf<String, Boolean>() }
     var composer by remember { mutableStateOf("") }
@@ -70,8 +72,25 @@ internal fun SocialWorkspaceScreen(
         }
     }
 
+    suspend fun refreshStories() {
+        if (token.isNullOrBlank()) return
+        try {
+            val response = GiftRushOnlineApi.getStories(token)
+            val rows = response.optJSONArray("stories")
+            stories.clear()
+            if (rows != null) for (index in 0 until rows.length()) {
+                rows.optJSONObject(index)?.let { stories.add(JSONObject(it.toString())) }
+            }
+        } catch (error: Exception) {
+            notice = error.message ?: "Could not load stories."
+        }
+    }
+
     LaunchedEffect(onlineMode, token) {
-        if (onlineMode && !token.isNullOrBlank()) refreshFeed()
+        if (onlineMode && !token.isNullOrBlank()) {
+            refreshFeed()
+            refreshStories()
+        }
     }
 
     Column(
@@ -116,7 +135,62 @@ internal fun SocialWorkspaceScreen(
                             minLines = 3,
                             maxLines = 5
                         )
+                        Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = NeaRerPalette.Panel,
+                    shape = RoundedCornerShape(17.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Border)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Stories", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        OutlinedTextField(
+                            value = storyDraft,
+                            onValueChange = { storyDraft = it.take(1000) },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Share a short text story") },
+                            singleLine = true
+                        )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${storyDraft.length}/1000", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            TextButton(
+                                enabled = storyDraft.isNotBlank() && !publishing,
+                                onClick = {
+                                    scope.launch {
+                                        publishing = true
+                                        try {
+                                            GiftRushOnlineApi.createTextStory(token, storyDraft)
+                                            storyDraft = ""
+                                            refreshStories()
+                                            notice = "Your story is live."
+                                        } catch (error: Exception) {
+                                            notice = error.message ?: "Could not publish your story."
+                                        } finally { publishing = false }
+                                    }
+                                }
+                            ) { Text("Share story", color = NeaRerPalette.Gold) }
+                        }
+                        if (stories.isNotEmpty()) {
+                            stories.take(8).forEach { story ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(story.optString("authorName", "Member"), color = NeaRerPalette.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(story.optString("content"), color = NeaRerPalette.TextMuted, fontSize = 11.sp, maxLines = 2)
+                                    }
+                                    TextButton(onClick = {
+                                        val id = story.optString("id")
+                                        if (id.isNotBlank()) scope.launch {
+                                            try { GiftRushOnlineApi.viewStory(token, id) }
+                                            catch (error: Exception) { notice = error.message ?: "Could not record story view." }
+                                        }
+                                    }) { Text("View", color = NeaRerPalette.Gold) }
+                                }
+                            }
+                        } else {
+                            Text("No stories yet. Share a short update to start.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                        }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${composer.length}/5000", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                             Button(
                                 enabled = composer.isNotBlank() && !publishing,
