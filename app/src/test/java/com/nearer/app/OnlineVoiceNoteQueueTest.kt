@@ -40,7 +40,7 @@ class OnlineVoiceNoteQueueTest {
             throw AssertionError("A different account must not read this queued recording.")
         }
 
-        recreatedQueue.remove(restored.id)
+        assertTrue(recreatedQueue.remove(restored.id))
         assertTrue(recreatedQueue.list().isEmpty())
         assertFalse(File(context.filesDir, "nearer_online_voice_outbox/${item.fileName}").exists())
         source.delete()
