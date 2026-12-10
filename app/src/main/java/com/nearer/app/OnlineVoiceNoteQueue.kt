@@ -80,7 +80,8 @@ internal class OnlineVoiceNoteQueue(context: Context) {
         return list().filter { it.accountId == accountId }
     }
 
-    fun fileFor(item: PendingOnlineVoiceNote): File {
+    fun fileFor(item: PendingOnlineVoiceNote, accountId: String): File {
+        require(accountId.isNotBlank() && item.accountId == accountId) { "This voice note belongs to a different online account." }
         require(item.fileName == "${item.id}.m4a") { "Invalid queued voice note." }
         return safeFile(item.fileName).also {
             require(it.isFile && it.length() > 0L) { "The saved voice recording could not be found." }
