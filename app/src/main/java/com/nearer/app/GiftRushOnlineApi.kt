@@ -293,15 +293,14 @@ internal object GiftRushOnlineApi {
                     ticket.publishableKey.isNotBlank() &&
                     ticket.storagePath.isNotBlank()
             ) { "GiftRush did not return a valid private-storage upload ticket." }
-            uploadTusFile(file, mime, ticket, accessToken)
+            uploadTusFile(file, mime, ticket)
             UploadedVoiceNote(ticket.storagePath, mime, file.length())
         }
 
     private fun uploadTusFile(
         file: File,
         mimeType: String,
-        ticket: VoiceUploadTicket,
-        accessToken: String
+        ticket: VoiceUploadTicket
     ) {
         val metadata = listOf(
             "bucketName" to "giftrush-chat-media",
@@ -320,7 +319,6 @@ internal object GiftRushOnlineApi {
             .header("Upload-Metadata", metadata)
             .header("x-signature", ticket.token)
             .header("apikey", ticket.publishableKey)
-            .header("Authorization", "Bearer $accessToken")
             .build()
         val uploadLocation = tusClient.newCall(createRequest).execute().use { response ->
             if (response.code != 201) {
