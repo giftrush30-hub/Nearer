@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -66,6 +68,9 @@ internal fun OnlineChatsScreen(
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var pendingVoiceNotes by remember { mutableStateOf(OnlineVoiceNoteQueue(context).list()) }
+    var showCreateGroup by remember { mutableStateOf(false) }
+    var newGroupTitle by remember { mutableStateOf("") }
+    var selectedGroupMembers by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     suspend fun loadConversations() {
         val activeToken = token ?: return
@@ -167,6 +172,25 @@ internal fun OnlineChatsScreen(
 
         if (selectedConversationId == null) {
             Text("Your GiftRush conversations", color = NeaRerPalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            loadContacts("")
+                            busy = false
+                            selectedGroupMembers = emptySet()
+                            newGroupTitle = ""
+                            showCreateGroup = true
+                        }
+                    },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("Create group") }
+                TextButton(onClick = { scope.launch { loadConversations() } }, enabled = !busy) {
+                    Text("Refresh", color = NeaRerPalette.Gold)
+                }
+            }
             if (conversations.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     conversations.take(30).forEach { conversation ->
@@ -207,7 +231,7 @@ internal fun OnlineChatsScreen(
             }
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
-                val name = person.optString("full_name").ifBlank { person.optString("username", "GiftRush member") }
+                val name = person.optString("fullName").ifBlank { person.optString("username", "GiftRush member") }
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
                         scope.launch {
@@ -358,6 +382,84 @@ internal fun OnlineChatsScreen(
                     }
                 },
                 successMessage = "Voice note recorded. Sending to your online chat…"
+            )
+        }
+        if (showCreateGroup) {
+            AlertDialog(
+                onDismissRequest = { if (!busy) showCreateGroup = false },
+                title = { Text("Create an online group") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Give your group a name and choose GiftRush members to invite.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = newGroupTitle,
+                            onValueChange = { newGroupTitle = it.take(100) },
+                            singleLine = true,
+                            label = { Text("Group name") },
+                            enabled = !busy
+                        )
+                        Text("Invite members (optional)", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        if (contacts.isEmpty()) {
+                            Text("No members are available right now. You can create the group and invite people later.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                contacts.take(12).forEach { person ->
+                                    val memberId = person.optString("id")
+                                    val memberName = person.optString("fullName").ifBlank { person.optString("username", "Member") }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            selectedGroupMembers = if (memberId in selectedGroupMembers) {
+                                                selectedGroupMembers - memberId
+                                            } else {
+                                                selectedGroupMembers + memberId
+                                            }
+                                        },
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Checkbox(
+                                            checked = memberId in selectedGroupMembers,
+                                            onCheckedChange = { checked ->
+                                                selectedGroupMembers = if (checked) selectedGroupMembers + memberId else selectedGroupMembers - memberId
+                                            },
+                                            enabled = !busy
+                                        )
+                                        Column(modifier = Modifier.padding(top = 8.dp)) {
+                                            Text(memberName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp)
+                                            Text("@${person.optString("username")}", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !busy && newGroupTitle.isNotBlank(),
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val response = GiftRushOnlineApi.createGroup(token, newGroupTitle, selectedGroupMembers.toList())
+                                    val group = response.optJSONObject("conversation") ?: response.optJSONObject("group")
+                                    val id = group?.optString("id").orEmpty()
+                                    if (id.isBlank()) throw IllegalStateException("GiftRush did not return the new group.")
+                                    selectedConversationId = id
+                                    selectedConversationTitle = group?.optString("groupTitle").orEmpty().ifBlank { newGroupTitle.trim() }
+                                    showCreateGroup = false
+                                    loadConversations()
+                                    loadMessages(id)
+                                    notice = "Your online group is ready."
+                                } catch (error: Exception) {
+                                    notice = error.message ?: "Could not create this group."
+                                } finally { busy = false }
+                            }
+                        }
+                    ) { Text(if (busy) "Creating…" else "Create group") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { if (!busy) showCreateGroup = false }) { Text("Cancel") }
+                }
             )
         }
         if (busy) Text("Connecting…", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
