@@ -5334,6 +5334,7 @@ private fun NeaRerHome(
     }
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
+    var activeChatsMode by remember { mutableStateOf("Nearby") }
     val primaryNavigationTabs = remember { NeaRerNavigation.destinations.map { it.label }.toSet() }
     val departmentBackStack = remember { mutableStateListOf<String>() }
     var lastObservedTab by remember { mutableStateOf(selectedTab) }
@@ -6191,6 +6192,35 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Chats") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ChatsModeSwitcher(
+                        onlineSelected = activeChatsMode == "Online",
+                        onSelectNearby = { activeChatsMode = "Nearby" },
+                        onSelectOnline = { activeChatsMode = "Online" }
+                    )
+                    if (activeChatsMode == "Online") {
+                        if (onlineMode) {
+                            OnlineChatsScreen(
+                                onOpenHome = { selectedTab = "Home" },
+                                onNearbyChats = { activeChatsMode = "Nearby" }
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = NeaRerPalette.Panel,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Online mode is off", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold)
+                                    Text("Go to Home and switch NeaRer to Online to use GiftRush-powered chats. Nearby chats will continue to work here.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                                    Button(onClick = { selectedTab = "Home" }, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
+                                        Text("Open Home")
+                                    }
+                                }
+                            }
+                        }
+                    } else {
                 PremiumChatsScreen(
                     meshRecipients = meshRecipients,
                     selectedMeshRecipientId = selectedMeshRecipientId,
@@ -6225,6 +6255,8 @@ private fun NeaRerHome(
                         )
                     },
                 )
+                    }
+                }
             }
 
             if (selectedTab == "Share" && shareSection == "Hub") {
