@@ -18,10 +18,33 @@ internal object InstallTelemetryStore {
     private const val KEY_INSTALL_ID = "anonymous_install_id"
     private const val KEY_FIRST_LAUNCH = "first_launch_utc"
     private const val KEY_PENDING = "pending_events"
+    private const val KEY_CONSENT = "analytics_consent"
+    private const val CONSENT_VERSION = "nearer-analytics-v1"
+
+    /** Call only from a clear, user-initiated analytics consent choice. */
+    @Synchronized
+    fun setAnalyticsConsent(context: Context, accepted: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_CONSENT, accepted).apply()
+        if (accepted) recordFirstLaunch(context)
+        else {
+            // If the user declines, discard queued telemetry and its generated token.
+            prefs.edit()
+                .remove(KEY_INSTALL_ID)
+                .remove(KEY_FIRST_LAUNCH)
+                .remove(KEY_PENDING)
+                .apply()
+        }
+    }
+
+    fun hasAnalyticsConsent(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_CONSENT, false)
 
     @Synchronized
     fun recordFirstLaunch(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_CONSENT, false)) return
         if (prefs.contains(KEY_FIRST_LAUNCH)) return
 
         val installId = prefs.getString(KEY_INSTALL_ID, null) ?: UUID.randomUUID().toString()
@@ -35,6 +58,7 @@ internal object InstallTelemetryStore {
             .put("install_id", installId)
             .put("occurred_at_utc_ms", firstLaunchUtc)
             .put("app_version", versionName)
+            .put("consent_version", CONSENT_VERSION)
 
         val pending = runCatching {
             JSONArray(prefs.getString(KEY_PENDING, "[]"))
