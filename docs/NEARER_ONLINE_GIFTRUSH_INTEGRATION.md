@@ -23,7 +23,7 @@ When a person chooses to connect an existing GiftRush account, NeaRer can use th
 - The online account is optional; a NeaRer local identity/ID remains valid without a GiftRush account.
 - Home now includes an optional GiftRush account-linking card. Login is offered only in Online mode and only when Android reports validated internet. The password is held only in the dialog state and cleared after success; the returned bearer token is stored using the Keystore-backed session store.
 - Chats now has separate Nearby and Online views. Nearby continues to use the existing local peer transport; Online loads GiftRush conversations and contacts through the existing authenticated API.
-- Online Chats reuses the native voice-note recorder, copies the recorded file into a temporary upload file, requests a short-lived server-authorised upload ticket, and streams the file directly to the private GiftRush chat-media bucket using the Supabase TUS protocol in 6 MiB chunks. It then posts the storage path as a voice-note message; the authorized conversation fetch creates a fresh signed playback URL. The existing Nearby voice-note transfer flow remains unchanged.
+- Online Chats reuses the native voice-note recorder, copies each recording into a durable app-private outbox before attempting upload, requests a short-lived server-authorised upload ticket, and streams the file directly to the private GiftRush chat-media bucket using the Supabase TUS protocol in 6 MiB chunks. It then posts the storage path as a voice-note message; the authorized conversation fetch creates a fresh signed playback URL. Failed sends remain queued across app restarts and can be retried or deleted by the user. The existing Nearby voice-note transfer flow remains unchanged.
 
 ## Remaining integration work
 
@@ -38,5 +38,12 @@ When a person chooses to connect an existing GiftRush account, NeaRer can use th
 
 - Do not upload local chat history, contacts, files, voice notes, profile details or location automatically.
 - Upload voice notes only after the user chooses an online conversation and sends the recording.
-- The original recorded voice file remains local after the send attempt. A durable retry queue for failed or interrupted cloud uploads is not yet implemented.
+- Online voice notes are first copied into a private app-files outbox with a stable queue ID and conversation binding. Failed/interrupted uploads remain on the phone across app restarts and appear in that conversation with explicit Retry and Delete actions. A retry creates a fresh short-lived upload ticket; it never silently sends without the user choosing Retry.
 - Never treat a local NeaRer ID as proof of GiftRush account ownership.
+
+
+## Voice-note recovery validation
+
+- `OnlineVoiceNoteQueueTest` verifies that a queued recording is restored by a new queue instance, retains its conversation and duration metadata, and is removed from local storage only after an explicit successful-send cleanup or user deletion.
+- The queue stores audio bytes only in NeaRer's app-private files directory. It does not expose recordings to public storage or upload them in the background.
+- Upload retries are user-triggered and request a fresh ticket. Automatic background retries are intentionally not enabled.
