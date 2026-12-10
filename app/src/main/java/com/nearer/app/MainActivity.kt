@@ -6125,9 +6125,6 @@ private fun NeaRerHome(
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(name, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(if (isConnected) "Connected and ready" else "Nearby · ready to connect", color = if (isConnected) Mint else Muted, fontSize = 10.sp)
-                                            hybridPeerStableIds[id]?.let { stableId ->
-                                                Text("NeaRer ID · NR-$stableId", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Medium)
-                                            }
                                         }
                                         Text(if (isConnected) "Ready ✓" else "Connect  →", color = if (isConnected) Mint else Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
