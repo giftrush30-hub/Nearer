@@ -191,6 +191,9 @@ internal fun NeaRerShareHub(
     transferStatus: String,
     transferIsIncoming: Boolean,
     transferPaused: Boolean,
+    transferSpeedBytesPerSecond: Long = 0L,
+    transferAverageSpeedBytesPerSecond: Long = 0L,
+    transferPeakSpeedBytesPerSecond: Long = 0L,
     canPauseTransfer: Boolean,
     canResumeTransfer: Boolean,
     onPauseTransfer: () -> Unit,
@@ -227,6 +230,9 @@ internal fun NeaRerShareHub(
                 transferProgress = transferProgress,
                 transferStatus = transferStatus,
                 transferIsIncoming = transferIsIncoming,
+                transferSpeedBytesPerSecond = transferSpeedBytesPerSecond,
+                transferAverageSpeedBytesPerSecond = transferAverageSpeedBytesPerSecond,
+                transferPeakSpeedBytesPerSecond = transferPeakSpeedBytesPerSecond,
                 receivedFileCount = receivedFiles.size,
                 onOpenReceivedFiles = onOpenReceivedFiles,
                 onBack = { showReceiveScreen = false }
@@ -457,6 +463,9 @@ internal fun NeaRerShareHub(
                 progress = transferProgress,
                 status = transferStatus,
                 incoming = transferIsIncoming,
+                currentSpeedBytesPerSecond = transferSpeedBytesPerSecond,
+                averageSpeedBytesPerSecond = transferAverageSpeedBytesPerSecond,
+                peakSpeedBytesPerSecond = transferPeakSpeedBytesPerSecond,
                 paused = transferPaused,
                 canPause = canPauseTransfer,
                 canResume = canResumeTransfer,
@@ -777,6 +786,9 @@ private fun ShareReceiveWorkspace(
     transferProgress: Float,
     transferStatus: String,
     transferIsIncoming: Boolean,
+    transferSpeedBytesPerSecond: Long,
+    transferAverageSpeedBytesPerSecond: Long,
+    transferPeakSpeedBytesPerSecond: Long,
     receivedFileCount: Int,
     onOpenReceivedFiles: () -> Unit,
     onBack: () -> Unit
@@ -804,6 +816,9 @@ private fun ShareReceiveWorkspace(
                 progress = transferProgress,
                 status = transferStatus,
                 incoming = true,
+                currentSpeedBytesPerSecond = transferSpeedBytesPerSecond,
+                averageSpeedBytesPerSecond = transferAverageSpeedBytesPerSecond,
+                peakSpeedBytesPerSecond = transferPeakSpeedBytesPerSecond,
                 paused = false,
                 canPause = false,
                 canResume = false,
@@ -971,6 +986,9 @@ internal fun ShareTransferProgressCard(
     progress: Float,
     status: String,
     incoming: Boolean,
+    currentSpeedBytesPerSecond: Long,
+    averageSpeedBytesPerSecond: Long,
+    peakSpeedBytesPerSecond: Long,
     paused: Boolean,
     canPause: Boolean,
     canResume: Boolean,
@@ -1009,6 +1027,13 @@ internal fun ShareTransferProgressCard(
                 }
                 Text("${(animatedProgress * 100).toInt()}%", color = ShareGold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
+            Text(
+                "NOW  ${formatShareRate(currentSpeedBytesPerSecond)}    AVG  ${formatShareRate(averageSpeedBytesPerSecond)}    PEAK  ${formatShareRate(peakSpeedBytesPerSecond)}",
+                color = if (incoming) ShareMint else ShareGold,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.35.sp
+            )
             LinearProgressIndicator(
                 progress = animatedProgress,
                 modifier = Modifier.fillMaxWidth().height(8.dp),
@@ -1100,6 +1125,15 @@ private fun ShareTransferFlowCanvas(incoming: Boolean, active: Boolean, phase: F
                 center = Offset(position, centerY)
             )
         }
+    }
+}
+
+private fun formatShareRate(bytesPerSecond: Long): String {
+    val rate = bytesPerSecond.coerceAtLeast(0L)
+    return when {
+        rate >= 1_000_000L -> "%.1f MB/s".format(java.util.Locale.US, rate / 1_000_000.0)
+        rate >= 1_000L -> "%.0f KB/s".format(java.util.Locale.US, rate / 1_000.0)
+        else -> "0 KB/s"
     }
 }
 
