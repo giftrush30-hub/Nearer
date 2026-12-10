@@ -168,6 +168,7 @@ internal fun NeaRerHomeScreen(
                 HomeFeatureTile("Your files", "Browse saved files", "▱", Modifier.weight(1f)) { onOpen("File Hub") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                HomeFeatureTile("Community", "Posts and conversations", "◎", Modifier.weight(1f)) { onOpen("Community") }
                 HomeFeatureTile("Learn", "Simple guided lessons", "✎", Modifier.weight(1f)) { onOpen("Academy") }
                 HomeFeatureTile("Fast Share", "Share beyond NeaRer", "↗", Modifier.weight(1f)) { onOpen("Fast Share") }
             }
