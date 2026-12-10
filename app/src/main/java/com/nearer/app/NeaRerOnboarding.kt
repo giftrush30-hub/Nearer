@@ -12,7 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -253,51 +253,59 @@ internal fun NeaRerAvatarBadge(
         // Lightweight eyelid pass: no extra bitmaps, network calls, or animation library.
         // Coordinates are normalized to the face crop and stay clipped to the portrait.
         if (motionEnabled) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val amount = blink.value.coerceIn(0f, 1f)
-                // Soft cheek warmth follows the already-smiling artwork; it never redraws the mouth.
-                val warmth = cheekGlow.value
-                drawOval(
-                    color = Color(0xFFE98B83).copy(alpha = warmth),
-                    topLeft = Offset(w * 0.275f, h * 0.535f),
-                    size = Size(w * 0.13f, h * 0.055f)
-                )
-                drawOval(
-                    color = Color(0xFFE98B83).copy(alpha = warmth),
-                    topLeft = Offset(w * 0.595f, h * 0.535f),
-                    size = Size(w * 0.13f, h * 0.055f)
-                )
-                // Small catchlights drift gently inside the glasses/eye area.
-                val glint = eyeGlint.value
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.48f),
-                    radius = w * 0.007f,
-                    center = Offset(w * (0.407f + glint), h * 0.444f)
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.48f),
-                    radius = w * 0.007f,
-                    center = Offset(w * (0.593f + glint), h * 0.444f)
-                )
-                if (amount > 0.02f) {
-                    val lidPaint = avatar.skin.copy(alpha = amount * 0.96f)
-                    drawOval(lidPaint, Offset(w * 0.372f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
-                    drawOval(lidPaint, Offset(w * 0.516f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
-                    val lidLine = Path().apply {
-                        moveTo(w * 0.382f, h * 0.438f)
-                        quadraticTo(w * 0.428f, h * 0.448f, w * 0.478f, h * 0.438f)
-                        moveTo(w * 0.522f, h * 0.438f)
-                        quadraticTo(w * 0.572f, h * 0.448f, w * 0.618f, h * 0.438f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Cache the size-dependent eyelid path; animated values are read only
+                    // in the draw callback so each frame avoids rebuilding the composition tree.
+                    .drawWithCache {
+                        val w = size.width
+                        val h = size.height
+                        val lidLine = Path().apply {
+                            moveTo(w * 0.382f, h * 0.438f)
+                            quadraticTo(w * 0.428f, h * 0.448f, w * 0.478f, h * 0.438f)
+                            moveTo(w * 0.522f, h * 0.438f)
+                            quadraticTo(w * 0.572f, h * 0.448f, w * 0.618f, h * 0.438f)
+                        }
+                        onDrawBehind {
+                            val amount = blink.value.coerceIn(0f, 1f)
+                            // Warmth remains a restrained overlay on the existing smile artwork.
+                            val warmth = cheekGlow.value
+                            drawOval(
+                                color = Color(0xFFE98B83).copy(alpha = warmth),
+                                topLeft = Offset(w * 0.275f, h * 0.535f),
+                                size = Size(w * 0.13f, h * 0.055f)
+                            )
+                            drawOval(
+                                color = Color(0xFFE98B83).copy(alpha = warmth),
+                                topLeft = Offset(w * 0.595f, h * 0.535f),
+                                size = Size(w * 0.13f, h * 0.055f)
+                            )
+                            // Small catchlights drift gently inside the illustrated eye area.
+                            val glint = eyeGlint.value
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.48f),
+                                radius = w * 0.007f,
+                                center = Offset(w * (0.407f + glint), h * 0.444f)
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.48f),
+                                radius = w * 0.007f,
+                                center = Offset(w * (0.593f + glint), h * 0.444f)
+                            )
+                            if (amount > 0.02f) {
+                                val lidPaint = avatar.skin.copy(alpha = amount * 0.96f)
+                                drawOval(lidPaint, Offset(w * 0.372f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
+                                drawOval(lidPaint, Offset(w * 0.516f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
+                                drawPath(
+                                    lidLine,
+                                    color = Color(0xFF49352F).copy(alpha = amount * 0.82f),
+                                    style = Stroke(width = w * 0.009f)
+                                )
+                            }
+                        }
                     }
-                    drawPath(
-                        lidLine,
-                        color = Color(0xFF49352F).copy(alpha = amount * 0.82f),
-                        style = Stroke(width = w * 0.009f)
-                    )
-                }
-            }
+            )
         }
     }
 }
