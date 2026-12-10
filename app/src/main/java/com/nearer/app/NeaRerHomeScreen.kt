@@ -146,7 +146,7 @@ internal fun NeaRerHomeScreen(
                 "Studio" to "Video, photo and sound creation",
                 "Library" to "Books, reading and listening",
                 "Movies" to "Watch and enjoy together",
-                "Business" to "Tools for businesses",
+                "Business Center" to "Tools for businesses",
                 "Wallet" to "Payments and money tools",
                 "Academy" to "Guided learning",
                 "Directory" to "Places and communities",
