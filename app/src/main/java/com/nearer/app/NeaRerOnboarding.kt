@@ -226,7 +226,8 @@ internal fun NeaRerAvatarBadge(
         targetValue = 0.35f,
         animationSpec = infiniteRepeatable(
             animation = tween(swayDuration, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
+            repeatMode = RepeatMode.Reverse,
+            initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-natural-sway"
     ) else remember { mutableStateOf(0f) }
@@ -236,7 +237,8 @@ internal fun NeaRerAvatarBadge(
         targetValue = 0.012f,
         animationSpec = infiniteRepeatable(
             animation = tween(glintDuration, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
+            repeatMode = RepeatMode.Reverse,
+            initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-eye-catchlight"
     ) else remember { mutableStateOf(0f) }
@@ -245,7 +247,8 @@ internal fun NeaRerAvatarBadge(
         targetValue = 0.085f,
         animationSpec = infiniteRepeatable(
             animation = tween(cheekDuration, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
+            repeatMode = RepeatMode.Reverse,
+            initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-smile-warmth"
     ) else remember { mutableStateOf(0.035f) }
@@ -263,7 +266,8 @@ internal fun NeaRerAvatarBadge(
                 1f at blinkDuration - blinkLead + 140
                 0f at blinkDuration - blinkLead + 230
                 0f at blinkDuration
-            }
+            },
+            initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-natural-blink"
     ) else remember { mutableStateOf(0f) }
