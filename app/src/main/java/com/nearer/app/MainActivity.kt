@@ -6678,6 +6678,39 @@ private fun NeaRerHome(
                         ) { Text("Edit name, avatar and photo", fontWeight = FontWeight.Bold) }
                     }
                 }
+                var analyticsConsent by remember(context) {
+                    mutableStateOf(InstallTelemetryStore.hasAnalyticsConsent(context))
+                }
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("OPTIONAL APP IMPROVEMENT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text("Help improve NeaRer", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "If you agree, NeaRer saves a random install token and basic app version/first-open information. It never includes your chats, files, contacts, phone number or location. This is optional and you can change your choice anytime.",
+                            color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                        )
+                        Text(
+                            if (analyticsConsent) "On · one install record is saved on this phone. It has not been uploaded."
+                            else "Off · no install record is created.",
+                            color = if (analyticsConsent) Mint else Muted, fontSize = 11.sp
+                        )
+                        Button(
+                            onClick = {
+                                val nextChoice = !analyticsConsent
+                                InstallTelemetryStore.setAnalyticsConsent(context, nextChoice)
+                                analyticsConsent = nextChoice
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (analyticsConsent) Panel else Gold,
+                                contentColor = if (analyticsConsent) Gold else Midnight
+                            )
+                        ) {
+                            Text(if (analyticsConsent) "Turn off optional measurement" else "Allow optional measurement", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("YOUR NEARER", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
