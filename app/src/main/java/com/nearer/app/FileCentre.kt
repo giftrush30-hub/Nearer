@@ -475,7 +475,6 @@ internal fun FileCentreScreen(
     connected: Boolean,
     initialCategory: FileCentreCategory = FileCentreCategory.ALL_FILES,
     onSendFiles: (List<Uri>) -> Unit,
-    onFindNearby: () -> Unit,
     onBackToShareHome: () -> Unit = {},
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
@@ -1385,8 +1384,7 @@ internal fun FileCentreScreen(
                         onClick = {
                             showReview = false
                             if (!connected) {
-                                notice = "Your basket is saved. Open Nearby NeaRer on Home to connect."
-                                onFindNearby()
+                                notice = "Your basket is saved. Open Nearby NeaRer from Home whenever you are ready to connect."
                             } else if (selectedItems.isNotEmpty()) {
                                 notice = "Preparing your selected files…"
                                 scope.launch {
