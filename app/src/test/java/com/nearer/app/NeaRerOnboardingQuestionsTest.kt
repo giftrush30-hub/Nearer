@@ -5,6 +5,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NeaRerOnboardingQuestionsTest {
+    
+    @Test
+    fun allEightAvatarIdsResolveToTheirStableAtlasSlots() {
+        assertEquals(
+            listOf(0, 1, 2, 3, 4, 5, 6, 7),
+            listOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star")
+                .map(::nearerAvatarPortraitIndex)
+        )
+    }
+
+    @Test
+    fun unknownAvatarIdSafelyUsesTheFirstPortrait() {
+        assertEquals(0, nearerAvatarPortraitIndex("unknown-legacy-avatar"))
+    }
+
     @Test
     fun allSixFriendlyQuestionsRemainAvailableInTheAgreedOrder() {
         assertEquals(
