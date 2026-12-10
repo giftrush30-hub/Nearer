@@ -31,7 +31,8 @@ When a person chooses to connect an existing GiftRush account, NeaRer can use th
 - When Online mode is selected and a valid optional GiftRush session is connected, the workspace loads the authenticated social feed (first page, 25 posts), allows text-only post creation, and supports Like, Love, and comment read/write actions.
 - The client uses the existing GiftRush contracts: `GET /api/social/feed`, `POST /api/social/posts`, `POST /api/social/posts/:id/like`, `POST /api/social/posts/:id/love`, `GET /api/social/posts/:id/comments`, and `POST /api/social/posts/:id/comments`.
 - The screen does not upload local files, profile photos, contacts, or local chat history. It does not attempt feed access while Offline mode is selected or when no online account is connected.
-- Media posts, stories, realtime feed updates, pagination controls, post deletion, and push delivery are not included in this first community batch. The composer is deliberately text-only until media upload and moderation rules are validated end to end.
+- Text stories are also supported through `GET /api/stories`, `POST /api/stories`, and the story view endpoint. The first Android story composer is text-only; image/video story uploads and deletion controls are not exposed yet.
+- Realtime feed updates, pagination controls, post deletion, and push delivery are not included in this first community batch. Media uploads remain excluded until upload and moderation rules are validated end to end.
 
 ## Remaining integration work
 
