@@ -79,12 +79,13 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 ?: user?.optString("fullName")?.takeIf { !it.isNullOrBlank() }
                 ?: "Your account is connected"
             notice = "Your account is ready for NeaRer online services."
+            refreshNotifications()
         } catch (error: Exception) {
             val status = (error as? GiftRushOnlineException)?.statusCode
             if (status == 401 || status == 403) {
                 sessionStore.clear()
                 token = null
-                accountLabel = "online account"
+                accountLabel = "Your account"
                 notice = "Your saved session has expired. Connect your account again."
             } else {
                 notice = error.message ?: "Could not verify the saved account right now."
@@ -120,7 +121,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             Text(
                 when {
                     !onlineMode -> "Optional. Switch to Online when you want to connect your online account and use internet-powered services."
-                    token.isNullOrBlank() -> "Use your existing GiftRush login to access supported online services. Your NeaRer local profile remains separate."
+                    token.isNullOrBlank() -> "Use your existing account login to access supported online services. Your NeaRer local profile remains separate."
                     else -> "Your account session is stored securely on this phone. Your nearby chats and files are not uploaded automatically."
                 },
                 color = NeaRerPalette.TextMuted,
@@ -161,7 +162,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                             onClick = {
                                 sessionStore.clear()
                                 token = null
-                                accountLabel = "online account"
+                                accountLabel = "Your account"
                                 notice = "Your account is disconnected from this phone."
                             },
                             enabled = !busy
