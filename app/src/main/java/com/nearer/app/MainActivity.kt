@@ -634,11 +634,15 @@ class MainActivity : ComponentActivity() {
                     val isPausedTransfer = !incoming &&
                         nearbyTransport?.canResumeOutgoingHyperTransfer(payloadId) == true
                     if (incoming) {
+                        incomingTransferredBytes = transferred.coerceAtLeast(0L)
+                        incomingTotalBytes = total.coerceAtLeast(0L)
                         incomingRateBytesPerSecond = rate
                         incomingAverageRateBytesPerSecond = snapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
                         incomingPeakRateBytesPerSecond = peak
                         incomingTransferName = name
                     } else {
+                        outgoingTransferredBytes = transferred.coerceAtLeast(0L)
+                        outgoingTotalBytes = total.coerceAtLeast(0L)
                         outgoingRateBytesPerSecond = rate
                         outgoingAverageRateBytesPerSecond = snapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
                         outgoingPeakRateBytesPerSecond = peak
@@ -923,6 +927,10 @@ class MainActivity : ComponentActivity() {
     private var incomingAverageRateBytesPerSecond by mutableStateOf(0L)
     private var outgoingPeakRateBytesPerSecond by mutableStateOf(0L)
     private var incomingPeakRateBytesPerSecond by mutableStateOf(0L)
+    private var outgoingTransferredBytes by mutableStateOf(0L)
+    private var outgoingTotalBytes by mutableStateOf(0L)
+    private var incomingTransferredBytes by mutableStateOf(0L)
+    private var incomingTotalBytes by mutableStateOf(0L)
     // The legacy Wi-Fi Direct socket path uses the same monotonic goodput meter.
     private var directOutgoingSpeedMeter = TransferSpeedMeter()
     private val directIncomingSpeedMeters = ConcurrentHashMap<String, TransferSpeedMeter>()
@@ -4866,6 +4874,8 @@ class MainActivity : ComponentActivity() {
                             val progress = if (fileSize > 0L) " • ${(fraction * 100).toInt()}%" else " • ${sentBytes / 1024} KB"
                             runOnUiThread {
                                 outgoingProgress = fraction
+                                outgoingTransferredBytes = sentBytes
+                                outgoingTotalBytes = fileSize
                                 outgoingRateBytesPerSecond = speedSnapshot.recentBytesPerSecond.toLong().coerceAtLeast(0L)
                                 outgoingAverageRateBytesPerSecond = speedSnapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
                                 outgoingPeakRateBytesPerSecond = speedSnapshot.peakWindowBytesPerSecond.toLong().coerceAtLeast(0L)
@@ -4987,6 +4997,8 @@ class MainActivity : ComponentActivity() {
                                             } else 0f
                                             runOnUiThread {
                                                 incomingProgress = fraction
+                                                incomingTransferredBytes = transfer.receivedBytes
+                                                incomingTotalBytes = transfer.expectedBytes.coerceAtLeast(0L)
                                                 incomingRateBytesPerSecond = speedSnapshot.recentBytesPerSecond.toLong().coerceAtLeast(0L)
                                                 incomingAverageRateBytesPerSecond = speedSnapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
                                                 incomingPeakRateBytesPerSecond = speedSnapshot.peakWindowBytesPerSecond.toLong().coerceAtLeast(0L)
@@ -6268,6 +6280,11 @@ private fun NeaRerHome(
                     transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
                     transferStatus = chatNotice,
                     transferIsIncoming = outgoingTransferId == null,
+                    transferCurrentBytes = if (outgoingTransferId == null) incomingTransferredBytes else outgoingTransferredBytes,
+                    transferTotalBytes = if (outgoingTransferId == null) incomingTotalBytes else outgoingTotalBytes,
+                    transferCurrentRate = if (outgoingTransferId == null) incomingRateBytesPerSecond else outgoingRateBytesPerSecond,
+                    transferAverageRate = if (outgoingTransferId == null) incomingAverageRateBytesPerSecond else outgoingAverageRateBytesPerSecond,
+                    transferPeakRate = if (outgoingTransferId == null) incomingPeakRateBytesPerSecond else outgoingPeakRateBytesPerSecond,
                     transferPaused = outgoingTransferPaused,
                     canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
                     canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
