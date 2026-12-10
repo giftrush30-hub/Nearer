@@ -638,35 +638,12 @@ internal fun NeaRerShareHub(
                 NeaRerInvitationCard(
                     compact = false,
                     apkAvailable = ownNeaRerApp != null,
+                    loadingApk = appsLoading,
                     onShareApk = {
-                        ownNeaRerApp?.let { app -> onShareAppsToAnyPhone(listOf(app.packageName)) }
+                        ownNeaRerApp?.let { app ->
+                            onShareAppsToAnyPhone(listOf(app.packageName))
+                        } ?: onLoadApps()
                     }
-                )
-                Button(
-                    onClick = { if (apps.isEmpty()) onLoadApps() else onShareAppsToAnyPhone(listOf(ownPackageName)) },
-                    enabled = !appsLoading && (apps.isEmpty() || ownNeaRerApp != null),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                ) {
-                    Text(
-                        when {
-                            appsLoading -> "Finding NeaRer installer…"
-                            apps.isEmpty() -> "Find NeaRer installer"
-                            ownNeaRerApp == null -> "NeaRer installer not found"
-                            else -> "Share NeaRer APK"
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    when {
-                        apps.isEmpty() -> "Load installed apps first so NeaRer can prepare the installer."
-                        ownNeaRerApp == null -> "NeaRer was not found in the visible installed-app list."
-                        ownNeaRerSingleApk -> "Choose WhatsApp, Bluetooth, Quick Share or another app that accepts APK attachments."
-                        else -> "This installation contains split APK parts. NeaRer bundles them into one .nearerapp attachment; the receiving phone needs NeaRer to verify and install it."
-                    },
-                    color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp
                 )
             }
         }
