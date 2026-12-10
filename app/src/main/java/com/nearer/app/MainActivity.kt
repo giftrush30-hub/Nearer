@@ -5907,7 +5907,6 @@ private fun NeaRerHome(
                     onLoadApps = loadShareableApps,
                     onShareApps = shareAppsNearby,
                     onShareAppsToAnyPhone = shareAppsToAnyPhone,
-                    onShareNeaRerViaHotspot = shareNeaRerOverHotspot,
                     openSendSession = openSendSession,
                     openSendNotice = openSendNotice,
                     onPickOpenSendFiles = pickOpenSendFiles,
