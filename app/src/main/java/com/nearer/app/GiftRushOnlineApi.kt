@@ -27,7 +27,9 @@ internal object GiftRushOnlineApi {
     private val tusClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(java.time.Duration.ofMillis(CONNECT_TIMEOUT_MS.toLong()))
-            .readTimeout(java.time.Duration.ofMillis(READ_TIMEOUT_MS.toLong()))
+            // Slow or unstable mobile data must not time out a multi-megabyte audio chunk too quickly.
+            .readTimeout(java.time.Duration.ofMinutes(10))
+            .writeTimeout(java.time.Duration.ofMinutes(10))
             .retryOnConnectionFailure(false)
             .build()
     }
