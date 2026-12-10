@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -899,8 +901,12 @@ internal fun FileCentreScreen(
         }
     }
 
+    // Share is excluded from the activity's parent scroll because it owns its
+    // viewport. Keep the complete file browser scrollable here so the lazy grid
+    // cannot be pushed beyond the visible screen by the controls above it.
+    // The grid retains its bounded height and remains independently scrollable.
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TextButton(onClick = onBackToShareHome) {
@@ -1121,76 +1127,7 @@ internal fun FileCentreScreen(
                 }
             }
         }
-        if (category == FileCentreCategory.ALL_FILES ||
-            category == FileCentreCategory.DOCUMENTS ||
-            category == FileCentreCategory.DOWNLOADS ||
-            category == FileCentreCategory.OTHER
-        ) {
-            val browseTitle = when (category) {
-                FileCentreCategory.ALL_FILES -> "Find files on your phone"
-                FileCentreCategory.DOCUMENTS -> "Find documents"
-                FileCentreCategory.DOWNLOADS -> "Find downloads"
-                else -> "Find other files"
-            }
-            val browseDescription = when (category) {
-                FileCentreCategory.ALL_FILES -> "Choose files or a folder. You stay in control of access."
-                FileCentreCategory.DOWNLOADS -> "Pick the files you want from Downloads."
-                else -> "Choose the files or folders you want to share."
-            }
-            Surface(
-                color = Panel,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(browseTitle, color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text(
-                        text = browseDescription,
-                        color = Muted,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { documentPicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Mint,
-                                contentColor = Midnight,
-                            ),
-                        ) {
-                            Text("Choose files", fontSize = 11.sp)
-                        }
-                        Button(
-                            onClick = { folderPicker.launch(null) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Panel,
-                                contentColor = Gold,
-                            ),
-                        ) {
-                            Text("Browse folder", fontSize = 11.sp)
-                        }
-                    }
-                    if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
-                        TextButton(
-                            onClick = {
-                                permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(FileCentreCategory.ALL_FILES))
-                            },
-                        ) {
-                            Text(
-                                "Also show photos, videos and music",
-                                color = Gold,
-                                fontSize = 10.sp,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+
 
         if (category == FileCentreCategory.CONTACTS &&
             context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
@@ -1270,6 +1207,79 @@ internal fun FileCentreScreen(
                             }
                         }
                     )
+                }
+            }
+        }
+
+        // Keep the primary media grid ahead of secondary SAF browsing actions so
+        // accessible phone files are the first results users see.
+        if (category == FileCentreCategory.ALL_FILES ||
+            category == FileCentreCategory.DOCUMENTS ||
+            category == FileCentreCategory.DOWNLOADS ||
+            category == FileCentreCategory.OTHER
+        ) {
+            val browseTitle = when (category) {
+                FileCentreCategory.ALL_FILES -> "Find files on your phone"
+                FileCentreCategory.DOCUMENTS -> "Find documents"
+                FileCentreCategory.DOWNLOADS -> "Find downloads"
+                else -> "Find other files"
+            }
+            val browseDescription = when (category) {
+                FileCentreCategory.ALL_FILES -> "Choose files or a folder. You stay in control of access."
+                FileCentreCategory.DOWNLOADS -> "Pick the files you want from Downloads."
+                else -> "Choose the files or folders you want to share."
+            }
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(browseTitle, color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        text = browseDescription,
+                        color = Muted,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { documentPicker.launch(arrayOf("*/*")) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Mint,
+                                contentColor = Midnight,
+                            ),
+                        ) {
+                            Text("Choose files", fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = { folderPicker.launch(null) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Panel,
+                                contentColor = Gold,
+                            ),
+                        ) {
+                            Text("Browse folder", fontSize = 11.sp)
+                        }
+                    }
+                    if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
+                        TextButton(
+                            onClick = {
+                                permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(FileCentreCategory.ALL_FILES))
+                            },
+                        ) {
+                            Text(
+                                "Also show photos, videos and music",
+                                color = Gold,
+                                fontSize = 10.sp,
+                            )
+                        }
+                    }
                 }
             }
         }
