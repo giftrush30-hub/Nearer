@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -181,7 +184,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             onDismissRequest = { showNotifications = false },
             title = { Text("NeaRer notifications") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("$unreadCount unread notifications", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                     if (notifications.isEmpty()) {
                         Text("You are all caught up. New online updates will appear here.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
