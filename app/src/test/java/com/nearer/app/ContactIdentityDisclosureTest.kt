@@ -23,6 +23,13 @@ class ContactIdentityDisclosureTest {
         assertNull(ContactIdentityDisclosureCodec.decode("NR_CONTACT_IDENTITY:{", peer))
     }
 
+    @Test fun optedInConsentCanBeExchangedBeforeEitherPhoneNumberIsShared() {
+        val consentOnly = ContactIdentityDisclosureCodec.encode(peer, "+234 803-123-4567", true, includePhone = false)!!
+        val decoded = ContactIdentityDisclosureCodec.decode(consentOnly, peer)!!
+        assertTrue(decoded.optedIn)
+        assertNull(decoded.phoneDigits)
+    }
+
     @Test fun optOutContainsNoPhoneNumber() {
         val encoded = ContactIdentityDisclosureCodec.encode(peer, "08031234567", false)!!
         val decoded = ContactIdentityDisclosureCodec.decode(encoded, peer)!!

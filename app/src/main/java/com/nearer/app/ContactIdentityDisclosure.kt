@@ -19,9 +19,14 @@ internal object ContactIdentityDisclosureCodec {
     private const val VERSION = 1
     private const val MAX_PACKET_LENGTH = 320
 
-    fun encode(localPeerId: String, phoneNumber: String?, optedIn: Boolean): String? {
+    fun encode(
+        localPeerId: String,
+        phoneNumber: String?,
+        optedIn: Boolean,
+        includePhone: Boolean = true
+    ): String? {
         val peerId = NeaRerIdentity.normalize(localPeerId) ?: return null
-        val phone = if (optedIn) normalizePhoneNumber(phoneNumber) ?: return null else null
+        val phone = if (optedIn && includePhone) normalizePhoneNumber(phoneNumber) ?: return null else null
         val packet = JSONObject()
             .put("version", VERSION)
             .put("peerId", peerId)
@@ -40,7 +45,7 @@ internal object ContactIdentityDisclosureCodec {
             val peerId = NeaRerIdentity.normalize(packet.optString("peerId")) ?: return null
             if (packet.optInt("version", -1) != VERSION || peerId != authenticated) return null
             val optedIn = packet.optBoolean("optedIn")
-            val phone = if (optedIn) normalizePhoneNumber(packet.optString("phone")) ?: return null else null
+            val phone = if (optedIn && packet.has("phone")) normalizePhoneNumber(packet.optString("phone")) ?: return null else null
             if (!optedIn && packet.has("phone") && packet.optString("phone").isNotBlank()) return null
             ContactIdentityDisclosure(peerId, optedIn, phone)
         } catch (_: Exception) {

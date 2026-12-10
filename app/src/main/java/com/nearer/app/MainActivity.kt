@@ -380,7 +380,7 @@ class MainActivity : ComponentActivity() {
                     incomingRequesterName = null
                     connectedDeviceName = name
                     chatReady = true
-                    if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId)
+                    if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId, includePhone = false)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
                     resumeLudoAfterReconnect(name, stableId)
@@ -447,10 +447,10 @@ class MainActivity : ComponentActivity() {
                                 verifiedPeerPhoneNumbers.remove(stablePeerId)
                             } else {
                                 contactIdentityPeerOptIns.add(stablePeerId)
-                                if (contactIdentitySharingEnabled && disclosure.phoneDigits != null) {
-                                    verifiedPeerPhoneNumbers[stablePeerId] = disclosure.phoneDigits
+                                if (contactIdentitySharingEnabled) {
+                                    disclosure.phoneDigits?.let { verifiedPeerPhoneNumbers[stablePeerId] = it }
                                     if (contactIdentitySentForMutualOptIn.add(stablePeerId)) {
-                                        sendContactIdentityDisclosure(stablePeerId)
+                                        sendContactIdentityDisclosure(stablePeerId, includePhone = true)
                                     }
                                 } else {
                                     verifiedPeerPhoneNumbers.remove(stablePeerId)
@@ -2664,7 +2664,8 @@ class MainActivity : ComponentActivity() {
             connectedNearbyPeers.keys.mapNotNull { endpoint ->
                 messagingGateway?.stableIdentityForEndpoint(endpoint)?.takeIf { it.isNotBlank() }
             }.toMutableSet().apply { hybridConnectedStableId?.let(::add) }
-                .forEach(::sendContactIdentityDisclosure)
+                .filter { it in contactIdentityPeerOptIns }
+                .forEach { sendContactIdentityDisclosure(it, includePhone = true) }
         }
         chatNotice = if (cleaned.isBlank()) "Your phone number was cleared from this NeaRer profile."
             else "Your phone number was saved on this device."
@@ -2687,7 +2688,9 @@ class MainActivity : ComponentActivity() {
             messagingGateway?.stableIdentityForEndpoint(endpoint)?.takeIf { it.isNotBlank() }
         }.toMutableSet()
         hybridConnectedStableId?.let(connectedIds::add)
-        connectedIds.forEach(::sendContactIdentityDisclosure)
+        connectedIds.forEach { peerId ->
+            sendContactIdentityDisclosure(peerId, includePhone = enabled && peerId in contactIdentityPeerOptIns)
+        }
         chatNotice = if (enabled) {
             "Contact matching is on. Your number is shared only with authenticated NeaRer peers who also opt in."
         } else {
@@ -2695,12 +2698,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun sendContactIdentityDisclosure(peerId: String) {
+    private fun sendContactIdentityDisclosure(peerId: String, includePhone: Boolean = false) {
         val target = NeaRerIdentity.normalize(peerId) ?: return
         val packet = ContactIdentityDisclosureCodec.encode(
             messagingGateway?.localIdentityId().orEmpty(),
             contactPhoneNumber,
-            contactIdentitySharingEnabled
+            contactIdentitySharingEnabled,
+            includePhone = includePhone && contactIdentitySharingEnabled && target in contactIdentityPeerOptIns
         ) ?: return
         messagingGateway?.sendToPeerIds(packet, setOf(target))
     }
