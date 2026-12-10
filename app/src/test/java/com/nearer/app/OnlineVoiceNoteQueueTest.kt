@@ -22,7 +22,7 @@ class OnlineVoiceNoteQueueTest {
             writeBytes(ByteArray(4096) { (it % 127).toByte() })
         }
         val firstQueue = OnlineVoiceNoteQueue(context)
-        val item = firstQueue.enqueue(Uri.fromFile(source), "conversation-123", 14)
+        val item = firstQueue.enqueue(Uri.fromFile(source), "conversation-123", 14, "account-abc")
 
         assertTrue(firstQueue.fileFor(item).isFile)
         assertEquals(4096L, firstQueue.fileFor(item).length())
@@ -31,6 +31,9 @@ class OnlineVoiceNoteQueueTest {
         val restored = recreatedQueue.list().single()
         assertEquals(item.id, restored.id)
         assertEquals("conversation-123", restored.conversationId)
+        assertEquals("account-abc", restored.accountId)
+        assertEquals(1, recreatedQueue.listForAccount("account-abc").size)
+        assertTrue(recreatedQueue.listForAccount("another-account").isEmpty())
         assertEquals(14, restored.durationSeconds)
         assertTrue(recreatedQueue.fileFor(restored).isFile)
 
@@ -45,10 +48,10 @@ class OnlineVoiceNoteQueueTest {
         val source = File(context.cacheDir, "invalid-online-voice.m4a").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val queue = OnlineVoiceNoteQueue(context)
 
-        runCatching { queue.enqueue(Uri.fromFile(source), "", 5) }.onSuccess {
+        runCatching { queue.enqueue(Uri.fromFile(source), "", 5, "account-abc") }.onSuccess {
             throw AssertionError("Blank conversation ID should be rejected.")
         }
-        runCatching { queue.enqueue(Uri.fromFile(source), "conversation-123", 0) }.onSuccess {
+        runCatching { queue.enqueue(Uri.fromFile(source), "conversation-123", 0, "account-abc") }.onSuccess {
             throw AssertionError("Invalid duration should be rejected.")
         }
         assertTrue(queue.list().isEmpty())
