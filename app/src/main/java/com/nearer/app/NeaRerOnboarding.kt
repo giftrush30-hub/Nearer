@@ -162,14 +162,20 @@ internal fun NeaRerAvatarBadge(
     }
     val column = portraitIndex % 4
     val row = portraitIndex / 4
-    // Orbit is the deliberately polished living avatar; keep the other portraits still for now.
-    val motionEnabled = animateMotion && avatar.id == "orbit" && ValueAnimator.areAnimatorsEnabled()
+    // Every illustrated identity receives the same living treatment, with slightly varied rhythms
+    // so a row of avatars does not look like a synchronized animation loop.
+    val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
+    val breathingDuration = 3_600 + portraitIndex * 50
+    val swayDuration = 6_400 + portraitIndex * 200
+    val glintDuration = 3_800 + portraitIndex * 200
+    val cheekDuration = 3_000 + portraitIndex * 100
+    val blinkDuration = 5_000 + portraitIndex * 150
     val motion = rememberInfiniteTransition(label = "nearer-living-avatar")
     val breathing = if (motionEnabled) motion.animateFloat(
         initialValue = 1f,
         targetValue = 1.014f,
         animationSpec = infiniteRepeatable(
-            animation = tween(3_800, easing = FastOutSlowInEasing),
+            animation = tween(breathingDuration, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "avatar-breathing"
@@ -178,7 +184,7 @@ internal fun NeaRerAvatarBadge(
         initialValue = -0.35f,
         targetValue = 0.35f,
         animationSpec = infiniteRepeatable(
-            animation = tween(7_200, easing = FastOutSlowInEasing),
+            animation = tween(swayDuration, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "avatar-natural-sway"
@@ -188,7 +194,7 @@ internal fun NeaRerAvatarBadge(
         initialValue = -0.004f,
         targetValue = 0.004f,
         animationSpec = infiniteRepeatable(
-            animation = tween(4_600, easing = FastOutSlowInEasing),
+            animation = tween(glintDuration, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "avatar-eye-catchlight"
@@ -197,7 +203,7 @@ internal fun NeaRerAvatarBadge(
         initialValue = 0.035f,
         targetValue = 0.085f,
         animationSpec = infiniteRepeatable(
-            animation = tween(3_400, easing = FastOutSlowInEasing),
+            animation = tween(cheekDuration, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "avatar-smile-warmth"
@@ -209,13 +215,13 @@ internal fun NeaRerAvatarBadge(
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = keyframes {
-                durationMillis = 5_600
+                durationMillis = blinkDuration
                 0f at 0
-                0f at 4_850
-                0.82f at 4_930
-                1f at 4_990
-                0f at 5_080
-                0f at 5_600
+                0f at blinkDuration - 750
+                0.82f at blinkDuration - 670
+                1f at blinkDuration - 610
+                0f at blinkDuration - 520
+                0f at blinkDuration
             }
         ),
         label = "avatar-natural-blink"
