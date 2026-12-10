@@ -20,6 +20,7 @@ internal object GiftRushOnlineApi {
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 30_000
     private const val MAX_UPLOAD_BYTES = GiftRushVoiceUploadPolicy.MAX_UPLOAD_BYTES
+    private const val TUS_CHUNK_BYTES = 6 * 1024 * 1024
 
     data class OnlineAccount(
         val accessToken: String,
@@ -29,10 +30,16 @@ internal object GiftRushOnlineApi {
     )
 
     data class UploadedVoiceNote(
-        val url: String,
         val storagePath: String,
         val mimeType: String,
         val byteCount: Long
+    )
+
+    private data class VoiceUploadTicket(
+        val uploadUrl: String,
+        val token: String,
+        val publishableKey: String,
+        val storagePath: String
     )
 
     suspend fun login(emailOrUsername: String, password: String): OnlineAccount =
@@ -118,8 +125,8 @@ internal object GiftRushOnlineApi {
     }
 
     /**
-     * Uploads a recorded voice file to GiftRush's private chat-media bucket.
-     * The returned URL is a time-limited signed URL created by the server.
+     * Uploads directly to Supabase Storage using a short-lived ticket issued by
+     * GiftRush. Audio bytes never pass through the Vercel API request body.
      */
     suspend fun uploadVoiceNote(accessToken: String, file: File): UploadedVoiceNote =
         withContext(Dispatchers.IO) {
@@ -129,24 +136,108 @@ internal object GiftRushOnlineApi {
             }
             val mime = GiftRushVoiceUploadPolicy.mimeTypeFor(file.extension)
                 ?: throw IllegalArgumentException("This voice-note format is not supported by GiftRush chat storage.")
-            val encoded = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-            val response = request(
-                path = "/api/media/upload",
+            val ticketResponse = request(
+                path = "/api/media/upload-ticket",
                 method = "POST",
                 body = JSONObject()
-                    .put("fileBase64", encoded)
                     .put("mimeType", mime)
-                    .put("fileName", file.name.take(120))
-                    .put("bucket", "giftrush-chat-media"),
+                    .put("byteCount", file.length()),
                 token = accessToken
             )
-            val url = response.optString("mediaUrl").ifBlank { response.optString("publicUrl") }
-            val storagePath = response.optString("storagePath")
-            require(url.startsWith("https://") && storagePath.isNotBlank()) {
-                "GiftRush did not return a secure voice-note storage reference."
-            }
-            UploadedVoiceNote(url, storagePath, mime, file.length())
+            val ticket = VoiceUploadTicket(
+                uploadUrl = ticketResponse.optString("uploadUrl"),
+                token = ticketResponse.optString("token"),
+                publishableKey = ticketResponse.optString("publishableKey"),
+                storagePath = ticketResponse.optString("storagePath")
+            )
+            require(
+                ticket.uploadUrl.startsWith("https://") &&
+                    ticket.uploadUrl.contains(".storage.supabase.co/") &&
+                    ticket.token.isNotBlank() &&
+                    ticket.publishableKey.isNotBlank() &&
+                    ticket.storagePath.isNotBlank()
+            ) { "GiftRush did not return a valid private-storage upload ticket." }
+            uploadTusFile(file, mime, ticket, accessToken)
+            UploadedVoiceNote(ticket.storagePath, mime, file.length())
         }
+
+    private fun uploadTusFile(
+        file: File,
+        mimeType: String,
+        ticket: VoiceUploadTicket,
+        accessToken: String
+    ) {
+        val metadata = listOf(
+            "bucketName" to "giftrush-chat-media",
+            "objectName" to ticket.storagePath,
+            "contentType" to mimeType,
+            "cacheControl" to "3600"
+        ).joinToString(",") { (key, value) ->
+            "$key " + Base64.encodeToString(value.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        }
+
+        val create = (URL(ticket.uploadUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            doOutput = true
+            setRequestProperty("Tus-Resumable", "1.0.0")
+            setRequestProperty("Upload-Length", file.length().toString())
+            setRequestProperty("Upload-Metadata", metadata)
+            setRequestProperty("x-signature", ticket.token)
+            setRequestProperty("apikey", ticket.publishableKey)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Content-Length", "0")
+        }
+        val uploadLocation = try {
+            val status = create.responseCode
+            if (status !in 200..299) {
+                throw GiftRushOnlineException("Supabase could not start the voice upload (HTTP $status).", status)
+            }
+            create.getHeaderField("Location")
+                ?: throw IllegalStateException("Supabase did not return an upload location.")
+        } finally {
+            create.disconnect()
+        }
+        val target = URL(URL(ticket.uploadUrl), uploadLocation)
+        var offset = 0L
+        file.inputStream().buffered().use { input ->
+            while (offset < file.length()) {
+                val chunkLength = minOf(TUS_CHUNK_BYTES.toLong(), file.length() - offset).toInt()
+                val chunk = ByteArray(chunkLength)
+                var filled = 0
+                while (filled < chunkLength) {
+                    val read = input.read(chunk, filled, chunkLength - filled)
+                    if (read < 0) throw IllegalStateException("The voice recording ended unexpectedly during upload.")
+                    filled += read
+                }
+                val patch = (target.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "PATCH"
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    doOutput = true
+                    setFixedLengthStreamingMode(chunkLength)
+                    setRequestProperty("Tus-Resumable", "1.0.0")
+                    setRequestProperty("Upload-Offset", offset.toString())
+                    setRequestProperty("Content-Type", "application/offset+octet-stream")
+                    setRequestProperty("x-signature", ticket.token)
+                    setRequestProperty("apikey", ticket.publishableKey)
+                    setRequestProperty("Authorization", "Bearer $accessToken")
+                }
+                try {
+                    patch.outputStream.use { it.write(chunk) }
+                    val status = patch.responseCode
+                    if (status != 204) {
+                        throw GiftRushOnlineException("Voice upload stopped at $offset bytes (HTTP $status).", status)
+                    }
+                    offset = patch.getHeaderField("Upload-Offset")?.toLongOrNull()
+                        ?: (offset + chunkLength)
+                } finally {
+                    patch.disconnect()
+                }
+            }
+        }
+    }
 
     suspend fun sendVoiceNote(
         accessToken: String,
@@ -160,7 +251,6 @@ internal object GiftRushOnlineApi {
         val waveformJson = JSONArray()
         waveform.take(48).forEach { waveformJson.put(it.coerceIn(0, 100)) }
         val voicePayload = JSONObject()
-            .put("url", uploaded.url)
             .put("storagePath", uploaded.storagePath)
             .put("duration", durationSeconds)
             .put("waveformData", waveformJson)
