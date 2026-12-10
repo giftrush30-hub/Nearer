@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,23 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
+    var notifications by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var unreadCount by remember { mutableStateOf(0) }
+    var showNotifications by remember { mutableStateOf(false) }
+
+    suspend fun refreshNotifications() {
+        val activeToken = token ?: return
+        try {
+            val response = GiftRushOnlineApi.getNotifications(activeToken, page = 1, limit = 20)
+            val rows = response.optJSONArray("notifications")
+            notifications = buildList {
+                if (rows != null) for (index in 0 until rows.length()) rows.optJSONObject(index)?.let(::add)
+            }
+            unreadCount = response.optInt("unreadCount", notifications.count { !it.optBoolean("read", false) })
+        } catch (error: Exception) {
+            notice = error.message ?: "Could not load online notifications."
+        }
+    }
 
     LaunchedEffect(onlineMode, token) {
         if (!onlineMode || token.isNullOrBlank()) return@LaunchedEffect
@@ -109,6 +127,20 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
+            if (onlineMode && !token.isNullOrBlank()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        scope.launch {
+                            busy = true
+                            refreshNotifications()
+                            showNotifications = true
+                            busy = false
+                        }
+                    }, enabled = !busy) {
+                        Text("Notifications · $unreadCount unread", color = NeaRerPalette.Gold)
+                    }
+                }
+            }
             if (onlineMode) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (token.isNullOrBlank()) {
@@ -141,6 +173,67 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 Text(notice, color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
+    }
+
+    if (showNotifications) {
+        AlertDialog(
+            onDismissRequest = { showNotifications = false },
+            title = { Text("NeaRer notifications") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("$unreadCount unread notifications", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    if (notifications.isEmpty()) {
+                        Text("You are all caught up. New online updates will appear here.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                    } else {
+                        notifications.take(12).forEach { item ->
+                            val read = item.optBoolean("read", item.optBoolean("isRead", false))
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable(enabled = !read && !busy) {
+                                    val id = item.optString("id")
+                                    if (id.isNotBlank()) scope.launch {
+                                        busy = true
+                                        try {
+                                            GiftRushOnlineApi.markNotificationRead(token.orEmpty(), id)
+                                            refreshNotifications()
+                                        } catch (error: Exception) {
+                                            notice = error.message ?: "Could not update this notification."
+                                        } finally { busy = false }
+                                    }
+                                },
+                                color = if (read) NeaRerPalette.Panel else NeaRerPalette.RaisedPanel,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, NeaRerPalette.Border)
+                            ) {
+                                Column(modifier = Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(item.optString("title", "NeaRer update"), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    Text(item.optString("message"), color = NeaRerPalette.TextMuted, fontSize = 10.sp, maxLines = 3)
+                                    if (!read) Text("Tap to mark as read", color = NeaRerPalette.Gold, fontSize = 9.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && unreadCount > 0,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                GiftRushOnlineApi.markAllNotificationsRead(token.orEmpty())
+                                refreshNotifications()
+                            } catch (error: Exception) {
+                                notice = error.message ?: "Could not mark notifications as read."
+                            } finally { busy = false }
+                        }
+                    }
+                ) { Text("Mark all read") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotifications = false }) { Text("Close") }
+            }
+        )
     }
 
     if (showLogin) {
