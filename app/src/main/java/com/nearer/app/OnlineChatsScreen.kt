@@ -78,7 +78,7 @@ internal fun OnlineChatsScreen(
         try {
             val response = GiftRushOnlineApi.getConversations(activeToken)
             conversations = response.optJSONArray("conversations").toObjectList()
-            notice = if (conversations.isEmpty()) "No online conversations yet. Search for a GiftRush member to start one." else ""
+            notice = if (conversations.isEmpty()) "No online conversations yet. Search for a member to start one." else ""
         } catch (error: Exception) {
             notice = error.message ?: "Could not load your online conversations."
         }
@@ -89,7 +89,7 @@ internal fun OnlineChatsScreen(
         try {
             val response = GiftRushOnlineApi.getOnlineContacts(activeToken, query)
             contacts = response.optJSONArray("contacts").toObjectList()
-            if (contacts.isEmpty()) notice = "No matching GiftRush members were found."
+            if (contacts.isEmpty()) notice = "No matching members were found."
         } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
@@ -156,9 +156,9 @@ internal fun OnlineChatsScreen(
                 border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
             ) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Connect your GiftRush account", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Connect your online account", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Online chats use your existing GiftRush account. Open Home, switch NeaRer to Online and connect your account. Your nearby chats remain separate.",
+                        "Online chats use your existing online account. Open Home, switch NeaRer to Online and connect your account. Your nearby chats remain separate.",
                         color = NeaRerPalette.TextMuted,
                         fontSize = 12.sp,
                         lineHeight = 18.sp
@@ -392,7 +392,7 @@ internal fun OnlineChatsScreen(
                 title = { Text("Create an online group") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Give your group a name and choose GiftRush members to invite.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                        Text("Give your group a name and choose members to invite.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
                         OutlinedTextField(
                             value = newGroupTitle,
                             onValueChange = { newGroupTitle = it.take(100) },
