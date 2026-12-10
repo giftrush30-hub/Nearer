@@ -4522,19 +4522,23 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     groupShareProgress.clear()
+                    // Prefer the secure resumable Wi-Fi Direct path when this pair has
+                    // already established it. If it is unavailable, use the normal
+                    // Nearby payload route without asking the user to choose a mode.
+                    val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(currentEndpoint, uri, fileName)
+                    if (hyperPayloadId != null) {
+                        outgoingTransferId = "hyper:" + hyperPayloadId
+                        outgoingProgress = 0f
+                        outgoingTransferPaused = false
+                        chatNotice = "Preparing the faster secure transfer for " + fileName + "…"
+                        return@runOnUiThread
+                    }
                     val payloadId = transferGateway?.sendFile(currentEndpoint, uri, fileName)
                     if (payloadId != null) {
                         outgoingTransferId = "nearby:" + payloadId
                         outgoingProgress = 0f
                         outgoingTransferPaused = false
-                        chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
-                        return@runOnUiThread
-                    }
-                    val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(currentEndpoint, uri, fileName)
-                    if (hyperPayloadId != null) {
-                        outgoingTransferId = "hyper:" + hyperPayloadId
-                        outgoingProgress = 0f
-                        chatNotice = "Preparing secure file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
+                        chatNotice = "Sending with standard nearby sharing: " + fileName + "…"
                     } else {
                         chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
                     }
