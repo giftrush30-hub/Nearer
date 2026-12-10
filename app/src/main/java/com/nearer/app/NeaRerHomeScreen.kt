@@ -122,7 +122,7 @@ internal fun NeaRerHomeScreen(
                         fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                     Text("Find people around you", color = NeaRerPalette.TextPrimary,
                         style = NeaRerTypography.Label)
-                    Text("One place to discover and connect. Chats, Share and Games use the same nearby connection.",
+                    Text("One place to discover and connect. Switch on Wi-Fi and Bluetooth for nearby chats, sharing and games. No mobile data needed.",
                         color = NeaRerPalette.TextMuted, style = NeaRerTypography.Supporting)
                 }
                 Text("›", color = NeaRerPalette.Gold, fontSize = 26.sp)
@@ -135,9 +135,8 @@ internal fun NeaRerHomeScreen(
                 HomeActionTile("Chats", "Messages and contacts", "✉", Modifier.weight(1f), "💬") { onOpen("Chats") }
                 HomeActionTile("Share", "Send and receive files", "⇧", Modifier.weight(1f), "📁") { onOpen("Share") }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                HomeActionTile("Games", "Play with your people", "♟", Modifier.weight(1f), "🎲") { onOpen("Games") }
-                HomeActionTile("Nearby", "Discover NeaRer users", "◎", Modifier.weight(1f), "📡") { onOpen("Nearby") }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                HomeActionTile("Games", "Play with your people", "♟", Modifier.fillMaxWidth(), "🎲") { onOpen("Games") }
             }
         }
 
