@@ -130,7 +130,7 @@ internal object GiftRushOnlineApi {
         require(description.length <= 2000) { "Group description must be 2,000 characters or fewer." }
         require(roomType in setOf("group", "channel", "community")) { "Choose a valid room type." }
         val members = JSONArray()
-        memberIds.filter { it.isNotBlank() }.distinct().forEach(members::put)
+        memberIds.filter { it.isNotBlank() }.distinct().forEach { members.put(it) }
         request(
             "/api/chat/groups",
             "POST",
