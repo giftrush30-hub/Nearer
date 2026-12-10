@@ -229,8 +229,6 @@ internal fun NeaRerShareHub(
         if (showReceiveScreen) {
             ShareReceiveWorkspace(
                 connectedPeers = connectedPeers,
-                discoveredPeers = discoveredPeers,
-                onConnectDiscoveredPeer = onConnectDiscoveredPeer,
                 nearbySearching = nearbySearching,
                 activeTransferName = activeTransferName,
                 transferProgress = transferProgress,
@@ -940,8 +938,6 @@ internal fun NeaRerShareHub(
 @Composable
 private fun ShareReceiveWorkspace(
     connectedPeers: Map<String, String>,
-    discoveredPeers: Map<String, String>,
-    onConnectDiscoveredPeer: (String) -> Unit,
     nearbySearching: Boolean,
     activeTransferName: String,
     transferProgress: Float,
@@ -1065,11 +1061,7 @@ private fun ShareReceiveWorkspace(
             }
         }
 
-        val notConnectedPeers = discoveredPeers.entries
-            .filter { (endpointId, _) -> endpointId !in connectedPeers }
-            .sortedBy { it.value.lowercase() }
-        if (notConnectedPeers.isNotEmpty()) {
-            Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Nearby NeaRer phones", color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
