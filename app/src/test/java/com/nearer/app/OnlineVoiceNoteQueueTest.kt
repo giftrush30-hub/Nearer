@@ -24,7 +24,7 @@ class OnlineVoiceNoteQueueTest {
         val firstQueue = OnlineVoiceNoteQueue(context)
         val item = firstQueue.enqueue(Uri.fromFile(source), "conversation-123", 14, "account-abc")
 
-        assertTrue(firstQueue.fileFor(item).isFile)
+        assertTrue(firstQueue.fileFor(item, "account-abc").isFile)
         assertEquals(4096L, firstQueue.fileFor(item).length())
 
         val recreatedQueue = OnlineVoiceNoteQueue(context)
@@ -35,7 +35,7 @@ class OnlineVoiceNoteQueueTest {
         assertEquals(1, recreatedQueue.listForAccount("account-abc").size)
         assertTrue(recreatedQueue.listForAccount("another-account").isEmpty())
         assertEquals(14, restored.durationSeconds)
-        assertTrue(recreatedQueue.fileFor(restored).isFile)
+        assertTrue(recreatedQueue.fileFor(restored, "account-abc").isFile)
 
         recreatedQueue.remove(restored.id)
         assertTrue(recreatedQueue.list().isEmpty())
