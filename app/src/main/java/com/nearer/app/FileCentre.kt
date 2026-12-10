@@ -1385,7 +1385,7 @@ internal fun FileCentreScreen(
                         onClick = {
                             showReview = false
                             if (!connected) {
-                                notice = "Your basket is saved. Find and connect to a nearby phone to send."
+                                notice = "Your basket is saved. Open Nearby NeaRer on Home to connect."
                                 onFindNearby()
                             } else if (selectedItems.isNotEmpty()) {
                                 notice = "Preparing your selected files…"
@@ -1417,7 +1417,7 @@ internal fun FileCentreScreen(
                                 }
                             }
                         }
-                    ) { Text(if (connected) "Send" else "Find nearby phone") }
+                    ) { Text(if (connected) "Send" else "Open Nearby NeaRer") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showReview = false }) { Text("Back") }
