@@ -148,7 +148,7 @@ internal fun NeaRerHomeScreen(
                 HomeActionTile("Share", "Send files", "⇧", Modifier.weight(1f), "📁") { onOpen("Share") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                HomeActionTile("Find people", "Connect nearby", "◎", Modifier.weight(1f), "👥") { onOpen("People") }
+                HomeActionTile("Nearby", "Find nearby phones", "◎", Modifier.weight(1f), "👥") { onOpen("Nearby") }
                 HomeActionTile("Create", "Make something", "✦", Modifier.weight(1f), "🎬") { onOpen("Studio") }
             }
         }
@@ -161,7 +161,7 @@ internal fun NeaRerHomeScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 HomeFeatureTile("Movies", "Enjoy your media", "▶", Modifier.weight(1f)) { onOpen("Movies") }
-                HomeFeatureTile("Games", "Play with your people", "♟", Modifier.weight(1f)) { onOpen("Games") }
+                HomeFeatureTile("More tools", "Explore all departments", "⋯", Modifier.weight(1f)) { onOpen("More") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 HomeFeatureTile("Business", "Tools for your work", "◇", Modifier.weight(1f)) { onOpen("Business Center") }
@@ -175,7 +175,7 @@ internal fun NeaRerHomeScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().clickable { onOpen("People") },
+            modifier = Modifier.fillMaxWidth().clickable { onOpen("Nearby") },
             color = NeaRerPalette.Panel,
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, NeaRerPalette.Border)
@@ -195,9 +195,9 @@ internal fun NeaRerHomeScreen(
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("People around you", color = NeaRerPalette.TextPrimary, style = NeaRerTypography.Label)
+                    Text("Nearby hub", color = NeaRerPalette.TextPrimary, style = NeaRerTypography.Label)
                     Text(
-                        "Open People when you’re ready to discover and connect nearby.",
+                        "Find NeaRer phones, discover people and connect nearby.",
                         color = NeaRerPalette.TextMuted,
                         style = NeaRerTypography.Supporting
                     )
