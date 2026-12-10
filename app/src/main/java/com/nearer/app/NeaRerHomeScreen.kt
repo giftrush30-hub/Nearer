@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.sp
 internal fun NeaRerHomeScreen(
     displayName: String,
     avatarId: String,
+    onlineMode: Boolean,
+    onOnlineModeChange: (Boolean) -> Unit,
     onOpen: (String) -> Unit
 ) {
     val firstName = displayName.trim().substringBefore(" ").ifBlank { "friend" }
@@ -82,6 +84,8 @@ internal fun NeaRerHomeScreen(
                 )
             }
         }
+
+        ConnectionModeCard(onlineMode = onlineMode, onModeChange = onOnlineModeChange)
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -293,6 +297,95 @@ private fun HomeFeatureTile(
                 Text(title, color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(description, color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+
+@Composable
+private fun ConnectionModeCard(
+    onlineMode: Boolean,
+    onModeChange: (Boolean) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = NeaRerPalette.Panel,
+        shape = RoundedCornerShape(21.dp),
+        border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier.padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("◈", color = NeaRerPalette.Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("YOUR CONNECTION MODE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                    Text("Choose how NeaRer works", color = NeaRerPalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(if (onlineMode) "ONLINE" else "OFFLINE", color = if (onlineMode) NeaRerPalette.Mint else NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                ModeChoice(
+                    title = "OFFLINE",
+                    subtitle = "No internet needed",
+                    symbol = "⌁",
+                    selected = !onlineMode,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onModeChange(false) }
+                )
+                ModeChoice(
+                    title = "ONLINE",
+                    subtitle = "Internet services",
+                    symbol = "◎",
+                    selected = onlineMode,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onModeChange(true) }
+                )
+            }
+            Text(
+                if (onlineMode) {
+                    "Turn on mobile data or connect to Wi-Fi to use NeaRer online services. Nearby chats and file sharing can still work without internet."
+                } else {
+                    "Use nearby chats, local sharing and saved content without mobile data. Switch to Online whenever you need internet-powered services."
+                },
+                color = NeaRerPalette.TextMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModeChoice(
+    title: String,
+    subtitle: String,
+    symbol: String,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        color = if (selected) NeaRerPalette.RaisedPanel else NeaRerPalette.Midnight,
+        shape = RoundedCornerShape(15.dp),
+        border = BorderStroke(
+            if (selected) 1.5.dp else 1.dp,
+            if (selected) NeaRerPalette.Gold else NeaRerPalette.Border
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(symbol, color = if (selected) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+            if (selected) Text("SELECTED", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
