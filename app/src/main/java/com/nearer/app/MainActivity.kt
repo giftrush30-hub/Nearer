@@ -2651,6 +2651,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setContactIdentitySharingEnabled(enabled: Boolean) {
+        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         if (enabled && ContactIdentityDisclosureCodec.normalizePhoneNumber(contactPhoneNumber) == null) {
             contactIdentitySharingEnabled = false
             chatNotice = "Add a valid phone number to your NeaRer profile before enabling contact matching."
@@ -2676,7 +2677,6 @@ class MainActivity : ComponentActivity() {
 
     private fun sendContactIdentityDisclosure(peerId: String) {
         val target = NeaRerIdentity.normalize(peerId) ?: return
-        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val packet = ContactIdentityDisclosureCodec.encode(
             localNeaRerIdentityId(),
             contactPhoneNumber,
