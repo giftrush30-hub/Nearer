@@ -87,7 +87,6 @@ internal fun PremiumChatsScreen(
     onDeleteMessage: (String) -> Boolean,
     onEditMessage: (String, String) -> Boolean,
     onReactToMessage: (String, String) -> Unit,
-    onFindNearby: () -> Unit,
     onBackToInbox: () -> Unit,
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
@@ -102,7 +101,6 @@ internal fun PremiumChatsScreen(
             messages = messages,
             chatNotice = chatNotice,
             onSelectConversation = onSelectMeshRecipient,
-            onFindNearby = onFindNearby
         )
         return
     }
@@ -277,35 +275,7 @@ internal fun PremiumChatsScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            modifier = Modifier.size(7.dp),
-                            shape = CircleShape,
-                            color = if (chatAvailable) NeaRerPalette.Mint else Gold
-                        ) {}
-                        Text(
-                            when {
-                                selectedRecipientUnavailable -> "Selected recipient is currently unreachable"
-                                selectedRecipient?.isDirect == false -> "Reaching them through ${selectedRecipient.hopCount} nearby helper(s)"
-                                chatAvailable -> "Direct nearby · Private chat ready"
-                                else -> "Not connected yet"
-                            },
-                            color = if (chatAvailable) NeaRerPalette.Mint else Muted,
-                            fontSize = 11.sp,
-                            maxLines = 2
-                        )
-                    }
-                }
-                if (!chatAvailable) {
-                    Surface(
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onFindNearby),
-                        shape = RoundedCornerShape(12.dp),
-                        color = NeaRerPalette.Mint
-                    ) {
-                        Text("Find", color = Midnight, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-                    }
-                } else {
-                    Text("●", color = NeaRerPalette.Mint, fontSize = 12.sp)
+                    Text("Private conversation", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                 }
             }
         }
@@ -721,7 +691,6 @@ private fun PremiumChatsInboxScreen(
     messages: List<ChatMessage>,
     chatNotice: String,
     onSelectConversation: (String) -> Unit,
-    onFindNearby: () -> Unit
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -901,18 +870,6 @@ private fun PremiumChatsInboxScreen(
                         }
                     }
                 }
-            }
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = NeaRerPalette.Panel,
-            shape = RoundedCornerShape(17.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("NEARBY NEARER", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                Text("Find people from the one Nearby space on Home. Anyone NeaRer discovers will appear there with their profile and NeaRer ID.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
-                TextButton(onClick = onFindNearby) { Text("Open Nearby NeaRer  →", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold) }
             }
         }
 
