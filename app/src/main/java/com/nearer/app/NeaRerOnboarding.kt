@@ -566,7 +566,7 @@ internal fun NeaRerOnboarding(
                         )
                         Text(
                             if (selectedPhotoBitmap != null) "This photo will represent you on NeaRer."
-                            else "Your avatar has a gentle breathing motion. It works offline, with no camera needed.",
+                            else "Your avatar smiles, blinks and moves gently. It works offline, with no camera needed.",
                             color = Color(0xFFB9CBE1),
                             fontSize = 11.sp,
                             lineHeight = 16.sp,
