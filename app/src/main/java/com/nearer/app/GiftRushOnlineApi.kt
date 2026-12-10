@@ -4,10 +4,13 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Online bridge to the existing GiftRush application API.
@@ -21,6 +24,13 @@ internal object GiftRushOnlineApi {
     private const val READ_TIMEOUT_MS = 30_000
     private const val MAX_UPLOAD_BYTES = GiftRushVoiceUploadPolicy.MAX_UPLOAD_BYTES
     private const val TUS_CHUNK_BYTES = 6 * 1024 * 1024
+    private val tusClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(java.time.Duration.ofMillis(CONNECT_TIMEOUT_MS.toLong()))
+            .readTimeout(java.time.Duration.ofMillis(READ_TIMEOUT_MS.toLong()))
+            .retryOnConnectionFailure(false)
+            .build()
+    }
 
     data class OnlineAccount(
         val accessToken: String,
@@ -176,28 +186,22 @@ internal object GiftRushOnlineApi {
             "$key " + Base64.encodeToString(value.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
         }
 
-        val create = (URL(ticket.uploadUrl).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            doOutput = true
-            setRequestProperty("Tus-Resumable", "1.0.0")
-            setRequestProperty("Upload-Length", file.length().toString())
-            setRequestProperty("Upload-Metadata", metadata)
-            setRequestProperty("x-signature", ticket.token)
-            setRequestProperty("apikey", ticket.publishableKey)
-            setRequestProperty("Authorization", "Bearer $accessToken")
-            setRequestProperty("Content-Length", "0")
-        }
-        val uploadLocation = try {
-            val status = create.responseCode
-            if (status !in 200..299) {
-                throw GiftRushOnlineException("Supabase could not start the voice upload (HTTP $status).", status)
+        val createRequest = Request.Builder()
+            .url(ticket.uploadUrl)
+            .post(ByteArray(0).toRequestBody(null))
+            .header("Tus-Resumable", "1.0.0")
+            .header("Upload-Length", file.length().toString())
+            .header("Upload-Metadata", metadata)
+            .header("x-signature", ticket.token)
+            .header("apikey", ticket.publishableKey)
+            .header("Authorization", "Bearer $accessToken")
+            .build()
+        val uploadLocation = tusClient.newCall(createRequest).execute().use { response ->
+            if (response.code != 201) {
+                throw GiftRushOnlineException("Supabase could not start the voice upload (HTTP ${response.code}).", response.code)
             }
-            create.getHeaderField("Location")
+            response.header("Location")
                 ?: throw IllegalStateException("Supabase did not return an upload location.")
-        } finally {
-            create.disconnect()
         }
         val target = URL(URL(ticket.uploadUrl), uploadLocation)
         var offset = 0L
@@ -211,29 +215,21 @@ internal object GiftRushOnlineApi {
                     if (read < 0) throw IllegalStateException("The voice recording ended unexpectedly during upload.")
                     filled += read
                 }
-                val patch = (target.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "PATCH"
-                    connectTimeout = CONNECT_TIMEOUT_MS
-                    readTimeout = READ_TIMEOUT_MS
-                    doOutput = true
-                    setFixedLengthStreamingMode(chunkLength)
-                    setRequestProperty("Tus-Resumable", "1.0.0")
-                    setRequestProperty("Upload-Offset", offset.toString())
-                    setRequestProperty("Content-Type", "application/offset+octet-stream")
-                    setRequestProperty("x-signature", ticket.token)
-                    setRequestProperty("apikey", ticket.publishableKey)
-                    setRequestProperty("Authorization", "Bearer $accessToken")
-                }
-                try {
-                    patch.outputStream.use { it.write(chunk) }
-                    val status = patch.responseCode
-                    if (status != 204) {
-                        throw GiftRushOnlineException("Voice upload stopped at $offset bytes (HTTP $status).", status)
+                val patchRequest = Request.Builder()
+                    .url(target)
+                    .patch(chunk.toRequestBody("application/offset+octet-stream".toMediaType()))
+                    .header("Tus-Resumable", "1.0.0")
+                    .header("Upload-Offset", offset.toString())
+                    .header("x-signature", ticket.token)
+                    .header("apikey", ticket.publishableKey)
+                    .header("Authorization", "Bearer $accessToken")
+                    .build()
+                tusClient.newCall(patchRequest).execute().use { response ->
+                    if (response.code != 204) {
+                        throw GiftRushOnlineException("Voice upload stopped at $offset bytes (HTTP ${response.code}).", response.code)
                     }
-                    offset = patch.getHeaderField("Upload-Offset")?.toLongOrNull()
+                    offset = response.header("Upload-Offset")?.toLongOrNull()
                         ?: (offset + chunkLength)
-                } finally {
-                    patch.disconnect()
                 }
             }
         }
