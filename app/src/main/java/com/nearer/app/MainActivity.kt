@@ -2627,7 +2627,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setContactPhoneNumber(raw: String) {
+    private fun updateContactPhoneNumber(raw: String) {
         val cleaned = raw.trim().take(24)
         if (cleaned.isNotBlank() && ContactIdentityDisclosureCodec.normalizePhoneNumber(cleaned) == null) {
             chatNotice = "Enter a valid phone number with its country code."
@@ -2637,7 +2637,7 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
             .putString("optional_phone_number", cleaned.ifBlank { null }).apply()
         if (cleaned.isBlank() && contactIdentitySharingEnabled) {
-            setContactIdentitySharingEnabled(false)
+            updateContactIdentitySharingEnabled(false)
             return
         }
         if (contactIdentitySharingEnabled) {
@@ -2650,7 +2650,7 @@ class MainActivity : ComponentActivity() {
             else "Your phone number was saved on this device."
     }
 
-    private fun setContactIdentitySharingEnabled(enabled: Boolean) {
+    private fun updateContactIdentitySharingEnabled(enabled: Boolean) {
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         if (enabled && ContactIdentityDisclosureCodec.normalizePhoneNumber(contactPhoneNumber) == null) {
             contactIdentitySharingEnabled = false
