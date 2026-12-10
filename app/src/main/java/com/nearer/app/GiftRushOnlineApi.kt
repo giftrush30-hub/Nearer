@@ -19,7 +19,7 @@ internal object GiftRushOnlineApi {
     const val BASE_URL = "https://giftrushglobal.vercel.app"
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 30_000
-    private const val MAX_UPLOAD_BYTES = 15L * 1024L * 1024L
+    private const val MAX_UPLOAD_BYTES = GiftRushVoiceUploadPolicy.MAX_UPLOAD_BYTES
 
     data class OnlineAccount(
         val accessToken: String,
@@ -121,14 +121,8 @@ internal object GiftRushOnlineApi {
             require(file.isFile && file.length() > 0L && file.length() <= MAX_UPLOAD_BYTES) {
                 "Voice note must be a valid file no larger than 15 MB."
             }
-            val mime = when (file.extension.lowercase()) {
-                "m4a", "mp4" -> "audio/mp4"
-                "ogg", "opus" -> "audio/ogg"
-                "mp3" -> "audio/mpeg"
-                "wav" -> "audio/wav"
-                "webm" -> "audio/webm"
-                else -> throw IllegalArgumentException("This voice-note format is not supported by GiftRush chat storage.")
-            }
+            val mime = GiftRushVoiceUploadPolicy.mimeTypeFor(file.extension)
+                ?: throw IllegalArgumentException("This voice-note format is not supported by GiftRush chat storage.")
             val encoded = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
             val response = request(
                 path = "/api/media/upload",
