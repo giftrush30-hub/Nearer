@@ -184,7 +184,6 @@ internal fun NeaRerShareHub(
     onStopOpenSend: () -> Unit,
     connectedPeers: Map<String, String>,
     discoveredPeers: Map<String, String>,
-    onConnectDiscoveredPeer: (String) -> Unit,
     nearbySearching: Boolean,
     onStartNearbySearch: () -> Unit,
     onStopNearbySearch: () -> Unit,
@@ -323,7 +322,6 @@ internal fun NeaRerShareHub(
                             ) {
                                 unconnectedNearbyPeers.forEach { (endpointId, peerName) ->
                                     Surface(
-                                        modifier = Modifier.clickable { onConnectDiscoveredPeer(endpointId) },
                                         shape = RoundedCornerShape(14.dp),
                                         color = ShareMidnight
                                     ) {
