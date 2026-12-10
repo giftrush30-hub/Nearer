@@ -172,7 +172,7 @@ internal fun OnlineChatsScreen(
         }
 
         if (selectedConversationId == null) {
-            Text("Your GiftRush conversations", color = NeaRerPalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Your online conversations", color = NeaRerPalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = {
@@ -216,7 +216,7 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
-            Text("Find a GiftRush member", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold)
+            Text("Find a member", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = searchText,
@@ -233,7 +233,7 @@ internal fun OnlineChatsScreen(
             }
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
-                val name = person.optString("fullName").ifBlank { person.optString("username", "GiftRush member") }
+                val name = person.optString("fullName").ifBlank { person.optString("username", "NeaRer member") }
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
                         scope.launch {
