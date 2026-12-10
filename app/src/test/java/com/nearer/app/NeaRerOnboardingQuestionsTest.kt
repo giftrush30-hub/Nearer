@@ -21,6 +21,17 @@ class NeaRerOnboardingQuestionsTest {
     }
 
 
+
+    @Test
+    fun visibleAvatarsReceiveStableStaggeredAnimationPhases() {
+        val ids = listOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star")
+        val phases = ids.map(::nearerAvatarMotionPhaseMillis)
+
+        assertEquals(listOf(0, 137, 274, 411, 548, 685, 822, 959), phases)
+        assertEquals(8, phases.distinct().size)
+        assertEquals(0, nearerAvatarMotionPhaseMillis("unknown-legacy-avatar"))
+    }
+
     @Test
     fun everyAvatarHasADistinctCalmMotionRhythm() {
         val ids = listOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star")
