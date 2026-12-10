@@ -36,9 +36,10 @@ internal object ContactIdentityDisclosureCodec {
         val authenticated = NeaRerIdentity.normalize(authenticatedPeerId) ?: return null
         return try {
             val packet = JSONObject(body.removePrefix(PREFIX))
+            if (!packet.has("version") || !packet.has("peerId") || packet.opt("optedIn") !is Boolean) return null
             val peerId = NeaRerIdentity.normalize(packet.optString("peerId")) ?: return null
             if (packet.optInt("version", -1) != VERSION || peerId != authenticated) return null
-            val optedIn = packet.optBoolean("optedIn", false)
+            val optedIn = packet.optBoolean("optedIn")
             val phone = if (optedIn) normalizePhoneNumber(packet.optString("phone")) ?: return null else null
             if (!optedIn && packet.has("phone") && packet.optString("phone").isNotBlank()) return null
             ContactIdentityDisclosure(peerId, optedIn, phone)
