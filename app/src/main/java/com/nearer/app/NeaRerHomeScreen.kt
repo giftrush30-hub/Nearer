@@ -141,6 +141,8 @@ internal fun NeaRerHomeScreen(
             }
         }
 
+        NeaRerInvitationCard(compact = true, onSendApk = { onOpen("Share") })
+
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             HomeSectionHeading("Start something", "Your everyday shortcuts")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
