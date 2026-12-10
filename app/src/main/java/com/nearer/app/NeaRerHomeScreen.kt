@@ -86,6 +86,7 @@ internal fun NeaRerHomeScreen(
         }
 
         ConnectionModeCard(onlineMode = onlineMode, onModeChange = onOnlineModeChange)
+        GiftRushOnlineAccountCard(onlineMode = onlineMode)
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
