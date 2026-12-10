@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -899,8 +901,12 @@ internal fun FileCentreScreen(
         }
     }
 
+    // Share is excluded from the activity's parent scroll because it owns its
+    // viewport. Keep the complete file browser scrollable here so the lazy grid
+    // cannot be pushed beyond the visible screen by the controls above it.
+    // The grid retains its bounded height and remains independently scrollable.
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TextButton(onClick = onBackToShareHome) {
