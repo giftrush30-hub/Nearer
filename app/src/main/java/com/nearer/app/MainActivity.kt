@@ -5924,7 +5924,8 @@ private fun NeaRerHome(
                 isCommunityVisible = activityResumed && selectedTab == "Games",
                 connectionEpoch = connectionEpoch,
                 readReceiptsEnabled = readReceiptsEnabled,
-                onMarkGroupRead = onMarkGroupRead)
+                onMarkGroupRead = onMarkGroupRead,
+                onOpenNearby = { selectedTab = "Nearby"; onFindNearby() })
 
             }
 
@@ -6464,6 +6465,7 @@ private fun CommunityHub(
     onGroupMessage: (String) -> Unit, onBroadcast: (String) -> Unit, onInviteGame: () -> Unit,
     onAccept: () -> Unit, onReject: () -> Unit, onMove: (String, Int) -> Unit, onGameChat: (String) -> Unit, onGameRematch: () -> Unit, onEndGame: () -> Unit,
     localAvatarId: String,
+    onOpenNearby: () -> Unit,
     isCommunityVisible: Boolean,
     connectionEpoch: Int,
     readReceiptsEnabled: Boolean,
@@ -6490,7 +6492,7 @@ private fun CommunityHub(
         // Keep the playable board close to its game card: people should not have to
         // scroll past community tools to reach the game they just chose.
         LudoGamePanel(game, invite, nearbyConnected, onInviteGame, onAccept, onReject, onMove, gameChat, onGameChat,
-            onGameRematch, onEndGame, localAvatarId = localAvatarId)
+            onGameRematch, onEndGame, localAvatarId = localAvatarId, onOpenNearby = onOpenNearby)
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
