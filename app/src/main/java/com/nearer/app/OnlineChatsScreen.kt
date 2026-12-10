@@ -294,19 +294,19 @@ internal fun OnlineChatsScreen(
                                         busy = true
                                         try {
                                             GiftRushOnlineApi.sendVoiceNote(token, pending.conversationId, OnlineVoiceNoteQueue(context).fileFor(pending, myUserId), pending.durationSeconds)
-                                            OnlineVoiceNoteQueue(context).remove(pending.id)
+                                            val cleaned = OnlineVoiceNoteQueue(context).remove(pending.id)
                                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                                             loadMessages(pending.conversationId)
-                                            notice = "Saved voice note sent."
+                                            notice = if (cleaned) "Saved voice note sent." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
                                         } catch (error: Exception) {
                                             notice = error.message ?: "Voice note is still saved. Please retry."
                                         } finally { busy = false }
                                     }
                                 }) { Text("Retry", color = NeaRerPalette.Gold) }
                                 TextButton(enabled = !busy, onClick = {
-                                    OnlineVoiceNoteQueue(context).remove(pending.id)
+                                    val deleted = OnlineVoiceNoteQueue(context).remove(pending.id)
                                     pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
-                                    notice = "Saved voice note deleted from this phone."
+                                    notice = if (deleted) "Saved voice note deleted from this phone." else "NeaRer could not delete that saved recording. Please try again."
                                 }) { Text("Delete", color = NeaRerPalette.TextMuted) }
                             }
                         }
@@ -375,10 +375,10 @@ internal fun OnlineChatsScreen(
                             val pending = queue.enqueue(uri, id, duration, myUserId)
                             pendingVoiceNotes = queue.listForAccount(myUserId)
                             GiftRushOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
-                            queue.remove(pending.id)
+                            val cleaned = queue.remove(pending.id)
                             pendingVoiceNotes = queue.listForAccount(myUserId)
                             loadMessages(id)
-                            notice = "Voice note sent to your online chat."
+                            notice = if (cleaned) "Voice note sent to your online chat." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
                         } catch (error: Exception) {
                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                             notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
