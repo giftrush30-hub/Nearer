@@ -116,6 +116,33 @@ internal object GiftRushOnlineApi {
             )
         }
 
+    suspend fun createGroup(
+        accessToken: String,
+        title: String,
+        memberIds: List<String>,
+        description: String = "",
+        roomType: String = "group"
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotBlank() && cleanTitle.length <= 100) {
+            "Group name must be between 1 and 100 characters."
+        }
+        require(description.length <= 2000) { "Group description must be 2,000 characters or fewer." }
+        require(roomType in setOf("group", "channel", "community")) { "Choose a valid room type." }
+        val members = JSONArray()
+        memberIds.filter { it.isNotBlank() }.distinct().forEach(members::put)
+        request(
+            "/api/chat/groups",
+            "POST",
+            JSONObject()
+                .put("title", cleanTitle)
+                .put("description", description.trim())
+                .put("roomType", roomType)
+                .put("memberIds", members),
+            accessToken
+        )
+    }
+
     suspend fun sendMessage(
         accessToken: String,
         conversationId: String,
