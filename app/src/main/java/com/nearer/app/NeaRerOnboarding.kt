@@ -162,7 +162,8 @@ internal fun NeaRerAvatarBadge(
     }
     val column = portraitIndex % 4
     val row = portraitIndex / 4
-    val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
+    // Orbit is the deliberately polished living avatar; keep the other portraits still for now.
+    val motionEnabled = animateMotion && avatar.id == "orbit" && ValueAnimator.areAnimatorsEnabled()
     val motion = rememberInfiniteTransition(label = "nearer-living-avatar")
     val breathing = if (motionEnabled) motion.animateFloat(
         initialValue = 1f,
@@ -182,6 +183,26 @@ internal fun NeaRerAvatarBadge(
         ),
         label = "avatar-natural-sway"
     ) else remember { mutableStateOf(0f) }
+    // Tiny changing catchlights make Orbit feel attentive without moving the whole face.
+    val eyeGlint = if (motionEnabled) motion.animateFloat(
+        initialValue = -0.004f,
+        targetValue = 0.004f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4_600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "avatar-eye-catchlight"
+    ) else remember { mutableStateOf(0f) }
+    val cheekGlow = if (motionEnabled) motion.animateFloat(
+        initialValue = 0.035f,
+        targetValue = 0.085f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3_400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "avatar-smile-warmth"
+    ) else remember { mutableStateOf(0.035f) }
+
     // A relaxed blink with a long open-eye interval and a quick close/open.
     val blink = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
@@ -230,6 +251,30 @@ internal fun NeaRerAvatarBadge(
                 val w = size.width
                 val h = size.height
                 val amount = blink.value.coerceIn(0f, 1f)
+                // Soft cheek warmth follows the already-smiling artwork; it never redraws the mouth.
+                val warmth = cheekGlow.value
+                drawOval(
+                    color = Color(0xFFE98B83).copy(alpha = warmth),
+                    topLeft = Offset(w * 0.275f, h * 0.535f),
+                    size = Size(w * 0.13f, h * 0.055f)
+                )
+                drawOval(
+                    color = Color(0xFFE98B83).copy(alpha = warmth),
+                    topLeft = Offset(w * 0.595f, h * 0.535f),
+                    size = Size(w * 0.13f, h * 0.055f)
+                )
+                // Small catchlights drift gently inside the glasses/eye area.
+                val glint = eyeGlint.value
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.48f),
+                    radius = w * 0.007f,
+                    center = Offset(w * (0.407f + glint), h * 0.444f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.48f),
+                    radius = w * 0.007f,
+                    center = Offset(w * (0.593f + glint), h * 0.444f)
+                )
                 if (amount > 0.02f) {
                     val lidPaint = avatar.skin.copy(alpha = amount * 0.96f)
                     drawOval(lidPaint, Offset(w * 0.372f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
