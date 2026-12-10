@@ -111,6 +111,20 @@ private val NeaRerAvatarChoices = listOf(
 )
 
 
+
+/** Stable atlas slot lookup; unknown legacy values safely fall back to the first portrait. */
+internal fun nearerAvatarPortraitIndex(avatarId: String): Int = when (avatarId) {
+    "aurora" -> 0
+    "spark" -> 1
+    "wave" -> 2
+    "sun" -> 3
+    "orbit" -> 4
+    "bloom" -> 5
+    "leaf" -> 6
+    "star" -> 7
+    else -> 0
+}
+
 /**
  * Lightweight, locally drawn welcome artwork. It reuses the app's avatar illustrations
  * and Compose text instead of downloading photos, so onboarding works offline and stays small.
@@ -149,17 +163,7 @@ internal fun NeaRerAvatarBadge(
 ) {
     // Keep stable IDs so existing saved profile choices continue to resolve.
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
-    val portraitIndex = when (avatar.id) {
-        "aurora" -> 0
-        "spark" -> 1
-        "wave" -> 2
-        "sun" -> 3
-        "orbit" -> 4
-        "bloom" -> 5
-        "leaf" -> 6
-        "star" -> 7
-        else -> 0
-    }
+    val portraitIndex = nearerAvatarPortraitIndex(avatar.id)
     val column = portraitIndex % 4
     val row = portraitIndex / 4
     // Every illustrated identity receives the same living treatment, with slightly varied rhythms
@@ -189,7 +193,7 @@ internal fun NeaRerAvatarBadge(
         ),
         label = "avatar-natural-sway"
     ) else remember { mutableStateOf(0f) }
-    // Tiny changing catchlights make Orbit feel attentive without moving the whole face.
+    // Tiny changing catchlights keep every portrait subtly attentive without moving the whole face.
     val eyeGlint = if (motionEnabled) motion.animateFloat(
         initialValue = -0.004f,
         targetValue = 0.004f,
@@ -262,10 +266,10 @@ internal fun NeaRerAvatarBadge(
                         val w = size.width
                         val h = size.height
                         val lidLine = Path().apply {
-                            moveTo(w * 0.382f, h * 0.438f)
-                            quadraticTo(w * 0.428f, h * 0.448f, w * 0.478f, h * 0.438f)
-                            moveTo(w * 0.522f, h * 0.438f)
-                            quadraticTo(w * 0.572f, h * 0.448f, w * 0.618f, h * 0.438f)
+                            moveTo(w * 0.292f, h * 0.438f)
+                            quadraticTo(w * 0.365f, h * 0.452f, w * 0.438f, h * 0.438f)
+                            moveTo(w * 0.562f, h * 0.438f)
+                            quadraticTo(w * 0.635f, h * 0.452f, w * 0.708f, h * 0.438f)
                         }
                         onDrawBehind {
                             val amount = blink.value.coerceIn(0f, 1f)
@@ -273,30 +277,30 @@ internal fun NeaRerAvatarBadge(
                             val warmth = cheekGlow.value
                             drawOval(
                                 color = Color(0xFFE98B83).copy(alpha = warmth),
-                                topLeft = Offset(w * 0.275f, h * 0.535f),
-                                size = Size(w * 0.13f, h * 0.055f)
+                                topLeft = Offset(w * 0.235f, h * 0.535f),
+                                size = Size(w * 0.15f, h * 0.055f)
                             )
                             drawOval(
                                 color = Color(0xFFE98B83).copy(alpha = warmth),
-                                topLeft = Offset(w * 0.595f, h * 0.535f),
-                                size = Size(w * 0.13f, h * 0.055f)
+                                topLeft = Offset(w * 0.615f, h * 0.535f),
+                                size = Size(w * 0.15f, h * 0.055f)
                             )
                             // Small catchlights drift gently inside the illustrated eye area.
                             val glint = eyeGlint.value
                             drawCircle(
                                 color = Color.White.copy(alpha = 0.48f),
                                 radius = w * 0.007f,
-                                center = Offset(w * (0.407f + glint), h * 0.444f)
+                                center = Offset(w * (0.365f + glint), h * 0.444f)
                             )
                             drawCircle(
                                 color = Color.White.copy(alpha = 0.48f),
                                 radius = w * 0.007f,
-                                center = Offset(w * (0.593f + glint), h * 0.444f)
+                                center = Offset(w * (0.635f + glint), h * 0.444f)
                             )
                             if (amount > 0.02f) {
                                 val lidPaint = avatar.skin.copy(alpha = amount * 0.96f)
-                                drawOval(lidPaint, Offset(w * 0.372f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
-                                drawOval(lidPaint, Offset(w * 0.516f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
+                                drawOval(lidPaint, Offset(w * 0.285f, h * 0.405f), Size(w * 0.16f, h * 0.067f * amount))
+                                drawOval(lidPaint, Offset(w * 0.555f, h * 0.405f), Size(w * 0.16f, h * 0.067f * amount))
                                 drawPath(
                                     lidLine,
                                     color = Color(0xFF49352F).copy(alpha = amount * 0.82f),
