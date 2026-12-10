@@ -7158,18 +7158,6 @@ private fun GamesLandingScreen(
                     )
                 }
             }
-            Surface(Modifier.fillMaxWidth().clickable(onClick = onShowCommunity), shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF17263B), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF344A64))) {
-                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("👥", fontSize = 25.sp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Play with your people", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text("Create a group, join with a code or find a nearby match.", color = Muted, fontSize = 10.sp)
-                    }
-                    Text("OPEN  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
         }
     }
 }
