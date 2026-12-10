@@ -73,6 +73,9 @@ internal fun PremiumChatsScreen(
     usingNearbyConnections: Boolean,
     messages: List<ChatMessage>,
     chatNotice: String,
+    contactIdentitySharingEnabled: Boolean,
+    verifiedPeerPhoneNumbers: Map<String, String>,
+    onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     draft: String,
     onDraftChange: (String) -> Unit,
     onSendMessage: (String, ChatMessage?) -> Unit,
@@ -100,6 +103,9 @@ internal fun PremiumChatsScreen(
             meshRecipients = meshRecipients,
             messages = messages,
             chatNotice = chatNotice,
+            contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+            verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers,
+            onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
             onSelectConversation = onSelectMeshRecipient,
         )
         return
@@ -690,6 +696,9 @@ private fun PremiumChatsInboxScreen(
     meshRecipients: List<MeshRecipient>,
     messages: List<ChatMessage>,
     chatNotice: String,
+    contactIdentitySharingEnabled: Boolean,
+    verifiedPeerPhoneNumbers: Map<String, String>,
+    onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onSelectConversation: (String) -> Unit,
 ) {
     val latestMessages = messages
@@ -897,11 +906,35 @@ private fun PremiumChatsInboxScreen(
                     else "Allow contact access to see your phone contacts inside Chats. You can change this permission in Android settings.",
                     color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp
                 )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("MATCH VERIFIED NEARER CONTACTS", color = NeaRerPalette.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (contactIdentitySharingEnabled) "Both people have opted in. Only verified matches are highlighted."
+                            else "Optional. Both people must opt in before their numbers can be matched.",
+                            color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp
+                        )
+                    }
+                    Switch(
+                        checked = contactIdentitySharingEnabled,
+                        onCheckedChange = onContactIdentitySharingEnabledChange,
+                        enabled = contactsPermissionGranted
+                    )
+                }
+                Text(
+                    "NeaRer shares only your own phone number with a directly connected, authenticated NeaRer phone when you enable this. Your address book stays on this device. Exact country-code formatting is required for a match.",
+                    color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp
+                )
                 if (contactsPermissionGranted && phoneContacts.isNotEmpty()) {
                     phoneContacts.filter { it.name.contains(searchQuery, true) || it.number.contains(searchQuery, true) }
                         .take(12).forEach { contact ->
+                            val matchedPeerId = if (contactIdentitySharingEnabled) {
+                                ContactIdentityDisclosureCodec.findMatchingPeerId(contact.number, verifiedPeerPhoneNumbers)
+                            } else null
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                modifier = Modifier.fillMaxWidth()
+                                    .then(if (matchedPeerId != null) Modifier.clickable { onSelectConversation(matchedPeerId) } else Modifier)
+                                    .padding(vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -914,7 +947,11 @@ private fun PremiumChatsInboxScreen(
                                     Text(contact.name, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text(contact.number, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                                 }
-                                Text("PHONE CONTACT", color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (matchedPeerId != null) "NEARER USER" else "PHONE CONTACT",
+                                    color = if (matchedPeerId != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
+                                    fontSize = 8.sp, fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     if (phoneContacts.isEmpty()) Text("No saved phone contacts were found.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
