@@ -90,6 +90,9 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     var onlinePublishedDraftIds by remember {
         mutableStateOf(prefs.getStringSet("online_published_listing_ids", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet())
     }
+    var onlinePublishedCapabilityDraftIds by remember {
+        mutableStateOf(prefs.getStringSet("online_published_capability_ids", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet())
+    }
     // Catalogue JSON is bounded, but decoding it during composition still blocks first entry.
     // Keep the catalogue read-only until its saved data has been safely restored off the UI thread.
     val rawDrafts = remember(context) { prefs.getString("drafts", "[]") }
@@ -542,6 +545,75 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                 },
                                 fontWeight = FontWeight.Bold
                             )
+                        }
+                        if (draft.kind.equals("SERVICE", true)) {
+                            Button(
+                                onClick = {
+                                    val onlineMode = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                                        .getBoolean("online_mode", false)
+                                    val token = NeaRerOnlineSessionStore(context).readToken()
+                                    when {
+                                        draft.id in onlinePublishedCapabilityDraftIds -> statusMessage = "This service is already listed in online Skills & Services."
+                                        !onlineMode -> statusMessage = "Switch NeaRer to Online mode before adding this service to Skills & Services."
+                                        token.isNullOrBlank() -> statusMessage = "Connect your online account from NeaRer Home before publishing."
+                                        else -> scope.launch {
+                                            publishingDraftId = draft.id
+                                            try {
+                                                val current = GiftRushOnlineApi.getMyCapabilities(token).optJSONArray("capabilities")
+                                                val existing = if (current == null) null else (0 until current.length())
+                                                    .mapNotNull { current.optJSONObject(it) }
+                                                    .firstOrNull {
+                                                        it.optString("capability_type").equals("SERVICE", true) &&
+                                                            it.optString("title").equals(draft.title.trim(), true) &&
+                                                            it.optBoolean("is_active", true)
+                                                    }
+                                                if (existing == null) {
+                                                    val availabilityStatus = when {
+                                                        draft.availability.contains("LIMITED", true) -> "LIMITED"
+                                                        draft.availability.contains("UNAVAILABLE", true) || draft.availability.contains("SOLD", true) -> "UNAVAILABLE"
+                                                        else -> "AVAILABLE"
+                                                    }
+                                                    val capabilityDescription = buildString {
+                                                        append(draft.description)
+                                                        if (businessName.isNotBlank()) append("\nBusiness: $businessName")
+                                                        if (businessCategory.isNotBlank()) append("\nCategory: $businessCategory")
+                                                        if (serviceArea.isNotBlank()) append("\nService area: $serviceArea")
+                                                    }.trim().take(2000)
+                                                    GiftRushOnlineApi.createCapability(
+                                                        accessToken = token,
+                                                        capabilityType = "SERVICE",
+                                                        title = draft.title,
+                                                        description = capabilityDescription,
+                                                        availability = availabilityStatus
+                                                    )
+                                                }
+                                                val updatedIds = onlinePublishedCapabilityDraftIds + draft.id
+                                                onlinePublishedCapabilityDraftIds = updatedIds
+                                                prefs.edit().putStringSet("online_published_capability_ids", updatedIds.map { it.toString() }.toSet()).apply()
+                                                statusMessage = if (existing == null) {
+                                                    "Added to online Skills & Services. Your local service draft is still saved."
+                                                } else {
+                                                    "This service already exists online. NeaRer linked this local draft to it."
+                                                }
+                                            } catch (error: Exception) {
+                                                statusMessage = error.message ?: "Could not add this service online. Your local copy is safe."
+                                            } finally {
+                                                publishingDraftId = null
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = publishingDraftId == null && draft.id !in onlinePublishedCapabilityDraftIds,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(11.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
+                            ) {
+                                Text(
+                                    if (draft.id in onlinePublishedCapabilityDraftIds) "Added to Skills & Services"
+                                    else "Add to Skills & Services",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                         Text(
                             "This creates a separate online listing. Your local photo stays on this phone; the online listing currently uses its text details and price.",
