@@ -39,7 +39,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     val sessionStore = remember(context) { NeaRerOnlineSessionStore(context) }
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf(sessionStore.readToken()) }
-    var accountLabel by remember { mutableStateOf("GiftRush account") }
+    var accountLabel by remember { mutableStateOf("Your account") }
     var showLogin by remember { mutableStateOf(false) }
     var identity by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -59,7 +59,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             accountLabel = user?.optString("username")
                 ?.takeIf { !it.isNullOrBlank() }
                 ?: user?.optString("fullName")?.takeIf { !it.isNullOrBlank() }
-                ?: "GiftRush account connected"
+                ?: "Your account is connected"
             notice = "Your GiftRush account is ready for online services."
         } catch (error: Exception) {
             val status = (error as? GiftRushOnlineException)?.statusCode
@@ -87,7 +87,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Text(
-                "GIFT RUSH ONLINE ACCOUNT",
+                "NEARER ONLINE ACCOUNT",
                 color = NeaRerPalette.Gold,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -130,7 +130,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                                 sessionStore.clear()
                                 token = null
                                 accountLabel = "GiftRush account"
-                                notice = "GiftRush account disconnected from this phone."
+                                notice = "Your account is disconnected from this phone."
                             },
                             enabled = !busy
                         ) { Text("Disconnect account", color = NeaRerPalette.Gold) }
@@ -146,7 +146,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     if (showLogin) {
         AlertDialog(
             onDismissRequest = { if (!busy) showLogin = false },
-            title = { Text("Connect GiftRush account") },
+            title = { Text("Connect your account") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -193,7 +193,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                                 password = ""
                                 identity = ""
                                 showLogin = false
-                                notice = "GiftRush account connected successfully."
+                                notice = "Your account is connected successfully."
                             } catch (error: Exception) {
                                 notice = error.message ?: "Could not connect this account."
                             } finally {
