@@ -118,7 +118,7 @@ internal object GiftRushOnlineApi {
     suspend fun uploadVoiceNote(accessToken: String, file: File): UploadedVoiceNote =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank()) { "Connect your GiftRush account first." }
-            require(file.isFile && file.length() in 1..MAX_UPLOAD_BYTES) {
+            require(file.isFile && file.length() > 0L && file.length() <= MAX_UPLOAD_BYTES) {
                 "Voice note must be a valid file no larger than 15 MB."
             }
             val mime = when (file.extension.lowercase()) {
