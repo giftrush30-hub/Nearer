@@ -6186,6 +6186,8 @@ private fun NeaRerHome(
                     }
                 }
             }
+        }
+    }
 
             if (selectedTab == "Wallet") {
                 WalletComingSoonScreen(onBack = { returnToPreviousDepartment() })
