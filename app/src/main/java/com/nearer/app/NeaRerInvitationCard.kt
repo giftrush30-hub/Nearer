@@ -91,7 +91,7 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-                ) { Text("Send NeaRer APK to a nearby phone  →", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text("Open Share to send the NeaRer APK  →", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             }
         }
     }
