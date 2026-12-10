@@ -87,6 +87,28 @@ internal object GiftRushOnlineApi {
             request("/api/auth/me", "GET", token = accessToken)
         }
 
+    suspend fun getStories(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) { request("/api/stories", "GET", token = accessToken) }
+
+    suspend fun createTextStory(accessToken: String, content: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            val clean = content.trim()
+            require(clean.isNotBlank() && clean.length <= 1000) { "A story must contain 1–1,000 characters." }
+            request("/api/stories", "POST", JSONObject().put("content", clean), accessToken)
+        }
+
+    suspend fun viewStory(accessToken: String, storyId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(storyId.isNotBlank())
+            request("/api/stories/${segment(storyId)}/view", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun deleteStory(accessToken: String, storyId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(storyId.isNotBlank())
+            request("/api/stories/${segment(storyId)}", "DELETE", token = accessToken)
+        }
+
     /** Social feed reads are explicit online requests; nothing is cached as local chat data. */
     suspend fun getSocialFeed(accessToken: String, page: Int = 1, limit: Int = 20): JSONObject =
         withContext(Dispatchers.IO) {
