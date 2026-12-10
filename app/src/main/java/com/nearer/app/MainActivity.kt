@@ -5321,7 +5321,15 @@ private fun NeaRerHome(
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     val primaryNavigationTabs = remember { NeaRerNavigation.destinations.map { it.label }.toSet() }
+    val allowedWorkspaceTabs = remember { primaryNavigationTabs + "Nearby" }
     val departmentBackStack = remember { mutableStateListOf<String>() }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab !in allowedWorkspaceTabs) {
+            selectedTab = "Home"
+            departmentBackStack.clear()
+        }
+    }
     var lastObservedTab by remember { mutableStateOf(selectedTab) }
     var suppressNextTabPush by remember { mutableStateOf(false) }
     LaunchedEffect(selectedTab) {
@@ -5338,7 +5346,7 @@ private fun NeaRerHome(
         val destination = if (departmentBackStack.isNotEmpty()) {
             departmentBackStack.removeAt(departmentBackStack.lastIndex)
         } else {
-            "More"
+            "Home"
         }
         suppressNextTabPush = true
         selectedTab = destination
