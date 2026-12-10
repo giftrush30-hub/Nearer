@@ -6105,6 +6105,7 @@ private fun NeaRerHome(
                         } else {
                             hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (id, name) ->
                                 val isConnected = connectedNearbyPeers.containsKey(id)
+                                val verifiedPeerId = hybridPeerStableIds[id].orEmpty()
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().clickable(enabled = !isConnected) { onHybridConnect(id) },
                                     shape = RoundedCornerShape(17.dp),
@@ -6122,6 +6123,9 @@ private fun NeaRerHome(
                                         }
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(name, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (verifiedPeerId.isNotBlank()) {
+                                                Text("NeaRer ID · NR-$verifiedPeerId", color = Gold, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
                                             Text(if (isConnected) "Connected and ready" else "Nearby · ready to connect", color = if (isConnected) Mint else Muted, fontSize = 10.sp)
                                         }
                                         Text(if (isConnected) "Ready ✓" else "Connect  →", color = if (isConnected) Mint else Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
