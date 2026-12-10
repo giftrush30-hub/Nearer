@@ -5404,8 +5404,6 @@ private fun NeaRerHome(
     // More, or another department. This keeps Back contextual instead of forcing users to More.
     BackHandler(enabled = selectedTab !in primaryNavigationTabs) { returnToPreviousDepartment() }
     var selectedConversationKey by remember { mutableStateOf<String?>(null) }
-    var showRoyalLudo by remember { mutableStateOf(false) }
-    BackHandler(enabled = showRoyalLudo) { showRoyalLudo = false }
     val chatAttachmentGateway = remember(onSendFiles) { CallbackChatAttachmentGateway(onSendFiles) }
     val chatAttachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
@@ -5758,14 +5756,6 @@ private fun NeaRerHome(
                 android.widget.Toast.makeText(context, "Could not open multi-file sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
             }
         }
-    }
-    if (showRoyalLudo) {
-        com.nearer.app.games.ludo.LudoGameScreen(
-            playerName = displayName,
-            onExit = { showRoyalLudo = false },
-            roomStatus = "Royal Double Dice is playable offline against computer opponents. Classic Ludo below remains available for nearby multiplayer."
-        )
-        return
     }
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -6369,7 +6359,6 @@ private fun NeaRerHome(
                 activeGame, gameChatMessages, (usingNearbyConnections || chatReady), onCreateGroup, onJoinGroup, onSelectGroup,
                 onSendGroupMessage, onBroadcast, onGameInvite, onAcceptGameInvite,
                 onRejectGameInvite, onGameMove, onGameChat, onGameRematch, onEndGame, profileAvatarId,
-                onOpenRoyalLudo = { showRoyalLudo = true },
                 isCommunityVisible = activityResumed && selectedTab == "Games",
                 connectionEpoch = connectionEpoch,
                 readReceiptsEnabled = readReceiptsEnabled,
@@ -6943,7 +6932,6 @@ private fun CommunityHub(
     onGroupMessage: (String) -> Unit, onBroadcast: (String) -> Unit, onInviteGame: () -> Unit,
     onAccept: () -> Unit, onReject: () -> Unit, onMove: (String, Int) -> Unit, onGameChat: (String) -> Unit, onGameRematch: () -> Unit, onEndGame: () -> Unit,
     localAvatarId: String,
-    onOpenRoyalLudo: () -> Unit,
     isCommunityVisible: Boolean,
     connectionEpoch: Int,
     readReceiptsEnabled: Boolean,
@@ -6963,7 +6951,6 @@ private fun CommunityHub(
         showCommunityHub = showCommunityHub,
         onShowGames = { showCommunityHub = false },
         onShowCommunity = { showCommunityHub = true },
-        onOpenRoyalLudo = onOpenRoyalLudo,
         nearbyConnected = nearbyConnected
     )
 
@@ -7083,7 +7070,6 @@ private fun GamesLandingScreen(
     showCommunityHub: Boolean,
     onShowGames: () -> Unit,
     onShowCommunity: () -> Unit,
-    onOpenRoyalLudo: () -> Unit,
     nearbyConnected: Boolean
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -7136,48 +7122,40 @@ private fun GamesLandingScreen(
                 }
                 Text("SOLO  •  LOCAL PLAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(Modifier.weight(1f).clickable(onClick = onOpenRoyalLudo), shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF1B304A), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f))) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Surface(Modifier.fillMaxWidth().height(104.dp), shape = RoundedCornerShape(16.dp), color = Color(0xFF57431F)) {
-                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text("🎲", fontSize = 48.sp)
-                                Text("DOUBLE THE ROLL", color = Color(0xFFFFE7A0), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                            }
-                        }
-                        Text("ROYAL DOUBLE DICE", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("The Ludo you love, with two dice and fresh strategy.", color = Color(0xFFC4D1E0), fontSize = 10.sp, lineHeight = 15.sp)
-                        Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
-                            Text("OFFLINE • SOLO", color = Color(0xFF91E6C6), fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                        }
-                        Surface(Modifier.fillMaxWidth(), color = Gold, shape = RoundedCornerShape(12.dp)) {
-                            Text("PLAY NOW  →", color = Midnight, fontSize = 11.sp, fontWeight = FontWeight.Black,
-                                modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                }
-                Surface(Modifier.weight(1f).clickable(onClick = onShowCommunity), shape = RoundedCornerShape(22.dp),
-                    color = Panel, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF45617F))) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Surface(Modifier.fillMaxWidth().height(104.dp), shape = RoundedCornerShape(16.dp), color = Color(0xFF263D5C)) {
-                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text("🏆", fontSize = 44.sp)
-                                Text("FOUR-PLAYER CLASSIC", color = Color(0xFFD4E4F7), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .8.sp)
-                            }
-                        }
-                        Text("PLAY WITH FRIENDS", color = White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Invite someone nearby and take the match off solo mode.", color = Color(0xFFC4D1E0), fontSize = 10.sp, lineHeight = 15.sp)
-                        Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
-                            Text(if (nearbyConnected) "NEARBY • CONNECTED" else "NEARBY PLAY", color = Color(0xFFBFD7F2),
-                                fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                        }
-                        Surface(Modifier.fillMaxWidth(), color = Color(0xFF314967), shape = RoundedCornerShape(12.dp)) {
-                            Text("FIND PLAYERS  →", color = White, fontSize = 11.sp, fontWeight = FontWeight.Black,
-                                modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Surface(
+                Modifier.fillMaxWidth().clickable(onClick = onShowCommunity),
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF1B304A),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        Modifier.fillMaxWidth().height(122.dp),
+                        shape = RoundedCornerShape(17.dp),
+                        color = Color(0xFF263D5C)
+                    ) {
+                        Column(
+                            Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text("🏆", fontSize = 46.sp)
+                            Text("FOUR-PLAYER CLASSIC", color = Color(0xFFD4E4F7), fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                         }
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("CLASSIC LUDO", color = White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Solo • Pass-and-play • Nearby multiplayer", color = Color(0xFFC4D1E0), fontSize = 11.sp)
+                        }
+                        Text("PLAY  →", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    }
+                    Text(
+                        if (nearbyConnected) "A nearby NeaRer phone is connected. You can invite them from inside the game."
+                        else "Play offline on this phone, or open Nearby on Home to connect with friends.",
+                        color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                    )
                 }
             }
             Surface(Modifier.fillMaxWidth().clickable(onClick = onShowCommunity), shape = RoundedCornerShape(18.dp),
