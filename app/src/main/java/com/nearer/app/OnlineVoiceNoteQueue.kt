@@ -10,6 +10,7 @@ import java.util.UUID
 internal data class PendingOnlineVoiceNote(
     val id: String,
     val conversationId: String,
+    val accountId: String,
     val durationSeconds: Int,
     val createdAtMillis: Long,
     val fileName: String
@@ -25,8 +26,9 @@ internal class OnlineVoiceNoteQueue(context: Context) {
     private val preferences = appContext.getSharedPreferences("nearer_online_voice_outbox", Context.MODE_PRIVATE)
 
     @Synchronized
-    fun enqueue(uri: Uri, conversationId: String, durationSeconds: Int): PendingOnlineVoiceNote {
+    fun enqueue(uri: Uri, conversationId: String, durationSeconds: Int, accountId: String): PendingOnlineVoiceNote {
         require(conversationId.isNotBlank()) { "Choose an online conversation first." }
+        require(accountId.isNotBlank()) { "Connect your online account before saving a voice note." }
         require(durationSeconds in 1..600) { "Voice note duration must be between 1 second and 10 minutes." }
         val id = UUID.randomUUID().toString()
         val fileName = "$id.m4a"
@@ -39,7 +41,7 @@ internal class OnlineVoiceNoteQueue(context: Context) {
             require(GiftRushVoiceUploadPolicy.acceptsByteCount(destination.length())) {
                 "Voice note must be 15 MB or smaller."
             }
-            val item = PendingOnlineVoiceNote(id, conversationId, durationSeconds, System.currentTimeMillis(), fileName)
+            val item = PendingOnlineVoiceNote(id, conversationId, accountId, durationSeconds, System.currentTimeMillis(), fileName)
             val all = list().toMutableList().apply { add(item) }
             persist(all)
             return item
@@ -59,16 +61,23 @@ internal class OnlineVoiceNoteQueue(context: Context) {
                 val item = PendingOnlineVoiceNote(
                     id = row.optString("id"),
                     conversationId = row.optString("conversationId"),
+                    accountId = row.optString("accountId"),
                     durationSeconds = row.optInt("durationSeconds"),
                     createdAtMillis = row.optLong("createdAtMillis"),
                     fileName = row.optString("fileName")
                 )
-                if (item.id.isNotBlank() && item.conversationId.isNotBlank() &&
+                if (item.id.isNotBlank() && item.conversationId.isNotBlank() && item.accountId.isNotBlank() &&
                     item.durationSeconds in 1..600 && item.fileName == "${item.id}.m4a" &&
                     runCatching { safeFile(item.fileName).isFile }.getOrDefault(false)
                 ) add(item)
             }
         }
+    }
+
+    @Synchronized
+    fun listForAccount(accountId: String): List<PendingOnlineVoiceNote> {
+        require(accountId.isNotBlank()) { "A connected account is required." }
+        return list().filter { it.accountId == accountId }
     }
 
     fun fileFor(item: PendingOnlineVoiceNote): File {
@@ -93,6 +102,7 @@ internal class OnlineVoiceNoteQueue(context: Context) {
                 JSONObject()
                     .put("id", item.id)
                     .put("conversationId", item.conversationId)
+                    .put("accountId", item.accountId)
                     .put("durationSeconds", item.durationSeconds)
                     .put("createdAtMillis", item.createdAtMillis)
                     .put("fileName", item.fileName)
