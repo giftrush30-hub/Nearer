@@ -20,6 +20,24 @@ class NeaRerOnboardingQuestionsTest {
         assertEquals(0, nearerAvatarPortraitIndex("unknown-legacy-avatar"))
     }
 
+
+    @Test
+    fun everyAvatarHasADistinctCalmMotionRhythm() {
+        val ids = listOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star")
+        val profiles = ids.map(::nearerAvatarMotionProfile)
+
+        assertEquals(8, profiles.map { it.breathingMillis }.distinct().size)
+        assertEquals(8, profiles.map { it.swayMillis }.distinct().size)
+        assertEquals(8, profiles.map { it.blinkMillis }.distinct().size)
+        assertTrue(profiles.all { it.blinkMillis in 5_000..6_610 })
+        assertTrue(profiles.all { it.blinkLeadMillis in 700..880 })
+    }
+
+    @Test
+    fun unknownAvatarUsesTheSafeDefaultMotionRhythm() {
+        assertEquals(nearerAvatarMotionProfile("aurora"), nearerAvatarMotionProfile("old-avatar-id"))
+    }
+
     @Test
     fun allSixFriendlyQuestionsRemainAvailableInTheAgreedOrder() {
         assertEquals(
