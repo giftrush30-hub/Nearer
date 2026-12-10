@@ -71,6 +71,7 @@ internal fun OnlineChatsScreen(
     var showCreateGroup by remember { mutableStateOf(false) }
     var newGroupTitle by remember { mutableStateOf("") }
     var selectedGroupMembers by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var newRoomType by remember { mutableStateOf("group") }
 
     suspend fun loadConversations() {
         val activeToken = token ?: return
@@ -181,6 +182,7 @@ internal fun OnlineChatsScreen(
                             busy = false
                             selectedGroupMembers = emptySet()
                             newGroupTitle = ""
+                            newRoomType = "group"
                             showCreateGroup = true
                         }
                     },
@@ -395,9 +397,22 @@ internal fun OnlineChatsScreen(
                             value = newGroupTitle,
                             onValueChange = { newGroupTitle = it.take(100) },
                             singleLine = true,
-                            label = { Text("Group name") },
+                            label = { Text("Name") },
                             enabled = !busy
                         )
+                        Text("Room type", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf("group" to "Group", "channel" to "Channel", "community" to "Community").forEach { (type, label) ->
+                                Surface(
+                                    modifier = Modifier.weight(1f).clickable(enabled = !busy) { newRoomType = type },
+                                    color = if (newRoomType == type) NeaRerPalette.RaisedPanel else NeaRerPalette.Midnight,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, if (newRoomType == type) NeaRerPalette.Gold else NeaRerPalette.Border)
+                                ) {
+                                    Text(label, modifier = Modifier.padding(vertical = 9.dp), color = if (newRoomType == type) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                            }
+                        }
                         Text("Invite members (optional)", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         if (contacts.isEmpty()) {
                             Text("No members are available right now. You can create the group and invite people later.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
@@ -440,7 +455,7 @@ internal fun OnlineChatsScreen(
                             scope.launch {
                                 busy = true
                                 try {
-                                    val response = GiftRushOnlineApi.createGroup(token, newGroupTitle, selectedGroupMembers.toList())
+                                    val response = GiftRushOnlineApi.createGroup(token, newGroupTitle, selectedGroupMembers.toList(), roomType = newRoomType)
                                     val group = response.optJSONObject("conversation") ?: response.optJSONObject("group")
                                     val id = group?.optString("id").orEmpty()
                                     if (id.isBlank()) throw IllegalStateException("GiftRush did not return the new group.")
