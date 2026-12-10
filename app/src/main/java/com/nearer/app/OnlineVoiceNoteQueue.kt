@@ -1,0 +1,109 @@
+package com.nearer.app
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+internal data class PendingOnlineVoiceNote(
+    val id: String,
+    val conversationId: String,
+    val durationSeconds: Int,
+    val createdAtMillis: Long,
+    val fileName: String
+)
+
+/**
+ * Durable, local-only outbox for online voice notes.
+ * A failed upload never destroys the user's recording; retries survive app restarts.
+ */
+internal class OnlineVoiceNoteQueue(context: Context) {
+    private val appContext = context.applicationContext
+    private val directory = File(appContext.filesDir, "nearer_online_voice_outbox").apply { mkdirs() }
+    private val preferences = appContext.getSharedPreferences("nearer_online_voice_outbox", Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun enqueue(uri: Uri, conversationId: String, durationSeconds: Int): PendingOnlineVoiceNote {
+        require(conversationId.isNotBlank()) { "Choose an online conversation first." }
+        require(durationSeconds in 1..600) { "Voice note duration must be between 1 second and 10 minutes." }
+        val id = UUID.randomUUID().toString()
+        val fileName = "$id.m4a"
+        val destination = safeFile(fileName)
+        try {
+            val input = appContext.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Could not read the recorded voice note.")
+            input.use { source -> destination.outputStream().buffered().use(source::copyTo) }
+            require(destination.length() > 0L) { "The voice recording is empty." }
+            val item = PendingOnlineVoiceNote(id, conversationId, durationSeconds, System.currentTimeMillis(), fileName)
+            val all = list().toMutableList().apply { add(item) }
+            persist(all)
+            return item
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+    }
+
+    @Synchronized
+    fun list(): List<PendingOnlineVoiceNote> {
+        val raw = preferences.getString(KEY_ITEMS, null) ?: return emptyList()
+        val rows = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
+        return buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val item = PendingOnlineVoiceNote(
+                    id = row.optString("id"),
+                    conversationId = row.optString("conversationId"),
+                    durationSeconds = row.optInt("durationSeconds"),
+                    createdAtMillis = row.optLong("createdAtMillis"),
+                    fileName = row.optString("fileName")
+                )
+                if (item.id.isNotBlank() && item.conversationId.isNotBlank() &&
+                    item.durationSeconds in 1..600 && item.fileName == "${item.id}.m4a" &&
+                    runCatching { safeFile(item.fileName).isFile }.getOrDefault(false)
+                ) add(item)
+            }
+        }
+    }
+
+    fun fileFor(item: PendingOnlineVoiceNote): File {
+        require(item.fileName == "${item.id}.m4a") { "Invalid queued voice note." }
+        return safeFile(item.fileName).also {
+            require(it.isFile && it.length() > 0L) { "The saved voice recording could not be found." }
+        }
+    }
+
+    @Synchronized
+    fun remove(id: String) {
+        val remaining = list().filterNot { it.id == id }
+        val removed = list().firstOrNull { it.id == id }
+        persist(remaining)
+        removed?.let { runCatching { safeFile(it.fileName).delete() } }
+    }
+
+    private fun persist(items: List<PendingOnlineVoiceNote>) {
+        val rows = JSONArray()
+        items.forEach { item ->
+            rows.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("conversationId", item.conversationId)
+                    .put("durationSeconds", item.durationSeconds)
+                    .put("createdAtMillis", item.createdAtMillis)
+                    .put("fileName", item.fileName)
+            )
+        }
+        preferences.edit().putString(KEY_ITEMS, rows.toString()).commit()
+    }
+
+    private fun safeFile(name: String): File {
+        require(name.matches(Regex("[0-9a-fA-F-]{36}\\.m4a"))) { "Invalid voice-note file name." }
+        return File(directory, name).canonicalFile.also {
+            require(it.parentFile == directory.canonicalFile) { "Invalid voice-note storage path." }
+        }
+    }
+
+    private companion object { const val KEY_ITEMS = "pending_items_v1" }
+}
