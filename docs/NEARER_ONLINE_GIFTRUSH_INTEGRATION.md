@@ -22,12 +22,14 @@ When a person chooses to connect an existing GiftRush account, NeaRer can use th
 - `NeaRerOnlineSessionStore` encrypts the optional session token with an Android Keystore AES-GCM key. Passwords are never stored.
 - The online account is optional; a NeaRer local identity/ID remains valid without a GiftRush account.
 - Home now includes an optional GiftRush account-linking card. Login is offered only in Online mode and only when Android reports validated internet. The password is held only in the dialog state and cleared after success; the returned bearer token is stored using the Keystore-backed session store.
+- Chats now has separate Nearby and Online views. Nearby continues to use the existing local peer transport; Online loads GiftRush conversations and contacts through the existing authenticated API.
 
 ## Not yet connected end-to-end
 
 - Mapping between a local NeaRer peer/ID and a verified GiftRush account UUID.
-- The online conversation inbox and switching between local nearby chats and server-backed chats.
-- The voice-note composer is not yet wired to call the cloud upload helper; the API layer now supports uploading a recording and posting its voice-note message once a verified online conversation is selected. The local voice-note/nearby transfer flow remains unchanged.
+- The online chat screen currently supports direct conversations and contact search. Group-chat administration, realtime updates and notification delivery are not yet wired into the Android screen.
+- Online Chats reuses the native voice-note recorder, copies the recorded file into a temporary upload file, sends it to the private GiftRush chat-media bucket, and posts the resulting storage reference as a voice-note message. The existing Nearby voice-note transfer flow remains unchanged.
+- GiftRush call-session creation, accept/decline/end and signalling API methods are exposed to Android. Actual WebRTC audio/video capture and media transport are not yet implemented.
 - Realtime message subscriptions, push notifications, and actual WebRTC audio/video media transport.
 - Other online departments (Business Center, online AI, global directory, cloud Library sync, community) require a feature-by-feature mapping to existing GiftRush APIs and data contracts. Do not assume similarly named GiftRush tables automatically match NeaRer models.
 - Supabase production schema and credentials were not modified by this change.
