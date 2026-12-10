@@ -87,6 +87,51 @@ internal object GiftRushOnlineApi {
             request("/api/auth/me", "GET", token = accessToken)
         }
 
+    /** Social feed reads are explicit online requests; nothing is cached as local chat data. */
+    suspend fun getSocialFeed(accessToken: String, page: Int = 1, limit: Int = 20): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(page > 0 && limit in 1..30)
+            request("/api/social/feed?page=$page&limit=$limit", "GET", token = accessToken)
+        }
+
+    suspend fun createSocialPost(
+        accessToken: String,
+        content: String,
+        postType: String = "POST"
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val clean = content.trim()
+        require(clean.isNotBlank() && clean.length <= 5000) { "Write something before publishing (up to 5,000 characters)." }
+        val type = postType.trim().uppercase()
+        require(type in setOf("POST", "HELP", "MARKET", "SKILL", "MOMENT")) { "Choose a supported post type." }
+        request("/api/social/posts", "POST", JSONObject().put("content", clean).put("postType", type), accessToken)
+    }
+
+    suspend fun reactToSocialPost(accessToken: String, postId: String, reaction: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(postId.isNotBlank())
+            when (reaction) {
+                "like" -> request("/api/social/posts/${segment(postId)}/like", "POST", JSONObject(), accessToken)
+                "love" -> request("/api/social/posts/${segment(postId)}/love", "POST", JSONObject(), accessToken)
+                "save" -> request("/api/social/posts/${segment(postId)}/save", "POST", JSONObject(), accessToken)
+                else -> throw IllegalArgumentException("Unsupported post reaction.")
+            }
+        }
+
+    suspend fun getSocialPostComments(accessToken: String, postId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(postId.isNotBlank())
+            request("/api/social/posts/${segment(postId)}/comments", "GET", token = accessToken)
+        }
+
+    suspend fun addSocialPostComment(accessToken: String, postId: String, message: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            val clean = message.trim()
+            require(postId.isNotBlank() && clean.isNotBlank() && clean.length <= 2000) {
+                "A comment is required and must be 2,000 characters or fewer."
+            }
+            request("/api/social/posts/${segment(postId)}/comments", "POST", JSONObject().put("message", clean), accessToken)
+        }
+
     suspend fun getNotifications(accessToken: String, page: Int = 1, limit: Int = 20): JSONObject =
         withContext(Dispatchers.IO) {
             require(page > 0 && limit in 1..50)
