@@ -86,6 +86,10 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
     var availability by remember { mutableStateOf("AVAILABLE") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var profileSaved by remember { mutableStateOf(businessName.isNotBlank()) }
+    var publishingDraftId by remember { mutableStateOf<Long?>(null) }
+    var onlinePublishedDraftIds by remember {
+        mutableStateOf(prefs.getStringSet("online_published_listing_ids", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet())
+    }
     // Catalogue JSON is bounded, but decoding it during composition still blocks first entry.
     // Keep the catalogue read-only until its saved data has been safely restored off the UI thread.
     val rawDrafts = remember(context) { prefs.getString("drafts", "[]") }
@@ -476,6 +480,75 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                         Text(draft.title, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         if (draft.price.isNotBlank()) Text(draft.price, color = Mint, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         if (draft.description.isNotBlank()) Text(draft.description, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Button(
+                            onClick = {
+                                val onlineMode = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                                    .getBoolean("online_mode", false)
+                                val token = NeaRerOnlineSessionStore(context).readToken()
+                                when {
+                                    draft.id in onlinePublishedDraftIds -> statusMessage = "This listing already has an online copy. Changes to this local draft do not change that online copy."
+                                    !onlineMode -> statusMessage = "Switch NeaRer to Online mode before publishing. Your local catalogue remains available offline."
+                                    token.isNullOrBlank() -> statusMessage = "Connect your online account from NeaRer Home before publishing."
+                                    else -> scope.launch {
+                                        publishingDraftId = draft.id
+                                        try {
+                                            val listingType = if (draft.kind.equals("SERVICE", true)) "SERVICE" else "PRODUCT"
+                                            val priceText = draft.price.trim()
+                                            val ambiguousScale = Regex("""(?i)\b\d+(?:\.\d+)?\s*[km]\b""").containsMatchIn(priceText)
+                                            val numericPrice = if (priceText.isBlank() || ambiguousScale) null else {
+                                                Regex("""\d+(?:\.\d+)?""").find(priceText.replace(",", ""))?.value?.toDoubleOrNull()
+                                            }
+                                            val currency = when {
+                                                priceText.contains("USD", true) || priceText.startsWith("$") -> "USD"
+                                                priceText.contains("GBP", true) || priceText.startsWith("£") -> "GBP"
+                                                priceText.contains("EUR", true) || priceText.startsWith("€") -> "EUR"
+                                                else -> "NGN"
+                                            }
+                                            val result = GiftRushOnlineApi.createMarketplaceListing(
+                                                accessToken = token,
+                                                listingType = listingType,
+                                                category = draft.itemCategory,
+                                                title = draft.title,
+                                                description = draft.description.ifBlank { draft.title },
+                                                price = numericPrice,
+                                                currency = currency,
+                                                locationText = serviceArea,
+                                                isNegotiable = priceText.contains("negotiable", true)
+                                            )
+                                            val listingId = result.optJSONObject("listing")?.optString("id").orEmpty()
+                                            if (listingId.isBlank()) throw IllegalStateException("The online service did not confirm the new listing.")
+                                            val updatedIds = onlinePublishedDraftIds + draft.id
+                                            onlinePublishedDraftIds = updatedIds
+                                            prefs.edit().putStringSet("online_published_listing_ids", updatedIds.map { it.toString() }.toSet()).apply()
+                                            statusMessage = "Published online successfully. Your local catalogue is still saved on this phone."
+                                        } catch (error: Exception) {
+                                            statusMessage = error.message ?: "Could not publish this listing. Your local copy is safe."
+                                        } finally {
+                                            publishingDraftId = null
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = publishingDraftId == null && draft.id !in onlinePublishedDraftIds,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                        ) {
+                            Text(
+                                when {
+                                    draft.id in onlinePublishedDraftIds -> "Published online"
+                                    publishingDraftId == draft.id -> "Publishing…"
+                                    else -> "Publish online"
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            "This creates a separate online listing. Your local photo stays on this phone; the online listing currently uses its text details and price.",
+                            color = Muted,
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {
                                 val shareText = buildString {
