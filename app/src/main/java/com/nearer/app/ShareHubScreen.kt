@@ -815,6 +815,8 @@ private fun ShareReceiveWorkspace(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("RECEIVE FILES", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Text("Receive files from nearby NeaRer phones.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         if (activeTransferName.isNotBlank() && transferIsIncoming) {
             Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF173C3A), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
