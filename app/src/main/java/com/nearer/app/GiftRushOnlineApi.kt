@@ -79,6 +79,12 @@ internal object GiftRushOnlineApi {
             request("/api/chat/conversations", "GET", token = accessToken)
         }
 
+    suspend fun getConversation(accessToken: String, conversationId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(conversationId.isNotBlank())
+            request("/api/chat/conversations/${segment(conversationId)}", "GET", token = accessToken)
+        }
+
     suspend fun startConversation(accessToken: String, targetUserId: String): JSONObject =
         withContext(Dispatchers.IO) {
             require(targetUserId.isNotBlank())
