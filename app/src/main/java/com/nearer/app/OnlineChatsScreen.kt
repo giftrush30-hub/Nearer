@@ -318,7 +318,7 @@ internal fun OnlineChatsScreen(
                         }
                     }
                 },
-                successMessage = "Voice note sent to your online chat."
+                successMessage = "Voice note recorded. Sending to your online chat…"
             )
         }
         if (busy) Text("Connecting…", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
