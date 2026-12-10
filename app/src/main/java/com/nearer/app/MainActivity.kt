@@ -141,6 +141,7 @@ private data class InitialPreferences(
     val ultraSpeedMode: Boolean,
     val readReceiptsEnabled: Boolean,
     val contactIdentitySharingEnabled: Boolean,
+    val contactPhoneNumber: String,
     val displayName: String,
     val onboardingComplete: Boolean,
     val profileAvatarId: String,
@@ -267,6 +268,7 @@ class MainActivity : ComponentActivity() {
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
     private var contactIdentitySharingEnabled by mutableStateOf(false)
+    private var contactPhoneNumber by mutableStateOf("")
     private val verifiedPeerPhoneNumbers = mutableStateMapOf<String, String>()
     private val contactIdentityPeerOptIns = mutableSetOf<String>()
     private val contactIdentitySentForMutualOptIn = mutableSetOf<String>()
@@ -1057,6 +1059,7 @@ class MainActivity : ComponentActivity() {
                             ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                             readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
                             contactIdentitySharingEnabled = preferences.getBoolean("contact_identity_sharing_enabled", false),
+                            contactPhoneNumber = preferences.getString("optional_phone_number", "").orEmpty(),
                             displayName = preferences.getString("display_name", "NeaRer User")
                                 ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
                             onboardingComplete = preferences.getBoolean("onboarding_complete", false),
@@ -1087,6 +1090,7 @@ class MainActivity : ComponentActivity() {
             ultraSpeedMode = initial.ultraSpeedMode
             readReceiptsEnabled = initial.readReceiptsEnabled
             contactIdentitySharingEnabled = initial.contactIdentitySharingEnabled
+            contactPhoneNumber = initial.contactPhoneNumber
             displayName = initial.displayName
             onboardingComplete = initial.onboardingComplete
             profileAvatarId = initial.profileAvatarId
@@ -1200,6 +1204,8 @@ class MainActivity : ComponentActivity() {
                     pairingCode = pairingCode,
                     chatReady = chatReady,
                     contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+                    contactPhoneNumber = contactPhoneNumber,
+                    onSaveContactPhoneNumber = ::setContactPhoneNumber,
                     verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
                     onContactIdentitySharingEnabledChange = ::setContactIdentitySharingEnabled,
                     usingNearbyConnections = hybridConnected,
@@ -1209,9 +1215,6 @@ class MainActivity : ComponentActivity() {
                     connectedPeerStableId = hybridConnectedStableId,
                     messages = chatMessages,
                     chatNotice = chatNotice,
-                    contactIdentitySharingEnabled = contactIdentitySharingEnabled,
-                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
-                    onContactIdentitySharingEnabledChange = ::setContactIdentitySharingEnabled,
                     incomingRateBytesPerSecond = incomingRateBytesPerSecond,
                     incomingAverageRateBytesPerSecond = incomingAverageRateBytesPerSecond,
                     incomingPeakRateBytesPerSecond = incomingPeakRateBytesPerSecond,
@@ -2624,10 +2627,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun setContactPhoneNumber(raw: String) {
+        val cleaned = raw.trim().take(24)
+        if (cleaned.isNotBlank() && ContactIdentityDisclosureCodec.normalizePhoneNumber(cleaned) == null) {
+            chatNotice = "Enter a valid phone number with its country code."
+            return
+        }
+        contactPhoneNumber = cleaned
+        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putString("optional_phone_number", cleaned.ifBlank { null }).apply()
+        if (cleaned.isBlank() && contactIdentitySharingEnabled) {
+            setContactIdentitySharingEnabled(false)
+            return
+        }
+        if (contactIdentitySharingEnabled) {
+            val connectedIds = connectedNearbyPeers.keys.mapNotNull { endpoint -> hybridPeerStableIds[endpoint] }
+                .toMutableSet()
+            hybridConnectedStableId?.let(connectedIds::add)
+            connectedIds.forEach(::sendContactIdentityDisclosure)
+        }
+        chatNotice = if (cleaned.isBlank()) "Your phone number was cleared from this NeaRer profile."
+            else "Your phone number was saved on this device."
+    }
+
     private fun setContactIdentitySharingEnabled(enabled: Boolean) {
-        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-        val ownPhone = preferences.getString("optional_phone_number", null)
-        if (enabled && ContactIdentityDisclosureCodec.normalizePhoneNumber(ownPhone) == null) {
+        if (enabled && ContactIdentityDisclosureCodec.normalizePhoneNumber(contactPhoneNumber) == null) {
             contactIdentitySharingEnabled = false
             chatNotice = "Add a valid phone number to your NeaRer profile before enabling contact matching."
             return
@@ -2655,7 +2679,7 @@ class MainActivity : ComponentActivity() {
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val packet = ContactIdentityDisclosureCodec.encode(
             localNeaRerIdentityId(),
-            preferences.getString("optional_phone_number", null),
+            contactPhoneNumber,
             contactIdentitySharingEnabled
         ) ?: return
         messagingGateway?.sendToPeerIds(packet, setOf(target))
@@ -5229,6 +5253,8 @@ private fun NeaRerHome(
     messages: List<ChatMessage>,
     chatNotice: String,
     contactIdentitySharingEnabled: Boolean,
+    contactPhoneNumber: String,
+    onSaveContactPhoneNumber: (String) -> Unit,
     verifiedPeerPhoneNumbers: Map<String, String>,
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     incomingRateBytesPerSecond: Long,
@@ -5915,6 +5941,8 @@ private fun NeaRerHome(
                     messages = messages,
                     chatNotice = chatNotice,
                     contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+                    contactPhoneNumber = contactPhoneNumber,
+                    onSaveContactPhoneNumber = onSaveContactPhoneNumber,
                     verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers,
                     onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
                     draft = draft,
