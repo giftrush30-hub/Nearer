@@ -98,7 +98,9 @@ internal class OnlineVoiceNoteQueue(context: Context) {
                     .put("fileName", item.fileName)
             )
         }
-        preferences.edit().putString(KEY_ITEMS, rows.toString()).commit()
+        check(preferences.edit().putString(KEY_ITEMS, rows.toString()).commit()) {
+            "Could not save the voice note to NeaRer’s local outbox."
+        }
     }
 
     private fun safeFile(name: String): File {
