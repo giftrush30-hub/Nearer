@@ -462,7 +462,7 @@ internal fun OnlineChatsScreen(
                                     val response = GiftRushOnlineApi.createGroup(token, newGroupTitle, selectedGroupMembers.toList(), roomType = newRoomType)
                                     val group = response.optJSONObject("conversation") ?: response.optJSONObject("group")
                                     val id = group?.optString("id").orEmpty()
-                                    if (id.isBlank()) throw IllegalStateException("GiftRush did not return the new group.")
+                                    if (id.isBlank()) throw IllegalStateException("NeaRer online services did not confirm the new room.")
                                     selectedConversationId = id
                                     selectedConversationTitle = group?.optString("groupTitle").orEmpty().ifBlank { newGroupTitle.trim() }
                                     showCreateGroup = false
