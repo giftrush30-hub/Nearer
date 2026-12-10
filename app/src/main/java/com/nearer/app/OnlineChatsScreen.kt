@@ -41,6 +41,7 @@ import org.json.JSONObject
 private data class OnlineChatMessage(
     val id: String,
     val sender: String,
+    val senderId: String,
     val text: String,
     val voiceUrl: String?,
     val durationSeconds: Int,
@@ -58,6 +59,7 @@ internal fun OnlineChatsScreen(
     var conversations by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var contacts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var messages by remember { mutableStateOf<List<OnlineChatMessage>>(emptyList()) }
+    var myUserId by remember { mutableStateOf("") }
     var selectedConversationId by remember { mutableStateOf<String?>(null) }
     var selectedConversationTitle by remember { mutableStateOf("Online chat") }
     var searchText by remember { mutableStateOf("") }
@@ -100,13 +102,16 @@ internal fun OnlineChatsScreen(
                     if (voice == null) raw else ""
                 }
                 if (plainText.isBlank() && voice?.optString("url").isNullOrBlank()) return@mapNotNull null
+                val senderId = row.optString("senderId")
+                val mine = senderId.isNotBlank() && senderId == myUserId
                 OnlineChatMessage(
                     id = row.optString("id"),
-                    sender = row.optString("senderName", "Member"),
+                    sender = if (mine) "You" else row.optString("senderName", "Member"),
+                    senderId = senderId,
                     text = plainText,
                     voiceUrl = voice?.optString("url")?.takeIf { it.startsWith("https://") },
                     durationSeconds = voice?.optInt("duration", 0) ?: 0,
-                    mine = false // The server authorizes delivery; sender labels remain authoritative in the conversation response.
+                    mine = mine
                 )
             }
             notice = ""
@@ -116,7 +121,15 @@ internal fun OnlineChatsScreen(
     }
 
     LaunchedEffect(token) {
-        if (token != null) loadConversations()
+        if (token != null) {
+            try {
+                val account = GiftRushOnlineApi.getMyAccount(token)
+                myUserId = account.optJSONObject("user")?.optString("id").orEmpty()
+            } catch (error: Exception) {
+                notice = error.message ?: "Could not verify your online account."
+            }
+            loadConversations()
+        }
     }
     LaunchedEffect(selectedConversationId, token) {
         val id = selectedConversationId ?: return@LaunchedEffect
