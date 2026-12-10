@@ -137,6 +137,7 @@ private data class PendingHyperTransferOfferUi(
 )
 
 private data class InitialPreferences(
+    val onlineMode: Boolean,
     val ultraSpeedMode: Boolean,
     val readReceiptsEnabled: Boolean,
     val displayName: String,
@@ -835,6 +836,7 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    private var onlineMode by mutableStateOf(false)
     private var displayName by mutableStateOf("NeaRer User")
     private var onboardingComplete by mutableStateOf(false)
     private var onboardingSaveInProgress = false
@@ -1020,6 +1022,7 @@ class MainActivity : ComponentActivity() {
                         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
                         preferences.edit().putBoolean("mesh_relay_enabled", false).apply()
                         val initial = InitialPreferences(
+                            onlineMode = preferences.getBoolean("online_mode", false),
                             ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                             readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
                             displayName = preferences.getString("display_name", "NeaRer User")
@@ -1049,6 +1052,7 @@ class MainActivity : ComponentActivity() {
                 statusMessage = "NeaRer could not read your saved startup settings. Your profile has not been changed."
                 return@launch
             }
+            onlineMode = initial.onlineMode
             ultraSpeedMode = initial.ultraSpeedMode
             readReceiptsEnabled = initial.readReceiptsEnabled
             displayName = initial.displayName
@@ -1152,6 +1156,8 @@ class MainActivity : ComponentActivity() {
                 } else if (onboardingComplete) {
                 NeaRerHome(
                     status = statusMessage,
+                    onlineMode = onlineMode,
+                    onOnlineModeChange = ::updateOnlineMode,
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
                     scanning = scanning,
@@ -1809,6 +1815,19 @@ class MainActivity : ComponentActivity() {
 
     private fun hasNearbyPermissions(): Boolean =
         nearbyPermissionList().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+    private fun updateOnlineMode(enabled: Boolean) {
+        if (enabled == onlineMode) return
+        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putBoolean("online_mode", enabled)
+            .apply()
+        onlineMode = enabled
+        statusMessage = if (enabled) {
+            "Online mode selected. Turn on mobile data or connect to Wi-Fi for NeaRer online services. Nearby chats and sharing remain available locally."
+        } else {
+            "Offline mode selected. NeaRer will prioritise features that work directly on your phone and nearby devices."
+        }
+    }
 
     private fun updateUltraSpeedMode(enabled: Boolean) {
         if (enabled == ultraSpeedMode) return
@@ -5128,6 +5147,8 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun NeaRerHome(
     status: String,
+    onlineMode: Boolean,
+    onOnlineModeChange: (Boolean) -> Unit,
     scanning: Boolean,
     devices: List<WifiP2pDevice>,
     connectingAddress: String?,
@@ -5992,6 +6013,8 @@ private fun NeaRerHome(
             if (selectedTab == "Home") {
                 NeaRerHomeScreen(
                     displayName = displayName,
+                    onlineMode = onlineMode,
+                    onOnlineModeChange = onOnlineModeChange,
                     avatarId = profileAvatarId,
                     onOpen = { destination -> selectedTab = destination }
                 )
