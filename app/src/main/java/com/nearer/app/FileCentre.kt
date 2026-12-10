@@ -1159,8 +1159,8 @@ internal fun FileCentreScreen(
             }
         } else if (gridMode) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 124.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 440.dp),
+                columns = GridCells.Adaptive(minSize = 156.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 560.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -1461,7 +1461,7 @@ private fun FileCentreTile(
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
-        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             if (item.packageName != null) {
                 val icon = remember(item.packageName) { AndroidFileCatalog.appIcon(context, item.packageName) }
                 if (icon != null) {
@@ -1472,45 +1472,103 @@ private fun FileCentreTile(
                         icon.draw(canvas)
                         bmp.asImageBitmap()
                     }
-                    Surface(shape = RoundedCornerShape(15.dp), color = Color(0xFF101A2B)) {
-                        Image(bitmap, contentDescription = item.name, modifier = Modifier.size(58.dp).padding(3.dp))
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(140.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF101A2B)) {
+                            Image(bitmap, contentDescription = item.name, modifier = Modifier.size(88.dp).padding(4.dp))
+                        }
                     }
                 } else {
-                    Text("APP", color = Gold, fontWeight = FontWeight.Bold)
+                    FileTypePreview("APP")
                 }
             } else {
                 val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, item.uri) {
                     value = withContext(Dispatchers.IO) {
                         if (Build.VERSION.SDK_INT >= 29 && item.uri != null) runCatching {
-                            context.contentResolver.loadThumbnail(item.uri, Size(240, 240), null).asImageBitmap()
+                            context.contentResolver.loadThumbnail(item.uri, Size(360, 360), null).asImageBitmap()
                         }.getOrNull() else null
                     }
                 }
                 if (thumbnail != null) {
-                    Image(thumbnail!!, contentDescription = item.name, modifier = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(13.dp)))
-                } else Text(
-                    when (item.category) {
-                        FileCentreCategory.PICTURES -> "PHOTO"
-                        FileCentreCategory.VIDEOS -> "VIDEO"
-                        FileCentreCategory.MUSIC -> "AUDIO"
-                        else -> "FILE"
-                    },
-                    color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                    Image(
+                        thumbnail!!,
+                        contentDescription = item.name,
+                        modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(14.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    FileTypePreview(
+                        when (item.category) {
+                            FileCentreCategory.PICTURES -> "PHOTO"
+                            FileCentreCategory.VIDEOS -> "VIDEO"
+                            FileCentreCategory.MUSIC -> "AUDIO"
+                            FileCentreCategory.DOCUMENTS -> "DOC"
+                            FileCentreCategory.DOWNLOADS -> "DOWNLOAD"
+                            else -> AndroidFileCatalog.formatType(item).uppercase()
+                        }
+                    )
+                }
+            }
+            Text(
+                item.name,
+                color = White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 3,
+                lineHeight = 18.sp
+            )
+            Text(
+                if (item.packageName != null) "App on this phone"
+                else "${AndroidFileCatalog.formatSize(item.sizeBytes)}  •  ${AndroidFileCatalog.formatType(item)}",
+                color = Color(0xFFD0D9E8),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                lineHeight = 15.sp
+            )
+            if (item.modifiedSeconds > 0L) {
+                Text(
+                    AndroidFileCatalog.formatModified(item.modifiedSeconds),
+                    color = Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1
                 )
             }
-            Text(item.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 15.sp)
-            Text(if (item.packageName != null) "App on this phone" else AndroidFileCatalog.formatSize(item.sizeBytes) + " • " + AndroidFileCatalog.formatType(item), color = Muted, fontSize = 9.sp)
-            if (item.modifiedSeconds > 0L) Text(AndroidFileCatalog.formatModified(item.modifiedSeconds), color = Muted, fontSize = 8.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selected) Text("✓ Selected", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                else Spacer(Modifier.weight(1f))
-                TextButton(onClick = onToggleFavourite) { Text(if (favourite) "★" else "☆", color = Gold, fontSize = 17.sp) }
+                if (selected) {
+                    Text("✓ SELECTED", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                } else {
+                    Text("TAP TO SELECT", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                }
+                TextButton(onClick = onToggleFavourite) {
+                    Text(if (favourite) "★" else "☆", color = Gold, fontSize = 20.sp)
+                }
                 if (item.uri != null) {
                     TextButton(onClick = { AndroidFileCatalog.openPreview(context, item) }) {
-                        Text("Preview", color = Mint, fontSize = 10.sp)
+                        Text("Preview", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FileTypePreview(label: String) {
+    Surface(
+        color = Color(0xFF101A2B),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().height(140.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                color = Mint,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
         }
     }
 }
@@ -1526,33 +1584,75 @@ private fun FileCentreRow(
 ) {
     Surface(
         color = if (selected) Color(0xFF244D4A) else Panel,
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
-        Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                when (item.category) {
-                    FileCentreCategory.PICTURES -> "▧"
-                    FileCentreCategory.VIDEOS -> "▶"
-                    FileCentreCategory.MUSIC -> "♫"
-                    FileCentreCategory.APPS -> "APP"
-                    else -> "FILE"
-                },
-                color = if (selected) Gold else Mint,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                Text(item.name, color = White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
-                Text(if (item.packageName != null) item.packageName else AndroidFileCatalog.formatSize(item.sizeBytes) + " • " + AndroidFileCatalog.formatType(item) + " • " + AndroidFileCatalog.formatModified(item.modifiedSeconds), color = Muted, fontSize = 9.sp, maxLines = 1)
-            }
-            TextButton(onClick = onToggleFavourite) { Text(if (favourite) "★" else "☆", color = Gold, fontSize = 17.sp) }
-            if (item.uri != null) {
-                TextButton(onClick = { AndroidFileCatalog.openPreview(context, item) }) {
-                    Text("Preview", color = Mint, fontSize = 10.sp)
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = Color(0xFF101A2B),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            when (item.category) {
+                                FileCentreCategory.PICTURES -> "▧"
+                                FileCentreCategory.VIDEOS -> "▶"
+                                FileCentreCategory.MUSIC -> "♫"
+                                FileCentreCategory.APPS -> "APP"
+                                FileCentreCategory.DOCUMENTS -> "PDF"
+                                FileCentreCategory.DOWNLOADS -> "↓"
+                                else -> "FILE"
+                            },
+                            color = if (selected) Gold else Mint,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        item.name,
+                        color = White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        maxLines = 2,
+                        lineHeight = 19.sp
+                    )
+                    Text(
+                        if (item.packageName != null) item.packageName
+                        else "${AndroidFileCatalog.formatSize(item.sizeBytes)}  •  ${AndroidFileCatalog.formatType(item)}",
+                        color = Color(0xFFD0D9E8),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2
+                    )
+                    if (item.modifiedSeconds > 0L) {
+                        Text(AndroidFileCatalog.formatModified(item.modifiedSeconds), color = Muted, fontSize = 10.sp)
+                    }
                 }
             }
-            Text(if (selected) "✓" else "＋", color = if (selected) Gold else Muted, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (selected) "✓ SELECTED" else "TAP TO SELECT",
+                    color = if (selected) Gold else Muted,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 10.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onToggleFavourite) {
+                    Text(if (favourite) "★" else "☆", color = Gold, fontSize = 20.sp)
+                }
+                if (item.uri != null) {
+                    TextButton(onClick = { AndroidFileCatalog.openPreview(context, item) }) {
+                        Text("Preview", color = Mint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }
