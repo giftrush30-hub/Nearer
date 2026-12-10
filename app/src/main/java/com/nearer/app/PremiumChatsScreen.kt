@@ -712,6 +712,7 @@ private fun PremiumChatsInboxScreen(
         .groupBy { it.conversationId }
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
+    var phoneDraft by remember(contactPhoneNumber) { mutableStateOf(contactPhoneNumber) }
     var phoneContacts by remember { mutableStateOf<List<ChatsPhoneContact>>(emptyList()) }
     var contactsPermissionGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
@@ -912,6 +913,20 @@ private fun PremiumChatsInboxScreen(
                     else "Allow contact access to see your phone contacts inside Chats. You can change this permission in Android settings.",
                     color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp
                 )
+                OutlinedTextField(
+                    value = phoneDraft,
+                    onValueChange = { phoneDraft = it.take(24) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Your phone number") },
+                    placeholder = { Text("+ country code and number") }
+                )
+                Button(
+                    onClick = { onSaveContactPhoneNumber(phoneDraft) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
+                ) { Text("Save phone number", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("MATCH VERIFIED NEARER CONTACTS", color = NeaRerPalette.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
