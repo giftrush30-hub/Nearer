@@ -635,7 +635,13 @@ internal fun NeaRerShareHub(
                 Text("SHARE NEARER", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                 Text("Share the link or the app itself.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Send NeaRer to a phone that does not have it yet. Choose a direct Bluetooth / Quick Share hand-off, or create a private Wi-Fi hotspot download. Android always asks the other person before installation.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                NeaRerInvitationCard(compact = false)
+                NeaRerInvitationCard(
+                    compact = false,
+                    apkAvailable = ownNeaRerApp != null,
+                    onShareApk = {
+                        ownNeaRerApp?.let { app -> onShareAppsToAnyPhone(listOf(app.packageName)) }
+                    }
+                )
                 Button(
                     onClick = { if (apps.isEmpty()) onLoadApps() else onShareAppsToAnyPhone(listOf(ownPackageName)) },
                     enabled = !appsLoading && (apps.isEmpty() || ownNeaRerApp != null),
