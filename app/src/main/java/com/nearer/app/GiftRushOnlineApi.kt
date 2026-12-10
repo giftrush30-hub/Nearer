@@ -127,6 +127,35 @@ internal object GiftRushOnlineApi {
             request("/api/chat/contacts$suffix", "GET", token = accessToken)
         }
 
+    suspend fun getMyCapabilities(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/capabilities/me", "GET", token = accessToken)
+        }
+
+    suspend fun createCapability(
+        accessToken: String,
+        capabilityType: String,
+        title: String,
+        description: String,
+        availability: String
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val type = capabilityType.trim().uppercase()
+        require(type in setOf("MARKETPLACE", "SKILL", "SERVICE", "OTHER")) { "Choose a supported online listing type." }
+        require(title.isNotBlank() && title.length <= 160) { "Listing name must be between 1 and 160 characters." }
+        require(description.length <= 2000) { "Listing description must be 2,000 characters or fewer." }
+        require(availability in setOf("AVAILABLE", "LIMITED", "UNAVAILABLE")) { "Choose a valid availability status." }
+        request(
+            "/api/capabilities",
+            "POST",
+            JSONObject()
+                .put("capabilityType", type)
+                .put("title", title.trim())
+                .put("description", description.trim())
+                .put("availability", availability),
+            accessToken
+        )
+    }
+
     suspend fun getConversations(accessToken: String): JSONObject =
         withContext(Dispatchers.IO) {
             request("/api/chat/conversations", "GET", token = accessToken)
