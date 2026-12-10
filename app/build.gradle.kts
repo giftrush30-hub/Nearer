@@ -105,6 +105,8 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.11.1")
     implementation("androidx.media3:media3-effect:1.11.1")
     implementation("com.google.oboe:oboe:1.11.0")
+    // PATCH-capable HTTP client for direct Supabase TUS resumable media uploads.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // API-34-compatible offline glTF 2.0 scene preview and skeletal animation runtime.
     implementation("com.google.android.filament:filament-utils-android:1.75.1")
 
