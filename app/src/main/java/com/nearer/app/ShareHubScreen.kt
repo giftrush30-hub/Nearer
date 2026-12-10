@@ -632,29 +632,40 @@ internal fun NeaRerShareHub(
                 Triple("•••", "Other files", FileCentreCategory.OTHER),
                 Triple("▦", "All files", FileCentreCategory.ALL_FILES)
             )
-            categories.chunked(2).forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Four compact destinations per row keep the category shortcuts visible
+            // while giving the actual file library most of the screen height.
+            categories.chunked(4).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     rowItems.forEach { (symbol, label, category) ->
                         Surface(
-                            modifier = Modifier.weight(1f).height(92.dp).clickable { onOpenFiles(category) },
-                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.weight(1f).height(82.dp).clickable { onOpenFiles(category) },
+                            shape = RoundedCornerShape(15.dp),
                             color = SharePanel
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Column(
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Surface(shape = RoundedCornerShape(12.dp), color = ShareMidnight) {
-                                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                                Surface(shape = RoundedCornerShape(10.dp), color = ShareMidnight) {
+                                    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
                                         ShareCategoryIcon(symbol)
                                     }
                                 }
-                                Text(label, color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    label,
+                                    color = ShareWhite,
+                                    fontSize = 9.sp,
+                                    lineHeight = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
-                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                    repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
