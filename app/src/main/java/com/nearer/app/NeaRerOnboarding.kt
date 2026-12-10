@@ -296,6 +296,69 @@ internal fun NeaRerAvatarBadge(
     }
 }
 
+internal data class NeaRerOnboardingQuestion(
+    val id: String,
+    val prompt: String,
+    val options: List<String>,
+    val emoji: String
+)
+
+internal data class NeaRerOnboardingPosition(val page: Int, val questionIndex: Int)
+
+internal fun moveNeaRerOnboardingBack(position: NeaRerOnboardingPosition): NeaRerOnboardingPosition =
+    if (position.page == 2 && position.questionIndex > 0) {
+        position.copy(questionIndex = position.questionIndex - 1)
+    } else if (position.page > 0) {
+        position.copy(page = position.page - 1)
+    } else {
+        position
+    }
+
+internal fun moveNeaRerOnboardingNext(
+    position: NeaRerOnboardingPosition,
+    questionCount: Int
+): NeaRerOnboardingPosition = when {
+    position.page == 2 && position.questionIndex < questionCount - 1 ->
+        position.copy(questionIndex = position.questionIndex + 1)
+    position.page < 5 -> position.copy(page = position.page + 1)
+    else -> position
+}
+
+internal fun skipNeaRerOnboardingQuestion(
+    position: NeaRerOnboardingPosition,
+    questionCount: Int
+): NeaRerOnboardingPosition = if (position.questionIndex < questionCount - 1) {
+    position.copy(questionIndex = position.questionIndex + 1)
+} else {
+    position.copy(page = 3)
+}
+
+internal fun skipAllNeaRerOnboardingQuestions(position: NeaRerOnboardingPosition): NeaRerOnboardingPosition =
+    position.copy(page = 3)
+
+internal fun normalizeNeaRerDisplayName(rawName: String): String =
+    rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
+
+internal fun updateNeaRerOnboardingSelection(
+    questionId: String,
+    selectedOptions: Set<String>,
+    option: String
+): Set<String> = if (questionId == "interests") {
+    if (option in selectedOptions) selectedOptions - option else selectedOptions + option
+} else {
+    if (option in selectedOptions) emptySet() else setOf(option)
+}
+
+internal val NeaRerOnboardingQuestions = listOf(
+    NeaRerOnboardingQuestion("personality", "Which words feel like you?", listOf("Calm", "Adventurous", "Creative", "Funny", "Thoughtful", "A little of everything"), "😊"),
+    NeaRerOnboardingQuestion("reason", "What would you love to do here?", listOf("Chat with friends", "Share files", "Meet people", "Join groups", "Play games", "A bit of everything"), "💬"),
+    NeaRerOnboardingQuestion("interests", "What do you enjoy?", listOf("Music", "Technology", "Sports", "Art", "Learning", "Movies"), "🎨"),
+    NeaRerOnboardingQuestion("values", "What matters most to you?", listOf("Privacy", "Real friendship", "Creativity", "Community", "Freedom", "Keeping things simple"), "💛"),
+    NeaRerOnboardingQuestion("free_time", "What do you like doing in your free time?", listOf("Listening to music", "Reading", "Gaming", "Creating things", "Exploring", "Relaxing"), "🌟"),
+    NeaRerOnboardingQuestion("welcome", "How should NeaRer feel when you use it?", listOf("Warm and friendly", "Simple and quiet", "Fun and lively", "Surprise me"), "👋")
+)
+
+
 @Composable
 internal fun NeaRerOnboarding(
     publicId: String,
