@@ -87,6 +87,39 @@ internal object GiftRushOnlineApi {
             request("/api/auth/me", "GET", token = accessToken)
         }
 
+    suspend fun getNotifications(accessToken: String, page: Int = 1, limit: Int = 20): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(page > 0 && limit in 1..50)
+            request("/api/notifications?page=$page&limit=$limit", "GET", token = accessToken)
+        }
+
+    suspend fun markNotificationRead(accessToken: String, notificationId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(notificationId.isNotBlank())
+            request("/api/notifications/${segment(notificationId)}/read", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun markAllNotificationsRead(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/notifications/read-all", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun deleteNotification(accessToken: String, notificationId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(notificationId.isNotBlank())
+            request("/api/notifications/${segment(notificationId)}", "DELETE", token = accessToken)
+        }
+
+    suspend fun getNotificationPreferences(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/notifications/preferences", "GET", token = accessToken)
+        }
+
+    suspend fun updateNotificationPreferences(accessToken: String, preferences: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/notifications/preferences", "PUT", JSONObject().put("preferences", preferences), accessToken)
+        }
+
     suspend fun getOnlineContacts(accessToken: String, query: String = ""): JSONObject =
         withContext(Dispatchers.IO) {
             val suffix = query.trim().takeIf { it.isNotEmpty() }
