@@ -1,0 +1,560 @@
+package com.nearer.app
+
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * Online bridge to the existing GiftRush application API.
+ *
+ * The Android app never receives a Supabase service-role key. All privileged
+ * storage/database operations stay behind GiftRush's authenticated server.
+ */
+internal object GiftRushOnlineApi {
+    const val BASE_URL = "https://giftrushglobal.vercel.app"
+    private const val CONNECT_TIMEOUT_MS = 12_000
+    private const val READ_TIMEOUT_MS = 30_000
+    private const val MAX_UPLOAD_BYTES = GiftRushVoiceUploadPolicy.MAX_UPLOAD_BYTES
+    private const val TUS_CHUNK_BYTES = 6 * 1024 * 1024
+    private val tusClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(java.time.Duration.ofMillis(CONNECT_TIMEOUT_MS.toLong()))
+            // Slow or unstable mobile data must not time out a multi-megabyte audio chunk too quickly.
+            .readTimeout(java.time.Duration.ofMinutes(10))
+            .writeTimeout(java.time.Duration.ofMinutes(10))
+            .retryOnConnectionFailure(false)
+            .build()
+    }
+
+    data class OnlineAccount(
+        val accessToken: String,
+        val userId: String,
+        val displayName: String,
+        val username: String
+    )
+
+    data class UploadedVoiceNote(
+        val storagePath: String,
+        val mimeType: String,
+        val byteCount: Long
+    )
+
+    private data class VoiceUploadTicket(
+        val uploadUrl: String,
+        val token: String,
+        val publishableKey: String,
+        val storagePath: String
+    )
+
+    suspend fun login(emailOrUsername: String, password: String): OnlineAccount =
+        withContext(Dispatchers.IO) {
+            val cleanIdentity = emailOrUsername.trim()
+            require(cleanIdentity.isNotBlank()) { "Enter your GiftRush email or username." }
+            require(password.isNotBlank()) { "Enter your GiftRush password." }
+            val response = request(
+                path = "/api/auth/login",
+                method = "POST",
+                body = JSONObject()
+                    .put("emailOrUsername", cleanIdentity)
+                    .put("password", password)
+            )
+            val token = response.optString("token").trim()
+            val user = response.optJSONObject("user")
+            require(token.isNotBlank() && user != null) {
+                "GiftRush did not return a valid account session."
+            }
+            val userId = user.optString("id").trim()
+            require(userId.isNotBlank()) { "The connected account has no valid member ID." }
+            OnlineAccount(
+                accessToken = token,
+                userId = userId,
+                displayName = user.optString("fullName", user.optString("full_name", "NeaRer member")),
+                username = user.optString("username")
+            )
+        }
+
+    suspend fun getMyAccount(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/auth/me", "GET", token = accessToken)
+        }
+
+    suspend fun getStories(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) { request("/api/stories", "GET", token = accessToken) }
+
+    suspend fun createTextStory(accessToken: String, content: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            val clean = content.trim()
+            require(clean.isNotBlank() && clean.length <= 1000) { "A story must contain 1–1,000 characters." }
+            request("/api/stories", "POST", JSONObject().put("content", clean), accessToken)
+        }
+
+    suspend fun viewStory(accessToken: String, storyId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(storyId.isNotBlank())
+            request("/api/stories/${segment(storyId)}/view", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun deleteStory(accessToken: String, storyId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(storyId.isNotBlank())
+            request("/api/stories/${segment(storyId)}", "DELETE", token = accessToken)
+        }
+
+    /** Social feed reads are explicit online requests; nothing is cached as local chat data. */
+    suspend fun getSocialFeed(accessToken: String, page: Int = 1, limit: Int = 20): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(page > 0 && limit in 1..30)
+            request("/api/social/feed?page=$page&limit=$limit", "GET", token = accessToken)
+        }
+
+    suspend fun createSocialPost(
+        accessToken: String,
+        content: String,
+        postType: String = "POST"
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val clean = content.trim()
+        require(clean.isNotBlank() && clean.length <= 5000) { "Write something before publishing (up to 5,000 characters)." }
+        val type = postType.trim().uppercase()
+        require(type in setOf("POST", "HELP", "MARKET", "SKILL", "MOMENT")) { "Choose a supported post type." }
+        request("/api/social/posts", "POST", JSONObject().put("content", clean).put("postType", type), accessToken)
+    }
+
+    suspend fun reactToSocialPost(accessToken: String, postId: String, reaction: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(postId.isNotBlank())
+            when (reaction) {
+                "like" -> request("/api/social/posts/${segment(postId)}/like", "POST", JSONObject(), accessToken)
+                "love" -> request("/api/social/posts/${segment(postId)}/love", "POST", JSONObject(), accessToken)
+                "save" -> request("/api/social/posts/${segment(postId)}/save", "POST", JSONObject(), accessToken)
+                else -> throw IllegalArgumentException("Unsupported post reaction.")
+            }
+        }
+
+    suspend fun getSocialPostComments(accessToken: String, postId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(postId.isNotBlank())
+            request("/api/social/posts/${segment(postId)}/comments", "GET", token = accessToken)
+        }
+
+    suspend fun addSocialPostComment(accessToken: String, postId: String, message: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            val clean = message.trim()
+            require(postId.isNotBlank() && clean.isNotBlank() && clean.length <= 2000) {
+                "A comment is required and must be 2,000 characters or fewer."
+            }
+            request("/api/social/posts/${segment(postId)}/comments", "POST", JSONObject().put("message", clean), accessToken)
+        }
+
+    suspend fun getNotifications(accessToken: String, page: Int = 1, limit: Int = 20): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(page > 0 && limit in 1..50)
+            request("/api/notifications?page=$page&limit=$limit", "GET", token = accessToken)
+        }
+
+    suspend fun markNotificationRead(accessToken: String, notificationId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(notificationId.isNotBlank())
+            request("/api/notifications/${segment(notificationId)}/read", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun markAllNotificationsRead(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/notifications/read-all", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun deleteNotification(accessToken: String, notificationId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(notificationId.isNotBlank())
+            request("/api/notifications/${segment(notificationId)}", "DELETE", token = accessToken)
+        }
+
+    suspend fun getNotificationPreferences(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/notifications/preferences", "GET", token = accessToken)
+        }
+
+    suspend fun updateNotificationPreferences(accessToken: String, preferences: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/notifications/preferences", "PUT", JSONObject().put("preferences", preferences), accessToken)
+        }
+
+    suspend fun getOnlineContacts(accessToken: String, query: String = ""): JSONObject =
+        withContext(Dispatchers.IO) {
+            val suffix = query.trim().takeIf { it.isNotEmpty() }
+                ?.let { "?q=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+            request("/api/chat/contacts$suffix", "GET", token = accessToken)
+        }
+
+    suspend fun getMyCapabilities(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/capabilities/me", "GET", token = accessToken)
+        }
+
+    suspend fun createCapability(
+        accessToken: String,
+        capabilityType: String,
+        title: String,
+        description: String,
+        availability: String
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val type = capabilityType.trim().uppercase()
+        require(type in setOf("MARKETPLACE", "SKILL", "SERVICE", "OTHER")) { "Choose a supported online listing type." }
+        require(title.isNotBlank() && title.length <= 160) { "Listing name must be between 1 and 160 characters." }
+        require(description.length <= 2000) { "Listing description must be 2,000 characters or fewer." }
+        require(availability in setOf("AVAILABLE", "LIMITED", "UNAVAILABLE")) { "Choose a valid availability status." }
+        request(
+            "/api/capabilities",
+            "POST",
+            JSONObject()
+                .put("capabilityType", type)
+                .put("title", title.trim())
+                .put("description", description.trim())
+                .put("availability", availability),
+            accessToken
+        )
+    }
+
+    suspend fun createMarketplaceListing(
+        accessToken: String,
+        listingType: String,
+        category: String,
+        title: String,
+        description: String,
+        price: Double?,
+        currency: String,
+        locationText: String,
+        isNegotiable: Boolean,
+        condition: String = "NEW"
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val type = listingType.trim().uppercase()
+        require(type in setOf("PRODUCT", "SERVICE")) { "Choose Product or Service." }
+        require(title.isNotBlank() && title.length <= 300) { "Listing title is required." }
+        require(description.isNotBlank() && description.length <= 5000) { "Add a description before publishing." }
+        require(price == null || (price.isFinite() && price >= 0.0)) { "Enter a valid listing price." }
+        request(
+            "/api/marketplace/listings",
+            "POST",
+            JSONObject()
+                .put("listingType", type)
+                .put("category", category.trim())
+                .put("title", title.trim())
+                .put("description", description.trim())
+                .put("price", price ?: JSONObject.NULL)
+                .put("currency", currency.trim().ifBlank { "NGN" })
+                .put("locationText", locationText.trim())
+                .put("isNegotiable", isNegotiable)
+                .put("condition", if (type == "PRODUCT") condition else "NOT_APPLICABLE"),
+            accessToken
+        )
+    }
+
+    suspend fun getConversations(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/chat/conversations", "GET", token = accessToken)
+        }
+
+    suspend fun getConversation(accessToken: String, conversationId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(conversationId.isNotBlank())
+            request("/api/chat/conversations/${segment(conversationId)}", "GET", token = accessToken)
+        }
+
+    suspend fun startConversation(accessToken: String, targetUserId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(targetUserId.isNotBlank())
+            request(
+                "/api/chat/conversations",
+                "POST",
+                JSONObject().put("targetUserId", targetUserId),
+                accessToken
+            )
+        }
+
+    suspend fun createGroup(
+        accessToken: String,
+        title: String,
+        memberIds: List<String>,
+        description: String = "",
+        roomType: String = "group"
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotBlank() && cleanTitle.length <= 100) {
+            "Group name must be between 1 and 100 characters."
+        }
+        require(description.length <= 2000) { "Group description must be 2,000 characters or fewer." }
+        require(roomType in setOf("group", "channel", "community")) { "Choose a valid room type." }
+        val members = JSONArray()
+        memberIds.filter { it.isNotBlank() }.distinct().forEach { members.put(it) }
+        request(
+            "/api/chat/groups",
+            "POST",
+            JSONObject()
+                .put("title", cleanTitle)
+                .put("description", description.trim())
+                .put("roomType", roomType)
+                .put("memberIds", members),
+            accessToken
+        )
+    }
+
+    suspend fun sendMessage(
+        accessToken: String,
+        conversationId: String,
+        message: String? = null,
+        voiceNote: JSONObject? = null
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(conversationId.isNotBlank())
+        require(!message.isNullOrBlank() || voiceNote != null) {
+            "A message or voice note is required."
+        }
+        val body = JSONObject()
+        if (!message.isNullOrBlank()) body.put("message", message)
+        if (voiceNote != null) body.put("voiceNote", voiceNote)
+        request(
+            "/api/chat/conversations/${segment(conversationId)}/messages",
+            "POST",
+            body,
+            accessToken
+        )
+    }
+
+    /**
+     * Uploads directly to Supabase Storage using a short-lived ticket issued by
+     * GiftRush. Audio bytes never pass through the Vercel API request body.
+     */
+    suspend fun uploadVoiceNote(accessToken: String, file: File): UploadedVoiceNote =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank()) { "Connect your GiftRush account first." }
+            require(file.isFile && file.length() > 0L && file.length() <= MAX_UPLOAD_BYTES) {
+                "Voice note must be a valid file no larger than 15 MB."
+            }
+            val mime = GiftRushVoiceUploadPolicy.mimeTypeFor(file.extension)
+                ?: throw IllegalArgumentException("This voice-note format is not supported by GiftRush chat storage.")
+            val ticketResponse = request(
+                path = "/api/media/upload-ticket",
+                method = "POST",
+                body = JSONObject()
+                    .put("mimeType", mime)
+                    .put("byteCount", file.length()),
+                token = accessToken
+            )
+            val ticket = VoiceUploadTicket(
+                uploadUrl = ticketResponse.optString("uploadUrl"),
+                token = ticketResponse.optString("token"),
+                publishableKey = ticketResponse.optString("publishableKey"),
+                storagePath = ticketResponse.optString("storagePath")
+            )
+            require(
+                ticket.uploadUrl.startsWith("https://") &&
+                    ticket.uploadUrl.contains(".storage.supabase.co/") &&
+                    ticket.token.isNotBlank() &&
+                    ticket.publishableKey.isNotBlank() &&
+                    ticket.storagePath.isNotBlank()
+            ) { "GiftRush did not return a valid private-storage upload ticket." }
+            uploadTusFile(file, mime, ticket)
+            UploadedVoiceNote(ticket.storagePath, mime, file.length())
+        }
+
+    private fun uploadTusFile(
+        file: File,
+        mimeType: String,
+        ticket: VoiceUploadTicket
+    ) {
+        val metadata = listOf(
+            "bucketName" to "giftrush-chat-media",
+            "objectName" to ticket.storagePath,
+            "contentType" to mimeType,
+            "cacheControl" to "3600"
+        ).joinToString(",") { (key, value) ->
+            "$key " + Base64.encodeToString(value.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        }
+
+        val createRequest = Request.Builder()
+            .url(ticket.uploadUrl)
+            .post(ByteArray(0).toRequestBody(null))
+            .header("Tus-Resumable", "1.0.0")
+            .header("Upload-Length", file.length().toString())
+            .header("Upload-Metadata", metadata)
+            .header("x-signature", ticket.token)
+            .header("apikey", ticket.publishableKey)
+            .build()
+        val uploadLocation = tusClient.newCall(createRequest).execute().use { response ->
+            if (response.code != 201) {
+                throw GiftRushOnlineException("Supabase could not start the voice upload (HTTP ${response.code}).", response.code)
+            }
+            response.header("Location")
+                ?: throw IllegalStateException("Supabase did not return an upload location.")
+        }
+        val target = URL(URL(ticket.uploadUrl), uploadLocation)
+        var offset = 0L
+        file.inputStream().buffered().use { input ->
+            while (offset < file.length()) {
+                val chunkLength = minOf(TUS_CHUNK_BYTES.toLong(), file.length() - offset).toInt()
+                val chunk = ByteArray(chunkLength)
+                var filled = 0
+                while (filled < chunkLength) {
+                    val read = input.read(chunk, filled, chunkLength - filled)
+                    if (read < 0) throw IllegalStateException("The voice recording ended unexpectedly during upload.")
+                    filled += read
+                }
+                val patchRequest = Request.Builder()
+                    .url(target)
+                    .patch(chunk.toRequestBody("application/offset+octet-stream".toMediaType()))
+                    .header("Tus-Resumable", "1.0.0")
+                    .header("Upload-Offset", offset.toString())
+                    .header("x-signature", ticket.token)
+                    .header("apikey", ticket.publishableKey)
+                    .build()
+                tusClient.newCall(patchRequest).execute().use { response ->
+                    if (response.code != 204) {
+                        throw GiftRushOnlineException("Voice upload stopped at $offset bytes (HTTP ${response.code}).", response.code)
+                    }
+                    offset = response.header("Upload-Offset")?.toLongOrNull()
+                        ?: (offset + chunkLength)
+                }
+            }
+        }
+    }
+
+    suspend fun sendVoiceNote(
+        accessToken: String,
+        conversationId: String,
+        file: File,
+        durationSeconds: Int,
+        waveform: List<Int> = emptyList()
+    ): JSONObject {
+        require(durationSeconds in 1..600) { "Voice note duration must be between 1 second and 10 minutes." }
+        val uploaded = uploadVoiceNote(accessToken, file)
+        val waveformJson = JSONArray()
+        waveform.take(48).forEach { waveformJson.put(it.coerceIn(0, 100)) }
+        val voicePayload = JSONObject()
+            .put("storagePath", uploaded.storagePath)
+            .put("duration", durationSeconds)
+            .put("waveformData", waveformJson)
+        return sendMessage(
+            accessToken = accessToken,
+            conversationId = conversationId,
+            voiceNote = voicePayload
+        )
+    }
+
+    suspend fun startVoiceCall(accessToken: String, calleeUserId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request(
+                "/api/calls",
+                "POST",
+                JSONObject().put("calleeId", calleeUserId).put("callType", "voice"),
+                accessToken
+            )
+        }
+
+    suspend fun startVideoCall(accessToken: String, calleeUserId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request(
+                "/api/calls",
+                "POST",
+                JSONObject().put("calleeId", calleeUserId).put("callType", "video"),
+                accessToken
+            )
+        }
+
+    suspend fun getIncomingCalls(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/calls/incoming", "GET", token = accessToken)
+        }
+
+    suspend fun acceptCall(accessToken: String, callId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/calls/${segment(callId)}/accept", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun declineCall(accessToken: String, callId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/calls/${segment(callId)}/decline", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun endCall(accessToken: String, callId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/calls/${segment(callId)}/end", "POST", JSONObject(), accessToken)
+        }
+
+    suspend fun sendCallSignal(
+        accessToken: String,
+        callId: String,
+        signalType: String,
+        payload: JSONObject
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(signalType in setOf("offer", "answer", "ice"))
+        request(
+            "/api/calls/${segment(callId)}/signals",
+            "POST",
+            JSONObject().put("signalType", signalType).put("payload", payload),
+            accessToken
+        )
+    }
+
+    suspend fun getCallSignals(
+        accessToken: String,
+        callId: String,
+        after: String? = null
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val query = after?.takeIf { it.isNotBlank() }
+            ?.let { "?after=" + java.net.URLEncoder.encode(it, "UTF-8") }.orEmpty()
+        request("/api/calls/${segment(callId)}/signals$query", "GET", token = accessToken)
+    }
+
+    private fun request(
+        path: String,
+        method: String,
+        body: JSONObject? = null,
+        token: String? = null
+    ): JSONObject {
+        require(path.startsWith("/api/") && !path.contains("..")) { "Invalid online service path." }
+        val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/json")
+            if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (body != null) {
+                connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body.toString()) }
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val parsed = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (status !in 200..299) {
+                val message = parsed.optString("error").ifBlank {
+                    parsed.optString("message").ifBlank { "Online service returned HTTP $status." }
+                }
+                throw GiftRushOnlineException(message, status)
+            }
+            return parsed
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun segment(value: String): String =
+        java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+}
+
+internal class GiftRushOnlineException(
+    message: String,
+    val statusCode: Int? = null
+) : Exception(message)

@@ -84,6 +84,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -137,6 +138,7 @@ private data class PendingHyperTransferOfferUi(
 )
 
 private data class InitialPreferences(
+    val onlineMode: Boolean,
     val ultraSpeedMode: Boolean,
     val readReceiptsEnabled: Boolean,
     val displayName: String,
@@ -839,6 +841,7 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    private var onlineMode by mutableStateOf(false)
     private var displayName by mutableStateOf("NeaRer User")
     private var onboardingComplete by mutableStateOf(false)
     private var onboardingSaveInProgress = false
@@ -1028,6 +1031,7 @@ class MainActivity : ComponentActivity() {
                         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
                         preferences.edit().putBoolean("mesh_relay_enabled", false).apply()
                         val initial = InitialPreferences(
+                            onlineMode = preferences.getBoolean("online_mode", false),
                             ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                             readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
                             displayName = preferences.getString("display_name", "NeaRer User")
@@ -1057,6 +1061,7 @@ class MainActivity : ComponentActivity() {
                 statusMessage = "NeaRer could not read your saved startup settings. Your profile has not been changed."
                 return@launch
             }
+            onlineMode = initial.onlineMode
             ultraSpeedMode = initial.ultraSpeedMode
             readReceiptsEnabled = initial.readReceiptsEnabled
             displayName = initial.displayName
@@ -1160,6 +1165,8 @@ class MainActivity : ComponentActivity() {
                 } else if (onboardingComplete) {
                 NeaRerHome(
                     status = statusMessage,
+                    onlineMode = onlineMode,
+                    onOnlineModeChange = ::updateOnlineMode,
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
                     scanning = scanning,
@@ -1821,6 +1828,19 @@ class MainActivity : ComponentActivity() {
 
     private fun hasNearbyPermissions(): Boolean =
         nearbyPermissionList().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+    private fun updateOnlineMode(enabled: Boolean) {
+        if (enabled == onlineMode) return
+        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putBoolean("online_mode", enabled)
+            .apply()
+        onlineMode = enabled
+        statusMessage = if (enabled) {
+            "Online mode selected. Turn on mobile data or connect to Wi-Fi for NeaRer online services. Nearby chats and sharing remain available locally."
+        } else {
+            "Offline mode selected. NeaRer will prioritise features that work directly on your phone and nearby devices."
+        }
+    }
 
     private fun updateUltraSpeedMode(enabled: Boolean) {
         if (enabled == ultraSpeedMode) return
@@ -5144,6 +5164,8 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun NeaRerHome(
     status: String,
+    onlineMode: Boolean,
+    onOnlineModeChange: (Boolean) -> Unit,
     scanning: Boolean,
     devices: List<WifiP2pDevice>,
     connectingAddress: String?,
@@ -5333,6 +5355,7 @@ private fun NeaRerHome(
     }
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
+    var activeChatsMode by remember { mutableStateOf("Nearby") }
     val primaryNavigationTabs = remember { NeaRerNavigation.destinations.map { it.label }.toSet() }
     val departmentBackStack = remember { mutableStateListOf<String>() }
     var lastObservedTab by remember { mutableStateOf(selectedTab) }
@@ -6012,6 +6035,8 @@ private fun NeaRerHome(
             if (selectedTab == "Home") {
                 NeaRerHomeScreen(
                     displayName = displayName,
+                    onlineMode = onlineMode,
+                    onOnlineModeChange = onOnlineModeChange,
                     avatarId = profileAvatarId,
                     onOpen = { destination -> selectedTab = destination }
                 )
@@ -6193,6 +6218,35 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Chats") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ChatsModeSwitcher(
+                        onlineSelected = activeChatsMode == "Online",
+                        onSelectNearby = { activeChatsMode = "Nearby" },
+                        onSelectOnline = { activeChatsMode = "Online" }
+                    )
+                    if (activeChatsMode == "Online") {
+                        if (onlineMode) {
+                            OnlineChatsScreen(
+                                onOpenHome = { selectedTab = "Home" },
+                                onNearbyChats = { activeChatsMode = "Nearby" }
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = NeaRerPalette.Panel,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Online mode is off", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold)
+                                    Text("Go to Home and switch NeaRer to Online to use GiftRush-powered chats. Nearby chats will continue to work here.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                                    Button(onClick = { selectedTab = "Home" }, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
+                                        Text("Open Home")
+                                    }
+                                }
+                            }
+                        }
+                    } else {
                 PremiumChatsScreen(
                     meshRecipients = meshRecipients,
                     selectedMeshRecipientId = selectedMeshRecipientId,
@@ -6227,6 +6281,8 @@ private fun NeaRerHome(
                         )
                     },
                 )
+                    }
+                }
             }
 
             if (selectedTab == "Share" && shareSection == "Hub") {
@@ -6583,6 +6639,9 @@ private fun NeaRerHome(
             if (selectedTab == "Library") {
                 LibraryWorkspaceScreen(onBack = { returnToPreviousDepartment() })
             }
+            if (selectedTab == "Community") {
+                SocialWorkspaceScreen(onlineMode = onlineMode, onBack = { returnToPreviousDepartment() })
+            }
             if (selectedTab == "Business Center") {
                 NeaRerComingSoonScreen(
                     title = "NeaRer Business Center",
@@ -6706,6 +6765,39 @@ private fun NeaRerHome(
                             shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
                         ) { Text("Edit name, avatar and photo", fontWeight = FontWeight.Bold) }
+                    }
+                }
+                var analyticsConsent by remember(context) {
+                    mutableStateOf(InstallTelemetryStore.hasAnalyticsConsent(context))
+                }
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("OPTIONAL APP IMPROVEMENT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text("Help improve NeaRer", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "If you agree, NeaRer saves a random install token and basic app version/first-open information. It never includes your chats, files, contacts, phone number or location. This is optional and you can change your choice anytime.",
+                            color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                        )
+                        Text(
+                            if (analyticsConsent) "On · one install record is saved on this phone. It has not been uploaded."
+                            else "Off · no install record is created.",
+                            color = if (analyticsConsent) Mint else Muted, fontSize = 11.sp
+                        )
+                        Button(
+                            onClick = {
+                                val nextChoice = !analyticsConsent
+                                InstallTelemetryStore.setAnalyticsConsent(context, nextChoice)
+                                analyticsConsent = nextChoice
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (analyticsConsent) Panel else Gold,
+                                contentColor = if (analyticsConsent) Gold else Midnight
+                            )
+                        ) {
+                            Text(if (analyticsConsent) "Turn off optional measurement" else "Allow optional measurement", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
