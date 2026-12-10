@@ -34,7 +34,7 @@ internal class OnlineVoiceNoteQueue(context: Context) {
         try {
             val input = appContext.contentResolver.openInputStream(uri)
                 ?: throw IllegalStateException("Could not read the recorded voice note.")
-            input.use { source -> destination.outputStream().buffered().use(source::copyTo) }
+            input.use { source -> destination.outputStream().buffered().use { output -> source.copyTo(output) } }
             require(destination.length() > 0L) { "The voice recording is empty." }
             val item = PendingOnlineVoiceNote(id, conversationId, durationSeconds, System.currentTimeMillis(), fileName)
             val all = list().toMutableList().apply { add(item) }
