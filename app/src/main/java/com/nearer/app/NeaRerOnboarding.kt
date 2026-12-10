@@ -147,67 +147,799 @@ internal fun NeaRerAvatarBadge(
     modifier: Modifier = Modifier,
     animateMotion: Boolean = true
 ) {
-    // Stable IDs keep previously saved avatar selections mapped to the same identity.
-    // The atlas is bundled locally, so portraits work fully offline.
-    val portraitIndex = when (avatarId) {
-        "aurora" -> 0
-        "spark" -> 1
-        "wave" -> 2
-        "sun" -> 3
-        "orbit" -> 4
-        "bloom" -> 5
-        "leaf" -> 6
-        "star" -> 7
-        else -> 0
-    }
-    val column = portraitIndex % 4
-    val row = portraitIndex / 4
+    val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
+    // Respect Android's system animation scale (including the user's animator-off setting).
+    // This also keeps the portrait still on devices where motion has been disabled for comfort.
     val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
-    val motion = rememberInfiniteTransition(label = "nearer-avatar-breathing")
-    val breathing = if (motionEnabled) motion.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.012f,
+    // Small, offline Compose animations: natural blinks, gentle breathing and a barely
+    // perceptible shift. They pause automatically when this composable leaves composition.
+    val motion = rememberInfiniteTransition(label = "nearer-avatar-motion")
+    val avatarIndex = NeaRerAvatarChoices.indexOfFirst { it.id == avatarId }.coerceAtLeast(0)
+    val blinkCycle = 4_350 + (avatarIndex * 190)
+    // Keep animation state reads in the draw/layer phases. This avoids recomposing the
+    // onboarding/profile screen for every animation frame on entry-level devices.
+    val blinkState = if (motionEnabled) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "avatar-breathing"
-    ) else remember { mutableStateOf(1f) }
-
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .graphicsLayer {
-                scaleX = breathing.value
-                scaleY = breathing.value
+            animation = keyframes {
+                durationMillis = blinkCycle
+                0f at 0
+                0f at (blinkCycle - 580)
+                1f at (blinkCycle - 490)
+                0f at (blinkCycle - 400)
+                0f at blinkCycle
             }
+        ),
+        label = "avatar-blink-draw"
+    ) else remember { mutableStateOf(0f) }
+    val swayState = if (motionEnabled) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 7_800
+                0f at 0
+                -0.18f at 1_700
+                -0.10f at 2_500
+                0.16f at 3_800
+                0.20f at 4_350
+                0.05f at 5_600
+                0f at 6_700
+                0f at 7_800
+            }
+        ),
+        label = "avatar-sway-layer"
+    ) else remember { mutableStateOf(0f) }
+    val breathState = if (motionEnabled) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3_100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "avatar-breath-draw"
+    ) else remember { mutableStateOf(0f) }
+    val gazeState = if (motionEnabled) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 5_200
+                0f at 0
+                0f at 1_700
+                1f at 1_920
+                1f at 2_180
+                0f at 2_460
+                0f at 5_200
+            }
+        ),
+        label = "avatar-gaze"
+    ) else remember { mutableStateOf(0f) }
+    // A restrained expression cycle keeps the portrait emotionally present without
+    // turning it into a constantly bouncing sticker.
+    val expressionState = if (motionEnabled) motion.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.08f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 7_600
+                0.08f at 0
+                0.18f at 900
+                0.72f at 1_650
+                0.64f at 2_350
+                0.22f at 3_250
+                0.08f at 4_500
+                0.08f at 7_600
+            }
+        ),
+        label = "avatar-expression"
+    ) else remember { mutableStateOf(0.08f) }
+    Canvas(
+        modifier = modifier
+            .graphicsLayer {
+                rotationZ = swayState.value
+                translationY = (breathState.value - 0.5f) * 1.2f
+            }
+            .clip(CircleShape)
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.nearer_avatar_portrait_atlas),
-            contentDescription = when (portraitIndex) {
-                0 -> "Aurora avatar"
-                1 -> "Spark avatar"
-                2 -> "Wave avatar"
-                3 -> "Sunrise avatar"
-                4 -> "Orbit avatar"
-                5 -> "Bloom avatar"
-                6 -> "Leaf avatar"
-                else -> "Starlight avatar"
+        val eyeOpen = (1f - blinkState.value).coerceIn(0f, 1f)
+        val breath = breathState.value
+        val w = size.width
+        val h = size.height
+        val shoulderLift = (breath - 0.5f) * h * 0.008f
+        val expression = expressionState.value
+        val gazeOffset = if (motionEnabled) (gazeState.value - 0.5f) * size.width * 0.009f else 0f
+        val skinLight = avatar.skin.copy(red = (avatar.skin.red + 0.10f).coerceAtMost(1f), green = (avatar.skin.green + 0.07f).coerceAtMost(1f), blue = (avatar.skin.blue + 0.05f).coerceAtMost(1f))
+        val skinShade = Color(
+            red = (avatar.skin.red * 0.78f).coerceAtLeast(0f),
+            green = (avatar.skin.green * 0.73f).coerceAtLeast(0f),
+            blue = (avatar.skin.blue * 0.70f).coerceAtLeast(0f)
+        )
+        val ink = Color(0xFF251F25)
+        // Each identity has its own iris tone rather than sharing a four-colour template.
+        val eyeColor = when (avatar.id) {
+            "aurora" -> Color(0xFF567A83)
+            "spark" -> Color(0xFF6A5B91)
+            "wave" -> Color(0xFF65754C)
+            "sun" -> Color(0xFF825A3D)
+            "orbit" -> Color(0xFF536B83)
+            "bloom" -> Color(0xFF4D8581)
+            "leaf" -> Color(0xFF53664B)
+            else -> Color(0xFF80604B)
+        }
+        val cheekTint = Color(0xFFD77D79)
+        val hairHighlight = Color.White.copy(alpha = 0.12f)
+        val smileHalfWidth = when (avatar.id) {
+            "aurora" -> 0.064f
+            "spark" -> 0.058f
+            "wave" -> 0.061f
+            "sun" -> 0.060f
+            "orbit" -> 0.062f
+            "bloom" -> 0.066f
+            "leaf" -> 0.059f
+            else -> 0.063f
+        }
+        val cheekWarmth = (0.10f + expression * 0.12f).coerceIn(0.10f, 0.23f)
+
+        // A deeper, softly lit backdrop avoids the plastic badge / toy-sticker look.
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(avatar.tint.copy(red = (avatar.tint.red * 1.10f).coerceAtMost(1f), green = (avatar.tint.green * 1.10f).coerceAtMost(1f), blue = (avatar.tint.blue * 1.10f).coerceAtMost(1f)), avatar.tint.copy(red = avatar.tint.red * 0.58f, green = avatar.tint.green * 0.58f, blue = avatar.tint.blue * 0.62f)),
+                center = Offset(w * 0.48f, h * 0.34f),
+                radius = w * 0.82f
+            )
+        )
+        drawOval(Color.White.copy(alpha = 0.035f), Offset(w * 0.19f, h * 0.12f), Size(w * 0.62f, h * 0.58f))
+
+        // Shoulders and neck use a natural bust crop rather than toy-like blocks.
+        val shoulders = Path().apply {
+            moveTo(w * 0.02f, h)
+            cubicTo(w * 0.05f, h * 0.78f - shoulderLift, w * 0.27f, h * 0.70f - shoulderLift, w * 0.39f, h * 0.70f - shoulderLift)
+            lineTo(w * 0.61f, h * 0.70f - shoulderLift)
+            cubicTo(w * 0.77f, h * 0.70f - shoulderLift, w * 0.96f, h * 0.80f - shoulderLift, w * 0.99f, h)
+            close()
+        }
+        drawPath(shoulders, brush = Brush.verticalGradient(listOf(avatar.outfit.copy(red = (avatar.outfit.red + 0.10f).coerceAtMost(1f), green = (avatar.outfit.green + 0.10f).coerceAtMost(1f), blue = (avatar.outfit.blue + 0.10f).coerceAtMost(1f)), avatar.outfit, avatar.outfit.copy(red = (avatar.outfit.red * 0.72f), green = (avatar.outfit.green * 0.72f), blue = (avatar.outfit.blue * 0.72f))), startY = h * 0.70f, endY = h))
+        val lapel = Path().apply {
+            moveTo(w * 0.34f, h * 0.76f - shoulderLift)
+            lineTo(w * 0.50f, h * 0.91f)
+            lineTo(w * 0.66f, h * 0.76f - shoulderLift)
+            cubicTo(w * 0.60f, h * 0.73f - shoulderLift, w * 0.40f, h * 0.73f - shoulderLift, w * 0.34f, h * 0.76f - shoulderLift)
+            close()
+        }
+        drawPath(lapel, Color.White.copy(alpha = 0.12f))
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.19f, h * 0.91f)
+                quadraticTo(w * 0.50f, h * 0.82f, w * 0.81f, h * 0.91f)
             },
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    // The 4-by-2 atlas is cropped to one 64px portrait without
-                    // loading or allocating a separate bitmap for every avatar.
-                    scaleX = 4f
-                    scaleY = 2f
-                    translationX = (1.5f - column) * size.width
-                    translationY = (0.5f - row) * size.height
+            avatar.outfit.copy(alpha = 0.55f),
+            style = Stroke(width = w * 0.012f)
+        )
+
+        val neck = Path().apply {
+            moveTo(w * 0.41f, h * 0.58f)
+            lineTo(w * 0.59f, h * 0.58f)
+            lineTo(w * 0.62f, h * 0.76f - shoulderLift)
+            cubicTo(w * 0.55f, h * 0.82f - shoulderLift, w * 0.45f, h * 0.82f - shoulderLift, w * 0.38f, h * 0.76f - shoulderLift)
+            close()
+        }
+        drawPath(neck, skinShade)
+        drawOval(skinLight.copy(alpha = 0.45f), Offset(w * 0.43f, h * 0.61f), Size(w * 0.14f, h * 0.12f))
+
+        // Hair silhouette behind the face.
+        val hairBack = Path().apply {
+            when (avatar.hairStyle) {
+                // Neat cropped silhouette with a softly tapered nape.
+                0 -> {
+                    moveTo(w * 0.25f, h * 0.43f)
+                    cubicTo(w * 0.20f, h * 0.17f, w * 0.34f, h * 0.08f, w * 0.51f, h * 0.08f)
+                    cubicTo(w * 0.72f, h * 0.07f, w * 0.82f, h * 0.22f, w * 0.75f, h * 0.46f)
+                    lineTo(w * 0.69f, h * 0.60f)
+                    cubicTo(w * 0.64f, h * 0.66f, w * 0.60f, h * 0.60f, w * 0.61f, h * 0.55f)
+                    lineTo(w * 0.39f, h * 0.55f)
+                    cubicTo(w * 0.39f, h * 0.64f, w * 0.32f, h * 0.66f, w * 0.29f, h * 0.58f)
+                    close()
                 }
+                // Longer layered hair framing the jaw and shoulders.
+                1 -> {
+                    moveTo(w * 0.21f, h * 0.43f)
+                    cubicTo(w * 0.17f, h * 0.12f, w * 0.34f, h * 0.06f, w * 0.51f, h * 0.07f)
+                    cubicTo(w * 0.78f, h * 0.06f, w * 0.84f, h * 0.25f, w * 0.79f, h * 0.50f)
+                    lineTo(w * 0.82f, h * 0.77f)
+                    cubicTo(w * 0.73f, h * 0.83f, w * 0.68f, h * 0.68f, w * 0.67f, h * 0.61f)
+                    lineTo(w * 0.34f, h * 0.61f)
+                    cubicTo(w * 0.32f, h * 0.72f, w * 0.25f, h * 0.83f, w * 0.18f, h * 0.76f)
+                    lineTo(w * 0.24f, h * 0.48f)
+                    close()
+                }
+                // Natural textured coils, broad but softly rounded.
+                2 -> {
+                    moveTo(w * 0.22f, h * 0.47f)
+                    cubicTo(w * 0.15f, h * 0.24f, w * 0.21f, h * 0.08f, w * 0.38f, h * 0.09f)
+                    cubicTo(w * 0.42f, h * 0.01f, w * 0.58f, h * 0.02f, w * 0.62f, h * 0.09f)
+                    cubicTo(w * 0.80f, h * 0.08f, w * 0.86f, h * 0.25f, w * 0.77f, h * 0.48f)
+                    lineTo(w * 0.72f, h * 0.62f)
+                    cubicTo(w * 0.66f, h * 0.69f, w * 0.62f, h * 0.62f, w * 0.62f, h * 0.57f)
+                    lineTo(w * 0.38f, h * 0.57f)
+                    cubicTo(w * 0.36f, h * 0.67f, w * 0.29f, h * 0.69f, w * 0.27f, h * 0.59f)
+                    close()
+                }
+                // Soft tapered bob with a curved silhouette.
+                3 -> {
+                    moveTo(w * 0.22f, h * 0.43f)
+                    cubicTo(w * 0.18f, h * 0.13f, w * 0.35f, h * 0.06f, w * 0.52f, h * 0.07f)
+                    cubicTo(w * 0.78f, h * 0.08f, w * 0.84f, h * 0.26f, w * 0.78f, h * 0.53f)
+                    cubicTo(w * 0.75f, h * 0.68f, w * 0.67f, h * 0.72f, w * 0.63f, h * 0.59f)
+                    lineTo(w * 0.37f, h * 0.59f)
+                    cubicTo(w * 0.31f, h * 0.72f, w * 0.23f, h * 0.68f, w * 0.21f, h * 0.55f)
+                    close()
+                }
+                // Side-parted medium cut with extra crown volume.
+                4 -> {
+                    moveTo(w * 0.20f, h * 0.44f)
+                    cubicTo(w * 0.18f, h * 0.14f, w * 0.33f, h * 0.05f, w * 0.53f, h * 0.08f)
+                    cubicTo(w * 0.79f, h * 0.08f, w * 0.85f, h * 0.27f, w * 0.77f, h * 0.51f)
+                    lineTo(w * 0.70f, h * 0.62f)
+                    cubicTo(w * 0.64f, h * 0.64f, w * 0.63f, h * 0.57f, w * 0.63f, h * 0.53f)
+                    lineTo(w * 0.36f, h * 0.53f)
+                    cubicTo(w * 0.34f, h * 0.65f, w * 0.25f, h * 0.66f, w * 0.23f, h * 0.55f)
+                    close()
+                }
+                // Braided crown, with a wider gathered profile.
+                5 -> {
+                    moveTo(w * 0.20f, h * 0.44f)
+                    cubicTo(w * 0.18f, h * 0.20f, w * 0.30f, h * 0.09f, w * 0.44f, h * 0.10f)
+                    cubicTo(w * 0.50f, h * 0.01f, w * 0.66f, h * 0.06f, w * 0.69f, h * 0.14f)
+                    cubicTo(w * 0.84f, h * 0.22f, w * 0.83f, h * 0.39f, w * 0.77f, h * 0.53f)
+                    lineTo(w * 0.72f, h * 0.63f)
+                    lineTo(w * 0.28f, h * 0.63f)
+                    close()
+                }
+                // Short textured curls, rounded at the temples.
+                6 -> {
+                    moveTo(w * 0.22f, h * 0.46f)
+                    cubicTo(w * 0.14f, h * 0.27f, w * 0.20f, h * 0.08f, w * 0.39f, h * 0.10f)
+                    cubicTo(w * 0.46f, h * 0.01f, w * 0.59f, h * 0.03f, w * 0.65f, h * 0.11f)
+                    cubicTo(w * 0.83f, h * 0.12f, w * 0.86f, h * 0.31f, w * 0.77f, h * 0.48f)
+                    lineTo(w * 0.69f, h * 0.57f)
+                    lineTo(w * 0.31f, h * 0.57f)
+                    close()
+                }
+                // High ponytail profile, swept away from the face.
+                7 -> {
+                    moveTo(w * 0.23f, h * 0.45f)
+                    cubicTo(w * 0.19f, h * 0.19f, w * 0.32f, h * 0.08f, w * 0.49f, h * 0.10f)
+                    cubicTo(w * 0.64f, h * 0.00f, w * 0.82f, h * 0.09f, w * 0.82f, h * 0.25f)
+                    cubicTo(w * 0.87f, h * 0.42f, w * 0.78f, h * 0.54f, w * 0.73f, h * 0.60f)
+                    lineTo(w * 0.30f, h * 0.60f)
+                    close()
+                }
+                // High gathered style with visible crown volume.
+                else -> {
+                    moveTo(w * 0.24f, h * 0.44f)
+                    cubicTo(w * 0.19f, h * 0.19f, w * 0.31f, h * 0.10f, w * 0.43f, h * 0.12f)
+                    cubicTo(w * 0.42f, h * 0.00f, w * 0.61f, h * 0.00f, w * 0.64f, h * 0.12f)
+                    cubicTo(w * 0.80f, h * 0.13f, w * 0.83f, h * 0.28f, w * 0.76f, h * 0.49f)
+                    lineTo(w * 0.71f, h * 0.63f)
+                    cubicTo(w * 0.66f, h * 0.70f, w * 0.62f, h * 0.62f, w * 0.62f, h * 0.56f)
+                    lineTo(w * 0.38f, h * 0.56f)
+                    cubicTo(w * 0.35f, h * 0.66f, w * 0.29f, h * 0.68f, w * 0.27f, h * 0.59f)
+                    close()
+                }
+            }
+        }
+        drawPath(hairBack, avatar.hair)
+
+        // Fine, individually placed strand highlights give each hairstyle a finished illustrated look.
+        val strandInk = hairHighlight.copy(alpha = 0.72f)
+        when (avatar.hairStyle) {
+            0, 4, 6 -> for (i in 0..4) {
+                val x = w * (0.34f + i * 0.065f)
+                drawPath(Path().apply { moveTo(x, h * (0.17f + (i % 2) * 0.012f)); cubicTo(x + w * 0.012f, h * 0.205f, x + w * 0.018f, h * 0.245f, x + w * 0.035f, h * 0.275f) }, strandInk, style = Stroke(width = w * 0.006f))
+            }
+            1, 5, 7 -> for (i in 0..5) {
+                val x = w * (0.28f + i * 0.078f)
+                drawPath(Path().apply { moveTo(x, h * 0.205f); cubicTo(x + w * 0.018f, h * 0.25f, x - w * 0.006f, h * 0.29f, x + w * 0.012f, h * 0.335f) }, strandInk.copy(alpha = 0.58f), style = Stroke(width = w * 0.005f))
+            }
+            2, 3 -> for (i in 0..6) {
+                val x = w * (0.265f + i * 0.067f)
+                drawArc(strandInk.copy(alpha = 0.58f), 205f, 82f, false, Offset(x, h * 0.115f + (i % 2) * h * 0.018f), Size(w * 0.055f, h * 0.075f), style = Stroke(width = w * 0.005f))
+            }
+        }
+        // Ears sit behind the face and remain visible at the sides.
+        drawOval(skinShade, Offset(w * 0.245f, h * 0.39f), Size(w * 0.12f, h * 0.17f))
+        drawOval(skinShade, Offset(w * 0.635f, h * 0.39f), Size(w * 0.12f, h * 0.17f))
+        drawOval(avatar.skin, Offset(w * 0.27f, h * 0.40f), Size(w * 0.075f, h * 0.13f))
+        drawOval(avatar.skin, Offset(w * 0.655f, h * 0.40f), Size(w * 0.075f, h * 0.13f))
+
+        val jawWidth = when (avatar.faceShape) {
+            1 -> 0.150f
+            2 -> 0.142f
+            3 -> 0.130f
+            else -> 0.125f
+        }
+        val face = Path().apply {
+            moveTo(w * 0.29f, h * 0.30f)
+            cubicTo(w * 0.32f, h * 0.17f, w * 0.68f, h * 0.17f, w * 0.71f, h * 0.30f)
+            lineTo(w * (0.50f + jawWidth), h * 0.51f)
+            cubicTo(w * (0.50f + jawWidth * 0.78f), h * 0.62f, w * 0.56f, h * 0.67f, w * 0.50f, h * 0.68f)
+            cubicTo(w * 0.44f, h * 0.67f, w * (0.50f - jawWidth * 0.78f), h * 0.62f, w * (0.50f - jawWidth), h * 0.51f)
+            close()
+        }
+        drawPath(face, brush = Brush.verticalGradient(listOf(skinLight, avatar.skin, skinShade), startY = h * 0.22f, endY = h * 0.70f))
+        drawOval(Color.White.copy(alpha = 0.075f), Offset(w * 0.37f, h * 0.29f), Size(w * 0.24f, h * 0.27f))
+        drawOval(skinShade.copy(alpha = 0.12f), Offset(w * 0.32f, h * 0.49f), Size(w * 0.12f, h * 0.12f))
+        drawOval(skinShade.copy(alpha = 0.12f), Offset(w * 0.56f, h * 0.49f), Size(w * 0.12f, h * 0.12f))
+
+        // Soft facial contour lighting adds dimension while preserving the saved face identity.
+        drawOval(skinLight.copy(alpha = 0.12f), Offset(w * 0.345f, h * 0.335f), Size(w * 0.075f, h * 0.24f))
+        drawOval(skinShade.copy(alpha = 0.10f), Offset(w * 0.585f, h * 0.365f), Size(w * 0.055f, h * 0.22f))
+        drawPath(Path().apply {
+            moveTo(w * 0.315f, h * 0.47f)
+            cubicTo(w * 0.325f, h * 0.57f, w * 0.39f, h * 0.635f, w * 0.50f, h * 0.65f)
+            cubicTo(w * 0.61f, h * 0.635f, w * 0.675f, h * 0.57f, w * 0.685f, h * 0.47f)
+        }, skinShade.copy(alpha = 0.16f), style = Stroke(width = w * 0.008f))
+        // Hairline and fringe vary by the saved avatar choice.
+        when (avatar.hairStyle) {
+            0 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.27f, h * 0.38f)
+                    cubicTo(w * 0.24f, h * 0.14f, w * 0.40f, h * 0.08f, w * 0.54f, h * 0.12f)
+                    cubicTo(w * 0.72f, h * 0.12f, w * 0.77f, h * 0.25f, w * 0.70f, h * 0.40f)
+                    cubicTo(w * 0.64f, h * 0.31f, w * 0.58f, h * 0.28f, w * 0.50f, h * 0.30f)
+                    cubicTo(w * 0.41f, h * 0.31f, w * 0.34f, h * 0.35f, w * 0.27f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            1 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.27f, h * 0.40f)
+                    cubicTo(w * 0.23f, h * 0.14f, w * 0.40f, h * 0.08f, w * 0.55f, h * 0.12f)
+                    cubicTo(w * 0.74f, h * 0.15f, w * 0.76f, h * 0.31f, w * 0.70f, h * 0.40f)
+                    cubicTo(w * 0.61f, h * 0.30f, w * 0.60f, h * 0.22f, w * 0.54f, h * 0.21f)
+                    cubicTo(w * 0.47f, h * 0.31f, w * 0.37f, h * 0.32f, w * 0.27f, h * 0.40f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            2 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.28f, h * 0.39f)
+                    cubicTo(w * 0.27f, h * 0.15f, w * 0.40f, h * 0.10f, w * 0.52f, h * 0.12f)
+                    cubicTo(w * 0.69f, h * 0.11f, w * 0.75f, h * 0.25f, w * 0.71f, h * 0.40f)
+                    cubicTo(w * 0.63f, h * 0.30f, w * 0.57f, h * 0.28f, w * 0.50f, h * 0.29f)
+                    cubicTo(w * 0.40f, h * 0.29f, w * 0.34f, h * 0.34f, w * 0.28f, h * 0.39f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+                for (i in 0..5) {
+                    val x = w * (0.30f + i * 0.075f)
+                    drawLine(hairHighlight, Offset(x, h * 0.20f), Offset(x + w * 0.025f, h * 0.32f), strokeWidth = w * 0.012f)
+                }
+            }
+            4 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.25f, h * 0.38f)
+                    cubicTo(w * 0.22f, h * 0.15f, w * 0.38f, h * 0.07f, w * 0.55f, h * 0.11f)
+                    cubicTo(w * 0.75f, h * 0.13f, w * 0.78f, h * 0.27f, w * 0.69f, h * 0.39f)
+                    cubicTo(w * 0.60f, h * 0.29f, w * 0.47f, h * 0.28f, w * 0.25f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            5 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.25f, h * 0.39f)
+                    cubicTo(w * 0.22f, h * 0.14f, w * 0.38f, h * 0.08f, w * 0.53f, h * 0.11f)
+                    cubicTo(w * 0.72f, h * 0.12f, w * 0.77f, h * 0.28f, w * 0.70f, h * 0.40f)
+                    cubicTo(w * 0.63f, h * 0.29f, w * 0.59f, h * 0.27f, w * 0.50f, h * 0.29f)
+                    cubicTo(w * 0.40f, h * 0.30f, w * 0.32f, h * 0.34f, w * 0.25f, h * 0.39f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+                for (i in 0..4) {
+                    val x = w * (0.34f + i * 0.07f)
+                    drawArc(hairHighlight, 190f, 95f, false, Offset(x, h * 0.19f), Size(w * 0.05f, h * 0.09f), style = Stroke(width = w * 0.008f))
+                }
+            }
+            6 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.24f, h * 0.40f)
+                    cubicTo(w * 0.22f, h * 0.17f, w * 0.39f, h * 0.08f, w * 0.53f, h * 0.12f)
+                    cubicTo(w * 0.72f, h * 0.11f, w * 0.78f, h * 0.26f, w * 0.72f, h * 0.41f)
+                    cubicTo(w * 0.63f, h * 0.29f, w * 0.40f, h * 0.29f, w * 0.24f, h * 0.40f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            7 -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.27f, h * 0.38f)
+                    cubicTo(w * 0.24f, h * 0.15f, w * 0.41f, h * 0.09f, w * 0.55f, h * 0.12f)
+                    cubicTo(w * 0.73f, h * 0.14f, w * 0.77f, h * 0.25f, w * 0.69f, h * 0.38f)
+                    cubicTo(w * 0.61f, h * 0.29f, w * 0.43f, h * 0.29f, w * 0.27f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            else -> {
+                val fringe = Path().apply {
+                    moveTo(w * 0.29f, h * 0.38f)
+                    cubicTo(w * 0.27f, h * 0.17f, w * 0.40f, h * 0.11f, w * 0.51f, h * 0.13f)
+                    cubicTo(w * 0.66f, h * 0.11f, w * 0.74f, h * 0.22f, w * 0.71f, h * 0.38f)
+                    cubicTo(w * 0.61f, h * 0.29f, w * 0.42f, h * 0.30f, w * 0.29f, h * 0.38f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+        }
+
+        // Character-specific hair accents create visibly different silhouettes at avatar size.
+        when (avatar.hairStyle) {
+            1 -> {
+                // Long, softly tapered side locks.
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.255f, h * 0.34f)
+                        cubicTo(w * 0.22f, h * 0.49f, w * 0.22f, h * 0.66f, w * 0.18f, h * 0.77f)
+                        quadraticTo(w * 0.30f, h * 0.74f, w * 0.32f, h * 0.57f)
+                        close()
+                    },
+                    avatar.hair
+                )
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.745f, h * 0.34f)
+                        cubicTo(w * 0.78f, h * 0.49f, w * 0.78f, h * 0.66f, w * 0.82f, h * 0.77f)
+                        quadraticTo(w * 0.70f, h * 0.74f, w * 0.68f, h * 0.57f)
+                        close()
+                    },
+                    avatar.hair
+                )
+            }
+            2 -> {
+                // Small overlapping coils, kept inside the crown so they read as natural texture.
+                for (i in 0..6) {
+                    val x = w * (0.29f + i * 0.07f)
+                    val y = if (i % 2 == 0) h * 0.16f else h * 0.115f
+                    drawCircle(avatar.hair, w * 0.047f, Offset(x, y))
+                    drawArc(
+                        hairHighlight,
+                        startAngle = 205f,
+                        sweepAngle = 105f,
+                        useCenter = false,
+                        topLeft = Offset(x - w * 0.034f, y - w * 0.034f),
+                        size = Size(w * 0.068f, w * 0.068f),
+                        style = Stroke(width = w * 0.008f)
+                    )
+                }
+            }
+            3 -> {
+                // A gathered crown bun and a refined hairline.
+                drawCircle(avatar.hair, w * 0.105f, Offset(w * 0.57f, h * 0.075f))
+                drawCircle(hairHighlight, w * 0.052f, Offset(w * 0.55f, h * 0.045f))
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.29f, h * 0.37f)
+                        quadraticTo(w * 0.40f, h * 0.28f, w * 0.50f, h * 0.30f)
+                        quadraticTo(w * 0.61f, h * 0.27f, w * 0.71f, h * 0.37f)
+                    },
+                    hairHighlight.copy(alpha = 0.85f),
+                    style = Stroke(width = w * 0.012f)
+                )
+            }
+            else -> {
+                // A side-swept part and soft highlight on the short style.
+                drawPath(
+                    Path().apply {
+                        moveTo(w * 0.35f, h * 0.19f)
+                        cubicTo(w * 0.43f, h * 0.13f, w * 0.55f, h * 0.13f, w * 0.65f, h * 0.20f)
+                    },
+                    hairHighlight,
+                    style = Stroke(width = w * 0.012f)
+                )
+            }
+        }
+
+        // Individually art-directed hairline accents for the expanded eight-style set.
+        when (avatar.hairStyle) {
+            4 -> {
+                drawPath(Path().apply { moveTo(w * 0.31f, h * 0.19f); quadraticTo(w * 0.47f, h * 0.12f, w * 0.68f, h * 0.22f) }, hairHighlight, style = Stroke(width = w * 0.012f))
+            }
+            5 -> {
+                for (i in 0..5) {
+                    val x = w * (0.30f + i * 0.075f)
+                    drawCircle(hairHighlight, w * 0.018f, Offset(x, h * 0.13f + (i % 2) * h * 0.018f))
+                }
+            }
+            6 -> {
+                for (i in 0..5) {
+                    val x = w * (0.28f + i * 0.075f)
+                    drawArc(hairHighlight, 190f, 135f, false, Offset(x, h * 0.12f), Size(w * 0.06f, h * 0.08f), style = Stroke(width = w * 0.009f))
+                }
+            }
+            7 -> {
+                drawPath(Path().apply { moveTo(w * 0.33f, h * 0.18f); cubicTo(w * 0.45f, h * 0.10f, w * 0.57f, h * 0.12f, w * 0.68f, h * 0.20f) }, hairHighlight, style = Stroke(width = w * 0.014f))
+            }
+        }
+
+        // Quiet, carefully placed facial details keep the portraits mature and readable.
+        val eyeHalfHeight = h * (when (avatar.eyeShape) { 1 -> 0.040f; 2 -> 0.029f; else -> 0.035f }) * eyeOpen
+        val eyeTilt = when (avatar.eyeShape) {
+            1 -> -h * 0.0045f
+            2 -> h * 0.0035f
+            else -> 0f
+        }
+        val leftEye = Path().apply {
+            moveTo(w * 0.385f, h * 0.435f)
+            cubicTo(w * 0.405f, h * 0.435f - eyeHalfHeight + eyeTilt, w * 0.455f, h * 0.435f - eyeHalfHeight - eyeTilt, w * 0.475f, h * 0.435f)
+            cubicTo(w * 0.455f, h * 0.435f + eyeHalfHeight, w * 0.405f, h * 0.435f + eyeHalfHeight, w * 0.385f, h * 0.435f)
+            close()
+        }
+        val rightEye = Path().apply {
+            moveTo(w * 0.525f, h * 0.435f)
+            cubicTo(w * 0.545f, h * 0.435f - eyeHalfHeight - eyeTilt, w * 0.595f, h * 0.435f - eyeHalfHeight + eyeTilt, w * 0.615f, h * 0.435f)
+            cubicTo(w * 0.595f, h * 0.435f + eyeHalfHeight, w * 0.545f, h * 0.435f + eyeHalfHeight, w * 0.525f, h * 0.435f)
+            close()
+        }
+        if (eyeOpen > 0.08f) {
+            drawPath(leftEye, Color(0xFFFFF5EA))
+            drawPath(rightEye, Color(0xFFFFF5EA))
+        } else {
+            // A fully closed lid line makes the blink read clearly instead of leaving pin-dot eyes.
+            val closedLid = Path().apply {
+                moveTo(w * 0.385f, h * 0.435f)
+                quadraticTo(w * 0.43f, h * 0.448f, w * 0.475f, h * 0.435f)
+                moveTo(w * 0.525f, h * 0.435f)
+                quadraticTo(w * 0.57f, h * 0.448f, w * 0.615f, h * 0.435f)
+            }
+            drawPath(closedLid, Color(0xFF49352F), style = Stroke(width = w * 0.012f))
+        }
+        val irisSize = if (avatar.eyeShape == 1) 0.017f else 0.015f
+        drawCircle(eyeColor, w * irisSize * eyeOpen, Offset(w * 0.438f + gazeOffset, h * 0.436f))
+        drawCircle(eyeColor, w * irisSize * eyeOpen, Offset(w * 0.562f + gazeOffset, h * 0.436f))
+        if (eyeOpen > 0.18f) {
+            // Two tiny catchlights give the eyes depth; upper lids keep them from reading as dots.
+            drawCircle(Color.White.copy(alpha = 0.96f), w * 0.0065f * eyeOpen, Offset(w * 0.442f + gazeOffset, h * 0.429f))
+            drawCircle(Color.White.copy(alpha = 0.96f), w * 0.0065f * eyeOpen, Offset(w * 0.566f + gazeOffset, h * 0.429f))
+            val lid = Color(0xFF49352F).copy(alpha = 0.48f)
+            drawPath(Path().apply {
+                moveTo(w * 0.382f, h * 0.432f)
+                quadraticTo(w * 0.43f, h * (0.405f - expression * 0.004f), w * 0.478f, h * 0.432f)
+                moveTo(w * 0.522f, h * 0.432f)
+                quadraticTo(w * 0.57f, h * (0.405f - expression * 0.004f), w * 0.618f, h * 0.432f)
+            }, lid, style = Stroke(width = w * 0.006f))
+        }
+
+        // Fine upper lashes and warm lower-lid shading improve eye definition at profile size.
+        val lash = avatar.hair.copy(alpha = 0.72f)
+        drawPath(Path().apply {
+            moveTo(w * 0.382f, h * 0.432f); quadraticTo(w * 0.43f, h * 0.397f, w * 0.478f, h * 0.432f)
+            moveTo(w * 0.522f, h * 0.432f); quadraticTo(w * 0.57f, h * 0.397f, w * 0.618f, h * 0.432f)
+        }, lash, style = Stroke(width = w * 0.009f))
+        for (i in 0..2) {
+            val dx = w * (0.397f + i * 0.018f)
+            drawLine(lash, Offset(dx, h * 0.421f), Offset(dx - w * 0.006f, h * 0.409f), w * 0.0045f)
+            val rx = w * (0.603f - i * 0.018f)
+            drawLine(lash, Offset(rx, h * 0.421f), Offset(rx + w * 0.006f, h * 0.409f), w * 0.0045f)
+        }
+        drawPath(Path().apply {
+            moveTo(w * 0.395f, h * 0.463f); quadraticTo(w * 0.43f, h * 0.474f, w * 0.465f, h * 0.463f)
+            moveTo(w * 0.535f, h * 0.463f); quadraticTo(w * 0.57f, h * 0.474f, w * 0.605f, h * 0.463f)
+        }, skinShade.copy(alpha = 0.22f), style = Stroke(width = w * 0.005f))
+        // Small, distinct accessories are rendered as part of the portrait, not emoji overlays.
+        when (avatar.accessory) {
+            1 -> {
+                drawCircle(Color(0xFFE9C77C), w * 0.019f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFE9C77C), w * 0.019f, Offset(w * 0.715f, h * 0.55f))
+            }
+            2 -> {
+                drawCircle(Color(0xFFD9B8F4), w * 0.022f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFD9B8F4), w * 0.022f, Offset(w * 0.715f, h * 0.55f))
+            }
+            3 -> {
+                drawCircle(Color(0xFFE8C98D), w * 0.013f, Offset(w * 0.50f, h * 0.565f))
+                drawCircle(Color(0xFFB9E0DC), w * 0.009f, Offset(w * 0.50f, h * 0.565f))
+            }
+            4 -> {
+                drawPath(Path().apply { moveTo(w * 0.47f, h * 0.075f); quadraticTo(w * 0.50f, h * 0.04f, w * 0.53f, h * 0.075f) }, Color(0xFFE7C477), style = Stroke(width = w * 0.018f))
+            }
+            5 -> {
+                drawCircle(Color(0xFFE5C17D), w * 0.016f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFE5C17D), w * 0.016f, Offset(w * 0.715f, h * 0.55f))
+                drawLine(Color(0xFFE5C17D), Offset(w * 0.285f, h * 0.55f), Offset(w * 0.285f, h * 0.59f), w * 0.006f)
+                drawLine(Color(0xFFE5C17D), Offset(w * 0.715f, h * 0.55f), Offset(w * 0.715f, h * 0.59f), w * 0.006f)
+            }
+            6 -> {
+                drawCircle(Color(0xFFE8B7C9), w * 0.021f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFE8B7C9), w * 0.021f, Offset(w * 0.715f, h * 0.55f))
+            }
+            7 -> {
+                drawCircle(Color(0xFFB8D2B6), w * 0.015f, Offset(w * 0.285f, h * 0.55f))
+                drawCircle(Color(0xFFB8D2B6), w * 0.015f, Offset(w * 0.715f, h * 0.55f))
+            }
+            8 -> {
+                drawCircle(Color(0xFFE9C77C), w * 0.016f, Offset(w * 0.50f, h * 0.56f))
+            }
+        }
+
+        // Slightly different brow shapes stop the set from feeling like one face recoloured.
+        val browLift = (when (avatar.id) {
+            "aurora" -> 0.374f
+            "spark" -> 0.382f
+            "wave" -> 0.389f
+            "sun" -> 0.378f
+            "orbit" -> 0.370f
+            "bloom" -> 0.386f
+            "leaf" -> 0.392f
+            else -> 0.376f
+        }) - expression * 0.006f
+        val brows = Path().apply {
+            moveTo(w * 0.38f, h * 0.405f)
+            quadraticTo(w * 0.43f, h * browLift, w * 0.48f, h * 0.405f)
+            moveTo(w * 0.52f, h * 0.405f)
+            quadraticTo(w * 0.57f, h * browLift, w * 0.62f, h * 0.405f)
+        }
+        drawPath(brows, avatar.hair.copy(alpha = 0.88f), style = Stroke(width = w * 0.014f))
+        val nose = Path().apply {
+            moveTo(w * 0.50f, h * 0.445f)
+            quadraticTo(w * 0.485f, h * 0.49f, w * 0.50f, h * 0.50f)
+        }
+        drawPath(nose, skinShade.copy(alpha = 0.72f), style = Stroke(width = w * 0.009f))
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.505f, h * 0.454f)
+                quadraticTo(w * 0.512f, h * 0.478f, w * 0.505f, h * 0.490f)
+            },
+            skinLight.copy(alpha = 0.52f),
+            style = Stroke(width = w * 0.008f)
+        )
+        drawLine(skinShade.copy(alpha = 0.65f), Offset(w * 0.485f, h * 0.505f), Offset(w * 0.50f, h * 0.508f), strokeWidth = w * 0.006f)
+        // Warmth gently rises with the smile, making the expression reach the whole face.
+        drawOval(cheekTint.copy(alpha = cheekWarmth), Offset(w * 0.345f, h * (0.485f - expression * 0.004f)), Size(w * 0.085f, h * 0.045f))
+        drawOval(cheekTint.copy(alpha = cheekWarmth), Offset(w * 0.57f, h * (0.485f - expression * 0.004f)), Size(w * 0.085f, h * 0.045f))
+        // A few delicate freckles give selected faces their own recognisable character.
+        if (avatar.id == "wave" || avatar.id == "leaf") {
+            for (i in 0..2) {
+                val x = w * (0.385f + i * 0.025f)
+                val y = h * (0.505f + (i % 2) * 0.008f)
+                drawCircle(skinShade.copy(alpha = 0.24f), w * 0.0032f, Offset(x, y))
+                drawCircle(skinShade.copy(alpha = 0.24f), w * 0.0032f, Offset(w - x, y))
+            }
+        }
+        val smileDepth = when (avatar.faceShape) {
+            1 -> 0.558f
+            2 -> 0.548f
+            3 -> 0.551f
+            else -> 0.553f
+        }
+        // A soft, changing expression replaces the fixed painted-on smile.
+        val smile = Path().apply {
+            val left = 0.50f - smileHalfWidth
+            val right = 0.50f + smileHalfWidth
+            val smileY = smileDepth - expression * 0.018f
+            moveTo(w * left, h * 0.542f)
+            cubicTo(w * (left + 0.020f), h * (0.548f + breath * 0.002f), w * 0.472f, h * smileY, w * 0.50f, h * smileY)
+            cubicTo(w * 0.528f, h * smileY, w * (right - 0.020f), h * (0.548f + breath * 0.002f), w * right, h * 0.542f)
+        }
+        drawPath(smile, Color(0xFF82434A).copy(alpha = 0.94f), style = Stroke(width = w * 0.014f))
+        drawPath(
+            Path().apply {
+                moveTo(w * (0.50f - smileHalfWidth * 0.72f), h * 0.548f)
+                quadraticTo(w * 0.50f, h * (0.565f - expression * 0.012f), w * (0.50f + smileHalfWidth * 0.72f), h * 0.548f)
+            },
+            Color(0xFFB96C70).copy(alpha = 0.30f + expression * 0.12f),
+            style = Stroke(width = w * 0.008f)
+        )
+        // Softly filled lips give the smile more shape than a single outline.
+        drawPath(Path().apply {
+            moveTo(w * (0.50f - smileHalfWidth), h * 0.543f)
+            cubicTo(w * 0.465f, h * 0.535f, w * 0.482f, h * 0.531f, w * 0.50f, h * 0.538f)
+            cubicTo(w * 0.518f, h * 0.531f, w * 0.535f, h * 0.535f, w * (0.50f + smileHalfWidth), h * 0.543f)
+            cubicTo(w * 0.526f, h * 0.563f, w * 0.474f, h * 0.563f, w * (0.50f - smileHalfWidth), h * 0.543f)
+            close()
+        }, Color(0xFF9C555B).copy(alpha = 0.26f + expression * 0.10f))
+        drawPath(Path().apply { moveTo(w * 0.477f, h * 0.548f); quadraticTo(w * 0.50f, h * 0.553f, w * 0.523f, h * 0.548f) }, Color(0xFFFFD6C9).copy(alpha = 0.55f), style = Stroke(width = w * 0.004f))
+        // Natural smile creases, almost invisible at small sizes.
+        drawPath(Path().apply {
+            moveTo(w * 0.432f, h * 0.536f)
+            quadraticTo(w * 0.442f, h * 0.548f, w * 0.451f, h * 0.550f)
+            moveTo(w * 0.549f, h * 0.550f)
+            quadraticTo(w * 0.558f, h * 0.548f, w * 0.568f, h * 0.536f)
+        }, skinShade.copy(alpha = 0.34f), style = Stroke(width = w * 0.005f))
+        // Smile dimples are deliberately subtle and only appear on selected personalities.
+        if (avatar.id == "aurora" || avatar.id == "bloom" || avatar.id == "star") {
+            val dimpleAlpha = 0.12f + expression * 0.12f
+            drawCircle(skinShade.copy(alpha = dimpleAlpha), w * 0.0045f, Offset(w * (0.50f - smileHalfWidth * 0.96f), h * 0.544f))
+            drawCircle(skinShade.copy(alpha = dimpleAlpha), w * 0.0045f, Offset(w * (0.50f + smileHalfWidth * 0.96f), h * 0.544f))
+        }
+
+        // A soft highlight and small accessories add personality without clutter.
+        drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.35f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
+        drawOval(Color.White.copy(alpha = 0.08f), Offset(w * 0.58f, h * 0.49f), Size(w * 0.07f, h * 0.04f))
+        if (avatar.hairStyle == 1 || avatar.hairStyle == 3) {
+            drawCircle(Color(0xFFFFD36A), w * 0.018f, Offset(w * 0.285f, h * 0.55f))
+            drawCircle(Color(0xFFFFD36A), w * 0.018f, Offset(w * 0.715f, h * 0.55f))
+        }
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.36f, h * 0.77f)
+                quadraticTo(w * 0.50f, h * 0.83f, w * 0.64f, h * 0.77f)
+            },
+            Color.White.copy(alpha = 0.14f),
+            style = Stroke(width = w * 0.009f)
+        )
+        // Restrained champagne-gold rim ties the portrait back to NeaRer's royal identity.
+        drawCircle(
+            color = Color(0x55E6C779),
+            radius = w * 0.491f,
+            center = Offset(w * 0.5f, h * 0.5f),
+            style = Stroke(width = w * 0.006f)
         )
     }
 }
+
+internal data class NeaRerOnboardingQuestion(
+    val id: String,
+    val prompt: String,
+    val options: List<String>,
+    val emoji: String
+)
+
+internal data class NeaRerOnboardingPosition(val page: Int, val questionIndex: Int)
+
+internal fun moveNeaRerOnboardingBack(position: NeaRerOnboardingPosition): NeaRerOnboardingPosition =
+    if (position.page == 2 && position.questionIndex > 0) {
+        position.copy(questionIndex = position.questionIndex - 1)
+    } else if (position.page > 0) {
+        position.copy(page = position.page - 1)
+    } else {
+        position
+    }
+
+internal fun moveNeaRerOnboardingNext(
+    position: NeaRerOnboardingPosition,
+    questionCount: Int
+): NeaRerOnboardingPosition = when {
+    position.page == 2 && position.questionIndex < questionCount - 1 ->
+        position.copy(questionIndex = position.questionIndex + 1)
+    position.page < 5 -> position.copy(page = position.page + 1)
+    else -> position
+}
+
+internal fun skipNeaRerOnboardingQuestion(
+    position: NeaRerOnboardingPosition,
+    questionCount: Int
+): NeaRerOnboardingPosition = if (position.questionIndex < questionCount - 1) {
+    position.copy(questionIndex = position.questionIndex + 1)
+} else {
+    position.copy(page = 3)
+}
+
+internal fun skipAllNeaRerOnboardingQuestions(position: NeaRerOnboardingPosition): NeaRerOnboardingPosition =
+    position.copy(page = 3)
+
+internal fun normalizeNeaRerDisplayName(rawName: String): String =
+    rawName.trim().replace(Regex("[\\r\\n|]"), " ").replace(Regex("\\s+"), " ").take(24)
+
+internal fun updateNeaRerOnboardingSelection(
+    questionId: String,
+    selectedOptions: Set<String>,
+    option: String
+): Set<String> = if (questionId == "interests") {
+    if (option in selectedOptions) selectedOptions - option else selectedOptions + option
+} else {
+    if (option in selectedOptions) emptySet() else setOf(option)
+}
+
+internal val NeaRerOnboardingQuestions = listOf(
+    NeaRerOnboardingQuestion("personality", "Which words feel like you?", listOf("Calm", "Adventurous", "Creative", "Funny", "Thoughtful", "A little of everything"), "😊"),
+    NeaRerOnboardingQuestion("reason", "What would you love to do here?", listOf("Chat with friends", "Share files", "Meet people", "Join groups", "Play games", "A bit of everything"), "💬"),
+    NeaRerOnboardingQuestion("interests", "What do you enjoy?", listOf("Music", "Technology", "Sports", "Art", "Learning", "Movies"), "🎨"),
+    NeaRerOnboardingQuestion("values", "What matters most to you?", listOf("Privacy", "Real friendship", "Creativity", "Community", "Freedom", "Keeping things simple"), "💛"),
+    NeaRerOnboardingQuestion("free_time", "What do you like doing in your free time?", listOf("Listening to music", "Reading", "Gaming", "Creating things", "Exploring", "Relaxing"), "🌟"),
+    NeaRerOnboardingQuestion("welcome", "How should NeaRer feel when you use it?", listOf("Warm and friendly", "Simple and quiet", "Fun and lively", "Surprise me"), "👋")
+)
 
 @Composable
 internal fun NeaRerOnboarding(
