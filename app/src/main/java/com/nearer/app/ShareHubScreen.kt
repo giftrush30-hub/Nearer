@@ -190,6 +190,11 @@ internal fun NeaRerShareHub(
     transferProgress: Float,
     transferStatus: String,
     transferIsIncoming: Boolean,
+    transferCurrentBytes: Long,
+    transferTotalBytes: Long,
+    transferCurrentRate: Long,
+    transferAverageRate: Long,
+    transferPeakRate: Long,
     transferPaused: Boolean,
     canPauseTransfer: Boolean,
     canResumeTransfer: Boolean,
@@ -232,6 +237,11 @@ internal fun NeaRerShareHub(
                 transferProgress = transferProgress,
                 transferStatus = transferStatus,
                 transferIsIncoming = transferIsIncoming,
+                transferCurrentBytes = transferCurrentBytes,
+                transferTotalBytes = transferTotalBytes,
+                transferCurrentRate = transferCurrentRate,
+                transferAverageRate = transferAverageRate,
+                transferPeakRate = transferPeakRate,
                 receivedFileCount = receivedFiles.size,
                 onOpenReceivedFiles = onOpenReceivedFiles,
                 onStartNearbySearch = onStartNearbySearch,
@@ -596,6 +606,11 @@ internal fun NeaRerShareHub(
                 progress = transferProgress,
                 status = transferStatus,
                 incoming = transferIsIncoming,
+                transferredBytes = transferCurrentBytes,
+                totalBytes = transferTotalBytes,
+                currentBytesPerSecond = transferCurrentRate,
+                averageBytesPerSecond = transferAverageRate,
+                peakBytesPerSecond = transferPeakRate,
                 paused = transferPaused,
                 canPause = canPauseTransfer,
                 canResume = canResumeTransfer,
@@ -984,6 +999,11 @@ private fun ShareReceiveWorkspace(
     transferProgress: Float,
     transferStatus: String,
     transferIsIncoming: Boolean,
+    transferCurrentBytes: Long,
+    transferTotalBytes: Long,
+    transferCurrentRate: Long,
+    transferAverageRate: Long,
+    transferPeakRate: Long,
     receivedFileCount: Int,
     onOpenReceivedFiles: () -> Unit,
     onStartNearbySearch: () -> Unit,
@@ -1057,6 +1077,15 @@ private fun ShareReceiveWorkspace(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("RECEIVING NOW", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(activeTransferName, color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    ShareLiveSpeedPanel(
+                        currentBytesPerSecond = transferCurrentRate,
+                        averageBytesPerSecond = transferAverageRate,
+                        peakBytesPerSecond = transferPeakRate,
+                        transferredBytes = transferCurrentBytes,
+                        totalBytes = transferTotalBytes,
+                        progress = transferProgress,
+                        incoming = true
+                    )
                     LinearProgressIndicator(
                         progress = { transferProgress.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
@@ -1258,12 +1287,127 @@ private fun ShareCategoryIcon(symbol: String) {
     }
 }
 
+
+@Composable
+private fun ShareLiveSpeedPanel(
+    currentBytesPerSecond: Long,
+    averageBytesPerSecond: Long,
+    peakBytesPerSecond: Long,
+    transferredBytes: Long,
+    totalBytes: Long,
+    progress: Float,
+    incoming: Boolean
+) {
+    val history = remember { androidx.compose.runtime.mutableStateListOf<Float>() }
+    androidx.compose.runtime.LaunchedEffect(currentBytesPerSecond) {
+        history.add(currentBytesPerSecond.coerceAtLeast(0L).toFloat())
+        while (history.size > 32) history.removeAt(0)
+    }
+    val remaining = (totalBytes - transferredBytes).coerceAtLeast(0L)
+    val etaSeconds = if (currentBytesPerSecond > 0L && totalBytes > 0L) {
+        (remaining / currentBytesPerSecond).coerceAtLeast(0L)
+    } else -1L
+    val timeLabel = when {
+        etaSeconds < 0L -> "Calculating…"
+        etaSeconds >= 3600L -> "${etaSeconds / 3600}h ${(etaSeconds % 3600) / 60}m left"
+        etaSeconds >= 60L -> "${etaSeconds / 60}m ${etaSeconds % 60}s left"
+        else -> "${etaSeconds}s left"
+    }
+    Surface(
+        color = ShareMidnight.copy(alpha = 0.78f),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("LIVE TRANSFER SPEED", color = ShareGold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            if (currentBytesPerSecond >= 1_000_000L) String.format(java.util.Locale.US, "%.2f", currentBytesPerSecond / 1_000_000.0)
+                            else if (currentBytesPerSecond >= 1_000L) String.format(java.util.Locale.US, "%.0f", currentBytesPerSecond / 1_000.0)
+                            else "0",
+                            color = if (incoming) ShareMint else ShareGold,
+                            fontSize = 29.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(if (currentBytesPerSecond >= 1_000_000L) "MB/s" else if (currentBytesPerSecond >= 1_000L) "KB/s" else "MB/s", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("TIME LEFT", color = ShareMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(timeLabel, color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Canvas(Modifier.fillMaxWidth().height(42.dp)) {
+                if (history.size > 1) {
+                    val maxRate = (history.maxOrNull() ?: 1f).coerceAtLeast(1f)
+                    val step = size.width / (history.size - 1).toFloat()
+                    val points = history.mapIndexed { index, rate ->
+                        Offset(index * step, size.height - (rate / maxRate) * (size.height * 0.86f) - size.height * 0.06f)
+                    }
+                    for (i in 0 until points.lastIndex) {
+                        drawLine(
+                            color = if (incoming) ShareMint else ShareGold,
+                            start = points[i],
+                            end = points[i + 1],
+                            strokeWidth = 2.5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("AVERAGE", color = ShareMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(formatShareRate(averageBytesPerSecond), color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("PEAK", color = ShareMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(formatShareRate(peakBytesPerSecond), color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("TRANSFERRED", color = ShareMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(formatShareDashboardBytes(transferredBytes), color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("TOTAL FILE SIZE", color = ShareMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(if (totalBytes > 0L) formatShareDashboardBytes(totalBytes) else "Calculating…", color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (totalBytes > 0L) {
+                Text("${(progress.coerceIn(0f, 1f) * 100f).toInt()}% complete", color = ShareMuted, fontSize = 9.sp)
+            }
+        }
+    }
+}
+
+private fun formatShareRate(bytesPerSecond: Long): String = when {
+    bytesPerSecond >= 1_000_000L -> String.format(java.util.Locale.US, "%.2f MB/s", bytesPerSecond / 1_000_000.0)
+    bytesPerSecond >= 1_000L -> String.format(java.util.Locale.US, "%.0f KB/s", bytesPerSecond / 1_000.0)
+    else -> "Starting…"
+}
+
+private fun formatShareDashboardBytes(bytes: Long): String = when {
+    bytes >= 1_000_000_000L -> String.format(java.util.Locale.US, "%.2f GB", bytes / 1_000_000_000.0)
+    bytes >= 1_000_000L -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)
+    bytes >= 1_000L -> String.format(java.util.Locale.US, "%.0f KB", bytes / 1_000.0)
+    else -> "${bytes.coerceAtLeast(0L)} B"
+}
+
 @Composable
 internal fun ShareTransferProgressCard(
     fileName: String,
     progress: Float,
     status: String,
     incoming: Boolean,
+    transferredBytes: Long,
+    totalBytes: Long,
+    currentBytesPerSecond: Long,
+    averageBytesPerSecond: Long,
+    peakBytesPerSecond: Long,
     paused: Boolean,
     canPause: Boolean,
     canResume: Boolean,
@@ -1313,6 +1457,15 @@ internal fun ShareTransferProgressCard(
                 trackColor = ShareMidnight
             )
             ShareTransferFlowAnimation(incoming = incoming, active = !paused && progress < 1f && !status.contains("saved", ignoreCase = true) && !status.contains("failed", ignoreCase = true) && !status.contains("not sent", ignoreCase = true) && !status.contains("lost", ignoreCase = true) && !status.contains("stopped", ignoreCase = true))
+            ShareLiveSpeedPanel(
+                currentBytesPerSecond = currentBytesPerSecond,
+                averageBytesPerSecond = averageBytesPerSecond,
+                peakBytesPerSecond = peakBytesPerSecond,
+                transferredBytes = transferredBytes,
+                totalBytes = totalBytes,
+                progress = animatedProgress,
+                incoming = incoming
+            )
             Text(
                 when {
                     paused -> "Your saved progress is safe. Continue when you are ready."
