@@ -1,0 +1,374 @@
+package com.nearer.app
+
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+private data class OnlineChatMessage(
+    val id: String,
+    val sender: String,
+    val text: String,
+    val voiceUrl: String?,
+    val durationSeconds: Int,
+    val mine: Boolean
+)
+
+@Composable
+internal fun OnlineChatsScreen(
+    onOpenHome: () -> Unit,
+    onNearbyChats: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val token = remember(context) { NeaRerOnlineSessionStore(context).readToken() }
+    var conversations by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var contacts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var messages by remember { mutableStateOf<List<OnlineChatMessage>>(emptyList()) }
+    var selectedConversationId by remember { mutableStateOf<String?>(null) }
+    var selectedConversationTitle by remember { mutableStateOf("Online chat") }
+    var searchText by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    suspend fun loadConversations() {
+        val activeToken = token ?: return
+        try {
+            val response = GiftRushOnlineApi.getConversations(activeToken)
+            conversations = response.optJSONArray("conversations").toObjectList()
+            notice = if (conversations.isEmpty()) "No online conversations yet. Search for a GiftRush member to start one." else ""
+        } catch (error: Exception) {
+            notice = error.message ?: "Could not load your online conversations."
+        }
+    }
+
+    suspend fun loadContacts(query: String) {
+        val activeToken = token ?: return
+        try {
+            val response = GiftRushOnlineApi.getOnlineContacts(activeToken, query)
+            contacts = response.optJSONArray("contacts").toObjectList()
+            if (contacts.isEmpty()) notice = "No matching GiftRush members were found."
+        } catch (error: Exception) {
+            notice = error.message ?: "Could not search online members."
+        }
+    }
+
+    suspend fun loadMessages(conversationId: String) {
+        val activeToken = token ?: return
+        try {
+            val response = GiftRushOnlineApi.getConversation(activeToken, conversationId)
+            val rows = response.optJSONArray("messages").toObjectList()
+            messages = rows.mapNotNull { row ->
+                val raw = row.optString("message")
+                val rich = runCatching { JSONObject(raw) }.getOrNull()
+                val voice = rich?.optJSONObject("voiceNote")
+                val plainText = rich?.optString("text").orEmpty().ifBlank {
+                    if (voice == null) raw else ""
+                }
+                if (plainText.isBlank() && voice?.optString("url").isNullOrBlank()) return@mapNotNull null
+                OnlineChatMessage(
+                    id = row.optString("id"),
+                    sender = row.optString("senderName", "Member"),
+                    text = plainText,
+                    voiceUrl = voice?.optString("url")?.takeIf { it.startsWith("https://") },
+                    durationSeconds = voice?.optInt("duration", 0) ?: 0,
+                    mine = false // The server authorizes delivery; sender labels remain authoritative in the conversation response.
+                )
+            }
+            notice = ""
+        } catch (error: Exception) {
+            notice = error.message ?: "Could not load this conversation."
+        }
+    }
+
+    LaunchedEffect(token) {
+        if (token != null) loadConversations()
+    }
+    LaunchedEffect(selectedConversationId, token) {
+        val id = selectedConversationId ?: return@LaunchedEffect
+        loadMessages(id)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onNearbyChats) { Text("Nearby chats", color = NeaRerPalette.Gold) }
+            Text("Online chats", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 11.dp))
+        }
+
+        if (token.isNullOrBlank()) {
+            Surface(
+                color = NeaRerPalette.Panel,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Connect your GiftRush account", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Online chats use your existing GiftRush account. Open Home, switch NeaRer to Online and connect your account. Your nearby chats remain separate.",
+                        color = NeaRerPalette.TextMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                    Button(onClick = onOpenHome, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
+                        Text("Go to Home")
+                    }
+                }
+            }
+            return@Column
+        }
+
+        if (selectedConversationId == null) {
+            Text("Your GiftRush conversations", color = NeaRerPalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (conversations.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    conversations.take(30).forEach { conversation ->
+                        val id = conversation.optString("id")
+                        val title = conversation.optString("otherUserName")
+                            .ifBlank { conversation.optString("groupTitle", "Online conversation") }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedConversationId = id
+                                selectedConversationTitle = title
+                            },
+                            color = NeaRerPalette.Panel,
+                            shape = RoundedCornerShape(13.dp),
+                            border = BorderStroke(1.dp, NeaRerPalette.Border)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(title, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                Text(conversation.optString("giftTitle", "Tap to open"), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Find a GiftRush member", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text("Name or username") }
+                )
+                Button(
+                    onClick = { scope.launch { busy = true; loadContacts(searchText); busy = false } },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("Find") }
+            }
+            contacts.take(20).forEach { person ->
+                val userId = person.optString("id")
+                val name = person.optString("full_name").ifBlank { person.optString("username", "GiftRush member") }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val response = GiftRushOnlineApi.startConversation(token, userId)
+                                val conversation = response.optJSONObject("conversation")
+                                val id = conversation?.optString("id").orEmpty()
+                                if (id.isNotBlank()) {
+                                    selectedConversationTitle = name
+                                    selectedConversationId = id
+                                    loadConversations()
+                                } else notice = "Could not start that conversation."
+                            } catch (error: Exception) {
+                                notice = error.message ?: "Could not start that conversation."
+                            } finally { busy = false }
+                        }
+                    },
+                    color = NeaRerPalette.Panel,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text(name, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                            Text("@${person.optString("username")}", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                        }
+                        Text("Message →", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                    }
+                }
+            }
+            TextButton(onClick = { scope.launch { loadConversations() } }) { Text("Refresh conversations", color = NeaRerPalette.Gold) }
+        } else {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() } }) {
+                    Text("← Inbox", color = NeaRerPalette.Gold)
+                }
+                Text(selectedConversationTitle, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 11.dp))
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                items(messages, key = { it.id }) { message ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = NeaRerPalette.Panel,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.TextPrimary, fontSize = 13.sp)
+                            message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(4000) },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Write a message") },
+                    enabled = !busy
+                )
+                Button(
+                    onClick = {
+                        val id = selectedConversationId ?: return@Button
+                        val body = draft.trim()
+                        if (body.isNotEmpty()) scope.launch {
+                            busy = true
+                            try {
+                                GiftRushOnlineApi.sendMessage(token, id, message = body)
+                                draft = ""
+                                loadMessages(id)
+                            } catch (error: Exception) {
+                                notice = error.message ?: "Message could not be sent."
+                            } finally { busy = false }
+                        }
+                    },
+                    enabled = !busy && draft.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                ) { Text("Send") }
+            }
+            VoiceNoteComposer(
+                enabled = !busy,
+                onSend = { uri ->
+                    val id = selectedConversationId ?: return@VoiceNoteComposer
+                    scope.launch {
+                        busy = true
+                        val temp = File(context.cacheDir, "nearer_online_voice_${System.currentTimeMillis()}.m4a")
+                        try {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                temp.outputStream().use { output -> input.copyTo(output) }
+                            } ?: throw IllegalStateException("Could not read the recorded voice note.")
+                            val retriever = MediaMetadataRetriever()
+                            val duration = try {
+                                retriever.setDataSource(temp.absolutePath)
+                                ((retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) / 1000L)
+                                    .toInt().coerceIn(1, 600)
+                            } finally { retriever.release() }
+                            GiftRushOnlineApi.sendVoiceNote(token, id, temp, duration)
+                            loadMessages(id)
+                            notice = "Voice note sent to your online chat."
+                        } catch (error: Exception) {
+                            notice = error.message ?: "Voice note could not be sent. Your nearby voice-note feature is still available."
+                        } finally {
+                            temp.delete()
+                            busy = false
+                        }
+                    }
+                },
+                successMessage = "Voice note sent to your online chat."
+            )
+        }
+        if (busy) Text("Connecting…", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+        if (notice.isNotBlank()) Text(notice, color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+    }
+}
+
+@Composable
+private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
+    var player by remember(url) { mutableStateOf<MediaPlayer?>(null) }
+    var playing by remember(url) { mutableStateOf(false) }
+    var loading by remember(url) { mutableStateOf(false) }
+    DisposableEffect(url) {
+        onDispose {
+            runCatching { player?.release() }
+            player = null
+        }
+    }
+    Button(
+        onClick = {
+            if (playing) {
+                runCatching { player?.pause() }
+                playing = false
+            } else if (player != null) {
+                runCatching { player?.start() }
+                playing = true
+            } else {
+                loading = true
+                runCatching {
+                    player = MediaPlayer().apply {
+                        setDataSource(url)
+                        setOnPreparedListener {
+                            loading = false
+                            it.start()
+                            playing = true
+                        }
+                        setOnCompletionListener {
+                            playing = false
+                            runCatching { it.seekTo(0) }
+                        }
+                        setOnErrorListener { _, _, _ ->
+                            loading = false
+                            playing = false
+                            true
+                        }
+                        prepareAsync()
+                    }
+                }.onFailure { loading = false }
+            }
+        },
+        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Mint),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Text(
+            when { loading -> "Loading voice…"; playing -> "Pause voice note"; else -> "▶ Play voice note · ${durationSeconds}s" },
+            fontSize = 11.sp
+        )
+    }
+}
+
+private fun JSONArray?.toObjectList(): List<JSONObject> {
+    if (this == null) return emptyList()
+    return buildList {
+        for (index in 0 until length()) optJSONObject(index)?.let(::add)
+    }
+}
