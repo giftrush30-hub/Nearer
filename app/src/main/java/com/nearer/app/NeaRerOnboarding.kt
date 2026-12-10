@@ -147,7 +147,7 @@ internal fun NeaRerAvatarBadge(
     modifier: Modifier = Modifier,
     animateMotion: Boolean = true
 ) {
-    // Preserve the existing stable avatar IDs so saved profiles keep their chosen face.
+    // Keep stable IDs so existing saved profile choices continue to resolve.
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
     val portraitIndex = when (avatar.id) {
         "aurora" -> 0
@@ -163,16 +163,42 @@ internal fun NeaRerAvatarBadge(
     val column = portraitIndex % 4
     val row = portraitIndex / 4
     val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
-    val transition = rememberInfiniteTransition(label = "nearer-avatar-portrait")
-    val breathing = if (motionEnabled) transition.animateFloat(
+    val motion = rememberInfiniteTransition(label = "nearer-living-avatar")
+    val breathing = if (motionEnabled) motion.animateFloat(
         initialValue = 1f,
-        targetValue = 1.012f,
+        targetValue = 1.014f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3_400, easing = FastOutSlowInEasing),
+            animation = tween(3_800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "portrait-breathing"
+        label = "avatar-breathing"
     ) else remember { mutableStateOf(1f) }
+    val sway = if (motionEnabled) motion.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(7_200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "avatar-natural-sway"
+    ) else remember { mutableStateOf(0f) }
+    // A relaxed blink with a long open-eye interval and a quick close/open.
+    val blink = if (motionEnabled) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 5_600
+                0f at 0
+                0f at 4_850
+                0.82f at 4_930
+                1f at 4_990
+                0f at 5_080
+                0f at 5_600
+            }
+        ),
+        label = "avatar-natural-blink"
+    ) else remember { mutableStateOf(0f) }
 
     Box(
         modifier = modifier
@@ -180,6 +206,7 @@ internal fun NeaRerAvatarBadge(
             .graphicsLayer {
                 scaleX = breathing.value
                 scaleY = breathing.value
+                rotationZ = sway.value
             }
     ) {
         Image(
@@ -189,14 +216,38 @@ internal fun NeaRerAvatarBadge(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    // The bundled 4 x 2 atlas is cropped to one portrait at draw time.
-                    // No network request, extra image loader, or per-avatar bitmap copy.
+                    // One local 4 x 2 portrait atlas; crop a single tile at draw time.
                     scaleX = 4f
                     scaleY = 2f
                     translationX = (1.5f - column) * size.width
                     translationY = (0.5f - row) * size.height
                 }
         )
+        // Lightweight eyelid pass: no extra bitmaps, network calls, or animation library.
+        // Coordinates are normalized to the face crop and stay clipped to the portrait.
+        if (motionEnabled) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val amount = blink.value.coerceIn(0f, 1f)
+                if (amount > 0.02f) {
+                    val lidPaint = avatar.skin.copy(alpha = amount * 0.96f)
+                    drawOval(lidPaint, Offset(w * 0.372f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
+                    drawOval(lidPaint, Offset(w * 0.516f, h * 0.405f), Size(w * 0.112f, h * 0.067f * amount))
+                    val lidLine = Path().apply {
+                        moveTo(w * 0.382f, h * 0.438f)
+                        quadraticTo(w * 0.428f, h * 0.448f, w * 0.478f, h * 0.438f)
+                        moveTo(w * 0.522f, h * 0.438f)
+                        quadraticTo(w * 0.572f, h * 0.448f, w * 0.618f, h * 0.438f)
+                    }
+                    drawPath(
+                        lidLine,
+                        color = Color(0xFF49352F).copy(alpha = amount * 0.82f),
+                        style = Stroke(width = w * 0.009f)
+                    )
+                }
+            }
+        }
     }
 }
 
