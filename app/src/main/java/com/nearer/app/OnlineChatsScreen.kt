@@ -302,7 +302,7 @@ internal fun OnlineChatsScreen(
                                 }) { Text("Retry", color = NeaRerPalette.Gold) }
                                 TextButton(enabled = !busy, onClick = {
                                     OnlineVoiceNoteQueue(context).remove(pending.id)
-                                    pendingVoiceNotes = OnlineVoiceNoteQueue(context).list()
+                                    pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                                     notice = "Saved voice note deleted from this phone."
                                 }) { Text("Delete", color = NeaRerPalette.TextMuted) }
                             }
@@ -370,14 +370,14 @@ internal fun OnlineChatsScreen(
                             } finally { retriever.release() }
                             val queue = OnlineVoiceNoteQueue(context)
                             val pending = queue.enqueue(uri, id, duration, myUserId)
-                            pendingVoiceNotes = queue.list()
+                            pendingVoiceNotes = queue.listForAccount(myUserId)
                             GiftRushOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending), duration)
                             queue.remove(pending.id)
-                            pendingVoiceNotes = queue.list()
+                            pendingVoiceNotes = queue.listForAccount(myUserId)
                             loadMessages(id)
                             notice = "Voice note sent to your online chat."
                         } catch (error: Exception) {
-                            pendingVoiceNotes = OnlineVoiceNoteQueue(context).list()
+                            pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                             notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
                         } finally {
                             busy = false
