@@ -89,11 +89,17 @@ internal class OnlineVoiceNoteQueue(context: Context) {
     }
 
     @Synchronized
-    fun remove(id: String) {
-        val remaining = list().filterNot { it.id == id }
-        val removed = list().firstOrNull { it.id == id }
-        persist(remaining)
-        removed?.let { runCatching { safeFile(it.fileName).delete() } }
+    fun remove(id: String): Boolean {
+        val current = list()
+        val removed = current.firstOrNull { it.id == id } ?: return true
+        val file = safeFile(removed.fileName)
+        val deleted = runCatching { !file.exists() || file.delete() }.getOrDefault(false)
+        if (!deleted) return false
+        val remaining = current.filterNot { it.id == id }
+        // Delete bytes first: even if metadata persistence fails, list() will ignore
+        // the stale row because its private audio file no longer exists. This avoids
+        // offering a retry for a voice note that the server already accepted.
+        return runCatching { persist(remaining); true }.getOrDefault(false)
     }
 
     private fun persist(items: List<PendingOnlineVoiceNote>) {
