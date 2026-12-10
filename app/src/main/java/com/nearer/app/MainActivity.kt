@@ -141,6 +141,8 @@ private data class InitialPreferences(
     val onlineMode: Boolean,
     val ultraSpeedMode: Boolean,
     val readReceiptsEnabled: Boolean,
+    val contactIdentitySharingEnabled: Boolean,
+    val contactPhoneNumber: String,
     val displayName: String,
     val onboardingComplete: Boolean,
     val profileAvatarId: String,
@@ -264,6 +266,11 @@ class MainActivity : ComponentActivity() {
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
+    private var contactIdentitySharingEnabled by mutableStateOf(false)
+    private var contactPhoneNumber by mutableStateOf("")
+    private val verifiedPeerPhoneNumbers = mutableStateMapOf<String, String>()
+    private val contactIdentityPeerOptIns = mutableSetOf<String>()
+    private val contactIdentitySentForMutualOptIn = mutableSetOf<String>()
     private var selectedMeshRecipientId by mutableStateOf<String?>(null)
     private val recentlySeenPeers = mutableStateMapOf<String, NearbyPerson>()
     // Serialize recently-seen read/modify/write operations away from the UI thread.
@@ -373,6 +380,7 @@ class MainActivity : ComponentActivity() {
                     incomingRequesterName = null
                     connectedDeviceName = name
                     chatReady = true
+                    if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
                     resumeLudoAfterReconnect(name, stableId)
@@ -430,6 +438,28 @@ class MainActivity : ComponentActivity() {
             ) {
                 runOnUiThread {
                     val stablePeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
+                    if (body.startsWith(ContactIdentityDisclosureCodec.PREFIX)) {
+                        val disclosure = ContactIdentityDisclosureCodec.decode(body, stablePeerId)
+                        if (disclosure != null && TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, stablePeerId)) {
+                            if (!disclosure.optedIn) {
+                                contactIdentityPeerOptIns.remove(stablePeerId)
+                                contactIdentitySentForMutualOptIn.remove(stablePeerId)
+                                verifiedPeerPhoneNumbers.remove(stablePeerId)
+                            } else {
+                                contactIdentityPeerOptIns.add(stablePeerId)
+                                if (contactIdentitySharingEnabled && disclosure.phoneDigits != null) {
+                                    verifiedPeerPhoneNumbers[stablePeerId] = disclosure.phoneDigits
+                                    if (contactIdentitySentForMutualOptIn.add(stablePeerId)) {
+                                        sendContactIdentityDisclosure(stablePeerId)
+                                    }
+                                } else {
+                                    verifiedPeerPhoneNumbers.remove(stablePeerId)
+                                }
+                            }
+                        }
+                        acknowledge()
+                        return@runOnUiThread
+                    }
                     if (holdIncomingMessageForContactRequest(stablePeerId, senderName, messageId, body, acknowledge)) {
                         return@runOnUiThread
                     }
@@ -1034,6 +1064,8 @@ class MainActivity : ComponentActivity() {
                             onlineMode = preferences.getBoolean("online_mode", false),
                             ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                             readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
+                            contactIdentitySharingEnabled = preferences.getBoolean("contact_identity_sharing_enabled", false),
+                            contactPhoneNumber = preferences.getString("optional_phone_number", "").orEmpty(),
                             displayName = preferences.getString("display_name", "NeaRer User")
                                 ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
                             onboardingComplete = preferences.getBoolean("onboarding_complete", false),
@@ -1064,6 +1096,8 @@ class MainActivity : ComponentActivity() {
             onlineMode = initial.onlineMode
             ultraSpeedMode = initial.ultraSpeedMode
             readReceiptsEnabled = initial.readReceiptsEnabled
+            contactIdentitySharingEnabled = initial.contactIdentitySharingEnabled
+            contactPhoneNumber = initial.contactPhoneNumber
             displayName = initial.displayName
             onboardingComplete = initial.onboardingComplete
             profileAvatarId = initial.profileAvatarId
@@ -2611,6 +2645,64 @@ class MainActivity : ComponentActivity() {
         } else {
             chatNotice = "Reaction saved and queued for secure nearby delivery."
         }
+    }
+
+    private fun updateContactPhoneNumber(raw: String) {
+        val cleaned = raw.trim().take(24)
+        if (cleaned.isNotBlank() && ContactIdentityDisclosureCodec.normalizePhoneNumber(cleaned) == null) {
+            chatNotice = "Enter a valid phone number with its country code."
+            return
+        }
+        contactPhoneNumber = cleaned
+        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putString("optional_phone_number", cleaned.ifBlank { null }).apply()
+        if (cleaned.isBlank() && contactIdentitySharingEnabled) {
+            updateContactIdentitySharingEnabled(false)
+            return
+        }
+        if (contactIdentitySharingEnabled) {
+            connectedNearbyPeers.keys.mapNotNull { endpoint ->
+                messagingGateway?.stableIdentityForEndpoint(endpoint)?.takeIf { it.isNotBlank() }
+            }.toMutableSet().apply { hybridConnectedStableId?.let(::add) }
+                .forEach(::sendContactIdentityDisclosure)
+        }
+        chatNotice = if (cleaned.isBlank()) "Your phone number was cleared from this NeaRer profile."
+            else "Your phone number was saved on this device."
+    }
+
+    private fun updateContactIdentitySharingEnabled(enabled: Boolean) {
+        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        if (enabled && ContactIdentityDisclosureCodec.normalizePhoneNumber(contactPhoneNumber) == null) {
+            contactIdentitySharingEnabled = false
+            chatNotice = "Add a valid phone number with its country code before enabling contact matching."
+            return
+        }
+        contactIdentitySharingEnabled = enabled
+        preferences.edit().putBoolean("contact_identity_sharing_enabled", enabled).apply()
+        if (!enabled) {
+            verifiedPeerPhoneNumbers.clear()
+            contactIdentitySentForMutualOptIn.clear()
+        }
+        val connectedIds = connectedNearbyPeers.keys.mapNotNull { endpoint ->
+            messagingGateway?.stableIdentityForEndpoint(endpoint)?.takeIf { it.isNotBlank() }
+        }.toMutableSet()
+        hybridConnectedStableId?.let(connectedIds::add)
+        connectedIds.forEach(::sendContactIdentityDisclosure)
+        chatNotice = if (enabled) {
+            "Contact matching is on. Your number is shared only with authenticated NeaRer peers who also opt in."
+        } else {
+            "Contact matching is off. Your phone number will no longer be shared for matching."
+        }
+    }
+
+    private fun sendContactIdentityDisclosure(peerId: String) {
+        val target = NeaRerIdentity.normalize(peerId) ?: return
+        val packet = ContactIdentityDisclosureCodec.encode(
+            messagingGateway?.localIdentityId().orEmpty(),
+            contactPhoneNumber,
+            contactIdentitySharingEnabled
+        ) ?: return
+        messagingGateway?.sendToPeerIds(packet, setOf(target))
     }
 
     private fun persistReadReceiptsEnabled(enabled: Boolean) {
@@ -6248,6 +6340,11 @@ private fun NeaRerHome(
                     usingNearbyConnections = usingNearbyConnections,
                     messages = messages,
                     chatNotice = chatNotice,
+                    contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+                    contactPhoneNumber = contactPhoneNumber,
+                    onSaveContactPhoneNumber = ::updateContactPhoneNumber,
+                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
+                    onContactIdentitySharingEnabledChange = ::updateContactIdentitySharingEnabled,
                     draft = draft,
                     onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
                     onSendMessage = { text, reply -> onSendMessage(text, reply); draft = "" },
