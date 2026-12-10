@@ -156,6 +156,40 @@ internal object GiftRushOnlineApi {
         )
     }
 
+    suspend fun createMarketplaceListing(
+        accessToken: String,
+        listingType: String,
+        category: String,
+        title: String,
+        description: String,
+        price: Double?,
+        currency: String,
+        locationText: String,
+        isNegotiable: Boolean,
+        condition: String = "NEW"
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val type = listingType.trim().uppercase()
+        require(type in setOf("PRODUCT", "SERVICE")) { "Choose Product or Service." }
+        require(title.isNotBlank() && title.length <= 300) { "Listing title is required." }
+        require(description.isNotBlank() && description.length <= 5000) { "Add a description before publishing." }
+        require(price == null || (price.isFinite() && price >= 0.0)) { "Enter a valid listing price." }
+        request(
+            "/api/marketplace/listings",
+            "POST",
+            JSONObject()
+                .put("listingType", type)
+                .put("category", category.trim())
+                .put("title", title.trim())
+                .put("description", description.trim())
+                .put("price", price ?: JSONObject.NULL)
+                .put("currency", currency.trim().ifBlank { "NGN" })
+                .put("locationText", locationText.trim())
+                .put("isNegotiable", isNegotiable)
+                .put("condition", if (type == "PRODUCT") condition else "NOT_APPLICABLE"),
+            accessToken
+        )
+    }
+
     suspend fun getConversations(accessToken: String): JSONObject =
         withContext(Dispatchers.IO) {
             request("/api/chat/conversations", "GET", token = accessToken)
