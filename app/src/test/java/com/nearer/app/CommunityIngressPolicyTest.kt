@@ -145,8 +145,6 @@ class CommunityIngressPolicyTest {
         val invalid = packet("ludo_state") { put("matchId", "room-1").put("revision", 1) }
         assertFalse(CommunityIngressPolicy.isValid(invalid, sender))
     }
-}
-
 
     @Test fun validatesActionSpecificClassicLudoTokenFields() {
         fun action(name: String, token: Int, revision: Int = 1) = packet("ludo_action") {
@@ -162,3 +160,4 @@ class CommunityIngressPolicyTest {
         assertFalse(CommunityIngressPolicy.isValid(action("teleport", 0), sender))
         assertFalse(CommunityIngressPolicy.isValid(action("move", 1, -1), sender))
     }
+}
