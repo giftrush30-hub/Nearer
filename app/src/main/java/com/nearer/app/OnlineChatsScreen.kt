@@ -290,7 +290,7 @@ internal fun OnlineChatsScreen(
                                     scope.launch {
                                         busy = true
                                         try {
-                                            GiftRushOnlineApi.sendVoiceNote(token, pending.conversationId, OnlineVoiceNoteQueue(context).fileFor(pending), pending.durationSeconds)
+                                            GiftRushOnlineApi.sendVoiceNote(token, pending.conversationId, OnlineVoiceNoteQueue(context).fileFor(pending, myUserId), pending.durationSeconds)
                                             OnlineVoiceNoteQueue(context).remove(pending.id)
                                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                                             loadMessages(pending.conversationId)
