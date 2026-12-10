@@ -5676,7 +5676,7 @@ private fun NeaRerHome(
 
             // Keep the live transfer meter visible when the user navigates away
             // from Chats to the file centre, People, Games or another section.
-            if (selectedTab != "Chats" && (outgoingTransferId != null || incomingTransferName != null)) {
+            if (selectedTab != "Chats" && selectedTab != "Share" && (outgoingTransferId != null || incomingTransferName != null)) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().animateContentSize(),
                     shape = RoundedCornerShape(16.dp),
@@ -5917,6 +5917,9 @@ private fun NeaRerHome(
                     transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
                     transferStatus = chatNotice,
                     transferIsIncoming = outgoingTransferId == null,
+                    transferSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingRateBytesPerSecond else incomingRateBytesPerSecond,
+                    transferAverageSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingAverageRateBytesPerSecond else incomingAverageRateBytesPerSecond,
+                    transferPeakSpeedBytesPerSecond = if (outgoingTransferId != null) outgoingPeakRateBytesPerSecond else incomingPeakRateBytesPerSecond,
                     transferPaused = outgoingTransferPaused,
                     canPauseTransfer = outgoingTransferId?.startsWith("nearby:") == true && !outgoingTransferPaused,
                     canResumeTransfer = outgoingTransferId?.startsWith("nearby:") == true && outgoingTransferPaused,
