@@ -258,6 +258,8 @@ class MainActivity : ComponentActivity() {
     private var ultraSpeedMode by mutableStateOf(false)
     private var ultraSpeedRestartRequired by mutableStateOf(false)
     private val hybridPeers = mutableStateMapOf<String, String>()
+    // Stable IDs are only displayed after the nearby transport supplies an authenticated identity.
+    private val hybridPeerStableIds = mutableStateMapOf<String, String>()
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
@@ -294,6 +296,7 @@ class MainActivity : ComponentActivity() {
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
                 hybridPeers[id] = name
                 if (stableId.isNotBlank()) {
+                    hybridPeerStableIds[id] = stableId
                     recentlySeenPeers.remove(stableId)
                     // Only identities whose cryptographic key was trusted in an
                     // earlier in-person pairing are reconnected automatically.
@@ -313,6 +316,7 @@ class MainActivity : ComponentActivity() {
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
                 val name = hybridPeers.remove(id)
+                hybridPeerStableIds.remove(id)
                 if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
                 if (hybridConnectedEndpoint == id) {
                     hybridConnected = false
@@ -349,6 +353,7 @@ class MainActivity : ComponentActivity() {
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
+                    if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = stableId.takeIf { it.isNotBlank() }
                     }
@@ -6133,6 +6138,9 @@ private fun NeaRerHome(
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(name, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(if (isConnected) "Connected and ready" else "Nearby · ready to connect", color = if (isConnected) Mint else Muted, fontSize = 10.sp)
+                                            hybridPeerStableIds[id]?.let { stableId ->
+                                                Text("NeaRer ID · NR-$stableId", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+                                            }
                                         }
                                         Text(if (isConnected) "Ready ✓" else "Connect  →", color = if (isConnected) Mint else Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -6142,7 +6150,7 @@ private fun NeaRerHome(
                         AnimatedVisibility(visible = recentlySeenPeers.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("SEEN BEFORE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                recentlySeenPeers.values.sortedByDescending { it.lastSeenAt }.take(4).forEach { person ->
+                                recentlySeenPeers.entries.sortedByDescending { it.value.lastSeenAt }.take(4).forEach { (stableId, person) ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Surface(shape = CircleShape, color = Midnight, modifier = Modifier.size(32.dp)) {
                                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
@@ -6151,6 +6159,7 @@ private fun NeaRerHome(
                                         }
                                         Column(Modifier.weight(1f).padding(start = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(person.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("NeaRer ID · NR-$stableId", color = Muted, fontSize = 9.sp)
                                             Text("Not nearby right now", color = Muted, fontSize = 9.sp)
                                         }
                                         Text(seenAgo(person.lastSeenAt), color = Muted, fontSize = 9.sp)
