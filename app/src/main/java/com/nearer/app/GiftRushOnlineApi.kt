@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.util.Base64
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -122,11 +123,11 @@ internal object GiftRushOnlineApi {
             }
             val mime = when (file.extension.lowercase()) {
                 "m4a", "mp4" -> "audio/mp4"
-                "3gp" -> "audio/3gpp"
-                "aac" -> "audio/aac"
                 "ogg", "opus" -> "audio/ogg"
                 "mp3" -> "audio/mpeg"
-                else -> throw IllegalArgumentException("This voice-note format is not supported for online upload.")
+                "wav" -> "audio/wav"
+                "webm" -> "audio/webm"
+                else -> throw IllegalArgumentException("This voice-note format is not supported by GiftRush chat storage.")
             }
             val encoded = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
             val response = request(
@@ -146,6 +147,29 @@ internal object GiftRushOnlineApi {
             }
             UploadedVoiceNote(url, storagePath, mime, file.length())
         }
+
+    suspend fun sendVoiceNote(
+        accessToken: String,
+        conversationId: String,
+        file: File,
+        durationSeconds: Int,
+        waveform: List<Int> = emptyList()
+    ): JSONObject {
+        require(durationSeconds in 1..600) { "Voice note duration must be between 1 second and 10 minutes." }
+        val uploaded = uploadVoiceNote(accessToken, file)
+        val waveformJson = JSONArray()
+        waveform.take(48).forEach { waveformJson.put(it.coerceIn(0, 100)) }
+        val voicePayload = JSONObject()
+            .put("url", uploaded.url)
+            .put("storagePath", uploaded.storagePath)
+            .put("duration", durationSeconds)
+            .put("waveformData", waveformJson)
+        return sendMessage(
+            accessToken = accessToken,
+            conversationId = conversationId,
+            voiceNote = voicePayload
+        )
+    }
 
     suspend fun startVoiceCall(accessToken: String, calleeUserId: String): JSONObject =
         withContext(Dispatchers.IO) {
