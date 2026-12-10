@@ -1,17 +1,10 @@
-name: Android validation and APK
+name: Android source validation (APK builds paused)
 
 on:
   push:
     branches: [main, integration/nearer-complete-app, phase-1-smartconnect, fix/studio-native-capture-privacy, studio/five-parts-main-sync]
   pull_request:
     branches: [main, integration/nearer-complete-app, feature/messaging-people-chat-inbox]
-  workflow_dispatch:
-    inputs:
-      build_apk:
-        description: "Build and upload an installable APK (only when explicitly requested)"
-        required: false
-        type: boolean
-        default: false
 
 concurrency:
   group: nearer-validation-${{ github.ref }}
@@ -60,19 +53,3 @@ jobs:
             app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
           if-no-files-found: warn
           retention-days: 7
-
-      # The [build-apk] commit marker is a one-time, explicit APK-build request.
-      - name: Build installable debug APK
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]'))
-        run: gradle --no-daemon --stacktrace assembleDebug
-
-      - name: Upload debug APK
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk]'))
-        uses: actions/upload-artifact@v4
-        with:
-          name: NeaRer-debug-apk-${{ github.run_id }}
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-
-# Explicit installable APK build requested on 2026-12-09.
