@@ -41,4 +41,13 @@ class ContactIdentityDisclosureTest {
         assertNull(ContactIdentityDisclosureCodec.normalizePhoneNumber("123456"))
         assertNull(ContactIdentityDisclosureCodec.normalizePhoneNumber("1234567890123456"))
     }
+    @Test fun rejectsPacketsThatDoNotCarryAnExplicitConsentChoice() {
+        val missingConsent = ContactIdentityDisclosureCodec.PREFIX +
+            """{"version":1,"peerId":"$peer","phone":"2348031234567"}"""
+        val malformedOptOut = ContactIdentityDisclosureCodec.PREFIX +
+            """{"version":1,"peerId":"$peer","optedIn":false,"phone":"2348031234567"}"""
+        assertNull(ContactIdentityDisclosureCodec.decode(missingConsent, peer))
+        assertNull(ContactIdentityDisclosureCodec.decode(malformedOptOut, peer))
+    }
+
 }
