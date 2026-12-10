@@ -749,44 +749,6 @@ private fun PremiumChatsInboxScreen(
         .groupBy { it.conversationId }
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
-    var phoneDraft by remember(contactPhoneNumber) { mutableStateOf(contactPhoneNumber) }
-    var phoneContacts by remember { mutableStateOf<List<ChatsPhoneContact>>(emptyList()) }
-    var contactsPermissionGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
-    }
-    val contactsPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        contactsPermissionGranted = granted
-    }
-    LaunchedEffect(contactsPermissionGranted) {
-        if (contactsPermissionGranted) {
-            phoneContacts = withContext(Dispatchers.IO) {
-                val results = mutableListOf<ChatsPhoneContact>()
-                runCatching {
-                    context.contentResolver.query(
-                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        arrayOf(
-                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                            ContactsContract.CommonDataKinds.Phone.NUMBER
-                        ),
-                        null,
-                        null,
-                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
-                    )?.use { cursor ->
-                        val nameColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                        val numberColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                        while (cursor.moveToNext() && results.size < 500) {
-                            val name = if (nameColumn >= 0) cursor.getString(nameColumn).orEmpty().trim() else ""
-                            val number = if (numberColumn >= 0) cursor.getString(numberColumn).orEmpty().trim() else ""
-                            if (name.isNotBlank() && number.isNotBlank()) results.add(ChatsPhoneContact(name, number))
-                        }
-                    }
-                }
-                results.distinctBy { it.number.filter { character -> character in '0'..'9' } }
-            }
-        } else {
-            phoneContacts = emptyList()
-        }
-    }
     var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
     LaunchedEffect(chatNotice) {
         contactRequests = ChatContactRequestStore.pending(context)
