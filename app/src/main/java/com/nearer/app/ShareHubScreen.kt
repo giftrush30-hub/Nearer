@@ -1370,11 +1370,11 @@ private fun ShareLiveSpeedPanel(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("TRANSFERRED", color = ShareMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text(formatShareBytes(transferredBytes), color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(formatTransferBytes(transferredBytes), color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("TOTAL FILE SIZE", color = ShareMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text(if (totalBytes > 0L) formatShareBytes(totalBytes) else "Calculating…", color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (totalBytes > 0L) formatTransferBytes(totalBytes) else "Calculating…", color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (totalBytes > 0L) {
@@ -1390,7 +1390,7 @@ private fun formatShareRate(bytesPerSecond: Long): String = when {
     else -> "Starting…"
 }
 
-private fun formatShareBytes(bytes: Long): String = when {
+private fun formatTransferBytes(bytes: Long): String = when {
     bytes >= 1_000_000_000L -> String.format(java.util.Locale.US, "%.2f GB", bytes / 1_000_000_000.0)
     bytes >= 1_000_000L -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)
     bytes >= 1_000L -> String.format(java.util.Locale.US, "%.0f KB", bytes / 1_000.0)
