@@ -818,19 +818,17 @@ private fun ShareReceiveWorkspace(
             }
         }
         if (activeTransferName.isNotBlank() && transferIsIncoming) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF173C3A), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("RECEIVING NOW", color = ShareMint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(activeTransferName, color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    LinearProgressIndicator(
-                        progress = { transferProgress.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = ShareMint,
-                        trackColor = ShareMidnight
-                    )
-                    Text(transferStatus.ifBlank { "Receiving your file…" }, color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
-                }
-            }
+            ShareTransferProgressCard(
+                fileName = activeTransferName,
+                progress = transferProgress,
+                status = transferStatus,
+                incoming = true,
+                paused = false,
+                canPause = false,
+                canResume = false,
+                onPause = {},
+                onResume = {}
+            )
         }
 
         Surface(shape = RoundedCornerShape(16.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
