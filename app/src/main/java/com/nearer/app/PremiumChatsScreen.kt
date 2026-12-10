@@ -978,12 +978,11 @@ private fun PremiumChatsInboxScreen(
                     }
                     Switch(
                         checked = contactIdentitySharingEnabled,
-                        onCheckedChange = onContactIdentitySharingEnabledChange,
-                        enabled = contactsPermissionGranted
+                        onCheckedChange = onContactIdentitySharingEnabledChange
                     )
                 }
                 Text(
-                    "NeaRer shares only your own phone number with a directly connected, authenticated NeaRer phone when you enable this. Your address book stays on this device.",
+                    "NeaRer shares only your own phone number with a directly connected, authenticated NeaRer phone when both people opt in. Your address book stays on this device. For reliable matches, use the same country code.",
                     color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp
                 )
                 if (contactsPermissionGranted && phoneContacts.isNotEmpty()) {
