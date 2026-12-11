@@ -269,6 +269,7 @@ class MainActivity : ComponentActivity() {
     private val hybridPeers = mutableStateMapOf<String, String>()
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
     private val hybridPeerAvatarIds = mutableStateMapOf<String, String>()
+    private val hybridPeerStableIds = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
@@ -317,6 +318,7 @@ class MainActivity : ComponentActivity() {
             override fun onFoundProfile(id: String, name: String, stableId: String, avatarId: String) {
                 runOnUiThread {
                     hybridPeerAvatarIds[id] = avatarId
+                    if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
                     if (stableId.isNotBlank()) {
                         NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, avatarId)
                     }
@@ -325,6 +327,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
                 val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
+                if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
                 hybridPeers[id] = savedName ?: name
                 if (stableId.isNotBlank()) {
                     NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
@@ -348,6 +351,7 @@ class MainActivity : ComponentActivity() {
                 trustedPeerReconnectTracker.clear(id)
                 val name = hybridPeers.remove(id)
                 hybridPeerAvatarIds.remove(id)
+                hybridPeerStableIds.remove(id)
                 if (stableId.isNotBlank()) {
                     NeaRerPeopleDirectory.markNotNearby(this@MainActivity, stableId)
                     contactIdentityPeerOptIns.remove(stableId)
@@ -385,6 +389,7 @@ class MainActivity : ComponentActivity() {
             override fun onConnectedProfile(id: String, name: String, stableId: String, avatarId: String) {
                 runOnUiThread {
                     hybridPeerAvatarIds[id] = avatarId
+                    if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
                     NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, avatarId)
                     onConnected(id, name, stableId)
                 }
@@ -452,6 +457,7 @@ class MainActivity : ComponentActivity() {
                     }
                     connectedNearbyPeers.remove(id)
                     hybridPeerAvatarIds.remove(id)
+                    hybridPeerStableIds.remove(id)
                     NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
@@ -6210,7 +6216,7 @@ private fun NeaRerHome(
                 PeopleScreen(
                     meshRecipients = meshRecipients,
                     hybridPeers = hybridPeers,
-                    hybridPeerStableIds = hybridPeers.keys.associateWith { nearbyTransport?.stableIdentityForEndpoint(it).orEmpty() },
+                    hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = ::updateNearbyDiscoverability,
