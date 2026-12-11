@@ -391,7 +391,8 @@ class MainActivity : ComponentActivity() {
                     trustedPeerReconnectTracker.clear(id)
                     hybridSearching = false
                     val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
-                    connectedNearbyPeers[id] = savedName ?: name
+                    val canonicalName = savedName ?: name
+                    connectedNearbyPeers[id] = canonicalName
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
@@ -416,20 +417,20 @@ class MainActivity : ComponentActivity() {
                     }
                     pendingHybridEndpoint = null
                     incomingRequesterName = null
-                    connectedDeviceName = name
+                    connectedDeviceName = canonicalName
                     chatReady = true
                     if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId, includePhone = false)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
-                    resumeLudoAfterReconnect(name, stableId)
+                    resumeLudoAfterReconnect(canonicalName, stableId)
                     connectionMessage = "Connected securely nearby."
                     approvalMessage = "You are connected."
                     chatNotice = when {
                         requestedIncomingResume -> "Connection restored. Requesting the saved receive position…"
                         hasQueuedOutgoingFile -> "Connection restored. Checking for a saved transfer position…"
-                        else -> "Connected to $name. Offline chat is ready."
+                        else -> "Connected to $canonicalName. Offline chat is ready."
                     }
-                    statusMessage = "Connected to $name using Bluetooth / nearby Wi-Fi."
+                    statusMessage = "Connected to $canonicalName using Bluetooth / nearby Wi-Fi."
                     syncCommunityRostersForPeer(stableId)
                 }
             }
