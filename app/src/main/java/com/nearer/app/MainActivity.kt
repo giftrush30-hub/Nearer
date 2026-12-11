@@ -1276,7 +1276,7 @@ class MainActivity : ComponentActivity() {
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
                     nearbyDiscoverable = nearbyDiscoverable,
-                    onNearbyDiscoverableChange = ::updateNearbyDiscoverability,
+                    onNearbyDiscoverableChange = onNearbyDiscoverableChange,
                     messages = chatMessages,
                     chatNotice = chatNotice,
                     contactIdentitySharingEnabled = contactIdentitySharingEnabled,
