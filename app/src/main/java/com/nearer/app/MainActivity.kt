@@ -2480,16 +2480,18 @@ class MainActivity : ComponentActivity() {
                 statusMessage = "NeaRer opened, but transfer history could not be restored."
                 emptyList()
             }
-            // Keep any transfers recorded while the disk snapshot was being decoded.
-            // Transfer records have no stable ID. Append the live snapshot rather than
-            // guessing identity from filename/size/time and accidentally dropping a real transfer.
-            val merged = restored + nearbyTransferHistory.toList()
+            // New live transfers are newest and must survive reconciliation ahead of
+            // the persisted snapshot. The UI and persistence path retain the latest 100
+            // records, so cap legacy stores too instead of allowing unbounded startup growth.
+            val merged = (nearbyTransferHistory.toList() + restored).take(100)
             nearbyTransferHistory.clear()
             nearbyTransferHistory.addAll(merged)
             transferHistoryRestorePending = false
             transferHistoryRestoreReady = restoreSucceeded
-            // Flush new transfers only after the persisted history and live events are reconciled.
-            if (restoreSucceeded && transferHistoryDirty) persistNearbyTransferHistory()
+            // Normalize oversized legacy history after a successful restore.
+            if (restoreSucceeded && (transferHistoryDirty || restored.size > 100)) {
+                persistNearbyTransferHistory()
+            }
         }
     }
 
