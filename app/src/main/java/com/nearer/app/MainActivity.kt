@@ -296,7 +296,14 @@ class MainActivity : ComponentActivity() {
             override fun onMeshRoutesChanged(recipients: List<MeshRecipient>) {
                 runOnUiThread {
                     meshRecipients.clear()
-                    recipients.forEach { meshRecipients[it.peerId] = it }
+                    recipients.forEach { recipient ->
+                        // Reuse the saved identity's chosen display name across Chats,
+                        // Share and Games without changing the transport's stable route ID.
+                        val savedPerson = NeaRerPeopleDirectory.find(this@MainActivity, recipient.peerId)
+                        meshRecipients[recipient.peerId] = if (savedPerson != null) {
+                            recipient.copy(displayName = savedPerson.displayName)
+                        } else recipient
+                    }
                     // Keep an unreachable selection as an explicit target. Never silently
                     // switch the recipient to another nearby person after route loss.
                     if (selectedMeshRecipientId == null) {
@@ -314,7 +321,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
-                hybridPeers[id] = name
+                val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
+                hybridPeers[id] = savedName ?: name
                 if (stableId.isNotBlank()) {
                     NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
                     recentlySeenPeers.remove(stableId)
@@ -382,7 +390,8 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     trustedPeerReconnectTracker.clear(id)
                     hybridSearching = false
-                    connectedNearbyPeers[id] = name
+                    val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
+                    connectedNearbyPeers[id] = savedName ?: name
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
