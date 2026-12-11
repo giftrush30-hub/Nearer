@@ -6182,6 +6182,7 @@ private fun NeaRerHome(
                 PeopleScreen(
                     meshRecipients = meshRecipients,
                     hybridPeers = hybridPeers,
+                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
                     scanning = scanning,
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
