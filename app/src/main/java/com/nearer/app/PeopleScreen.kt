@@ -250,7 +250,9 @@ internal fun PeopleScreen(
                     val recipient = meshRecipients.firstOrNull {
                         it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
                     }
-                    val liveName = recipient?.displayName?.takeIf { it.isNotBlank() } ?: person.displayName
+                    // The directory's saved label is canonical across the app; a
+                    // transient transport advertisement must not rename this contact.
+                    val liveName = person.displayName
                     Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(40.dp)) {
@@ -262,7 +264,6 @@ internal fun PeopleScreen(
                                 Text(liveName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("NR-${person.peerId} · " + when {
                                     recipient != null -> "Nearby · ready to chat"
-                                    person.isNearby -> "Nearby"
                                     else -> "Saved · offline"
                                 }, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
