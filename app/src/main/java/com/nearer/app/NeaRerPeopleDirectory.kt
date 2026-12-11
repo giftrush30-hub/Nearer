@@ -88,6 +88,25 @@ internal object NeaRerPeopleDirectory {
         return write(context, entries)
     }
 
+    /** Explicitly saves a stable identity without pretending it is currently online. */
+    @Synchronized
+    fun savePerson(
+        context: Context,
+        peerId: String?,
+        displayName: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
+        val id = NeaRerIdentity.normalize(peerId) ?: return false
+        val entries = read(context).toMutableList()
+        val index = entries.indexOfFirst { it.peerId == id }
+        val old = entries.getOrNull(index)
+        val merged = NeaRerPeopleDirectoryPolicy.merge(
+            old, id, displayName, nowMillis, saveConnection = true
+        ) ?: return false
+        if (index >= 0) entries[index] = merged else entries.add(merged)
+        return write(context, entries)
+    }
+
     /** A successful authenticated connection creates or refreshes the saved person. */
     @Synchronized
     fun recordConnection(
@@ -104,6 +123,16 @@ internal object NeaRerPeopleDirectory {
             old, id, displayName, nowMillis, nearby = true, connected = true, saveConnection = true
         ) ?: return false
         if (index >= 0) entries[index] = merged else entries.add(merged)
+        return write(context, entries)
+    }
+
+    @Synchronized
+    fun markNotNearby(context: Context, peerId: String?): Boolean {
+        val id = NeaRerIdentity.normalize(peerId) ?: return false
+        val entries = read(context).toMutableList()
+        val index = entries.indexOfFirst { it.peerId == id }
+        if (index < 0) return true
+        entries[index] = entries[index].copy(isNearby = false)
         return write(context, entries)
     }
 
@@ -170,6 +199,6 @@ internal object NeaRerPeopleDirectory {
             array.put(item)
         }
         return context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, array.toString()).commit()
+            .edit().putString(KEY, array.toString()).apply().let { true }
     }
 }
