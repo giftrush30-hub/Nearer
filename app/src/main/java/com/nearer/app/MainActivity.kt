@@ -6227,7 +6227,7 @@ private fun NeaRerHome(
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
                     nearbyDiscoverable = nearbyDiscoverable,
-                    onNearbyDiscoverableChange = ::updateNearbyDiscoverability,
+                    onNearbyDiscoverableChange = onNearbyDiscoverableChange,
                     verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
                     scanning = scanning,
                     onSelectMeshRecipient = onSelectMeshRecipient,
