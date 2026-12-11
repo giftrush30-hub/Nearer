@@ -65,6 +65,7 @@ internal fun PeopleScreen(
     val scope = rememberCoroutineScope()
     val contacts = remember { mutableStateListOf<LocalPhoneContact>() }
     val savedIds = remember { mutableStateListOf<String>() }
+    val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
     val linkedContactIds = remember { mutableStateMapOf<String, String>() }
     var selectedContactForLink by remember { mutableStateOf<LocalPhoneContact?>(null) }
     var idDraft by remember { mutableStateOf("") }
@@ -123,7 +124,10 @@ internal fun PeopleScreen(
 
     LaunchedEffect(Unit) {
         val prefs = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
-        val directoryIds = NeaRerPeopleDirectory.saved(context).map { it.peerId }
+        val directoryPeople = NeaRerPeopleDirectory.saved(context)
+        savedPeople.clear()
+        savedPeople.addAll(directoryPeople)
+        val directoryIds = directoryPeople.map { it.peerId }
         val legacyIds = prefs.getStringSet("saved_nearer_ids", emptySet()).orEmpty()
         savedIds.addAll((directoryIds + legacyIds).distinct().sorted())
         runCatching {
@@ -142,6 +146,8 @@ internal fun PeopleScreen(
         if (normalized.isNotBlank()) {
             if (normalized !in savedIds) savedIds.add(normalized)
             NeaRerPeopleDirectory.savePerson(context, normalized, selectedContactForLink?.name ?: "NeaRer user")
+            savedPeople.clear()
+            savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
             val prefs = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
             val editor = prefs.edit().putStringSet("saved_nearer_ids", savedIds.toSet())
             val linkingContact = selectedContactForLink
@@ -237,28 +243,37 @@ internal fun PeopleScreen(
             }
         }
 
-        if (savedIds.isNotEmpty()) {
+        if (savedPeople.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("SAVED NEARER IDS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                savedIds.toList().forEach { id ->
-                    val recipient = meshRecipients.firstOrNull { it.peerId.equals(id, true) || NeaRerIdentity.normalize(it.peerId) == id }
+                Text("YOUR NEARER PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                savedPeople.toList().forEach { person ->
+                    val recipient = meshRecipients.firstOrNull {
+                        it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
+                    }
+                    val liveName = recipient?.displayName?.takeIf { it.isNotBlank() } ?: person.displayName
                     Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(38.dp)) {
+                            Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(40.dp)) {
                                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text(id.takeLast(2), color = White, fontWeight = FontWeight.Bold)
+                                    Text(liveName.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("NeaRer ${id.takeLast(4)}", color = White, fontWeight = FontWeight.Bold)
-                                Text(if (recipient != null) "Connected before · nearby now" else "Saved · not found nearby yet", color = Muted, fontSize = 10.sp)
+                                Text(liveName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("NR-${person.peerId} · " + when {
+                                    recipient != null -> "Nearby · ready to chat"
+                                    person.isNearby -> "Nearby"
+                                    else -> "Saved · offline"
+                                }, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (recipient != null) {
                                 Text("Chat", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clickable { onSelectMeshRecipient(recipient.peerId); onOpenChat() }.padding(8.dp))
                             } else {
                                 Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable {
-                                    savedIds.remove(id)
+                                    savedIds.remove(person.peerId)
+                                    savedPeople.removeAll { it.peerId == person.peerId }
+                                    NeaRerPeopleDirectory.forget(context, person.peerId)
                                     context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE).edit()
                                         .putStringSet("saved_nearer_ids", savedIds.toSet()).apply()
                                 }.padding(8.dp))
@@ -321,6 +336,8 @@ internal fun PeopleScreen(
                                                 onOpenChat()
                                             } else if (matchedPeerId != null && linkedContactIds[contact.id] == null) {
                                                 NeaRerPeopleDirectory.savePerson(context, matchedPeerId, contact.name)
+                                                savedPeople.clear()
+                                                savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
                                                 if (matchedPeerId !in savedIds) savedIds.add(matchedPeerId)
                                                 val saved = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
                                                     .getStringSet("saved_nearer_ids", emptySet()).orEmpty() + matchedPeerId
