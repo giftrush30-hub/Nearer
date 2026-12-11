@@ -642,7 +642,7 @@ internal object IncomingFilePayloadPolicy {
         }
     }
     @Volatile private var started = false
-    @Volatile private var discoverable = true
+    @Volatile private var discoverable = false
     @Volatile private var startGeneration = 0
     private val connectionTimingMeter = NearbyConnectionTimingMeter()
     @Volatile private var localName = "NeaRer User"
