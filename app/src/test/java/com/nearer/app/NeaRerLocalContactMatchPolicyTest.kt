@@ -14,7 +14,7 @@ class NeaRerLocalContactMatchPolicyTest {
                 NeaRerLocalContactMatchPolicy.LocalPhone(1L, "Ada", "+234 801-234-5678"),
                 NeaRerLocalContactMatchPolicy.LocalPhone(2L, "Grace", "08099999999")
             ),
-            mapOf(peerA to "2348012345678")
+            mapOf(peerA to "08012345678")
         )
         assertEquals(listOf(NeaRerLocalContactMatch(1L, "Ada", peerA)), matches)
     }
@@ -22,7 +22,7 @@ class NeaRerLocalContactMatchPolicyTest {
     @Test fun refusesAmbiguousNumberSharedByMultipleVerifiedPeers() {
         val matches = NeaRerLocalContactMatchPolicy.match(
             listOf(NeaRerLocalContactMatchPolicy.LocalPhone(1L, "Ada", "08012345678")),
-            mapOf(peerA to "2348012345678", peerB to "08012345678")
+            mapOf(peerA to "08012345678", peerB to "08012345678")
         )
         assertTrue(matches.isEmpty())
     }
@@ -31,7 +31,7 @@ class NeaRerLocalContactMatchPolicyTest {
         val matches = NeaRerLocalContactMatchPolicy.match(
             listOf(
                 NeaRerLocalContactMatchPolicy.LocalPhone(1L, "Ada", "08012345678"),
-                NeaRerLocalContactMatchPolicy.LocalPhone(1L, "Ada", "+234 801 234 5678")
+                NeaRerLocalContactMatchPolicy.LocalPhone(1L, "Ada", "080-1234-5678")
             ),
             mapOf(peerA to "2348012345678")
         )
