@@ -1833,7 +1833,7 @@ class MainActivity : ComponentActivity() {
                 displayName = cleanName
                 profileAvatarId = avatarId
                 profilePhotoPath = newPhotoPath
-                runCatching { nearbyTransport?.setDisplayName(cleanName) }
+                runCatching { nearbyTransport?.setProfile(cleanName, avatarId) }
                 statusMessage = if (photoUri != null && newPhotoPath == oldPhotoPath) {
                     "Your profile details were updated, but the new photo couldn't be saved. You can try again."
                 } else {
