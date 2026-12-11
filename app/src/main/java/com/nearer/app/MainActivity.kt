@@ -6210,7 +6210,8 @@ private fun NeaRerHome(
                 PeopleScreen(
                     meshRecipients = meshRecipients,
                     hybridPeers = hybridPeers,
-                    savedPeople = NeaRerPeopleDirectory.saved(this@MainActivity),
+                    hybridPeerStableIds = hybridPeers.keys.associateWith { nearbyTransport?.stableIdentityForEndpoint(it).orEmpty() },
+                    hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = ::updateNearbyDiscoverability,
                     verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
