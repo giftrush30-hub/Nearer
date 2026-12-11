@@ -67,6 +67,7 @@ internal fun NeaRerHomeScreen(
             HomeActionTile("Chats", "Your messages", "✉", Modifier.weight(1f), "💬") { onOpen("Chats") }
             HomeActionTile("Share", "Send anything", "⇧", Modifier.weight(1f), "📁") { onOpen("Share") }
         }
+        NeaRerInvitationCard(compact = true, onSendApk = { onOpen("Share") })
         Surface(
             modifier = Modifier.fillMaxWidth().clickable { onOpen("Nearby") },
             color = NeaRerPalette.Panel,
