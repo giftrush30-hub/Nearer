@@ -52,7 +52,7 @@ import org.json.JSONObject
 private data class LocalPhoneContact(val id: String, val name: String, val number: String)
 
 @Composable
-private fun NeaRerProfileAvatar(avatarId: String?, displayName: String, size: Int = 42) {
+private fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
     val symbol = when (avatarId) {
         "aurora" -> "🌌"
         "spark" -> "✨"
@@ -230,7 +230,7 @@ internal fun PeopleScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("NEARBY PROFILE VISIBILITY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(if (nearbyDiscoverable) "Visible to nearby NeaRer phones" else "Hidden from nearby discovery", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("When visible, your name, NeaRer ID and chosen illustrated avatar are shared. Your personal photo and phone number are not broadcast.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                    Text("When visible, your name, NeaRer ID and chosen illustrated avatar are shared. Your personal photo and phone number are not broadcast. You can still search while hidden.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
                 Switch(checked = nearbyDiscoverable, onCheckedChange = onNearbyDiscoverableChange)
             }
@@ -242,7 +242,7 @@ internal fun PeopleScreen(
                 hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (endpointId, peerName) ->
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], peerName, 40)
+                            NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 40)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(peerName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { "NR-$it · Nearby" } ?: "Nearby · identity not verified", color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -286,7 +286,7 @@ internal fun PeopleScreen(
                     val liveName = person.displayName
                     Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            NeaRerProfileAvatar(person.avatarId, liveName, 42)
+                            NeaRerProfileAvatar(person.avatarId, 42)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(liveName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("NR-${person.peerId} · " + when {
@@ -406,7 +406,7 @@ internal fun PeopleScreen(
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()
                         .clickable { onSelectMeshRecipient(person.peerId); onOpenChat() }) {
                         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeaRerProfileAvatar(null, person.displayName, 42)
+                            NeaRerProfileAvatar(null, 42)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(person.displayName, color = White, fontWeight = FontWeight.Bold)
                                 Text(if (person.isDirect) "Connected directly" else "Sent through ${person.hopCount} other phone(s)", color = Muted, fontSize = 10.sp)
