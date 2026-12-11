@@ -274,7 +274,7 @@ class MainActivity : ComponentActivity() {
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
     private var contactIdentitySharingEnabled by mutableStateOf(false)
-    private var nearbyDiscoverable by mutableStateOf(true)
+    private var nearbyDiscoverable by mutableStateOf(false)
     private var contactPhoneNumber by mutableStateOf("")
     private val verifiedPeerPhoneNumbers = mutableStateMapOf<String, String>()
     private val contactIdentityPeerOptIns = mutableSetOf<String>()
