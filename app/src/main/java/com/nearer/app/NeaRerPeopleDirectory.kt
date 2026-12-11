@@ -53,6 +53,20 @@ internal object NeaRerPeopleDirectoryPolicy {
 
     fun markUnavailable(existing: NeaRerPerson): NeaRerPerson =
         existing.copy(isNearby = false, isConnected = false)
+
+    /** Adds old saved IDs without overwriting richer records or inventing presence. */
+    fun mergeLegacyIds(stored: List<NeaRerPerson>, legacyIds: Set<String>): List<NeaRerPerson> {
+        val byId = stored.mapNotNull { person ->
+            NeaRerIdentity.normalize(person.peerId)?.let { it to person.copy(peerId = it) }
+        }.toMap().toMutableMap()
+        legacyIds.forEach { rawId ->
+            val id = NeaRerIdentity.normalize(rawId) ?: return@forEach
+            if (id !in byId) {
+                byId[id] = NeaRerPerson(id, "NeaRer user", null, true, false, false, 0L, 0L, 0L)
+            }
+        }
+        return byId.values.toList()
+    }
 }
 
 /**
@@ -155,11 +169,11 @@ internal object NeaRerPeopleDirectory {
     }
 
     private fun read(context: Context): List<NeaRerPerson> {
-        val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, null) ?: return emptyList()
-        return runCatching {
+        val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = preferences.getString(KEY, null)
+        val stored = if (raw.isNullOrBlank()) emptyList() else runCatching {
             val array = JSONArray(raw)
-            val stored = (0 until array.length()).mapNotNull { index ->
+            (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val id = NeaRerIdentity.normalize(item.optString("peerId")) ?: return@mapNotNull null
                 val firstSeen = item.optLong("firstSeenAtMillis", -1L)
@@ -178,15 +192,10 @@ internal object NeaRerPeopleDirectory {
                     lastConnectedAtMillis = lastConnected
                 )
             }
-            // Migrate identities saved by earlier NeaRer versions into the shared
-            // directory without losing them or claiming they are currently online.
-            val legacyIds = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getStringSet("saved_nearer_ids", emptySet()).orEmpty()
-            (stored + legacyIds.mapNotNull { rawId ->
-                val id = NeaRerIdentity.normalize(rawId) ?: return@mapNotNull null
-                NeaRerPerson(id, "NeaRer user", null, true, false, false, 0L, 0L, 0L)
-            }).distinctBy { it.peerId }
         }.getOrDefault(emptyList())
+        // Legacy IDs must still migrate when directory_v1 has never been written.
+        val legacyIds = preferences.getStringSet("saved_nearer_ids", emptySet()).orEmpty()
+        return NeaRerPeopleDirectoryPolicy.mergeLegacyIds(stored, legacyIds)
     }
 
     private fun write(context: Context, people: List<NeaRerPerson>): Boolean {
