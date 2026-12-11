@@ -137,6 +137,9 @@ private data class PendingHyperTransferOfferUi(
     val offer: HyperTransferTcpOfferCodec.Offer
 )
 
+// Keep restored and persisted chat history under the same memory bound on lower-end phones.
+private const val MAX_PERSISTED_CHAT_MESSAGES = 500
+
 private data class InitialPreferences(
     val onlineMode: Boolean,
     val ultraSpeedMode: Boolean,
@@ -2246,7 +2249,12 @@ class MainActivity : ComponentActivity() {
                         val messages = ArrayList<ChatMessage>()
                         if (!stored.isNullOrBlank()) {
                             val array = JSONArray(stored)
-                            for (i in 0 until array.length()) {
+                            // Older app versions or damaged/hand-edited stores may contain more
+                            // than the normal 500-message limit. Decode only the newest window so
+                            // a large legacy history cannot create a startup memory spike.
+                            val firstRetainedIndex = (array.length() - MAX_PERSISTED_CHAT_MESSAGES).coerceAtLeast(0)
+                            messages.ensureCapacity(array.length().coerceAtMost(MAX_PERSISTED_CHAT_MESSAGES))
+                            for (i in firstRetainedIndex until array.length()) {
                                 val item = array.getJSONObject(i)
                                 val outgoing = item.getBoolean("outgoing")
                                 messages.add(ChatMessage(
@@ -3011,7 +3019,7 @@ class MainActivity : ComponentActivity() {
         if (chatHistoryRestorePending) return false
         return try {
             val array = JSONArray()
-            chatMessages.takeLast(500).forEach { message ->
+            chatMessages.takeLast(MAX_PERSISTED_CHAT_MESSAGES).forEach { message ->
                 array.put(JSONObject()
                     .put("id", message.id)
                     .put("body", message.body)
