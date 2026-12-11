@@ -6787,7 +6787,7 @@ private fun NeaRerHome(
                         }
                     }
                 }
-                NeaRerInvitationCard(compact = false)
+                NeaRerInvitationCard(compact = false, onSendApk = { selectedTab = "Share" })
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
