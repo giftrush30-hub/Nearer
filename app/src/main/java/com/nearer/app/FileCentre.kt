@@ -1159,8 +1159,8 @@ internal fun FileCentreScreen(
             }
         } else if (gridMode) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 156.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 560.dp),
+                columns = GridCells.Adaptive(minSize = 104.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 700.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -1191,7 +1191,7 @@ internal fun FileCentreScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 440.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 700.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(visible, key = { it.id }) { item ->
@@ -1440,7 +1440,65 @@ internal fun FileCentreScreen(
                     ) { Text(if (connected) "Send" else "Find nearby phone") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showReview = false }) { Text("Back") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            enabled = selectedItems.isNotEmpty(),
+                            onClick = {
+                                showReview = false
+                                notice = "Preparing files for your other apps…"
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            val contactItems = selectedItems.filter { it.contactId != null }
+                                            val fileItems = selectedItems.filter { it.contactId == null }
+                                            val preparedFiles = fileItems.map { item ->
+                                                if (item.packageName == null || item.uri != null) item
+                                                else AndroidFileCatalog.exportAppBundle(context, item)
+                                            }
+                                            val contactBundle = if (contactItems.isNotEmpty()) {
+                                                AndroidFileCatalog.exportContactsBundle(context, contactItems)
+                                            } else null
+                                            preparedFiles + listOfNotNull(contactBundle)
+                                        }
+                                    }.onSuccess { prepared ->
+                                        val uris = prepared.mapNotNull { it.uri }.distinct()
+                                        if (uris.isEmpty()) {
+                                            notice = "NeaRer could not prepare those files for sharing."
+                                        } else {
+                                            runCatching {
+                                                // Use ACTION_SEND for one item: several Android targets do not
+                                                // accept EXTRA_STREAM as a list when only one file is selected.
+                                                // Use ACTION_SEND_MULTIPLE only for a real multi-file selection.
+                                                val shareIntent = (if (uris.size == 1) {
+                                                    Intent(Intent.ACTION_SEND).apply {
+                                                        type = context.contentResolver.getType(uris.first()) ?: "*/*"
+                                                        putExtra(Intent.EXTRA_STREAM, uris.first())
+                                                    }
+                                                } else {
+                                                    Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                                        type = "*/*"
+                                                        putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                                                    }
+                                                }).apply {
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    clipData = android.content.ClipData.newUri(context.contentResolver, "NeaRer files", uris.first()).also { clip ->
+                                                        uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
+                                                    }
+                                                }
+                                                context.startActivity(Intent.createChooser(shareIntent, "Share files with"))
+                                                notice = "Choose an app to share your selected files."
+                                            }.onFailure { error ->
+                                                notice = "Could not open the Android sharing menu: ${error.localizedMessage ?: "try again"}"
+                                            }
+                                        }
+                                    }.onFailure { error ->
+                                        notice = "Could not prepare the selected files: ${error.localizedMessage ?: "check access"}"
+                                    }
+                                }
+                            }
+                        ) { Text("Share to apps", color = Mint, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { showReview = false }) { Text("Back") }
+                    }
                 }
             )
         }
