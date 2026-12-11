@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,9 +52,33 @@ import org.json.JSONObject
 private data class LocalPhoneContact(val id: String, val name: String, val number: String)
 
 @Composable
+private fun NeaRerProfileAvatar(avatarId: String?, displayName: String, size: Int = 42) {
+    val symbol = when (avatarId) {
+        "aurora" -> "🌌"
+        "spark" -> "✨"
+        "wave" -> "🌊"
+        "sun" -> "☀️"
+        "bloom" -> "🌸"
+        "leaf" -> "🍃"
+        "star" -> "⭐"
+        else -> "🪐"
+    }
+    Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(size.dp)) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            Text(symbol, fontSize = (size * 0.48f).sp)
+        }
+    }
+}
+
+@Composable
 internal fun PeopleScreen(
     meshRecipients: List<MeshRecipient>,
     hybridPeers: Map<String, String>,
+    hybridPeerStableIds: Map<String, String>,
+    hybridPeerAvatarIds: Map<String, String>,
+    savedPeople: List<NeaRerPerson>,
+    nearbyDiscoverable: Boolean,
+    onNearbyDiscoverableChange: (Boolean) -> Unit,
     verifiedPeerPhoneNumbers: Map<String, String>,
     scanning: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
@@ -201,20 +226,27 @@ internal fun PeopleScreen(
             }
         }
 
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("NEARBY PROFILE VISIBILITY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(if (nearbyDiscoverable) "Visible to nearby NeaRer phones" else "Hidden from nearby discovery", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("When visible, your name, NeaRer ID and chosen illustrated avatar are shared. Your personal photo and phone number are not broadcast.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                }
+                Switch(checked = nearbyDiscoverable, onCheckedChange = onNearbyDiscoverableChange)
+            }
+        }
+
         if (hybridPeers.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DISCOVERED NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (endpointId, peerName) ->
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(38.dp)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text(peerName.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], peerName, 40)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(peerName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Nearby · not connected yet", color = Muted, fontSize = 10.sp)
+                                Text(hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { "NR-$it · Nearby" } ?: "Nearby · identity not verified", color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text("Connect", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable { onConnectNearby(endpointId) }.padding(7.dp))
@@ -255,11 +287,7 @@ internal fun PeopleScreen(
                     val liveName = person.displayName
                     Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(40.dp)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text(liveName.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            NeaRerProfileAvatar(person.avatarId, liveName, 42)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(liveName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("NR-${person.peerId} · " + when {
@@ -379,11 +407,7 @@ internal fun PeopleScreen(
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()
                         .clickable { onSelectMeshRecipient(person.peerId); onOpenChat() }) {
                         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(40.dp)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text(person.displayName.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            NeaRerProfileAvatar(null, person.displayName, 42)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(person.displayName, color = White, fontWeight = FontWeight.Bold)
                                 Text(if (person.isDirect) "Connected directly" else "Sent through ${person.hopCount} other phone(s)", color = Muted, fontSize = 10.sp)
