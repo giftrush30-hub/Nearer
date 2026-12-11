@@ -159,7 +159,7 @@ internal object NeaRerPeopleDirectory {
             .getString(KEY, null) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
+            val stored = (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val id = NeaRerIdentity.normalize(item.optString("peerId")) ?: return@mapNotNull null
                 val firstSeen = item.optLong("firstSeenAtMillis", -1L)
@@ -177,7 +177,15 @@ internal object NeaRerPeopleDirectory {
                     lastSeenAtMillis = lastSeen,
                     lastConnectedAtMillis = lastConnected
                 )
-            }.distinctBy { it.peerId }
+            }
+            // Migrate identities saved by earlier NeaRer versions into the shared
+            // directory without losing them or claiming they are currently online.
+            val legacyIds = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getStringSet("saved_nearer_ids", emptySet()).orEmpty()
+            (stored + legacyIds.mapNotNull { rawId ->
+                val id = NeaRerIdentity.normalize(rawId) ?: return@mapNotNull null
+                NeaRerPerson(id, "NeaRer user", null, true, false, false, 0L, 0L, 0L)
+            }).distinctBy { it.peerId }
         }.getOrDefault(emptyList())
     }
 
