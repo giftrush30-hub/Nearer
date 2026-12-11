@@ -76,7 +76,6 @@ internal fun PeopleScreen(
     hybridPeers: Map<String, String>,
     hybridPeerStableIds: Map<String, String>,
     hybridPeerAvatarIds: Map<String, String>,
-    savedPeople: List<NeaRerPerson>,
     nearbyDiscoverable: Boolean,
     onNearbyDiscoverableChange: (Boolean) -> Unit,
     verifiedPeerPhoneNumbers: Map<String, String>,
