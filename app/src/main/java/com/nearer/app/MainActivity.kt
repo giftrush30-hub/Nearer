@@ -145,6 +145,7 @@ private data class InitialPreferences(
     val ultraSpeedMode: Boolean,
     val readReceiptsEnabled: Boolean,
     val contactIdentitySharingEnabled: Boolean,
+    val nearbyDiscoverable: Boolean,
     val contactPhoneNumber: String,
     val displayName: String,
     val onboardingComplete: Boolean,
@@ -219,6 +220,7 @@ class MainActivity : ComponentActivity() {
             local.attachWifiDirectUiListener(wifiDirectUiListener)
             local.startWifiDirect()
             runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId) }
+            runCatching { nearbyTransport?.setDiscoverable(nearbyDiscoverable) }
             runCatching { nearbyTransport?.setMeshTransitEnabled(false) }
             runCatching { restoreReceivedFiles() }
             reconcileNearbyStateAfterServiceAttach()
@@ -271,6 +273,7 @@ class MainActivity : ComponentActivity() {
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
     private var contactIdentitySharingEnabled by mutableStateOf(false)
+    private var nearbyDiscoverable by mutableStateOf(true)
     private var contactPhoneNumber by mutableStateOf("")
     private val verifiedPeerPhoneNumbers = mutableStateMapOf<String, String>()
     private val contactIdentityPeerOptIns = mutableSetOf<String>()
@@ -1109,6 +1112,7 @@ class MainActivity : ComponentActivity() {
                             ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                             readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
                             contactIdentitySharingEnabled = preferences.getBoolean("contact_identity_sharing_enabled", false),
+                            nearbyDiscoverable = preferences.getBoolean("nearby_discoverable", true),
                             contactPhoneNumber = preferences.getString("optional_phone_number", "").orEmpty(),
                             displayName = preferences.getString("display_name", "NeaRer User")
                                 ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
@@ -1141,7 +1145,9 @@ class MainActivity : ComponentActivity() {
             ultraSpeedMode = initial.ultraSpeedMode
             readReceiptsEnabled = initial.readReceiptsEnabled
             contactIdentitySharingEnabled = initial.contactIdentitySharingEnabled
+            nearbyDiscoverable = initial.nearbyDiscoverable
             contactPhoneNumber = initial.contactPhoneNumber
+            runCatching { nearbyTransport?.setDiscoverable(nearbyDiscoverable) }
             displayName = initial.displayName
             onboardingComplete = initial.onboardingComplete
             profileAvatarId = initial.profileAvatarId
@@ -2698,6 +2704,18 @@ class MainActivity : ComponentActivity() {
             chatNotice = "Reaction not sent. Reconnect to this person and try again."
         } else {
             chatNotice = "Reaction saved and queued for secure nearby delivery."
+        }
+    }
+
+    private fun updateNearbyDiscoverability(enabled: Boolean) {
+        nearbyDiscoverable = enabled
+        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putBoolean("nearby_discoverable", enabled).apply()
+        nearbyTransport?.setDiscoverable(enabled)
+        statusMessage = if (enabled) {
+            "Your NeaRer profile can appear to nearby phones."
+        } else {
+            "You are hidden from nearby discovery. You can still find other people."
         }
     }
 
@@ -6192,6 +6210,9 @@ private fun NeaRerHome(
                 PeopleScreen(
                     meshRecipients = meshRecipients,
                     hybridPeers = hybridPeers,
+                    savedPeople = NeaRerPeopleDirectory.saved(this@MainActivity),
+                    nearbyDiscoverable = nearbyDiscoverable,
+                    onNearbyDiscoverableChange = ::updateNearbyDiscoverability,
                     verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
                     scanning = scanning,
                     onSelectMeshRecipient = onSelectMeshRecipient,
