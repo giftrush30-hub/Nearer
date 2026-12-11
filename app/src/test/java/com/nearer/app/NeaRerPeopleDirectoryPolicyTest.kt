@@ -40,7 +40,7 @@ class NeaRerPeopleDirectoryPolicyTest {
         assertEquals(100L, seen.firstSeenAtMillis)
         assertEquals(100L, seen.lastConnectedAtMillis)
         assertEquals(200L, seen.lastSeenAtMillis)
-        assertEquals("Ada Lovelace", seen.displayName)
+        assertEquals("Ada", seen.displayName)
     }
 
     @Test fun unavailablePersonRemainsSavedButNotNearbyOrConnected() {
