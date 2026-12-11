@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
             local.attachUiListener(nearbyListener)
             local.attachWifiDirectUiListener(wifiDirectUiListener)
             local.startWifiDirect()
-            runCatching { nearbyTransport?.setDisplayName(displayName) }
+            runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId) }
             runCatching { nearbyTransport?.setMeshTransitEnabled(false) }
             runCatching { restoreReceivedFiles() }
             reconcileNearbyStateAfterServiceAttach()
@@ -266,6 +266,7 @@ class MainActivity : ComponentActivity() {
     private var ultraSpeedRestartRequired by mutableStateOf(false)
     private val hybridPeers = mutableStateMapOf<String, String>()
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
+    private val hybridPeerAvatarIds = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
@@ -303,10 +304,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            override fun onFoundProfile(id: String, name: String, stableId: String, avatarId: String) {
+                hybridPeerAvatarIds[id] = avatarId
+                if (stableId.isNotBlank()) {
+                    NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, avatarId)
+                }
+                onFound(id, name, stableId)
+            }
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
                 hybridPeers[id] = name
                 if (stableId.isNotBlank()) {
-                    NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name)
+                    NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
                     recentlySeenPeers.remove(stableId)
                     // Only identities whose cryptographic key was trusted in an
                     // earlier in-person pairing are reconnected automatically.
@@ -326,6 +334,7 @@ class MainActivity : ComponentActivity() {
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
                 val name = hybridPeers.remove(id)
+                hybridPeerAvatarIds.remove(id)
                 if (stableId.isNotBlank()) {
                     NeaRerPeopleDirectory.markNotNearby(this@MainActivity, stableId)
                     contactIdentityPeerOptIns.remove(stableId)
@@ -360,6 +369,11 @@ class MainActivity : ComponentActivity() {
                     statusMessage = "$name is requesting a first-time nearby connection."
                 }
             }
+            override fun onConnectedProfile(id: String, name: String, stableId: String, avatarId: String) {
+                hybridPeerAvatarIds[id] = avatarId
+                NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, avatarId)
+                onConnected(id, name, stableId)
+            }
             override fun onConnected(id: String, name: String, stableId: String) {
                 runOnUiThread {
                     trustedPeerReconnectTracker.clear(id)
@@ -368,7 +382,7 @@ class MainActivity : ComponentActivity() {
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
-                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name)
+                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = stableId.takeIf { it.isNotBlank() }
                     }
@@ -420,6 +434,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     connectedNearbyPeers.remove(id)
+                    hybridPeerAvatarIds.remove(id)
                     NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
@@ -1479,7 +1494,7 @@ class MainActivity : ComponentActivity() {
                 displayName = cleanName
                 profileAvatarId = avatarId
                 profilePhotoPath = photoPath
-                runCatching { nearbyTransport?.setDisplayName(cleanName) }
+                runCatching { nearbyTransport?.setProfile(cleanName, avatarId) }
                 onboardingComplete = true
                 statusMessage = if (photoUri != null && photoPath == null) {
                     "Welcome to NeaRer, $cleanName. Your profile photo couldn't be saved, but you can add it later."
