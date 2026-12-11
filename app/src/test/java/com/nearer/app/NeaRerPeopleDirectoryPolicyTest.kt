@@ -58,4 +58,22 @@ class NeaRerPeopleDirectoryPolicyTest {
         val discovered = NeaRerPeopleDirectoryPolicy.merge(null, id, "Ada", 100L, nearby = true)
         assertFalse(discovered!!.isSaved)
     }
+
+    @Test fun legacyIdsMigrateEvenWhenTheNewDirectoryIsEmpty() {
+        val migrated = NeaRerPeopleDirectoryPolicy.mergeLegacyIds(emptyList(), setOf(id, "invalid"))
+        assertEquals(1, migrated.size)
+        assertEquals(id, migrated.single().peerId)
+        assertTrue(migrated.single().isSaved)
+        assertFalse(migrated.single().isNearby)
+        assertFalse(migrated.single().isConnected)
+    }
+
+    @Test fun legacyMigrationNeverOverwritesAStoredProfile() {
+        val existing = NeaRerPerson(id, "Ada Lovelace", "spark", true, true, false, 10L, 20L, 0L)
+        val migrated = NeaRerPeopleDirectoryPolicy.mergeLegacyIds(listOf(existing), setOf(id))
+        assertEquals(1, migrated.size)
+        assertEquals("Ada Lovelace", migrated.single().displayName)
+        assertEquals("spark", migrated.single().avatarId)
+        assertTrue(migrated.single().isNearby)
+    }
 }
