@@ -305,11 +305,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
             override fun onFoundProfile(id: String, name: String, stableId: String, avatarId: String) {
-                hybridPeerAvatarIds[id] = avatarId
-                if (stableId.isNotBlank()) {
-                    NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, avatarId)
+                runOnUiThread {
+                    hybridPeerAvatarIds[id] = avatarId
+                    if (stableId.isNotBlank()) {
+                        NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, avatarId)
+                    }
+                    onFound(id, name, stableId)
                 }
-                onFound(id, name, stableId)
             }
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
                 hybridPeers[id] = name
@@ -370,9 +372,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             override fun onConnectedProfile(id: String, name: String, stableId: String, avatarId: String) {
-                hybridPeerAvatarIds[id] = avatarId
-                NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, avatarId)
-                onConnected(id, name, stableId)
+                runOnUiThread {
+                    hybridPeerAvatarIds[id] = avatarId
+                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, avatarId)
+                    onConnected(id, name, stableId)
+                }
             }
             override fun onConnected(id: String, name: String, stableId: String) {
                 runOnUiThread {
