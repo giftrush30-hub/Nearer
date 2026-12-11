@@ -306,6 +306,7 @@ class MainActivity : ComponentActivity() {
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
                 hybridPeers[id] = name
                 if (stableId.isNotBlank()) {
+                    NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name)
                     recentlySeenPeers.remove(stableId)
                     // Only identities whose cryptographic key was trusted in an
                     // earlier in-person pairing are reconnected automatically.
@@ -326,6 +327,7 @@ class MainActivity : ComponentActivity() {
                 trustedPeerReconnectTracker.clear(id)
                 val name = hybridPeers.remove(id)
                 if (stableId.isNotBlank()) {
+                    NeaRerPeopleDirectory.markNotNearby(this@MainActivity, stableId)
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
                     verifiedPeerPhoneNumbers.remove(stableId)
@@ -366,6 +368,7 @@ class MainActivity : ComponentActivity() {
                     hybridConnected = true
                     hybridConnectedEndpoint = id
                     hybridConnectedStableId = stableId.ifBlank { null }
+                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name)
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = stableId.takeIf { it.isNotBlank() }
                     }
@@ -417,6 +420,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     connectedNearbyPeers.remove(id)
+                    NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
                     verifiedPeerPhoneNumbers.remove(stableId)
