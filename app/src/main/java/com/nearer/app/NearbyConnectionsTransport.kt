@@ -642,6 +642,7 @@ internal object IncomingFilePayloadPolicy {
         }
     }
     @Volatile private var started = false
+    @Volatile private var discoverable = true
     @Volatile private var startGeneration = 0
     private val connectionTimingMeter = NearbyConnectionTimingMeter()
     @Volatile private var localName = "NeaRer User"
@@ -2541,6 +2542,7 @@ internal object IncomingFilePayloadPolicy {
     private fun safeFileName(raw: String): String = TransferFileNamePolicy.safeName(raw)
 
     private fun startAdvertising(generation: Int) {
+        if (!discoverable || !started || generation != startGeneration) return
         val options = AdvertisingOptions.Builder().setStrategy(connectionStrategy).build()
         client.startAdvertising(encodedName(), serviceId, lifecycle, options).addOnFailureListener {
             failStart(
@@ -2637,6 +2639,22 @@ internal object IncomingFilePayloadPolicy {
 
     fun setDisplayName(name: String) = setProfile(name, localAvatarId)
 
+    /**
+     * Controls whether this phone announces itself to nearby discovery.
+     * Discovery remains active so the user can still find others while hidden.
+     * Existing authenticated connections are not disconnected.
+     */
+    fun setDiscoverable(enabled: Boolean) {
+        if (discoverable == enabled) return
+        discoverable = enabled
+        if (started) {
+            if (enabled) startAdvertising(startGeneration)
+            else runCatching { client.stopAdvertising() }
+        }
+    }
+
+    fun isDiscoverable(): Boolean = discoverable
+
     fun setProfile(name: String, avatarId: String) {
         val clean = name.trim().replace("|", " ").take(23).ifBlank { "NeaRer User" }
         val cleanAvatar = normalizeAvatarId(avatarId)
@@ -2652,7 +2670,7 @@ internal object IncomingFilePayloadPolicy {
         val generation = ++startGeneration
         try {
             val discovering = DiscoveryOptions.Builder().setStrategy(connectionStrategy).build()
-            startAdvertising(generation)
+            if (discoverable) startAdvertising(generation)
             client.startDiscovery(serviceId, discoveryCallback(generation), discovering).addOnFailureListener {
                 failStart(
                     generation,
