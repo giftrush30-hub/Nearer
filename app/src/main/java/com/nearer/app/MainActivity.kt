@@ -2248,14 +2248,13 @@ class MainActivity : ComponentActivity() {
                             .getString("messages", null)
                         val messages = ArrayList<ChatMessage>()
                         if (!stored.isNullOrBlank()) {
-                            val array = JSONArray(stored)
-                            // Older app versions or damaged/hand-edited stores may contain more
-                            // than the normal 500-message limit. Decode only the newest window so
-                            // a large legacy history cannot create a startup memory spike.
-                            val firstRetainedIndex = (array.length() - MAX_PERSISTED_CHAT_MESSAGES).coerceAtLeast(0)
-                            messages.ensureCapacity(array.length().coerceAtMost(MAX_PERSISTED_CHAT_MESSAGES))
-                            for (i in firstRetainedIndex until array.length()) {
-                                val item = array.getJSONObject(i)
+                            // Stream one saved message object at a time. Retaining only the
+                            // newest window avoids building a second full JSONArray tree at startup.
+                            val newestItems = ChatHistorySnapshotReader.readNewestObjects(
+                                stored, MAX_PERSISTED_CHAT_MESSAGES
+                            )
+                            messages.ensureCapacity(newestItems.size)
+                            for (item in newestItems) {
                                 val outgoing = item.getBoolean("outgoing")
                                 messages.add(ChatMessage(
                                     id = item.getString("id"),
