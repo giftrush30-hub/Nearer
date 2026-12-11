@@ -54,6 +54,7 @@ private data class LocalPhoneContact(val id: String, val name: String, val numbe
 internal fun PeopleScreen(
     meshRecipients: List<MeshRecipient>,
     hybridPeers: Map<String, String>,
+    verifiedPeerPhoneNumbers: Map<String, String>,
     scanning: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
@@ -122,7 +123,9 @@ internal fun PeopleScreen(
 
     LaunchedEffect(Unit) {
         val prefs = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
-        savedIds.addAll(prefs.getStringSet("saved_nearer_ids", emptySet()).orEmpty().sorted())
+        val directoryIds = NeaRerPeopleDirectory.saved(context).map { it.peerId }
+        val legacyIds = prefs.getStringSet("saved_nearer_ids", emptySet()).orEmpty()
+        savedIds.addAll((directoryIds + legacyIds).distinct().sorted())
         runCatching {
             val stored = JSONObject(prefs.getString("linked_contact_ids", "{}").orEmpty())
             stored.keys().forEach { key -> stored.optString(key).takeIf { it.isNotBlank() }?.let { linkedContactIds[key] = it } }
@@ -138,6 +141,7 @@ internal fun PeopleScreen(
         }
         if (normalized.isNotBlank()) {
             if (normalized !in savedIds) savedIds.add(normalized)
+            NeaRerPeopleDirectory.savePerson(context, normalized, selectedContactForLink?.name ?: "NeaRer user")
             val prefs = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
             val editor = prefs.edit().putStringSet("saved_nearer_ids", savedIds.toSet())
             val linkingContact = selectedContactForLink
@@ -291,18 +295,38 @@ internal fun PeopleScreen(
                                 Text(contact.name, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(contact.number, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            val linkedId = linkedContactIds[contact.id]
+                            val matchedPeerId = ContactIdentityDisclosureCodec.findMatchingPeerId(
+                                contact.number, verifiedPeerPhoneNumbers
+                            )
+                            val linkedId = linkedContactIds[contact.id] ?: matchedPeerId
                             val linkedRecipient = linkedId?.let { id ->
                                 meshRecipients.firstOrNull { it.peerId.equals(id, true) || NeaRerIdentity.normalize(it.peerId) == id }
                             }
                             if (linkedId != null) {
                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("ID · ${linkedId.takeLast(4)}", color = Muted, fontSize = 9.sp)
-                                    Text(if (linkedRecipient != null) "Message" else "Change", color = NeaRerPalette.Gold, fontSize = 10.sp,
+                                    Text(
+                                        if (matchedPeerId != null) "NeaRer · ${linkedId.takeLast(4)}" else "ID · ${linkedId.takeLast(4)}",
+                                        color = if (matchedPeerId != null) Mint else Muted, fontSize = 9.sp
+                                    )
+                                    Text(
+                                        when {
+                                            linkedRecipient != null -> "Message"
+                                            matchedPeerId != null && linkedContactIds[contact.id] == null -> "Save"
+                                            else -> "Change"
+                                        },
+                                        color = NeaRerPalette.Gold, fontSize = 10.sp,
                                         modifier = Modifier.clickable {
                                             if (linkedRecipient != null) {
                                                 onSelectMeshRecipient(linkedRecipient.peerId)
                                                 onOpenChat()
+                                            } else if (matchedPeerId != null && linkedContactIds[contact.id] == null) {
+                                                NeaRerPeopleDirectory.savePerson(context, matchedPeerId, contact.name)
+                                                if (matchedPeerId !in savedIds) savedIds.add(matchedPeerId)
+                                                val saved = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
+                                                    .getStringSet("saved_nearer_ids", emptySet()).orEmpty() + matchedPeerId
+                                                context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
+                                                    .edit().putStringSet("saved_nearer_ids", saved).apply()
+                                                notice = "${contact.name} was saved to your NeaRer people."
                                             } else {
                                                 selectedContactForLink = contact
                                                 idDraft = linkedId
