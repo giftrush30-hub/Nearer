@@ -3253,7 +3253,11 @@ class MainActivity : ComponentActivity() {
                         }
                         val messages = buildList {
                             val array = JSONArray(prefs.getString("community_messages", "[]"))
-                            for (i in 0 until array.length()) {
+                            // Community persistence retains only the newest 300 messages.
+                            // Older installations may contain an oversized legacy array;
+                            // decode the same bounded window on startup to avoid a memory spike.
+                            val firstRetainedIndex = (array.length() - 300).coerceAtLeast(0)
+                            for (i in firstRetainedIndex until array.length()) {
                                 val item = array.getJSONObject(i)
                                 val deliveryJson = item.optJSONObject("deliveryByPeerId") ?: JSONObject()
                                 val delivery = deliveryJson.keys().asSequence()
