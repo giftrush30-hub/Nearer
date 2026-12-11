@@ -40,7 +40,10 @@ internal object NeaRerPeopleDirectoryPolicy {
         val isNearby = nearby ?: old?.isNearby ?: false
         return NeaRerPerson(
             peerId = id,
-            displayName = if (name == "NeaRer user" && old != null) old.displayName else name,
+            // A locally saved label (for example, the name from the user's address book)
+            // is canonical across departments. Remote profile advertisements must not
+            // silently replace it every time the peer is rediscovered or reconnects.
+            displayName = if (old?.isSaved == true) old.displayName else if (name == "NeaRer user" && old != null) old.displayName else name,
             avatarId = avatarId?.takeIf { it.isNotBlank() } ?: old?.avatarId,
             isSaved = saveConnection || old?.isSaved == true,
             isNearby = isNearby || isConnected,
