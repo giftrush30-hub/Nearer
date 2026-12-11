@@ -1849,7 +1849,10 @@ class MainActivity : ComponentActivity() {
                         )
                         val now = System.currentTimeMillis()
                         buildMap<String, NearbyPerson> {
-                            for (index in 0 until array.length()) {
+                            // Persistence keeps the newest 30 peers; apply the same bound
+                            // when recovering oversized legacy snapshots.
+                            val firstRetainedIndex = (array.length() - 30).coerceAtLeast(0)
+                            for (index in firstRetainedIndex until array.length()) {
                                 val item = array.optJSONObject(index) ?: continue
                                 val id = item.optString("id")
                                 val name = item.optString("name")
