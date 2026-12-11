@@ -173,12 +173,21 @@ internal fun PeopleScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("FIND SOMEONE NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Find NeaRer users close to you. Phones you have connected to before can connect again when they are nearby.", color = White, fontSize = 13.sp, lineHeight = 19.sp)
+                Surface(
+                    color = NeaRerPalette.Midnight,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("WI-FI + BLUETOOTH", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                        Text("Turn on both to find nearby NeaRer phones. Mobile data is not required.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
                 Button(onClick = onFindNearby, modifier = Modifier.fillMaxWidth().height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight),
                     shape = RoundedCornerShape(14.dp)) {
                     Text(if (scanning) "Searching nearby…" else "Find people nearby", fontWeight = FontWeight.Bold)
                 }
-                if (scanning) Text("NeaRer is looking for nearby phones. Keep Bluetooth and Wi-Fi turned on.", color = Muted, fontSize = 10.sp)
             }
         }
 
