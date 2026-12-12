@@ -217,13 +217,23 @@ internal fun NeaRerChatInboxRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    sourceLabel,
-                    color = NeaRerPalette.Gold,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold
-                )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Surface(
+                    color = Color(0xFF26354C),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        sourceLabel,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        color = NeaRerPalette.Gold,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
                 if (unreadCount > 0) {
                     Surface(color = NeaRerPalette.Gold, shape = CircleShape) {
                         Text(
