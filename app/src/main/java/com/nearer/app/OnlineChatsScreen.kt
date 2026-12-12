@@ -547,29 +547,89 @@ private fun JSONArray?.toObjectList(): List<JSONObject> {
 }
 
 @Composable
-internal fun ChatsModeSwitcher(
+internal @Composable
+fun ChatsModeSwitcher(
     onlineSelected: Boolean,
     onSelectNearby: () -> Unit,
     onSelectOnline: () -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        listOf("Nearby" to !onlineSelected, "Online" to onlineSelected).forEach { (label, selected) ->
+    val nearbySelected = !onlineSelected
+    val nearbyFill by androidx.compose.animation.animateColorAsState(
+        targetValue = if (nearbySelected) NeaRerPalette.Gold.copy(alpha = 0.15f) else NeaRerPalette.Panel,
+        label = "nearby-mode-fill"
+    )
+    val onlineFill by androidx.compose.animation.animateColorAsState(
+        targetValue = if (onlineSelected) NeaRerPalette.Gold.copy(alpha = 0.15f) else NeaRerPalette.Panel,
+        label = "online-mode-fill"
+    )
+    val nearbyText by androidx.compose.animation.animateColorAsState(
+        targetValue = if (nearbySelected) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
+        label = "nearby-mode-text"
+    )
+    val onlineText by androidx.compose.animation.animateColorAsState(
+        targetValue = if (onlineSelected) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
+        label = "online-mode-text"
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = NeaRerPalette.Panel,
+        shape = RoundedCornerShape(17.dp),
+        border = BorderStroke(1.dp, NeaRerPalette.Border)
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Surface(
-                modifier = Modifier.weight(1f).clickable {
-                    if (label == "Nearby") onSelectNearby() else onSelectOnline()
-                },
-                color = if (selected) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                modifier = Modifier.weight(1f).clickable(onClick = onSelectNearby),
+                color = nearbyFill,
                 shape = RoundedCornerShape(13.dp),
-                border = BorderStroke(1.dp, if (selected) NeaRerPalette.Gold else NeaRerPalette.Border)
-            ) {
-                Text(
-                    label,
-                    modifier = Modifier.padding(vertical = 10.dp),
-                    color = if (selected) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                border = BorderStroke(
+                    1.dp,
+                    if (nearbySelected) NeaRerPalette.Gold.copy(alpha = 0.48f) else NeaRerPalette.Panel
                 )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("●", color = if (nearbySelected) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                    Text(
+                        "Nearby",
+                        modifier = Modifier.padding(start = 7.dp),
+                        color = nearbyText,
+                        fontSize = 13.sp,
+                        fontWeight = if (nearbySelected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier.weight(1f).clickable(onClick = onSelectOnline),
+                color = onlineFill,
+                shape = RoundedCornerShape(13.dp),
+                border = BorderStroke(
+                    1.dp,
+                    if (onlineSelected) NeaRerPalette.Gold.copy(alpha = 0.48f) else NeaRerPalette.Panel
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("●", color = if (onlineSelected) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                    Text(
+                        "Online",
+                        modifier = Modifier.padding(start = 7.dp),
+                        color = onlineText,
+                        fontSize = 13.sp,
+                        fontWeight = if (onlineSelected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
         }
     }
