@@ -7186,7 +7186,7 @@ private fun GamesLandingScreen(
                     }
                 }
                 Text(
-                    "Good games.\\nCloser together.",
+                    "Good games.\nCloser together.",
                     color = White,
                     fontSize = 27.sp,
                     lineHeight = 32.sp,
