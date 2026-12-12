@@ -3324,7 +3324,10 @@ internal object IncomingFilePayloadPolicy {
      * memory/thermal window. This is a conservative admission limit, not a
      * promise of higher radio throughput.
      */
-    private fun canStartOutgoingFile(): Boolean {
+    private val outgoingFileAdmissionLock = Any()
+    private var outgoingFileAdmissionReservations = 0
+
+    private fun reserveOutgoingFileSlot(): Boolean {
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
         val memory = android.app.ActivityManager.MemoryInfo()
         activityManager?.getMemoryInfo(memory)
@@ -3337,32 +3340,46 @@ internal object IncomingFilePayloadPolicy {
             lowRamDevice = activityManager?.isLowRamDevice == true,
             thermalStatus = thermalStatus
         )
-        val active = outgoingFiles.size + outgoingHyperStreams.size + preparingHyperStreams.size
-        if (active >= limit) {
-            listener.onFileStatus(
-                if (limit == TransferConcurrencyPolicy.CONSTRAINED_WINDOW)
-                    "NeaRer is protecting this phone's memory or temperature. Finish the current transfer before starting another."
-                else
-                    "Two file transfers are already active. Finish one before starting another."
-            )
-            return false
+        synchronized(outgoingFileAdmissionLock) {
+            val active = outgoingFiles.size + outgoingHyperStreams.size +
+                preparingHyperStreams.size + outgoingFileAdmissionReservations
+            if (active >= limit) {
+                listener.onFileStatus(
+                    if (limit == TransferConcurrencyPolicy.CONSTRAINED_WINDOW)
+                        "NeaRer is protecting this phone's memory or temperature. Finish the current transfer before starting another."
+                    else
+                        "Two file transfers are already active. Finish one before starting another."
+                )
+                return false
+            }
+            outgoingFileAdmissionReservations += 1
+            return true
         }
-        return true
+    }
+
+    private fun releaseOutgoingFileSlot() {
+        synchronized(outgoingFileAdmissionLock) {
+            outgoingFileAdmissionReservations = (outgoingFileAdmissionReservations - 1).coerceAtLeast(0)
+        }
     }
 
     fun sendFile(endpointId: String, uri: Uri, displayName: String): Long? {
-        if (!canStartOutgoingFile()) return null
-        val knownPeer = synchronized(names) { stableIds[endpointId].orEmpty() }
-        if (streamCapablePeers.contains(knownPeer)) {
-            val streamId = sendHyperTransferStream(endpointId, uri, displayName)
-            if (streamId != null) return streamId
+        if (!reserveOutgoingFileSlot()) return null
+        return try {
+            val knownPeer = synchronized(names) { stableIds[endpointId].orEmpty() }
+            if (streamCapablePeers.contains(knownPeer)) {
+                val streamId = sendHyperTransferStream(endpointId, uri, displayName)
+                if (streamId != null) return streamId
+            }
+            sendFileLegacy(endpointId, uri, displayName)
+        } finally {
+            releaseOutgoingFileSlot()
         }
-        return sendFileLegacy(endpointId, uri, displayName)
     }
 
     /** Send a selected group of files/folders as one verified transfer. */
     fun sendBundle(endpointId: String, bundleName: String, sources: List<NearbyBundleSource>): Boolean {
-        if (!canStartOutgoingFile()) return false
+        if (!reserveOutgoingFileSlot()) return false
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (!authenticatedEndpoints.contains(endpointId) ||
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
@@ -3432,10 +3449,13 @@ internal object IncomingFilePayloadPolicy {
                     val reason = error.localizedMessage ?: "please try again"
                     listener.onFileTransferFailed(endpointId, "$safeBundleName.zip", reason)
                     listener.onFileStatus("Folder transfer could not be prepared: " + reason)
+                } finally {
+                    releaseOutgoingFileSlot()
                 }
             }
             return true
         } catch (_: java.util.concurrent.RejectedExecutionException) {
+            releaseOutgoingFileSlot()
             val reason = "NeaRer is busy preparing another transfer. Please try again shortly."
             listener.onFileTransferFailed(endpointId, safeBundleName, reason)
             listener.onFileStatus(reason)
