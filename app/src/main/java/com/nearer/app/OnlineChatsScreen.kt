@@ -547,8 +547,7 @@ private fun JSONArray?.toObjectList(): List<JSONObject> {
 }
 
 @Composable
-internal @Composable
-fun ChatsModeSwitcher(
+internal fun ChatsModeSwitcher(
     onlineSelected: Boolean,
     onSelectNearby: () -> Unit,
     onSelectOnline: () -> Unit
