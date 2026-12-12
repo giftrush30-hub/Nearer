@@ -6556,7 +6556,11 @@ private fun NeaRerHome(
                                         color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        status.ifBlank { "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data is needed." },
+                                        nearerHomeNearbyHint(
+                                            status = status,
+                                            connected = usingNearbyConnections || chatReady,
+                                            scanning = scanning
+                                        ),
                                         color = Muted, fontSize = 10.sp, lineHeight = 15.sp
                                     )
                                 }
