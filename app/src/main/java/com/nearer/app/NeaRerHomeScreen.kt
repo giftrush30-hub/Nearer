@@ -29,10 +29,32 @@ import androidx.compose.ui.unit.sp
  * Personal landing page for NeaRer. This is deliberately a lightweight directory:
  * it renders no department data, starts no discovery scans and makes no network calls.
  */
+/**
+ * Keep the Home Nearby shortcut useful without showing a fake connecting state.
+ * Startup radio guidance is surfaced immediately; live connection/search state wins.
+ */
+internal fun nearerHomeNearbyHint(status: String, connected: Boolean, scanning: Boolean): String {
+    if (connected) return "Connected to a nearby NeaRer phone."
+    if (scanning) return "Looking for nearby NeaRer phones…"
+
+    val normalized = status.trim().lowercase()
+    return when {
+        normalized.contains("turn on bluetooth") ||
+            normalized.contains("turn on wi-fi") ||
+            normalized.contains("turn on both wi-fi") ->
+            "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data needed."
+        normalized.contains("permission") || normalized.contains("location") -> status
+        normalized.contains("nearby people will appear automatically") ->
+            "Nearby discovery is ready. People appear automatically while NeaRer is open."
+        else -> "Find and connect to people close to you."
+    }
+}
+
 @Composable
 internal fun NeaRerHomeScreen(
     displayName: String,
     avatarId: String,
+    nearbyStatus: String,
     onlineMode: Boolean,
     onOnlineModeChange: (Boolean) -> Unit,
     onOpen: (String) -> Unit
@@ -81,7 +103,7 @@ internal fun NeaRerHomeScreen(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Nearby", color = NeaRerPalette.TextPrimary, style = NeaRerTypography.Label)
-                    Text("Find and connect to people close to you.", color = NeaRerPalette.TextMuted, style = NeaRerTypography.Supporting)
+                    Text(nearbyStatus, color = NeaRerPalette.TextMuted, style = NeaRerTypography.Supporting, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
             }

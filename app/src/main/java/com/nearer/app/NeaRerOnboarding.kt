@@ -121,6 +121,9 @@ private val NeaRerAvatarChoices = listOf(
 internal fun nearerAvatarMotionPhaseMillis(avatarId: String): Int =
     nearerAvatarPortraitIndex(avatarId) * 137
 
+/** Animate only the active choice; the large selected portrait remains expressive. */
+internal fun nearerAvatarChoiceShouldAnimate(isSelected: Boolean): Boolean = isSelected
+
 internal data class NeaRerAvatarMotionProfile(
     val breathingMillis: Int,
     val swayMillis: Int,
@@ -760,7 +763,7 @@ internal fun NeaRerOnboarding(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Box(contentAlignment = Alignment.TopEnd) {
-                                        NeaRerAvatarBadge(choice.id, Modifier.size(52.dp), animateMotion = true)
+                                        NeaRerAvatarBadge(choice.id, Modifier.size(52.dp), animateMotion = nearerAvatarChoiceShouldAnimate(isSelected))
                                         if (isSelected) {
                                             Box(
                                                 modifier = Modifier.padding(1.dp).size(17.dp).clip(CircleShape).background(Color(0xFFFFD12D)),
@@ -1019,7 +1022,7 @@ internal fun NeaRerProfileEditor(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(contentAlignment = Alignment.TopEnd) {
-                                    NeaRerAvatarBadge(choice.id, Modifier.size(46.dp), animateMotion = true)
+                                    NeaRerAvatarBadge(choice.id, Modifier.size(46.dp), animateMotion = nearerAvatarChoiceShouldAnimate(isSelected))
                                     if (isSelected) {
                                         Box(
                                             modifier = Modifier.padding(1.dp).size(16.dp).clip(CircleShape).background(Color(0xFFFFD12D)),

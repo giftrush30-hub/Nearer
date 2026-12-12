@@ -27,6 +27,42 @@ class NeaRerNavigationTest {
     }
 
     @Test
+    fun homeNearbyShortcutPromptsForRadiosWhenTheyAreOff() {
+        assertEquals(
+            "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data needed.",
+            nearerHomeNearbyHint("NeaRer is ready. Turn on Bluetooth or Wi-Fi to discover nearby people.", connected = false, scanning = false)
+        )
+        assertEquals(
+            "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data needed.",
+            nearerHomeNearbyHint("Nearby discovery is active. Turn on both Wi-Fi and Bluetooth for the best nearby experience.", connected = false, scanning = false)
+        )
+    }
+
+    @Test
+    fun unrelatedOnlineModeNoticeDoesNotMasqueradeAsNearbyRadioGuidance() {
+        assertEquals(
+            "Find and connect to people close to you.",
+            nearerHomeNearbyHint(
+                "Online mode selected. Turn on mobile data or connect to Wi-Fi for NeaRer online services.",
+                connected = false,
+                scanning = false
+            )
+        )
+    }
+
+    @Test
+    fun liveNearbyStateTakesPriorityOverSetupHint() {
+        assertEquals(
+            "Connected to a nearby NeaRer phone.",
+            nearerHomeNearbyHint("Turn on Bluetooth or Wi-Fi", connected = true, scanning = false)
+        )
+        assertEquals(
+            "Looking for nearby NeaRer phones…",
+            nearerHomeNearbyHint("Turn on Bluetooth or Wi-Fi", connected = false, scanning = true)
+        )
+    }
+
+    @Test
     fun homeIsTheDefaultDestinationAfterOnboarding() {
         assertEquals("home", NeaRerNavigation.defaultDestinationId)
         assertTrue(NeaRerNavigation.destinations.any { it.id == NeaRerNavigation.defaultDestinationId })
