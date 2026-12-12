@@ -737,8 +737,8 @@ internal fun NeaRerShareHub(
                 if (selectedAdvancedTool == ShareAdvancedTool.APPS) {
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("SHARE APPS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Share an app from your phone.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("APPS & NEARER", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Share NeaRer or another app.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("Choose an app to share its install files. Some apps have more than one part; NeaRer keeps those parts together.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 if (ownNeaRerApp != null) {
                     Surface(shape = RoundedCornerShape(17.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
