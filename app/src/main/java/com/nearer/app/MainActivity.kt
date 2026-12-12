@@ -5820,48 +5820,6 @@ private fun NeaRerHome(
             openSendPermissionLauncher.launch(permission)
         }
     }
-    val shareNeaRerOverHotspot: () -> Unit = {
-        val nearer = shareableApps.firstOrNull { it.packageName == context.packageName }
-        if (nearer == null) {
-            openSendNotice = "Load installed apps first, then try Share NeaRer again."
-        } else if (nearer.packageFiles.size != 1) {
-            openSendNotice = "This installed NeaRer copy uses split APK files. A universal single-file release APK is needed for no-app installation on other phones."
-        } else {
-            openSendNotice = "Preparing NeaRer for a private Wi-Fi share…"
-            Thread {
-                val result = runCatching {
-                    val prepared = appCatalog.preparePackage(nearer)
-                    val folder = File(context.cacheDir, "opensend/app").apply {
-                        if (!exists() && !mkdirs()) throw IllegalStateException("Could not prepare the NeaRer installer.")
-                        if (!isDirectory) throw IllegalStateException("The NeaRer installer folder is unavailable.")
-                    }
-                    val apk = File(folder, "NeaRer.apk")
-                    val preparedApk = prepared.files.single()
-                    preparedApk.copyTo(apk, overwrite = true)
-                    preparedApk.parentFile?.deleteRecursively()
-                    listOf(OpenSendFile(
-                        displayName = "NeaRer.apk",
-                        file = apk,
-                        mimeType = "application/vnd.android.package-archive"
-                    ))
-                }
-                mainHandler.post {
-                    result.onSuccess { files ->
-                        val permission = NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
-                        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
-                            startOpenSendSession(files)
-                        } else {
-                            pendingOpenSendFiles = files
-                            openSendPermissionPending = false
-                            openSendPermissionLauncher.launch(permission)
-                        }
-                    }.onFailure { error ->
-                        openSendNotice = error.localizedMessage ?: "Could not prepare NeaRer for sharing."
-                    }
-                }
-            }.apply { isDaemon = true; start() }
-        }
-    }
     val loadShareableApps: () -> Unit = {
         if (!appsLoading) {
             appsLoading = true
@@ -6114,8 +6072,8 @@ private fun NeaRerHome(
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("STAY CLOSE, EVEN OFFLINE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                Text("Stay close. Share freely.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("LARGE-FILE WI-FI SHARE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Text("Send large files without mobile data.", color = White, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.ExtraBold)
                             }
                             androidx.compose.foundation.Image(
                                 painter = androidx.compose.ui.res.painterResource(R.drawable.nearer_logo),
@@ -6123,14 +6081,14 @@ private fun NeaRerHome(
                                 modifier = Modifier.size(48.dp)
                             )
                         }
-                        Text("Find people around you, chat and share files — without mobile data.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("Create a temporary local Wi-Fi connection and a private browser download page for another phone or computer.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                         Button(
                             onClick = { fastSharePicker.launch(arrayOf("*/*")) },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
-                        ) { Text("Send big files with Fast Share", fontWeight = FontWeight.Bold) }
-                        Text("Send a large video to a phone without NeaRer using a temporary local Wi-Fi connection. No mobile data.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        ) { Text("Choose large files", fontWeight = FontWeight.Bold) }
+                        Text("No mobile data is used. The receiver joins your temporary Wi-Fi and downloads the selected files in a browser.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                         Text(fastShare.status, color = if (fastShare.details != null) Mint else Muted, fontSize = 12.sp, lineHeight = 18.sp)
                         if (fastShare.details != null) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -6181,7 +6139,7 @@ private fun NeaRerHome(
                         if (unifiedTransferHistory.isNotEmpty()) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("RECENT FILE SHARES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("Clear Fast Share", color = Muted, fontSize = 10.sp, modifier = Modifier.clickable { fastShare.clearHistory() })
+                                Text("Clear history", color = Muted, fontSize = 10.sp, modifier = Modifier.clickable { fastShare.clearHistory() })
                             }
                             unifiedTransferHistory.take(8).forEach { entry ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -6215,43 +6173,11 @@ private fun NeaRerHome(
                                     Button(onClick = { fastShare.stop() }, modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)) {
-                                        Text("Stop Fast Share")
+                                        Text("Stop sharing")
                                     }
                                 }
                             }
                         }
-                    }
-                }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("THE NAME PEOPLE NEAR YOU WILL SEE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        OutlinedTextField(
-                            value = nameDraft,
-                            onValueChange = { nameDraft = it.take(24) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            placeholder = { Text("Choose a name people will see", color = Muted) },
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        Button(
-                            onClick = { onSaveDisplayName(nameDraft) },
-                            enabled = nameDraft.trim().isNotBlank(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
-                        ) { Text("Save my nearby name") }
-                        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Midnight))
-                        Text("YOUR NEARER ID", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("NR-$nearbyIdentityId", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text("This is your public nearby identity. Share it so people can recognise the right NeaRer profile.", color = Muted, fontSize = 12.sp)
-                        Button(
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer ID", "NR-$nearbyIdentityId"))
-                                android.widget.Toast.makeText(context, "NeaRer ID copied", android.widget.Toast.LENGTH_SHORT).show()
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                        ) { Text("Copy my NeaRer ID") }
                     }
                 }
             }
@@ -6559,7 +6485,6 @@ private fun NeaRerHome(
                     onLoadApps = loadShareableApps,
                     onShareApps = shareAppsNearby,
                     onShareAppsToAnyPhone = shareAppsToAnyPhone,
-                    onShareNeaRerViaHotspot = shareNeaRerOverHotspot,
                     openSendSession = openSendSession,
                     openSendNotice = openSendNotice,
                     onPickOpenSendFiles = pickOpenSendFiles,
