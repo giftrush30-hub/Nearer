@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
@@ -145,6 +149,32 @@ internal fun OnlineChatsScreen(
     LaunchedEffect(selectedConversationId, token) {
         val id = selectedConversationId ?: return@LaunchedEffect
         loadMessages(id)
+    }
+
+    val messageListState = rememberLazyListState()
+    LaunchedEffect(selectedConversationId, messages.size) {
+        if (messages.isNotEmpty()) {
+            messageListState.animateScrollToItem(messages.lastIndex)
+        }
+    }
+
+    fun sendCurrentDraft() {
+        val id = selectedConversationId ?: return
+        val accessToken = token ?: return
+        val body = draft.trim()
+        if (body.isEmpty() || busy) return
+        scope.launch {
+            busy = true
+            try {
+                GiftRushOnlineApi.sendMessage(accessToken, id, message = body)
+                draft = ""
+                loadMessages(id)
+            } catch (error: Exception) {
+                notice = error.message ?: "Message could not be sent."
+            } finally {
+                busy = false
+            }
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -357,6 +387,7 @@ internal fun OnlineChatsScreen(
                 }
             }
             LazyColumn(
+                state = messageListState,
                 modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
@@ -391,23 +422,12 @@ internal fun OnlineChatsScreen(
                     placeholder = { Text("Message") },
                     enabled = !busy,
                     singleLine = false,
-                    shape = RoundedCornerShape(22.dp)
+                    shape = RoundedCornerShape(22.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { sendCurrentDraft() })
                 )
                 Button(
-                    onClick = {
-                        val id = selectedConversationId ?: return@Button
-                        val body = draft.trim()
-                        if (body.isNotEmpty()) scope.launch {
-                            busy = true
-                            try {
-                                GiftRushOnlineApi.sendMessage(token, id, message = body)
-                                draft = ""
-                                loadMessages(id)
-                            } catch (error: Exception) {
-                                notice = error.message ?: "Message could not be sent."
-                            } finally { busy = false }
-                        }
-                    },
+                    onClick = { sendCurrentDraft() },
                     enabled = !busy && draft.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text("Send") }
@@ -545,6 +565,7 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     var player by remember(url) { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember(url) { mutableStateOf(false) }
     var loading by remember(url) { mutableStateOf(false) }
+    var prepared by remember(url) { mutableStateOf(false) }
     DisposableEffect(url) {
         onDispose {
             runCatching { player?.release() }
@@ -553,18 +574,26 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     }
     Button(
         onClick = {
-            if (playing) {
+            if (loading) {
+                // Ignore repeated taps while the remote recording is preparing.
+            } else if (playing) {
                 runCatching { player?.pause() }
                 playing = false
-            } else if (player != null) {
-                runCatching { player?.start() }
-                playing = true
+            } else if (player != null && prepared) {
+                runCatching {
+                    player?.start()
+                    playing = true
+                }.onFailure {
+                    playing = false
+                    prepared = false
+                }
             } else {
                 loading = true
                 runCatching {
                     player = MediaPlayer().apply {
                         setDataSource(url)
                         setOnPreparedListener {
+                            prepared = true
                             loading = false
                             it.start()
                             playing = true
@@ -573,14 +602,23 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                             playing = false
                             runCatching { it.seekTo(0) }
                         }
-                        setOnErrorListener { _, _, _ ->
+                        setOnErrorListener { failedPlayer, _, _ ->
                             loading = false
                             playing = false
+                            prepared = false
+                            runCatching { failedPlayer.release() }
+                            player = null
                             true
                         }
                         prepareAsync()
                     }
-                }.onFailure { loading = false }
+                }.onFailure {
+                    loading = false
+                    playing = false
+                    prepared = false
+                    runCatching { player?.release() }
+                    player = null
+                }
             }
         },
         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Mint),
