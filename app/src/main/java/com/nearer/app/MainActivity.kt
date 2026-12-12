@@ -1724,7 +1724,11 @@ class MainActivity : ComponentActivity() {
             .apply()
         transport.start()
         hybridSearching = true
-        statusMessage = "NeaRer is ready. Nearby people will appear automatically while the app is open."
+        statusMessage = if (bluetoothOn && wifiOn) {
+            "NeaRer is ready. Nearby people will appear automatically while the app is open."
+        } else {
+            "Nearby discovery is active. Turn on both Wi-Fi and Bluetooth for the best nearby experience; mobile data is not needed."
+        }
     }
 
     private fun hasDiscoveryPermission(): Boolean {
@@ -6221,6 +6225,11 @@ private fun NeaRerHome(
                     onlineMode = onlineMode,
                     onOnlineModeChange = onOnlineModeChange,
                     avatarId = profileAvatarId,
+                    nearbyStatus = nearerHomeNearbyHint(
+                        status = status,
+                        connected = usingNearbyConnections || chatReady,
+                        scanning = scanning
+                    ),
                     onOpen = { destination ->
                         if (destination == "Flash") context.startActivity(Intent(context, FlashActivity::class.java))
                         else {
@@ -6307,108 +6316,6 @@ private fun NeaRerHome(
                         modifier = Modifier.weight(1f)
                     )
                 }
-            }
-
-            if (selectedTab == "Nearby") {
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Panel) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("NEARBY PHONES", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Find a phone to share with.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        "Your phone shows the name you chose while it looks for other NeaRer phones. NeaRer uses nearby Bluetooth and Wi-Fi to find them. You do not need internet or mobile data.",
-                        color = Muted, fontSize = 14.sp, lineHeight = 21.sp
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ShareConnectionRadar(
-                            scanning = scanning,
-                            connected = chatReady,
-                            modifier = Modifier.size(124.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                when {
-                                    chatReady -> "You're connected"
-                                    scanning -> "Looking for nearby phones…"
-                                    else -> "Ready to connect"
-                                },
-                                color = White,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                when {
-                                    chatReady -> "Your phone is ready to share with this person."
-                                    scanning -> "Keep this screen open. Nearby phones will appear here."
-                                    else -> "Tap Find nearby phones to start."
-                                },
-                                color = Muted,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = onFindNearby, modifier = Modifier.weight(1f).height(52.dp), enabled = !scanning,
-                            shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)) {
-                            Text(if (scanning) "Searching…" else "Find nearby phones", fontWeight = FontWeight.Bold)
-                        }
-                        if (scanning) {
-                            Button(onClick = onStopSearch, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = White)) { Text("Stop") }
-                        }
-                    }
-                    Surface(shape = RoundedCornerShape(16.dp), color = Midnight, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("EASY CONNECTION", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Automatic", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Text(
-                                "NeaRer picks the best way to connect. You do not need to change your Wi-Fi settings or enter a password.",
-                                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-                            )
-                        }
-                    }
-                    Text("To get files from another NeaRer phone, tap Find nearby phones and keep this screen open. When a request appears, tap Accept. For other phones, use your phone's usual sharing options.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    Text(status, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                }
-            }
-
-            Surface(modifier = Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(18.dp), color = if (chatReady) Color(0xFF173C3A) else Panel) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("CONNECTION", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Spacer(modifier = Modifier.weight(1f))
-                        if (chatReady) Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFF174B43), modifier = Modifier.alpha(pulse)) {
-                            Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("✓", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                                Text("CONNECTED", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                    Text(connectedDeviceName?.let { "You are connected to $it" } ?: connectionMessage, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(connectionMessage, color = Muted, fontSize = 11.sp)
-                    Text(approvalMessage, color = if (chatReady) Mint else Muted, fontSize = 12.sp)
-                    pairingCode?.let { code ->
-                        Text("CHECK THIS CODE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text(code, color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                        Text("Never approve by guesswork. Both phones must show the same code, and you must recognize the person requesting the connection.", color = Muted, fontSize = 10.sp)
-                    }
-                    if (connectedDeviceName != null || connectingAddress != null) {
-                        Button(
-                            onClick = onDisconnect,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
-                        ) { Text("Disconnect") }
-                    }
-                }
-            }
-
             }
 
             if (selectedTab == "Chats") {
@@ -6649,11 +6556,7 @@ private fun NeaRerHome(
                                         color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        when {
-                                            chatReady -> connectedDeviceName?.let { "Connected to $it" } ?: "Your nearby link is ready."
-                                            scanning -> "Keep this screen open while NeaRer searches."
-                                            else -> "Turn on Bluetooth and Wi-Fi to find nearby phones."
-                                        },
+                                        status.ifBlank { "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data is needed." },
                                         color = Muted, fontSize = 10.sp, lineHeight = 15.sp
                                     )
                                 }
