@@ -3279,10 +3279,15 @@ class MainActivity : ComponentActivity() {
                 chatNotice = "A saved message is waiting. NeaRer could not update its retry state yet."
                 return
             }
-            val quote = if (before.replyToMessageId != null) {
-                ChatReplyPolicy.createQuote(
-                    before, stablePeerId,
-                    if (before.outgoing) displayName else before.conversationName
+            val quote = if (
+                before.replyToMessageId != null &&
+                !before.replyToPreview.isNullOrBlank() &&
+                !before.replyToSender.isNullOrBlank()
+            ) {
+                ChatReplyPolicy.Quote(
+                    before.replyToMessageId,
+                    before.replyToPreview,
+                    before.replyToSender
                 )
             } else null
             val meshRecipient = meshRecipients[stablePeerId]
