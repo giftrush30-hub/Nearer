@@ -46,12 +46,6 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal fun NeaRerChatBubbleShape(outgoing: Boolean): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(
-    topStart = 17.dp,
-    topEnd = 17.dp,
-    bottomStart = if (outgoing) 17.dp else 5.dp,
-    bottomEnd = if (outgoing) 5.dp else 17.dp
-)
 
 private data class OnlineChatMessage(
     val id: String,
