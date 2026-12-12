@@ -138,8 +138,8 @@ internal object CommunityGroupToolPolicy {
         val inviter = ChatPrivacyPolicy.normalizePeerId(inviterPeerId) ?: return false
         val invitee = ChatPrivacyPolicy.normalizePeerId(inviteePeerId) ?: return false
         return code.matches(Regex("[0-9]{6}")) && groupName.isNotBlank() && groupName.length <= 32 &&
-            inviter == ChatPrivacyPolicy.normalizePeerId(authenticatedSenderId) &&
-            invitee == ChatPrivacyPolicy.normalizePeerId(localPeerId) && owner.isNotBlank() &&
+            inviter == owner && inviter == ChatPrivacyPolicy.normalizePeerId(authenticatedSenderId) &&
+            invitee == ChatPrivacyPolicy.normalizePeerId(localPeerId) &&
             createdAtMillis > 0L
     }
 
