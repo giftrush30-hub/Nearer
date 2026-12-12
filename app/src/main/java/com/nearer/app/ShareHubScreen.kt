@@ -275,17 +275,20 @@ internal fun NeaRerShareHub(
                 Triple("♫", "Music", FileCentreCategory.MUSIC),
                 Triple("APP", "Apps", FileCentreCategory.APPS),
                 Triple("PDF", "Documents", FileCentreCategory.DOCUMENTS),
-                Triple("↓", "Downloads", FileCentreCategory.DOWNLOADS),
-                Triple("•••", "Other files", FileCentreCategory.OTHER),
-                Triple("▦", "All files", FileCentreCategory.ALL_FILES)
+                Triple("•••", "Other files", FileCentreCategory.OTHER)
             )
-            // Four compact destinations per row keep the category shortcuts visible
-            // while giving the actual file library most of the screen height.
-            categories.chunked(4).forEach { rowItems ->
+            // Keep the six everyday categories in two clear rows. Downloads and
+            // All files remain available inside File Centre instead of competing here.
+            categories.chunked(3).forEach { rowItems ->
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     rowItems.forEach { (symbol, label, category) ->
                         Surface(
-                            modifier = Modifier.weight(1f).height(82.dp).clickable { onOpenFiles(category) },
+                            modifier = Modifier.weight(1f).height(82.dp).clickable {
+                                if (category == FileCentreCategory.APPS) {
+                                    showMoreShareTools = true
+                                    advancedTool = ShareAdvancedTool.APPS
+                                } else onOpenFiles(category)
+                            },
                             shape = RoundedCornerShape(15.dp),
                             color = SharePanel
                         ) {
@@ -622,7 +625,7 @@ internal fun NeaRerShareHub(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("More ways to share", color = ShareWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Folders, apps and computer", color = ShareMuted, fontSize = 10.sp)
+                    Text("Folders, computers and large files", color = ShareMuted, fontSize = 10.sp)
                 }
                 Text(if (openSendSession != null) "Session active" else if (showMoreShareTools) "Less  ↑" else "More  ↓", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
@@ -639,12 +642,10 @@ internal fun NeaRerShareHub(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareAdvancedToolTile("Apps & NeaRer", "Share installed apps or NeaRer", Modifier.weight(1f)) {
-                            advancedTool = ShareAdvancedTool.APPS
-                        }
-                        ShareAdvancedToolTile("Any phone", "Send large files over local Wi-Fi", Modifier.weight(1f)) {
+                        ShareAdvancedToolTile("Large files", "Send to other phones over Wi-Fi", Modifier.weight(1f)) {
                             onOpenFastShare()
                         }
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             } else {
