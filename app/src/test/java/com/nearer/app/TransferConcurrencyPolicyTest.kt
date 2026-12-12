@@ -40,4 +40,29 @@ class TransferConcurrencyPolicyTest {
             TransferConcurrencyPolicy.maxParallelFiles(1L, false, false, 7)
         }
     }
+
+    @Test fun exactMemoryBoundaryKeepsNormalWindowUntilThermalOrLowMemorySignal() {
+        val threshold = 256L * 1024L * 1024L
+        assertEquals(
+            TransferConcurrencyPolicy.NORMAL_WINDOW,
+            TransferConcurrencyPolicy.maxParallelFiles(threshold, false, false, 2)
+        )
+        assertEquals(
+            TransferConcurrencyPolicy.CONSTRAINED_WINDOW,
+            TransferConcurrencyPolicy.maxParallelFiles(threshold - 1L, false, false, 0)
+        )
+    }
+
+    @Test fun thermalBoundaryThreeReducesWindowButTwoDoesNot() {
+        val memory = 1024L * 1024L * 1024L
+        assertEquals(
+            TransferConcurrencyPolicy.NORMAL_WINDOW,
+            TransferConcurrencyPolicy.maxParallelFiles(memory, false, false, 2)
+        )
+        assertEquals(
+            TransferConcurrencyPolicy.CONSTRAINED_WINDOW,
+            TransferConcurrencyPolicy.maxParallelFiles(memory, false, false, 3)
+        )
+    }
+
 }
