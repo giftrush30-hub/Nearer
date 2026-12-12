@@ -6,10 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
 class AppShareIntentFactoryTest {
     @Test
     fun singleApkIsSharedAsAnActualPackageAttachment() {
@@ -31,7 +28,6 @@ class AppShareIntentFactoryTest {
         val bundle = Uri.parse("content://com.nearer.app.files/nearer-share/split-app.zip")
 
         val intent = AppShareIntentFactory.create(
-            context,
             listOf(AppShareAttachment(bundle, "application/zip"))
         )
 
