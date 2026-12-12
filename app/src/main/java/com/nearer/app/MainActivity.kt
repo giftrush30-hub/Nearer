@@ -5663,6 +5663,8 @@ private fun NeaRerHome(
     var selectedOnlineConversationId by remember { mutableStateOf<String?>(null) }
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
     var showOnlineNewChat by remember { mutableStateOf(false) }
+    // Keep the Nearby / Online route selector visible in the unified Chats inbox.
+    var activeChatsMode by remember { mutableStateOf(if (onlineMode) "Online" else "Nearby") }
     LaunchedEffect(onlineMode) {
         if (!onlineMode) {
             selectedOnlineConversationId = null
@@ -6529,7 +6531,20 @@ private fun NeaRerHome(
 
             if (selectedTab == "Chats") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode) {
+                    ChatsModeSwitcher(
+                        onlineSelected = activeChatsMode == "Online",
+                        onSelectNearby = {
+                            activeChatsMode = "Nearby"
+                            selectedOnlineConversationId = null
+                            showOnlineNewChat = false
+                            onSelectMeshRecipient(null)
+                        },
+                        onSelectOnline = {
+                            activeChatsMode = "Online"
+                            onSelectMeshRecipient(null)
+                        }
+                    )
+                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && activeChatsMode == "Online") {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
                             onNearbyChats = { selectedTab = "Nearby" },
@@ -6584,7 +6599,7 @@ private fun NeaRerHome(
                                     ChatAttachmentRequest(listOf(uri.toString()), ChatAttachmentOrigin.VOICE_NOTE)
                                 )
                             },
-                            onlineMode = onlineMode,
+                            onlineMode = onlineMode && activeChatsMode == "Online",
                             onSelectOnlineConversation = { conversationId, title ->
                                 onSelectMeshRecipient(null)
                                 showOnlineNewChat = false
