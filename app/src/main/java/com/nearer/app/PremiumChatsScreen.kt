@@ -628,12 +628,7 @@ private fun PremiumChatsInboxScreen(
                 val rows = response.optJSONArray("conversations") ?: JSONArray()
                 onlineConversationPreviews = (0 until rows.length()).mapNotNull { index ->
                     val row = rows.optJSONObject(index) ?: return@mapNotNull null
-                    val id = row.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    val title = row.optString("otherUserName")
-                        .ifBlank { row.optString("groupTitle") }
-                        .ifBlank { "Online conversation" }
-                    // The conversations endpoint does not yet have a verified latest-message field mapping.\n                    // Never show a gift/listing title as though it were a chat message.\n                    val preview = "Online conversation"
-                    OnlineConversationPreview(id, title, preview)
+                    UnifiedChatInboxPolicy.fromApiRow(row)
                 }
                 UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
                 onlineInboxNotice = ""
