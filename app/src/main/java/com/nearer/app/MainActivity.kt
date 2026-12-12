@@ -5919,7 +5919,14 @@ private fun NeaRerHome(
                             attachments.map { (uri, mimeType) -> AppShareAttachment(uri, mimeType) }
                         )
                         context.startActivity(
-                            Intent.createChooser(shareIntent, "Share apps with Bluetooth, WhatsApp or another app")
+                            val chooserTitle = when {
+                            attachments.all { it.second == "application/vnd.android.package-archive" } ->
+                                "Share APK files"
+                            attachments.all { it.second == "application/zip" } ->
+                                "Share app bundles"
+                            else -> "Share app files"
+                        }
+                        Intent.createChooser(shareIntent, chooserTitle)
                         )
                         val standaloneCount = selectedApps.count { it.packageFiles.size == 1 }
                         val splitCount = selectedApps.size - standaloneCount
