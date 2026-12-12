@@ -599,6 +599,8 @@ internal fun FileCentreScreen(
     }
     var search by remember { mutableStateOf("") }
     var gridMode by remember { mutableStateOf(true) }
+    // Keep composition and thumbnail work bounded for very large phone libraries.
+    var displayLimit by remember { mutableStateOf(60) }
     var sortMode by remember { mutableStateOf("Recent") }
     var showSortOptions by remember { mutableStateOf(false) }
     var showBasketItems by remember { mutableStateOf(false) }
@@ -946,6 +948,8 @@ internal fun FileCentreScreen(
         initialCatalogReady = true
     }
 
+    LaunchedEffect(category, search, sortMode, gridMode) { displayLimit = 60 }
+
     val visible = items.filter { item ->
         (when (category) { FileCentreCategory.ALL_FILES -> true; FileCentreCategory.FAVOURITES -> item.id in favouriteIds; FileCentreCategory.RECENT -> item.id in recentIds; else -> item.category == category }) &&
             (search.isBlank() || item.name.contains(search.trim(), ignoreCase = true))
@@ -999,7 +1003,7 @@ internal fun FileCentreScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("${visible.size} shown here • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
+                    Text("Showing ${visible.size.coerceAtMost(displayLimit)} of ${visible.size} • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
                 }
                 Row(
                     modifier = Modifier
@@ -1192,10 +1196,10 @@ internal fun FileCentreScreen(
                 }
             }
         }
-        val selectableVisibleIds = visible.filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
+        val selectableVisibleIds = visible.take(displayLimit).filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
         val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selected }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${selectableVisibleIds.size} files", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            Text("${selectableVisibleIds.size} shown", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
             Button(
                 onClick = {
                     if (allVisibleSelected) selected.removeAll(selectableVisibleIds.toSet())
@@ -1246,7 +1250,7 @@ internal fun FileCentreScreen(
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val columnCount = (maxWidth / 156.dp).toInt().coerceIn(2, 4)
-                visible.chunked(columnCount).forEach { rowItems ->
+                visible.take(displayLimit).chunked(columnCount).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -1286,7 +1290,7 @@ internal fun FileCentreScreen(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                visible.forEach { item ->
+                visible.take(displayLimit).forEach { item ->
                     FileCentreRow(
                         item = item,
                         selected = item.id in selected,
@@ -1310,6 +1314,15 @@ internal fun FileCentreScreen(
                         }
                     )
                 }
+            }
+        }
+
+        if (visible.size > displayLimit) {
+            TextButton(
+                onClick = { displayLimit = (displayLimit + 60).coerceAtMost(visible.size) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Show more files (${visible.size - displayLimit} remaining)", color = Gold, fontWeight = FontWeight.Bold)
             }
         }
 
