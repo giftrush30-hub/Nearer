@@ -160,12 +160,13 @@ internal fun OnlineChatsScreen(
 
     fun sendCurrentDraft() {
         val id = selectedConversationId ?: return
+        val accessToken = token ?: return
         val body = draft.trim()
         if (body.isEmpty() || busy) return
         scope.launch {
             busy = true
             try {
-                GiftRushOnlineApi.sendMessage(token, id, message = body)
+                GiftRushOnlineApi.sendMessage(accessToken, id, message = body)
                 draft = ""
                 loadMessages(id)
             } catch (error: Exception) {
