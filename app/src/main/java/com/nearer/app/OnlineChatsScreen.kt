@@ -594,7 +594,7 @@ internal fun ChatsModeSwitcher(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    Text("●", color = if (nearbySelected) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                    Text("●", color = if (nearbySelected) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 8.sp)
                     Text(
                         "Nearby",
                         modifier = Modifier.padding(start = 7.dp),
@@ -619,7 +619,7 @@ internal fun ChatsModeSwitcher(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    Text("●", color = if (onlineSelected) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                    Text("●", color = if (onlineSelected) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 8.sp)
                     Text(
                         "Online",
                         modifier = Modifier.padding(start = 7.dp),
