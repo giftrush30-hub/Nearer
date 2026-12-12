@@ -6346,7 +6346,7 @@ private fun NeaRerHome(
                     onOnlineModeChange = onOnlineModeChange,
                     avatarId = profileAvatarId,
                     onOpen = { destination ->
-                        if (destination == "Flash") startActivity(Intent(this@MainActivity, FlashActivity::class.java))
+                        if (destination == "Flash") context.startActivity(Intent(context, FlashActivity::class.java))
                         else selectedTab = destination
                     }
                 )
