@@ -1,6 +1,6 @@
 # Batch 4 — NeaRer Dataless Flash: coordinated audit and completion plan
 
-Status: existing Flash source components discovered, but current main does not wire them into the app. Batch 4 begins with an integration and reliability audit, not a duplicate feature build. No production UI or transport changes are authorized by this document.
+Status: Batch 4 implementation is under review in PR #682. The branch adds the existing FlashActivity to Home, registers its call-screening receiver and burst finalizer, and hardens burst completion. It is not merged or physically validated yet. No APK has been built.
 
 ## Critical finding: Flash already exists in the repository
 
@@ -13,7 +13,7 @@ The current `main` branch contains Flash source components:
 - JVM tests for the interval-pattern and text-frame codecs.
 - Existing product documents: `docs/NEARER_FLASH.md` and `docs/NEARER_FLASH_CHAT_IMPLEMENTATION.md`.
 
-**Important wiring finding:** the current `MainActivity.kt` and `NeaRerHomeScreen.kt` contain no Flash route/entry reference, and the current `AndroidManifest.xml` contains no declaration for `FlashActivity` or `FlashCallScreeningService`. On the inspected main branch these components therefore appear orphaned: source and tests exist, but the app does not currently expose or register the Flash flow. The reliability branch registers only the internal `FlashBurstFinalizeReceiver`; it deliberately does not expose Flash or activate call screening yet. Verify the complete navigation graph and merged manifest during the audit before making a final integration decision.
+**Wiring update:** PR #682 adds one Home-level Flash card below the Home Online/Offline control, routes it to the existing `FlashActivity`, and registers the activity, internal burst finalizer, and opt-in call-screening service. Until the PR is merged and a new APK is installed, this is not visible in the running phone app.
 
 This means Batch 4 must not create another Flash screen, another Flash inbox, or a second protocol. First reconcile the existing components and identify the smallest correct integration.
 
@@ -48,7 +48,7 @@ The existing `FlashActivity` presents ten preset phrases. The sender opens Andro
 
 Important consequences:
 - This is a count protocol, not a free-form text transport.
-- The sender currently advances its local “step” when opening the dialler, not when Android confirms that a call was actually placed or completed.
+- The sender opens the system dialler and asks the user to confirm after returning. Android does not verify that the call was actually placed or completed, so the confirmation is a user assertion, not delivery proof.
 - The previous receiver published a notification after each call count, so intermediate counts could temporarily show a different phrase before the final intended count arrived. The Batch 4 reliability branch changes this to one notification after a quiet-window finalizer runs; the finalizer rechecks the persisted timestamp before publishing so a newly received call cannot be finalized as an old burst.
 - Message boundaries depend on the two-minute quiet window; sending another phrase too early can merge it with the previous burst.
 - The sender's manual flow and receiver's call-screening event source have not yet been proven together on physical devices and Nigerian carriers.
