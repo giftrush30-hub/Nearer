@@ -1,6 +1,5 @@
 package com.nearer.app
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 
@@ -21,7 +20,7 @@ internal data class AppShareAttachment(
  * attachments. Mixed selections use a wildcard MIME type rather than mislabelling ZIP files as APKs.
  */
 internal object AppShareIntentFactory {
-    fun create(context: Context, attachments: List<AppShareAttachment>): Intent {
+    fun create(attachments: List<AppShareAttachment>): Intent {
         val unique = attachments.distinctBy { it.uri }
         require(unique.isNotEmpty()) { "Choose at least one app file to share." }
         require(unique.all { it.mimeType.isNotBlank() }) { "An app attachment has no file type." }
@@ -42,8 +41,7 @@ internal object AppShareIntentFactory {
             Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                 type = if (mimeTypes.size == 1) mimeTypes.single() else "*/*"
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                clipData = android.content.ClipData.newUri(
-                    context.contentResolver,
+                clipData = android.content.ClipData.newRawUri(
                     "App installation files",
                     uris.first()
                 ).apply {
