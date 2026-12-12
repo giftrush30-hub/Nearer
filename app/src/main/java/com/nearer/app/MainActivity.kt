@@ -5923,6 +5923,11 @@ private fun NeaRerHome(
                         val shareIntent = AppShareIntentFactory.create(
                             attachments.map { (uri, mimeType) -> AppShareAttachment(uri, mimeType) }
                         )
+                        val chooserTitle = when {
+                            attachments.all { it.second == "application/vnd.android.package-archive" } -> "Share APK files"
+                            attachments.all { it.second == "application/zip" } -> "Share app bundles"
+                            else -> "Share app files"
+                        }
                         context.startActivity(
                             Intent.createChooser(shareIntent, chooserTitle)
                         )
