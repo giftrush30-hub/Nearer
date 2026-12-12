@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -293,28 +295,29 @@ private fun ConnectionModeCard(
                     lineHeight = 15.sp
                 )
             }
-            Row(
-                modifier = Modifier
-                    .background(NeaRerPalette.Midnight, RoundedCornerShape(12.dp))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                listOf(false to "Offline", true to "Online").forEach { (online, label) ->
-                    Surface(
-                        modifier = Modifier.clickable { onModeChange(online) },
-                        color = if (onlineMode == online) NeaRerPalette.RaisedPanel else Color.Transparent,
-                        shape = RoundedCornerShape(9.dp)
-                    ) {
-                        Text(
-                            label,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                            color = if (onlineMode == online) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
+                Text(
+                    if (onlineMode) "Online" else "Offline",
+                    color = if (onlineMode) NeaRerPalette.Gold else NeaRerPalette.TextPrimary,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Switch(
+                    checked = onlineMode,
+                    onCheckedChange = onModeChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = NeaRerPalette.Gold,
+                        checkedTrackColor = NeaRerPalette.Gold.copy(alpha = 0.30f),
+                        checkedBorderColor = NeaRerPalette.Gold.copy(alpha = 0.55f),
+                        uncheckedThumbColor = NeaRerPalette.TextMuted,
+                        uncheckedTrackColor = NeaRerPalette.Midnight,
+                        uncheckedBorderColor = NeaRerPalette.Border
+                    )
+                )
             }
         }
     }
