@@ -371,13 +371,23 @@ internal fun PremiumChatsScreen(
                                                     }
                                                     if (message.editVersion > 0 && !message.deletedForEveryone) Text("Edited", color = Gold, fontSize = 9.sp)
                                                 }
-                                                Box {
-                                                    Text("⋮", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.clickable { expandedMessageActions = message.id }.padding(start = 12.dp))
-                                                    DropdownMenu(
-                                                        expanded = expandedMessageActions == message.id,
-                                                        onDismissRequest = { expandedMessageActions = null }
-                                                    ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                                ) {
+                                                    Text(
+                                                        ChatInboxPolicy.formatTimestamp(message.timestamp),
+                                                        color = Color(0xFF718096),
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                    Box {
+                                                        Text("⋮", color = Color(0xFF8B6A18), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.clickable { expandedMessageActions = message.id }.padding(start = 4.dp))
+                                                        DropdownMenu(
+                                                            expanded = expandedMessageActions == message.id,
+                                                            onDismissRequest = { expandedMessageActions = null }
+                                                        ) {
                                                         if (!message.deletedForEveryone) DropdownMenuItem(
                                                             text = { Text("React") },
                                                             onClick = {
@@ -428,6 +438,7 @@ internal fun PremiumChatsScreen(
                                                                 pendingDeleteMessage = message
                                                             }
                                                         )
+                                                        }
                                                     }
                                                 }
                                             }
