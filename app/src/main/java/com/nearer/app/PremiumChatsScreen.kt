@@ -328,8 +328,8 @@ internal fun PremiumChatsScreen(
                     } else {
                         Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 380.dp, max = 520.dp).verticalScroll(rememberScrollState()).padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 340.dp, max = 520.dp).verticalScroll(rememberScrollState()).padding(horizontal = 11.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                             filteredMessages.forEach { message ->
                                 Column(
@@ -339,9 +339,9 @@ internal fun PremiumChatsScreen(
                                     Surface(
                                         color = NeaRerChatBubbleColor(message.outgoing),
                                         shape = NeaRerChatBubbleShape(message.outgoing),
-                                        modifier = Modifier.fillMaxWidth(0.88f)
+                                        modifier = Modifier.fillMaxWidth(0.90f)
                                     ) {
-                                        Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             if (!message.deletedForEveryone && !message.replyToPreview.isNullOrBlank()) {
                                                 Surface(color = Color(0xFFFFF0CC), shape = RoundedCornerShape(9.dp)) {
                                                     Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -369,7 +369,16 @@ internal fun PremiumChatsScreen(
                                                             fontSize = 10.sp
                                                         )
                                                     }
-                                                    if (message.editVersion > 0 && !message.deletedForEveryone) Text("Edited", color = Gold, fontSize = 9.sp)
+                                                    if (message.editVersion > 0 && !message.deletedForEveryone) {
+                                                        Text("Edited", color = Color(0xFF8A6A19), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                                    }
+                                                    Text(
+                                                        ChatInboxPolicy.formatTimestamp(message.timestamp),
+                                                        color = Color(0xFF687386),
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        maxLines = 1
+                                                    )
                                                 }
                                                 Box {
                                                     Text("⋮", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold,
