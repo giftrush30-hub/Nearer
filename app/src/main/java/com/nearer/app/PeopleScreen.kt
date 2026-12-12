@@ -52,7 +52,7 @@ import org.json.JSONObject
 private data class LocalPhoneContact(val id: String, val name: String, val number: String)
 
 @Composable
-private fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
+internal fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
     val symbol = when (avatarId) {
         "aurora" -> "🌌"
         "spark" -> "✨"
