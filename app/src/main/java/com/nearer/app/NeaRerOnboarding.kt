@@ -474,7 +474,10 @@ private fun NeaRerVectorAvatarPortrait(
         }
         val hairBrush = Brush.verticalGradient(
             listOf(avatar.hair.copy(red = (avatar.hair.red * 1.22f).coerceAtMost(1f)), avatar.hair),
-            0f, h         // Keep texture and style details strictly inside the hair silhouette.
+            0f, h * 0.88f
+        )
+        drawPath(hairTop, hairBrush)
+        // Keep texture and style details strictly inside the hair silhouette.
         clipPath(hairTop) {
             val strandCount = 7 + (avatar.hairStyle % 4) * 3
             for (i in 0 until strandCount) {
