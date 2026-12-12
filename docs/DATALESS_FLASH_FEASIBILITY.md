@@ -44,7 +44,7 @@ Never promise “send anywhere for free with no network”. For a remote recipie
 ## Existing Flash protocol and known gaps
 
 ### Current wired candidate: count-based preset signalling
-The existing `FlashActivity` presents ten preset phrases. The sender opens Android's system dialler for each signal and manually places/ends calls. The receiver's call-screening service counts calls from one trusted number inside a two-minute window and maps the count 1–10 to a phrase.
+The existing `FlashActivity` presents ten preset phrases. The sender opens Android's system dialler for each signal and manually places/ends calls. The receiver's call-screening service silences and counts every incoming call from one trusted number inside a two-minute window, then maps the count 1–10 to a phrase. It cannot distinguish a normal call from a Flash signal sent by that same number; use a dedicated Flash sender number, not an everyday calling number.
 
 Important consequences:
 - This is a count protocol, not a free-form text transport.
@@ -95,7 +95,7 @@ These sources establish technical categories and constraints, not a commercial a
 - Sender UI does not claim a call was sent merely because the dialler was opened.
 - Receiver does not announce a final phrase before a burst is complete.
 - Partial, duplicate, out-of-order, expired, and interrupted signal sequences are handled safely.
-- Only explicitly trusted sender calls are interpreted as Flash; all other calls continue through normal handling.
+- Only explicitly trusted sender calls are interpreted as Flash; all other calls continue through normal handling. Because the receiver cannot distinguish an ordinary call from a Flash signal when both come from the same number, the trusted sender must be a dedicated Flash number; otherwise ordinary calls from that number will also be silenced and counted.
 - No “free”, “guaranteed”, or “works on every network” claims without measured evidence.
 - Android source validation and Messaging JVM tests + manifest validation must pass before merge.
 - Physical-device testing is mandatory; no emulator-only acceptance.
