@@ -113,6 +113,9 @@ internal object ChatContactRequestStore {
                 .putString(REQUESTS_KEY, encode(all))
                 .commit()) return false
 
+        // Keep the shared NeaRer people directory in step with an explicit
+        // first-contact acceptance; the person remains saved when offline.
+        NeaRerPeopleDirectory.savePerson(context, normalized, all[index].displayName)
         val people = context.getSharedPreferences(PEOPLE_PREFS, Context.MODE_PRIVATE)
         val saved = people.getStringSet(PEOPLE_KEY, emptySet()).orEmpty() + normalized
         people.edit().putStringSet(PEOPLE_KEY, saved).apply()

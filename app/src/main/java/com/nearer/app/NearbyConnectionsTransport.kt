@@ -36,9 +36,18 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     interface Listener {
         fun onStatus(message: String)
         fun onFound(id: String, name: String, stableId: String)
+        fun onFoundProfile(id: String, name: String, stableId: String, avatarId: String) {
+            onFound(id, name, stableId)
+        }
         fun onLost(id: String, stableId: String)
         fun onRequest(id: String, name: String, token: String)
+        fun onRequestProfile(id: String, name: String, token: String, avatarId: String) {
+            onRequest(id, name, token)
+        }
         fun onConnected(id: String, name: String, stableId: String)
+        fun onConnectedProfile(id: String, name: String, stableId: String, avatarId: String) {
+            onConnected(id, name, stableId)
+        }
         fun onDisconnected(id: String, stableId: String, name: String)
         fun onMessage(id: String, senderName: String, messageId: String, body: String, acknowledge: () -> Boolean)
         fun onMessageWithReply(id: String, senderName: String, messageId: String, body: String, replyToMessageId: String?, replyToPreview: String?, replyToSender: String?, acknowledge: () -> Boolean) {
@@ -115,6 +124,7 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val serviceId = context.packageName + if (ultraSpeedMode) ".ultraspeed" else ""
     private val names = mutableMapOf<String, String>()
     private val stableIds = mutableMapOf<String, String>()
+    private val avatarIds = mutableMapOf<String, String>()
     private val activeEndpoints = mutableSetOf<String>()
     private val authenticatedEndpoints = ConcurrentHashMap.newKeySet<String>()
     private data class PeerHandshakeState(
@@ -187,14 +197,30 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         }
     }
 
-    private fun encodedName(): String = "${localName.take(23)}|$localStableId"
-    private fun decodeName(value: String): Pair<String, String> {
+    private fun encodedName(): String = "${localName.take(23)}|$localAvatarId|$localStableId"
+
+    private fun normalizeAvatarId(value: String?): String =
+        value?.takeIf { it in setOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star") } ?: "orbit"
+
+    private fun decodeName(value: String): Triple<String, String, String> {
         val split = value.lastIndexOf('|')
         if (split in 1 until value.lastIndex) {
             val identity = NeaRerIdentity.normalize(value.substring(split + 1))
-            if (identity != null) return value.substring(0, split).take(23) to identity
+            if (identity != null) {
+                val profile = value.substring(0, split)
+                val avatarSplit = profile.lastIndexOf('|')
+                if (avatarSplit in 1 until profile.lastIndex) {
+                    return Triple(
+                        profile.substring(0, avatarSplit).take(23),
+                        normalizeAvatarId(profile.substring(avatarSplit + 1)),
+                        identity
+                    )
+                }
+                // Backward compatibility with the original name|stableId format.
+                return Triple(profile.take(23), "orbit", identity)
+            }
         }
-        return value.take(23) to ""
+        return Triple(value.take(23), "orbit", "")
     }
 
 internal object IncomingFilePayloadPolicy {
@@ -616,9 +642,11 @@ internal object IncomingFilePayloadPolicy {
         }
     }
     @Volatile private var started = false
+    @Volatile private var discoverable = false
     @Volatile private var startGeneration = 0
     private val connectionTimingMeter = NearbyConnectionTimingMeter()
     @Volatile private var localName = "NeaRer User"
+    @Volatile private var localAvatarId = "orbit"
 
     /**
      * Discovery callbacks can arrive after stopDiscovery() or after a new scan
@@ -628,24 +656,27 @@ internal object IncomingFilePayloadPolicy {
     private fun discoveryCallback(generation: Int) = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
-            val (name, stableId) = decodeName(info.endpointName)
-            synchronized(names) { names[id] = name; stableIds[id] = stableId }
-            listener.onFound(id, name, stableId)
+            val (name, avatarId, stableId) = decodeName(info.endpointName)
+            synchronized(names) { names[id] = name; stableIds[id] = stableId; avatarIds[id] = avatarId }
+            listener.onFoundProfile(id, name, stableId, avatarId)
         }
         override fun onEndpointLost(id: String) {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
             // Losing a discovery advertisement is not the same as disconnecting an established direct connection.
             if (synchronized(activeEndpoints) { activeEndpoints.contains(id) }) return
-            val stableId = synchronized(names) { stableIds.remove(id).orEmpty().also { names.remove(id) } }
+            val stableId = synchronized(names) {
+                avatarIds.remove(id)
+                stableIds.remove(id).orEmpty().also { names.remove(id) }
+            }
             listener.onLost(id, stableId)
         }
     }
     private val lifecycle = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(id: String, info: ConnectionInfo) {
             connectionTimingMeter.begin(id, SystemClock.elapsedRealtime())
-            val (name, stableId) = decodeName(info.endpointName)
-            synchronized(names) { names[id] = name; stableIds[id] = stableId }
-            listener.onRequest(id, name, info.authenticationToken)
+            val (name, avatarId, stableId) = decodeName(info.endpointName)
+            synchronized(names) { names[id] = name; stableIds[id] = stableId; avatarIds[id] = avatarId }
+            listener.onRequestProfile(id, name, info.authenticationToken, avatarId)
         }
         override fun onConnectionResult(id: String, result: ConnectionResolution) {
             if (result.status.isSuccess) {
@@ -1109,10 +1140,14 @@ internal object IncomingFilePayloadPolicy {
             if (authenticatedEndpoints.add(endpointId)) {
                 peerHandshakes.remove(endpointId, state)
                 val details = synchronized(names) {
-                    (names[endpointId] ?: "Nearby NeaRer user") to stableIds[endpointId].orEmpty()
+                    Triple(
+                        names[endpointId] ?: "Nearby NeaRer user",
+                        stableIds[endpointId].orEmpty(),
+                        avatarIds[endpointId] ?: "orbit"
+                    )
                 }
                 retryQueuedMessagesForPeer(details.second, endpointId)
-                listener.onConnected(endpointId, details.first, details.second)
+                listener.onConnectedProfile(endpointId, details.first, details.second, details.third)
                 announceHyperStreamCapability(endpointId)
                 resumeHyperStreamsForPeer(details.second, endpointId)
                 // Restore any paused incoming Nearby FILE payloads only after the
@@ -2507,6 +2542,7 @@ internal object IncomingFilePayloadPolicy {
     private fun safeFileName(raw: String): String = TransferFileNamePolicy.safeName(raw)
 
     private fun startAdvertising(generation: Int) {
+        if (!discoverable || !started || generation != startGeneration) return
         val options = AdvertisingOptions.Builder().setStrategy(connectionStrategy).build()
         client.startAdvertising(encodedName(), serviceId, lifecycle, options).addOnFailureListener {
             failStart(
@@ -2601,10 +2637,30 @@ internal object IncomingFilePayloadPolicy {
         pendingIncomingMessageIds.removeIf { it.endsWith("|$messageId") }
     }
 
-    fun setDisplayName(name: String) {
+    fun setDisplayName(name: String) = setProfile(name, localAvatarId)
+
+    /**
+     * Controls whether this phone announces itself to nearby discovery.
+     * Discovery remains active so the user can still find others while hidden.
+     * Existing authenticated connections are not disconnected.
+     */
+    fun setDiscoverable(enabled: Boolean) {
+        if (discoverable == enabled) return
+        discoverable = enabled
+        if (started) {
+            if (enabled) startAdvertising(startGeneration)
+            else runCatching { client.stopAdvertising() }
+        }
+    }
+
+    fun isDiscoverable(): Boolean = discoverable
+
+    fun setProfile(name: String, avatarId: String) {
         val clean = name.trim().replace("|", " ").take(23).ifBlank { "NeaRer User" }
-        if (clean == localName) return
+        val cleanAvatar = normalizeAvatarId(avatarId)
+        if (clean == localName && cleanAvatar == localAvatarId) return
         localName = clean
+        localAvatarId = cleanAvatar
         if (started) { client.stopAdvertising(); startAdvertising(startGeneration) }
     }
 
@@ -2614,7 +2670,7 @@ internal object IncomingFilePayloadPolicy {
         val generation = ++startGeneration
         try {
             val discovering = DiscoveryOptions.Builder().setStrategy(connectionStrategy).build()
-            startAdvertising(generation)
+            if (discoverable) startAdvertising(generation)
             client.startDiscovery(serviceId, discoveryCallback(generation), discovering).addOnFailureListener {
                 failStart(
                     generation,

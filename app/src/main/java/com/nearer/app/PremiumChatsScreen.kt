@@ -749,6 +749,10 @@ private fun PremiumChatsInboxScreen(
         .groupBy { it.conversationId }
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
+    var savedPeople by remember(context) { mutableStateOf(NeaRerPeopleDirectory.saved(context)) }
+    LaunchedEffect(meshRecipients, messages.size, chatNotice) {
+        savedPeople = NeaRerPeopleDirectory.saved(context)
+    }
     var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
     LaunchedEffect(chatNotice) {
         contactRequests = ChatContactRequestStore.pending(context)
@@ -908,6 +912,37 @@ private fun PremiumChatsInboxScreen(
                     Text("Discover nearby NeaRer users", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                 }
                 Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
+            }
+        }
+
+        val savedWithoutConversation = savedPeople.filter { person ->
+            person.peerId !in conversationIds &&
+                (searchQuery.isBlank() || person.displayName.contains(searchQuery, true) || person.peerId.contains(searchQuery, true))
+        }
+        if (selectedFilter == "All" && savedWithoutConversation.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("YOUR NEARER PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                savedWithoutConversation.forEach { person ->
+                    val liveRecipient = meshRecipients.firstOrNull {
+                        it.peerId == person.peerId || NeaRerIdentity.normalize(it.peerId) == person.peerId
+                    }
+                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable {
+                        if (liveRecipient != null) onSelectConversation(liveRecipient.peerId) else onFindNearby()
+                    }) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Surface(color = NeaRerPalette.RaisedPanel, shape = CircleShape, modifier = Modifier.size(40.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(person.displayName.take(1).uppercase(), color = Gold, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(person.displayName, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (liveRecipient != null) "Nearby · ready to chat" else "Saved · offline", color = Muted, fontSize = 10.sp)
+                            }
+                            Text(if (liveRecipient != null) "Chat" else "Find", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
 
