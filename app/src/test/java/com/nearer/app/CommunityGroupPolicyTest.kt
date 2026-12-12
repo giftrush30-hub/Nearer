@@ -29,11 +29,11 @@ class CommunityGroupPolicyTest {
             code = "123456",
             name = "Class",
             members = listOf("Owner", "Member"),
-            ownerPeerId = "PEER_OWNER",
-            memberPeerIds = listOf("PEER_OWNER", "PEER_MEMBER")
+            ownerPeerId = "23456789ABCD",
+            memberPeerIds = listOf("23456789ABCD", "3456789ABCDE")
         )
-        assertTrue(CommunityGroupPolicy.canManageGroup(group, "PEER_OWNER"))
-        assertFalse(CommunityGroupPolicy.canManageGroup(group, "PEER_MEMBER"))
+        assertTrue(CommunityGroupPolicy.canManageGroup(group, "23456789ABCD"))
+        assertFalse(CommunityGroupPolicy.canManageGroup(group, "3456789ABCDE"))
         assertFalse(CommunityGroupPolicy.canManageGroup(group, null))
     }
 
@@ -42,10 +42,10 @@ class CommunityGroupPolicyTest {
             code = "123456",
             name = "Class",
             members = listOf("Member"),
-            memberPeerIds = listOf("PEER_MEMBER")
+            memberPeerIds = listOf("3456789ABCDE")
         )
-        assertTrue(CommunityGroupPolicy.isMember(group, "PEER_MEMBER"))
-        assertFalse(CommunityGroupPolicy.isMember(group, "PEER_OTHER"))
+        assertTrue(CommunityGroupPolicy.isMember(group, "3456789ABCDE"))
+        assertFalse(CommunityGroupPolicy.isMember(group, "56789ABCDEFG"))
         assertFalse(CommunityGroupPolicy.isMember(group, ""))
     }
     @Test fun onlyTheOwnerCanRemoveANonOwnerMember() {
@@ -53,27 +53,27 @@ class CommunityGroupPolicyTest {
             code = "123456",
             name = "Class",
             members = listOf("Owner", "Member", "Friend"),
-            ownerPeerId = "PEER_OWNER",
-            memberPeerIds = listOf("PEER_OWNER", "PEER_MEMBER", "PEER_FRIEND")
+            ownerPeerId = "23456789ABCD",
+            memberPeerIds = listOf("23456789ABCD", "3456789ABCDE", "456789ABCDEF")
         )
-        val updated = CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MEMBER")
+        val updated = CommunityGroupPolicy.removeMember(group, "23456789ABCD", "3456789ABCDE")
         assertEquals(listOf("Owner", "Friend"), updated?.members)
-        assertEquals(listOf("PEER_OWNER", "PEER_FRIEND"), updated?.memberPeerIds)
-        assertNull(CommunityGroupPolicy.removeMember(group, "PEER_MEMBER", "PEER_FRIEND"))
-        assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_OWNER"))
-        assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MISSING"))
+        assertEquals(listOf("23456789ABCD", "456789ABCDEF"), updated?.memberPeerIds)
+        assertNull(CommunityGroupPolicy.removeMember(group, "3456789ABCDE", "456789ABCDEF"))
+        assertNull(CommunityGroupPolicy.removeMember(group, "23456789ABCD", "23456789ABCD"))
+        assertNull(CommunityGroupPolicy.removeMember(group, "23456789ABCD", "6789ABCDEFGH"))
     }
 
     @Test fun ownerAndMemberChecksNormalizeStableIds() {
         val group = CommunityGroup(
             code = "123456", name = "Class", members = listOf("Owner", "Member"),
-            ownerPeerId = "peer_owner", memberPeerIds = listOf("peer_owner", "peer_member")
+            ownerPeerId = "23456789abcd", memberPeerIds = listOf("23456789abcd", "3456789abcde")
         )
-        assertTrue(CommunityGroupPolicy.canManageGroup(group, "PEER_OWNER"))
-        assertTrue(CommunityGroupPolicy.isMember(group, "Peer_Member"))
-        assertFalse(CommunityGroupPolicy.canManageGroup(group, "PEER_MEMBER"))
-        val removed = CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MEMBER")
-        assertEquals(listOf("peer_owner"), removed?.memberPeerIds)
+        assertTrue(CommunityGroupPolicy.canManageGroup(group, "23456789ABCD"))
+        assertTrue(CommunityGroupPolicy.isMember(group, "3456789Abcde"))
+        assertFalse(CommunityGroupPolicy.canManageGroup(group, "3456789ABCDE"))
+        val removed = CommunityGroupPolicy.removeMember(group, "23456789ABCD", "3456789ABCDE")
+        assertEquals(listOf("23456789abcd"), removed?.memberPeerIds)
         assertEquals(listOf("Owner"), removed?.members)
     }
 
@@ -81,11 +81,11 @@ class CommunityGroupPolicyTest {
         val group = CommunityGroup(
             code = "123456", name = "Class",
             members = listOf("Owner", "Old display label", "Another label"),
-            ownerPeerId = "PEER_OWNER",
-            memberPeerIds = listOf("PEER_OWNER", "PEER_MEMBER")
+            ownerPeerId = "23456789ABCD",
+            memberPeerIds = listOf("23456789ABCD", "3456789ABCDE")
         )
-        val updated = CommunityGroupPolicy.removeMember(group, "PEER_OWNER", "PEER_MEMBER")
-        assertEquals(listOf("PEER_OWNER"), updated?.memberPeerIds)
+        val updated = CommunityGroupPolicy.removeMember(group, "23456789ABCD", "3456789ABCDE")
+        assertEquals(listOf("23456789ABCD"), updated?.memberPeerIds)
         // The identity list is authoritative; mismatched legacy labels are preserved
         // rather than deleting a possibly unrelated person's name.
         assertEquals(group.members, updated?.members)
@@ -95,11 +95,11 @@ class CommunityGroupPolicyTest {
         val group = CommunityGroup(
             code = "123456", name = "Class",
             members = listOf("Owner", "Member", "Duplicate"),
-            ownerPeerId = "PEER_OWNER",
-            memberPeerIds = listOf("PEER_OWNER", "peer_member", "PEER_MEMBER")
+            ownerPeerId = "23456789ABCD",
+            memberPeerIds = listOf("23456789ABCD", "3456789abcde", "3456789ABCDE")
         )
-        val updated = CommunityGroupPolicy.removeMember(group, "peer_owner", "PEER_MEMBER")
-        assertEquals(listOf("PEER_OWNER"), updated?.memberPeerIds)
+        val updated = CommunityGroupPolicy.removeMember(group, "23456789abcd", "3456789ABCDE")
+        assertEquals(listOf("23456789ABCD"), updated?.memberPeerIds)
         // With duplicate identity rows the label list cannot be safely aligned.
         assertEquals(group.members, updated?.members)
     }
@@ -107,11 +107,11 @@ class CommunityGroupPolicyTest {
     @Test fun malformedStableIdsCannotManageOrRemoveGroupMembers() {
         val group = CommunityGroup(
             code = "123456", name = "Class", members = listOf("Owner", "Member"),
-            ownerPeerId = "PEER_OWNER", memberPeerIds = listOf("PEER_OWNER", "PEER_MEMBER")
+            ownerPeerId = "23456789ABCD", memberPeerIds = listOf("23456789ABCD", "3456789ABCDE")
         )
         assertFalse(CommunityGroupPolicy.canManageGroup(group, "PEER OWNER"))
         assertFalse(CommunityGroupPolicy.isMember(group, "PEER\nMEMBER"))
-        assertNull(CommunityGroupPolicy.removeMember(group, "PEER OWNER", "PEER_MEMBER"))
-        assertNull(CommunityGroupPolicy.removeMember(group, "PEER_OWNER", ""))
+        assertNull(CommunityGroupPolicy.removeMember(group, "PEER OWNER", "3456789ABCDE"))
+        assertNull(CommunityGroupPolicy.removeMember(group, "23456789ABCD", ""))
     }
 }
