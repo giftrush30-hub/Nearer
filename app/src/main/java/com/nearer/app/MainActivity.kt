@@ -6529,6 +6529,10 @@ private fun NeaRerHome(
 
             if (selectedTab == "Chats") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ConnectionModeCard(
+                        onlineMode = onlineMode,
+                        onModeChange = onOnlineModeChange
+                    )
                     if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode) {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
