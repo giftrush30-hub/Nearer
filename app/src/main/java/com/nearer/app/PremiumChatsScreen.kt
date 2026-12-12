@@ -206,6 +206,7 @@ internal fun PremiumChatsScreen(
         messages.filter { it.conversationId == conversationId }
     } ?: messages
     var conversationSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
+    var showConversationSearch by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
     // Dismiss the most local conversation state before leaving the conversation itself.
     BackHandler(enabled = reactingToMessageId != null) {
@@ -218,8 +219,9 @@ internal fun PremiumChatsScreen(
     BackHandler(enabled = replyingTo != null) {
         replyingTo = null
     }
-    BackHandler(enabled = selectedMeshRecipientId != null && conversationSearchQuery.isNotBlank()) {
+    BackHandler(enabled = selectedMeshRecipientId != null && (conversationSearchQuery.isNotBlank() || showConversationSearch)) {
         conversationSearchQuery = ""
+        showConversationSearch = false
     }
     // File transfer still uses the single active direct endpoint. Never offer it
     // when another direct peer is selected or when the selected peer is remote.
@@ -229,97 +231,46 @@ internal fun PremiumChatsScreen(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("‹  All chats", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable(onClick = onBackToInbox).padding(vertical = 5.dp))
-            Text("Conversation", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Text("Your messages, together in one place.", color = Muted, fontSize = 13.sp)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Read receipts", color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (readReceiptsEnabled) "Show when you have read a message." else "Read receipts are off.",
-                        color = Muted, fontSize = 12.sp
-                    )
-                }
-                Switch(checked = readReceiptsEnabled, onCheckedChange = onReadReceiptsEnabledChange)
-            }
-            Button(
-                onClick = onRequestNotifications,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-            ) { Text("Enable private message alerts", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
-            shape = RoundedCornerShape(24.dp),
-            color = NeaRerPalette.Panel
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(17.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(54.dp),
-                    shape = CircleShape,
-                    color = NeaRerPalette.AccentBlue
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            activeName?.take(1)?.uppercase() ?: "N",
-                            color = White,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
+            Text("‹", color = NeaRerPalette.Gold, fontSize = 30.sp, modifier = Modifier.clickable(onClick = onBackToInbox).padding(horizontal = 4.dp))
+            Surface(shape = CircleShape, color = NeaRerPalette.AccentBlue, modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(activeName?.take(1)?.uppercase() ?: "N", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        activeName ?: "Your nearby circle",
-                        color = White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(activeName ?: "Chat", color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    when {
+                        selectedRecipientUnavailable -> "Offline · your message will wait"
+                        selectedRecipient?.isDirect == false -> "Available through a trusted contact"
+                        chatAvailable -> "Nearby"
+                        else -> "Not connected"
+                    },
+                    color = if (chatAvailable) NeaRerPalette.Mint else Muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(5.dp))
+            Box {
+                Text("⋮", color = NeaRerPalette.Gold, fontSize = 22.sp, modifier = Modifier.clickable { recipientMenuExpanded = true }.padding(5.dp))
+                DropdownMenu(expanded = recipientMenuExpanded, onDismissRequest = { recipientMenuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (readReceiptsEnabled) "Turn read receipts off" else "Turn read receipts on") },
+                        onClick = { onReadReceiptsEnabledChange(!readReceiptsEnabled); recipientMenuExpanded = false }
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            modifier = Modifier.size(7.dp),
-                            shape = CircleShape,
-                            color = if (chatAvailable) NeaRerPalette.Mint else Gold
-                        ) {}
-                        Text(
-                            when {
-                                selectedRecipientUnavailable -> "Selected recipient is currently unreachable"
-                                selectedRecipient?.isDirect == false -> "Reaching them through ${selectedRecipient.hopCount} nearby helper(s)"
-                                chatAvailable -> "Direct nearby · Private chat ready"
-                                else -> "Not connected yet"
-                            },
-                            color = if (chatAvailable) NeaRerPalette.Mint else Muted,
-                            fontSize = 11.sp,
-                            maxLines = 2
-                        )
-                    }
-                }
-                if (!chatAvailable) {
-                    Surface(
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onFindNearby),
-                        shape = RoundedCornerShape(12.dp),
-                        color = NeaRerPalette.Mint
-                    ) {
-                        Text("Find", color = Midnight, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-                    }
-                } else {
-                    Text("●", color = NeaRerPalette.Mint, fontSize = 12.sp)
+                    DropdownMenuItem(
+                        text = { Text("Enable message alerts") },
+                        onClick = { onRequestNotifications(); recipientMenuExpanded = false }
+                    )
                 }
             }
         }
@@ -333,79 +284,8 @@ internal fun PremiumChatsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("MESSAGE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                    }
-                    Surface(shape = RoundedCornerShape(30.dp), color = if (chatAvailable) Color(0xFF174B43) else NeaRerPalette.Panel) {
-                        Text(
-                            if (selectedRecipientUnavailable) "ROUTE LOST"
-                            else if (selectedRecipient?.isDirect == false) "VIA OTHERS"
-                            else if (chatAvailable) "SECURE LINK" else "OFFLINE",
-                            color = if (chatAvailable) NeaRerPalette.Mint else Gold,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-
-                if (meshRecipients.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("SWITCH PERSON", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-                                recipientMenuExpanded = true
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = NeaRerPalette.Panel
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Choose another trusted contact", color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Your current conversation stays selected until you choose someone else.", color = Muted, fontSize = 10.sp)
-                                }
-                                Text("⌄", color = NeaRerPalette.Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Text(
-                            "Messages can travel through nearby helpers only for people you have already securely paired with.",
-                            color = Muted,
-                            fontSize = 9.sp,
-                            lineHeight = 13.sp
-                        )
-                        DropdownMenu(
-                            expanded = recipientMenuExpanded,
-                            onDismissRequest = { recipientMenuExpanded = false }
-                        ) {
-                            meshRecipients.forEach { recipient ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(recipient.displayName, color = White, fontWeight = FontWeight.Bold)
-                                            Text(
-                                                if (recipient.isDirect) "Direct nearby" else "Via ${recipient.hopCount} nearby helper(s)",
-                                                color = Muted,
-                                                fontSize = 10.sp
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        onSelectMeshRecipient(recipient.peerId)
-                                        recipientMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
                 if (chatAvailable || selectedRecipientUnavailable) {
-                    if (visibleMessages.isNotEmpty()) {
+                    if (showConversationSearch && visibleMessages.isNotEmpty()) {
                         OutlinedTextField(
                             value = conversationSearchQuery,
                             onValueChange = { conversationSearchQuery = it.take(80) },
@@ -431,9 +311,9 @@ internal fun PremiumChatsScreen(
                                 Text(if (selectedRecipientUnavailable) "This chat is saved on your phone" else "Start a new chat", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     when {
-                                        selectedRecipientUnavailable -> "This person is offline. You can write now; NeaRer will queue your message for this exact person and send it when they reconnect."
-                                        selectedRecipient?.isDirect == false -> "Send a private message through trusted nearby helpers. They cannot read the message; only the person you chose can."
-                                        else -> "Say hello. Your messages travel over the secure nearby phone connection."
+                                        selectedRecipientUnavailable -> "Write your message. It will send when this person is nearby again."
+                                        selectedRecipient?.isDirect == false -> "Your message stays private to the person you chose."
+                                        else -> "Say hello."
                                     },
                                     color = Muted, fontSize = 12.sp, lineHeight = 18.sp
                                 )
@@ -451,7 +331,7 @@ internal fun PremiumChatsScreen(
                     } else {
                         Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color(0xFFFFF8E8)) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().height(250.dp).verticalScroll(rememberScrollState()).padding(10.dp),
+                                modifier = Modifier.fillMaxWidth().height(300.dp).verticalScroll(rememberScrollState()).padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                             filteredMessages.forEach { message ->
@@ -688,7 +568,7 @@ internal fun PremiumChatsScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = White)
-                            ) { Text("＋ Share files", fontSize = 12.sp) }
+                            ) { Text("＋ File", fontSize = 12.sp) }
                             VoiceNoteComposer(
                                 enabled = true,
                                 onSend = onSendVoiceNote,
@@ -697,12 +577,6 @@ internal fun PremiumChatsScreen(
                         } else {
                             Text("Voice notes and file sharing need a direct nearby connection.", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         }
-                        Text(
-                            if (selectedRecipient?.isDirect == false) "Via nearby helpers" else if (usingNearbyConnections) "Nearby link" else "Wi-Fi Direct link",
-                            color = Muted,
-                            fontSize = 10.sp,
-                            modifier = Modifier.align(Alignment.CenterVertically)
-                        )
                     }
 
                 } else {
@@ -776,7 +650,7 @@ private fun PremiumChatsInboxScreen(
         }
     }
 
-    val conversationIds = ChatInboxPolicy.conversationIds(
+    val baseConversationIds = ChatInboxPolicy.conversationIds(
         messages = messages,
         recipients = meshRecipients,
         query = searchQuery,
@@ -795,6 +669,18 @@ private fun PremiumChatsInboxScreen(
             else -> !isArchived
         }
     }
+    // Saved people without previous messages appear in the same inbox list,
+    // rather than creating a second contacts wall that users must scroll past.
+    val savedOnlyIds = savedPeople.filter { person ->
+        person.peerId !in baseConversationIds &&
+            (searchQuery.isBlank() || person.displayName.contains(searchQuery, true) || person.peerId.contains(searchQuery, true)) &&
+            when (selectedFilter) {
+                "All" -> true
+                "Favourites" -> ChatFavouritePolicy.isFavourite(person.peerId, favouriteIds)
+                else -> false
+            }
+    }.map { it.peerId }
+    val conversationIds = (baseConversationIds + savedOnlyIds).distinct()
 
     fun togglePinned(id: String) {
         pinnedIds = if (id in pinnedIds) pinnedIds - id else pinnedIds + id
@@ -833,9 +719,10 @@ private fun PremiumChatsInboxScreen(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Chats", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-            Text("Your conversations, all in one place.", color = Muted, fontSize = 14.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Chats", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("＋ New chat", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onFindNearby).padding(horizontal = 10.dp, vertical = 8.dp))
         }
 
         if (contactRequests.isNotEmpty()) {
@@ -892,59 +779,6 @@ private fun PremiumChatsInboxScreen(
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onFindNearby),
-            color = NeaRerPalette.Panel,
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp)
-            ) {
-                Surface(shape = CircleShape, color = NeaRerPalette.RaisedPanel, modifier = Modifier.size(38.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("＋", color = NeaRerPalette.Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Find people", color = NeaRerPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Discover nearby NeaRer users", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                }
-                Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
-            }
-        }
-
-        val savedWithoutConversation = savedPeople.filter { person ->
-            person.peerId !in conversationIds &&
-                (searchQuery.isBlank() || person.displayName.contains(searchQuery, true) || person.peerId.contains(searchQuery, true))
-        }
-        if (selectedFilter == "All" && savedWithoutConversation.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("YOUR NEARER PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                savedWithoutConversation.forEach { person ->
-                    val liveRecipient = meshRecipients.firstOrNull {
-                        it.peerId == person.peerId || NeaRerIdentity.normalize(it.peerId) == person.peerId
-                    }
-                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable {
-                        if (liveRecipient != null) onSelectConversation(liveRecipient.peerId) else onFindNearby()
-                    }) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(color = NeaRerPalette.RaisedPanel, shape = CircleShape, modifier = Modifier.size(40.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(person.displayName.take(1).uppercase(), color = Gold, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(person.displayName, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (liveRecipient != null) "Nearby · ready to chat" else "Saved · offline", color = Muted, fontSize = 10.sp)
-                            }
-                            Text(if (liveRecipient != null) "Chat" else "Find", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
 
         OutlinedTextField(
             value = searchQuery,
@@ -1023,8 +857,10 @@ private fun PremiumChatsInboxScreen(
         } else {
             conversationIds.forEach { id ->
                 val recipient = meshRecipients.firstOrNull { it.peerId == id }
+                val savedPerson = savedPeople.firstOrNull { it.peerId == id }
                 val latest = latestMessages[id]
                 val displayName = recipient?.displayName
+                    ?: savedPerson?.displayName
                     ?: latest?.conversationName?.takeIf { it.isNotBlank() }
                     ?: "NeaRer ${id.takeLast(4)}"
                 Surface(
@@ -1059,7 +895,7 @@ private fun PremiumChatsInboxScreen(
                                 }
                             }
                             Text(
-                                latest?.body?.take(62) ?: if (recipient?.isDirect == true) "Nearby and ready to chat" else if (recipient != null) "Reachable through nearby helpers" else "Previous conversation · reconnect when nearby",
+                                latest?.body?.take(62) ?: if (recipient?.isDirect == true) "Nearby and ready to chat" else if (recipient != null) "Ready to chat" else if (savedPerson != null) "Saved · ready to message" else "Previous conversation",
                                 color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
