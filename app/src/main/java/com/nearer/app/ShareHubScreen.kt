@@ -928,6 +928,7 @@ internal fun NeaRerShareHub(
         }
     }
 }
+}
 
 @Composable
 private fun ShareAdvancedToolTile(
