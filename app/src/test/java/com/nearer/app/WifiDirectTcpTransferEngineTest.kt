@@ -448,6 +448,10 @@ class WifiDirectTcpTransferEngineTest {
             }
             assertTrue(error is java.io.IOException)
             assertTrue("Socket must be closed when setup fails", closeCalled.get())
+            val secureChannelClosed = runCatching {
+                channel.writeRecord(java.io.DataOutputStream(java.io.ByteArrayOutputStream()), byteArrayOf(1))
+            }.isFailure
+            assertTrue("Secure channel must be closed when setup fails", secureChannelClosed)
             assertFalse(File(root, "never-created.bin").exists())
             assertTrue(root.listFiles().orEmpty().none { it.name.endsWith(".part") })
         } finally {
