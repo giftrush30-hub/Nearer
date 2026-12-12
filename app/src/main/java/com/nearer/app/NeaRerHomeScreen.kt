@@ -138,8 +138,8 @@ private fun FlashHomeCard(onClick: () -> Unit) {
                         Text("SIGNAL", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = NeaRerPalette.Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("Reach someone without mobile data", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("Preset messages over cellular calls · Voice coverage required", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("Send preset signals without mobile data", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("Cellular voice coverage required · Airtime may apply", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("EXPLORE FLASH  ›", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
             }
             Text("›", color = NeaRerPalette.Gold, fontSize = 27.sp, fontWeight = FontWeight.Light)
