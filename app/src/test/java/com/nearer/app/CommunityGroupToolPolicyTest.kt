@@ -53,11 +53,11 @@ class CommunityGroupToolPolicyTest {
         assertNull(CommunityGroupToolPolicy.decode(CommunityGroupToolPolicy.encode(poll), setOf("456789ABCDEF", member)))
     }
     @Test fun groupInvitationsAreBoundToAuthenticatedSenderAndLocalRecipient() {
-        assertTrue(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, owner, "56789ABCDEFG", owner.lowercase(), "56789abcdef", 100L))
-        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "456789abcdef", "56789abcdef", 100L))
-        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "6789ABCDEFGH", "456789abcdef", "56789abcdef", 100L))
-        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "6789ABCDEFGH", "56789abcdef", 100L))
-        assertFalse(CommunityGroupToolPolicy.validInvite("bad", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "456789abcdef", "56789abcdef", 100L))
+        assertTrue(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, owner, "56789ABCDEFG", owner.lowercase(), "56789abcdefg", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "456789abcdef", "56789abcdefg", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "6789ABCDEFGH", "456789abcdef", "56789abcdefg", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "6789ABCDEFGH", "56789abcdefg", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("bad", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "456789abcdef", "56789abcdefg", 100L))
     }
 
 }
