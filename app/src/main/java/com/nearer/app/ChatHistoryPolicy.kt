@@ -8,7 +8,7 @@ package com.nearer.app
 internal object ChatHistoryPolicy {
     const val MAX_MESSAGES = 500
 
-    private val pendingDeliveryStates = setOf("Queued", "Interrupted", "Sending…", "Sending...")
+    private val pendingDeliveryStates = setOf("Queued", "Interrupted", "Failed", "Sending…", "Sending...")
 
     fun trim(messages: MutableList<ChatMessage>, limit: Int = MAX_MESSAGES) {
         require(limit >= 0) { "Chat history limit cannot be negative" }
