@@ -617,6 +617,7 @@ internal fun FileCentreScreen(
     // so the category effect does not launch a second overlapping MediaStore scan.
     var initialCatalogReady by remember { mutableStateOf(false) }
     var lastMediaScanCategory by remember { mutableStateOf<FileCentreCategory?>(null) }
+    var refreshRequested by remember { mutableStateOf(0) }
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
     LaunchedEffect(Unit) {
@@ -950,6 +951,51 @@ internal fun FileCentreScreen(
 
     LaunchedEffect(category, search, sortMode, gridMode) { displayLimit = 60 }
 
+    // A deliberate refresh is available after the user adds files, changes
+    // Android media access, or returns to Share after moving files on the phone.
+    // Keep the refresh on the same catalog path as startup so grid and list
+    // views always receive the same indexed items.
+    LaunchedEffect(refreshRequested) {
+        if (refreshRequested == 0) return@LaunchedEffect
+        loading = true
+        notice = "Refreshing your phone's files…"
+        val apps = withContext(Dispatchers.IO) {
+            runCatching { AndroidFileCatalog.installedApps(context) }.getOrDefault(emptyList())
+        }
+        val report = withContext(Dispatchers.IO) {
+            runCatching { AndroidFileCatalog.scanMediaReport(context) }.getOrElse {
+                AndroidFileCatalog.MediaScanReport(
+                    items = emptyList(),
+                    unavailableCategories = emptySet(),
+                    failedCategories = setOf(
+                        FileCentreCategory.PICTURES,
+                        FileCentreCategory.VIDEOS,
+                        FileCentreCategory.MUSIC
+                    )
+                )
+            }
+        }
+        val refreshedCategories = setOf(
+            FileCentreCategory.APPS,
+            FileCentreCategory.PICTURES,
+            FileCentreCategory.VIDEOS,
+            FileCentreCategory.MUSIC
+        )
+        items.removeAll { it.category in refreshedCategories }
+        items.addAll(apps)
+        items.addAll(report.items)
+        lastMediaScanCategory = category.takeIf { it in setOf(
+            FileCentreCategory.ALL_FILES,
+            FileCentreCategory.PICTURES,
+            FileCentreCategory.VIDEOS,
+            FileCentreCategory.MUSIC
+        ) }
+        val snapshot = items.toList()
+        withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
+        loading = false
+        notice = report.userMessage() + " ${apps.size} installed app(s) available."
+    }
+
     val visible = items.filter { item ->
         (when (category) { FileCentreCategory.ALL_FILES -> true; FileCentreCategory.FAVOURITES -> item.id in favouriteIds; FileCentreCategory.RECENT -> item.id in recentIds; else -> item.category == category }) &&
             (search.isBlank() || item.name.contains(search.trim(), ignoreCase = true))
@@ -1005,27 +1051,35 @@ internal fun FileCentreScreen(
                     Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Text("Showing ${visible.size.coerceAtMost(displayLimit)} of ${visible.size} • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
                 }
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(Panel)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    listOf(true to "▦ Grid", false to "☷ List").forEach { (isGrid, label) ->
-                        Surface(
-                            modifier = Modifier.clickable { gridMode = isGrid },
-                            color = if (gridMode == isGrid) Color(0xFF314967) else Color.Transparent,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                label,
-                                color = if (gridMode == isGrid) Gold else Muted,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
-                            )
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Panel)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        listOf(true to "▦ Grid", false to "☷ List").forEach { (isGrid, label) ->
+                            Surface(
+                                modifier = Modifier.clickable { gridMode = isGrid },
+                                color = if (gridMode == isGrid) Color(0xFF314967) else Color.Transparent,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (gridMode == isGrid) Gold else Muted,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+                                )
+                            }
                         }
+                    }
+                    TextButton(
+                        onClick = { if (!loading) refreshRequested++ },
+                        enabled = !loading
+                    ) {
+                        Text(if (loading) "Refreshing…" else "↻ Refresh files", color = Gold, fontSize = 10.sp)
                     }
                 }
             }
