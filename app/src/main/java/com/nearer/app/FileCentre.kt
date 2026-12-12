@@ -944,8 +944,8 @@ internal fun FileCentreScreen(
     // cannot be pushed beyond the visible screen by the controls above it.
     // The grid retains its bounded height and remains independently scrollable.
     Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         TextButton(onClick = onBackToShareHome) {
             Text("← Back to Share home", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
@@ -960,18 +960,28 @@ internal fun FileCentreScreen(
                     Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Text("${visible.size} shown here • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
                 }
-                Surface(
-                    modifier = Modifier.clickable { gridMode = !gridMode },
-                    color = Panel,
-                    shape = RoundedCornerShape(13.dp)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Panel)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Text(
-                        if (gridMode) "▦" else "☷",
-                        color = Gold,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)
-                    )
+                    listOf(true to "▦ Grid", false to "☷ List").forEach { (isGrid, label) ->
+                        Surface(
+                            modifier = Modifier.clickable { gridMode = isGrid },
+                            color = if (gridMode == isGrid) Color(0xFF314967) else Color.Transparent,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                label,
+                                color = if (gridMode == isGrid) Gold else Muted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1193,7 +1203,7 @@ internal fun FileCentreScreen(
         } else if (gridMode) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 104.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 700.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp, max = 900.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -1224,7 +1234,7 @@ internal fun FileCentreScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 700.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp, max = 900.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(visible, key = { it.id }) { item ->
