@@ -378,42 +378,151 @@ private fun NeaRerVectorAvatarPortrait(
         drawOval(avatar.skin, p(0.205f, 0.405f), Size(w * 0.13f, h * 0.20f))
         drawOval(avatar.skin, p(0.665f, 0.405f), Size(w * 0.13f, h * 0.20f))
         val face = Path().apply {
-            moveTo(w * 0.255f, h * 0.285f)
-            quadraticTo(w * 0.50f, h * 0.16f, w * 0.745f, h * 0.285f)
-            lineTo(w * 0.715f, h * 0.59f)
-            quadraticTo(w * 0.68f, h * 0.755f, w * 0.50f, h * 0.77f)
-            quadraticTo(w * 0.32f, h * 0.755f, w * 0.285f, h * 0.59f)
+            when (avatar.faceShape % 4) {
+                0 -> {
+                    moveTo(w * 0.27f, h * 0.29f)
+                    quadraticTo(w * 0.50f, h * 0.17f, w * 0.73f, h * 0.29f)
+                    lineTo(w * 0.70f, h * 0.59f)
+                    quadraticTo(w * 0.66f, h * 0.75f, w * 0.50f, h * 0.77f)
+                    quadraticTo(w * 0.34f, h * 0.75f, w * 0.30f, h * 0.59f)
+                }
+                1 -> {
+                    moveTo(w * 0.25f, h * 0.31f)
+                    quadraticTo(w * 0.50f, h * 0.15f, w * 0.75f, h * 0.31f)
+                    quadraticTo(w * 0.78f, h * 0.58f, w * 0.65f, h * 0.73f)
+                    quadraticTo(w * 0.50f, h * 0.82f, w * 0.35f, h * 0.73f)
+                    quadraticTo(w * 0.22f, h * 0.58f, w * 0.25f, h * 0.31f)
+                }
+                2 -> {
+                    moveTo(w * 0.29f, h * 0.27f)
+                    quadraticTo(w * 0.50f, h * 0.19f, w * 0.71f, h * 0.27f)
+                    lineTo(w * 0.75f, h * 0.56f)
+                    quadraticTo(w * 0.70f, h * 0.73f, w * 0.50f, h * 0.75f)
+                    quadraticTo(w * 0.30f, h * 0.73f, w * 0.25f, h * 0.56f)
+                }
+                else -> {
+                    moveTo(w * 0.26f, h * 0.30f)
+                    quadraticTo(w * 0.50f, h * 0.14f, w * 0.74f, h * 0.30f)
+                    quadraticTo(w * 0.77f, h * 0.54f, w * 0.68f, h * 0.68f)
+                    quadraticTo(w * 0.50f, h * 0.80f, w * 0.32f, h * 0.68f)
+                    quadraticTo(w * 0.23f, h * 0.54f, w * 0.26f, h * 0.30f)
+                }
+            }
             close()
         }
         drawPath(face, Brush.linearGradient(listOf(avatar.skin.copy(red = (avatar.skin.red * 1.08f).coerceAtMost(1f)), avatar.skin, avatar.skin.copy(red = (avatar.skin.red * 0.82f))), p(0.25f, 0.25f), p(0.75f, 0.78f)))
         // Hair silhouette and individual curved locks.
-        val hair = Path().apply {
-            moveTo(w * 0.205f, h * 0.43f)
-            quadraticTo(w * 0.16f, h * 0.13f, w * 0.48f, h * 0.12f)
-            quadraticTo(w * 0.82f, h * 0.10f, w * 0.80f, h * 0.43f)
-            lineTo(w * 0.74f, h * 0.34f)
-            quadraticTo(w * 0.51f, h * 0.23f, w * 0.28f, h * 0.36f)
+        val hairTop = Path().apply {
+            when (avatar.hairStyle % 8) {
+                0 -> {
+                    moveTo(w * 0.19f, h * 0.45f)
+                    quadraticTo(w * 0.12f, h * 0.09f, w * 0.50f, h * 0.10f)
+                    quadraticTo(w * 0.88f, h * 0.09f, w * 0.81f, h * 0.45f)
+                    quadraticTo(w * 0.72f, h * 0.29f, w * 0.50f, h * 0.28f)
+                    quadraticTo(w * 0.29f, h * 0.28f, w * 0.19f, h * 0.45f)
+                }
+                1 -> {
+                    moveTo(w * 0.18f, h * 0.47f)
+                    quadraticTo(w * 0.12f, h * 0.14f, w * 0.49f, h * 0.11f)
+                    quadraticTo(w * 0.84f, h * 0.11f, w * 0.82f, h * 0.43f)
+                    lineTo(w * 0.73f, h * 0.36f)
+                    quadraticTo(w * 0.48f, h * 0.24f, w * 0.27f, h * 0.39f)
+                }
+                2 -> {
+                    moveTo(w * 0.16f, h * 0.48f)
+                    quadraticTo(w * 0.10f, h * 0.08f, w * 0.50f, h * 0.09f)
+                    quadraticTo(w * 0.91f, h * 0.08f, w * 0.84f, h * 0.48f)
+                    quadraticTo(w * 0.50f, h * 0.30f, w * 0.16f, h * 0.48f)
+                }
+                3 -> {
+                    moveTo(w * 0.20f, h * 0.46f)
+                    quadraticTo(w * 0.17f, h * 0.12f, w * 0.53f, h * 0.13f)
+                    quadraticTo(w * 0.84f, h * 0.13f, w * 0.80f, h * 0.45f)
+                    quadraticTo(w * 0.64f, h * 0.30f, w * 0.48f, h * 0.34f)
+                    quadraticTo(w * 0.32f, h * 0.29f, w * 0.20f, h * 0.46f)
+                }
+                4, 5 -> {
+                    moveTo(w * 0.17f, h * 0.48f)
+                    quadraticTo(w * 0.14f, h * 0.10f, w * 0.50f, h * 0.10f)
+                    quadraticTo(w * 0.86f, h * 0.10f, w * 0.83f, h * 0.48f)
+                    lineTo(w * 0.78f, h * 0.83f)
+                    quadraticTo(w * 0.68f, h * 0.88f, w * 0.68f, h * 0.54f)
+                    quadraticTo(w * 0.50f, h * 0.29f, w * 0.30f, h * 0.54f)
+                    lineTo(w * 0.30f, h * 0.88f)
+                    quadraticTo(w * 0.18f, h * 0.84f, w * 0.17f, h * 0.48f)
+                }
+                else -> {
+                    moveTo(w * 0.17f, h * 0.45f)
+                    quadraticTo(w * 0.12f, h * 0.10f, w * 0.50f, h * 0.11f)
+                    quadraticTo(w * 0.88f, h * 0.10f, w * 0.83f, h * 0.45f)
+                    quadraticTo(w * 0.50f, h * 0.28f, w * 0.17f, h * 0.45f)
+                }
+            }
             close()
         }
-        drawPath(hair, Brush.verticalGradient(listOf(avatar.hair.copy(red = (avatar.hair.red * 1.28f).coerceAtMost(1f)), avatar.hair), 0f, h * 0.48f))
-        val lockCount = if (avatar.hairStyle % 2 == 0) 9 else 6
-        for (i in 0 until lockCount) {
-            val x = 0.25f + i * (0.50f / (lockCount - 1))
-            drawLine(avatar.hair.copy(alpha = 0.65f), p(x, 0.19f + (i % 3) * 0.012f), p(x + 0.035f, 0.32f), w * 0.012f)
+        val hairBrush = Brush.verticalGradient(
+            listOf(avatar.hair.copy(red = (avatar.hair.red * 1.22f).coerceAtMost(1f)), avatar.hair),
+            0f, h * 0.88f
+        )
+        drawPath(hairTop, hairBrush)
+        // Individual hair texture is clipped to the silhouette so it remains clean at small sizes.
+        val strandCount = 7 + (avatar.hairStyle % 4) * 3
+        for (i in 0 until strandCount) {
+            val x = 0.23f + i * (0.54f / (strandCount - 1))
+            drawLine(
+                color = Color.White.copy(alpha = 0.10f),
+                start = p(x, 0.17f + (i % 3) * 0.018f),
+                end = p(x + 0.018f, 0.29f + (i % 2) * 0.025f),
+                strokeWidth = w * 0.006f
+            )
         }
-        // Distinct fringe/parting treatments by identity.
-        if (avatar.hairStyle % 4 == 1) {
-            for (i in 0..5) drawLine(avatar.hair, p(0.29f + i * 0.075f, 0.22f), p(0.25f + i * 0.08f, 0.39f), w * 0.018f)
-        } else if (avatar.hairStyle % 4 == 2) {
-            drawOval(avatar.hair, p(0.18f, 0.19f), Size(w * 0.64f, h * 0.18f))
-        } else if (avatar.hairStyle % 4 == 3) {
-            drawCircle(avatar.hair, w * 0.10f, p(0.50f, 0.16f))
-            drawOval(avatar.hair, p(0.22f, 0.12f), Size(w * 0.56f, h * 0.17f))
+        when (avatar.hairStyle % 8) {
+            1, 5 -> {
+                // Fine braid/loc detailing along the hairline.
+                for (i in 0..7) {
+                    val x = 0.24f + i * 0.075f
+                    drawLine(avatar.hair.copy(alpha = 0.72f), p(x, 0.18f), p(x + 0.035f, 0.30f), w * 0.014f)
+                }
+            }
+            2 -> {
+                // Soft curl texture for a rounded natural style.
+                for (i in 0..10) {
+                    val angle = i * (Math.PI.toFloat() * 2f / 11f)
+                    drawCircle(avatar.hair.copy(red = (avatar.hair.red * 1.16f).coerceAtMost(1f)), w * 0.035f,
+                        p(0.50f + kotlin.math.cos(angle) * 0.30f, 0.19f + kotlin.math.sin(angle) * 0.07f))
+                }
+            }
+            3, 7 -> {
+                // Side-swept fringe.
+                val fringe = Path().apply {
+                    moveTo(w * 0.22f, h * 0.34f)
+                    quadraticTo(w * 0.42f, h * 0.18f, w * 0.78f, h * 0.31f)
+                    quadraticTo(w * 0.62f, h * 0.34f, w * 0.43f, h * 0.36f)
+                    close()
+                }
+                drawPath(fringe, avatar.hair)
+            }
+            6 -> {
+                drawCircle(avatar.hair, w * 0.105f, p(0.50f, 0.105f))
+                drawCircle(avatar.hair.copy(alpha = 0.75f), w * 0.07f, p(0.50f, 0.105f))
+            }
         }
         // Brows and eyes.
         for (x in listOf(0.365f, 0.635f)) {
             drawLine(avatar.hair, p(x - 0.065f, 0.405f), p(x + 0.055f, 0.395f), w * 0.018f)
-            drawOval(Color(0xFF2C2020), p(x - 0.042f, 0.438f), Size(w * 0.085f, h * 0.044f))
+            when (avatar.eyeShape % 3) {
+                0 -> drawOval(Color(0xFF2C2020), p(x - 0.042f, 0.438f), Size(w * 0.085f, h * 0.044f))
+                1 -> {
+                    val eye = Path().apply {
+                        moveTo(w * (x - 0.05f), h * 0.455f)
+                        quadraticTo(w * x, h * 0.405f, w * (x + 0.05f), h * 0.455f)
+                        quadraticTo(w * x, h * 0.49f, w * (x - 0.05f), h * 0.455f)
+                        close()
+                    }
+                    drawPath(eye, Color(0xFF2C2020))
+                }
+                else -> drawOval(Color(0xFF2C2020), p(x - 0.036f, 0.432f), Size(w * 0.072f, h * 0.055f))
+            }
             drawCircle(Color.White.copy(alpha = 0.92f), w * 0.012f, p(x - 0.012f, 0.448f))
         }
         // Nose, warm cheeks and a clear friendly smile.
