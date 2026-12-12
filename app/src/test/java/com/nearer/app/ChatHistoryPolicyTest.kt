@@ -29,7 +29,7 @@ class ChatHistoryPolicyTest {
     }
 
     @Test fun pendingOfflineMessagesArePreservedBeforeOlderHistory() {
-        val messages = (1..501).map(::message).toMutableList()
+        val messages = (1..500).map(::message).toMutableList()
         messages.add(ChatMessage("queued", "Waiting for contact", true, "Queued", timestamp = 0L, conversationId = "23456789ABCD"))
 
         ChatHistoryPolicy.trim(messages)
