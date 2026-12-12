@@ -1,18 +1,20 @@
 # Batch 4 — NeaRer Dataless Flash: coordinated audit and completion plan
 
-Status: existing implementation discovered; Batch 4 is an audit-and-completion task, not a new feature build. No production UI or transport changes are authorized by this document.
+Status: existing Flash source components discovered, but current main does not wire them into the app. Batch 4 begins with an integration and reliability audit, not a duplicate feature build. No production UI or transport changes are authorized by this document.
 
 ## Critical finding: Flash already exists in the repository
 
-The current `main` branch already contains:
+The current `main` branch contains Flash source components:
 - `FlashActivity.kt`: a dedicated Flash screen with ten preset phrases and a manual dialler-based sender flow.
-- `FlashCallScreeningService.kt`: an opt-in Android call-screening receiver that matches one locally saved trusted sender number, silences matching calls, counts calls in a two-minute window, and displays the decoded preset notification.
+- `FlashCallScreeningService.kt`: a call-screening receiver that matches one locally saved trusted sender number, silences matching calls, counts calls in a two-minute window, and displays a preset notification.
 - `FlashSignalPattern.kt`: a separate interval-pattern codec with four named patterns.
-- `FlashTextFrameCodec.kt`: a standalone custom-text framing codec (up to 160 UTF-8 bytes) that explicitly does not provide an end-to-end carrier transport.
+- `FlashTextFrameCodec.kt`: a standalone custom-text framing codec (up to 160 UTF-8 bytes) that does not provide an end-to-end carrier transport.
 - JVM tests for the interval-pattern and text-frame codecs.
 - Existing product documents: `docs/NEARER_FLASH.md` and `docs/NEARER_FLASH_CHAT_IMPLEMENTATION.md`.
 
-This means Batch 4 must not create another Flash screen, another Flash inbox, or a second protocol. First reconcile what exists and prove which code path is actually wired into the app.
+**Important wiring finding:** the current `MainActivity.kt` and `NeaRerHomeScreen.kt` contain no Flash route/entry reference, and the current `AndroidManifest.xml` contains no declaration for `FlashActivity` or `FlashCallScreeningService`. On the inspected main branch these components therefore appear orphaned: source and tests exist, but the app does not currently expose or register the Flash flow. Verify the complete navigation graph and merged manifest during the audit before making a final integration decision.
+
+This means Batch 4 must not create another Flash screen, another Flash inbox, or a second protocol. First reconcile the existing components and identify the smallest correct integration.
 
 ## Non-negotiable product coordination rules
 
