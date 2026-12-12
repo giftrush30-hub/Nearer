@@ -49,8 +49,12 @@ class OutgoingTransferAdmissionGateTest {
         first.release()
 
         assertEquals(1, gate.reservationCountForTest())
+        val replacement = gate.reserve(2) { 0 }
+        assertNotNull(replacement)
         assertNull(gate.reserve(2) { 0 })
         second.release()
+        assertEquals(1, gate.reservationCountForTest())
+        replacement!!.release()
         assertEquals(0, gate.reservationCountForTest())
     }
 
