@@ -1908,7 +1908,10 @@ class MainActivity : ComponentActivity() {
                         )
                         val now = System.currentTimeMillis()
                         buildMap<String, NearbyPerson> {
-                            for (index in 0 until array.length()) {
+                            // Persistence keeps the newest 30 peers; apply the same bound
+                            // when recovering oversized legacy snapshots.
+                            val firstRetainedIndex = (array.length() - 30).coerceAtLeast(0)
+                            for (index in firstRetainedIndex until array.length()) {
                                 val item = array.optJSONObject(index) ?: continue
                                 val id = item.optString("id")
                                 val name = item.optString("name")
@@ -2543,16 +2546,18 @@ class MainActivity : ComponentActivity() {
                 statusMessage = "NeaRer opened, but transfer history could not be restored."
                 emptyList()
             }
-            // Keep any transfers recorded while the disk snapshot was being decoded.
-            // Transfer records have no stable ID. Append the live snapshot rather than
-            // guessing identity from filename/size/time and accidentally dropping a real transfer.
-            val merged = restored + nearbyTransferHistory.toList()
+            // New live transfers are newest and must survive reconciliation ahead of
+            // the persisted snapshot. The UI and persistence path retain the latest 100
+            // records, so cap legacy stores too instead of allowing unbounded startup growth.
+            val merged = (nearbyTransferHistory.toList() + restored).take(100)
             nearbyTransferHistory.clear()
             nearbyTransferHistory.addAll(merged)
             transferHistoryRestorePending = false
             transferHistoryRestoreReady = restoreSucceeded
-            // Flush new transfers only after the persisted history and live events are reconciled.
-            if (restoreSucceeded && transferHistoryDirty) persistNearbyTransferHistory()
+            // Normalize oversized legacy history after a successful restore.
+            if (restoreSucceeded && (transferHistoryDirty || restored.size > 100)) {
+                persistNearbyTransferHistory()
+            }
         }
     }
 
@@ -3429,7 +3434,11 @@ class MainActivity : ComponentActivity() {
                         }
                         val messages = buildList {
                             val array = JSONArray(prefs.getString("community_messages", "[]"))
-                            for (i in 0 until array.length()) {
+                            // Community persistence retains only the newest 300 messages.
+                            // Older installations may contain an oversized legacy array;
+                            // decode the same bounded window on startup to avoid a memory spike.
+                            val firstRetainedIndex = (array.length() - 300).coerceAtLeast(0)
+                            for (i in firstRetainedIndex until array.length()) {
                                 val item = array.getJSONObject(i)
                                 val deliveryJson = item.optJSONObject("deliveryByPeerId") ?: JSONObject()
                                 val delivery = deliveryJson.keys().asSequence()
