@@ -1,97 +1,110 @@
-# Batch 4 — NeaRer Dataless Flash: feasibility and architecture
+# Batch 4 — NeaRer Dataless Flash: coordinated audit and completion plan
 
-Status: discovery/design phase. No production feature or UI has been added.
+Status: existing implementation discovered; Batch 4 is an audit-and-completion task, not a new feature build. No production UI or transport changes are authorized by this document.
+
+## Critical finding: Flash already exists in the repository
+
+The current `main` branch already contains:
+- `FlashActivity.kt`: a dedicated Flash screen with ten preset phrases and a manual dialler-based sender flow.
+- `FlashCallScreeningService.kt`: an opt-in Android call-screening receiver that matches one locally saved trusted sender number, silences matching calls, counts calls in a two-minute window, and displays the decoded preset notification.
+- `FlashSignalPattern.kt`: a separate interval-pattern codec with four named patterns.
+- `FlashTextFrameCodec.kt`: a standalone custom-text framing codec (up to 160 UTF-8 bytes) that explicitly does not provide an end-to-end carrier transport.
+- JVM tests for the interval-pattern and text-frame codecs.
+- Existing product documents: `docs/NEARER_FLASH.md` and `docs/NEARER_FLASH_CHAT_IMPLEMENTATION.md`.
+
+This means Batch 4 must not create another Flash screen, another Flash inbox, or a second protocol. First reconcile what exists and prove which code path is actually wired into the app.
 
 ## Non-negotiable product coordination rules
 
-1. Do not add Flash buttons beside the Chats composer, Send action, voice-note action, attachment action, or conversation header.
-2. Do not add a second inbox, second contact list, second Nearby/Online switch, or another always-visible Chats toolbar.
+1. **No Flash button in Chats.** Do not add a button beside Send, voice notes, attachments, in the conversation header, or beside the Nearby/Online switch.
+2. Do not add a second inbox, second contact list, second composer, second Nearby/Online switch, or another always-visible Chats toolbar.
 3. Keep the existing Nearby/Online switch at the top of Chats and preserve the unified inbox.
-4. Keep Nearby and GiftRush Online as distinct delivery transports behind the same conversation experience. Never imply that a message sent through one transport was delivered through the other.
-5. A Flash capability must have one intentional product entry point and a focused flow. The exact placement is a product decision for a later design review; this batch must not invent a new top-level tab or clutter Chats.
-6. Do not request SMS, call-log, accessibility, or other sensitive permissions as a shortcut. Do not send paid carrier messages without clear user consent and a visible cost/route explanation.
-7. No AI, no APK build, no production UI changes in this discovery phase.
+4. Keep Nearby and GiftRush Online as distinct delivery transports behind the same conversation experience. Never imply that one transport delivered a message through the other.
+5. Preserve one intentional Flash entry point if the existing Home-level entry is confirmed. Do not add another top-level tab or duplicate entry point.
+6. Do not request default dialer, call-screening, contacts, SMS, or other sensitive roles/permissions without a clear feature need, a complete user-facing explanation, and explicit user approval.
+7. No AI, no APK build, and no new production UI during the audit/protocol-reconciliation phase.
 
 ## What “dataless” can honestly mean
 
-“Dataless” must be described by the transport actually used:
+Flash's existing concept is not Nearby chat and not ordinary internet chat. It is **long-distance preset signalling over cellular voice-call events**:
+- It does not require mobile data.
+- It does require cellular voice coverage and a working voice-call path on both lines.
+- The sender's calls may incur airtime charges. Do not advertise it as free or universally compatible.
+- It is currently a preset-phrase concept, not free-form chat. A missed call does not carry arbitrary text.
 
-- **Nearby, no mobile data:** technically feasible for short text when both phones are close enough and both run NeaRer with the required radios/permissions enabled. Use the existing Nearby connection and identity foundation; it can exchange data without Internet access.
-- **Remote, no mobile data:** not something an ordinary Android app can guarantee by itself. A phone still needs a carrier-provided messaging route (for example, SMS) or another operator-supported service. That route can incur airtime/SMS charges and depends on carrier coverage, provisioning, destination validity, and operator delivery.
-- **Online, low-data:** a compact GiftRush-backed message can use mobile data, but it is not dataless. Keep this under the existing Online mode and its current account/authentication boundary.
-- **USSD:** not a general-purpose asynchronous person-to-person chat transport. It is a carrier session with a service endpoint; it is not a drop-in replacement for an inbox or offline message queue.
+Nearby Connections is a separate local route: Google documents that it can discover devices and exchange data without Internet access using Bluetooth/BLE/Wi-Fi. That is useful for Nearby chat, but it does not extend a Flash signal to a distant phone.
 
-Never promise “send anywhere for free with no network”. If the recipient is remote and the sender has no data, no carrier route, and no nearby peer path, delivery is impossible.
+USSD is not a drop-in person-to-person asynchronous chat transport. It is a carrier session with a service endpoint, not a substitute for the existing inbox/outbox.
+
+Never promise “send anywhere for free with no network”. For a remote recipient, Flash still needs a working cellular voice route. For a nearby recipient, use the existing authenticated Nearby messaging path.
+
+## Existing Flash protocol and known gaps
+
+### Current wired candidate: count-based preset signalling
+The existing `FlashActivity` presents ten preset phrases. The sender opens Android's system dialler for each signal and manually places/ends calls. The receiver's call-screening service counts calls from one trusted number inside a two-minute window and maps the count 1–10 to a phrase.
+
+Important consequences:
+- This is a count protocol, not a free-form text transport.
+- The sender currently advances its local “step” when opening the dialler, not when Android confirms that a call was actually placed or completed.
+- The receiver currently publishes a notification after each call count. Intermediate counts can temporarily show a different phrase before the final intended count arrives.
+- Message boundaries depend on the two-minute quiet window; sending another phrase too early can merge it with the previous burst.
+- The sender's manual flow and receiver's call-screening event source have not yet been proven together on physical devices and Nigerian carriers.
+
+### Separate, not-yet-integrated candidates
+- `FlashSignalPattern` decodes timed call-gap patterns (PING, COME, URGENT, CALL_ME), but the current `FlashCallScreeningService` count-based receiver does not use this codec. Do not mix the two protocols.
+- `FlashTextFrameCodec` encodes custom text into checksum-protected frames, but its own documentation says a separate carrier signalling transport must deliver each frame. The missed-call count receiver does not transmit these frames. Do not expose custom text or imply that the codec is already a working message transport.
+- `NEARER_FLASH_CHAT_IMPLEMENTATION.md` describes a future default-dialer/InCallService route for automatic call placement and hang-up. That is a larger role request and is not implemented by the current manual ACTION_DIAL sender. Do not request the default phone-app role until a complete dial pad, incoming/ongoing call handling, and normal/emergency call compatibility are implemented and tested.
 
 ## Feasibility evidence
 
-- Google Nearby Connections is documented as supporting peer discovery and data exchange without Internet connectivity, using Bluetooth/BLE/Wi-Fi technologies: https://developers.google.com/nearby/connections/overview
-- Android documents Wi-Fi P2P and nearby-device communication without an access point or Internet connection: https://developer.android.com/develop/connectivity/wifi
+- Google Nearby Connections supports peer discovery and data exchange without Internet access: https://developers.google.com/nearby/connections/overview
+- Android documents nearby Wi-Fi P2P communication without an access point or Internet connection: https://developer.android.com/develop/connectivity/wifi
 - The Nigerian Communications Commission's VAS aggregator framework describes personal one-to-one SMS as requiring a valid sender numeric MSISDN identity and a duly registered SIM; operators use source/destination identity for routing and credit checks: https://www.ncc.gov.ng/sites/default/files/2024-11/Documents/Licensing-Framework_For_VAS_Aggregator.pdf
 - NCC material describes USSD as a network session/service, and CBN material distinguishes it from SMS store-and-forward messaging: https://www.ncc.gov.ng/sites/default/files/2024-11/Documents/Legal-Determination_USSD_Pricing_Amended.pdf and https://www.cbn.gov.ng/Out/2020/FMD/CBN%20Rule%20Book%20Volume%201.pdf
-- NCC consumer guidance explicitly treats SMS delivery and network availability as operator service-quality matters: https://consumer.ncc.gov.ng/articles
+- NCC consumer guidance treats SMS delivery and network availability as operator service-quality matters: https://consumer.ncc.gov.ng/articles
 
-These sources establish technical categories and constraints, not a commercial agreement with any Nigerian mobile operator or SMS aggregator.
+These sources establish technical categories and constraints, not a commercial agreement with any Nigerian mobile operator or proof that a missed-call sequence is free.
 
-## Candidate transport model
+## Coordinated architecture boundaries
 
-### Route A — Nearby Flash (first prototype candidate)
-- Reuse the existing NeaRer stable peer identity, authenticated connection handshake, first-contact approval, blocked-peer rules, and Nearby messaging gateway.
-- Restrict the initial payload to short plain text and a small bounded metadata envelope.
-- Persist in the existing local message/outbox model; retain original message ID and exact stable recipient across retries.
-- Clearly show local states such as Queued, Sending, and Delivered only when the transport confirms them. Do not treat radio discovery or connection as message delivery.
-- No new Chats controls. The prototype should exercise the existing Nearby message pathway and a separately reviewed entry point, not introduce a second composer.
+- **Nearby:** reuse the existing authenticated Nearby connection, stable peer identity, first-contact approval, block policy, shared messaging gateway, and durable outbox. Do not build a parallel Nearby Flash messenger.
+- **Flash:** keep the cellular-call signalling concept isolated from Nearby and GiftRush Online. Its delivery states must describe call-signal progress, not claim the recipient read a chat message.
+- **GiftRush Online:** continue to use the existing authenticated GiftRush API. Never call an internet-backed message dataless.
+- **Chats:** remain the unified inbox and familiar WhatsApp-style conversation experience. No new Flash action or extra control is added to the composer/header as part of Batch 4.
+- **Home:** verify the current Flash entry point before changing anything. If there is already one Home-level entry, preserve it; do not add a duplicate.
 
-### Route B — Carrier SMS Flash (research only; not approved for implementation)
-Before any build, establish:
-- Whether a Nigerian-licensed SMS aggregator/operator offers person-to-person delivery from a verified sender identity.
-- Actual per-message pricing, destination restrictions, sender-ID rules, throughput, delivery receipts, expiry, and support for any special message class.
-- Whether messages are ordinary SMS or a supported special display mode; do not assume Android devices display Class 0/flash SMS consistently.
-- Regulatory, consent, privacy, anti-spam, and data-retention responsibilities.
-- A user-visible cost confirmation and an explicit opt-in before any paid send.
+## Batch 4 work sequence
 
-Do not send SMS directly from the user's SIM or request broad SMS permissions as a prototype shortcut. No carrier integration is authorized by this document.
-
-### Route C — GiftRush Online (existing route)
-- Reuse the existing Online mode and authenticated GiftRush API.
-- Do not bypass authentication or embed privileged Supabase credentials in the Android client.
-- Do not relabel an Internet-backed message as dataless.
-
-## Privacy and abuse controls
-
-- Reuse the existing peer verification and block/approval policies for Nearby.
-- Do not expose phone numbers, contacts, or location as a discovery prerequisite.
-- No unsolicited broadcasts, mass-send mode, or hidden relay of private messages.
-- Do not relay message content through third-party phones in this batch. Mesh forwarding would require a separate threat model, consent model, encryption design, and abuse controls.
-- Apply payload size limits, rate limits, expiry, and duplicate suppression before any pilot.
-- Do not log message bodies in diagnostics.
-
-## Proposed staged work
-
-1. **Feasibility (this document):** define what can and cannot be delivered without mobile data.
-2. **Code audit:** map the existing Nearby gateway, stable IDs, outbox, delivery callbacks, persistence, and retry lifecycle. Identify reuse points; do not create parallel infrastructure.
-3. **Protocol/policy prototype:** pure JVM policy tests for payload bounds, expiry, duplicate IDs, recipient pinning, retry states, and truthful delivery transitions. No new UI.
-4. **Transport prototype:** only if the audit confirms a safe reuse path; run on physical Android devices with mobile data disabled and Wi-Fi/Bluetooth enabled.
-5. **Product design review:** choose one entry point that does not add clutter to Chats. No implementation before review.
-6. **Carrier feasibility gate:** independently validate commercial/regulatory feasibility before considering remote carrier delivery.
+1. **Wiring audit:** prove how the Home entry opens FlashActivity; inspect manifest declarations, call-screening role request, permissions, service lifecycle, and all existing Flash references.
+2. **Protocol reconciliation:** choose one receiver/sender protocol. The current ten-count preset flow is the baseline candidate because it is the path wired into FlashActivity and FlashCallScreeningService. Treat interval patterns and text frames as experimental utilities until an end-to-end transport exists.
+3. **Reliability fixes:** address premature intermediate notifications, sender step truthfulness, burst boundary/reset behavior, duplicate events, timeout, and interrupted/partial bursts. Keep changes inside Flash-specific components.
+4. **Privacy and safety review:** trusted sender normalization, opt-in/out, ordinary-call behaviour, unknown callers, emergency wording, notifications, contacts permission necessity, dual-SIM and call-screening role behavior.
+5. **Physical-device pilot:** two real Android phones, mobile data disabled, cellular voice service enabled; test one through ten preset signals, partial bursts, retry, call waiting, locked/background states, and both trusted/unknown callers.
+6. **Carrier validation:** test actual airtime deductions and reliability across Nigerian networks before any price or compatibility claim.
+7. **Product design review:** only after the transport is proven, decide whether Flash remains a separate focused Home-level utility or later becomes a carefully integrated delivery choice. Do not add a Chats button without a coordinated full-screen design review.
 
 ## Acceptance gates
 
+- No new Flash button or persistent control appears in Chats.
 - Existing Nearby/Online switch remains visible at the top of Chats.
-- Existing unified inbox and current composer remain unchanged in the prototype phase.
-- No new persistent buttons, tabs, header actions, or composer controls are introduced by Batch 4 discovery.
-- No message is labelled Delivered without a positive transport delivery signal.
-- Tests cover no-data nearby send, retry after disconnect, duplicate suppression, recipient identity pinning, expiry, and blocked-peer rejection.
-- Physical-device testing is required; no emulator-only acceptance.
+- Unified inbox, shared composer, and Nearby/Online routing are unchanged by Flash work.
+- Exactly one Flash entry point; no duplicate screen or competing protocol.
+- Sender UI does not claim a call was sent merely because the dialler was opened.
+- Receiver does not announce a final phrase before a burst is complete.
+- Partial, duplicate, out-of-order, expired, and interrupted signal sequences are handled safely.
+- Only explicitly trusted sender calls are interpreted as Flash; all other calls continue through normal handling.
+- No “free”, “guaranteed”, or “works on every network” claims without measured evidence.
 - Android source validation and Messaging JVM tests + manifest validation must pass before merge.
+- Physical-device testing is mandatory; no emulator-only acceptance.
 - No APK build unless explicitly requested by the user.
 
-## Open questions for the engineering audit
+## Open audit questions
 
-- Which current gateway callback represents remote peer acknowledgement versus local socket write completion?
-- Does the existing Nearby message envelope support message expiry and duplicate suppression end-to-end?
-- Are queued Flash payloads distinguishable from normal chat messages without adding a second inbox or breaking the existing message history?
-- What is the smallest safe payload and retention window for a first field test?
-- Is a carrier SMS aggregator commercially and legally viable for this product, and what would the real per-message cost be?
+- Is FlashActivity currently reachable from the Home screen on main, and is there exactly one entry point?
+- Are call-screening service and required role/permissions correctly declared in the manifest for the supported Android versions?
+- How are receiver notifications finalized after the quiet period without producing false intermediate phrases?
+- How does sender progress reflect a real call attempt rather than merely opening ACTION_DIAL?
+- Does the current burst protocol distinguish retries from a new message robustly?
+- Which existing tests and Android source workflows cover Flash, and what remains untested on actual devices?
 
-Until these questions are answered, Batch 4 remains discovery and a controlled Nearby prototype—not a promise of free long-distance communication.
+Batch 4 is an existing-feature reliability and coordination project. The goal is to make the current Flash concept dependable and honest—not to add more buttons or another messaging department.
