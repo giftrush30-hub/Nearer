@@ -60,7 +60,10 @@ private data class OnlineChatMessage(
 @Composable
 internal fun OnlineChatsScreen(
     onOpenHome: () -> Unit,
-    onNearbyChats: () -> Unit
+    onNearbyChats: () -> Unit,
+    initialConversationId: String? = null,
+    initialConversationTitle: String? = null,
+    onBackToInbox: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -69,8 +72,8 @@ internal fun OnlineChatsScreen(
     var contacts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var messages by remember { mutableStateOf<List<OnlineChatMessage>>(emptyList()) }
     var myUserId by remember { mutableStateOf("") }
-    var selectedConversationId by remember { mutableStateOf<String?>(null) }
-    var selectedConversationTitle by remember { mutableStateOf("Online chat") }
+    var selectedConversationId by remember(initialConversationId) { mutableStateOf(initialConversationId) }
+    var selectedConversationTitle by remember(initialConversationTitle) { mutableStateOf(initialConversationTitle?.takeIf { it.isNotBlank() } ?: "Online chat") }
     var searchText by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
@@ -332,7 +335,7 @@ internal fun OnlineChatsScreen(
                 title = selectedConversationTitle,
                 subtitle = "Online",
                 avatarLabel = selectedConversationTitle,
-                onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() } },
+                onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
                 trailingContent = {
                     TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
                         Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
