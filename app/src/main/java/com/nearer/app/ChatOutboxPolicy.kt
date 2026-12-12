@@ -19,5 +19,5 @@ internal object ChatOutboxPolicy {
             .toList()
     }
 
-    private val RETRYABLE_DELIVERY_STATES = setOf("Queued", "Interrupted")
+    private val RETRYABLE_DELIVERY_STATES = setOf("Queued", "Interrupted", "Failed")
 }
