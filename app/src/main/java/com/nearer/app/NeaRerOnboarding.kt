@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -473,49 +474,48 @@ private fun NeaRerVectorAvatarPortrait(
         }
         val hairBrush = Brush.verticalGradient(
             listOf(avatar.hair.copy(red = (avatar.hair.red * 1.22f).coerceAtMost(1f)), avatar.hair),
-            0f, h * 0.88f
-        )
-        drawPath(hairTop, hairBrush)
-        // Individual hair texture is clipped to the silhouette so it remains clean at small sizes.
-        val strandCount = 7 + (avatar.hairStyle % 4) * 3
-        for (i in 0 until strandCount) {
-            val x = 0.23f + i * (0.54f / (strandCount - 1))
-            drawLine(
-                color = Color.White.copy(alpha = 0.10f),
-                start = p(x, 0.17f + (i % 3) * 0.018f),
-                end = p(x + 0.018f, 0.29f + (i % 2) * 0.025f),
-                strokeWidth = w * 0.006f
-            )
-        }
-        when (avatar.hairStyle % 8) {
-            1, 5 -> {
-                // Fine braid/loc detailing along the hairline.
-                for (i in 0..7) {
-                    val x = 0.24f + i * 0.075f
-                    drawLine(avatar.hair.copy(alpha = 0.72f), p(x, 0.18f), p(x + 0.035f, 0.30f), w * 0.014f)
-                }
+            0f, h         // Keep texture and style details strictly inside the hair silhouette.
+        clipPath(hairTop) {
+            val strandCount = 7 + (avatar.hairStyle % 4) * 3
+            for (i in 0 until strandCount) {
+                val x = 0.23f + i * (0.54f / (strandCount - 1))
+                drawLine(
+                    color = Color.White.copy(alpha = 0.10f),
+                    start = p(x, 0.17f + (i % 3) * 0.018f),
+                    end = p(x + 0.018f, 0.29f + (i % 2) * 0.025f),
+                    strokeWidth = w * 0.006f
+                )
             }
-            2 -> {
-                // Soft curl texture for a rounded natural style.
-                for (i in 0..10) {
-                    val angle = i * (Math.PI.toFloat() * 2f / 11f)
-                    drawCircle(avatar.hair.copy(red = (avatar.hair.red * 1.16f).coerceAtMost(1f)), w * 0.035f,
-                        p(0.50f + kotlin.math.cos(angle) * 0.30f, 0.19f + kotlin.math.sin(angle) * 0.07f))
+            when (avatar.hairStyle % 8) {
+                1, 5 -> {
+                    // Fine braid/loc detailing along the hairline.
+                    for (i in 0..7) {
+                        val x = 0.24f + i * 0.075f
+                        drawLine(avatar.hair.copy(alpha = 0.72f), p(x, 0.18f), p(x + 0.035f, 0.30f), w * 0.014f)
+                    }
                 }
-            }
-            3, 7 -> {
-                // Side-swept fringe.
-                val fringe = Path().apply {
-                    moveTo(w * 0.22f, h * 0.34f)
-                    quadraticTo(w * 0.42f, h * 0.18f, w * 0.78f, h * 0.31f)
-                    quadraticTo(w * 0.62f, h * 0.34f, w * 0.43f, h * 0.36f)
-                    close()
+                2 -> {
+                    // Soft curl texture for a rounded natural style.
+                    for (i in 0..10) {
+                        val angle = i * (Math.PI.toFloat() * 2f / 11f)
+                        drawCircle(avatar.hair.copy(red = (avatar.hair.red * 1.16f).coerceAtMost(1f)), w * 0.035f,
+                            p(0.50f + kotlin.math.cos(angle) * 0.30f, 0.19f + kotlin.math.sin(angle) * 0.07f))
+                    }
                 }
-                drawPath(fringe, avatar.hair)
-            }
-            6 -> {
-                drawCircle(avatar.hair, w * 0.105f, p(0.50f, 0.105f))
-                drawCircle(avatar.hair.copy(alpha = 0.75f), w * 0.07f, p(0.50f, 0.105f))
+                3, 7 -> {
+                    // Side-swept fringe.
+                    val fringe = Path().apply {
+                        moveTo(w * 0.22f, h * 0.34f)
+                        quadraticTo(w * 0.42f, h * 0.18f, w * 0.78f, h * 0.31f)
+                        quadraticTo(w * 0.62f, h * 0.34f, w * 0.43f, h * 0.36f)
+                        close()
+                    }
+                    drawPath(fringe, avatar.hair)
+                }
+                6 -> {
+                    drawCircle(avatar.hair, w * 0.105f, p(0.50f, 0.105f))
+                    drawCircle(avatar.hair.copy(alpha = 0.75f), w * 0.07f, p(0.50f, 0.105f))
+                }
             }
         }
         // Brows and eyes.
