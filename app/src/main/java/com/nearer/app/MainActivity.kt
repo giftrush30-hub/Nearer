@@ -6562,15 +6562,20 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Games") {
-            CommunityHub(groups, groupMessages, selectedGroupCode, communityNotice, incomingGameInvite,
-                activeGame, gameChatMessages, (usingNearbyConnections || chatReady), onCreateGroup, onJoinGroup, onSelectGroup,
-                onSendGroupMessage, onBroadcast, onGameInvite, onAcceptGameInvite,
-                onRejectGameInvite, onGameMove, onGameChat, onGameRematch, onEndGame, profileAvatarId,
-                isCommunityVisible = activityResumed && selectedTab == "Games",
-                connectionEpoch = connectionEpoch,
-                readReceiptsEnabled = readReceiptsEnabled,
-                onMarkGroupRead = onMarkGroupRead)
-
+                GamesHub(
+                    invite = incomingGameInvite,
+                    game = activeGame,
+                    gameChat = gameChatMessages,
+                    nearbyConnected = usingNearbyConnections || chatReady,
+                    onInviteGame = onGameInvite,
+                    onAccept = onAcceptGameInvite,
+                    onReject = onRejectGameInvite,
+                    onMove = onGameMove,
+                    onGameChat = onGameChat,
+                    onGameRematch = onGameRematch,
+                    onEndGame = onEndGame,
+                    localAvatarId = profileAvatarId
+                )
             }
 
             if (selectedTab == "Nearby") {
@@ -7093,143 +7098,191 @@ private fun NeaRerHome(
 
 
 @androidx.compose.runtime.Composable
-private fun CommunityHub(
-    groups: List<CommunityGroup>, messages: List<CommunityChatMessage>, selectedCode: String?, notice: String,
-    invite: GameInvite?, game: LudoNetworkMatch?, gameChat: List<String>, nearbyConnected: Boolean,
-    onCreate: (String) -> Unit, onJoin: (String) -> Unit, onSelect: (String) -> Unit,
-    onGroupMessage: (String) -> Unit, onBroadcast: (String) -> Unit, onInviteGame: () -> Unit,
-    onAccept: () -> Unit, onReject: () -> Unit, onMove: (String, Int) -> Unit, onGameChat: (String) -> Unit, onGameRematch: () -> Unit, onEndGame: () -> Unit,
-    localAvatarId: String,
-    isCommunityVisible: Boolean,
-    connectionEpoch: Int,
-    readReceiptsEnabled: Boolean,
-    onMarkGroupRead: (String) -> Unit
+private fun GamesHub(
+    invite: GameInvite?,
+    game: LudoNetworkMatch?,
+    gameChat: List<String>,
+    nearbyConnected: Boolean,
+    onInviteGame: () -> Unit,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+    onMove: (String, Int) -> Unit,
+    onGameChat: (String) -> Unit,
+    onGameRematch: () -> Unit,
+    onEndGame: () -> Unit,
+    localAvatarId: String
 ) {
-    var name by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
-    var groupText by remember { mutableStateOf("") }
-    var broadcastText by remember { mutableStateOf("") }
-    val selected = groups.firstOrNull { it.code == selectedCode }
-    var showCommunityHub by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedCode, messages.size, selected?.memberPeerIds, isCommunityVisible, connectionEpoch, readReceiptsEnabled) {
-        if (isCommunityVisible && readReceiptsEnabled) selectedCode?.let(onMarkGroupRead)
+    var showLudoGame by remember { mutableStateOf(game != null || invite != null) }
+
+    // An incoming invite or an already-running match should take the user
+    // straight to the game, not leave it hidden behind the landing card.
+    LaunchedEffect(game?.matchId, invite?.matchId) {
+        if (game != null || invite != null) showLudoGame = true
     }
 
-    GamesLandingScreen(
-        showCommunityHub = showCommunityHub,
-        onShowGames = { showCommunityHub = false },
-        onShowCommunity = { showCommunityHub = true },
-        nearbyConnected = nearbyConnected
-    )
+    if (showLudoGame) {
+        LudoGamePanel(
+            networkMatch = game,
+            incomingInvite = invite,
+            nearbyConnected = nearbyConnected,
+            onInviteNearby = onInviteGame,
+            onAcceptInvite = onAccept,
+            onRejectInvite = onReject,
+            onNetworkAction = onMove,
+            gameChat = gameChat,
+            onGameChat = onGameChat,
+            onRematch = onGameRematch,
+            onEndMatch = onEndGame,
+            localAvatarId = localAvatarId,
+            onBack = { showLudoGame = false }
+        )
+    } else {
+        GamesLandingScreen(
+            nearbyConnected = nearbyConnected,
+            onPlayLudo = { showLudoGame = true }
+        )
+    }
+}
 
-    if (showCommunityHub) {
-        // Keep the playable board close to its game card: people should not have to
-        // scroll past community tools to reach the game they just chose.
-        LudoGamePanel(game, invite, nearbyConnected, onInviteGame, onAccept, onReject, onMove, gameChat, onGameChat,
-            onGameRematch, onEndGame, localAvatarId = localAvatarId)
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("PLAY WITH PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-                Text("Your groups, your people", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            }
-            Text("${groups.size} GROUPS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        }
-
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(21.dp), color = Panel) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("START A GROUP", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Make a group and share its code with people nearby.", color = Muted, fontSize = 11.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(name, { name = it.take(32) }, Modifier.weight(1f), singleLine = true, label = { Text("Group name") })
-                    Button(onClick = { onCreate(name); name = "" }, enabled = name.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Create") }
-                }
-                androidx.compose.material3.HorizontalDivider(color = Color(0xFF344A64))
-                Text("JOIN WITH A CODE", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, Modifier.weight(1f), singleLine = true, label = { Text("6-digit group code") })
-                    Button(onClick = { onJoin(code); code = "" }, enabled = code.length == 6,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C4C6D), contentColor = White)) { Text("Join") }
-                }
-                if (groups.isEmpty()) {
-                    Surface(color = Midnight, shape = RoundedCornerShape(14.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("👋", fontSize = 21.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Your groups will appear here", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Create one or enter a friend's code to get started.", color = Muted, fontSize = 10.sp)
-                            }
-                        }
-                    }
-                } else {
-                    groups.forEach { group ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { onSelect(group.code) },
-                            color = if (selectedCode == group.code) Color(0xFF294765) else Midnight,
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedCode == group.code) Gold.copy(alpha = .65f) else Color.Transparent)
-                        ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("👥", fontSize = 20.sp)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(group.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("${group.members.size} members  •  Code ${group.code}", color = Muted, fontSize = 10.sp)
-                                }
-                                Text(if (selectedCode == group.code) "OPEN" else "VIEW  ›", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+@androidx.compose.runtime.Composable
+private fun GamesLandingScreen(
+    nearbyConnected: Boolean,
+    onPlayLudo: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            color = Color(0xFF142A45),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .48f))
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(Color(0xFF244D78), Color(0xFF172F4D), Color(0xFF101A2B))
+                        )
+                    )
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "NEARER GAMES",
+                        color = Color(0xFFBFD7F2),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.8.sp
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
+                        Text(
+                            "READY OFFLINE",
+                            color = Color(0xFF91E6C6),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
                     }
                 }
-                if (selected != null) {
-                    androidx.compose.material3.HorizontalDivider(color = Color(0xFF344A64))
-                    Text(selected.name.uppercase(), color = Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Share code ${selected.code} with connected members.", color = Muted, fontSize = 10.sp)
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        messages.filter { it.groupCode == selected.code }.takeLast(40).forEach { message ->
-                            Surface(color = Midnight, shape = RoundedCornerShape(12.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(message.sender, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    Text(message.body, color = White, fontSize = 12.sp)
-                                    if (message.readByPeerId.isNotEmpty()) Text("Read by ${message.readByPeerId.size}", color = Mint, fontSize = 9.sp)
-                                    if (message.deliveryByPeerId.isNotEmpty()) {
-                                        val summary = CommunityDeliveryPolicy.summarize(message.deliveryByPeerId)
-                                        val receiptText = buildList {
-                                            add("${summary.delivered}/${summary.total} delivered")
-                                            if (summary.queued > 0) add("${summary.queued} queued")
-                                            if (summary.notVerified > 0) add("${summary.notVerified} not verified")
-                                        }.joinToString(" • ")
-                                        Text(receiptText, color = Muted, fontSize = 9.sp)
-                                    }
-                                }
-                            }
+                Text(
+                    "Good games.
+Closer together.",
+                    color = White,
+                    fontSize = 27.sp,
+                    lineHeight = 32.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    "One great game to start. Play without data, pass the phone around, or challenge a nearby NeaRer friend.",
+                    color = Color(0xFFD2DFEE),
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("OFFLINE", "PASS & PLAY", "NEARBY").forEach { item ->
+                        Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
+                            Text(
+                                item,
+                                color = Color(0xFFE5D5A6),
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                            )
                         }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(groupText, { groupText = it.take(1500) }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Write a group message") })
-                        Button(onClick = { onGroupMessage(groupText); groupText = "" }, enabled = groupText.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Send") }
                     }
                 }
             }
         }
 
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(21.dp), color = Panel) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("SHARE AN UPDATE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                Text("Send a note to people connected nearby.", color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(broadcastText, { broadcastText = it.take(500) }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Write an announcement") })
-                    Button(onClick = { onBroadcast(broadcastText); broadcastText = "" }, enabled = broadcastText.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C4C6D), contentColor = White)) { Text("Send") }
+        Text(
+            "PLAY NOW",
+            color = Gold,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.5.sp
+        )
+        Surface(
+            Modifier.fillMaxWidth().clickable(onClick = onPlayLudo),
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF1B304A),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f))
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    Modifier.fillMaxWidth().height(116.dp),
+                    shape = RoundedCornerShape(17.dp),
+                    color = Color(0xFF263D5C)
+                ) {
+                    Column(
+                        Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("🏆", fontSize = 44.sp)
+                        Text(
+                            "FOUR-PLAYER CLASSIC",
+                            color = Color(0xFFD4E4F7),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp
+                        )
+                    }
                 }
-                Text("Only currently connected NeaRer devices receive these updates.", color = Muted, fontSize = 10.sp)
-                if (notice.isNotBlank()) Text(notice, color = Mint, fontSize = 10.sp, lineHeight = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            "CLASSIC LUDO",
+                            color = White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            "Solo • Pass-and-play • Nearby multiplayer",
+                            color = Color(0xFFC4D1E0),
+                            fontSize = 10.sp
+                        )
+                    }
+                    Text("PLAY  →", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                }
+                Text(
+                    if (nearbyConnected) {
+                        "A NeaRer friend is connected. You can invite them from the game."
+                    } else {
+                        "Start a solo game now, or connect with a friend for a nearby match."
+                    },
+                    color = Muted,
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp
+                )
             }
         }
-
     }
 }
 
