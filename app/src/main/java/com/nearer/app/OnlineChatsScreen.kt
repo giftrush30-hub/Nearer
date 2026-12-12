@@ -284,12 +284,20 @@ internal fun OnlineChatsScreen(
                     color = NeaRerPalette.Panel,
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(name, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Surface(shape = RoundedCornerShape(50.dp), color = NeaRerPalette.AccentBlue) {
+                            Text(name.take(1).uppercase(), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(name, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
                             Text("@${person.optString("username")}", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                         }
-                        Text("Message →", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                        Text("Message", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
