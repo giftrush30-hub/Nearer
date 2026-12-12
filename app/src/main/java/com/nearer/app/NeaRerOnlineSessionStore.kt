@@ -9,27 +9,40 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONObject
+
+internal data class NeaRerOnlineSession(
+    val accessToken: String,
+    val refreshToken: String
+)
 
 /**
  * Stores the optional GiftRush session encrypted with an Android Keystore AES key.
- * The password is never persisted; only the short-lived bearer token is stored.
+ * Passwords are never persisted. Both rotating session tokens remain encrypted
+ * together so an interrupted refresh cannot leave mismatched token pairs.
  */
 internal class NeaRerOnlineSessionStore(context: Context) {
     private val preferences = context.applicationContext
         .getSharedPreferences("nearer_online_session", Context.MODE_PRIVATE)
 
-    fun saveToken(token: String) {
-        require(token.isNotBlank())
+    fun saveToken(token: String) = saveSession(token, "")
+
+    fun saveSession(accessToken: String, refreshToken: String) {
+        require(accessToken.isNotBlank())
+        val payload = JSONObject()
+            .put("accessToken", accessToken)
+            .put("refreshToken", refreshToken)
+            .toString()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.doFinal(payload.toByteArray(Charsets.UTF_8))
         preferences.edit()
             .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
             .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .apply()
     }
 
-    fun readToken(): String? {
+    fun readSession(): NeaRerOnlineSession? {
         val ciphertext = preferences.getString(KEY_CIPHERTEXT, null) ?: return null
         val iv = preferences.getString(KEY_IV, null) ?: return null
         return runCatching {
@@ -39,13 +52,22 @@ internal class NeaRerOnlineSessionStore(context: Context) {
                 getOrCreateKey(),
                 GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP))
             )
-            String(cipher.doFinal(Base64.decode(ciphertext, Base64.NO_WRAP)), Charsets.UTF_8)
-                .takeIf { it.isNotBlank() }
+            val plaintext = String(
+                cipher.doFinal(Base64.decode(ciphertext, Base64.NO_WRAP)),
+                Charsets.UTF_8
+            )
+            // Older NeaRer builds stored only the access token as raw plaintext.
+            val parsed = runCatching { JSONObject(plaintext) }.getOrNull()
+            val access = parsed?.optString("accessToken").orEmpty().ifBlank { plaintext }
+            val refresh = parsed?.optString("refreshToken").orEmpty()
+            access.takeIf { it.isNotBlank() }?.let { NeaRerOnlineSession(it, refresh) }
         }.getOrElse {
             clear()
             null
         }
     }
+
+    fun readToken(): String? = readSession()?.accessToken
 
     fun clear() {
         preferences.edit().clear().apply()
