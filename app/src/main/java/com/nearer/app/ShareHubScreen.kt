@@ -228,6 +228,11 @@ internal fun NeaRerShareHub(
     }
     val selectedApps = apps.filter { it.packageName in selected }
     val ownNeaRerApp = apps.firstOrNull { it.packageName == ownPackageName }
+    LaunchedEffect(selectedAdvancedTool) {
+        if (selectedAdvancedTool == ShareAdvancedTool.APPS && apps.isEmpty() && !appsLoading) {
+            onLoadApps()
+        }
+    }
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
