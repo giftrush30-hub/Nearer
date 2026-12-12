@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -209,6 +210,12 @@ internal fun NeaRerShareHub(
     var showMoreShareTools by remember { mutableStateOf(false) }
     var advancedTool by remember { mutableStateOf<ShareAdvancedTool?>(null) }
     val selectedAdvancedTool = if (openSendSession != null) ShareAdvancedTool.COMPUTER else advancedTool
+
+    // Start nearby discovery when the user enters the Share workspace. The Activity
+    // still handles Android permission and radio prompts; this never auto-connects.
+    LaunchedEffect(Unit) {
+        if (!nearbySearching) onStartNearbySearch()
+    }
 
     BackHandler(enabled = openSendSession == null && (advancedTool != null || showMoreShareTools)) {
         if (advancedTool != null) advancedTool = null else showMoreShareTools = false
