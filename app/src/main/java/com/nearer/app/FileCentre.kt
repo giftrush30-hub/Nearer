@@ -975,12 +975,6 @@ internal fun FileCentreScreen(
                 )
             }
         }
-        val refreshedCategories = setOf(
-            FileCentreCategory.APPS,
-            FileCentreCategory.PICTURES,
-            FileCentreCategory.VIDEOS,
-            FileCentreCategory.MUSIC
-        )
         items.removeAll { it.category in refreshedCategories }
         items.addAll(apps)
         items.addAll(report.items)
