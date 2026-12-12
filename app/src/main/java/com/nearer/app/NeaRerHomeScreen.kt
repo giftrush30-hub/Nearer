@@ -140,7 +140,7 @@ internal fun NeaRerHomeScreen(
             }
         }
 
-        HomeMoreCard(onClick = { onOpen("More") })
+        HomeMoreCard(onClick = { onOpen("More") }, onFlashClick = { onOpen("Flash") })
     }
 }
 
@@ -199,46 +199,63 @@ private fun HomeDepartmentCard(
 }
 
 @Composable
-private fun HomeMoreCard(onClick: () -> Unit) {
+private fun HomeMoreCard(onClick: () -> Unit, onFlashClick: () -> Unit) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth(),
         color = NeaRerPalette.Panel,
         shape = RoundedCornerShape(20.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 17.dp, vertical = 15.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(13.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onClick),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .background(NeaRerPalette.RaisedPanel, RoundedCornerShape(13.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("⋯", color = NeaRerPalette.Gold, fontSize = 25.sp, fontWeight = FontWeight.Medium)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        "More",
+                        color = NeaRerPalette.TextPrimary,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "More tools and features",
+                        color = NeaRerPalette.TextMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+                Text("›", color = NeaRerPalette.Gold, fontSize = 26.sp, fontWeight = FontWeight.Light)
+            }
+            Surface(
                 modifier = Modifier
                     .size(42.dp)
-                    .background(NeaRerPalette.RaisedPanel, RoundedCornerShape(13.dp)),
-                contentAlignment = Alignment.Center
+                    .clickable(onClick = onFlashClick),
+                color = NeaRerPalette.RaisedPanel,
+                shape = RoundedCornerShape(13.dp)
             ) {
-                Text("⋯", color = NeaRerPalette.Gold, fontSize = 25.sp, fontWeight = FontWeight.Medium)
+                Box(contentAlignment = Alignment.Center) {
+                    Text("ϟ", color = NeaRerPalette.Gold, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+                }
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    "More",
-                    color = NeaRerPalette.TextPrimary,
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    "More tools and features",
-                    color = NeaRerPalette.TextMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
-                )
-            }
-            Text("›", color = NeaRerPalette.Gold, fontSize = 26.sp, fontWeight = FontWeight.Light)
         }
     }
 }
