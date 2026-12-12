@@ -8,18 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class AppShareIntentFactoryTest {
-    private val context get() = RuntimeEnvironment.getApplication()
-
     @Test
     fun singleApkIsSharedAsAnActualPackageAttachment() {
         val apk = Uri.parse("content://com.nearer.app.files/appshare/nearer.apk")
 
         val intent = AppShareIntentFactory.create(
-            context,
             listOf(AppShareAttachment(apk, "application/vnd.android.package-archive"))
         )
 
@@ -82,6 +78,6 @@ class AppShareIntentFactoryTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun emptySelectionCannotCreateAnEmptyShareIntent() {
-        AppShareIntentFactory.create(context, emptyList())
+        AppShareIntentFactory.create(emptyList())
     }
 }
