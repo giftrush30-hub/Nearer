@@ -103,6 +103,7 @@ internal fun PremiumChatsScreen(
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
     onlineMode: Boolean = false,
+    onOnlineModeChange: (Boolean) -> Unit = {},
     onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
     onStartOnlineChat: () -> Unit = {},
 ) {
@@ -122,6 +123,7 @@ internal fun PremiumChatsScreen(
             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
             onSelectConversation = onSelectMeshRecipient,
             onlineMode = onlineMode,
+            onOnlineModeChange = onOnlineModeChange,
             onSelectOnlineConversation = onSelectOnlineConversation,
             onStartOnlineChat = onStartOnlineChat,
             onFindNearby = onFindNearby
@@ -598,6 +600,7 @@ private fun PremiumChatsInboxScreen(
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onSelectConversation: (String) -> Unit,
     onlineMode: Boolean,
+    onOnlineModeChange: (Boolean) -> Unit,
     onSelectOnlineConversation: (String, String) -> Unit,
     onStartOnlineChat: () -> Unit,
     onFindNearby: () -> Unit
@@ -732,6 +735,7 @@ private fun PremiumChatsInboxScreen(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
+        ChatsConnectionModeBar(onlineMode = onlineMode, onModeChange = onOnlineModeChange)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Chats", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Box {
@@ -1030,6 +1034,47 @@ private fun PremiumChatsInboxScreen(
             }
             if (onlineInboxNotice.isNotBlank()) {
                 Text(onlineInboxNotice, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun ChatsConnectionModeBar(
+    onlineMode: Boolean,
+    onModeChange: (Boolean) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = NeaRerPalette.Panel,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, NeaRerPalette.Border)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("CONNECTION", color = NeaRerPalette.TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(if (onlineMode) "Online services" else "Offline ready", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(
+                modifier = Modifier.background(NeaRerPalette.Midnight, RoundedCornerShape(12.dp)).padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                listOf(false to "Offline", true to "Online").forEach { (online, label) ->
+                    Surface(
+                        modifier = Modifier.clickable { onModeChange(online) },
+                        color = if (onlineMode == online) NeaRerPalette.RaisedPanel else Color.Transparent,
+                        shape = RoundedCornerShape(9.dp)
+                    ) {
+                        Text(label, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            color = if (onlineMode == online) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
