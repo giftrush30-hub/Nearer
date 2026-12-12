@@ -628,7 +628,11 @@ private fun PremiumChatsInboxScreen(
                 val rows = response.optJSONArray("conversations") ?: JSONArray()
                 onlineConversationPreviews = (0 until rows.length()).mapNotNull { index ->
                     val row = rows.optJSONObject(index) ?: return@mapNotNull null
-                    UnifiedChatInboxPolicy.fromApiRow(row)
+                    UnifiedChatInboxPolicy.fromApiFields(
+                        conversationId = row.optString("id"),
+                        otherUserName = row.optString("otherUserName"),
+                        groupTitle = row.optString("groupTitle")
+                    )
                 }
                 UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
                 onlineInboxNotice = ""
