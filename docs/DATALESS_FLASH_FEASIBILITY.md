@@ -25,7 +25,7 @@ This means Batch 4 must not create another Flash screen, another Flash inbox, or
 4. Keep Nearby and GiftRush Online as distinct delivery transports behind the same conversation experience. Never imply that one transport delivered a message through the other.
 5. Preserve one intentional Flash entry point if the existing Home-level entry is confirmed. Do not add another top-level tab or duplicate entry point.
 6. Do not request default dialer, call-screening, contacts, SMS, or other sensitive roles/permissions without a clear feature need, a complete user-facing explanation, and explicit user approval.
-7. No AI, no APK build, and no new production UI during the audit/protocol-reconciliation phase.
+7. No AI and no APK build in this batch. Keep the single approved Home entry; do not add another Flash screen, tab, inbox, or Chats control.
 
 ## What “dataless” can honestly mean
 
