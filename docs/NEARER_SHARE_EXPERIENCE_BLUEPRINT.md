@@ -1164,3 +1164,16 @@ The latest user-approved Share brainstorm supersedes the older Send/Receive-firs
 
 - The advanced “Any phone” entry opens the large-file Wi-Fi tool inside the Share journey and provides a clear Back to Share route. It is not listed as a separate Home/More department.
 - The large-file tool has one file picker. Nearby discovery, general file picking and NeaRer APK sharing stay in their proper Share areas rather than being repeated inside this tool.
+
+## Actual app-file sharing to social apps and other phones — 12 December 2026
+
+The Apps & NeaRer destination must support both an actual install file and the official download link. A link is an additional route, never a replacement for the app file.
+
+- The installed NeaRer package is listed in Apps & NeaRer automatically when the destination opens. The owner can share its actual APK through Android's system Sharesheet, including WhatsApp and other compatible document-sharing targets, Bluetooth, and Quick Share.
+- A single-file installed package is shared as an APK attachment (application/vnd.android.package-archive).
+- An installed package made of a base APK plus split APKs is exported as one ZIP bundle containing every APK component and an installation note. It must not be mislabelled as a standalone APK. NeaRer-to-NeaRer transfer continues to use the verified .nearerapp archive and its package/signature validation flow.
+- Other installed apps use the same two routes: select one or more apps, then share their APK attachment(s) or split-package ZIP bundle(s) through Android's Sharesheet. The existing File Centre app export remains the source of the split-package ZIP.
+- Sharing sends installation files only. It never copies app accounts, chats, passwords, preferences, private databases, or cache.
+- Android grants temporary read access to the selected sharing target. The receiving phone remains responsible for opening/reviewing the file and approving installation. WhatsApp and other third-party apps can impose their own attachment size/type limits; the app cannot override those restrictions.
+- The official download-link action remains separate and visible beside the actual app-file action.
+- Acceptance must verify that WhatsApp receives the APK/ZIP as an attachment (not a URL), Bluetooth/Quick Share can transfer it to another phone, the receiver can locate the file, and Android presents its expected installation flow. A split APK bundle additionally needs a compatible split-package installer or NeaRer receiver.
