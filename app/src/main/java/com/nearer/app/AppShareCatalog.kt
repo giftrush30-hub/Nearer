@@ -62,11 +62,10 @@ class AppShareCatalog(context: Context) {
         val base = app.sourceDir?.let(::File) ?: return null
         if (!base.isFile || !base.canRead()) return null
 
-        val splitPaths = app.splitSourceDirs.orEmpty()
-        val files = (listOf(base) + splitPaths.map(::File))
-            .distinctBy { it.absolutePath }
-            .filter { it.isFile && it.canRead() }
-        if (files.isEmpty() || files.firstOrNull() != base) return null
+        val splitFiles = app.splitSourceDirs.orEmpty().map(::File)
+        // Never silently drop a missing/unreadable split APK. Doing so would
+        // create a ZIP that looks shareable but cannot reproduce the installed app.
+        val files = AppSharePackageFilesPolicy.readablePackageFiles(base, splitFiles) ?: return null
 
         val packageInfo = try {
             @Suppress("DEPRECATION")
@@ -97,8 +96,25 @@ class AppShareCatalog(context: Context) {
      * Split APKs remain a set; callers must send all returned files together and preserve
      * their order. The first file is always base.apk.
      */
+    /**
+     * Remove only old NeaRer-generated share copies. A seven-day retention window
+     * leaves ample time for Android's chooser/recipient to read a prepared file,
+     * while preventing repeated app exports from permanently growing the cache.
+     */
+    fun cleanupExpiredPreparedPackages(
+        nowMillis: Long = System.currentTimeMillis(),
+        retentionMillis: Long = AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
+    ): Int {
+        val root = File(appContext.cacheDir, "appshare")
+        if (!root.isDirectory || retentionMillis <= 0L) return 0
+        return root.listFiles().orEmpty()
+            .filter { it.isDirectory && AppShareCacheCleanupPolicy.isExpired(it.lastModified(), nowMillis, retentionMillis) }
+            .count { it.deleteRecursively() }
+    }
+
     fun preparePackage(app: ShareableApp): PreparedAppPackage {
         require(app.packageFiles.isNotEmpty()) { "This app has no readable installation package." }
+        cleanupExpiredPreparedPackages()
         val destination = File(appContext.cacheDir, "appshare/${UUID.randomUUID()}").apply {
             if (!mkdirs()) throw IllegalStateException("Could not prepare the app package.")
         }

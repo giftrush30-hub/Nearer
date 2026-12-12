@@ -1,6 +1,6 @@
 # Batch 5 — NeaRer Share reliability and experience
 
-**Status:** Active implementation on `batch-5/share-media-catalog-reliability`. Not merged. No APK built.
+**Status:** Active implementation. Media catalog reliability, single-workspace Share, app attachment sharing, File Centre scan reporting, large-grid presentation, and bounded single-scroll browsing have merged. No APK built.
 
 ## Product goal
 
@@ -84,3 +84,8 @@ A focused Robolectric test covers all three media categories and both API paths.
 - No duplicate scanner, file picker, identity store or transfer engine.
 - No claim of physical performance, universal compatibility or guaranteed process-death resume without device evidence.
 - No APK build unless explicitly requested.
+
+
+## Additional verified app-package safeguard — 12 December 2026
+
+The installed-app catalog previously filtered unreadable/missing split APK paths out of a package set. That could silently turn an incomplete split installation into a ZIP that looked ready to share but would not contain every required APK. The catalog now rejects the whole package entry when any split is missing or unreadable, and keeps the base APK first followed by all readable splits in their original order. A focused JVM policy test covers complete split sets, missing splits, single-APK packages, duplicate paths, and the cache-retention boundary. Old NeaRer-generated APK copies are now pruned after seven days when another package is prepared; recent share-sheet attachments are left available. This prevents incomplete exports and unbounded accumulation of old generated copies; it does not guarantee that every third-party social app accepts ZIP attachments or that every recipient has a compatible split-APK installer.
