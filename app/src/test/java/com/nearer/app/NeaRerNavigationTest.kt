@@ -39,6 +39,18 @@ class NeaRerNavigationTest {
     }
 
     @Test
+    fun unrelatedOnlineModeNoticeDoesNotMasqueradeAsNearbyRadioGuidance() {
+        assertEquals(
+            "Find and connect to people close to you.",
+            nearerHomeNearbyHint(
+                "Online mode selected. Turn on mobile data or connect to Wi-Fi for NeaRer online services.",
+                connected = false,
+                scanning = false
+            )
+        )
+    }
+
+    @Test
     fun liveNearbyStateTakesPriorityOverSetupHint() {
         assertEquals(
             "Connected to a nearby NeaRer phone.",
