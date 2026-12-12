@@ -518,7 +518,7 @@ internal fun PremiumChatsScreen(
                         NeaRerChatComposer(
                             value = draft,
                             onValueChange = onDraftChange,
-                            enabled = chatAvailable,
+                            enabled = chatAvailable || selectedRecipientUnavailable,
                             sendEnabled = draft.isNotBlank() && (editingMessage == null || draft.trim() != editingMessage?.body),
                             sendLabel = if (editingMessage != null) "Save" else "Send",
                             placeholder = "Write a message…",
