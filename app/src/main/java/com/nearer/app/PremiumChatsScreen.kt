@@ -260,6 +260,7 @@ internal fun PremiumChatsScreen(
                         text = { Text("Enable message alerts") },
                         onClick = { onRequestNotifications(); recipientMenuExpanded = false }
                     )
+                    }
                 }
             }
         )
