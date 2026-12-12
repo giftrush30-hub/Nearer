@@ -1136,3 +1136,18 @@ The Receive workspace now exposes an explicit discovery control while the user i
 - Each available file shows its real size and local modified date; missing files remain visibly unavailable and cannot be opened.
 - Category matching is based on the local file extension and app-bundle marker. Unknown extensions remain visible under All rather than being misclassified.
 - These controls reorganize the existing local received-file catalog only; they do not move, delete, rewrite or re-compress user files.
+
+
+## Approved product correction — 12 December 2026
+
+The latest user-approved Share brainstorm supersedes the older Send/Receive-first layout described above:
+
+- Share is one continuous workspace, not two separate Send and Receive modes. Do not present Send and Receive as competing primary cards, tabs or screens.
+- The user chooses files/categories and people from the same Share workspace. Incoming requests and receiving activity are handled in that same workspace; the receiver still explicitly approves each incoming transfer before bytes are accepted.
+- Show one nearby-people surface containing both connected people and discovered-but-not-yet-connected phones. Do not duplicate the connection list in a second Receive screen.
+- Discovery and connection are different: finding a phone may be automatic when the Share experience is active, but NeaRer must not silently trust or connect a new person. Keep the existing identity verification and user approval.
+- Wi-Fi-first local sharing remains the goal. Bluetooth fallback is shown only when a supported, tested transfer route is actually available. No mobile data is needed for a supported local transfer.
+- Keep one file catalogue and one persistent selection basket. The user should not need to choose a Send mode before selecting files.
+- Keep the NeaRer APK invitation in Share > Apps / app-sharing area, not as another competing primary action.
+- Preserve measured transfer progress, integrity checks, exact-peer recovery and truthful status. Do not display invented MB/s, ETA, completion or resume claims.
+- This correction does not authorize a second transfer engine, automatic acceptance of incoming files, private app-data export, or a claim that Wi-Fi Direct TCP is already the production route.
