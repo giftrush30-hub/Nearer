@@ -310,9 +310,6 @@ class MainActivity : ComponentActivity() {
                     }
                     // Keep an unreachable selection as an explicit target. Never silently
                     // switch the recipient to another nearby person after route loss.
-                    if (selectedMeshRecipientId == null) {
-                        selectedMeshRecipientId = hybridConnectedStableId?.takeIf { it in meshRecipients.keys }
-                    }
                     // Retry only messages saved for the exact stable identity whose route appeared.
                     recipients.forEach { recipient -> sendPendingChatMessages(recipient.peerId) }
                 }
@@ -5663,7 +5660,17 @@ private fun NeaRerHome(
     }
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
-    var activeChatsMode by remember { mutableStateOf("Nearby") }
+    var selectedOnlineConversationId by remember { mutableStateOf<String?>(null) }
+    var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
+    var showOnlineNewChat by remember { mutableStateOf(false) }
+    // Keep the Nearby / Online route selector visible in the unified Chats inbox.
+    var activeChatsMode by remember { mutableStateOf(if (onlineMode) "Online" else "Nearby") }
+    LaunchedEffect(onlineMode) {
+        if (!onlineMode) {
+            selectedOnlineConversationId = null
+            showOnlineNewChat = false
+        }
+    }
     val primaryNavigationTabs = remember { NeaRerNavigation.destinations.map { it.label }.toSet() }
     val departmentBackStack = remember { mutableStateListOf<String>() }
     var lastObservedTab by remember { mutableStateOf(selectedTab) }
@@ -6526,71 +6533,85 @@ private fun NeaRerHome(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ChatsModeSwitcher(
                         onlineSelected = activeChatsMode == "Online",
-                        onSelectNearby = { activeChatsMode = "Nearby" },
-                        onSelectOnline = { activeChatsMode = "Online" }
-                    )
-                    if (activeChatsMode == "Online") {
-                        if (onlineMode) {
-                            OnlineChatsScreen(
-                                onOpenHome = { selectedTab = "Home" },
-                                onNearbyChats = { activeChatsMode = "Nearby" }
-                            )
-                        } else {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = NeaRerPalette.Panel,
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
-                            ) {
-                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Online mode is off", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold)
-                                    Text("Go to Home and switch NeaRer to Online to use GiftRush-powered chats. Nearby chats will continue to work here.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
-                                    Button(onClick = { selectedTab = "Home" }, colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
-                                        Text("Open Home")
-                                    }
-                                }
-                            }
+                        onSelectNearby = {
+                            activeChatsMode = "Nearby"
+                            selectedOnlineConversationId = null
+                            showOnlineNewChat = false
+                            onSelectMeshRecipient(null)
+                        },
+                        onSelectOnline = {
+                            activeChatsMode = "Online"
+                            onSelectMeshRecipient(null)
                         }
-                    } else {
-                PremiumChatsScreen(
-                    meshRecipients = meshRecipients,
-                    selectedMeshRecipientId = selectedMeshRecipientId,
-                    onSelectMeshRecipient = onSelectMeshRecipient,
-                    connectedPeerStableId = connectedPeerStableId,
-                    chatReady = chatReady,
-                    connectedDeviceName = connectedDeviceName,
-                    connectionMessage = connectionMessage,
-                    usingNearbyConnections = usingNearbyConnections,
-                    messages = messages,
-                    chatNotice = chatNotice,
-                    contactIdentitySharingEnabled = contactIdentitySharingEnabled,
-                    contactPhoneNumber = contactPhoneNumber,
-                    onSaveContactPhoneNumber = onSaveContactPhoneNumber,
-                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
-                    onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
-                    draft = draft,
-                    onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
-                    onSendMessage = { text, reply -> onSendMessage(text, reply); draft = "" },
-                    isChatVisible = activityResumed && selectedTab == "Chats",
-                    onMarkConversationRead = onMarkConversationRead,
-                    readReceiptsEnabled = readReceiptsEnabled,
-                    onReadReceiptsEnabledChange = onReadReceiptsEnabledChange,
-                    onRequestNotifications = onRequestNotifications,
-                    typingIndicator = typingIndicator,
-                    onTyping = onTyping,
-                    onDeleteMessageForEveryone = onDeleteMessageForEveryone,
-                    onDeleteMessage = onDeleteMessage,
-                    onEditMessage = onEditMessage,
-                    onReactToMessage = onReactToMessage,
-                    onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
-                    onBackToInbox = { onSelectMeshRecipient(null) },
-                    onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
-                    onSendVoiceNote = { uri ->
-                        chatAttachmentGateway.submit(
-                            ChatAttachmentRequest(listOf(uri.toString()), ChatAttachmentOrigin.VOICE_NOTE)
+                    )
+                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && activeChatsMode == "Online") {
+                        OnlineChatsScreen(
+                            onOpenHome = { selectedTab = "Home" },
+                            onNearbyChats = { selectedTab = "Nearby" },
+                            initialConversationId = selectedOnlineConversationId,
+                            initialConversationTitle = selectedOnlineConversationTitle,
+                            newChatOnly = showOnlineNewChat,
+                            onBackToInbox = {
+                                selectedOnlineConversationId = null
+                                showOnlineNewChat = false
+                            }
                         )
-                    },
-                )
+                    } else {
+                        PremiumChatsScreen(
+                            meshRecipients = meshRecipients,
+                            selectedMeshRecipientId = selectedMeshRecipientId,
+                            onSelectMeshRecipient = { peerId ->
+                                selectedOnlineConversationId = null
+                                showOnlineNewChat = false
+                                onSelectMeshRecipient(peerId)
+                            },
+                            connectedPeerStableId = connectedPeerStableId,
+                            chatReady = chatReady,
+                            connectedDeviceName = connectedDeviceName,
+                            connectionMessage = connectionMessage,
+                            usingNearbyConnections = usingNearbyConnections,
+                            messages = messages,
+                            chatNotice = chatNotice,
+                            contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+                            contactPhoneNumber = contactPhoneNumber,
+                            onSaveContactPhoneNumber = onSaveContactPhoneNumber,
+                            verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
+                            onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
+                            draft = draft,
+                            onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
+                            onSendMessage = { text, reply -> onSendMessage(text, reply); draft = "" },
+                            isChatVisible = activityResumed && selectedTab == "Chats",
+                            onMarkConversationRead = onMarkConversationRead,
+                            readReceiptsEnabled = readReceiptsEnabled,
+                            onReadReceiptsEnabledChange = onReadReceiptsEnabledChange,
+                            onRequestNotifications = onRequestNotifications,
+                            typingIndicator = typingIndicator,
+                            onTyping = onTyping,
+                            onDeleteMessageForEveryone = onDeleteMessageForEveryone,
+                            onDeleteMessage = onDeleteMessage,
+                            onEditMessage = onEditMessage,
+                            onReactToMessage = onReactToMessage,
+                            onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
+                            onBackToInbox = { onSelectMeshRecipient(null) },
+                            onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
+                            onSendVoiceNote = { uri ->
+                                chatAttachmentGateway.submit(
+                                    ChatAttachmentRequest(listOf(uri.toString()), ChatAttachmentOrigin.VOICE_NOTE)
+                                )
+                            },
+                            onlineMode = onlineMode && activeChatsMode == "Online",
+                            onSelectOnlineConversation = { conversationId, title ->
+                                onSelectMeshRecipient(null)
+                                showOnlineNewChat = false
+                                selectedOnlineConversationId = conversationId
+                                selectedOnlineConversationTitle = title
+                            },
+                            onStartOnlineChat = {
+                                onSelectMeshRecipient(null)
+                                selectedOnlineConversationId = null
+                                showOnlineNewChat = true
+                            }
+                        )
                     }
                 }
             }
