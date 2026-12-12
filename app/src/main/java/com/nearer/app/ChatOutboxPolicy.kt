@@ -10,7 +10,7 @@ internal object ChatOutboxPolicy {
         return messages.asSequence()
             .filter { message ->
                 message.outgoing &&
-                    message.conversationId == stablePeerId &&
+                    NeaRerIdentity.normalize(message.conversationId) == stablePeerId &&
                     message.delivery in RETRYABLE_DELIVERY_STATES &&
                     message.body.isNotBlank() &&
                     !message.deletedForEveryone
