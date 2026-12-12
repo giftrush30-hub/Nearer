@@ -181,6 +181,7 @@ internal object AndroidFileCatalog {
             val failed = failedCategories.isNotEmpty()
             return when {
                 failed && items.isEmpty() -> "NeaRer couldn't read your phone's media library. Check storage access or try again."
+                failed && unavailable && items.isEmpty() -> "Some media categories could not be read and others are not accessible yet. Check access and try again."
                 failed && (unavailable || items.isNotEmpty()) -> "Some files loaded, but another media category couldn't be read. Check access and try again."
                 unavailable && items.isEmpty() -> "Allow access to the media categories you want to browse. You can still choose documents and share installed apps."
                 unavailable -> "Showing the media you allowed. Allow access to see more photos, videos or music."
