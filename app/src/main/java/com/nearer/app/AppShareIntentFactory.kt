@@ -18,7 +18,7 @@ internal data class AppShareAttachment(
  * Builds a truthful Android attachment intent for installed-app packages.
  *
  * Single APKs retain the Android package MIME type. Split packages are ZIP
- * attachments. Mixed selections use */* rather than mislabelling ZIP files as APKs.
+ * attachments. Mixed selections use a wildcard MIME type rather than mislabelling ZIP files as APKs.
  */
 internal object AppShareIntentFactory {
     fun create(context: Context, attachments: List<AppShareAttachment>): Intent {
