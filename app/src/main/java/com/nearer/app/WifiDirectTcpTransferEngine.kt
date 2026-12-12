@@ -107,10 +107,10 @@ internal class WifiDirectTcpTransferEngine(
         if (destination.exists()) throw IOException("Destination already exists")
         cancellation.attach(socket)
         val progressReporter = HyperTransferProgressReporter()
-        configureBulkSocket(socket)
         val part = File(parent, ".${destination.name}.${UUID.randomUUID()}.part")
         var published = false
         try {
+            configureBulkSocket(socket)
             cancellation.check()
             val input = DataInputStream(BufferedInputStream(socket.getInputStream(), bufferBytes))
             val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), bufferBytes))
@@ -251,10 +251,10 @@ internal class WifiDirectTcpTransferEngine(
         if (destination.exists()) throw IOException("Destination already exists")
         cancellation.attach(socket)
         val progressReporter = HyperTransferProgressReporter()
-        configureBulkSocket(socket)
         val part = File(parent, ".${destination.name}.${UUID.randomUUID()}.part")
         var published = false
         try {
+            configureBulkSocket(socket)
             cancellation.check()
             val input = DataInputStream(BufferedInputStream(socket.getInputStream(), bufferBytes))
             val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), bufferBytes))
