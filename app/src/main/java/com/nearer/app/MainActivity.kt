@@ -5866,40 +5866,62 @@ private fun NeaRerHome(
         Thread {
             val result = runCatching {
                 selectedApps.map { app ->
-                    require(app.packageFiles.size == 1) { "This app has split APKs and needs NeaRer on the receiving phone." }
-                    val prepared = appCatalog.preparePackage(app)
-                    val directory = File(context.cacheDir, "appshare/bluetooth").apply { mkdirs() }
-                    val apkName = TransferFileNamePolicy.safeName(app.label).substringBeforeLast('.', app.label) + "-" + UUID.randomUUID().toString().take(8) + ".apk"
-                    val apk = File(directory, apkName)
-                    prepared.files.single().copyTo(apk, overwrite = true)
-                    apk
-                }.map { file -> androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file) }
+                    if (app.packageFiles.size == 1) {
+                        // A normal APK is the most compatible attachment for Bluetooth,
+                        // Quick Share and social apps that accept APK documents.
+                        val prepared = appCatalog.preparePackage(app)
+                        require(prepared.files.size == 1) { "The app package changed while it was being prepared." }
+                        androidx.core.content.FileProvider.getUriForFile(
+                            context,
+                            context.packageName + ".files",
+                            prepared.files.single()
+                        ) to "application/vnd.android.package-archive"
+                    } else {
+                        // Play-delivered apps may be installed as base + split APKs.
+                        // Keep every part together in a standard ZIP so it can travel
+                        // through WhatsApp, email, Bluetooth or another document share target.
+                        val exported = FileCentre.exportAppBundle(
+                            context,
+                            FileCentreItem(
+                                id = "installed-app:${app.packageName}",
+                                name = app.label,
+                                category = FileCentreCategory.APPS,
+                                packageName = app.packageName
+                            )
+                        )
+                        val uri = requireNotNull(exported.uri) { "The app bundle could not be shared." }
+                        uri to "application/zip"
+                    }
+                }
             }
             mainHandler.post {
-                result.onSuccess { uris ->
-                    if (uris.isNotEmpty()) {
+                result.onSuccess { preparedItems ->
+                    val attachments = preparedItems.distinctBy { it.first }
+                    if (attachments.isNotEmpty()) {
+                        val uris = attachments.map { it.first }
+                        val mimeTypes = attachments.map { it.second }.distinct()
                         val intent = if (uris.size == 1) {
                             Intent(Intent.ACTION_SEND).apply {
-                                type = "application/vnd.android.package-archive"
+                                type = attachments.first().second
                                 putExtra(Intent.EXTRA_STREAM, uris.first())
-                                clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", uris.first())
+                                clipData = ClipData.newUri(context.contentResolver, "App installation file", uris.first())
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                         } else {
                             Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                                type = "application/vnd.android.package-archive"
+                                type = if (mimeTypes.size == 1) mimeTypes.single() else "*/*"
                                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                                clipData = ClipData.newUri(context.contentResolver, "Android APK files", uris.first()).apply {
+                                clipData = ClipData.newUri(context.contentResolver, "App installation files", uris.first()).apply {
                                     uris.drop(1).forEach { addItem(ClipData.Item(it)) }
                                 }
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                         }
-                        context.startActivity(Intent.createChooser(intent, "Send APK with Bluetooth or another app"))
-                        appNotice = "APK ready. Choose Bluetooth, Quick Share or another nearby sharing app. The receiver must approve Android's installation prompt."
+                        context.startActivity(Intent.createChooser(intent, "Share apps with Bluetooth, WhatsApp or another app"))
+                        appNotice = "App file(s) are ready. Choose Bluetooth or Quick Share for a nearby phone, or WhatsApp and another app to send them as attachments. Split-app ZIP bundles may need a compatible split-APK installer."
                     }
                 }.onFailure { error ->
-                    appNotice = error.localizedMessage ?: "Could not prepare the selected app package(s)."
+                    appNotice = error.localizedMessage ?: "Could not prepare the selected app file(s)."
                 }
             }
         }.apply { isDaemon = true; start() }
