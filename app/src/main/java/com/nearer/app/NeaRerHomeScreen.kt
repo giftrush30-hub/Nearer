@@ -96,6 +96,7 @@ internal fun NeaRerHomeScreen(
         }
 
         ConnectionModeCard(onlineMode = onlineMode, onModeChange = onOnlineModeChange)
+        if (onlineMode) GiftRushOnlineAccountCard(onlineMode = true)
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
