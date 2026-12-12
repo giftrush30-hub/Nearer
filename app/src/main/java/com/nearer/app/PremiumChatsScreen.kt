@@ -283,8 +283,8 @@ internal fun PremiumChatsScreen(
             color = Panel
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (chatAvailable || selectedRecipientUnavailable) {
                     if (showConversationSearch && visibleMessages.isNotEmpty()) {
@@ -367,21 +367,23 @@ internal fun PremiumChatsScreen(
                                                 lineHeight = 21.sp
                                             )
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    Text(
-                                                        when {
-                                                            message.deletedForEveryone -> "Deleted"
-                                                            message.outgoing && message.readAt > 0L -> "Read"
-                                                            message.outgoing -> ChatDeliveryLabelPolicy.label(message.delivery)
-                                                            else -> "Received"
-                                                        },
-                                                        color = Color(0xFF536174),
-                                                        fontSize = 10.sp
-                                                    )
-                                                    if (message.editVersion > 0) Text("Edited", color = Gold, fontSize = 9.sp)
+                                                if (message.outgoing || message.editVersion > 0 || message.deletedForEveryone) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        Text(
+                                                            when {
+                                                                message.deletedForEveryone -> "Deleted"
+                                                                message.outgoing && message.readAt > 0L -> "Read"
+                                                                message.outgoing -> ChatDeliveryLabelPolicy.label(message.delivery)
+                                                                else -> "Edited"
+                                                            },
+                                                            color = Color(0xFF536174),
+                                                            fontSize = 10.sp
+                                                        )
+                                                        if (message.editVersion > 0 && !message.deletedForEveryone) Text("Edited", color = Gold, fontSize = 9.sp)
+                                                    }
                                                 }
                                                 Box {
-                                                    Text("More", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                                    Text("⋮", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                                                         modifier = Modifier.clickable { expandedMessageActions = message.id }.padding(start = 12.dp))
                                                     DropdownMenu(
                                                         expanded = expandedMessageActions == message.id,
@@ -984,6 +986,5 @@ private fun PremiumChatsInboxScreen(
                 }
             }
         }
-        Text("NeaRer reconnects to people you trust when they are nearby and your phone is ready.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
