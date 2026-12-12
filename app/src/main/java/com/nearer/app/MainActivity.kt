@@ -6190,7 +6190,10 @@ private fun NeaRerHome(
                     avatarId = profileAvatarId,
                     onOpen = { destination ->
                         if (destination == "Flash") context.startActivity(Intent(context, FlashActivity::class.java))
-                        else selectedTab = destination
+                        else {
+                            if (destination == "Share") shareSection = "Hub"
+                            selectedTab = destination
+                        }
                     }
                 )
             }
