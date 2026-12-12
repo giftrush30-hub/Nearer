@@ -6038,40 +6038,6 @@ private fun NeaRerHome(
     val searchMotion = rememberInfiniteTransition(label = "nearby-search")
     val orbitRotation by searchMotion.animateFloat(0f, 360f, infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing)), label = "orbit")
     val pulse by searchMotion.animateFloat(0.72f, 1f, infiniteRepeatable(tween(1050), RepeatMode.Reverse), label = "pulse")
-    // Native Android sharing allows Bluetooth/Quick Share recipients without NeaRer.
-    val anyPhonePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = context.contentResolver.getType(uri) ?: "*/*"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    clipData = ClipData.newUri(context.contentResolver, "File to share", uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Send file to another phone"))
-            } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Could not open sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-    val anyPhoneMultiplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) {
-            try {
-                val shareIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                    type = "*/*"
-                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                    val first = uris.first()
-                    clipData = ClipData.newUri(context.contentResolver, "Files to share", first).apply {
-                        uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-                    }
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Send files to another phone"))
-            } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Could not open multi-file sharing. Please try again.", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -6141,6 +6107,9 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Fast Share") {
+                androidx.compose.material3.TextButton(onClick = { selectedTab = "Share"; shareSection = "Hub" }) {
+                    Text("‹  Back to Share", color = Gold, fontWeight = FontWeight.Bold)
+                }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -6155,23 +6124,6 @@ private fun NeaRerHome(
                             )
                         }
                         Text("Find people around you, chat and share files — without mobile data.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-                        Button(
-                            onClick = { selectedTab = "Nearby"; onFindNearby() },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
-                        ) { Text(if (scanning) "Refreshing nearby…" else "Refresh nearby people", fontWeight = FontWeight.Bold) }
-                        Button(
-                            onClick = { selectedTab = "Share" },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Midnight)
-                        ) { Text("Open files on this phone", fontWeight = FontWeight.Bold) }
-                        Text(
-                            if (chatReady) "Choose photos, videos, music or documents. You can browse the phone at any time."
-                            else "Browse your phone now; connect to a nearby NeaRer user when you are ready to send.",
-                            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-                        )
                         Button(
                             onClick = { fastSharePicker.launch(arrayOf("*/*")) },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -6268,41 +6220,6 @@ private fun NeaRerHome(
                                 }
                             }
                         }
-                        Button(
-                            onClick = { anyPhonePicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
-                        ) { Text("Send to any phone • no NeaRer needed", fontWeight = FontWeight.Bold) }
-                        Text("Choose a file, then select Bluetooth or Quick Share. The receiving phone does not need NeaRer.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-                        Button(
-                            onClick = { anyPhoneMultiplePicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                        ) { Text("Send multiple files to any phone", fontWeight = FontWeight.Bold) }
-                        Button(
-                            onClick = {
-                                try {
-                                    val shareFolder = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
-                                    val apkCopy = java.io.File(shareFolder, "NeaRer.apk")
-                                    java.io.File(context.applicationInfo.sourceDir).copyTo(apkCopy, overwrite = true)
-                                    val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.files", apkCopy)
-                                    val apkIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/vnd.android.package-archive"
-                                        putExtra(Intent.EXTRA_STREAM, apkUri)
-                                        clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", apkUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(apkIntent, "Share NeaRer APK"))
-                                } catch (_: Exception) {
-                                    android.widget.Toast.makeText(context, "Could not prepare the NeaRer APK to share.", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                        ) { Text("Share NeaRer app (APK)", fontWeight = FontWeight.Bold) }
                     }
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
@@ -6628,6 +6545,15 @@ private fun NeaRerHome(
                     onOpenReceivedFiles = { shareSection = "Received" },
                     onOpenTransferHistory = { shareSection = "History" },
                     onOpenFiles = { category -> requestedShareCategory = category; selectedTab = "Share"; shareSection = "Files" },
+                    onOpenFastShare = { selectedTab = "Fast Share" },
+                    onShareNeaRerLink = {
+                        val inviteIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Join NeaRer")
+                            putExtra(Intent.EXTRA_TEXT, NeaRerInvitationPolicy.invitationText())
+                        }
+                        context.startActivity(Intent.createChooser(inviteIntent, "Invite someone to NeaRer"))
+                    },
                     appsLoading = appsLoading,
                     appNotice = appNotice,
                     onLoadApps = loadShareableApps,
@@ -7004,13 +6930,11 @@ private fun NeaRerHome(
                         }
                     }
                 }
-                NeaRerInvitationCard(compact = false, onSendApk = { selectedTab = "Share" })
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
-                            "Fast Share" to "Send files to another phone nearby",
                             "Games & Communities" to "Join a group or play with friends",
                             "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
                             "Studio" to "Make videos, photos and sounds",
@@ -7023,7 +6947,6 @@ private fun NeaRerHome(
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
-                                    "Fast Share" -> selectedTab = "Fast Share"
                                     "Games & Communities" -> selectedTab = "Games"
                                     "Wallet" -> selectedTab = "Wallet"
                                     "Studio" -> selectedTab = "Studio"
@@ -7039,7 +6962,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Fast Share" || space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner"
+                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner"
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -7134,47 +7057,11 @@ private fun NeaRerHome(
                         }
                     }
                 }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("YOUR NEARER", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Text("Everything closer, even without mobile data.", color = White, fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Your nearby identity and direct connections stay on this phone. NeaRer’s core nearby chat and file sharing are designed to work without mobile data.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-                        Button(
-                            onClick = {
-                                try {
-                                    val shareFolder = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
-                                    val apkCopy = java.io.File(shareFolder, "NeaRer.apk")
-                                    java.io.File(context.applicationInfo.sourceDir).copyTo(apkCopy, overwrite = true)
-                                    val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.files", apkCopy)
-                                    val apkIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/vnd.android.package-archive"
-                                        putExtra(Intent.EXTRA_STREAM, apkUri)
-                                        clipData = ClipData.newUri(context.contentResolver, "NeaRer APK", apkUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(apkIntent, "Share NeaRer APK"))
-                                } catch (_: Exception) {
-                                    android.widget.Toast.makeText(context, "Could not prepare the NeaRer APK to share.", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Share NeaRer APK", fontWeight = FontWeight.Bold) }
-                        Text("Send the installed NeaRer app file using Bluetooth, Quick Share or another sharing app. The other phone can install it.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        Button(
-                            onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Try NeaRer")
-                                    putExtra(Intent.EXTRA_TEXT, "Let's connect with NeaRer — chat and share files nearby without mobile data. Get the project here: https://github.com/giftrush30-hub/Nearer")
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, "Share NeaRer link"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Share NeaRer link", fontWeight = FontWeight.Bold) }
+                        Text("Everything closer, even without mobile data.", color = White, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Your nearby identity and direct connections stay on this phone. NeaRer’s core nearby chat and file sharing are designed to work without mobile data.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
