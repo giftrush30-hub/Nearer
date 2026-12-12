@@ -5904,7 +5904,15 @@ private fun NeaRerHome(
                         context.startActivity(
                             Intent.createChooser(shareIntent, "Share apps with Bluetooth, WhatsApp or another app")
                         )
-                        appNotice = "App file(s) are ready. Choose Bluetooth or Quick Share for a nearby phone, or WhatsApp and another app to send them as attachments. Split-app ZIP bundles may need a compatible split-APK installer."
+                        val standaloneCount = selectedApps.count { it.packageFiles.size == 1 }
+                        val splitCount = selectedApps.size - standaloneCount
+                        appNotice = buildString {
+                            append("$standaloneCount standalone APK attachment(s) ready.")
+                            if (splitCount > 0) {
+                                append(" $splitCount split app bundle(s) are ZIP files and need a split-APK installer on the receiving phone.")
+                            }
+                            append(" Choose WhatsApp, Bluetooth, Quick Share or another available sharing app.")
+                        }
                     }
                 }.onFailure { error ->
                     appNotice = error.localizedMessage ?: "Could not prepare the selected app file(s)."
