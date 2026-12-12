@@ -36,6 +36,9 @@ internal object ChatPrivacyPolicy {
         return request.copy(peerId = peerId, state = next)
     }
 
+    /** Shared stable-identity normalization for group authorization rules. */
+    fun normalizePeerId(value: String?): String? = NeaRerIdentity.normalize(value)
+
     fun normalizeDisplayName(value: String?): String =
         value.orEmpty()
             .filterNot { Character.isISOControl(it) }
