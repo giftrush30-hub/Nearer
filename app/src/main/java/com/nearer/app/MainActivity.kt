@@ -1963,7 +1963,7 @@ class MainActivity : ComponentActivity() {
         ultraSpeedMode = enabled
         ultraSpeedRestartRequired = true
         statusMessage = if (enabled) {
-            "Ultra Speed Mode saved. Restart NeaRer on BOTH phones before searching. It uses a one-to-one high-throughput connection."
+            "Ultra Speed Mode saved. Restart NeaRer on BOTH phones before searching. It uses a one-to-one connection strategy; actual speed depends on both phones and their link."
         } else {
             "Standard mode saved. Restart NeaRer to use flexible nearby connections again."
         }
