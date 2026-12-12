@@ -344,12 +344,7 @@ internal fun PremiumChatsScreen(
                                 ) {
                                     Surface(
                                         color = if (message.outgoing) Color(0xFFFFE9A8) else Color.White,
-                                        shape = RoundedCornerShape(
-                                            topStart = 17.dp,
-                                            topEnd = 17.dp,
-                                            bottomStart = if (message.outgoing) 17.dp else 5.dp,
-                                            bottomEnd = if (message.outgoing) 5.dp else 17.dp
-                                        ),
+                                        shape = NeaRerChatBubbleShape(message.outgoing),
                                         modifier = Modifier.fillMaxWidth(0.88f)
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
