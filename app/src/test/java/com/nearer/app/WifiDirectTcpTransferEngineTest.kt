@@ -456,4 +456,33 @@ class WifiDirectTcpTransferEngineTest {
         }
     }
 
+
+    @Test
+    fun receiveClosesSocketWhenBulkSocketConfigurationFails() {
+        val root = java.nio.file.Files.createTempDirectory("nearer-tcp-plain-socket-setup").toFile()
+        val closeCalled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val socket = object : Socket() {
+            override fun setSoTimeout(timeout: Int) {
+                throw java.net.SocketException("simulated socket setup failure")
+            }
+            override fun close() {
+                closeCalled.set(true)
+            }
+        }
+        try {
+            val error = try {
+                engine.receive(socket, File(root, "never-created.bin"), "plain-transfer")
+                null
+            } catch (failure: Throwable) {
+                failure
+            }
+            assertTrue(error is java.io.IOException)
+            assertTrue("Socket must be closed when setup fails", closeCalled.get())
+            assertFalse(File(root, "never-created.bin").exists())
+            assertTrue(root.listFiles().orEmpty().none { it.name.endsWith(".part") })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
