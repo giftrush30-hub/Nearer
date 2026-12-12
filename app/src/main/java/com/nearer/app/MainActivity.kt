@@ -5663,6 +5663,7 @@ private fun NeaRerHome(
     var selectedOnlineConversationId by remember { mutableStateOf<String?>(null) }
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
     var showOnlineNewChat by remember { mutableStateOf(false) }
+    var onlineInboxRefreshKey by remember { mutableStateOf(0) }
     // Keep the Nearby / Online route selector visible in the unified Chats inbox.
     var activeChatsMode by remember { mutableStateOf(if (onlineMode) "Online" else "Nearby") }
     LaunchedEffect(onlineMode) {
@@ -6554,6 +6555,7 @@ private fun NeaRerHome(
                             onBackToInbox = {
                                 selectedOnlineConversationId = null
                                 showOnlineNewChat = false
+                                onlineInboxRefreshKey++
                             }
                         )
                     } else {
@@ -6600,6 +6602,7 @@ private fun NeaRerHome(
                                 )
                             },
                             onlineMode = onlineMode && activeChatsMode == "Online",
+                            onlineInboxRefreshKey = onlineInboxRefreshKey,
                             onSelectOnlineConversation = { conversationId, title ->
                                 onSelectMeshRecipient(null)
                                 showOnlineNewChat = false
