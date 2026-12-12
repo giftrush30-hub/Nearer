@@ -236,36 +236,22 @@ internal fun PremiumChatsScreen(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            Text("‹", color = NeaRerPalette.Gold, fontSize = 30.sp, modifier = Modifier.clickable(onClick = onBackToInbox).padding(horizontal = 4.dp))
-            Surface(shape = CircleShape, color = NeaRerPalette.AccentBlue, modifier = Modifier.size(42.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(activeName?.take(1)?.uppercase() ?: "N", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(activeName ?: "Chat", color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    when {
-                        selectedRecipientUnavailable -> "Offline · your message will wait"
-                        selectedRecipient?.isDirect == false -> "Available through a trusted contact"
-                        chatAvailable -> "Nearby"
-                        else -> "Not connected"
-                    },
-                    color = if (chatAvailable) NeaRerPalette.Mint else Muted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(5.dp))
-            Box {
-                Text("⋮", color = NeaRerPalette.Gold, fontSize = 22.sp, modifier = Modifier.clickable { recipientMenuExpanded = true }.padding(5.dp))
-                DropdownMenu(expanded = recipientMenuExpanded, onDismissRequest = { recipientMenuExpanded = false }) {
+        NeaRerChatConversationHeader(
+            title = activeName ?: "Chat",
+            subtitle = when {
+                selectedRecipientUnavailable -> "Offline · your message will wait"
+                selectedRecipient?.isDirect == false -> "Available through a trusted contact"
+                chatAvailable -> "Nearby"
+                else -> "Not connected"
+            },
+            avatarLabel = activeName ?: "NeaRer",
+            subtitleColor = if (chatAvailable) NeaRerPalette.Mint else Muted,
+            onBack = onBackToInbox,
+            trailingContent = {
+                Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(5.dp))
+                Box {
+                    Text("⋮", color = NeaRerPalette.Gold, fontSize = 22.sp, modifier = Modifier.clickable { recipientMenuExpanded = true }.padding(5.dp))
+                    DropdownMenu(expanded = recipientMenuExpanded, onDismissRequest = { recipientMenuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text(if (readReceiptsEnabled) "Turn read receipts off" else "Turn read receipts on") },
                         onClick = { onReadReceiptsEnabledChange(!readReceiptsEnabled); recipientMenuExpanded = false }
@@ -276,7 +262,7 @@ internal fun PremiumChatsScreen(
                     )
                 }
             }
-        }
+        )
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
