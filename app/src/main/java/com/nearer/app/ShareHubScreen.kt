@@ -179,6 +179,8 @@ internal fun NeaRerShareHub(
     onStopOpenSend: () -> Unit,
     connectedPeers: Map<String, String>,
     discoveredPeers: Map<String, String>,
+    hybridPeerStableIds: Map<String, String>,
+    hybridPeerAvatarIds: Map<String, String>,
     onConnectDiscoveredPeer: (String) -> Unit,
     nearbySearching: Boolean,
     onStartNearbySearch: () -> Unit,
@@ -381,8 +383,16 @@ internal fun NeaRerShareHub(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Text(peerName.trim().firstOrNull()?.uppercase() ?: "N", color = ShareGold, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(peerName, color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 38)
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(peerName, color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(
+                                            hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { "NR-$it" } ?: "NeaRer ID unavailable",
+                                            color = ShareMuted,
+                                            fontSize = 9.sp,
+                                            maxLines = 1
+                                        )
+                                    }
                                     Text(if (peerSelected) "✓" else "+", color = if (peerSelected) ShareMint else ShareMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -420,12 +430,16 @@ internal fun NeaRerShareHub(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Surface(shape = RoundedCornerShape(9.dp), color = ShareGold.copy(alpha = 0.13f)) {
-                                        Text(peerName.trim().firstOrNull()?.uppercase() ?: "N", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp))
-                                    }
+                                    NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 36)
                                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                         Text(peerName, color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("Connect", color = ShareGold, fontSize = 9.sp)
+                                        Text(
+                                            hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { "NR-$it" } ?: "Nearby · identity not verified",
+                                            color = ShareMuted,
+                                            fontSize = 9.sp,
+                                            maxLines = 1
+                                        )
+                                        Text("Tap to connect", color = ShareGold, fontSize = 9.sp)
                                     }
                                 }
                             }
