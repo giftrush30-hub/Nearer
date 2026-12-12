@@ -1,8 +1,5 @@
 package com.nearer.app
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -17,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -75,15 +71,8 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Invite", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                TextButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer official releases", NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL))
-                        Toast.makeText(context, "Official NeaRer link copied.", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text("Copy link", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text("Share link", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+
             }
             if (onSendApk != null) {
                 Button(
@@ -91,7 +80,7 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-                ) { Text("Open Share to send the NeaRer APK  →", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text("Share APK in Share  →", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             }
         }
     }
