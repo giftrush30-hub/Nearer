@@ -33,7 +33,7 @@ class ChatOutboxPolicyTest {
         assertEquals(listOf("older", "newer"), ChatOutboxPolicy.pendingMessages(messages, peerA).map { it.id })
     }
 
-    @Test fun invalidPeerDoesNotSelectAnyMessages() {
+    @Test fun normalizesStablePeerIdsWhenRestoredConversationUsesDifferentCase() {\n        val message = ChatMessage("legacy-case", "queued", true, "Queued", conversationId = peerA.lowercase())\n        assertEquals(listOf("legacy-case"), ChatOutboxPolicy.pendingMessages(listOf(message), peerA.lowercase()).map { it.id })\n    }\n\n    @Test fun invalidPeerDoesNotSelectAnyMessages() {
         assertTrue(ChatOutboxPolicy.pendingMessages(
             listOf(ChatMessage("a1", "queued", true, "Queued", conversationId = peerA)),
             "not-a-nearer-id"
