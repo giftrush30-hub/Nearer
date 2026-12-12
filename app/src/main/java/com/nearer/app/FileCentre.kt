@@ -1690,8 +1690,9 @@ private fun FileCentreRow(
     onClick: () -> Unit
 ) {
     Surface(
-        color = if (selected) Color(0xFF244D4A) else Panel,
+        color = if (selected) Color(0xFF203D3C) else Color(0xFF142238),
         shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, if (selected) Gold.copy(alpha = 0.8f) else Color(0xFF2A3B52)),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Column(
@@ -1744,13 +1745,14 @@ private fun FileCentreRow(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (selected) "✓ SELECTED" else "TAP TO SELECT",
-                    color = if (selected) Gold else Muted,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 10.sp,
-                    modifier = Modifier.weight(1f)
-                )
+                if (selected) {
+                    Surface(color = Gold.copy(alpha = 0.14f), shape = RoundedCornerShape(8.dp)) {
+                        Text("✓ Selected", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp))
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 TextButton(onClick = onToggleFavourite) {
                     Text(if (favourite) "★" else "☆", color = Gold, fontSize = 20.sp)
                 }
