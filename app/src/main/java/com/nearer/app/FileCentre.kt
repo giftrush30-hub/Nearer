@@ -963,20 +963,20 @@ internal fun FileCentreScreen(
             hasAccess && category != lastMediaScanCategory
         ) {
             loading = true
-            val refreshed = withContext(Dispatchers.IO) {
+            val scanReport = withContext(Dispatchers.IO) {
                 AndroidFileCatalog.scanMediaReport(context, category)
             }
-            val refreshed = refreshed.items
+            val refreshedItems = scanReport.items
             val refreshedCategories = if (category == FileCentreCategory.ALL_FILES) {
                 setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
             } else setOf(category)
             items.removeAll { it.category in refreshedCategories }
-            items.addAll(refreshed)
+            items.addAll(refreshedItems)
             lastMediaScanCategory = category
             val snapshot = items.toList()
             withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
             loading = false
-            notice = refreshed.userMessage()
+            notice = scanReport.userMessage()
         }
     }
 
