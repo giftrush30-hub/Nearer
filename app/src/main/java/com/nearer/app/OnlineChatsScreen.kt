@@ -367,47 +367,39 @@ internal fun OnlineChatsScreen(
                     ) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(0.88f),
-                            color = if (message.mine) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                            color = NeaRerChatBubbleColor(message.mine),
                             shape = NeaRerChatBubbleShape(message.mine)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
+                                if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
                             }
                         }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it.take(4000) },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Message") },
-                    enabled = !busy,
-                    singleLine = false,
-                    shape = RoundedCornerShape(22.dp)
-                )
-                Button(
-                    onClick = {
-                        val id = selectedConversationId ?: return@Button
-                        val body = draft.trim()
-                        if (body.isNotEmpty()) scope.launch {
-                            busy = true
-                            try {
-                                GiftRushOnlineApi.sendMessage(token, id, message = body)
-                                draft = ""
-                                loadMessages(id)
-                            } catch (error: Exception) {
-                                notice = error.message ?: "Message could not be sent."
-                            } finally { busy = false }
-                        }
-                    },
-                    enabled = !busy && draft.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Send") }
-            }
+            NeaRerChatComposer(
+                value = draft,
+                onValueChange = { draft = it.take(4000) },
+                enabled = !busy,
+                sendEnabled = !busy && draft.isNotBlank(),
+                placeholder = "Write a message…",
+                onSend = {
+                    val id = selectedConversationId
+                    val body = draft.trim()
+                    if (id != null && body.isNotEmpty()) scope.launch {
+                        busy = true
+                        try {
+                            GiftRushOnlineApi.sendMessage(token, id, message = body)
+                            draft = ""
+                            loadMessages(id)
+                        } catch (error: Exception) {
+                            notice = error.message ?: "Message could not be sent."
+                        } finally { busy = false }
+                    }
+                }
+            )
             VoiceNoteComposer(
                 enabled = !busy,
                 onSend = { uri ->
