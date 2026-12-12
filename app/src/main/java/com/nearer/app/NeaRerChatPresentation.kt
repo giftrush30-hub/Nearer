@@ -69,19 +69,28 @@ internal fun NeaRerChatComposer(
             placeholder = { Text(placeholder, color = NeaRerPalette.TextMuted, fontSize = 14.sp) },
             enabled = enabled,
             shape = RoundedCornerShape(18.dp),
-            singleLine = true
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = NeaRerPalette.Gold,
+                unfocusedBorderColor = Color(0xFF34445B),
+                focusedContainerColor = Color(0xFF17243A),
+                unfocusedContainerColor = Color(0xFF17243A),
+                disabledContainerColor = Color(0xFF17243A),
+                cursorColor = NeaRerPalette.Gold
+            )
         )
         Button(
             onClick = onSend,
             enabled = enabled && sendEnabled,
-            modifier = Modifier.height(56.dp),
-            shape = RoundedCornerShape(17.dp),
+            modifier = Modifier.height(54.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = NeaRerPalette.Gold,
                 contentColor = NeaRerPalette.Midnight
             )
         ) {
-            Text(sendLabel, fontWeight = FontWeight.Bold)
+            Text(sendLabel, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
         }
     }
 }
@@ -102,25 +111,26 @@ internal fun NeaRerChatConversationHeader(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp)
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         if (onBack != null) {
             TextButton(onClick = onBack) {
-                Text("‹", color = NeaRerPalette.Gold, fontSize = 27.sp)
+                Text("‹", color = NeaRerPalette.Gold, fontSize = 30.sp, fontWeight = FontWeight.Light)
             }
         }
         androidx.compose.material3.Surface(
             shape = RoundedCornerShape(50),
-            color = NeaRerPalette.AccentBlue
+            color = Color(0xFF344B6B)
         ) {
             androidx.compose.foundation.layout.Box(
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                modifier = Modifier.size(46.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     avatarLabel.trim().firstOrNull()?.uppercase() ?: "N",
                     color = Color.White,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
         }
@@ -132,13 +142,14 @@ internal fun NeaRerChatConversationHeader(
                 title,
                 color = NeaRerPalette.TextPrimary,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
             Text(
                 subtitle,
                 color = subtitleColor,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1
             )
         }
@@ -162,25 +173,25 @@ internal fun NeaRerChatInboxRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick),
-        color = NeaRerPalette.Panel,
-        shape = RoundedCornerShape(18.dp)
+        color = Color(0xFF19283E),
+        shape = RoundedCornerShape(20.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(13.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Surface(
-                color = NeaRerPalette.AccentBlue,
+                color = Color(0xFF344B6B),
                 shape = CircleShape,
-                modifier = Modifier.size(52.dp)
+                modifier = Modifier.size(54.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         title.trim().firstOrNull()?.uppercase() ?: "N",
                         color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -191,15 +202,15 @@ internal fun NeaRerChatInboxRow(
                 Text(
                     title,
                     color = NeaRerPalette.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     preview.ifBlank { "Online conversation" },
                     color = NeaRerPalette.TextMuted,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
