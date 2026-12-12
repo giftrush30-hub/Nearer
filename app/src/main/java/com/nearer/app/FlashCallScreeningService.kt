@@ -5,6 +5,18 @@ import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
 
+/** Normalizes Nigerian local and +234 forms without truncating other countries to the same last ten digits. */
+internal object FlashPhoneNumberPolicy {
+    fun normalize(value: String): String {
+        val digits = value.filter(Char::isDigit)
+        return when {
+            digits.startsWith("234") && digits.length == 13 -> digits.removePrefix("234")
+            digits.startsWith("0") && digits.length == 11 -> digits.drop(1)
+            else -> digits
+        }
+    }
+}
+
 /** Screens only the sender explicitly trusted by the device owner. */
 class FlashCallScreeningService : CallScreeningService() {
     override fun onScreenCall(details: Call.Details) {
@@ -47,7 +59,7 @@ class FlashCallScreeningService : CallScreeningService() {
         }
     }
 
-    private fun normalize(value: String) = value.filter(Char::isDigit).takeLast(10)
+    private fun normalize(value: String): String = FlashPhoneNumberPolicy.normalize(value)
 
     companion object {
         const val PREFS = "nearer_flash"
