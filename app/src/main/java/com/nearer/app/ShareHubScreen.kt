@@ -755,6 +755,17 @@ internal fun NeaRerShareHub(
                                 else "This installed copy has multiple APK parts. NeaRer keeps every part together in one ZIP bundle for Bluetooth, Quick Share, WhatsApp and other sharing apps.",
                                 color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp
                             )
+                            Text(
+                                if (ownNeaRerSingleApk) {
+                                    "WhatsApp receives the actual .apk file. The other person downloads it, opens it and allows installation if Android asks."
+                                } else {
+                                    "Important: WhatsApp will send this as a ZIP, not an installable APK. Someone without NeaRer cannot install that ZIP directly."
+                                },
+                                color = if (ownNeaRerSingleApk) ShareMint else ShareGold,
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                             Button(
                                 onClick = { onShareAppsToAnyPhone(listOf(ownNeaRerApp.packageName)) },
                                 modifier = Modifier.fillMaxWidth(),
