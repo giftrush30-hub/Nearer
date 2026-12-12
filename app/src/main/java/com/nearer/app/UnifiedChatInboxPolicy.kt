@@ -60,6 +60,22 @@ internal object UnifiedChatInboxStore {
  * so the inbox never guesses that two people are the same from matching display names.
  */
 internal object UnifiedChatInboxPolicy {
+    /**
+     * Maps only conversation identity and display-name fields. giftTitle is
+     * deliberately excluded because it is not a verified chat-message preview.
+     */
+    fun fromApiRow(row: JSONObject): OnlineConversationPreview? {
+        val id = row.optString("id").trim().takeIf { it.isNotBlank() } ?: return null
+        val name = row.optString("otherUserName").trim()
+            .ifBlank { row.optString("groupTitle").trim() }
+            .ifBlank { "Online conversation" }
+        return OnlineConversationPreview(
+            conversationId = id.take(160),
+            displayName = name.take(64),
+            preview = "Online conversation"
+        )
+    }
+
     fun filterOnline(
         conversations: List<OnlineConversationPreview>,
         query: String
