@@ -172,17 +172,42 @@ internal object AndroidFileCatalog {
         }
     }
 
-    fun scanMedia(context: Context, onlyCategory: FileCentreCategory? = null): List<FileCentreItem> {
+    internal data class MediaScanReport(
+        val items: List<FileCentreItem>,
+        val unavailableCategories: Set<FileCentreCategory>,
+        val failedCategories: Set<FileCentreCategory>
+    ) {
+        fun userMessage(): String {
+            val unavailable = unavailableCategories.isNotEmpty()
+            val failed = failedCategories.isNotEmpty()
+            return when {
+                failed && unavailable && items.isEmpty() -> "Some media categories could not be read and others are not accessible yet. Check access and try again."
+                failed && items.isEmpty() -> "NeaRer couldn't read your phone's media library. Check storage access or try again."
+                failed && (unavailable || items.isNotEmpty()) -> "Some files loaded, but another media category couldn't be read. Check access and try again."
+                unavailable && items.isEmpty() -> "Allow access to the media categories you want to browse. You can still choose documents and share installed apps."
+                unavailable -> "Showing the media you allowed. Allow access to see more photos, videos or music."
+                items.isEmpty() -> "No accessible photos, videos or music were found yet."
+                else -> "Showing accessible photos, videos and music on this phone."
+            }
+        }
+    }
+
+    fun scanMedia(context: Context, onlyCategory: FileCentreCategory? = null): List<FileCentreItem> =
+        scanMediaReport(context, onlyCategory).items
+
+    internal fun scanMediaReport(context: Context, onlyCategory: FileCentreCategory? = null): MediaScanReport {
         val resolver = context.contentResolver
         val result = ArrayList<FileCentreItem>()
-        val collections = listOf(
-            Triple(mediaCollectionUri(FileCentreCategory.PICTURES), FileCentreCategory.PICTURES, MediaStore.Images.Media._ID),
-            Triple(mediaCollectionUri(FileCentreCategory.VIDEOS), FileCentreCategory.VIDEOS, MediaStore.Video.Media._ID),
-            Triple(mediaCollectionUri(FileCentreCategory.MUSIC), FileCentreCategory.MUSIC, MediaStore.Audio.Media._ID)
-        ).filter { (uri, category, _) ->
-            uri != null &&
-            (onlyCategory == null || onlyCategory == FileCentreCategory.ALL_FILES || category == onlyCategory) &&
-                hasMediaAccess(context, category)
+        val unavailable = linkedSetOf<FileCentreCategory>()
+        val failed = linkedSetOf<FileCentreCategory>()
+        val requested = listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
+            .filter { onlyCategory == null || onlyCategory == FileCentreCategory.ALL_FILES || it == onlyCategory }
+        val collections = requested.map { category ->
+            Triple(mediaCollectionUri(category), category, when (category) {
+                FileCentreCategory.PICTURES -> MediaStore.Images.Media._ID
+                FileCentreCategory.VIDEOS -> MediaStore.Video.Media._ID
+                else -> MediaStore.Audio.Media._ID
+            })
         }
         val projection = arrayOf(
             MediaStore.MediaColumns._ID,
@@ -192,38 +217,52 @@ internal object AndroidFileCatalog {
             MediaStore.MediaColumns.MIME_TYPE
         )
         collections.forEach { (collection, category, _) ->
+            if (!hasMediaAccess(context, category)) {
+                unavailable.add(category)
+                return@forEach
+            }
+            if (collection == null) {
+                failed.add(category)
+                return@forEach
+            }
             try {
-                resolver.query(
-                    requireNotNull(collection), projection, null, null,
+                val cursor = resolver.query(
+                    collection, projection, null, null,
                     "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
-                )?.use { cursor ->
-                    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-                    val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-                    val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-                    val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
-                    val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
-                    while (cursor.moveToNext()) {
-                        val mediaId = cursor.getLong(idColumn)
-                        val name = cursor.getString(nameColumn) ?: "Unnamed file"
+                )
+                if (cursor == null) {
+                    failed.add(category)
+                    return@forEach
+                }
+                cursor.use {
+                    val idColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                    val nameColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                    val sizeColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                    val dateColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                    val mimeColumn = it.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                    while (it.moveToNext()) {
+                        val mediaId = it.getLong(idColumn)
+                        val name = it.getString(nameColumn) ?: "Unnamed file"
                         val uri = ContentUris.withAppendedId(collection, mediaId)
                         result += FileCentreItem(
-                            id = uri.toString(),
-                            name = name,
-                            category = category,
-                            uri = uri,
-                            sizeBytes = cursor.getLong(sizeColumn).coerceAtLeast(0L),
-                            modifiedSeconds = cursor.getLong(dateColumn).coerceAtLeast(0L),
-                            mimeType = if (mimeColumn >= 0) cursor.getString(mimeColumn) else null
+                            id = uri.toString(), name = name, category = category, uri = uri,
+                            sizeBytes = it.getLong(sizeColumn).coerceAtLeast(0L),
+                            modifiedSeconds = it.getLong(dateColumn).coerceAtLeast(0L),
+                            mimeType = if (mimeColumn >= 0) it.getString(mimeColumn) else null
                         )
                     }
                 }
             } catch (_: SecurityException) {
-                // Partial media access is valid on newer Android versions.
+                unavailable.add(category)
             } catch (_: RuntimeException) {
-                // A provider may be unavailable; keep the other categories usable.
+                failed.add(category)
             }
         }
-        return result.sortedByDescending { it.modifiedSeconds }
+        return MediaScanReport(
+            items = result.sortedByDescending { it.modifiedSeconds },
+            unavailableCategories = unavailable,
+            failedCategories = failed
+        )
     }
 
     /** Traverse only a folder tree explicitly approved by the user. */
@@ -746,7 +785,8 @@ internal fun FileCentreScreen(
             loading = true
             scope.launch {
                 val requestedCategory = category
-                val media = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMedia(context, requestedCategory) }
+                val report = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMediaReport(context, requestedCategory) }
+                val media = report.items
                 val refreshedCategories = if (requestedCategory == FileCentreCategory.ALL_FILES) {
                     setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
                 } else setOf(requestedCategory)
@@ -755,7 +795,7 @@ internal fun FileCentreScreen(
                 val snapshot = items.toList()
                 withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
                 loading = false
-                notice = "Your accessible pictures, videos and music are ready."
+                notice = report.userMessage()
             }
         } else {
             notice = "Media access was not granted. You can still browse installed apps and choose documents manually."
@@ -887,7 +927,8 @@ internal fun FileCentreScreen(
         items.removeAll { it.category == FileCentreCategory.APPS }
         items.addAll(apps)
         if (AndroidFileCatalog.hasMediaAccess(context, category)) {
-            val media = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMedia(context) }
+            val report = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMediaReport(context) }
+            val media = report.items
             items.removeAll {
                 it.category == FileCentreCategory.PICTURES ||
                     it.category == FileCentreCategory.VIDEOS ||
@@ -895,7 +936,7 @@ internal fun FileCentreScreen(
             }
             items.addAll(media)
             lastMediaScanCategory = category
-            notice = "Showing accessible files and installed apps on this phone."
+            notice = report.userMessage()
         } else {
             lastMediaScanCategory = null
             notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
@@ -924,19 +965,20 @@ internal fun FileCentreScreen(
             hasAccess && category != lastMediaScanCategory
         ) {
             loading = true
-            val refreshed = withContext(Dispatchers.IO) {
-                AndroidFileCatalog.scanMedia(context, category)
+            val scanReport = withContext(Dispatchers.IO) {
+                AndroidFileCatalog.scanMediaReport(context, category)
             }
+            val refreshedItems = scanReport.items
             val refreshedCategories = if (category == FileCentreCategory.ALL_FILES) {
                 setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
             } else setOf(category)
             items.removeAll { it.category in refreshedCategories }
-            items.addAll(refreshed)
+            items.addAll(refreshedItems)
             lastMediaScanCategory = category
             val snapshot = items.toList()
             withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
             loading = false
-            notice = "${refreshed.size} accessible photos, videos and music files available."
+            notice = scanReport.userMessage()
         }
     }
 
