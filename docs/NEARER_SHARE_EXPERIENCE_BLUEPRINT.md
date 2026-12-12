@@ -1160,3 +1160,7 @@ The latest user-approved Share brainstorm supersedes the older Send/Receive-firs
 - Do not repeat NeaRer APK buttons in a Share hero card, Fast Share, More, or a second app tile.
 - Large-file Wi-Fi sharing is an advanced Share tool reachable from Share, not a separate More-directory destination. Its screen has one file-selection action; normal NeaRer-to-NeaRer transfers remain in the unified Share workspace.
 - The regular file catalogue and send basket remain the default way to choose files. Do not add separate generic one-file and multi-file chooser buttons beside them.
+
+
+- The advanced “Any phone” entry opens the large-file Wi-Fi tool inside the Share journey and provides a clear Back to Share route. It is not listed as a separate Home/More department.
+- The large-file tool has one file picker. Nearby discovery, general file picking and NeaRer APK sharing stay in their proper Share areas rather than being repeated inside this tool.
