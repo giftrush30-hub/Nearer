@@ -418,4 +418,42 @@ class WifiDirectTcpTransferEngineTest {
         }
     }
 
+
+    @Test
+    fun secureReceiveClosesSocketWhenBulkSocketConfigurationFails() {
+        val root = java.nio.file.Files.createTempDirectory("nearer-tcp-secure-socket-setup").toFile()
+        val id = "d".repeat(64)
+        val localKeys = NearbyMessageCrypto.newEphemeralKeyPair()
+        val remoteKeys = NearbyMessageCrypto.newEphemeralKeyPair()
+        val transcript = MessageDigest.getInstance("SHA-256").digest("socket-setup-failure".toByteArray())
+        val channel = HyperTransferSecureChannel.establish(
+            localKeys.private, remoteKeys.public, transcript, id,
+            "23456789ABCD", "EFGHJKMNPQRS", false
+        )
+        val closeCalled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val socket = object : Socket() {
+            override fun setSoTimeout(timeout: Int) {
+                throw java.net.SocketException("simulated socket setup failure")
+            }
+            override fun close() {
+                closeCalled.set(true)
+            }
+        }
+        try {
+            val error = try {
+                engine.receiveSecure(socket, File(root, "never-created.bin"), id, channel)
+                null
+            } catch (failure: Throwable) {
+                failure
+            }
+            assertTrue(error is java.io.IOException)
+            assertTrue("Socket must be closed when setup fails", closeCalled.get())
+            assertFalse(File(root, "never-created.bin").exists())
+            assertTrue(root.listFiles().orEmpty().none { it.name.endsWith(".part") })
+        } finally {
+            channel.close()
+            root.deleteRecursively()
+        }
+    }
+
 }
