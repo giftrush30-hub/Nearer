@@ -5898,26 +5898,13 @@ private fun NeaRerHome(
                 result.onSuccess { preparedItems ->
                     val attachments = preparedItems.distinctBy { it.first }
                     if (attachments.isNotEmpty()) {
-                        val uris = attachments.map { it.first }
-                        val mimeTypes = attachments.map { it.second }.distinct()
-                        val intent = if (uris.size == 1) {
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = attachments.first().second
-                                putExtra(Intent.EXTRA_STREAM, uris.first())
-                                clipData = ClipData.newUri(context.contentResolver, "App installation file", uris.first())
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                        } else {
-                            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                                type = if (mimeTypes.size == 1) mimeTypes.single() else "*/*"
-                                putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                                clipData = ClipData.newUri(context.contentResolver, "App installation files", uris.first()).apply {
-                                    uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-                                }
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Share apps with Bluetooth, WhatsApp or another app"))
+                        val shareIntent = AppShareIntentFactory.create(
+                            context,
+                            attachments.map { (uri, mimeType) -> AppShareAttachment(uri, mimeType) }
+                        )
+                        context.startActivity(
+                            Intent.createChooser(shareIntent, "Share apps with Bluetooth, WhatsApp or another app")
+                        )
                         appNotice = "App file(s) are ready. Choose Bluetooth or Quick Share for a nearby phone, or WhatsApp and another app to send them as attachments. Split-app ZIP bundles may need a compatible split-APK installer."
                     }
                 }.onFailure { error ->
