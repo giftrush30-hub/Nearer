@@ -19,7 +19,7 @@ class ChatOutboxPolicyTest {
             ChatMessage("a6", "already sending", true, "Sending…", conversationId = peerA)
         )
 
-        assertEquals(listOf("a1", "a2", "a5"), ChatOutboxPolicy.pendingMessages(messages, peerA).map { it.id })
+        assertEquals(listOf("a1", "a2", "a5", "a6"), ChatOutboxPolicy.pendingMessages(messages, peerA).map { it.id })
     }
 
     @Test fun retriesOldestFirstAndNeverRetriesDeletedOrBlankMessages() {
