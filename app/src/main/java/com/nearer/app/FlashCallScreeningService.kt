@@ -37,8 +37,13 @@ class FlashCallScreeningService : CallScreeningService() {
                 burstWindowMillis = BURST_WINDOW_MS,
                 maxSignals = MAX_BURST_SIGNALS
             )
-            prefs.edit().putInt(KEY_BURST_COUNT, count).putLong(KEY_LAST_CALL, now).apply()
-            FlashBurstAlarmScheduler.schedule(this, now + BURST_WINDOW_MS)
+            // Persist the burst before scheduling its alarm so a process death cannot
+            // leave an alarm pointing at a count that was only queued in memory.
+            val persisted = prefs.edit()
+                .putInt(KEY_BURST_COUNT, count)
+                .putLong(KEY_LAST_CALL, now)
+                .commit()
+            if (persisted) FlashBurstAlarmScheduler.schedule(this, now + BURST_WINDOW_MS)
         }
     }
 
