@@ -42,7 +42,6 @@ class AppShareIntentFactoryTest {
         val second = Uri.parse("content://com.nearer.app.files/nearer-share/two.zip")
 
         val intent = AppShareIntentFactory.create(
-            context,
             listOf(
                 AppShareAttachment(first, "application/vnd.android.package-archive"),
                 AppShareAttachment(second, "application/zip")
@@ -60,7 +59,6 @@ class AppShareIntentFactoryTest {
     fun duplicateUrisAreOnlyAttachedOnce() {
         val apk = Uri.parse("content://com.nearer.app.files/appshare/nearer.apk")
         val intent = AppShareIntentFactory.create(
-            context,
             listOf(
                 AppShareAttachment(apk, "application/vnd.android.package-archive"),
                 AppShareAttachment(apk, "application/vnd.android.package-archive")
