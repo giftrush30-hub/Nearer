@@ -5875,7 +5875,7 @@ private fun NeaRerHome(
                         // Do not send several different apps as identically named "base.apk" files.
                         val namedDirectory = File(
                             context.cacheDir,
-                            "appshare/outgoing/${UUID.randomUUID()}"
+                            "appshare/${UUID.randomUUID()}"
                         ).apply {
                             check(mkdirs()) { "Could not prepare the APK attachment folder." }
                         }
