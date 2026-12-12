@@ -6666,6 +6666,8 @@ private fun NeaRerHome(
                     },
                     connectedPeers = connectedNearbyPeers,
                     discoveredPeers = hybridPeers,
+                    hybridPeerStableIds = hybridPeerStableIds.toMap(),
+                    hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
                     onConnectDiscoveredPeer = onHybridConnect,
                     nearbySearching = nearbySearching || scanning,
                     onStartNearbySearch = onFindNearby,
