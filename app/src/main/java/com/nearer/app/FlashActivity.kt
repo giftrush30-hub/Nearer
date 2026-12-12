@@ -49,7 +49,7 @@ class FlashActivity : ComponentActivity() {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142640))) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("RECEIVER SETUP", color = Color(0xFFFFD45A), fontWeight = FontWeight.Bold)
-                                Text("Android will ask you to allow call screening. NeaRer only silences calls from the trusted number you save here; other calls pass through normally.", color = Color.LightGray)
+                                Text("Important: every incoming call from this trusted number is silenced and counted as a Flash signal. Use a dedicated number for Flash, not a number you rely on for ordinary calls. Calls from other numbers pass through normally.", color = Color.LightGray)
                                 OutlinedTextField(value = trustedNumber, onValueChange = { trustedNumber = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Trusted sender number") })
                                 Button(onClick = {
                                     if (trustedNumber.filter(Char::isDigit).length < 10) status = "Enter a valid trusted sender number."
