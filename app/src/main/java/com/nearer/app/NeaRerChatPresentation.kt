@@ -31,6 +31,14 @@ import androidx.compose.ui.unit.sp
 internal fun NeaRerChatBubbleColor(outgoing: Boolean): Color =
     if (outgoing) Color(0xFFFFE9A8) else Color.White
 
+/** Consistent WhatsApp-style asymmetry for sent and received bubbles. */
+internal fun NeaRerChatBubbleShape(outgoing: Boolean): Shape = RoundedCornerShape(
+    topStart = 17.dp,
+    topEnd = 17.dp,
+    bottomEnd = if (outgoing) 5.dp else 17.dp,
+    bottomStart = if (outgoing) 17.dp else 5.dp
+)
+
 /**
  * One composer for both delivery routes. The caller owns send/retry semantics,
  * validation, reply/edit state, and network/local persistence.
