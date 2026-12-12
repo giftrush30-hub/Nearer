@@ -315,7 +315,8 @@ internal fun NeaRerShareHub(
                 }
             }
         }
-
+        }
+    }
 
                 val unconnectedNearbyPeers = discoveredPeers.entries
             .filter { (endpointId, _) -> endpointId !in connectedPeers }
