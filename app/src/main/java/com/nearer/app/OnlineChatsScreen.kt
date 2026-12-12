@@ -185,21 +185,16 @@ internal fun OnlineChatsScreen(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            if (selectedConversationId != null) {
-                TextButton(onClick = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() } }) {
-                    Text("‹", color = NeaRerPalette.Gold, fontSize = 24.sp)
+        if (selectedConversationId == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("Chats", color = NeaRerPalette.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("Your conversations", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                 }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Chats", color = NeaRerPalette.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(if (selectedConversationId == null) "Your conversations" else "Online", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-            }
-            if (selectedConversationId == null) {
                 TextButton(onClick = onNearbyChats) { Text("Nearby", color = NeaRerPalette.Gold, fontSize = 12.sp) }
             }
         }
@@ -339,23 +334,17 @@ internal fun OnlineChatsScreen(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                Surface(shape = RoundedCornerShape(50.dp), color = NeaRerPalette.AccentBlue) {
-                    Text(selectedConversationTitle.take(1).uppercase(), color = NeaRerPalette.TextPrimary,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+            NeaRerChatConversationHeader(
+                title = selectedConversationTitle,
+                subtitle = "Online",
+                avatarLabel = selectedConversationTitle,
+                onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() } },
+                trailingContent = {
+                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
+                        Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
+                    }
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(selectedConversationTitle, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
-                    Text("Online chat", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
-                }
-                TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
-                    Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
-                }
-            }
+            )
             val conversationOutbox = pendingVoiceNotes.filter { it.conversationId == selectedConversationId }
             if (conversationOutbox.isNotEmpty()) {
                 Surface(
@@ -405,36 +394,26 @@ internal fun OnlineChatsScreen(
                     ) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(0.88f),
-                            color = if (message.mine) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                            color = NeaRerChatBubbleColor(message.mine),
                             shape = NeaRerChatBubbleShape(message.mine)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
+                                if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
                             }
                         }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it.take(4000) },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Message") },
-                    enabled = !busy,
-                    singleLine = false,
-                    shape = RoundedCornerShape(22.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { sendCurrentDraft() })
-                )
-                Button(
-                    onClick = { sendCurrentDraft() },
-                    enabled = !busy && draft.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Send") }
-            }
+            NeaRerChatComposer(
+                value = draft,
+                onValueChange = { draft = it.take(4000) },
+                enabled = !busy,
+                sendEnabled = !busy && draft.isNotBlank(),
+                placeholder = "Write a message…",
+                onSend = { sendCurrentDraft() }
+            )
             VoiceNoteComposer(
                 enabled = !busy,
                 onSend = { uri ->
