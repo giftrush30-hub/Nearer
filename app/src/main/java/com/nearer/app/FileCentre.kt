@@ -1700,26 +1700,41 @@ private fun FileCentreRow(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val appBitmap = remember(item.packageName) {
+                    item.packageName?.let { packageName ->
+                        AndroidFileCatalog.appIcon(context, packageName)?.let { drawable ->
+                            val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                            val canvas = android.graphics.Canvas(bitmap)
+                            drawable.setBounds(0, 0, 96, 96)
+                            drawable.draw(canvas)
+                            bitmap.asImageBitmap()
+                        }
+                    }
+                }
                 Surface(
                     color = Color(0xFF101A2B),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            when (item.category) {
-                                FileCentreCategory.PICTURES -> "▧"
-                                FileCentreCategory.VIDEOS -> "▶"
-                                FileCentreCategory.MUSIC -> "♫"
-                                FileCentreCategory.APPS -> "APP"
-                                FileCentreCategory.DOCUMENTS -> "PDF"
-                                FileCentreCategory.DOWNLOADS -> "↓"
-                                else -> "FILE"
-                            },
-                            color = if (selected) Gold else Mint,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        if (appBitmap != null) {
+                            Image(appBitmap, contentDescription = "${item.name} app icon", modifier = Modifier.size(34.dp))
+                        } else {
+                            Text(
+                                when (item.category) {
+                                    FileCentreCategory.PICTURES -> "▧"
+                                    FileCentreCategory.VIDEOS -> "▶"
+                                    FileCentreCategory.MUSIC -> "♫"
+                                    FileCentreCategory.APPS -> "APP"
+                                    FileCentreCategory.DOCUMENTS -> "PDF"
+                                    FileCentreCategory.DOWNLOADS -> "↓"
+                                    else -> "FILE"
+                                },
+                                color = if (selected) Gold else Mint,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
