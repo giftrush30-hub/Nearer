@@ -182,7 +182,7 @@ private fun HomeFeatureTile(
 
 
 @Composable
-private fun ConnectionModeCard(
+internal fun ConnectionModeCard(
     onlineMode: Boolean,
     onModeChange: (Boolean) -> Unit
 ) {
