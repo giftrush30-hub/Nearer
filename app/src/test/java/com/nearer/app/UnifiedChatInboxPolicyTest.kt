@@ -4,6 +4,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class UnifiedChatInboxPolicyTest {
+    @Test fun apiMappingNeverUsesGiftTitleAsLatestMessagePreview() {
+        val preview = UnifiedChatInboxPolicy.fromApiFields(
+            conversationId = "gift-42",
+            otherUserName = "Ada",
+            groupTitle = null
+        )
+        assertEquals("gift-42", preview?.conversationId)
+        assertEquals("Ada", preview?.displayName)
+        assertEquals("Online conversation", preview?.preview)
+    }
+
+    @Test fun apiMappingSupportsGroupTitleAndRejectsMissingIds() {
+        val group = UnifiedChatInboxPolicy.fromApiFields("group-1", null, "Family")
+        assertEquals("Family", group?.displayName)
+        assertEquals(null, UnifiedChatInboxPolicy.fromApiFields("", null, "No id"))
+    }
+
     @Test fun filtersOnlineRowsByNameOrConversationId() {
         val rows = listOf(
             OnlineConversationPreview("gift-1", "Ada"),
