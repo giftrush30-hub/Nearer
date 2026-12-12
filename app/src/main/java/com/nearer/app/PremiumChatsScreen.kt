@@ -580,41 +580,7 @@ internal fun PremiumChatsScreen(
                     }
                 }
             }
-            visibleOnlineConversations.forEach { conversation ->
-                Surface(
-                    color = Panel,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = onlineMode) {
-                        onSelectOnlineConversation(conversation.conversationId, conversation.displayName)
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp)
-                    ) {
-                        Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(52.dp)) {
-                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text(conversation.displayName.take(1).uppercase(), color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(conversation.displayName, color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(conversation.preview, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Text("GIFT RUSH", color = NeaRerPalette.Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            if (!onlineMode && visibleOnlineConversations.isNotEmpty()) {
-                Text("GiftRush conversations stay in this inbox. Switch to Online to open them.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-            }
-            if (onlineMode && onlineToken.isNullOrBlank()) {
-                Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-            }
-            if (onlineInboxNotice.isNotBlank()) {
-                Text(onlineInboxNotice, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-            }
+
         }
     }
 }
@@ -1043,6 +1009,41 @@ private fun PremiumChatsInboxScreen(
                         }
                     }
                 }
+            }
+            visibleOnlineConversations.forEach { conversation ->
+                Surface(
+                    color = Panel,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = onlineMode) {
+                        onSelectOnlineConversation(conversation.conversationId, conversation.displayName)
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(52.dp)) {
+                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                Text(conversation.displayName.take(1).uppercase(), color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(conversation.displayName, color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(conversation.preview, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("GIFT RUSH", color = NeaRerPalette.Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (!onlineMode && visibleOnlineConversations.isNotEmpty()) {
+                Text("GiftRush conversations stay in this inbox. Switch to Online to open them.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            if (onlineMode && onlineToken.isNullOrBlank()) {
+                Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            if (onlineInboxNotice.isNotBlank()) {
+                Text(onlineInboxNotice, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
     }
