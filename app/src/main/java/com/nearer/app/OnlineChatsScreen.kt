@@ -261,30 +261,15 @@ internal fun OnlineChatsScreen(
                         val id = conversation.optString("id")
                         val title = conversation.optString("otherUserName")
                             .ifBlank { conversation.optString("groupTitle", "Online conversation") }
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                selectedConversationId = id
-                                selectedConversationTitle = title
-                            },
-                            color = NeaRerPalette.Panel,
-                            shape = RoundedCornerShape(16.dp)
+                        NeaRerChatInboxRow(
+                            title = title,
+                            // Until the GiftRush API's latest-message contract is verified,
+                            // show a neutral label instead of a potentially unrelated gift title.
+                            preview = "Online conversation",
+                            sourceLabel = "ONLINE"
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(11.dp),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                            ) {
-                                Surface(shape = RoundedCornerShape(50.dp), color = NeaRerPalette.AccentBlue, modifier = Modifier.padding(0.dp)) {
-                                    Text(title.take(1).uppercase(), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(title, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                    Text(conversation.optString("giftTitle").ifBlank { "Online conversation" },
-                                        color = NeaRerPalette.TextMuted, fontSize = 11.sp, maxLines = 1)
-                                }
-                                Text("›", color = NeaRerPalette.Gold, fontSize = 22.sp)
-                            }
+                            selectedConversationId = id
+                            selectedConversationTitle = title
                         }
                     }
                 }
