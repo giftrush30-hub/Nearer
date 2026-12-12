@@ -293,7 +293,6 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
-            TextButton(onClick = { scope.launch { loadConversations() } }) { Text("Refresh conversations", color = NeaRerPalette.Gold) }
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -371,8 +370,6 @@ internal fun OnlineChatsScreen(
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
-                                if (message.mine) Text("Sent", color = NeaRerPalette.TextMuted, fontSize = 9.sp,
-                                    modifier = Modifier.align(androidx.compose.ui.Alignment.End))
                             }
                         }
                     }
