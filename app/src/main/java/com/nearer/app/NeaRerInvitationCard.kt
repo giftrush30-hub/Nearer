@@ -1,6 +1,5 @@
 package com.nearer.app
 
-import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -15,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -73,16 +71,8 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Invite", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                TextButton(
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, NeaRerInvitationPolicy.invitationText())
-                        runCatching { context.startActivity(Intent.createChooser(intent, "Share NeaRer link")) }
-                            .onFailure { Toast.makeText(context, "No sharing app is available right now.", Toast.LENGTH_SHORT).show() }
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text("Share link", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text("Share link", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+
             }
             if (onSendApk != null) {
                 Button(
