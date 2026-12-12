@@ -431,7 +431,7 @@ internal fun PremiumChatsScreen(
                                 Text(if (selectedRecipientUnavailable) "This chat is saved on your phone" else "Start a new chat", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     when {
-                                        selectedRecipientUnavailable -> "This person is offline. Your previous messages remain available here; reconnect when they are nearby to continue."
+                                        selectedRecipientUnavailable -> "This person is offline. You can write now; NeaRer will queue your message for this exact person and send it when they reconnect."
                                         selectedRecipient?.isDirect == false -> "Send a private message through trusted nearby helpers. They cannot read the message; only the person you chose can."
                                         else -> "Say hello. Your messages travel over the secure nearby phone connection."
                                     },
@@ -612,7 +612,7 @@ internal fun PremiumChatsScreen(
                         Text(chatNotice, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
 
-                    if (chatAvailable) {
+                    if (chatAvailable || selectedRecipientUnavailable) {
                         editingMessage?.let { target ->
                             Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(12.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
