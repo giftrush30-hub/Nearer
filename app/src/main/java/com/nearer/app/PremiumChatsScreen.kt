@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import org.json.JSONArray
 
 @Composable
 internal fun PremiumChatsScreen(
@@ -101,12 +102,14 @@ internal fun PremiumChatsScreen(
     onBackToInbox: () -> Unit,
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
+    onlineMode: Boolean = false,
+    onSelectOnlineConversation: (String) -> Unit = {},
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
         onBackToInbox()
     }
 
-    if (selectedMeshRecipientId == null && !chatReady) {
+    if (selectedMeshRecipientId == null) {
         PremiumChatsInboxScreen(
             meshRecipients = meshRecipients,
             messages = messages,
@@ -117,6 +120,8 @@ internal fun PremiumChatsScreen(
             verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers,
             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
             onSelectConversation = onSelectMeshRecipient,
+            onlineMode = onlineMode,
+            onSelectOnlineConversation = onSelectOnlineConversation,
             onFindNearby = onFindNearby
         )
         return
@@ -590,6 +595,8 @@ private fun PremiumChatsInboxScreen(
     verifiedPeerPhoneNumbers: Map<String, String>,
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onSelectConversation: (String) -> Unit,
+    onlineMode: Boolean,
+    onSelectOnlineConversation: (String) -> Unit,
     onFindNearby: () -> Unit
 ) {
     val latestMessages = messages
@@ -597,6 +604,32 @@ private fun PremiumChatsInboxScreen(
         .groupBy { it.conversationId }
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
+    val onlineToken = remember(context) { NeaRerOnlineSessionStore(context).readToken() }
+    var onlineConversationPreviews by remember { mutableStateOf<List<OnlineConversationPreview>>(emptyList()) }
+    var onlineInboxNotice by remember { mutableStateOf("") }
+    LaunchedEffect(onlineMode, onlineToken) {
+        if (!onlineMode || onlineToken.isNullOrBlank()) {
+            onlineConversationPreviews = emptyList()
+            onlineInboxNotice = ""
+        } else {
+            try {
+                val response = GiftRushOnlineApi.getConversations(onlineToken)
+                val rows = response.optJSONArray("conversations") ?: JSONArray()
+                onlineConversationPreviews = (0 until rows.length()).mapNotNull { index ->
+                    val row = rows.optJSONObject(index) ?: return@mapNotNull null
+                    val id = row.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val title = row.optString("otherUserName")
+                        .ifBlank { row.optString("groupTitle") }
+                        .ifBlank { "Online conversation" }
+                    OnlineConversationPreview(id, title)
+                }
+                onlineInboxNotice = ""
+            } catch (error: Exception) {
+                onlineConversationPreviews = emptyList()
+                onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
+            }
+        }
+    }
     var savedPeople by remember(context) { mutableStateOf(NeaRerPeopleDirectory.saved(context)) }
     LaunchedEffect(meshRecipients, messages.size, chatNotice) {
         savedPeople = NeaRerPeopleDirectory.saved(context)
@@ -656,6 +689,7 @@ private fun PremiumChatsInboxScreen(
             }
     }.map { it.peerId }
     val conversationIds = (baseConversationIds + savedOnlyIds).distinct()
+    val visibleOnlineConversations = UnifiedChatInboxPolicy.filterOnline(onlineConversationPreviews, searchQuery)
 
     fun togglePinned(id: String) {
         pinnedIds = if (id in pinnedIds) pinnedIds - id else pinnedIds + id
@@ -794,7 +828,7 @@ private fun PremiumChatsInboxScreen(
             }
         }
 
-        if (conversationIds.isEmpty()) {
+        if (conversationIds.isEmpty() && visibleOnlineConversations.isEmpty()) {
             Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
@@ -946,6 +980,35 @@ private fun PremiumChatsInboxScreen(
                         }
                     }
                 }
+            }
+            visibleOnlineConversations.forEach { conversation ->
+                Surface(
+                    color = Panel,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        onSelectOnlineConversation(conversation.conversationId)
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(52.dp)) {
+                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                Text(conversation.displayName.take(1).uppercase(), color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(conversation.displayName, color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(conversation.preview, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("ONLINE", color = NeaRerPalette.Mint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (onlineInboxNotice.isNotBlank()) {
+                Text(onlineInboxNotice, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
     }
