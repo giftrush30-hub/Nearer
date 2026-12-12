@@ -163,6 +163,8 @@ internal fun NeaRerShareHub(
     onOpenReceivedFiles: () -> Unit,
     onOpenTransferHistory: () -> Unit,
     onOpenFiles: (FileCentreCategory) -> Unit,
+    onOpenFastShare: () -> Unit,
+    onShareNeaRerLink: () -> Unit,
     appsLoading: Boolean,
     appNotice: String,
     onLoadApps: () -> Unit,
@@ -559,33 +561,6 @@ internal fun NeaRerShareHub(
             )
         }
 
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = SharePanel,
-            modifier = Modifier.fillMaxWidth().clickable {
-                showMoreShareTools = true
-                advancedTool = ShareAdvancedTool.NEARER
-            }
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 17.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                Surface(shape = RoundedCornerShape(14.dp), color = ShareMidnight) {
-                    Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
-                        Text("N", color = ShareGold, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("SEND NEARER TO A FRIEND", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    Text("Send NeaRer APK", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Share the app with another Android phone.", color = ShareMuted, fontSize = 11.sp)
-                }
-                Text("›", color = ShareGold, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-
         Surface(shape = RoundedCornerShape(20.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Recent transfers", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -665,11 +640,11 @@ internal fun NeaRerShareHub(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareAdvancedToolTile("Send NeaRer APK", "Bring the installer to another phone", Modifier.weight(1f)) {
-                            advancedTool = ShareAdvancedTool.NEARER
-                        }
-                        ShareAdvancedToolTile("Share apps", "Choose installed apps", Modifier.weight(1f)) {
+                        ShareAdvancedToolTile("Apps & NeaRer", "Share installed apps or NeaRer", Modifier.weight(1f)) {
                             advancedTool = ShareAdvancedTool.APPS
+                        }
+                        ShareAdvancedToolTile("Any phone", "Send large files over local Wi-Fi", Modifier.weight(1f)) {
+                            onOpenFastShare()
                         }
                     }
                 }
@@ -722,61 +697,6 @@ internal fun NeaRerShareHub(
                         Text("Stop using this folder", color = ShareGold)
                     }
                 }
-            }
-        }
-                }
-                if (selectedAdvancedTool == ShareAdvancedTool.NEARER) {
-        Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("SEND NEARER APK", color = ShareGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                Text("Bring NeaRer to another Android phone.", color = ShareWhite, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Send NeaRer to a phone that does not have it yet. Choose a direct Bluetooth / Quick Share hand-off, or create a private Wi-Fi hotspot download. Android always asks the other person before installation.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                Button(
-                    onClick = { if (apps.isEmpty()) onLoadApps() else onShareNeaRerViaHotspot() },
-                    enabled = openSendSession == null && !appsLoading && (apps.isEmpty() || ownNeaRerSingleApk),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                ) {
-                    Text(
-                        when {
-                            appsLoading -> "Finding NeaRer installer…"
-                            apps.isEmpty() -> "Find NeaRer installer"
-                            ownNeaRerApp == null -> "NeaRer installer not found"
-                            !ownNeaRerSingleApk -> "Single-file installer needed"
-                            else -> "Share NeaRer over Wi-Fi hotspot"
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    when {
-                        apps.isEmpty() -> "Load installed apps first. NeaRer can then prepare its installer for a nearby phone."
-                        ownNeaRerApp == null -> "NeaRer was not found in the visible installed-app list. Check Android app visibility."
-                        !ownNeaRerSingleApk -> "This installed copy has split APK parts. It can be shared to another NeaRer phone, but direct installation on a phone without NeaRer needs a universal single-file APK."
-                        else -> "No mobile data is used. The receiver joins your temporary Wi-Fi and downloads NeaRer in a browser."
-                    },
-                    color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp
-                )
-                Button(
-                    onClick = { if (apps.isEmpty()) onLoadApps() else onShareAppsToAnyPhone(listOf(ownPackageName)) },
-                    enabled = !appsLoading && (apps.isEmpty() || ownNeaRerSingleApk),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                ) {
-                    Text(
-                        when {
-                            appsLoading -> "Finding NeaRer installer…"
-                            apps.isEmpty() -> "Find NeaRer installer"
-                            ownNeaRerApp == null -> "NeaRer installer not found"
-                            !ownNeaRerSingleApk -> "Single-file installer needed"
-                            else -> "Share NeaRer with Bluetooth / Quick Share"
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text("Bluetooth opens Android’s sharing menu. Choose Bluetooth, Quick Share or another nearby sharing app. The other phone can receive the APK without NeaRer installed.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
                 }
@@ -850,6 +770,12 @@ internal fun NeaRerShareHub(
                         }
                     }
                 }
+                Button(
+                    onClick = onShareNeaRerLink,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
+                ) { Text("Share official NeaRer download link", fontWeight = FontWeight.Bold) }
                 Button(
                     onClick = onLoadApps,
                     modifier = Modifier.fillMaxWidth(),
