@@ -35,8 +35,8 @@ class CommunityAdminPolicyTest {
     }
 
     @Test fun adminRosterMustBeMembersAndExcludeOwner() {
-        assertTrue(CommunityAdminPolicy.validAdminRoster("owner", listOf("admin"), setOf("owner", "admin", "member")))
-        assertFalse(CommunityAdminPolicy.validAdminRoster("owner", listOf("outsider"), setOf("owner", "member")))
-        assertFalse(CommunityAdminPolicy.validAdminRoster("owner", listOf("owner"), setOf("owner", "member")))
+        assertTrue(CommunityAdminPolicy.validAdminRoster("23456789ABCD", listOf("3456789ABCDE"), setOf("23456789ABCD", "3456789ABCDE", "456789ABCDEF")))
+        assertFalse(CommunityAdminPolicy.validAdminRoster("23456789ABCD", listOf("56789ABCDEFG"), setOf("23456789ABCD", "456789ABCDEF")))
+        assertFalse(CommunityAdminPolicy.validAdminRoster("23456789ABCD", listOf("23456789ABCD"), setOf("23456789ABCD", "456789ABCDEF")))
     }
 }
