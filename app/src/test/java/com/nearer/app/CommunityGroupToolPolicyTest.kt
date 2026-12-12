@@ -4,15 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CommunityGroupToolPolicyTest {
-    private val owner = "OWNER"
-    private val member = "MEMBER"
-    private val admins = setOf("ADMIN")
-    private val members = setOf(owner, "ADMIN", member)
+    private val owner = "23456789ABCD"
+    private val member = "3456789ABCDE"
+    private val admins = setOf("456789ABCDEF")
+    private val members = setOf(owner, "456789ABCDEF", member)
 
     @Test fun adminCanCreatePollAndMembersCanChangeTheirVote() {
         val poll = CommunityGroupToolPolicy.create(
             "poll-1", "123456", "POLL", "Lunch?", listOf("Rice", "Beans"),
-            null, "ADMIN", 100L, CommunityAdminPolicy.Role.ADMIN
+            null, "456789ABCDEF", 100L, CommunityAdminPolicy.Role.ADMIN
         )!!
         val voted = CommunityGroupToolPolicy.vote(poll, member, 1, true)!!
         assertEquals(1, voted.votes[member])
@@ -36,11 +36,11 @@ class CommunityGroupToolPolicyTest {
             "poll-2", "123456", "POLL", "Lunch?", listOf("A", "B"),
             null, owner, 100L, CommunityAdminPolicy.Role.OWNER
         )!!
-        assertNotNull(CommunityGroupToolPolicy.close(poll, "ADMIN", owner, admins))
+        assertNotNull(CommunityGroupToolPolicy.close(poll, "456789ABCDEF", owner, admins))
         assertNull(CommunityGroupToolPolicy.close(poll, member, owner, admins))
-        assertTrue(CommunityGroupToolPolicy.mayInvite(owner, owner, admins, "NEW_PEER", members))
-        assertFalse(CommunityGroupToolPolicy.mayInvite("ADMIN", owner, admins, "NEW_PEER", members))
-        assertFalse(CommunityGroupToolPolicy.mayInvite(member, owner, admins, "NEW_PEER", members))
+        assertTrue(CommunityGroupToolPolicy.mayInvite(owner, owner, admins, "56789ABCDEFG", members))
+        assertFalse(CommunityGroupToolPolicy.mayInvite("456789ABCDEF", owner, admins, "56789ABCDEFG", members))
+        assertFalse(CommunityGroupToolPolicy.mayInvite(member, owner, admins, "56789ABCDEFG", members))
         assertFalse(CommunityGroupToolPolicy.mayInvite(owner, owner, admins, member, members))
     }
 
@@ -50,13 +50,14 @@ class CommunityGroupToolPolicyTest {
             null, owner, 100L, CommunityAdminPolicy.Role.OWNER
         )!!
         assertNotNull(CommunityGroupToolPolicy.decode(CommunityGroupToolPolicy.encode(poll), members))
-        assertNull(CommunityGroupToolPolicy.decode(CommunityGroupToolPolicy.encode(poll), setOf("ADMIN", member)))
+        assertNull(CommunityGroupToolPolicy.decode(CommunityGroupToolPolicy.encode(poll), setOf("456789ABCDEF", member)))
     }
     @Test fun groupInvitationsAreBoundToAuthenticatedSenderAndLocalRecipient() {
-        assertTrue(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "ADMIN", "NEW_PEER", "admin", "new_peer", 100L))
-        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "ADMIN", "OTHER", "admin", "new_peer", 100L))
-        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "ADMIN", "NEW_PEER", "spoofed", "new_peer", 100L))
-        assertFalse(CommunityGroupToolPolicy.validInvite("bad", "Book club", owner, "ADMIN", "NEW_PEER", "admin", "new_peer", 100L))
+        assertTrue(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, owner, "56789ABCDEFG", owner.lowercase(), "56789abcdef", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "456789abcdef", "56789abcdef", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "6789ABCDEFGH", "456789abcdef", "56789abcdef", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("123456", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "6789ABCDEFGH", "56789abcdef", 100L))
+        assertFalse(CommunityGroupToolPolicy.validInvite("bad", "Book club", owner, "456789ABCDEF", "56789ABCDEFG", "456789abcdef", "56789abcdef", 100L))
     }
 
 }
