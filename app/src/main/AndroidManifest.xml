@@ -53,7 +53,6 @@
         </provider>
         <activity android:name=".AppInstallResultActivity" android:exported="false" />
         <activity android:name=".FlashActivity" android:exported="false" />
-        <receiver android:name=".FlashBurstFinalizeReceiver" android:exported="false" />
         <service android:name=".FlashCallScreeningService" android:exported="true" android:permission="android.permission.BIND_SCREENING_SERVICE">
             <intent-filter><action android:name="android.telecom.CallScreeningService" /></intent-filter>
         </service>
