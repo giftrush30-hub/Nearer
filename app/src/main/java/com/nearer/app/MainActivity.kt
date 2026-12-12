@@ -6589,6 +6589,7 @@ private fun NeaRerHome(
                                 )
                             },
                             onlineMode = onlineMode,
+                            onOnlineModeChange = ::updateOnlineMode,
                             onSelectOnlineConversation = { conversationId, title ->
                                 onSelectMeshRecipient(null)
                                 showOnlineNewChat = false
