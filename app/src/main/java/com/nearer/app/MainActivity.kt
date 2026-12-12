@@ -6628,7 +6628,6 @@ private fun NeaRerHome(
                     onOpenReceivedFiles = { shareSection = "Received" },
                     onOpenTransferHistory = { shareSection = "History" },
                     onOpenFiles = { category -> requestedShareCategory = category; selectedTab = "Share"; shareSection = "Files" },
-                    onOpenReceive = { },
                     appsLoading = appsLoading,
                     appNotice = appNotice,
                     onLoadApps = loadShareableApps,
