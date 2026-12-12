@@ -1625,7 +1625,7 @@ private fun FileCentreTile(
         border = BorderStroke(1.dp, if (selected) Gold.copy(alpha = 0.85f) else Color(0xFF2A3B52)),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (item.packageName != null) {
                 val icon = remember(item.packageName) { AndroidFileCatalog.appIcon(context, item.packageName) }
                 if (icon != null) {
@@ -1637,11 +1637,11 @@ private fun FileCentreTile(
                         bmp.asImageBitmap()
                     }
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(132.dp),
+                        modifier = Modifier.fillMaxWidth().height(108.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF101A2B)) {
-                            Image(bitmap, contentDescription = item.name, modifier = Modifier.size(88.dp).padding(4.dp))
+                            Image(bitmap, contentDescription = item.name, modifier = Modifier.size(72.dp).padding(4.dp))
                         }
                     }
                 } else {
@@ -1659,7 +1659,7 @@ private fun FileCentreTile(
                     Image(
                         thumbnail!!,
                         contentDescription = item.name,
-                        modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(14.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
@@ -1678,19 +1678,19 @@ private fun FileCentreTile(
             Text(
                 item.name,
                 color = White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 3,
-                lineHeight = 18.sp
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                lineHeight = 16.sp
             )
             Text(
                 if (item.packageName != null) "App on this phone"
                 else "${AndroidFileCatalog.formatSize(item.sizeBytes)}  •  ${AndroidFileCatalog.formatType(item)}",
                 color = Color(0xFFD0D9E8),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 2,
-                lineHeight = 15.sp
+                lineHeight = 13.sp
             )
             if (item.modifiedSeconds > 0L) {
                 Text(
@@ -1727,7 +1727,7 @@ private fun FileTypePreview(label: String) {
     Surface(
         color = Color(0xFF101A2B),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(132.dp)
+        modifier = Modifier.fillMaxWidth().height(108.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
