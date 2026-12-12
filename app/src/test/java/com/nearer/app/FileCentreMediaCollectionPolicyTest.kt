@@ -94,7 +94,7 @@ class FileCentreMediaCollectionPolicyTest {
             failedCategories = setOf(FileCentreCategory.PICTURES)
         )
         assertEquals(
-            "Some files loaded, but another media category couldn't be read. Check access and try again.",
+            "Some media categories could not be read and others are not accessible yet. Check access and try again.",
             report.userMessage()
         )
     }
