@@ -647,11 +647,16 @@ private fun PremiumChatsInboxScreen(
         mutableStateOf(if (onlineToken.isNullOrBlank()) emptyList() else UnifiedChatInboxStore.load(context, onlineToken))
     }
     var onlineInboxNotice by remember { mutableStateOf("") }
+    var onlineInboxLoading by remember { mutableStateOf(false) }
     LaunchedEffect(onlineMode, onlineToken) {
         if (onlineToken.isNullOrBlank()) {
             onlineConversationPreviews = emptyList()
             onlineInboxNotice = ""
-        } else if (onlineMode) {
+            onlineInboxLoading = false
+        } else if (!onlineMode) {
+            onlineInboxLoading = false
+        } else {
+            onlineInboxLoading = true
             try {
                 val response = GiftRushOnlineApi.getConversations(onlineToken)
                 val rows = response.optJSONArray("conversations") ?: JSONArray()
@@ -668,6 +673,8 @@ private fun PremiumChatsInboxScreen(
                 onlineInboxNotice = ""
             } catch (error: Exception) {
                 onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
+            } finally {
+                onlineInboxLoading = false
             }
         }
     }
@@ -878,7 +885,7 @@ private fun PremiumChatsInboxScreen(
             }
         }
 
-        if (conversationIds.isEmpty() && visibleOnlineConversations.isEmpty()) {
+        if (conversationIds.isEmpty() && visibleOnlineConversations.isEmpty() && !onlineInboxLoading) {
             Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(22.dp),
@@ -907,6 +914,9 @@ private fun PremiumChatsInboxScreen(
                             "Find someone nearby or add a trusted NeaRer ID. Your conversations will stay here when you disconnect.",
                         color = Muted, fontSize = 12.sp, lineHeight = 18.sp
                     )
+                    if (onlineMode && onlineToken.isNullOrBlank()) {
+                        Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                    }
                     if (selectedFilter == "All" && searchQuery.isBlank()) {
                         NeaRerInvitationCard(compact = true)
                     }
@@ -925,6 +935,9 @@ private fun PremiumChatsInboxScreen(
                 }
             }
         } else {
+            if (onlineInboxLoading && conversationIds.isEmpty() && visibleOnlineConversations.isEmpty()) {
+                Text("Loading GiftRush conversations…", color = Muted, fontSize = 12.sp)
+            }
             conversationIds.forEach { id ->
                 val recipient = meshRecipients.firstOrNull { it.peerId == id }
                 val savedPerson = savedPeople.firstOrNull { it.peerId == id }
