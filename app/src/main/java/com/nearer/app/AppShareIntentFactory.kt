@@ -32,8 +32,7 @@ internal object AppShareIntentFactory {
             Intent(Intent.ACTION_SEND).apply {
                 type = unique.single().mimeType
                 putExtra(Intent.EXTRA_STREAM, uris.single())
-                clipData = android.content.ClipData.newUri(
-                    context.contentResolver,
+                clipData = android.content.ClipData.newRawUri(
                     "App installation file",
                     uris.single()
                 )
