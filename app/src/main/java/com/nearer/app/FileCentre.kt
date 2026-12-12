@@ -16,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1203,7 +1204,7 @@ internal fun FileCentreScreen(
             }
         } else if (gridMode) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 104.dp),
+                columns = GridCells.Adaptive(minSize = 148.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp, max = 900.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -1559,11 +1560,12 @@ private fun FileCentreTile(
     onClick: () -> Unit
 ) {
     Surface(
-        color = if (selected) Color(0xFF244D4A) else Panel,
+        color = if (selected) Color(0xFF203D3C) else Color(0xFF142238),
         shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, if (selected) Gold.copy(alpha = 0.85f) else Color(0xFF2A3B52)),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             if (item.packageName != null) {
                 val icon = remember(item.packageName) { AndroidFileCatalog.appIcon(context, item.packageName) }
                 if (icon != null) {
@@ -1575,7 +1577,7 @@ private fun FileCentreTile(
                         bmp.asImageBitmap()
                     }
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(140.dp),
+                        modifier = Modifier.fillMaxWidth().height(132.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF101A2B)) {
@@ -1597,7 +1599,7 @@ private fun FileCentreTile(
                     Image(
                         thumbnail!!,
                         contentDescription = item.name,
-                        modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(14.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
@@ -1640,9 +1642,12 @@ private fun FileCentreTile(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (selected) {
-                    Text("✓ SELECTED", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    Surface(color = Gold.copy(alpha = 0.14f), shape = RoundedCornerShape(8.dp)) {
+                        Text("✓ Selected", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp))
+                    }
                 } else {
-                    Text("TAP TO SELECT", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                 }
                 TextButton(onClick = onToggleFavourite) {
                     Text(if (favourite) "★" else "☆", color = Gold, fontSize = 20.sp)
@@ -1662,7 +1667,7 @@ private fun FileTypePreview(label: String) {
     Surface(
         color = Color(0xFF101A2B),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(140.dp)
+        modifier = Modifier.fillMaxWidth().height(132.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
