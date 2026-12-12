@@ -707,6 +707,7 @@ private fun PremiumChatsInboxScreen(
     }.map { it.peerId }
     val conversationIds = (baseConversationIds + savedOnlyIds).distinct()
     val visibleOnlineConversations = UnifiedChatInboxPolicy.filterOnline(onlineConversationPreviews, searchQuery)
+        .filter { selectedFilter != "Unread" || it.unreadCount > 0 }
 
     fun togglePinned(id: String) {
         pinnedIds = if (id in pinnedIds) pinnedIds - id else pinnedIds + id
