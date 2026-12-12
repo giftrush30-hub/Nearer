@@ -564,6 +564,7 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     var player by remember(url) { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember(url) { mutableStateOf(false) }
     var loading by remember(url) { mutableStateOf(false) }
+    var prepared by remember(url) { mutableStateOf(false) }
     DisposableEffect(url) {
         onDispose {
             runCatching { player?.release() }
@@ -572,18 +573,26 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     }
     Button(
         onClick = {
-            if (playing) {
+            if (loading) {
+                // Ignore repeated taps while the remote recording is preparing.
+            } else if (playing) {
                 runCatching { player?.pause() }
                 playing = false
-            } else if (player != null) {
-                runCatching { player?.start() }
-                playing = true
+            } else if (player != null && prepared) {
+                runCatching {
+                    player?.start()
+                    playing = true
+                }.onFailure {
+                    playing = false
+                    prepared = false
+                }
             } else {
                 loading = true
                 runCatching {
                     player = MediaPlayer().apply {
                         setDataSource(url)
                         setOnPreparedListener {
+                            prepared = true
                             loading = false
                             it.start()
                             playing = true
@@ -592,14 +601,23 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                             playing = false
                             runCatching { it.seekTo(0) }
                         }
-                        setOnErrorListener { _, _, _ ->
+                        setOnErrorListener { failedPlayer, _, _ ->
                             loading = false
                             playing = false
+                            prepared = false
+                            runCatching { failedPlayer.release() }
+                            player = null
                             true
                         }
                         prepareAsync()
                     }
-                }.onFailure { loading = false }
+                }.onFailure {
+                    loading = false
+                    playing = false
+                    prepared = false
+                    runCatching { player?.release() }
+                    player = null
+                }
             }
         },
         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Mint),
