@@ -150,14 +150,36 @@ internal object AndroidFileCatalog {
         return granted || selectedVisualAccess
     }
 
+    /**
+     * Use Android's synthetic external volume on Android 10+ so the library
+     * includes media on every currently attached shared-storage volume, not
+     * only the primary phone storage. Older Android versions retain their
+     * supported external collection URIs.
+     */
+    internal fun mediaCollectionUri(category: FileCentreCategory, sdkInt: Int = Build.VERSION.SDK_INT): Uri? {
+        return when (category) {
+            FileCentreCategory.PICTURES -> if (sdkInt >= Build.VERSION_CODES.Q)
+                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            FileCentreCategory.VIDEOS -> if (sdkInt >= Build.VERSION_CODES.Q)
+                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            FileCentreCategory.MUSIC -> if (sdkInt >= Build.VERSION_CODES.Q)
+                MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            else -> null
+        }
+    }
+
     fun scanMedia(context: Context, onlyCategory: FileCentreCategory? = null): List<FileCentreItem> {
         val resolver = context.contentResolver
         val result = ArrayList<FileCentreItem>()
         val collections = listOf(
-            Triple(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, FileCentreCategory.PICTURES, MediaStore.Images.Media._ID),
-            Triple(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, FileCentreCategory.VIDEOS, MediaStore.Video.Media._ID),
-            Triple(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, FileCentreCategory.MUSIC, MediaStore.Audio.Media._ID)
-        ).filter { (_, category, _) ->
+            Triple(mediaCollectionUri(FileCentreCategory.PICTURES), FileCentreCategory.PICTURES, MediaStore.Images.Media._ID),
+            Triple(mediaCollectionUri(FileCentreCategory.VIDEOS), FileCentreCategory.VIDEOS, MediaStore.Video.Media._ID),
+            Triple(mediaCollectionUri(FileCentreCategory.MUSIC), FileCentreCategory.MUSIC, MediaStore.Audio.Media._ID)
+        ).filter { (uri, category, _) ->
+            uri != null &&
             (onlyCategory == null || onlyCategory == FileCentreCategory.ALL_FILES || category == onlyCategory) &&
                 hasMediaAccess(context, category)
         }
@@ -171,7 +193,7 @@ internal object AndroidFileCatalog {
         collections.forEach { (collection, category, _) ->
             try {
                 resolver.query(
-                    collection, projection, null, null,
+                    requireNotNull(collection), projection, null, null,
                     "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
                 )?.use { cursor ->
                     val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
