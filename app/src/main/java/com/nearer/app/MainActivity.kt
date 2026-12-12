@@ -5899,7 +5899,6 @@ private fun NeaRerHome(
                     val attachments = preparedItems.distinctBy { it.first }
                     if (attachments.isNotEmpty()) {
                         val shareIntent = AppShareIntentFactory.create(
-                            context,
                             attachments.map { (uri, mimeType) -> AppShareAttachment(uri, mimeType) }
                         )
                         context.startActivity(
