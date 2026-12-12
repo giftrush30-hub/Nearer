@@ -5,8 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatOutboxPolicyTest {
-    private val peerA = "nr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    private val peerB = "nr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    private val peerA = "23456789ABCD"
+    private val peerB = "3456789ABCDE"
 
     @Test fun retriesOnlyQueuedOrInterruptedOutgoingMessagesForExactPeer() {
         val messages = listOf(
