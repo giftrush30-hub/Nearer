@@ -199,8 +199,6 @@ internal fun NeaRerAvatarBadge(
     // Keep stable IDs so existing saved profile choices continue to resolve.
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
     val portraitIndex = nearerAvatarPortraitIndex(avatar.id)
-    val column = portraitIndex % 4
-    val row = portraitIndex / 4
     // Every illustrated identity receives the same living treatment, with slightly varied rhythms
     // so a row of avatars does not look like a synchronized animation loop.
     val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
