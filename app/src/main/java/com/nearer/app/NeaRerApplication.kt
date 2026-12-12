@@ -10,6 +10,7 @@ import android.util.Log
 class NeaRerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        GiftRushOnlineApi.configureSessionStore(this)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {

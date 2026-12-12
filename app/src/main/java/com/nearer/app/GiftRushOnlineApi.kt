@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.util.Base64
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -20,6 +21,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * storage/database operations stay behind GiftRush's authenticated server.
  */
 internal object GiftRushOnlineApi {
+    @Volatile private var sessionStore: NeaRerOnlineSessionStore? = null
+    private val refreshLock = Any()
+
+    fun configureSessionStore(context: Context) {
+        sessionStore = NeaRerOnlineSessionStore(context.applicationContext)
+    }
+
     const val BASE_URL = "https://giftrushglobal.vercel.app"
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 30_000
@@ -37,6 +45,7 @@ internal object GiftRushOnlineApi {
 
     data class OnlineAccount(
         val accessToken: String,
+        val refreshToken: String,
         val userId: String,
         val displayName: String,
         val username: String
@@ -68,14 +77,16 @@ internal object GiftRushOnlineApi {
                     .put("password", password)
             )
             val token = response.optString("token").trim()
+            val refreshToken = response.optString("refreshToken").trim()
             val user = response.optJSONObject("user")
-            require(token.isNotBlank() && user != null) {
-                "GiftRush did not return a valid account session."
+            require(token.isNotBlank() && refreshToken.isNotBlank() && user != null) {
+                "GiftRush did not return a complete secure account session. Please try again."
             }
             val userId = user.optString("id").trim()
             require(userId.isNotBlank()) { "The connected account has no valid member ID." }
             OnlineAccount(
                 accessToken = token,
+                refreshToken = refreshToken,
                 userId = userId,
                 displayName = user.optString("fullName", user.optString("full_name", "NeaRer member")),
                 username = user.optString("username")
@@ -85,6 +96,22 @@ internal object GiftRushOnlineApi {
     suspend fun getMyAccount(accessToken: String): JSONObject =
         withContext(Dispatchers.IO) {
             request("/api/auth/me", "GET", token = accessToken)
+        }
+
+    suspend fun requestPasswordReset(email: String): String =
+        withContext(Dispatchers.IO) {
+            val cleanEmail = email.trim()
+            require(cleanEmail.contains("@") && cleanEmail.length <= 254) {
+                "Enter the email address linked to your GiftRush account."
+            }
+            val response = request(
+                "/api/auth/forgot-password",
+                "POST",
+                JSONObject().put("email", cleanEmail)
+            )
+            response.optString("message").ifBlank {
+                "If an account exists for that email, a password reset link has been sent."
+            }
         }
 
     suspend fun getStories(accessToken: String): JSONObject =
@@ -519,6 +546,65 @@ internal object GiftRushOnlineApi {
         token: String? = null
     ): JSONObject {
         require(path.startsWith("/api/") && !path.contains("..")) { "Invalid online service path." }
+        val store = sessionStore
+        val storedSession = store?.readSession()
+        // Once configured, the encrypted store is authoritative. A cleared account
+        // must not keep working through a stale token held by an older screen.
+        val activeToken = if (token.isNullOrBlank()) null else if (store != null) storedSession?.accessToken else token
+        return try {
+            executeRequest(path, method, body, activeToken)
+        } catch (error: GiftRushOnlineException) {
+            if (!GiftRushOnlineSessionPolicy.shouldAttemptRefresh(
+                    statusCode = error.statusCode,
+                    hasBearerToken = !activeToken.isNullOrBlank(),
+                    hasRefreshToken = !storedSession?.refreshToken.isNullOrBlank(),
+                    alreadyRetried = false
+                )
+            ) throw error
+
+            val refreshedToken = try {
+                refreshStoredSession(store, storedSession)
+            } catch (refreshError: Exception) {
+                val refreshStatus = (refreshError as? GiftRushOnlineException)?.statusCode
+                if (GiftRushOnlineSessionPolicy.shouldClearSession(refreshStatus)) store?.clear()
+                throw refreshError
+            } ?: throw error
+
+            executeRequest(path, method, body, refreshedToken)
+        }
+    }
+
+    private fun refreshStoredSession(
+        store: NeaRerOnlineSessionStore?,
+        observedSession: NeaRerOnlineSession?
+    ): String? {
+        if (store == null || observedSession?.refreshToken.isNullOrBlank()) return null
+        synchronized(refreshLock) {
+            val latest = store.readSession() ?: return null
+            // Another request may already have rotated the refresh token.
+            if (latest.accessToken != observedSession.accessToken) return latest.accessToken
+            val response = executeRequest(
+                path = "/api/auth/refresh",
+                method = "POST",
+                body = JSONObject().put("refreshToken", latest.refreshToken),
+                token = null
+            )
+            val accessToken = response.optString("token").trim()
+            val refreshToken = response.optString("refreshToken").trim()
+            require(accessToken.isNotBlank() && refreshToken.isNotBlank()) {
+                "GiftRush did not return a refreshed account session."
+            }
+            store.saveSession(accessToken, refreshToken)
+            return accessToken
+        }
+    }
+
+    private fun executeRequest(
+        path: String,
+        method: String,
+        body: JSONObject? = null,
+        token: String? = null
+    ): JSONObject {
         val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = CONNECT_TIMEOUT_MS

@@ -34,7 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Composable
@@ -45,6 +47,8 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     var token by remember { mutableStateOf(sessionStore.readToken()) }
     var accountLabel by remember { mutableStateOf("Your account") }
     var showLogin by remember { mutableStateOf(false) }
+    var showRecovery by remember { mutableStateOf(false) }
+    var recoveryEmail by remember { mutableStateOf("") }
     var identity by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -70,7 +74,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     LaunchedEffect(onlineMode, token) {
         if (!onlineMode || token.isNullOrBlank()) return@LaunchedEffect
         if (!hasValidatedInternet(context)) {
-            notice = "No internet connection yet. Your account stays saved on this phone."
+            notice = "Turn on mobile data or connect to Wi-Fi. Your account stays saved on this phone."
             return@LaunchedEffect
         }
         busy = true
@@ -131,6 +135,14 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
+            if (onlineMode && token.isNullOrBlank() && !hasValidatedInternet(context)) {
+                Text(
+                    "Turn on mobile data or connect to Wi-Fi for online services. Nearby chats and sharing still work locally.",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+            }
             if (onlineMode && !token.isNullOrBlank()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
@@ -265,6 +277,15 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         singleLine = true,
                         enabled = !busy
                     )
+                    TextButton(
+                        onClick = {
+                            recoveryEmail = identity.takeIf { it.contains("@") }.orEmpty()
+                            showLogin = false
+                            showRecovery = true
+                            notice = ""
+                        },
+                        enabled = !busy
+                    ) { Text("Forgot password?", color = NeaRerPalette.Gold, fontSize = 11.sp) }
                     if (!hasValidatedInternet(context)) {
                         Text("Switch on mobile data or connect to Wi-Fi before signing in.", fontSize = 11.sp, color = NeaRerPalette.Gold)
                     }
@@ -284,7 +305,9 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         scope.launch {
                             try {
                                 val account = GiftRushOnlineApi.login(identity, password)
-                                sessionStore.saveToken(account.accessToken)
+                                withContext(Dispatchers.IO) {
+                                    sessionStore.saveSession(account.accessToken, account.refreshToken)
+                                }
                                 token = account.accessToken
                                 accountLabel = account.username.ifBlank { account.displayName }
                                 password = ""
@@ -302,6 +325,59 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             },
             dismissButton = {
                 TextButton(onClick = { if (!busy) showLogin = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showRecovery) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showRecovery = false },
+            title = { Text("Reset your GiftRush password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(
+                        "Enter the email address on your GiftRush account. If it exists, GiftRush will send a secure reset link. Open that link, finish the reset on the GiftRush website, then return here to sign in.",
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                    OutlinedTextField(
+                        value = recoveryEmail,
+                        onValueChange = { recoveryEmail = it.trim().take(254) },
+                        label = { Text("GiftRush email address") },
+                        singleLine = true,
+                        enabled = !busy
+                    )
+                    if (!hasValidatedInternet(context)) {
+                        Text("Connect to mobile data or Wi-Fi to request a reset link.", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && recoveryEmail.contains("@"),
+                    onClick = {
+                        if (!hasValidatedInternet(context)) {
+                            notice = "Please connect to the internet first."
+                            return@TextButton
+                        }
+                        scope.launch {
+                            busy = true
+                            notice = ""
+                            try {
+                                notice = GiftRushOnlineApi.requestPasswordReset(recoveryEmail)
+                                showRecovery = false
+                                showLogin = true
+                            } catch (error: Exception) {
+                                notice = error.message ?: "Could not request a password reset."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                ) { Text(if (busy) "Sending…" else "Send reset link") }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!busy) showRecovery = false }) { Text("Cancel") }
             }
         )
     }

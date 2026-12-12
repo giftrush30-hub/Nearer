@@ -63,6 +63,18 @@ class NeaRerNavigationTest {
     }
 
     @Test
+    fun globalOfflineModeAlwaysKeepsChatsOnNearby() {
+        assertEquals("Nearby", nearerChatsModeForGlobalSetting(onlineMode = false, requestedMode = "Online"))
+        assertEquals("Nearby", nearerChatsModeForGlobalSetting(onlineMode = false, requestedMode = "Nearby"))
+    }
+
+    @Test
+    fun globalOnlineModeAllowsTheChosenChatsRoute() {
+        assertEquals("Online", nearerChatsModeForGlobalSetting(onlineMode = true, requestedMode = "Online"))
+        assertEquals("Nearby", nearerChatsModeForGlobalSetting(onlineMode = true, requestedMode = "Nearby"))
+    }
+
+    @Test
     fun homeIsTheDefaultDestinationAfterOnboarding() {
         assertEquals("home", NeaRerNavigation.defaultDestinationId)
         assertTrue(NeaRerNavigation.destinations.any { it.id == NeaRerNavigation.defaultDestinationId })

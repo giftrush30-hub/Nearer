@@ -5672,6 +5672,7 @@ private fun NeaRerHome(
     var activeChatsMode by remember { mutableStateOf(if (onlineMode) "Online" else "Nearby") }
     LaunchedEffect(onlineMode) {
         if (!onlineMode) {
+            activeChatsMode = nearerChatsModeForGlobalSetting(onlineMode, "Nearby")
             selectedOnlineConversationId = null
             showOnlineNewChat = false
         }
@@ -6327,7 +6328,7 @@ private fun NeaRerHome(
             if (selectedTab == "Chats") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ChatsModeSwitcher(
-                        onlineSelected = activeChatsMode == "Online",
+                        onlineSelected = onlineMode && activeChatsMode == "Online",
                         onSelectNearby = {
                             activeChatsMode = "Nearby"
                             selectedOnlineConversationId = null
@@ -6335,10 +6336,16 @@ private fun NeaRerHome(
                             onSelectMeshRecipient(null)
                         },
                         onSelectOnline = {
-                            activeChatsMode = "Online"
+                            activeChatsMode = nearerChatsModeForGlobalSetting(onlineMode, "Online")
                             onSelectMeshRecipient(null)
                         }
                     )
+                    if (!onlineMode) {
+                        Text(
+                            "Switch to Online on Home to use GiftRush chats. Nearby chat stays available.",
+                            color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+                        )
+                    }
                     if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && activeChatsMode == "Online") {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
