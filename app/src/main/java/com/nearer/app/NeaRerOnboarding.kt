@@ -58,6 +58,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -219,7 +221,7 @@ internal fun NeaRerAvatarBadge(
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-breathing"
-    ) else remember { mutableStateOf(1f) }
+    ) else remember { mutableFloatStateOf(1f) }
     val sway = if (motionEnabled) motion.animateFloat(
         initialValue = -0.35f,
         targetValue = 0.35f,
@@ -229,7 +231,7 @@ internal fun NeaRerAvatarBadge(
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-natural-sway"
-    ) else remember { mutableStateOf(0f) }
+    ) else remember { mutableFloatStateOf(0f) }
     // Tiny changing catchlights keep every portrait subtly attentive without moving the whole face.
     val eyeGlint = if (motionEnabled) motion.animateFloat(
         initialValue = -0.012f,
@@ -240,7 +242,7 @@ internal fun NeaRerAvatarBadge(
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-eye-catchlight"
-    ) else remember { mutableStateOf(0f) }
+    ) else remember { mutableFloatStateOf(0f) }
     val cheekGlow = if (motionEnabled) motion.animateFloat(
         initialValue = 0.035f,
         targetValue = 0.085f,
@@ -250,7 +252,7 @@ internal fun NeaRerAvatarBadge(
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-smile-warmth"
-    ) else remember { mutableStateOf(0.035f) }
+    ) else remember { mutableFloatStateOf(0.035f) }
 
     // A relaxed blink with a long open-eye interval and a quick close/open.
     val blink = if (motionEnabled) motion.animateFloat(
@@ -269,7 +271,7 @@ internal fun NeaRerAvatarBadge(
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
         label = "avatar-natural-blink"
-    ) else remember { mutableStateOf(0f) }
+    ) else remember { mutableFloatStateOf(0f) }
 
     Box(
         modifier = modifier
@@ -639,8 +641,8 @@ internal fun NeaRerOnboarding(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var idCopied by remember { mutableStateOf(false) }
-    var page by remember { mutableStateOf(0) }
-    var questionIndex by remember { mutableStateOf(0) }
+    var page by remember { mutableIntStateOf(0) }
+    var questionIndex by remember { mutableIntStateOf(0) }
     BackHandler(enabled = page > 0) {
         val previous = moveNeaRerOnboardingBack(NeaRerOnboardingPosition(page, questionIndex))
         page = previous.page
