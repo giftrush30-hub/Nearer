@@ -85,6 +85,7 @@ internal fun NeaRerHomeScreen(
             }
         }
         ConnectionModeCard(onlineMode = onlineMode, onModeChange = onOnlineModeChange)
+        if (onlineMode) GiftRushOnlineAccountCard(onlineMode = true)
         FlashHomeCard(onClick = { onOpen("Flash") })
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             HomeActionTile("Chats", "Your messages", "✉", Modifier.weight(1f), "💬") { onOpen("Chats") }
