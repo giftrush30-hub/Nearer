@@ -550,7 +550,7 @@ internal object GiftRushOnlineApi {
         val storedSession = store?.readSession()
         // Once configured, the encrypted store is authoritative. A cleared account
         // must not keep working through a stale token held by an older screen.
-        val activeToken = if (store != null) storedSession?.accessToken else token
+        val activeToken = if (token.isNullOrBlank()) null else if (store != null) storedSession?.accessToken else token
         return try {
             executeRequest(path, method, body, activeToken)
         } catch (error: GiftRushOnlineException) {
