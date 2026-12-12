@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -281,19 +282,9 @@ internal fun NeaRerAvatarBadge(
                 rotationZ = sway.value
             }
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.nearer_avatar_atlas),
-            contentDescription = "${avatar.label} avatar",
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    // One local 4 x 2 portrait atlas; crop a single tile at draw time.
-                    scaleX = 4f
-                    scaleY = 2f
-                    translationX = (1.5f - column) * size.width
-                    translationY = (0.5f - row) * size.height
-                }
+        NeaRerVectorAvatarPortrait(
+            avatar = avatar,
+            modifier = Modifier.fillMaxSize()
         )
         // Lightweight eyelid pass: no extra bitmaps, network calls, or animation library.
         // Coordinates are normalized to the face crop and stay clipped to the portrait.
@@ -351,6 +342,102 @@ internal fun NeaRerAvatarBadge(
                         }
                     }
             )
+        }
+    }
+}
+
+/**
+ * Resolution-independent portrait artwork. Every feature is drawn as vector geometry
+ * at the actual display size, avoiding the soft/pixelated look of the old bitmap atlas.
+ */
+@Composable
+private fun NeaRerVectorAvatarPortrait(
+    avatar: NeaRerAvatarChoice,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        fun p(x: Float, y: Float) = Offset(w * x, h * y)
+        val background = Brush.linearGradient(
+            colors = listOf(avatar.tint.copy(alpha = 0.98f), avatar.tint.copy(alpha = 0.72f), Color(0xFF10233B)),
+            start = p(0f, 0f), end = p(1f, 1f)
+        )
+        drawRect(background)
+        drawCircle(Color.White.copy(alpha = 0.10f), w * 0.43f, p(0.5f, 0.48f))
+        // Neck and shoulders.
+        drawRoundRect(avatar.skin.copy(red = (avatar.skin.red * 0.88f), green = (avatar.skin.green * 0.88f), blue = (avatar.skin.blue * 0.88f)),
+            p(0.405f, 0.665f), Size(w * 0.19f, h * 0.20f), CornerRadius(w * 0.045f))
+        val shirt = Path().apply {
+            moveTo(w * 0.12f, h)
+            quadraticTo(w * 0.16f, h * 0.76f, w * 0.39f, h * 0.78f)
+            lineTo(w * 0.61f, h * 0.78f)
+            quadraticTo(w * 0.84f, h * 0.76f, w * 0.88f, h)
+            close()
+        }
+        drawPath(shirt, Brush.verticalGradient(listOf(avatar.outfit, avatar.outfit.copy(alpha = 0.72f)), 0f, h))
+        // Ears, then face silhouette.
+        drawOval(avatar.skin, p(0.205f, 0.405f), Size(w * 0.13f, h * 0.20f))
+        drawOval(avatar.skin, p(0.665f, 0.405f), Size(w * 0.13f, h * 0.20f))
+        val face = Path().apply {
+            moveTo(w * 0.255f, h * 0.285f)
+            quadraticTo(w * 0.50f, h * 0.16f, w * 0.745f, h * 0.285f)
+            lineTo(w * 0.715f, h * 0.59f)
+            quadraticTo(w * 0.68f, h * 0.755f, w * 0.50f, h * 0.77f)
+            quadraticTo(w * 0.32f, h * 0.755f, w * 0.285f, h * 0.59f)
+            close()
+        }
+        drawPath(face, Brush.linearGradient(listOf(avatar.skin.copy(red = (avatar.skin.red * 1.08f).coerceAtMost(1f)), avatar.skin, avatar.skin.copy(red = (avatar.skin.red * 0.82f))), p(0.25f, 0.25f), p(0.75f, 0.78f)))
+        // Hair silhouette and individual curved locks.
+        val hair = Path().apply {
+            moveTo(w * 0.205f, h * 0.43f)
+            quadraticTo(w * 0.16f, h * 0.13f, w * 0.48f, h * 0.12f)
+            quadraticTo(w * 0.82f, h * 0.10f, w * 0.80f, h * 0.43f)
+            lineTo(w * 0.74f, h * 0.34f)
+            quadraticTo(w * 0.51f, h * 0.23f, w * 0.28f, h * 0.36f)
+            close()
+        }
+        drawPath(hair, Brush.verticalGradient(listOf(avatar.hair.copy(red = (avatar.hair.red * 1.28f).coerceAtMost(1f)), avatar.hair), 0f, h * 0.48f))
+        val lockCount = if (avatar.hairStyle % 2 == 0) 9 else 6
+        for (i in 0 until lockCount) {
+            val x = 0.25f + i * (0.50f / (lockCount - 1))
+            drawLine(avatar.hair.copy(alpha = 0.65f), p(x, 0.19f + (i % 3) * 0.012f), p(x + 0.035f, 0.32f), w * 0.012f)
+        }
+        // Distinct fringe/parting treatments by identity.
+        if (avatar.hairStyle % 4 == 1) {
+            for (i in 0..5) drawLine(avatar.hair, p(0.29f + i * 0.075f, 0.22f), p(0.25f + i * 0.08f, 0.39f), w * 0.018f)
+        } else if (avatar.hairStyle % 4 == 2) {
+            drawOval(avatar.hair, p(0.18f, 0.19f), Size(w * 0.64f, h * 0.18f))
+        } else if (avatar.hairStyle % 4 == 3) {
+            drawCircle(avatar.hair, w * 0.10f, p(0.50f, 0.16f))
+            drawOval(avatar.hair, p(0.22f, 0.12f), Size(w * 0.56f, h * 0.17f))
+        }
+        // Brows and eyes.
+        for (x in listOf(0.365f, 0.635f)) {
+            drawLine(avatar.hair, p(x - 0.065f, 0.405f), p(x + 0.055f, 0.395f), w * 0.018f)
+            drawOval(Color(0xFF2C2020), p(x - 0.042f, 0.438f), Size(w * 0.085f, h * 0.044f))
+            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.012f, p(x - 0.012f, 0.448f))
+        }
+        // Nose, warm cheeks and a clear friendly smile.
+        drawLine(avatar.skin.copy(red = (avatar.skin.red * 0.70f)), p(0.50f, 0.47f), p(0.48f, 0.555f), w * 0.012f)
+        drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.34f, 0.57f))
+        drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.66f, 0.57f))
+        val smile = Path().apply {
+            moveTo(w * 0.385f, h * 0.625f)
+            quadraticTo(w * 0.50f, h * 0.72f, w * 0.615f, h * 0.625f)
+        }
+        drawPath(smile, Color(0xFF713B3A), style = Stroke(width = w * 0.025f))
+        // Optional glasses / headwear details distinguish the selected identities.
+        if (avatar.accessory % 3 == 0) {
+            for (x in listOf(0.365f, 0.635f)) {
+                drawRoundRect(Color(0xFF263344), p(x - 0.09f, 0.414f), Size(w * 0.18f, h * 0.105f), CornerRadius(w * 0.035f), style = Stroke(width = w * 0.014f))
+            }
+            drawLine(Color(0xFF263344), p(0.455f, 0.46f), p(0.545f, 0.46f), w * 0.012f)
+        } else if (avatar.accessory % 3 == 1) {
+            drawCircle(avatar.tint.copy(alpha = 0.95f), w * 0.045f, p(0.76f, 0.23f))
+            drawCircle(Color(0xFFFFD84D), w * 0.018f, p(0.76f, 0.23f))
+        } else {
+            drawLine(Color(0xFFFFD84D), p(0.29f, 0.16f), p(0.71f, 0.16f), w * 0.025f)
         }
     }
 }
