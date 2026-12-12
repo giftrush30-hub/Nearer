@@ -210,7 +210,6 @@ internal fun OnlineChatsScreen(
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text("Create group") }
-                )
             }
             if (conversations.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -231,7 +230,7 @@ internal fun OnlineChatsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(11.dp),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
-                                Surface(shape = RoundedCornerShape(50), color = NeaRerPalette.AccentBlue, modifier = Modifier.padding(0.dp)) {
+                                Surface(shape = RoundedCornerShape(50.dp), color = NeaRerPalette.AccentBlue, modifier = Modifier.padding(0.dp)) {
                                     Text(title.take(1).uppercase(), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp))
                                 }
