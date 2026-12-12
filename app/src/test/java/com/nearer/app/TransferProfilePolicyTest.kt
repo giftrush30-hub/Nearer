@@ -73,4 +73,59 @@ class TransferProfilePolicyTest {
     fun negativeMeasuredLinkRateIsRejected() {
         TransferProfilePolicy.choose(strongPhone, strongPhone, -1L, true)
     }
+
+    @Test
+    fun exactFastThresholdsAreEligibleForTurboWhenLinkIsStableAndFast() {
+        val thresholdPhone = TransferDeviceSnapshot(
+            availableMemoryBytes = 768L * 1024L * 1024L,
+            sustainedWriteBytesPerSecond = 40L * 1024L * 1024L,
+            thermalStatus = 1
+        )
+        assertEquals(
+            TransferProfile.TURBO,
+            TransferProfilePolicy.choose(
+                thresholdPhone, thresholdPhone, 40L * 1024L * 1024L, true
+            )
+        )
+    }
+
+    @Test
+    fun linkJustBelowMinimumStableRateFallsBackToLite() {
+        assertEquals(
+            TransferProfile.LITE,
+            TransferProfilePolicy.choose(
+                strongPhone, strongPhone, 8L * 1024L * 1024L - 1L, true
+            )
+        )
+    }
+
+    @Test
+    fun lowWriteRateOnEitherPhoneForcesLite() {
+        val slowStorage = strongPhone.copy(
+            sustainedWriteBytesPerSecond = 8L * 1024L * 1024L - 1L
+        )
+        assertEquals(
+            TransferProfile.LITE,
+            TransferProfilePolicy.choose(strongPhone, slowStorage, 100L * 1024L * 1024L, true)
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeAvailableMemoryIsRejected() {
+        TransferDeviceSnapshot(
+            availableMemoryBytes = -1L,
+            sustainedWriteBytesPerSecond = 1L,
+            thermalStatus = 0
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unsupportedThermalStatusIsRejected() {
+        TransferDeviceSnapshot(
+            availableMemoryBytes = 1L,
+            sustainedWriteBytesPerSecond = 1L,
+            thermalStatus = 7
+        )
+    }
+
 }
