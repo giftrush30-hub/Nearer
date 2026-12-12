@@ -36,10 +36,12 @@ internal class NeaRerOnlineSessionStore(context: Context) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val encrypted = cipher.doFinal(payload.toByteArray(Charsets.UTF_8))
-        preferences.edit()
-            .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .apply()
+        check(
+            preferences.edit()
+                .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .commit()
+        ) { "Could not save the encrypted GiftRush session." }
     }
 
     fun readSession(): NeaRerOnlineSession? {
@@ -70,7 +72,7 @@ internal class NeaRerOnlineSessionStore(context: Context) {
     fun readToken(): String? = readSession()?.accessToken
 
     fun clear() {
-        preferences.edit().clear().apply()
+        preferences.edit().clear().commit()
     }
 
     private fun getOrCreateKey(): SecretKey {
