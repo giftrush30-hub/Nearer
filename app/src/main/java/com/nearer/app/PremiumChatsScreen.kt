@@ -643,7 +643,9 @@ private fun PremiumChatsInboxScreen(
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
     val onlineToken = remember(context) { NeaRerOnlineSessionStore(context).readToken() }
-    var onlineConversationPreviews by remember { mutableStateOf<List<OnlineConversationPreview>>(emptyList()) }
+    var onlineConversationPreviews by remember(context, onlineToken) {
+        mutableStateOf(if (onlineToken.isNullOrBlank()) emptyList() else UnifiedChatInboxStore.load(context, onlineToken))
+    }
     var onlineInboxNotice by remember { mutableStateOf("") }
     LaunchedEffect(onlineMode, onlineToken) {
         if (onlineToken.isNullOrBlank()) {
@@ -662,6 +664,7 @@ private fun PremiumChatsInboxScreen(
                     val preview = row.optString("giftTitle").ifBlank { "Online conversation" }
                     OnlineConversationPreview(id, title, preview)
                 }
+                UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
                 onlineInboxNotice = ""
             } catch (error: Exception) {
                 onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
