@@ -754,6 +754,7 @@ private fun PremiumChatsInboxScreen(
                     modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable { showNewChatMenu = true }) {
                     Text("＋ New chat", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+                }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
                     DropdownMenuItem(text = { Text("Find someone nearby") }, onClick = { showNewChatMenu = false; onFindNearby() })
                     if (onlineMode) {
