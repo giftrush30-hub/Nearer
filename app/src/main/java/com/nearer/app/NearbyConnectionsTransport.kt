@@ -3384,10 +3384,12 @@ internal object IncomingFilePayloadPolicy {
         if (!authenticatedEndpoints.contains(endpointId) ||
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
             NeaRerIdentity.normalize(peerId) == null) {
+            releaseOutgoingFileSlot()
             listener.onFileStatus("Folder transfers require a securely connected nearby phone.")
             return false
         }
         if (sources.isEmpty() || sources.size > TransferBundleManifest.MAX_ITEMS) {
+            releaseOutgoingFileSlot()
             listener.onFileStatus("Choose a valid set of files for the folder transfer.")
             return false
         }
