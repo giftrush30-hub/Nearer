@@ -3,6 +3,8 @@ package com.nearer.app
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
@@ -49,4 +51,20 @@ class AppSharePackageFilesPolicyTest {
 
         assertNull(AppSharePackageFilesPolicy.readablePackageFiles(missingBase, emptyList()))
     }
+    @Test
+    fun cacheCleanupExpiresOnlyAfterRetentionWindow() {
+        val retention = AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
+        val now = 10L * retention
+
+        assertFalse(AppShareCacheCleanupPolicy.isExpired(now - retention + 1L, now, retention))
+        assertTrue(AppShareCacheCleanupPolicy.isExpired(now - retention, now, retention))
+    }
+
+    @Test
+    fun cacheCleanupKeepsUnknownFutureAndInvalidTimestamps() {
+        assertFalse(AppShareCacheCleanupPolicy.isExpired(0L, 10_000L, 1_000L))
+        assertFalse(AppShareCacheCleanupPolicy.isExpired(11_000L, 10_000L, 1_000L))
+        assertFalse(AppShareCacheCleanupPolicy.isExpired(1_000L, 10_000L, 0L))
+    }
+
 }
