@@ -313,6 +313,8 @@ class MainActivity : ComponentActivity() {
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = hybridConnectedStableId?.takeIf { it in meshRecipients.keys }
                     }
+                    // Retry only messages saved for the exact stable identity whose route appeared.
+                    recipients.forEach { recipient -> sendPendingChatMessages(recipient.peerId) }
                 }
             }
             override fun onFoundProfile(id: String, name: String, stableId: String, avatarId: String) {
@@ -430,6 +432,7 @@ class MainActivity : ComponentActivity() {
                     if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId, includePhone = false)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
+                    sendPendingChatMessages(stableId)
                     resumeLudoAfterReconnect(canonicalName, stableId)
                     connectionMessage = "Connected securely nearby."
                     approvalMessage = "You are connected."
@@ -3150,6 +3153,31 @@ class MainActivity : ComponentActivity() {
             return
         }
         val meshRecipient = targetPeerId?.let { meshRecipients[it] }
+        // Saved conversations remain writable while their person is out of range.
+        // Queue against that stable identity only; never reroute to another peer.
+        if (meshRecipient == null && !targetPeerId.isNullOrBlank() &&
+            targetPeerId != hybridConnectedStableId
+        ) {
+            val savedPerson = NeaRerPeopleDirectory.find(this, targetPeerId)
+            if (savedPerson != null) {
+                chatMessages.add(ChatMessage(
+                    id, body, outgoing = true, delivery = "Queued",
+                    conversationId = savedPerson.peerId,
+                    conversationName = savedPerson.displayName,
+                    replyToMessageId = replyQuote?.messageId,
+                    replyToPreview = replyQuote?.preview,
+                    replyToSender = replyQuote?.sender
+                ))
+                if (!persistMessages()) {
+                    chatMessages.removeAll { it.id == id }
+                    chatNotice = "NeaRer could not save this message on your phone. It was not queued."
+                    return
+                }
+                trimChatMessages()
+                chatNotice = "Saved for " + savedPerson.displayName + ". NeaRer will retry when that same person reconnects."
+                return
+            }
+        }
         if (meshRecipient != null) {
             chatMessages.add(ChatMessage(
                 id, body, outgoing = true, delivery = "Sending…",
@@ -3231,6 +3259,47 @@ class MainActivity : ComponentActivity() {
 
     }
 
+
+    /**
+     * Retries locally queued one-to-one messages when a secure route to the same
+     * stable NeaRer identity becomes available. The original message ID is reused
+     * so the receiver's existing duplicate suppression remains effective.
+     */
+    private fun sendPendingChatMessages(peerId: String) {
+        val stablePeerId = NeaRerIdentity.normalize(peerId) ?: return
+        if (chatHistoryRestorePending) return
+        val pending = ChatOutboxPolicy.pendingMessages(chatMessages.toList(), stablePeerId)
+        pending.forEach { queued ->
+            val index = chatMessages.indexOfFirst { it.id == queued.id }
+            if (index < 0) return@forEach
+            val before = chatMessages[index]
+            chatMessages[index] = before.copy(delivery = "Sending…")
+            if (!persistMessages()) {
+                chatMessages[index] = before
+                chatNotice = "A saved message is waiting. NeaRer could not update its retry state yet."
+                return
+            }
+            val quote = if (before.replyToMessageId != null) {
+                ChatReplyPolicy.createQuote(
+                    before, stablePeerId,
+                    if (before.outgoing) displayName else before.conversationName
+                )
+            } else null
+            val meshRecipient = meshRecipients[stablePeerId]
+            var sent = meshRecipient != null &&
+                messagingGateway?.sendMesh(stablePeerId, before.body, before.id, quote) == true
+            if (!sent && stablePeerId == hybridConnectedStableId && !hybridConnectedEndpoint.isNullOrBlank()) {
+                sent = messagingGateway?.sendDirect(before.body, before.id, hybridConnectedEndpoint!!, quote) == true
+            }
+            if (!sent) {
+                val currentIndex = chatMessages.indexOfFirst { it.id == before.id }
+                if (currentIndex >= 0) chatMessages[currentIndex] = before.copy(delivery = "Queued")
+                persistMessages()
+            } else {
+                chatNotice = "Retrying a saved message to " + before.conversationName + " over the secure nearby link."
+            }
+        }
+    }
 
     private fun persistCommunityData(): Boolean {
         if (communityRestorePending) {
