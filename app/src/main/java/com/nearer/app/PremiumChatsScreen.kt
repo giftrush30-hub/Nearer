@@ -104,6 +104,7 @@ internal fun PremiumChatsScreen(
     onSendVoiceNote: (Uri) -> Unit,
     onlineMode: Boolean = false,
     onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
+    onStartOnlineChat: () -> Unit = {},
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
         onBackToInbox()
@@ -122,6 +123,7 @@ internal fun PremiumChatsScreen(
             onSelectConversation = onSelectMeshRecipient,
             onlineMode = onlineMode,
             onSelectOnlineConversation = onSelectOnlineConversation,
+            onStartOnlineChat = onStartOnlineChat,
             onFindNearby = onFindNearby
         )
         return
@@ -597,6 +599,7 @@ private fun PremiumChatsInboxScreen(
     onSelectConversation: (String) -> Unit,
     onlineMode: Boolean,
     onSelectOnlineConversation: (String, String) -> Unit,
+    onStartOnlineChat: () -> Unit,
     onFindNearby: () -> Unit
 ) {
     val latestMessages = messages
@@ -647,6 +650,7 @@ private fun PremiumChatsInboxScreen(
     var mutedIds by remember { mutableStateOf(inboxPreferences.mutedConversationIds()) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
     var showContactRequests by remember { mutableStateOf(false) }
+    var showNewChatMenu by remember { mutableStateOf(false) }
 
     // Inbox Back dismisses row actions first, then clears temporary search/filter state.
     BackHandler(enabled = expandedConversationActions != null || searchQuery.isNotBlank() || selectedFilter != "All") {
@@ -730,8 +734,22 @@ private fun PremiumChatsInboxScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Chats", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("＋ New chat", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onFindNearby).padding(horizontal = 10.dp, vertical = 8.dp))
+            Box {
+                Text("＋ New chat", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable { showNewChatMenu = true }.padding(horizontal = 10.dp, vertical = 8.dp))
+                DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Find someone nearby") },
+                        onClick = { showNewChatMenu = false; onFindNearby() }
+                    )
+                    if (onlineMode) {
+                        DropdownMenuItem(
+                            text = { Text("Find an online member") },
+                            onClick = { showNewChatMenu = false; onStartOnlineChat() }
+                        )
+                    }
+                }
+            }
         }
 
         if (contactRequests.isNotEmpty()) {
