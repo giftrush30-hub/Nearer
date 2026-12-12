@@ -46,6 +46,13 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal fun NeaRerChatBubbleShape(outgoing: Boolean): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(
+    topStart = 17.dp,
+    topEnd = 17.dp,
+    bottomStart = if (outgoing) 17.dp else 5.dp,
+    bottomEnd = if (outgoing) 5.dp else 17.dp
+)
+
 private data class OnlineChatMessage(
     val id: String,
     val sender: String,
@@ -399,11 +406,7 @@ internal fun OnlineChatsScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(0.88f),
                             color = if (message.mine) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
-                            shape = RoundedCornerShape(
-                                topStart = 17.dp, topEnd = 17.dp,
-                                bottomEnd = if (message.mine) 5.dp else 17.dp,
-                                bottomStart = if (message.mine) 17.dp else 5.dp
-                            )
+                            shape = NeaRerChatBubbleShape(message.mine)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -644,24 +647,83 @@ internal fun ChatsModeSwitcher(
     onSelectNearby: () -> Unit,
     onSelectOnline: () -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        listOf("Nearby" to !onlineSelected, "Online" to onlineSelected).forEach { (label, selected) ->
+    val nearbySelected = !onlineSelected
+    val nearbyFill by androidx.compose.animation.animateColorAsState(
+        targetValue = if (nearbySelected) NeaRerPalette.Gold.copy(alpha = 0.15f) else NeaRerPalette.Panel,
+        label = "nearby-mode-fill"
+    )
+    val onlineFill by androidx.compose.animation.animateColorAsState(
+        targetValue = if (onlineSelected) NeaRerPalette.Gold.copy(alpha = 0.15f) else NeaRerPalette.Panel,
+        label = "online-mode-fill"
+    )
+    val nearbyText by androidx.compose.animation.animateColorAsState(
+        targetValue = if (nearbySelected) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
+        label = "nearby-mode-text"
+    )
+    val onlineText by androidx.compose.animation.animateColorAsState(
+        targetValue = if (onlineSelected) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
+        label = "online-mode-text"
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = NeaRerPalette.Panel,
+        shape = RoundedCornerShape(17.dp),
+        border = BorderStroke(1.dp, NeaRerPalette.Border)
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Surface(
-                modifier = Modifier.weight(1f).clickable {
-                    if (label == "Nearby") onSelectNearby() else onSelectOnline()
-                },
-                color = if (selected) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
+                modifier = Modifier.weight(1f).clickable(onClick = onSelectNearby),
+                color = nearbyFill,
                 shape = RoundedCornerShape(13.dp),
-                border = BorderStroke(1.dp, if (selected) NeaRerPalette.Gold else NeaRerPalette.Border)
-            ) {
-                Text(
-                    label,
-                    modifier = Modifier.padding(vertical = 10.dp),
-                    color = if (selected) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                border = BorderStroke(
+                    1.dp,
+                    if (nearbySelected) NeaRerPalette.Gold.copy(alpha = 0.48f) else NeaRerPalette.Panel
                 )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("●", color = if (nearbySelected) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                    Text(
+                        "Nearby",
+                        modifier = Modifier.padding(start = 7.dp),
+                        color = nearbyText,
+                        fontSize = 13.sp,
+                        fontWeight = if (nearbySelected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier.weight(1f).clickable(onClick = onSelectOnline),
+                color = onlineFill,
+                shape = RoundedCornerShape(13.dp),
+                border = BorderStroke(
+                    1.dp,
+                    if (onlineSelected) NeaRerPalette.Gold.copy(alpha = 0.48f) else NeaRerPalette.Panel
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("●", color = if (onlineSelected) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 8.sp)
+                    Text(
+                        "Online",
+                        modifier = Modifier.padding(start = 7.dp),
+                        color = onlineText,
+                        fontSize = 13.sp,
+                        fontWeight = if (onlineSelected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
         }
     }
