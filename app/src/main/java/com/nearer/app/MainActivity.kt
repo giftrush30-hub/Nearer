@@ -2358,6 +2358,10 @@ class MainActivity : ComponentActivity() {
             merged.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
             chatHistoryRestorePending = false
             trimChatMessages()
+            // A nearby route can arrive while history is still restoring. Reconcile
+            // the outbox after restore so those early callbacks are not missed.
+            hybridConnectedStableId?.let(::sendPendingChatMessages)
+            meshRecipients.keys.toList().forEach(::sendPendingChatMessages)
         }
     }
 
