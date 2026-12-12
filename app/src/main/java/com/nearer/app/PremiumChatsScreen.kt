@@ -367,20 +367,19 @@ internal fun PremiumChatsScreen(
                                                 lineHeight = 21.sp
                                             )
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                if (message.outgoing || message.editVersion > 0 || message.deletedForEveryone) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    if (message.outgoing || message.deletedForEveryone) {
                                                         Text(
                                                             when {
                                                                 message.deletedForEveryone -> "Deleted"
-                                                                message.outgoing && message.readAt > 0L -> "Read"
-                                                                message.outgoing -> ChatDeliveryLabelPolicy.label(message.delivery)
-                                                                else -> "Edited"
+                                                                message.readAt > 0L -> "Read"
+                                                                else -> ChatDeliveryLabelPolicy.label(message.delivery)
                                                             },
                                                             color = Color(0xFF536174),
                                                             fontSize = 10.sp
                                                         )
-                                                        if (message.editVersion > 0 && !message.deletedForEveryone) Text("Edited", color = Gold, fontSize = 9.sp)
                                                     }
+                                                    if (message.editVersion > 0 && !message.deletedForEveryone) Text("Edited", color = Gold, fontSize = 9.sp)
                                                 }
                                                 Box {
                                                     Text("⋮", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold,
