@@ -103,7 +103,7 @@ internal fun PremiumChatsScreen(
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
     onlineMode: Boolean = false,
-    onSelectOnlineConversation: (String) -> Unit = {},
+    onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
         onBackToInbox()
@@ -596,7 +596,7 @@ private fun PremiumChatsInboxScreen(
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onSelectConversation: (String) -> Unit,
     onlineMode: Boolean,
-    onSelectOnlineConversation: (String) -> Unit,
+    onSelectOnlineConversation: (String, String) -> Unit,
     onFindNearby: () -> Unit
 ) {
     val latestMessages = messages
@@ -986,7 +986,7 @@ private fun PremiumChatsInboxScreen(
                     color = Panel,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth().clickable {
-                        onSelectOnlineConversation(conversation.conversationId)
+                        onSelectOnlineConversation(conversation.conversationId, conversation.displayName)
                     }
                 ) {
                     Row(
@@ -1006,6 +1006,9 @@ private fun PremiumChatsInboxScreen(
                         Text("ONLINE", color = NeaRerPalette.Mint, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+            if (onlineMode && onlineToken.isNullOrBlank()) {
+                Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             if (onlineInboxNotice.isNotBlank()) {
                 Text(onlineInboxNotice, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
