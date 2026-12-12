@@ -3703,7 +3703,10 @@ internal object IncomingFilePayloadPolicy {
             state.receiptTimeout?.let(deliveryHandler::removeCallbacks)
             state.retentionTimeout?.let(deliveryHandler::removeCallbacks)
             state.prepared.close()
-            state.sourceFile.delete()
+            // Cancellation must retire the durable resume journal as well as
+            // its staged source; otherwise a cancelled transfer can reappear
+            // in same-peer recovery after the next process restart.
+            outgoingHyperStore.remove(state.transferId)
         }
         pendingIncomingHyperPayloads.remove(payloadId)?.let { runCatching { it.close() } }
         val activeIncoming = activeIncomingHyperPayloads.remove(payloadId)
