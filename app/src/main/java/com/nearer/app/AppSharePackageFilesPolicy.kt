@@ -15,3 +15,13 @@ internal object AppSharePackageFilesPolicy {
         return (listOf(baseApk) + splitApks).distinctBy { it.absolutePath }
     }
 }
+
+/** Age policy for temporary APK copies prepared solely for Android's share sheet. */
+internal object AppShareCacheCleanupPolicy {
+    const val DEFAULT_RETENTION_MILLIS: Long = 7L * 24L * 60L * 60L * 1000L
+
+    fun isExpired(lastModifiedMillis: Long, nowMillis: Long, retentionMillis: Long): Boolean {
+        if (lastModifiedMillis <= 0L || retentionMillis <= 0L || nowMillis < lastModifiedMillis) return false
+        return nowMillis - lastModifiedMillis >= retentionMillis
+    }
+}
