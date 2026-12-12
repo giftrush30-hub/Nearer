@@ -343,7 +343,7 @@ internal fun PremiumChatsScreen(
                                     horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start
                                 ) {
                                     Surface(
-                                        color = if (message.outgoing) Color(0xFFFFE9A8) else Color.White,
+                                        color = NeaRerChatBubbleColor(message.outgoing),
                                         shape = NeaRerChatBubbleShape(message.outgoing),
                                         modifier = Modifier.fillMaxWidth(0.88f)
                                     ) {
