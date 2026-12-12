@@ -368,11 +368,7 @@ internal fun OnlineChatsScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(0.88f),
                             color = if (message.mine) NeaRerPalette.RaisedPanel else NeaRerPalette.Panel,
-                            shape = RoundedCornerShape(
-                                topStart = 17.dp, topEnd = 17.dp,
-                                bottomEnd = if (message.mine) 5.dp else 17.dp,
-                                bottomStart = if (message.mine) 17.dp else 5.dp
-                            )
+                            shape = NeaRerChatBubbleShape(message.mine)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
