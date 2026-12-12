@@ -11,19 +11,19 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class FileCentreMediaCollectionPolicyTest {
     @Test
-    @Config(sdk = [28])
-    fun olderAndroidUsesSupportedExternalCollections() {
+    @Config(sdk = [26])
+    fun minimumSupportedAndroidUsesSupportedExternalCollections() {
         assertEquals(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            AndroidFileCatalog.mediaCollectionUri(FileCentreCategory.PICTURES, 28)
+            AndroidFileCatalog.mediaCollectionUri(FileCentreCategory.PICTURES, 26)
         )
         assertEquals(
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-            AndroidFileCatalog.mediaCollectionUri(FileCentreCategory.VIDEOS, 28)
+            AndroidFileCatalog.mediaCollectionUri(FileCentreCategory.VIDEOS, 26)
         )
         assertEquals(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            AndroidFileCatalog.mediaCollectionUri(FileCentreCategory.MUSIC, 28)
+            AndroidFileCatalog.mediaCollectionUri(FileCentreCategory.MUSIC, 26)
         )
     }
 
