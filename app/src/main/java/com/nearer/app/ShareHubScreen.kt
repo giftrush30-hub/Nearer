@@ -1024,8 +1024,11 @@ private fun ShareLiveSpeedPanel(
         while (history.size > 32) history.removeAt(0)
     }
     val remaining = (totalBytes - transferredBytes).coerceAtLeast(0L)
-    val etaSeconds = if (currentBytesPerSecond > 0L && totalBytes > 0L) {
-        (remaining / currentBytesPerSecond).coerceAtLeast(0L)
+    // Prefer the rolling average for a calmer ETA; fall back to the live rate
+    // during the first samples when no average has been established.
+    val etaRate = averageBytesPerSecond.takeIf { it > 0L } ?: currentBytesPerSecond
+    val etaSeconds = if (etaRate > 0L && totalBytes > 0L) {
+        (remaining / etaRate).coerceAtLeast(0L)
     } else -1L
     val timeLabel = when {
         etaSeconds < 0L -> "Calculating…"
@@ -1044,14 +1047,23 @@ private fun ShareLiveSpeedPanel(
                     Text("LIVE TRANSFER SPEED", color = ShareGold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
-                            if (currentBytesPerSecond >= 1_000_000L) String.format(java.util.Locale.US, "%.2f", currentBytesPerSecond / 1_000_000.0)
-                            else if (currentBytesPerSecond >= 1_000L) String.format(java.util.Locale.US, "%.0f", currentBytesPerSecond / 1_000.0)
-                            else "0",
+                            when {
+                                currentBytesPerSecond >= 1_000_000L -> String.format(java.util.Locale.US, "%.2f", currentBytesPerSecond / 1_000_000.0)
+                                currentBytesPerSecond >= 1_000L -> String.format(java.util.Locale.US, "%.0f", currentBytesPerSecond / 1_000.0)
+                                else -> currentBytesPerSecond.coerceAtLeast(0L).toString()
+                            },
                             color = if (incoming) ShareMint else ShareGold,
                             fontSize = 29.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
-                        Text(if (currentBytesPerSecond >= 1_000_000L) "MB/s" else if (currentBytesPerSecond >= 1_000L) "KB/s" else "MB/s", color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            when {
+                                currentBytesPerSecond >= 1_000_000L -> "MB/s"
+                                currentBytesPerSecond >= 1_000L -> "KB/s"
+                                else -> "B/s"
+                            },
+                            color = ShareWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                        )
                     }
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
