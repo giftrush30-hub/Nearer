@@ -1,7 +1,5 @@
 package com.nearer.app
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -78,12 +76,13 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                 ) { Text("Invite", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 TextButton(
                     onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer official releases", NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL))
-                        Toast.makeText(context, "Official NeaRer link copied.", Toast.LENGTH_SHORT).show()
+                        val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, NeaRerInvitationPolicy.invitationText())
+                        runCatching { context.startActivity(Intent.createChooser(intent, "Share NeaRer link")) }
+                            .onFailure { Toast.makeText(context, "No sharing app is available right now.", Toast.LENGTH_SHORT).show() }
                     },
                     modifier = Modifier.weight(1f)
-                ) { Text("Copy link", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text("Share link", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             }
             if (onSendApk != null) {
                 Button(
@@ -91,7 +90,7 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Gold)
-                ) { Text("Open Share to send the NeaRer APK  →", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text("Share APK in Share  →", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             }
         }
     }
