@@ -62,11 +62,10 @@ class AppShareCatalog(context: Context) {
         val base = app.sourceDir?.let(::File) ?: return null
         if (!base.isFile || !base.canRead()) return null
 
-        val splitPaths = app.splitSourceDirs.orEmpty()
-        val files = (listOf(base) + splitPaths.map(::File))
-            .distinctBy { it.absolutePath }
-            .filter { it.isFile && it.canRead() }
-        if (files.isEmpty() || files.firstOrNull() != base) return null
+        val splitFiles = app.splitSourceDirs.orEmpty().map(::File)
+        // Never silently drop a missing/unreadable split APK. Doing so would
+        // create a ZIP that looks shareable but cannot reproduce the installed app.
+        val files = AppSharePackageFilesPolicy.readablePackageFiles(base, splitFiles) ?: return null
 
         val packageInfo = try {
             @Suppress("DEPRECATION")
