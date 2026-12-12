@@ -152,7 +152,7 @@ private fun DrawShareConnectionRadar(
     }
 }
 
-private enum class ShareAdvancedTool { FOLDERS, NEARER, COMPUTER, APPS }
+private enum class ShareAdvancedTool { FOLDERS, COMPUTER, APPS }
 
 @Composable
 internal fun NeaRerShareHub(
@@ -170,7 +170,6 @@ internal fun NeaRerShareHub(
     onLoadApps: () -> Unit,
     onShareApps: (List<String>) -> Unit,
     onShareAppsToAnyPhone: (List<String>) -> Unit,
-    onShareNeaRerViaHotspot: () -> Unit,
     openSendSession: OpenSendSession?,
     openSendNotice: String,
     onPickOpenSendFiles: () -> Unit,
@@ -660,7 +659,6 @@ internal fun NeaRerShareHub(
                     Text(
                         when (selectedAdvancedTool) {
                             ShareAdvancedTool.FOLDERS -> "FOLDERS"
-                            ShareAdvancedTool.NEARER -> "NEARER"
                             ShareAdvancedTool.COMPUTER -> "COMPUTER"
                             ShareAdvancedTool.APPS -> "APPS"
                             null -> ""
