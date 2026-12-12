@@ -7482,12 +7482,13 @@ private fun GamesLandingScreen(
     }
 }
 
-private data class CommunityGroup(
+internal data class CommunityGroup(
     val code: String,
     val name: String,
     val members: List<String>,
     val ownerPeerId: String = "",
-    val memberPeerIds: List<String> = emptyList()
+    val memberPeerIds: List<String> = emptyList(),
+    val adminPeerIds: List<String> = emptyList()
 )
 private data class CommunityChatMessage(
     val id: String,
