@@ -658,6 +658,11 @@ class MainActivity : ComponentActivity() {
             }
             override fun onMessageStatus(messageId: String, status: String) {
                 runOnUiThread {
+                    // Release the in-flight guard when the transport reports a state
+                    // transition; a queued/failed message can then retry on the next route.
+                    if (status != "Sending…" && status != "Sending...") {
+                        chatOutboxInFlight.remove(messageId)
+                    }
                     val index = chatMessages.indexOfFirst { it.id == messageId }
                     if (index >= 0) {
                         chatMessages[index] = chatMessages[index].copy(delivery = status)
