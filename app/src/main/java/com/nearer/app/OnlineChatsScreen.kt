@@ -300,7 +300,7 @@ internal fun OnlineChatsScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                Surface(shape = RoundedCornerShape(50), color = NeaRerPalette.AccentBlue) {
+                Surface(shape = RoundedCornerShape(50.dp), color = NeaRerPalette.AccentBlue) {
                     Text(selectedConversationTitle.take(1).uppercase(), color = NeaRerPalette.TextPrimary,
                         fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
                 }
