@@ -3319,7 +3319,39 @@ internal object IncomingFilePayloadPolicy {
         client.sendPayload(endpointId, Payload.fromBytes(message.toString().toByteArray(Charsets.UTF_8)))
     }
 
+    /**
+     * Keep independent outgoing file payloads within the local phone's safe
+     * memory/thermal window. This is a conservative admission limit, not a
+     * promise of higher radio throughput.
+     */
+    private fun canStartOutgoingFile(): Boolean {
+        val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val memory = android.app.ActivityManager.MemoryInfo()
+        activityManager?.getMemoryInfo(memory)
+        val thermalStatus = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            (appContext.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.currentThermalStatus ?: 0
+        } else 0
+        val limit = TransferConcurrencyPolicy.maxParallelFiles(
+            availableMemoryBytes = memory.availMem,
+            lowMemory = memory.lowMemory,
+            lowRamDevice = activityManager?.isLowRamDevice == true,
+            thermalStatus = thermalStatus
+        )
+        val active = outgoingFiles.size + outgoingHyperStreams.size + preparingHyperStreams.size
+        if (active >= limit) {
+            listener.onFileStatus(
+                if (limit == TransferConcurrencyPolicy.CONSTRAINED_WINDOW)
+                    "NeaRer is protecting this phone's memory or temperature. Finish the current transfer before starting another."
+                else
+                    "Two file transfers are already active. Finish one before starting another."
+            )
+            return false
+        }
+        return true
+    }
+
     fun sendFile(endpointId: String, uri: Uri, displayName: String): Long? {
+        if (!canStartOutgoingFile()) return null
         val knownPeer = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (streamCapablePeers.contains(knownPeer)) {
             val streamId = sendHyperTransferStream(endpointId, uri, displayName)
@@ -3330,6 +3362,7 @@ internal object IncomingFilePayloadPolicy {
 
     /** Send a selected group of files/folders as one verified transfer. */
     fun sendBundle(endpointId: String, bundleName: String, sources: List<NearbyBundleSource>): Boolean {
+        if (!canStartOutgoingFile()) return false
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (!authenticatedEndpoints.contains(endpointId) ||
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
