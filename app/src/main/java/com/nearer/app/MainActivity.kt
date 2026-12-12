@@ -5662,7 +5662,13 @@ private fun NeaRerHome(
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     var selectedOnlineConversationId by remember { mutableStateOf<String?>(null) }
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
-    LaunchedEffect(onlineMode) { if (!onlineMode) selectedOnlineConversationId = null }
+    var showOnlineNewChat by remember { mutableStateOf(false) }
+    LaunchedEffect(onlineMode) {
+        if (!onlineMode) {
+            selectedOnlineConversationId = null
+            showOnlineNewChat = false
+        }
+    }
     val primaryNavigationTabs = remember { NeaRerNavigation.destinations.map { it.label }.toSet() }
     val departmentBackStack = remember { mutableStateListOf<String>() }
     var lastObservedTab by remember { mutableStateOf(selectedTab) }
@@ -6523,13 +6529,17 @@ private fun NeaRerHome(
 
             if (selectedTab == "Chats") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (selectedOnlineConversationId != null && onlineMode) {
+                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode) {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
                             onNearbyChats = { selectedTab = "Nearby" },
                             initialConversationId = selectedOnlineConversationId,
                             initialConversationTitle = selectedOnlineConversationTitle,
-                            onBackToInbox = { selectedOnlineConversationId = null }
+                            newChatOnly = showOnlineNewChat,
+                            onBackToInbox = {
+                                selectedOnlineConversationId = null
+                                showOnlineNewChat = false
+                            }
                         )
                     } else {
                         PremiumChatsScreen(
@@ -6537,6 +6547,7 @@ private fun NeaRerHome(
                             selectedMeshRecipientId = selectedMeshRecipientId,
                             onSelectMeshRecipient = { peerId ->
                                 selectedOnlineConversationId = null
+                                showOnlineNewChat = false
                                 onSelectMeshRecipient(peerId)
                             },
                             connectedPeerStableId = connectedPeerStableId,
@@ -6576,8 +6587,14 @@ private fun NeaRerHome(
                             onlineMode = onlineMode,
                             onSelectOnlineConversation = { conversationId, title ->
                                 onSelectMeshRecipient(null)
+                                showOnlineNewChat = false
                                 selectedOnlineConversationId = conversationId
                                 selectedOnlineConversationTitle = title
+                            },
+                            onStartOnlineChat = {
+                                onSelectMeshRecipient(null)
+                                selectedOnlineConversationId = null
+                                showOnlineNewChat = true
                             }
                         )
                     }
