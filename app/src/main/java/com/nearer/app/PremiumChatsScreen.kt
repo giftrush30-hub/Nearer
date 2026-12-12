@@ -515,40 +515,28 @@ internal fun PremiumChatsScreen(
                                 }
                             }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = draft,
-                                onValueChange = onDraftChange,
-                                modifier = Modifier.weight(1f),
-                                placeholder = { Text("Write a message…", color = Muted, fontSize = 14.sp) },
-                                shape = RoundedCornerShape(18.dp),
-                                singleLine = true
-                            )
-                            Button(
-                                onClick = {
-                                    if (draft.isNotBlank()) {
-                                        val target = editingMessage
-                                        if (target != null) {
-                                            if (onEditMessage(target.id, draft)) {
-                                                editingMessage = null
-                                                onDraftChange("")
-                                            }
-                                        } else {
-                                            onSendMessage(draft, replyingTo)
-                                            replyingTo = null
+                        NeaRerChatComposer(
+                            value = draft,
+                            onValueChange = onDraftChange,
+                            enabled = chatAvailable,
+                            sendEnabled = draft.isNotBlank() && (editingMessage == null || draft.trim() != editingMessage?.body),
+                            sendLabel = if (editingMessage != null) "Save" else "Send",
+                            placeholder = "Write a message…",
+                            onSend = {
+                                if (draft.isNotBlank()) {
+                                    val target = editingMessage
+                                    if (target != null) {
+                                        if (onEditMessage(target.id, draft)) {
+                                            editingMessage = null
+                                            onDraftChange("")
                                         }
+                                    } else {
+                                        onSendMessage(draft, replyingTo)
+                                        replyingTo = null
                                     }
-                                },
-                                enabled = draft.isNotBlank() && (editingMessage == null || draft.trim() != editingMessage?.body),
-                                modifier = Modifier.height(56.dp),
-                                shape = RoundedCornerShape(17.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
-                            ) { Text(if (editingMessage != null) "Save" else "Send", fontWeight = FontWeight.Bold) }
-                        }
+                                }
+                            }
+                        )
                     } else {
                         Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(14.dp)) {
                             Text("Offline · reconnect to send a new message", color = Muted, fontSize = 11.sp,
