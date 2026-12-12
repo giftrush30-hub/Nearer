@@ -3201,9 +3201,9 @@ class MainActivity : ComponentActivity() {
             }
             if (!sent) {
                 val index = chatMessages.indexOfFirst { it.id == id }
-                if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Failed")
+                if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Queued")
                 persistMessages()
-                chatNotice = "No working secure route to ${meshRecipient.displayName}. The message was not delivered."
+                chatNotice = "No working secure route to ${meshRecipient.displayName}. Your message is saved and will retry when the route is ready."
                 return
             }
             chatNotice = if (meshRecipient.isDirect) {
@@ -3242,9 +3242,9 @@ class MainActivity : ComponentActivity() {
             trimChatMessages()
             if (messagingGateway?.sendDirect(body, id, targetEndpoint, replyQuote) != true) {
                 val index = chatMessages.indexOfFirst { it.id == id }
-                if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Failed")
+                if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Queued")
                 persistMessages()
-                chatNotice = "Message could not be sent. Check the nearby connection."
+                chatNotice = "Connection interrupted. Your message is saved and will retry when this person reconnects."
                 return
             }
             chatNotice = "Sent over the offline link • waiting for the recipient's NeaRer app to acknowledge it."
