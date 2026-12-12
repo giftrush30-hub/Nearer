@@ -227,7 +227,6 @@ internal fun NeaRerShareHub(
         apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
     }
     val selectedApps = apps.filter { it.packageName in selected }
-    val canSendToAnyAndroidPhone = selectedApps.isNotEmpty() && selectedApps.all { it.packageFiles.size == 1 }
     val ownNeaRerApp = apps.firstOrNull { it.packageName == ownPackageName }
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
@@ -745,24 +744,21 @@ internal fun NeaRerShareHub(
                     Surface(shape = RoundedCornerShape(17.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("YOUR APP", color = ShareGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                            Text(if (ownNeaRerSingleApk) "NeaRer is ready to travel." else "Share every part of NeaRer safely.", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("NeaRer is ready to share.", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                if (ownNeaRerSingleApk) "Send the APK using Bluetooth or Quick Share. The receiving Android phone can install it without having NeaRer first."
-                                else "This installed copy contains split APK parts. Send the complete verified package to another NeaRer phone; a universal single-file APK is needed for phones without NeaRer.",
+                                if (ownNeaRerSingleApk) "Send the installable APK by Bluetooth or Quick Share, or attach it in WhatsApp and other social apps."
+                                else "This installed copy has multiple APK parts. NeaRer keeps every part together in one ZIP bundle for Bluetooth, Quick Share, WhatsApp and other sharing apps.",
                                 color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp
                             )
                             Button(
-                                onClick = {
-                                    if (ownNeaRerSingleApk) onShareAppsToAnyPhone(listOf(ownNeaRerApp.packageName))
-                                    else onShareApps(listOf(ownNeaRerApp.packageName))
-                                },
+                                onClick = { onShareAppsToAnyPhone(listOf(ownNeaRerApp.packageName)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
                             ) {
                                 Text(
-                                    if (ownNeaRerSingleApk) "Share NeaRer by Bluetooth / Quick Share"
-                                    else "Share NeaRer to another NeaRer phone",
+                                    if (ownNeaRerSingleApk) "Share NeaRer APK"
+                                    else "Share NeaRer app bundle",
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -819,19 +815,19 @@ internal fun NeaRerShareHub(
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
                     ) { Text("Send selected apps", fontWeight = FontWeight.Bold) }
                     if (selectedApps.any { it.packageFiles.size > 1 }) {
-                        Text("Some apps come in several parts. NeaRer keeps those parts together. A phone without NeaRer can receive only apps that come as one file.", color = ShareGold, fontSize = 10.sp, lineHeight = 15.sp)
+                        Text("Some apps contain several APK parts. NeaRer keeps them together for NeaRer-to-NeaRer transfer; for Bluetooth or social apps, it prepares one ZIP bundle. A compatible split-APK installer may be needed on the receiving phone.", color = ShareGold, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                     Button(
                         onClick = { onShareAppsToAnyPhone(selected.toList()) },
-                        enabled = canSendToAnyAndroidPhone,
+                        enabled = selectedApps.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                    ) { Text("Share single-file apps with Android phones", fontWeight = FontWeight.Bold) }
+                    ) { Text("Share selected apps by Bluetooth / WhatsApp", fontWeight = FontWeight.Bold) }
                 }
                 Text("NeaRer reads app names on this phone to make the list. The list stays here unless you choose an app to share. App accounts, chats, passwords and private data are never copied.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
                 if (appNotice.isNotBlank()) Text(appNotice, color = ShareMuted, fontSize = 11.sp)
-                Text("A phone without NeaRer can receive apps that come as one file. Apps with several parts need NeaRer on the receiving phone. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Choose Bluetooth or Quick Share for a nearby phone, or WhatsApp and another social app to attach the APK/ZIP. A split-app ZIP may need a compatible installer. Android always asks before installing; app accounts and private data are not included.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
                 }
