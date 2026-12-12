@@ -1314,42 +1314,45 @@ internal fun FileCentreScreen(
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val columnCount = (maxWidth / 156.dp).toInt().coerceIn(2, 4)
-                visible.take(displayLimit).chunked(columnCount).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        rowItems.forEach { item ->
-                            Box(modifier = Modifier.weight(1f)) {
-                                FileCentreTile(
-                                    item = item,
-                                    selected = item.id in selected,
-                                    favourite = item.id in favouriteIds,
-                                    onToggleFavourite = { toggleFavourite(item.id) },
-                                    context = context,
-                                    onClick = {
-                                        if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
-                                            if (item.id in selected) {
-                                                selected.remove(item.id)
-                                                notice = "${item.name} removed from your basket."
-                                            } else {
-                                                selected.add(item.id)
+                // BoxWithConstraints is a Box: its direct children overlap.
+                // Put every file row in a Column so the grid grows vertically.
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    visible.take(displayLimit).chunked(columnCount).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            rowItems.forEach { item ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    FileCentreTile(
+                                        item = item,
+                                        selected = item.id in selected,
+                                        favourite = item.id in favouriteIds,
+                                        onToggleFavourite = { toggleFavourite(item.id) },
+                                        context = context,
+                                        onClick = {
+                                            if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
+                                                if (item.id in selected) {
+                                                    selected.remove(item.id)
+                                                    notice = "${item.name} removed from your basket."
+                                                } else {
+                                                    selected.add(item.id)
+                                                    markRecent(item.id)
+                                                    notice = "${item.name} added. Its app files will be prepared when you send."
+                                                }
+                                            } else if (item.uri != null || item.contactId != null) {
                                                 markRecent(item.id)
-                                                notice = "${item.name} added. Its app files will be prepared when you send."
+                                                if (item.id in selected) selected.remove(item.id) else selected.add(item.id)
                                             }
-                                        } else if (item.uri != null || item.contactId != null) {
-                                            markRecent(item.id)
-                                            if (item.id in selected) selected.remove(item.id) else selected.add(item.id)
                                         }
-                                    }
-                                )
+                                    )
+                                }
+                            }
+                            repeat(columnCount - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
-                        repeat(columnCount - rowItems.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
                     }
-                    Spacer(modifier = Modifier.height(9.dp))
                 }
             }
         } else {
