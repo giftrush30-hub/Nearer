@@ -48,7 +48,9 @@ internal class HyperTransferTcpSessionManager(
         @Volatile var source: File? = null,
         @Volatile var approved: Boolean = false,
         val started: AtomicBoolean = AtomicBoolean(false),
-        @Volatile var cancellation: WifiDirectTcpTransferEngine.Cancellation? = null
+        // Create the cancellation token with the state, not when the worker starts.
+        // This closes the race where cancel() ran while the task was still queued.
+        val cancellation: WifiDirectTcpTransferEngine.Cancellation = WifiDirectTcpTransferEngine.Cancellation()
     )
 
     private val appContext = context.applicationContext
@@ -168,7 +170,7 @@ internal class HyperTransferTcpSessionManager(
             incoming.remove(it.offer.transferId, it)
             it
         } ?: return
-        state.cancellation?.cancel()
+        state.cancellation.cancel()
         if (activePayloadId == payloadId) {
             runCatching { activeServer?.close() }
             runCatching { activeSocket?.close() }
@@ -198,14 +200,16 @@ internal class HyperTransferTcpSessionManager(
 
     private fun runTransfer(state: TransferState) {
         var socket: Socket? = null
-        val cancellation = WifiDirectTcpTransferEngine.Cancellation()
-        state.cancellation = cancellation
+        val cancellation = state.cancellation
         try {
+            // A queued worker may start after the user has already cancelled.
+            cancellation.check()
             val direction = if (state.incoming) HyperTransferApprovalLedger.Direction.INCOMING
                 else HyperTransferApprovalLedger.Direction.OUTGOING
             check(consumeApproval(state.endpointId, state.peerId, state.offer, direction)) {
                 "The one-shot file approval is missing, expired, or already used"
             }
+            cancellation.check()
             val link = currentLink() ?: throw IOException("Wi-Fi Direct link is no longer ready")
             val p2p = coordinator() ?: throw IOException("Wi-Fi Direct coordinator is unavailable")
             // A deterministic per-transfer port avoids rebinding the same listening
@@ -215,7 +219,12 @@ internal class HyperTransferTcpSessionManager(
                 val server = p2p.openServerSocket(port)
                 activeServer = server
                 server.soTimeout = 60_000
-                try { server.accept() } finally {
+                try {
+                    // If cancellation happened before the server was published,
+                    // this check prevents entering accept() on an orphaned socket.
+                    cancellation.check()
+                    server.accept()
+                } finally {
                     activeServer = null
                     runCatching { server.close() }
                 }
@@ -224,6 +233,8 @@ internal class HyperTransferTcpSessionManager(
             }
             socket = connectedSocket
             activeSocket = connectedSocket
+            cancellation.attach(connectedSocket)
+            cancellation.check()
             val session = HyperTransferSocketHandshake.authenticate(
                 appContext, connectedSocket, state.offer.transferId, state.peerId,
                 localIsSender = !state.incoming,
@@ -281,7 +292,7 @@ internal class HyperTransferTcpSessionManager(
             )
         } finally {
             activeSocket = null
-            state.cancellation = null
+            cancellation.detach()
             runCatching { socket?.close() }
             if (state.incoming) incoming.remove(state.offer.transferId, state)
             else {
@@ -348,8 +359,8 @@ internal class HyperTransferTcpSessionManager(
     override fun close() {
         if (closed) return
         closed = true
-        outgoing.values.forEach { it.cancellation?.cancel(); it.source?.delete() }
-        incoming.values.forEach { it.cancellation?.cancel() }
+        outgoing.values.forEach { it.cancellation.cancel(); it.source?.delete() }
+        incoming.values.forEach { it.cancellation.cancel() }
         outgoing.clear()
         incoming.clear()
         runCatching { activeServer?.close() }
