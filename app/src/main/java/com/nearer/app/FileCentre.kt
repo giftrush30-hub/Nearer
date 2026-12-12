@@ -33,9 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -983,10 +981,9 @@ internal fun FileCentreScreen(
         }
     }
 
-    // Share is excluded from the activity's parent scroll because it owns its
-    // viewport. Keep the complete file browser scrollable here so the lazy grid
-    // cannot be pushed beyond the visible screen by the controls above it.
-    // The grid retains its bounded height and remains independently scrollable.
+    // Share is excluded from the activity's parent scroll. This screen owns
+    // exactly one vertical scroll surface; grid rows and list rows are ordinary
+    // children, so files, controls and the send basket move together.
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1245,43 +1242,51 @@ internal fun FileCentreScreen(
                 Text(if (search.isBlank()) "Nothing found in this category yet." else "No matches. Try another search.", color = Muted)
             }
         } else if (gridMode) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 148.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp, max = 900.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                items(visible, key = { it.id }) { item ->
-                    FileCentreTile(
-                        item = item,
-                        selected = item.id in selected,
-                        favourite = item.id in favouriteIds,
-                        onToggleFavourite = { toggleFavourite(item.id) },
-                        context = context,
-                        onClick = {
-                            if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
-                                if (item.id in selected) {
-                                    selected.remove(item.id)
-                                    notice = "${item.name} removed from your basket."
-                                } else {
-                                    selected.add(item.id)
-                                    markRecent(item.id)
-                                    notice = "${item.name} added. Its app files will be prepared when you send."
-                                }
-                            } else if (item.uri != null || item.contactId != null) {
-                                markRecent(item.id)
-                                if (item.id in selected) selected.remove(item.id) else selected.add(item.id)
+            // The parent File Centre column is the sole vertical scroll owner.
+            // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val columnCount = (maxWidth / 156.dp).toInt().coerceIn(2, 4)
+                visible.chunked(columnCount).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        rowItems.forEach { item ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                FileCentreTile(
+                                    item = item,
+                                    selected = item.id in selected,
+                                    favourite = item.id in favouriteIds,
+                                    onToggleFavourite = { toggleFavourite(item.id) },
+                                    context = context,
+                                    onClick = {
+                                        if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
+                                            if (item.id in selected) {
+                                                selected.remove(item.id)
+                                                notice = "${item.name} removed from your basket."
+                                            } else {
+                                                selected.add(item.id)
+                                                markRecent(item.id)
+                                                notice = "${item.name} added. Its app files will be prepared when you send."
+                                            }
+                                        } else if (item.uri != null || item.contactId != null) {
+                                            markRecent(item.id)
+                                            if (item.id in selected) selected.remove(item.id) else selected.add(item.id)
+                                        }
+                                    }
+                                )
                             }
                         }
-                    )
+                        repeat(columnCount - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(9.dp))
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 520.dp, max = 900.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                items(visible, key = { it.id }) { item ->
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                visible.forEach { item ->
                     FileCentreRow(
                         item = item,
                         selected = item.id in selected,
