@@ -3339,7 +3339,7 @@ class MainActivity : ComponentActivity() {
         var changed = false
         chatMessages.indices.forEach { index ->
             val message = chatMessages[index]
-            if (message.outgoing && message.conversationId == stablePeerId &&
+            if (message.outgoing && NeaRerIdentity.normalize(message.conversationId) == stablePeerId &&
                 message.delivery in setOf("Sending…", "Sending...")
             ) {
                 chatOutboxInFlight.remove(message.id)
