@@ -64,7 +64,7 @@ class FlashCallScreeningService : CallScreeningService() {
             7 to "Food is ready",
             8 to "Lecturer is coming",
             9 to "I need help",
-            10 to "EMERGENCY — contact me now"
+            10 to "Please call me immediately"
         )
     }
 }
