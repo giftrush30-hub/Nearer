@@ -1,12 +1,9 @@
 package com.nearer.app
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
-import androidx.core.app.NotificationCompat
 
 /** Screens only the sender explicitly trusted by the device owner. */
 class FlashCallScreeningService : CallScreeningService() {
@@ -32,30 +29,17 @@ class FlashCallScreeningService : CallScreeningService() {
         respondToCall(details, CallResponse.Builder().setSilenceCall(true).build())
 
         val now = System.currentTimeMillis()
-        val previous = prefs.getLong(KEY_LAST_CALL, 0L)
-        val count = if (now - previous > BURST_WINDOW_MS) 1
-            else (prefs.getInt(KEY_BURST_COUNT, 0) + 1).coerceAtMost(10)
-        prefs.edit().putInt(KEY_BURST_COUNT, count).putLong(KEY_LAST_CALL, now).apply()
-        publishDecodedBurst(count)
-    }
-
-    private fun publishDecodedBurst(count: Int) {
-        val message = FLASH_CODES[count] ?: return
-        val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "NeaRer Flash", NotificationManager.IMPORTANCE_HIGH)
+        synchronized(FlashBurstStateLock) {
+            val count = FlashBurstPolicy.nextCount(
+                previousCount = prefs.getInt(KEY_BURST_COUNT, 0),
+                previousSignalAtMillis = prefs.getLong(KEY_LAST_CALL, 0L),
+                nowMillis = now,
+                burstWindowMillis = BURST_WINDOW_MS,
+                maxSignals = MAX_BURST_SIGNALS
             )
+            prefs.edit().putInt(KEY_BURST_COUNT, count).putLong(KEY_LAST_CALL, now).apply()
+            FlashBurstAlarmScheduler.schedule(this, now + BURST_WINDOW_MS)
         }
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle("NeaRer Flash • Signal $count/10")
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-            .build()
-        manager.notify(NOTIFICATION_ID, notification)
     }
 
     private fun normalize(value: String) = value.filter(Char::isDigit).takeLast(10)
@@ -69,6 +53,7 @@ class FlashCallScreeningService : CallScreeningService() {
         const val CHANNEL_ID = "nearer_flash_messages"
         const val NOTIFICATION_ID = 7042
         const val BURST_WINDOW_MS = 120_000L
+        const val MAX_BURST_SIGNALS = 10
         val FLASH_CODES = mapOf(
             1 to "Call me when you can",
             2 to "Come outside",
