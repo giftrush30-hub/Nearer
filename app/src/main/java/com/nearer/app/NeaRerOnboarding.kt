@@ -373,10 +373,19 @@ private fun NeaRerVectorAvatarPortrait(
             quadraticTo(w * 0.84f, h * 0.76f, w * 0.88f, h)
             close()
         }
-        drawPath(shirt, Brush.verticalGradient(listOf(avatar.outfit, avatar.outfit.copy(alpha = 0.72f)), 0f, h))
-        // Ears, then face silhouette.
-        drawOval(avatar.skin, p(0.205f, 0.405f), Size(w * 0.13f, h * 0.20f))
-        drawOval(avatar.skin, p(0.665f, 0.405f), Size(w * 0.13f, h * 0.20f))
+        drawPath(shirt, Brush.verticalGradient(listOf(avatar.outfit.copy(red = (avatar.outfit.red * 1.12f).coerceAtMost(1f)), avatar.outfit, avatar.outfit.copy(alpha = 0.78f)), 0f, h))
+        val collar = Path().apply {
+            moveTo(w * 0.39f, h * 0.79f)
+            lineTo(w * 0.50f, h * 0.90f)
+            lineTo(w * 0.61f, h * 0.79f)
+        }
+        drawPath(collar, Color(0xFF10233B).copy(alpha = 0.22f), style = Stroke(w * 0.012f))
+        drawLine(Color.White.copy(alpha = 0.18f), p(0.20f, 0.91f), p(0.80f, 0.91f), w * 0.008f)
+        // Ears with softly shaded inner folds.
+        drawOval(avatar.skin.copy(red = (avatar.skin.red * 0.94f)), p(0.205f, 0.405f), Size(w * 0.13f, h * 0.20f))
+        drawOval(avatar.skin.copy(red = (avatar.skin.red * 0.94f)), p(0.665f, 0.405f), Size(w * 0.13f, h * 0.20f))
+        drawArc(Color(0xFF754D43).copy(alpha = 0.34f), 205f, 130f, false, p(0.225f, 0.445f), Size(w * 0.07f, h * 0.105f), style = Stroke(w * 0.009f))
+        drawArc(Color(0xFF754D43).copy(alpha = 0.34f), 205f, 130f, false, p(0.705f, 0.445f), Size(w * 0.07f, h * 0.105f), style = Stroke(w * 0.009f))
         val face = Path().apply {
             when (avatar.faceShape % 4) {
                 0 -> {
@@ -523,10 +532,16 @@ private fun NeaRerVectorAvatarPortrait(
                 }
                 else -> drawOval(Color(0xFF2C2020), p(x - 0.036f, 0.432f), Size(w * 0.072f, h * 0.055f))
             }
-            drawCircle(Color.White.copy(alpha = 0.92f), w * 0.012f, p(x - 0.012f, 0.448f))
+            drawOval(Color(0xFF76503D), p(x - 0.020f, 0.438f), Size(w * 0.040f, h * 0.044f))
+            drawOval(Color(0xFF17191F), p(x - 0.012f, 0.441f), Size(w * 0.024f, h * 0.036f))
+            drawCircle(Color.White.copy(alpha = 0.96f), w * 0.012f, p(x - 0.012f, 0.447f))
+            drawCircle(Color.White.copy(alpha = 0.48f), w * 0.005f, p(x + 0.014f, 0.463f))
         }
         // Nose, warm cheeks and a clear friendly smile.
-        drawLine(avatar.skin.copy(red = (avatar.skin.red * 0.70f)), p(0.50f, 0.47f), p(0.48f, 0.555f), w * 0.012f)
+        drawLine(Color(0xFF805A4B).copy(alpha = 0.25f), p(0.505f, 0.475f), p(0.49f, 0.545f), w * 0.010f)
+        drawArc(Color(0xFF805A4B).copy(alpha = 0.42f), 15f, 150f, false, p(0.465f, 0.535f), Size(w * 0.075f, h * 0.035f), style = Stroke(w * 0.009f))
+        drawCircle(Color(0xFF805A4B).copy(alpha = 0.30f), w * 0.006f, p(0.47f, 0.566f))
+        drawCircle(Color(0xFF805A4B).copy(alpha = 0.30f), w * 0.006f, p(0.53f, 0.566f))
         drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.34f, 0.57f))
         drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.66f, 0.57f))
         val smile = Path().apply {
@@ -534,6 +549,10 @@ private fun NeaRerVectorAvatarPortrait(
             quadraticTo(w * 0.50f, h * 0.72f, w * 0.615f, h * 0.625f)
         }
         drawPath(smile, Color(0xFF713B3A), style = Stroke(width = w * 0.025f))
+        drawArc(Color(0xFF713B3A).copy(alpha = 0.88f), 0f, 180f, false, p(0.405f, 0.622f), Size(w * 0.19f, h * 0.075f))
+        drawLine(Color.White.copy(alpha = 0.82f), p(0.435f, 0.646f), p(0.565f, 0.646f), w * 0.009f)
+        // Soft cheek and forehead highlights add dimension without a plastic 3D effect.
+        drawOval(Color.White.copy(alpha = 0.12f), p(0.31f, 0.31f), Size(w * 0.10f, h * 0.19f))
         // Optional glasses / headwear details distinguish the selected identities.
         if (avatar.accessory % 3 == 0) {
             for (x in listOf(0.365f, 0.635f)) {
