@@ -49,4 +49,53 @@ class FileCentreMediaCollectionPolicyTest {
         assertNull(AndroidFileCatalog.mediaCollectionUri(FileCentreCategory.APPS, 35))
         assertNull(AndroidFileCatalog.mediaCollectionUri(FileCentreCategory.DOCUMENTS, 35))
     }
+
+    @Test
+    fun providerFailureIsNotReportedAsAnEmptyLibrary() {
+        val report = AndroidFileCatalog.MediaScanReport(
+            items = emptyList(),
+            unavailableCategories = emptySet(),
+            failedCategories = setOf(FileCentreCategory.PICTURES)
+        )
+        assertEquals(
+            "NeaRer couldn't read your phone's media library. Check storage access or try again.",
+            report.userMessage()
+        )
+    }
+
+    @Test
+    fun partialAccessIsExplainedWithoutHidingLoadedFiles() {
+        val report = AndroidFileCatalog.MediaScanReport(
+            items = emptyList(),
+            unavailableCategories = setOf(FileCentreCategory.VIDEOS),
+            failedCategories = emptySet()
+        )
+        assertEquals(
+            "Allow access to the media categories you want to browse. You can still choose documents and share installed apps.",
+            report.userMessage()
+        )
+    }
+
+    @Test
+    fun genuinelyEmptySuccessfulScanHasDifferentMessageFromProviderFailure() {
+        val report = AndroidFileCatalog.MediaScanReport(
+            items = emptyList(),
+            unavailableCategories = emptySet(),
+            failedCategories = emptySet()
+        )
+        assertEquals("No accessible photos, videos or music were found yet.", report.userMessage())
+    }
+
+    @Test
+    fun partialProviderFailureKeepsLoadedLibraryAndOffersRecovery() {
+        val report = AndroidFileCatalog.MediaScanReport(
+            items = emptyList(),
+            unavailableCategories = setOf(FileCentreCategory.MUSIC),
+            failedCategories = setOf(FileCentreCategory.PICTURES)
+        )
+        assertEquals(
+            "Some files loaded, but another media category couldn't be read. Check access and try again.",
+            report.userMessage()
+        )
+    }
 }
