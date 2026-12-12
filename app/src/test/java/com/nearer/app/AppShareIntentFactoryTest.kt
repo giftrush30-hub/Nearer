@@ -40,6 +40,27 @@ class AppShareIntentFactoryTest {
     }
 
     @Test
+    fun multipleStandaloneApksStayAsInstallableApkAttachments() {
+        val first = Uri.parse("content://com.nearer.app.files/appshare/one.apk")
+        val second = Uri.parse("content://com.nearer.app.files/appshare/two.apk")
+        val third = Uri.parse("content://com.nearer.app.files/appshare/three.apk")
+
+        val intent = AppShareIntentFactory.create(
+            listOf(
+                AppShareAttachment(first, "application/vnd.android.package-archive"),
+                AppShareAttachment(second, "application/vnd.android.package-archive"),
+                AppShareAttachment(third, "application/vnd.android.package-archive")
+            )
+        )
+
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, intent.action)
+        assertEquals("application/vnd.android.package-archive", intent.type)
+        assertEquals(listOf(first, second, third), intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))
+        assertEquals(3, intent.clipData?.itemCount)
+        assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
+    @Test
     fun multipleAppAttachmentsKeepEveryUriAndReadGrant() {
         val first = Uri.parse("content://com.nearer.app.files/appshare/one.apk")
         val second = Uri.parse("content://com.nearer.app.files/nearer-share/two.zip")
