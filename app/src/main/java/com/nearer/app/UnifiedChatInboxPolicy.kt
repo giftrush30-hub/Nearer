@@ -9,7 +9,9 @@ import java.security.MessageDigest
 internal data class OnlineConversationPreview(
     val conversationId: String,
     val displayName: String,
-    val preview: String = "Online conversation"
+    val preview: String = "Online conversation",
+    val unreadCount: Int = 0,
+    val lastMessageAt: String = ""
 )
 
 /**
@@ -34,7 +36,13 @@ internal object UnifiedChatInboxStore {
             val row = rows.optJSONObject(index) ?: return@mapNotNull null
             val id = row.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val name = row.optString("name").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            OnlineConversationPreview(id.take(160), name.take(64), row.optString("preview").take(160))
+            OnlineConversationPreview(
+                id.take(160),
+                name.take(64),
+                row.optString("preview").take(160).ifBlank { "Online conversation" },
+                row.optInt("unreadCount", 0).coerceAtLeast(0),
+                row.optString("lastMessageAt").take(64)
+            )
         }.distinctBy { it.conversationId }
     }
 
@@ -46,7 +54,9 @@ internal object UnifiedChatInboxStore {
                 rows.put(JSONObject()
                     .put("id", conversation.conversationId.take(160))
                     .put("name", conversation.displayName.take(64))
-                    .put("preview", conversation.preview.take(160)))
+                    .put("preview", conversation.preview.take(160))
+                    .put("unreadCount", conversation.unreadCount.coerceAtLeast(0))
+                    .put("lastMessageAt", conversation.lastMessageAt.take(64)))
             }
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -60,23 +70,28 @@ internal object UnifiedChatInboxStore {
  * so the inbox never guesses that two people are the same from matching display names.
  */
 internal object UnifiedChatInboxPolicy {
-    /**
-     * Maps only conversation identity and display-name fields. giftTitle is
-     * deliberately excluded because it is not a verified chat-message preview.
-     */
+    /** Maps the verified GiftRush conversations API response fields. */
     fun fromApiFields(
         conversationId: String,
         otherUserName: String?,
-        groupTitle: String?
+        groupTitle: String?,
+        lastMessage: String?,
+        unreadCount: Int,
+        lastMessageAt: String?
     ): OnlineConversationPreview? {
-        val id = conversationId.trim().takeIf { it.isNotBlank() } ?: return null
-        val name = otherUserName.orEmpty().trim()
-            .ifBlank { groupTitle.orEmpty().trim() }
-            .ifBlank { "Online conversation" }
+        val id = conversationId.trim()
+        if (id.isBlank()) return null
+        val name = groupTitle?.trim().takeUnless { it.isNullOrBlank() }
+            ?: otherUserName?.trim().takeUnless { it.isNullOrBlank() }
+            ?: "NeaRer member"
+        val preview = lastMessage?.trim().takeUnless { it.isNullOrBlank() }
+            ?: "Online conversation"
         return OnlineConversationPreview(
-            conversationId = id.take(160),
-            displayName = name.take(64),
-            preview = "Online conversation"
+            id.take(160),
+            name.take(64),
+            preview.take(160),
+            unreadCount.coerceAtLeast(0),
+            lastMessageAt?.take(64).orEmpty()
         )
     }
 
@@ -88,6 +103,10 @@ internal object UnifiedChatInboxPolicy {
         return conversations
             .filter { it.conversationId.isNotBlank() && it.displayName.isNotBlank() }
             .distinctBy { it.conversationId }
+            .sortedWith(
+                compareByDescending<OnlineConversationPreview> { it.lastMessageAt }
+                    .thenByDescending { it.conversationId }
+            )
             .filter {
                 cleanQuery.isBlank() ||
                     it.displayName.contains(cleanQuery, ignoreCase = true) ||

@@ -156,6 +156,7 @@ internal fun NeaRerChatInboxRow(
     title: String,
     preview: String,
     sourceLabel: String,
+    unreadCount: Int = 0,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
@@ -210,6 +211,17 @@ internal fun NeaRerChatInboxRow(
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold
                 )
+                if (unreadCount > 0) {
+                    Surface(color = NeaRerPalette.Gold, shape = CircleShape) {
+                        Text(
+                            unreadCount.coerceAtMost(99).let { if (it == 99) "99+" else it.toString() },
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            color = NeaRerPalette.Midnight,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 Text("›", color = NeaRerPalette.Gold, fontSize = 22.sp)
             }
         }

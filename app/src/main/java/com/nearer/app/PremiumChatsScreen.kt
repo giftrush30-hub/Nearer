@@ -631,7 +631,10 @@ private fun PremiumChatsInboxScreen(
                     UnifiedChatInboxPolicy.fromApiFields(
                         conversationId = row.optString("id"),
                         otherUserName = row.optString("otherUserName"),
-                        groupTitle = row.optString("groupTitle")
+                        groupTitle = row.optString("groupTitle"),
+                        lastMessage = row.optString("lastMessage").takeIf { it.isNotBlank() },
+                        unreadCount = row.optInt("unreadCount", 0),
+                        lastMessageAt = row.optString("lastMessageAt").takeIf { it.isNotBlank() }
                     )
                 }
                 UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
@@ -704,6 +707,7 @@ private fun PremiumChatsInboxScreen(
     }.map { it.peerId }
     val conversationIds = (baseConversationIds + savedOnlyIds).distinct()
     val visibleOnlineConversations = UnifiedChatInboxPolicy.filterOnline(onlineConversationPreviews, searchQuery)
+        .filter { selectedFilter != "Unread" || it.unreadCount > 0 }
 
     fun togglePinned(id: String) {
         pinnedIds = if (id in pinnedIds) pinnedIds - id else pinnedIds + id
@@ -1014,6 +1018,7 @@ private fun PremiumChatsInboxScreen(
                     title = conversation.displayName,
                     preview = conversation.preview,
                     sourceLabel = "GIFT RUSH",
+                    unreadCount = conversation.unreadCount,
                     enabled = onlineMode
                 ) {
                     onSelectOnlineConversation(conversation.conversationId, conversation.displayName)
