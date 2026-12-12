@@ -348,4 +348,74 @@ class WifiDirectTcpTransferEngineTest {
         }
     }
 
+    @Test
+    fun cancellingSecureReceiveRemovesUnpublishedPartialFile() {
+        val root = java.nio.file.Files.createTempDirectory("nearer-tcp-secure-cancel").toFile()
+        val server = ServerSocket(0)
+        val executor = Executors.newSingleThreadExecutor()
+        val id = "c".repeat(64)
+        val senderKeys = NearbyMessageCrypto.newEphemeralKeyPair()
+        val receiverKeys = NearbyMessageCrypto.newEphemeralKeyPair()
+        val transcript = MessageDigest.getInstance("SHA-256").digest("cancel-cleanup-session".toByteArray())
+        val senderChannel = HyperTransferSecureChannel.establish(
+            senderKeys.private, receiverKeys.public, transcript, id,
+            "23456789ABCD", "EFGHJKMNPQRS", true
+        )
+        val receiverChannel = HyperTransferSecureChannel.establish(
+            receiverKeys.private, senderKeys.public, transcript, id,
+            "23456789ABCD", "EFGHJKMNPQRS", false
+        )
+        val cancellation = WifiDirectTcpTransferEngine.Cancellation()
+        val firstChunkReceived = java.util.concurrent.CountDownLatch(1)
+        try {
+            val destination = File(root, "cancelled.bin")
+            val future = executor.submit<Throwable?> {
+                try {
+                    server.accept().use {
+                        engine.receiveSecure(
+                            it, destination, id, receiverChannel, cancellation,
+                            WifiDirectTcpTransferEngine.ProgressListener { progress ->
+                                if (progress.transferredBytes > 0L) firstChunkReceived.countDown()
+                            },
+                            expectedSha256 = null,
+                            expectedSizeBytes = 2L * 1024L * 1024L
+                        )
+                    }
+                    null
+                } catch (error: Throwable) {
+                    error
+                }
+            }
+            Socket("127.0.0.1", server.localPort).use { socket ->
+                val output = java.io.DataOutputStream(socket.getOutputStream())
+                output.writeInt(0x4E525345)
+                output.writeByte(1)
+                output.flush()
+                val metadata = java.nio.ByteBuffer.allocate(40)
+                    .putLong(2L * 1024L * 1024L)
+                    .put(id.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
+                    .array()
+                senderChannel.writeRecord(output, metadata)
+                senderChannel.writeRecord(output, ByteArray(32 * 1024) { (it % 251).toByte() })
+                output.flush()
+
+                assertTrue("Receiver did not consume the first encrypted chunk",
+                    firstChunkReceived.await(5, TimeUnit.SECONDS))
+                cancellation.cancel()
+            }
+
+            val error = future.get(5, TimeUnit.SECONDS)
+            assertTrue("Cancellation should stop the incomplete receive", error is java.io.IOException)
+            assertFalse(destination.exists())
+            assertTrue(root.listFiles().orEmpty().none { it.name.endsWith(".part") })
+        } finally {
+            cancellation.cancel()
+            senderChannel.close()
+            receiverChannel.close()
+            server.close()
+            executor.shutdownNow()
+            root.deleteRecursively()
+        }
+    }
+
 }
