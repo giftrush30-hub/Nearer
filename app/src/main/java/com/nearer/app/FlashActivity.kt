@@ -42,13 +42,14 @@ class FlashActivity : ComponentActivity() {
                     item {
                         Text("NEARER FLASH  •  LONG-DISTANCE SIGNALS", color = Color(0xFFFFD45A), fontWeight = FontWeight.Bold)
                         Text("A message can travel farther.", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("Send simple preset messages through cellular call signals. No mobile data required. Both phones need NeaRer and cellular coverage.", color = Color.LightGray)
+                        Text("Send simple preset messages through cellular call signals. No mobile data required. Both phones need NeaRer and cellular voice coverage; calls may cost airtime.", color = Color.LightGray)
                         OutlinedTextField(value = recipientNumber, onValueChange = { recipientNumber = it }, label = { Text("Receiver phone number") }, modifier = Modifier.fillMaxWidth())
                     }
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142640))) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("RECEIVER SETUP", color = Color(0xFFFFD45A), fontWeight = FontWeight.Bold)
+                                Text("Android will ask you to allow call screening. NeaRer only silences calls from the trusted number you save here; other calls pass through normally.", color = Color.LightGray)
                                 OutlinedTextField(value = trustedNumber, onValueChange = { trustedNumber = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Trusted sender number") })
                                 Button(onClick = {
                                     if (trustedNumber.filter(Char::isDigit).length < 10) status = "Enter a valid trusted sender number."
