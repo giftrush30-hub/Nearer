@@ -216,7 +216,7 @@ internal fun NeaRerChatInboxRow(
                         Text(
                             unreadCount.coerceAtMost(99).let { if (it == 99) "99+" else it.toString() },
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            color = NeaRerPalette.Navy,
+                            color = NeaRerPalette.Midnight,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
