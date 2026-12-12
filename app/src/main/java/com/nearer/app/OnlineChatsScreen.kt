@@ -60,7 +60,11 @@ private data class OnlineChatMessage(
 @Composable
 internal fun OnlineChatsScreen(
     onOpenHome: () -> Unit,
-    onNearbyChats: () -> Unit
+    onNearbyChats: () -> Unit,
+    initialConversationId: String? = null,
+    initialConversationTitle: String? = null,
+    newChatOnly: Boolean = false,
+    onBackToInbox: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -69,8 +73,8 @@ internal fun OnlineChatsScreen(
     var contacts by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var messages by remember { mutableStateOf<List<OnlineChatMessage>>(emptyList()) }
     var myUserId by remember { mutableStateOf("") }
-    var selectedConversationId by remember { mutableStateOf<String?>(null) }
-    var selectedConversationTitle by remember { mutableStateOf("Online chat") }
+    var selectedConversationId by remember(initialConversationId) { mutableStateOf(initialConversationId) }
+    var selectedConversationTitle by remember(initialConversationTitle) { mutableStateOf(initialConversationTitle?.takeIf { it.isNotBlank() } ?: "Online chat") }
     var searchText by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
@@ -180,16 +184,30 @@ internal fun OnlineChatsScreen(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selectedConversationId == null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("Chats", color = NeaRerPalette.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("Your conversations", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+            if (newChatOnly) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onBackToInbox) { Text("‹", color = NeaRerPalette.Gold, fontSize = 25.sp) }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("New online chat", color = NeaRerPalette.TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Find a NeaRer member", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    }
                 }
-                TextButton(onClick = onNearbyChats) { Text("Nearby", color = NeaRerPalette.Gold, fontSize = 12.sp) }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("Chats", color = NeaRerPalette.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Your conversations", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = onNearbyChats) { Text("Nearby", color = NeaRerPalette.Gold, fontSize = 12.sp) }
+                }
             }
         }
 
@@ -202,7 +220,7 @@ internal fun OnlineChatsScreen(
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Connect your online account", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Online chats use your existing online account. Open Home, switch NeaRer to Online and connect your account. Your nearby chats remain separate.",
+                        "Online chats use your existing GiftRush account. Connect it from Home to see online conversations in this same Chats inbox.",
                         color = NeaRerPalette.TextMuted,
                         fontSize = 12.sp,
                         lineHeight = 18.sp
@@ -237,7 +255,7 @@ internal fun OnlineChatsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text("Create group") }
             }
-            if (conversations.isNotEmpty()) {
+            if (!newChatOnly && conversations.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     conversations.take(30).forEach { conversation ->
                         val id = conversation.optString("id")
@@ -332,7 +350,7 @@ internal fun OnlineChatsScreen(
                 title = selectedConversationTitle,
                 subtitle = "Online",
                 avatarLabel = selectedConversationTitle,
-                onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() } },
+                onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
                 trailingContent = {
                     TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
                         Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
