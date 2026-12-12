@@ -7117,7 +7117,7 @@ private fun GamesHub(
     // An incoming invite or an already-running match should take the user
     // straight to the game, not leave it hidden behind the landing card.
     LaunchedEffect(game?.matchId, invite?.matchId) {
-        if (game != null || invite != null) showLudoGame = true
+        showLudoGame = game != null || invite != null
     }
 
     if (showLudoGame) {
@@ -7281,103 +7281,6 @@ Closer together.",
                     fontSize = 10.sp,
                     lineHeight = 15.sp
                 )
-            }
-        }
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun GamesLandingScreen(
-    showCommunityHub: Boolean,
-    onShowGames: () -> Unit,
-    onShowCommunity: () -> Unit,
-    nearbyConnected: Boolean
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("GAMES" to !showCommunityHub, "COMMUNITY" to showCommunityHub).forEach { (label, selected) ->
-                Surface(
-                    modifier = Modifier.weight(1f).clickable { if (label == "GAMES") onShowGames() else onShowCommunity() },
-                    color = if (selected) Color(0xFF314967) else Panel,
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Gold.copy(alpha = .8f) else Color(0xFF344A64))
-                ) {
-                    Text(label, color = if (selected) Gold else Muted, fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp,
-                        modifier = Modifier.padding(vertical = 13.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
-        }
-        if (!showCommunityHub) {
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Color(0xFF142A45),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .48f))) {
-                Column(Modifier.fillMaxWidth().background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF244D78), Color(0xFF172F4D), Color(0xFF101A2B)))
-                ).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("NEARER GAMES", color = Color(0xFFBFD7F2), fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
-                        Spacer(Modifier.weight(1f))
-                        Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
-                            Text("OFFLINE GAME READY", color = Color(0xFF91E6C6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                        }
-                    }
-                    Text("Your next game\nstarts here.", color = White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Play solo offline or meet up with nearby players. Pick a game and jump straight in.",
-                        color = Color(0xFFD2DFEE), fontSize = 13.sp, lineHeight = 19.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("✦  OFFLINE PLAY", "NEARBY MATCHES").forEach { item ->
-                            Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
-                                Text(item, color = Color(0xFFE5D5A6), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
-                            }
-                        }
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("YOUR GAME LOBBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                    Text("One game. More ways to play.", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                }
-                Text("SOLO  •  LOCAL PLAY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-            Surface(
-                Modifier.fillMaxWidth().clickable(onClick = onShowCommunity),
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF1B304A),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f))
-            ) {
-                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(
-                        Modifier.fillMaxWidth().height(122.dp),
-                        shape = RoundedCornerShape(17.dp),
-                        color = Color(0xFF263D5C)
-                    ) {
-                        Column(
-                            Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text("🏆", fontSize = 46.sp)
-                            Text("FOUR-PLAYER CLASSIC", color = Color(0xFFD4E4F7), fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("CLASSIC LUDO", color = White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Solo • Pass-and-play • Nearby multiplayer", color = Color(0xFFC4D1E0), fontSize = 11.sp)
-                        }
-                        Text("PLAY  →", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                    }
-                    Text(
-                        if (nearbyConnected) "A nearby NeaRer phone is connected. You can invite them from inside the game."
-                        else "Play offline on this phone, or open Nearby on Home to connect with friends.",
-                        color = Muted, fontSize = 10.sp, lineHeight = 15.sp
-                    )
-                }
             }
         }
     }
