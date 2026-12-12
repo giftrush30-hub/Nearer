@@ -959,8 +959,8 @@ internal fun FileCentreScreen(
         if (refreshRequested == 0) return@LaunchedEffect
         loading = true
         notice = "Refreshing your phone's files…"
-        val apps = withContext(Dispatchers.IO) {
-            runCatching { AndroidFileCatalog.installedApps(context) }.getOrDefault(emptyList())
+        val appsResult = withContext(Dispatchers.IO) {
+            runCatching { AndroidFileCatalog.installedApps(context) }
         }
         val report = withContext(Dispatchers.IO) {
             runCatching { AndroidFileCatalog.scanMediaReport(context) }.getOrElse {
@@ -975,19 +975,35 @@ internal fun FileCentreScreen(
                 )
             }
         }
-        items.removeAll { it.category in refreshedCategories }
-        items.addAll(apps)
-        items.addAll(report.items)
-        lastMediaScanCategory = category.takeIf { it in setOf(
-            FileCentreCategory.ALL_FILES,
+        // Replace only categories that were actually refreshed. If Android
+        // temporarily denies access or a provider scan fails, retain the last
+        // known-good entries instead of making the user's library disappear.
+        val refreshedMediaCategories = setOf(
             FileCentreCategory.PICTURES,
             FileCentreCategory.VIDEOS,
             FileCentreCategory.MUSIC
-        ) }
+        ) - report.unavailableCategories - report.failedCategories
+        val refreshedCategories = buildSet {
+            if (appsResult.isSuccess) add(FileCentreCategory.APPS)
+            addAll(refreshedMediaCategories)
+        }
+        items.removeAll { it.category in refreshedCategories }
+        appsResult.getOrNull()?.let(items::addAll)
+        items.addAll(report.items.filter { it.category in refreshedMediaCategories })
+        if (refreshedMediaCategories.isNotEmpty()) {
+            lastMediaScanCategory = category.takeIf { it in setOf(
+                FileCentreCategory.ALL_FILES,
+                FileCentreCategory.PICTURES,
+                FileCentreCategory.VIDEOS,
+                FileCentreCategory.MUSIC
+            ) }
+        }
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
         loading = false
-        notice = report.userMessage() + " ${apps.size} installed app(s) available."
+        val appNotice = appsResult.getOrNull()?.let { "${it.size} installed app(s) available." }
+            ?: "Installed apps could not be refreshed; previous app results were kept."
+        notice = report.userMessage() + " " + appNotice
     }
 
     val visible = items.filter { item ->
