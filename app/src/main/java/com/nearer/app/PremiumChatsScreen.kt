@@ -103,6 +103,7 @@ internal fun PremiumChatsScreen(
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
     onlineMode: Boolean = false,
+    onlineInboxRefreshKey: Int = 0,
     onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
     onStartOnlineChat: () -> Unit = {},
 ) {
@@ -122,6 +123,7 @@ internal fun PremiumChatsScreen(
             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
             onSelectConversation = onSelectMeshRecipient,
             onlineMode = onlineMode,
+            onlineInboxRefreshKey = onlineInboxRefreshKey,
             onSelectOnlineConversation = onSelectOnlineConversation,
             onStartOnlineChat = onStartOnlineChat,
             onFindNearby = onFindNearby
@@ -622,6 +624,7 @@ private fun PremiumChatsInboxScreen(
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onSelectConversation: (String) -> Unit,
     onlineMode: Boolean,
+    onlineInboxRefreshKey: Int,
     onSelectOnlineConversation: (String, String) -> Unit,
     onStartOnlineChat: () -> Unit,
     onFindNearby: () -> Unit
@@ -637,7 +640,7 @@ private fun PremiumChatsInboxScreen(
     }
     var onlineInboxNotice by remember { mutableStateOf("") }
     var onlineInboxLoading by remember { mutableStateOf(false) }
-    LaunchedEffect(onlineMode, onlineToken) {
+    LaunchedEffect(onlineMode, onlineToken, onlineInboxRefreshKey) {
         if (onlineToken.isNullOrBlank()) {
             onlineConversationPreviews = emptyList()
             onlineInboxNotice = ""
