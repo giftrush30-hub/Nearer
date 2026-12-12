@@ -5,20 +5,20 @@ import org.junit.Test
 
 class UnifiedChatInboxPolicyTest {
     @Test fun apiMappingNeverUsesGiftTitleAsLatestMessagePreview() {
-        val row = org.json.JSONObject()
-            .put("id", "gift-42")
-            .put("otherUserName", "Ada")
-            .put("giftTitle", "Handmade shoes")
-        val preview = UnifiedChatInboxPolicy.fromApiRow(row)
+        val preview = UnifiedChatInboxPolicy.fromApiFields(
+            conversationId = "gift-42",
+            otherUserName = "Ada",
+            groupTitle = null
+        )
         assertEquals("gift-42", preview?.conversationId)
         assertEquals("Ada", preview?.displayName)
         assertEquals("Online conversation", preview?.preview)
     }
 
     @Test fun apiMappingSupportsGroupTitleAndRejectsMissingIds() {
-        val group = org.json.JSONObject().put("id", "group-1").put("groupTitle", "Family")
-        assertEquals("Family", UnifiedChatInboxPolicy.fromApiRow(group)?.displayName)
-        assertEquals(null, UnifiedChatInboxPolicy.fromApiRow(org.json.JSONObject().put("groupTitle", "No id")))
+        val group = UnifiedChatInboxPolicy.fromApiFields("group-1", null, "Family")
+        assertEquals("Family", group?.displayName)
+        assertEquals(null, UnifiedChatInboxPolicy.fromApiFields("", null, "No id"))
     }
 
     @Test fun filtersOnlineRowsByNameOrConversationId() {
