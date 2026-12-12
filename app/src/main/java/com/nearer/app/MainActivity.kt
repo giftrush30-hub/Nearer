@@ -313,6 +313,8 @@ class MainActivity : ComponentActivity() {
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = hybridConnectedStableId?.takeIf { it in meshRecipients.keys }
                     }
+                    // Retry only messages saved for the exact stable identity whose route appeared.
+                    recipients.forEach { recipient -> sendPendingChatMessages(recipient.peerId) }
                 }
             }
             override fun onFoundProfile(id: String, name: String, stableId: String, avatarId: String) {
@@ -353,6 +355,7 @@ class MainActivity : ComponentActivity() {
                 hybridPeerAvatarIds.remove(id)
                 hybridPeerStableIds.remove(id)
                 if (stableId.isNotBlank()) {
+                    requeueInFlightChatMessages(stableId)
                     NeaRerPeopleDirectory.markNotNearby(this@MainActivity, stableId)
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
@@ -430,6 +433,7 @@ class MainActivity : ComponentActivity() {
                     if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId, includePhone = false)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
+                    sendPendingChatMessages(stableId)
                     resumeLudoAfterReconnect(canonicalName, stableId)
                     connectionMessage = "Connected securely nearby."
                     approvalMessage = "You are connected."
@@ -455,6 +459,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    requeueInFlightChatMessages(stableId)
                     connectedNearbyPeers.remove(id)
                     hybridPeerAvatarIds.remove(id)
                     hybridPeerStableIds.remove(id)
@@ -655,6 +660,11 @@ class MainActivity : ComponentActivity() {
             }
             override fun onMessageStatus(messageId: String, status: String) {
                 runOnUiThread {
+                    // Release the in-flight guard when the transport reports a state
+                    // transition; a queued/failed message can then retry on the next route.
+                    if (status != "Sending…" && status != "Sending...") {
+                        chatOutboxInFlight.remove(messageId)
+                    }
                     val index = chatMessages.indexOfFirst { it.id == messageId }
                     if (index >= 0) {
                         chatMessages[index] = chatMessages[index].copy(delivery = status)
@@ -958,6 +968,9 @@ class MainActivity : ComponentActivity() {
     private val io = Executors.newCachedThreadPool()
     private val approvalDecision = LinkedBlockingQueue<Boolean>()
     private val chatMessages = mutableStateListOf<ChatMessage>()
+    // A message accepted by the transport stays in-flight until its receipt arrives or the app restarts.
+    // This prevents repeated route callbacks from dispatching the same pending bubble multiple times.
+    private val chatOutboxInFlight = ConcurrentHashMap.newKeySet<String>()
     // Prevent writes from replacing the persisted snapshot until its background restore is reconciled.
     private var chatHistoryRestorePending = true
     private val communityGroups = mutableStateListOf<CommunityGroup>()
@@ -2355,6 +2368,10 @@ class MainActivity : ComponentActivity() {
             merged.filterNot { it.outgoing }.forEach { receivedMessageIds.add(it.id) }
             chatHistoryRestorePending = false
             trimChatMessages()
+            // A nearby route can arrive while history is still restoring. Reconcile
+            // the outbox after restore so those early callbacks are not missed.
+            hybridConnectedStableId?.let(::sendPendingChatMessages)
+            meshRecipients.keys.toList().forEach(::sendPendingChatMessages)
         }
     }
 
@@ -3150,6 +3167,31 @@ class MainActivity : ComponentActivity() {
             return
         }
         val meshRecipient = targetPeerId?.let { meshRecipients[it] }
+        // Saved conversations remain writable while their person is out of range.
+        // Queue against that stable identity only; never reroute to another peer.
+        if (meshRecipient == null && !targetPeerId.isNullOrBlank() &&
+            targetPeerId != hybridConnectedStableId
+        ) {
+            val savedPerson = NeaRerPeopleDirectory.find(this, targetPeerId)
+            if (savedPerson != null) {
+                chatMessages.add(ChatMessage(
+                    id, body, outgoing = true, delivery = "Queued",
+                    conversationId = savedPerson.peerId,
+                    conversationName = savedPerson.displayName,
+                    replyToMessageId = replyQuote?.messageId,
+                    replyToPreview = replyQuote?.preview,
+                    replyToSender = replyQuote?.sender
+                ))
+                if (!persistMessages()) {
+                    chatMessages.removeAll { it.id == id }
+                    chatNotice = "NeaRer could not save this message on your phone. It was not queued."
+                    return
+                }
+                trimChatMessages()
+                chatNotice = "Saved for " + savedPerson.displayName + ". NeaRer will retry when that same person reconnects."
+                return
+            }
+        }
         if (meshRecipient != null) {
             chatMessages.add(ChatMessage(
                 id, body, outgoing = true, delivery = "Sending…",
@@ -3173,9 +3215,9 @@ class MainActivity : ComponentActivity() {
             }
             if (!sent) {
                 val index = chatMessages.indexOfFirst { it.id == id }
-                if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Failed")
+                if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Queued")
                 persistMessages()
-                chatNotice = "No working secure route to ${meshRecipient.displayName}. The message was not delivered."
+                chatNotice = "No working secure route to ${meshRecipient.displayName}. Your message is saved and will retry when the route is ready."
                 return
             }
             chatNotice = if (meshRecipient.isDirect) {
@@ -3214,9 +3256,9 @@ class MainActivity : ComponentActivity() {
             trimChatMessages()
             if (messagingGateway?.sendDirect(body, id, targetEndpoint, replyQuote) != true) {
                 val index = chatMessages.indexOfFirst { it.id == id }
-                if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Failed")
+                if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Queued")
                 persistMessages()
-                chatNotice = "Message could not be sent. Check the nearby connection."
+                chatNotice = "Connection interrupted. Your message is saved and will retry when this person reconnects."
                 return
             }
             chatNotice = "Sent over the offline link • waiting for the recipient's NeaRer app to acknowledge it."
@@ -3231,6 +3273,84 @@ class MainActivity : ComponentActivity() {
 
     }
 
+
+    /**
+     * Retries locally queued one-to-one messages when a secure route to the same
+     * stable NeaRer identity becomes available. The original message ID is reused
+     * so the receiver's existing duplicate suppression remains effective.
+     */
+    private fun sendPendingChatMessages(peerId: String) {
+        val stablePeerId = NeaRerIdentity.normalize(peerId) ?: return
+        if (chatHistoryRestorePending) return
+        val pending = ChatOutboxPolicy.pendingMessages(chatMessages.toList(), stablePeerId)
+        pending.forEach { queued ->
+            // A persisted Sending state is recoverable after process death, but must not
+            // be dispatched twice while this process already has an accepted send in flight.
+            if (!chatOutboxInFlight.add(queued.id)) return@forEach
+            val index = chatMessages.indexOfFirst { it.id == queued.id }
+            if (index < 0) {
+                chatOutboxInFlight.remove(queued.id)
+                return@forEach
+            }
+            val before = chatMessages[index]
+            chatMessages[index] = before.copy(delivery = "Sending…")
+            if (!persistMessages()) {
+                chatMessages[index] = before
+                chatOutboxInFlight.remove(queued.id)
+                chatNotice = "A saved message is waiting. NeaRer could not update its retry state yet."
+                return
+            }
+            val quote = if (
+                before.replyToMessageId != null &&
+                !before.replyToPreview.isNullOrBlank() &&
+                !before.replyToSender.isNullOrBlank()
+            ) {
+                ChatReplyPolicy.Quote(
+                    before.replyToMessageId,
+                    before.replyToPreview,
+                    before.replyToSender
+                )
+            } else null
+            val meshRecipient = meshRecipients[stablePeerId]
+            var sent = meshRecipient != null &&
+                messagingGateway?.sendMesh(stablePeerId, before.body, before.id, quote) == true
+            if (!sent && stablePeerId == hybridConnectedStableId && !hybridConnectedEndpoint.isNullOrBlank()) {
+                sent = messagingGateway?.sendDirect(before.body, before.id, hybridConnectedEndpoint!!, quote) == true
+            }
+            if (!sent) {
+                chatOutboxInFlight.remove(before.id)
+                val currentIndex = chatMessages.indexOfFirst { it.id == before.id }
+                if (currentIndex >= 0) chatMessages[currentIndex] = before.copy(delivery = "Queued")
+                persistMessages()
+            } else {
+                chatNotice = "Retrying a saved message to " + before.conversationName + " over the secure nearby link."
+            }
+        }
+    }
+
+    /**
+     * If a secure route disappears before a receipt arrives, release its local
+     * in-flight guard and put the same message ID back in the durable outbox.
+     * A late delivery of the original copy is safe because the receiver already
+     * deduplicates message IDs.
+     */
+    private fun requeueInFlightChatMessages(peerId: String) {
+        val stablePeerId = NeaRerIdentity.normalize(peerId) ?: return
+        var changed = false
+        chatMessages.indices.forEach { index ->
+            val message = chatMessages[index]
+            if (message.outgoing && NeaRerIdentity.normalize(message.conversationId) == stablePeerId &&
+                message.delivery in setOf("Sending…", "Sending...")
+            ) {
+                chatOutboxInFlight.remove(message.id)
+                chatMessages[index] = message.copy(delivery = "Queued")
+                changed = true
+            }
+        }
+        if (changed && !persistMessages()) {
+            chatNotice = "Connection ended. Your pending message retry state could not be saved yet."
+        }
+    }
 
     private fun persistCommunityData(): Boolean {
         if (communityRestorePending) {
@@ -5948,27 +6068,29 @@ private fun NeaRerHome(
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().then(if (!MainContentScrollPolicy.shouldUseParentVerticalScroll(selectedTab)) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (selectedTab == "Share") 8.dp else 20.dp, vertical = if (selectedTab == "Share") 12.dp else 18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.weight(1f).fillMaxWidth().then(if (!MainContentScrollPolicy.shouldUseParentVerticalScroll(selectedTab)) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (selectedTab == "Share") 8.dp else 20.dp, vertical = if (selectedTab == "Share") 12.dp else if (selectedTab == "Chats") 8.dp else 18.dp),
+                verticalArrangement = Arrangement.spacedBy(if (selectedTab == "Chats") 8.dp else 16.dp)
             ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Nea", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
-                        Text("R", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
-                        Text("er", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+            if (selectedTab != "Chats") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Nea", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                            Text("R", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                            Text("er", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+                        }
+                        Text("NeaRer You, NeaRer Everything", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.35.sp)
                     }
-                    Text("NeaRer You, NeaRer Everything", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.35.sp)
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.nearer_logo),
+                        contentDescription = "NeaRer logo",
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                    )
                 }
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.nearer_logo),
-                    contentDescription = "NeaRer logo",
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
-                )
             }
 
             // Keep the live transfer meter visible when the user navigates away
