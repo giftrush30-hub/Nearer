@@ -19,9 +19,9 @@ When a person chooses to connect an existing GiftRush account, NeaRer can use th
 - `GiftRushOnlineApi` calls only the existing HTTPS GiftRush API host and uses the caller's bearer token.
 - It includes login, current account, online contacts, conversations, text/voice message submission, direct TUS voice-note upload and call-session/signalling methods.
 - Voice uploads are constrained to the existing 15 MB server limit and the private chat-media bucket.
-- `NeaRerOnlineSessionStore` encrypts the optional session token with an Android Keystore AES-GCM key. Passwords are never stored.
-- The online account is optional; a NeaRer local identity/ID remains valid without a GiftRush account.
-- Home now includes an optional GiftRush account-linking card. Login is offered only in Online mode and only when Android reports validated internet. The password is held only in the dialog state and cleared after success; the returned bearer token is stored using the Keystore-backed session store.
+- `NeaRerOnlineSessionStore` encrypts the optional access/refresh token pair with an Android Keystore AES-GCM key. Passwords are never stored; the refresh token is rotated through GiftRush's authenticated server boundary when an online request receives HTTP 401.
+- The online account is optional; a NeaRer local identity/ID remains valid without a GiftRush account. The login card includes a Forgot Password path that uses GiftRush's existing email reset flow; it does not create a second password system.
+- Home displays the optional GiftRush account-linking card only while Online mode is selected. Login is offered only in Online mode and only when Android reports validated internet. The card is mounted in the actual Home composition. The password is held only in the dialog state and cleared after success; the returned bearer token is stored using the Keystore-backed session store.
 - Chats now has separate Nearby and Online views. Nearby continues to use the existing local peer transport; Online loads GiftRush conversations and contacts through the existing authenticated API.
 - Online Chats reuses the native voice-note recorder, copies each recording into a durable app-private outbox before attempting upload, requests a short-lived server-authorised upload ticket, and streams the file directly to the private GiftRush chat-media bucket using the Supabase TUS protocol in 6 MiB chunks. It then posts the storage path as a voice-note message; the authorized conversation fetch creates a fresh signed playback URL. Failed sends remain queued across app restarts and can be retried or deleted by the user. The existing Nearby voice-note transfer flow remains unchanged.
 
@@ -37,7 +37,7 @@ When a person chooses to connect an existing GiftRush account, NeaRer can use th
 ## Remaining integration work
 
 - Mapping between a local NeaRer peer/ID and a verified GiftRush account UUID.
-- The online chat screen currently supports direct conversations and contact search. Group-chat administration, realtime updates and notification delivery are not yet wired into the Android screen.
+- The online chat screen supports direct conversations, contact search and basic group creation. Full group administration, realtime updates and notification delivery remain separate follow-up work. GiftRush's group conversation read route now fails closed if membership verification errors.
 - GiftRush call-session creation, accept/decline/end and signalling API methods are exposed to Android. Actual WebRTC audio/video capture and media transport are not yet implemented.
 - Realtime message subscriptions, push notifications, and actual WebRTC audio/video media transport.
 - Other online departments (Business Center, online AI, global directory, cloud Library sync, community) require a feature-by-feature mapping to existing GiftRush APIs and data contracts. Do not assume similarly named GiftRush tables automatically match NeaRer models.
