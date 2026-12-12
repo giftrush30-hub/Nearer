@@ -74,7 +74,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     LaunchedEffect(onlineMode, token) {
         if (!onlineMode || token.isNullOrBlank()) return@LaunchedEffect
         if (!hasValidatedInternet(context)) {
-            notice = "No internet connection yet. Your account stays saved on this phone."
+            notice = "Turn on mobile data or connect to Wi-Fi. Your account stays saved on this phone."
             return@LaunchedEffect
         }
         busy = true
@@ -135,6 +135,14 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
+            if (onlineMode && token.isNullOrBlank() && !hasValidatedInternet(context)) {
+                Text(
+                    "Turn on mobile data or connect to Wi-Fi for online services. Nearby chats and sharing still work locally.",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+            }
             if (onlineMode && !token.isNullOrBlank()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
