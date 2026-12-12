@@ -355,6 +355,7 @@ class MainActivity : ComponentActivity() {
                 hybridPeerAvatarIds.remove(id)
                 hybridPeerStableIds.remove(id)
                 if (stableId.isNotBlank()) {
+                    requeueInFlightChatMessages(stableId)
                     NeaRerPeopleDirectory.markNotNearby(this@MainActivity, stableId)
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
@@ -458,6 +459,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    requeueInFlightChatMessages(stableId)
                     connectedNearbyPeers.remove(id)
                     hybridPeerAvatarIds.remove(id)
                     hybridPeerStableIds.remove(id)
@@ -3323,6 +3325,30 @@ class MainActivity : ComponentActivity() {
             } else {
                 chatNotice = "Retrying a saved message to " + before.conversationName + " over the secure nearby link."
             }
+        }
+    }
+
+    /**
+     * If a secure route disappears before a receipt arrives, release its local
+     * in-flight guard and put the same message ID back in the durable outbox.
+     * A late delivery of the original copy is safe because the receiver already
+     * deduplicates message IDs.
+     */
+    private fun requeueInFlightChatMessages(peerId: String) {
+        val stablePeerId = NeaRerIdentity.normalize(peerId) ?: return
+        var changed = false
+        chatMessages.indices.forEach { index ->
+            val message = chatMessages[index]
+            if (message.outgoing && message.conversationId == stablePeerId &&
+                message.delivery in setOf("Sending…", "Sending...")
+            ) {
+                chatOutboxInFlight.remove(message.id)
+                chatMessages[index] = message.copy(delivery = "Queued")
+                changed = true
+            }
+        }
+        if (changed && !persistMessages()) {
+            chatNotice = "Connection ended. Your pending message retry state could not be saved yet."
         }
     }
 
