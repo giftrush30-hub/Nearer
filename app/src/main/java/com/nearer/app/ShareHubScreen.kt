@@ -864,15 +864,15 @@ internal fun NeaRerShareHub(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
                     ) {
                         Text(
-                            if (selectedSplitAppCount == 0) "Share selected APKs by WhatsApp / Bluetooth"
-                            else "Share APKs + split bundles by WhatsApp / Bluetooth",
+                            if (selectedSplitAppCount == 0) "Share selected APKs"
+                            else "Share selected app files",
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
                 Text("NeaRer reads app names on this phone to make the list. The list stays here unless you choose an app to share. App accounts, chats, passwords and private data are never copied.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
                 if (appNotice.isNotBlank()) Text(appNotice, color = ShareMuted, fontSize = 11.sp)
-                Text("Standalone APKs are ordinary install files and do not need NeaRer. Split-app ZIPs are delivery files only: they need a compatible split-APK installer. Android always asks before installing; app accounts and private data are never included.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Android will show the sharing apps available on this phone that can receive these files — for example WhatsApp, Telegram, email, Bluetooth or Quick Share. Each app sets its own file and size limits. Standalone APKs install without NeaRer; split-app ZIPs need a compatible split-APK installer. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
                 }
