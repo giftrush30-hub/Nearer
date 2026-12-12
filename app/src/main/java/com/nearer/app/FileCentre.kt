@@ -572,6 +572,10 @@ internal fun FileCentreScreen(
         }
     }
     var loading by remember { mutableStateOf(false) }
+    // The initial catalogue load already indexes all permitted media. Track it
+    // so the category effect does not launch a second overlapping MediaStore scan.
+    var initialCatalogReady by remember { mutableStateOf(false) }
+    var lastMediaScanCategory by remember { mutableStateOf<FileCentreCategory?>(null) }
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
     LaunchedEffect(Unit) {
@@ -889,13 +893,16 @@ internal fun FileCentreScreen(
                     it.category == FileCentreCategory.MUSIC
             }
             items.addAll(media)
+            lastMediaScanCategory = category
             notice = "Showing accessible files and installed apps on this phone."
         } else {
+            lastMediaScanCategory = null
             notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
         }
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
         loading = false
+        initialCatalogReady = true
     }
 
     val visible = items.filter { item ->
@@ -910,8 +917,11 @@ internal fun FileCentreScreen(
     }
     val selectedItems = items.filter { it.id in selected }
 
-    LaunchedEffect(category, hasAccess) {
-        if (category in listOf(FileCentreCategory.ALL_FILES, FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC) && hasAccess) {
+    LaunchedEffect(category, hasAccess, initialCatalogReady) {
+        if (!initialCatalogReady) return@LaunchedEffect
+        if (category in listOf(FileCentreCategory.ALL_FILES, FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC) &&
+            hasAccess && category != lastMediaScanCategory
+        ) {
             loading = true
             val refreshed = withContext(Dispatchers.IO) {
                 AndroidFileCatalog.scanMedia(context, category)
@@ -921,6 +931,7 @@ internal fun FileCentreScreen(
             } else setOf(category)
             items.removeAll { it.category in refreshedCategories }
             items.addAll(refreshed)
+            lastMediaScanCategory = category
             val snapshot = items.toList()
             withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
             loading = false
