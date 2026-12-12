@@ -2,10 +2,17 @@ package com.nearer.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class NeaRerOnboardingQuestionsTest {
     
+    @Test
+    fun onlyTheSelectedAvatarChoiceAnimatesInPickers() {
+        assertTrue(nearerAvatarChoiceShouldAnimate(isSelected = true))
+        assertFalse(nearerAvatarChoiceShouldAnimate(isSelected = false))
+    }
+
     @Test
     fun allEightAvatarIdsResolveToTheirStableAtlasSlots() {
         assertEquals(
