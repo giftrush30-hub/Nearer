@@ -961,6 +961,9 @@ class MainActivity : ComponentActivity() {
     private val io = Executors.newCachedThreadPool()
     private val approvalDecision = LinkedBlockingQueue<Boolean>()
     private val chatMessages = mutableStateListOf<ChatMessage>()
+    // A message accepted by the transport stays in-flight until its receipt arrives or the app restarts.
+    // This prevents repeated route callbacks from dispatching the same pending bubble multiple times.
+    private val chatOutboxInFlight = ConcurrentHashMap.newKeySet<String>()
     // Prevent writes from replacing the persisted snapshot until its background restore is reconciled.
     private var chatHistoryRestorePending = true
     private val communityGroups = mutableStateListOf<CommunityGroup>()
@@ -3274,12 +3277,19 @@ class MainActivity : ComponentActivity() {
         if (chatHistoryRestorePending) return
         val pending = ChatOutboxPolicy.pendingMessages(chatMessages.toList(), stablePeerId)
         pending.forEach { queued ->
+            // A persisted Sending state is recoverable after process death, but must not
+            // be dispatched twice while this process already has an accepted send in flight.
+            if (!chatOutboxInFlight.add(queued.id)) return@forEach
             val index = chatMessages.indexOfFirst { it.id == queued.id }
-            if (index < 0) return@forEach
+            if (index < 0) {
+                chatOutboxInFlight.remove(queued.id)
+                return@forEach
+            }
             val before = chatMessages[index]
             chatMessages[index] = before.copy(delivery = "Sending…")
             if (!persistMessages()) {
                 chatMessages[index] = before
+                chatOutboxInFlight.remove(queued.id)
                 chatNotice = "A saved message is waiting. NeaRer could not update its retry state yet."
                 return
             }
@@ -3301,6 +3311,7 @@ class MainActivity : ComponentActivity() {
                 sent = messagingGateway?.sendDirect(before.body, before.id, hybridConnectedEndpoint!!, quote) == true
             }
             if (!sent) {
+                chatOutboxInFlight.remove(before.id)
                 val currentIndex = chatMessages.indexOfFirst { it.id == before.id }
                 if (currentIndex >= 0) chatMessages[currentIndex] = before.copy(delivery = "Queued")
                 persistMessages()
