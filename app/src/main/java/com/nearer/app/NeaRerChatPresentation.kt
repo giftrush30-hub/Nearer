@@ -2,6 +2,9 @@ package com.nearer.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -10,6 +13,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,5 +78,65 @@ internal fun NeaRerChatComposer(
         ) {
             Text(sendLabel, fontWeight = FontWeight.Bold)
         }
+    }
+}
+
+/**
+ * Shared one-to-one conversation header. Route-specific actions are supplied
+ * by the caller so Nearby privacy/search controls and Online refresh stay real.
+ */
+@Composable
+internal fun NeaRerChatConversationHeader(
+    title: String,
+    subtitle: String,
+    avatarLabel: String,
+    subtitleColor: Color = NeaRerPalette.TextMuted,
+    onBack: (() -> Unit)? = null,
+    trailingContent: @Composable RowScope.() -> Unit = {}
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        if (onBack != null) {
+            TextButton(onClick = onBack) {
+                Text("‹", color = NeaRerPalette.Gold, fontSize = 27.sp)
+            }
+        }
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(50),
+            color = NeaRerPalette.AccentBlue
+        ) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    avatarLabel.trim().firstOrNull()?.uppercase() ?: "N",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                title,
+                color = NeaRerPalette.TextPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            Text(
+                subtitle,
+                color = subtitleColor,
+                fontSize = 11.sp,
+                maxLines = 1
+            )
+        }
+        trailingContent()
     }
 }
