@@ -34,7 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Composable
@@ -295,7 +297,9 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         scope.launch {
                             try {
                                 val account = GiftRushOnlineApi.login(identity, password)
-                                sessionStore.saveSession(account.accessToken, account.refreshToken)
+                                withContext(Dispatchers.IO) {
+                                    sessionStore.saveSession(account.accessToken, account.refreshToken)
+                                }
                                 token = account.accessToken
                                 accountLabel = account.username.ifBlank { account.displayName }
                                 password = ""
