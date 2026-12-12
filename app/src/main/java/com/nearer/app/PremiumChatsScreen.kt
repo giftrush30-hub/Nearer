@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -331,9 +332,9 @@ internal fun PremiumChatsScreen(
                             )
                         }
                     } else {
-                        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color(0xFFFFF8E8)) {
+                        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().height(300.dp).verticalScroll(rememberScrollState()).padding(10.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 380.dp, max = 520.dp).verticalScroll(rememberScrollState()).padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                             filteredMessages.forEach { message ->
@@ -920,17 +921,9 @@ private fun PremiumChatsInboxScreen(
                                 color = Muted,
                                 fontSize = 9.sp
                             )
-                            Text(
-                                when {
-                                    ChatMutePolicy.isMuted(id, mutedIds) -> "MUTED"
-                                    recipient?.isDirect == true -> "NEARBY"
-                                    recipient != null -> "VIA OTHERS"
-                                    else -> "SAVED"
-                                },
-                                color = if (ChatMutePolicy.isMuted(id, mutedIds)) Muted else if (recipient != null) NeaRerPalette.Mint else Muted,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            if (ChatMutePolicy.isMuted(id, mutedIds)) {
+                                Text("MUTED", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
                             val unreadCount = ChatInboxStatePolicy.unreadCount(
                                 messages.filter { it.conversationId == id },
                                 inboxPreferences.readThroughTimestamp(id)
