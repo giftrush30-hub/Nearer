@@ -197,9 +197,11 @@ internal fun PremiumChatsScreen(
     }
 
     val selectedRecipient = meshRecipients.firstOrNull { it.peerId == selectedMeshRecipientId }
+    val savedSelectedRecipient = selectedMeshRecipientId?.let { NeaRerPeopleDirectory.find(context, it) }
     val selectedRecipientUnavailable = selectedMeshRecipientId != null && selectedRecipient == null
     val chatAvailable = selectedRecipient != null || (selectedMeshRecipientId == null && chatReady)
     val activeName = selectedRecipient?.displayName
+        ?: savedSelectedRecipient?.displayName
         ?: selectedMeshRecipientId?.let { "NeaRer ${it.takeLast(4)}" }
         ?: connectedDeviceName
     val visibleMessages = selectedMeshRecipientId?.let { conversationId ->
@@ -639,6 +641,7 @@ private fun PremiumChatsInboxScreen(
     var favouriteIds by remember { mutableStateOf(inboxPreferences.favouriteIds()) }
     var mutedIds by remember { mutableStateOf(inboxPreferences.mutedConversationIds()) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
+    var showContactRequests by remember { mutableStateOf(false) }
 
     // Inbox Back dismisses row actions first, then clears temporary search/filter state.
     BackHandler(enabled = expandedConversationActions != null || searchQuery.isNotBlank() || selectedFilter != "All") {
@@ -727,58 +730,69 @@ private fun PremiumChatsInboxScreen(
 
         if (contactRequests.isNotEmpty()) {
             Surface(
-                color = Panel,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable { showContactRequests = !showContactRequests },
+                color = NeaRerPalette.Panel,
+                shape = RoundedCornerShape(13.dp)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Contact requests · ${contactRequests.size}", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (showContactRequests) "Hide" else "Review", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (showContactRequests) {
+                Surface(
+                    color = Panel,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Contact requests", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Review a first message before adding the person to your chats.",
-                        color = Muted, fontSize = 12.sp
-                    )
-                    contactRequests.forEach { request ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                                .background(NeaRerPalette.RaisedPanel).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Text(request.displayName, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("NeaRer ID · NR-${request.peerId.takeLast(4)}", color = Muted, fontSize = 11.sp)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Text("Contact requests", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Review a first message before adding the person to your chats.",
+                            color = Muted, fontSize = 12.sp
+                        )
+                        contactRequests.forEach { request ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                    .background(NeaRerPalette.RaisedPanel).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Button(
-                                    onClick = {
-                                        (context as? MainActivity)?.acceptChatContactRequest(request.peerId)
+                                Text(request.displayName, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text("NeaRer ID · NR-${request.peerId.takeLast(4)}", color = Muted, fontSize = 11.sp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            (context as? MainActivity)?.acceptChatContactRequest(request.peerId)
+                                            contactRequests = ChatContactRequestStore.pending(context)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = NeaRerPalette.Gold,
+                                            contentColor = Midnight
+                                        ),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) { Text("Accept", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                    TextButton(onClick = {
+                                        (context as? MainActivity)?.declineChatContactRequest(request.peerId)
                                         contactRequests = ChatContactRequestStore.pending(context)
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = NeaRerPalette.Gold,
-                                        contentColor = Midnight
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) { Text("Accept", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                                TextButton(onClick = {
-                                    (context as? MainActivity)?.declineChatContactRequest(request.peerId)
-                                    contactRequests = ChatContactRequestStore.pending(context)
-                                }) { Text("Decline", color = Muted, fontSize = 12.sp) }
-                                TextButton(onClick = {
-                                    (context as? MainActivity)?.blockChatContactRequest(request.peerId)
-                                    contactRequests = ChatContactRequestStore.pending(context)
-                                }) { Text("Block", color = Color(0xFFE6A0A0), fontSize = 12.sp) }
+                                    }) { Text("Decline", color = Muted, fontSize = 12.sp) }
+                                    TextButton(onClick = {
+                                        (context as? MainActivity)?.blockChatContactRequest(request.peerId)
+                                        contactRequests = ChatContactRequestStore.pending(context)
+                                    }) { Text("Block", color = Color(0xFFE6A0A0), fontSize = 12.sp) }
+                                }
                             }
                         }
                     }
                 }
             }
         }
-
 
         OutlinedTextField(
             value = searchQuery,
