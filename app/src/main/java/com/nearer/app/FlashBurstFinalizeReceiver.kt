@@ -56,7 +56,7 @@ class FlashBurstFinalizeReceiver : BroadcastReceiver() {
             prefs.edit()
                 .putInt(FlashCallScreeningService.KEY_BURST_COUNT, 0)
                 .putLong(FlashCallScreeningService.KEY_LAST_CALL, 0L)
-                .apply()
+                .commit()
             count
         }
         FlashBurstNotificationPublisher.publish(context, completedCount)
