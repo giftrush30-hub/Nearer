@@ -1,6 +1,5 @@
 package com.nearer.app
 
-import android.Manifest
 import android.app.role.RoleManager
 import android.os.Build
 import android.content.Intent
