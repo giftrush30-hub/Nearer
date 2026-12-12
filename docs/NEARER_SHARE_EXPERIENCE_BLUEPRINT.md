@@ -1151,3 +1151,12 @@ The latest user-approved Share brainstorm supersedes the older Send/Receive-firs
 - Keep the NeaRer APK invitation in Share > Apps / app-sharing area, not as another competing primary action.
 - Preserve measured transfer progress, integrity checks, exact-peer recovery and truthful status. Do not display invented MB/s, ETA, completion or resume claims.
 - This correction does not authorize a second transfer engine, automatic acceptance of incoming files, private app-data export, or a claim that Wi-Fi Direct TCP is already the production route.
+
+
+## Share and app invitation placement — 12 December 2026
+
+- Home contains the single compact NeaRer invitation card. It offers an invite/share link and routes users into Share for the installer; do not add another APK/link card elsewhere on Home or More.
+- Share contains one Apps & NeaRer area. This is the only in-app location for sharing the installed NeaRer package and the official public download link.
+- Do not repeat NeaRer APK buttons in a Share hero card, Fast Share, More, or a second app tile.
+- Large-file Wi-Fi sharing is an advanced Share tool reachable from Share, not a separate More-directory destination. Its screen has one file-selection action; normal NeaRer-to-NeaRer transfers remain in the unified Share workspace.
+- The regular file catalogue and send basket remain the default way to choose files. Do not add separate generic one-file and multi-file chooser buttons beside them.
