@@ -146,7 +146,8 @@ fun LudoGamePanel(
     onGameChat: (String) -> Unit,
     onRematch: () -> Unit,
     onEndMatch: () -> Unit,
-    localAvatarId: String
+    localAvatarId: String,
+    onBack: () -> Unit
 ) {
     var localHumanPlayers by remember { mutableIntStateOf(1) }
     var localGame by remember { mutableStateOf(LudoEngine.newLocalGame(1)) }
@@ -244,7 +245,20 @@ fun LudoGamePanel(
     Surface(color = LudoNavy, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Column {
+                if (!networkMode && incomingInvite == null) {
+                    Button(
+                        onClick = onBack,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeaRerPalette.RaisedPanel,
+                            contentColor = LudoGold
+                        ),
+                        shape = RoundedCornerShape(11.dp)
+                    ) {
+                        Text("‹ GAMES", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text("NEARER • GAME ZONE", color = LudoGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
                     Text("LUDO CLASSIC", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     Text(if (networkMode) "NEARBY MULTIPLAYER • ${game.players.size}/4" else if (localHumanPlayers == 1) "SOLO • THREE COMPUTER OPPONENTS" else "LOCAL PASS-AND-PLAY • " + localHumanPlayers + " PLAYERS", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
