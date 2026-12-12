@@ -1,12 +1,21 @@
 package com.nearer.app
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
-import androidx.core.app.NotificationCompat
+
+/** Normalizes Nigerian local and +234 forms without truncating other countries to the same last ten digits. */
+internal object FlashPhoneNumberPolicy {
+    fun normalize(value: String): String {
+        val digits = value.filter(Char::isDigit)
+        return when {
+            digits.startsWith("234") && digits.length == 13 -> digits.removePrefix("234")
+            digits.startsWith("0") && digits.length == 11 -> digits.drop(1)
+            else -> digits
+        }
+    }
+}
 
 /** Screens only the sender explicitly trusted by the device owner. */
 class FlashCallScreeningService : CallScreeningService() {
@@ -32,33 +41,25 @@ class FlashCallScreeningService : CallScreeningService() {
         respondToCall(details, CallResponse.Builder().setSilenceCall(true).build())
 
         val now = System.currentTimeMillis()
-        val previous = prefs.getLong(KEY_LAST_CALL, 0L)
-        val count = if (now - previous > BURST_WINDOW_MS) 1
-            else (prefs.getInt(KEY_BURST_COUNT, 0) + 1).coerceAtMost(10)
-        prefs.edit().putInt(KEY_BURST_COUNT, count).putLong(KEY_LAST_CALL, now).apply()
-        publishDecodedBurst(count)
-    }
-
-    private fun publishDecodedBurst(count: Int) {
-        val message = FLASH_CODES[count] ?: return
-        val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "NeaRer Flash", NotificationManager.IMPORTANCE_HIGH)
+        synchronized(FlashBurstStateLock) {
+            val count = FlashBurstPolicy.nextCount(
+                previousCount = prefs.getInt(KEY_BURST_COUNT, 0),
+                previousSignalAtMillis = prefs.getLong(KEY_LAST_CALL, 0L),
+                nowMillis = now,
+                burstWindowMillis = BURST_WINDOW_MS,
+                maxSignals = MAX_BURST_SIGNALS
             )
+            // Persist the burst before scheduling its alarm so a process death cannot
+            // leave an alarm pointing at a count that was only queued in memory.
+            val persisted = prefs.edit()
+                .putInt(KEY_BURST_COUNT, count)
+                .putLong(KEY_LAST_CALL, now)
+                .commit()
+            if (persisted) FlashBurstAlarmScheduler.schedule(this, now + BURST_WINDOW_MS)
         }
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle("NeaRer Flash • Signal $count/10")
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-            .build()
-        manager.notify(NOTIFICATION_ID, notification)
     }
 
-    private fun normalize(value: String) = value.filter(Char::isDigit).takeLast(10)
+    private fun normalize(value: String): String = FlashPhoneNumberPolicy.normalize(value)
 
     companion object {
         const val PREFS = "nearer_flash"
@@ -69,6 +70,7 @@ class FlashCallScreeningService : CallScreeningService() {
         const val CHANNEL_ID = "nearer_flash_messages"
         const val NOTIFICATION_ID = 7042
         const val BURST_WINDOW_MS = 120_000L
+        const val MAX_BURST_SIGNALS = 10
         val FLASH_CODES = mapOf(
             1 to "Call me when you can",
             2 to "Come outside",
@@ -79,7 +81,7 @@ class FlashCallScreeningService : CallScreeningService() {
             7 to "Food is ready",
             8 to "Lecturer is coming",
             9 to "I need help",
-            10 to "EMERGENCY — contact me now"
+            10 to "Please call me immediately"
         )
     }
 }

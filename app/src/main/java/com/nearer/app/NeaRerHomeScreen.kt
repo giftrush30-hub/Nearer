@@ -63,6 +63,7 @@ internal fun NeaRerHomeScreen(
             }
         }
         ConnectionModeCard(onlineMode = onlineMode, onModeChange = onOnlineModeChange)
+        FlashHomeCard(onClick = { onOpen("Flash") })
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             HomeActionTile("Chats", "Your messages", "✉", Modifier.weight(1f), "💬") { onOpen("Chats") }
             HomeActionTile("Share", "Send anything", "⇧", Modifier.weight(1f), "📁") { onOpen("Share") }
@@ -101,6 +102,47 @@ internal fun NeaRerHomeScreen(
                 }
                 Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
             }
+        }
+    }
+}
+
+@Composable
+private fun FlashHomeCard(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.55f))
+    ) {
+        Row(
+            modifier = Modifier
+                .background(Brush.linearGradient(listOf(Color(0xFF263B5B), Color(0xFF101B2D), Color(0xFF17243A))))
+                .padding(horizontal = 17.dp, vertical = 17.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(54.dp),
+                color = NeaRerPalette.Gold.copy(alpha = 0.13f),
+                shape = RoundedCornerShape(17.dp),
+                border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("ϟ", color = NeaRerPalette.Gold, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("NEARER FLASH", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp)
+                    Surface(color = NeaRerPalette.Gold.copy(alpha = 0.14f), shape = RoundedCornerShape(20.dp)) {
+                        Text("SIGNAL", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = NeaRerPalette.Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text("Send preset signals without mobile data", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("Cellular voice coverage required · Airtime may apply", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("EXPLORE FLASH  ›", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+            }
+            Text("›", color = NeaRerPalette.Gold, fontSize = 27.sp, fontWeight = FontWeight.Light)
         }
     }
 }
