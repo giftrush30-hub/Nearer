@@ -5871,10 +5871,27 @@ private fun NeaRerHome(
                         // Quick Share and social apps that accept APK documents.
                         val prepared = appCatalog.preparePackage(app)
                         require(prepared.files.size == 1) { "The app package changed while it was being prepared." }
+                        // FileProvider exposes the final path segment as the attachment name.
+                        // Do not send several different apps as identically named "base.apk" files.
+                        val namedDirectory = File(
+                            context.cacheDir,
+                            "appshare/outgoing/${UUID.randomUUID()}"
+                        ).apply {
+                            check(mkdirs()) { "Could not prepare the APK attachment folder." }
+                        }
+                        val namedApk = File(
+                            namedDirectory,
+                            AppShareFileNamePolicy.standaloneApkFileName(
+                                app.label,
+                                app.packageName,
+                                app.versionCode
+                            )
+                        )
+                        prepared.files.single().copyTo(namedApk)
                         androidx.core.content.FileProvider.getUriForFile(
                             context,
                             context.packageName + ".files",
-                            prepared.files.single()
+                            namedApk
                         ) to "application/vnd.android.package-archive"
                     } else {
                         // Play-delivered apps may be installed as base + split APKs.
