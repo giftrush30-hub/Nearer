@@ -218,6 +218,18 @@ internal fun PremiumChatsScreen(
     var conversationSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
     var showConversationSearch by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
+    val messageScrollState = rememberScrollState()
+    LaunchedEffect(selectedMeshRecipientId, filteredMessages.size, conversationSearchQuery) {
+        if (conversationSearchQuery.isBlank()) {
+            // Follow new messages only when the reader was already near the bottom.
+            // This avoids pulling someone away from older messages while they scroll.
+            val wasNearBottom = messageScrollState.value >= messageScrollState.maxValue - 120
+            if (wasNearBottom) {
+                androidx.compose.runtime.withFrameNanos { }
+                messageScrollState.animateScrollTo(messageScrollState.maxValue)
+            }
+        }
+    }
     // Dismiss the most local conversation state before leaving the conversation itself.
     BackHandler(enabled = reactingToMessageId != null) {
         reactingToMessageId = null
@@ -328,7 +340,7 @@ internal fun PremiumChatsScreen(
                     } else {
                         Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 380.dp, max = 520.dp).verticalScroll(rememberScrollState()).padding(10.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 380.dp, max = 520.dp).verticalScroll(messageScrollState).padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                             filteredMessages.forEach { message ->
