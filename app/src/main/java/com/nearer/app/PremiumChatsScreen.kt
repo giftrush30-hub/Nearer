@@ -632,7 +632,7 @@ private fun PremiumChatsInboxScreen(
                     val title = row.optString("otherUserName")
                         .ifBlank { row.optString("groupTitle") }
                         .ifBlank { "Online conversation" }
-                    val preview = row.optString("giftTitle").ifBlank { "Online conversation" }
+                    // The conversations endpoint does not yet have a verified latest-message field mapping.\n                    // Never show a gift/listing title as though it were a chat message.\n                    val preview = "Online conversation"
                     OnlineConversationPreview(id, title, preview)
                 }
                 UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
@@ -1011,29 +1011,13 @@ private fun PremiumChatsInboxScreen(
                 }
             }
             visibleOnlineConversations.forEach { conversation ->
-                Surface(
-                    color = Panel,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = onlineMode) {
-                        onSelectOnlineConversation(conversation.conversationId, conversation.displayName)
-                    }
+                NeaRerChatInboxRow(
+                    title = conversation.displayName,
+                    preview = conversation.preview,
+                    sourceLabel = "GIFT RUSH",
+                    enabled = onlineMode
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp)
-                    ) {
-                        Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(52.dp)) {
-                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text(conversation.displayName.take(1).uppercase(), color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(conversation.displayName, color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(conversation.preview, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Text("GIFT RUSH", color = NeaRerPalette.Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
+                    onSelectOnlineConversation(conversation.conversationId, conversation.displayName)
                 }
             }
             if (!onlineMode && visibleOnlineConversations.isNotEmpty()) {
