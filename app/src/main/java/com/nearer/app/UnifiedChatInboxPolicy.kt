@@ -70,26 +70,7 @@ internal object UnifiedChatInboxStore {
  * so the inbox never guesses that two people are the same from matching display names.
  */
 internal object UnifiedChatInboxPolicy {
-    /**
-     * Maps only conversation identity and display-name fields. giftTitle is
-     * deliberately excluded because it is not a verified chat-message preview.
-     */
-    fun fromApiFields(
-        conversationId: String,
-        otherUserName: String?,
-        groupTitle: String?
-    ): OnlineConversationPreview? {
-        val id = conversationId.trim().takeIf { it.isNotBlank() } ?: return null
-        val name = otherUserName.orEmpty().trim()
-            .ifBlank { groupTitle.orEmpty().trim() }
-            .ifBlank { "Online conversation" }
-        return OnlineConversationPreview(
-            conversationId = id.take(160),
-            displayName = name.take(64),
-            preview = "Online conversation"
-        )
-    }
-
+    /** Maps the verified GiftRush conversations API response fields. */
     fun fromApiFields(
         conversationId: String,
         otherUserName: String?,
