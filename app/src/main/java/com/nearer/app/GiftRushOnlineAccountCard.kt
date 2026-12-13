@@ -368,18 +368,18 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     if (showRecovery) {
         AlertDialog(
             onDismissRequest = { if (!busy) showRecovery = false },
-            title = { Text("Reset your GiftRush password") },
+            title = { Text("Reset your NeaRer password") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(
-                        "Enter the email address on your GiftRush account. If it exists, GiftRush will send a secure reset link. Open that link, finish the reset on the GiftRush website, then return here to sign in.",
+                        "Enter the email address linked to your NeaRer online account. If it exists, we'll send a secure reset link. Follow the link, then return here to sign in.",
                         fontSize = 12.sp,
                         lineHeight = 17.sp
                     )
                     OutlinedTextField(
                         value = recoveryEmail,
                         onValueChange = { recoveryEmail = it.trim().take(254) },
-                        label = { Text("GiftRush email address") },
+                        label = { Text("NeaRer account email") },
                         singleLine = true,
                         enabled = !busy
                     )
