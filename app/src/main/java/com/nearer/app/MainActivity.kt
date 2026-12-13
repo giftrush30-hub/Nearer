@@ -1128,7 +1128,8 @@ class MainActivity : ComponentActivity() {
                             ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false),
                             readReceiptsEnabled = preferences.getBoolean("read_receipts_enabled", true),
                             contactIdentitySharingEnabled = preferences.getBoolean("contact_identity_sharing_enabled", false),
-                            nearbyDiscoverable = preferences.getBoolean("nearby_discoverable", false),
+                            // Fresh installs become discoverable after onboarding; saved opt-outs remain respected.
+                            nearbyDiscoverable = preferences.getBoolean("nearby_discoverable", true),
                             contactPhoneNumber = preferences.getString("optional_phone_number", "").orEmpty(),
                             displayName = preferences.getString("display_name", "NeaRer User")
                                 ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
