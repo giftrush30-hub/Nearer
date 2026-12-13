@@ -4119,28 +4119,34 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun parseLudoState(snapshot: JSONObject?): LudoGameState? {
-        snapshot ?: return null
-        val array = snapshot.optJSONArray("players") ?: return null
-        if (array.length() !in 2..4) return null
-        val players = (0 until array.length()).map { index ->
-            val item = array.getJSONObject(index)
-            val color = LudoColor.valueOf(item.getString("color"))
-            val tokenArray = item.getJSONArray("tokens")
-            if (tokenArray.length() != 4) throw IllegalArgumentException("Invalid token count")
-            val tokens = (0 until 4).map { LudoToken(tokenArray.getInt(it)) }
-            LudoPlayer(color, item.optString("name").take(20), item.optBoolean("computer"), tokens)
+        return try {
+            snapshot ?: return null
+            val array = snapshot.optJSONArray("players") ?: return null
+            if (array.length() !in 2..4) return null
+            val players = (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                val color = LudoColor.valueOf(item.getString("color"))
+                val tokenArray = item.getJSONArray("tokens")
+                if (tokenArray.length() != 4) return null
+                val tokens = (0 until 4).map { LudoToken(tokenArray.getInt(it)) }
+                LudoPlayer(color, item.optString("name").trim().take(20), item.optBoolean("computer"), tokens)
+            }
+            val current = snapshot.optInt("current", -1)
+            val rawDice = snapshot.optInt("dice", 0)
+            if (rawDice !in 0..6) return null
+            val winner = snapshot.optString("winner").takeIf { it.isNotBlank() }?.let { LudoColor.valueOf(it) }
+            val state = LudoGameState(
+                players = players,
+                currentPlayerIndex = current,
+                diceValue = rawDice.takeIf { it in 1..6 },
+                winner = winner,
+                turnNumber = snapshot.optLong("turn", 1L),
+                consecutiveSixes = snapshot.optInt("sixes", 0)
+            )
+            state.takeIf(LudoNetworkStatePolicy::isValid)
+        } catch (_: Exception) {
+            null
         }
-        if (players.map { it.color }.distinct().size != players.size) return null
-        val current = snapshot.optInt("current", -1)
-        if (current !in players.indices) return null
-        val rawDice = snapshot.optInt("dice", 0)
-        if (rawDice !in 0..6) return null
-        val dice = rawDice.takeIf { it in 1..6 }
-        val winner = snapshot.optString("winner").takeIf { it.isNotBlank() }?.let { LudoColor.valueOf(it) }
-        if (winner != null && players.none { it.color == winner }) return null
-        val turn = snapshot.optLong("turn", 1L)
-        if (turn < 1L) return null
-        return LudoGameState(players, current, dice, winner, turn, snapshot.optInt("sixes", 0).coerceIn(0, 3))
     }
 
     private fun applyHostLudoAction(game: LudoNetworkMatch, action: String, token: Int) {
