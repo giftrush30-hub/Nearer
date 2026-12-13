@@ -1066,7 +1066,7 @@ private fun PremiumChatsInboxScreen(
                 Text("Your online conversations stay in this inbox. Switch to Online to open them.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             if (onlineMode && onlineToken.isNullOrBlank()) {
-                Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Connect your NeaRer online account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             if (onlineInboxNotice.isNotBlank()) {
                 Text(onlineInboxNotice, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
