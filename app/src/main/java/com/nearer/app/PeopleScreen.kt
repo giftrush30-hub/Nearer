@@ -409,7 +409,7 @@ internal fun PeopleScreen(
                                 Text(liveName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("NR-${person.peerId} · " + when {
                                     recipient != null -> "Nearby · ready to chat"
-                                    else -> "Saved · offline"
+                                    else -> "Saved · not available now"
                                 }, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (recipient != null) {
