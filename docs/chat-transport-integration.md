@@ -39,3 +39,16 @@ NeaRer has one conversation experience. Transport is an implementation detail sh
 - [Android Wi-Fi Direct](https://developer.android.com/develop/connectivity/wifi/wifip2p)
 - [Android persistent background work](https://developer.android.com/develop/background-work/background-tasks/persistent)
 - [Android CallScreeningService](https://developer.android.com/reference/android/telecom/CallScreeningService)
+
+
+## Unified thread identity foundation (Dec 2026)
+
+A first safety layer is now available in `UnifiedChatThreadIdentityPolicy`:
+
+- Nearby stable peer IDs and online conversation IDs use separate namespaces by default.
+- A one-to-one online conversation can share a canonical thread key with a nearby peer only when an authenticated, explicit identity link is supplied.
+- Group conversations always remain separate from one-to-one peer threads.
+- Malformed IDs and ambiguous one-to-many / many-to-one identity mappings are rejected rather than guessed.
+- Display names and phone contact matches are never accepted as proof that two routes belong to the same person.
+
+This is intentionally a foundation, not a claim that the two message engines have already been merged. The current UI still opens nearby conversations in `PremiumChatsScreen` and online conversations in `OnlineChatsScreen`; online messages still use the request-based API and their own message model. The next implementation stages must add a server-verified identity-link response, a shared durable thread/message repository, route adapters for both delivery systems, and one conversation renderer. Those stages must preserve the existing nearby outbox, encryption, receipts, offline queue, online account/session handling, voice-note uploads and group-chat behavior. Do not merge histories until the server can prove the identity link.
