@@ -511,7 +511,7 @@ internal fun NeaRerOnboarding(
                     )
                 }
                 Surface(color = Color(0xFF1B304B), shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334A67))) {
-                    Text("A space for everything", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Color(0xFFD4DFEC), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.15.sp)
+                    Text("One app. Many things.", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Color(0xFFD4DFEC), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.15.sp)
                 }
             }
             Spacer(Modifier.height(26.dp))
@@ -548,12 +548,12 @@ internal fun NeaRerOnboarding(
             Spacer(Modifier.height(8.dp))
             Text(
                 when (page) {
-                    0 -> "One app, many possibilities. Chat, share, learn and have fun with your people — even offline."
-                    1 -> "This is the name your friends will see. You can change it later."
-                    2 -> "There are no wrong answers. Pick what feels right, or skip this part. 😊"
-                    3 -> "Pick a friendly face or add your photo. You can always do this later."
+                    0 -> "Chat, share, learn and have fun with your friends — even offline."
+                    1 -> "Your friends will see this name. You can change it later."
+                    2 -> "There are no wrong answers. Choose what you like, or skip. 😊"
+                    3 -> "Pick a face or add your photo. You can do this later."
                     4 -> "Here’s your NeaRer ID! It helps people find you nearby."
-                    else -> "A quick setup helps NeaRer show your media and find nearby phones. You stay in control of every permission."
+                    else -> "Set up NeaRer to show your photos, videos and music, and find nearby phones. You choose what to allow."
                 },
                 color = Color(0xFFB8C7D9), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp
             )
@@ -580,9 +580,9 @@ internal fun NeaRerOnboarding(
                             )
                             NeaRerWelcomeArtwork()
                             Text("YOUR PEOPLE. YOUR WORLD.", color = Color(0xFFFFD45A), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                            Text("Chat, share, play and discover — all in one place.", color = Color(0xFFD7E1EE), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
+                            Text("Chat, share, play and find new things — all in one place.", color = Color(0xFFD7E1EE), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
                             Surface(color = Color(0xFF10243A), shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF344D69))) {
-                                Text("MADE TO WORK ONLINE & OFFLINE", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Color(0xFFB9CBE1), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.35.sp, textAlign = TextAlign.Center)
+                                Text("WORKS ONLINE & OFFLINE", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Color(0xFFB9CBE1), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.35.sp, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -596,14 +596,14 @@ internal fun NeaRerOnboarding(
                     ) {
                         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                             Text("YOUR PROFILE", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-                            Text("Start with the name people know you by.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
+                            Text("What name should we show?", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
                             OutlinedTextField(
                                 value = displayName,
                                 onValueChange = { displayName = it.take(24) },
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                                 singleLine = true,
-                                label = { Text("Display name") },
+                                label = { Text("Your name") },
                                 placeholder = { Text("e.g. Gift, Daniel, Zee…") },
                                 supportingText = {
                                     Text(
@@ -638,7 +638,7 @@ internal fun NeaRerOnboarding(
                                 ) {
                                     Text("🔒", fontSize = 16.sp)
                                     Text(
-                                        "Your phone number is optional. Your NeaRer ID is your main identity, and your number stays private on this phone.",
+                                        "You do not need to add your phone number. Your NeaRer ID is what people use to find you. Your number stays private on this phone.",
                                         color = Color(0xFFB9CBE1),
                                         fontSize = 11.sp,
                                         lineHeight = 17.sp
@@ -662,8 +662,8 @@ internal fun NeaRerOnboarding(
                                 Text("${question.emoji}", fontSize = 34.sp)
                                 Text("QUESTION ${questionIndex + 1} OF ${NeaRerOnboardingQuestions.size}", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                 Text(question.prompt, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                                Text(if (question.id == "interests") "Pick as many as you like." else "Choose the one that feels most like you.", color = Color(0xFFB9CBE1), fontSize = 12.sp)
-                                Text("Take your time. You can skip this if you like. 💛", color = Color(0xFF8195AF), fontSize = 11.sp)
+                                Text(if (question.id == "interests") "Pick as many as you like." else "Choose one answer.", color = Color(0xFFB9CBE1), fontSize = 12.sp)
+                                Text("No rush. You can skip this. 💛", color = Color(0xFF8195AF), fontSize = 11.sp)
                                 question.options.chunked(2).forEach { optionRow ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                                         optionRow.forEach { option ->
@@ -707,7 +707,7 @@ internal fun NeaRerOnboarding(
                                 }
                             }
                         }
-                        Text("No right or wrong answers. This just helps make NeaRer feel more like your space. 💛", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
+                        Text("There are no wrong answers. This helps make NeaRer feel more like you. 💛", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                     }
                 }
                 3 -> {
@@ -752,7 +752,7 @@ internal fun NeaRerOnboarding(
                         )
                     }
                     Spacer(Modifier.height(18.dp))
-                    Text("CHOOSE A FACE THAT FEELS LIKE YOU", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp)
+                    Text("PICK YOUR AVATAR", color = Color(0xFF9FB2CC), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp)
                     Spacer(Modifier.height(12.dp))
                     NeaRerAvatarChoices.chunked(4).forEach { rowChoices ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -789,7 +789,7 @@ internal fun NeaRerOnboarding(
                         Spacer(Modifier.height(8.dp))
                     }
                     Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B78)), shape = RoundedCornerShape(14.dp)) { Text(if (photoUri == null) "Choose your photo 📷" else "Choose another photo") }
-                    Text("No photo? No problem. You can change this any time.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Text("No photo? That’s okay. You can change this later.", color = Color(0xFFB9CBE1), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 4 -> {
                     Box(
@@ -815,7 +815,7 @@ internal fun NeaRerOnboarding(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("Your ID helps people find and recognise you nearby. It is not a password or a recovery key.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                    Text("Your ID helps friends find you nearby. It is not your password.", color = Color(0xFF8195AF), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = {
@@ -843,15 +843,15 @@ internal fun NeaRerOnboarding(
                             .background(Color(0xFF172A43)).border(1.dp, Color(0xFF304762), RoundedCornerShape(24.dp)).padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text("📁  PHONE MEDIA", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Allow NeaRer to display your photos, videos and music in Share. Android will show its own permission request. You decide whether to allow it.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
-                        Text("📡  NEARBY CONNECTIONS", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Allow nearby-device access so NeaRer can discover another phone for offline sharing. On older Android versions, Android may also ask for Location access for nearby radio discovery.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
-                        Text("Documents and downloads are chosen through Android’s secure file picker when you open those sections. NeaRer does not get unrestricted access to every file.", color = Color(0xFF9FB2CC), fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("📁  YOUR PHOTOS, VIDEOS & MUSIC", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Let NeaRer show your photos, videos and music in Share. Your phone will ask if you want to allow this.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("📡  NEARBY PHONES", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Allow NeaRer to find nearby phones for offline sharing. Some phones may also ask you to allow Location.", color = Color(0xFFDCE7F5), fontSize = 13.sp, lineHeight = 19.sp)
+                        Text("Choose documents and downloads when you need them. NeaRer cannot open all your files on its own.", color = Color(0xFF9FB2CC), fontSize = 11.sp, lineHeight = 16.sp)
                         Button(
                             onClick = {
                                 if (missingPermissions.isEmpty()) {
-                                    permissionSummary = "All requested Share and nearby permissions are already enabled."
+                                    permissionSummary = "Share and nearby access are already allowed."
                                 } else {
                                     setupPermissionsLauncher.launch(missingPermissions.toTypedArray())
                                 }
@@ -859,9 +859,9 @@ internal fun NeaRerOnboarding(
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD12D), contentColor = Color(0xFF152238)),
                             shape = RoundedCornerShape(14.dp)
-                        ) { Text(if (missingPermissions.isEmpty()) "Permissions already enabled ✓" else "Set up Share and nearby access") }
+                        ) { Text(if (missingPermissions.isEmpty()) "Already allowed ✓" else "Allow access") }
                         Text(permissionSummary, color = Color(0xFFB9CBE1), fontSize = 12.sp, lineHeight = 18.sp)
-                        Text("You can continue without allowing these now. NeaRer will ask again when you use the feature.", color = Color(0xFF8195AF), fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("You can skip this now. NeaRer will ask again when you need it.", color = Color(0xFF8195AF), fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
             }
@@ -920,7 +920,7 @@ internal fun NeaRerOnboarding(
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("Your profile stays on this phone. You can update it whenever you like.", color = Color(0xFF8799B0), fontSize = 10.sp, textAlign = TextAlign.Center, lineHeight = 15.sp)
+            Text("Your profile stays on this phone. You can change it any time.", color = Color(0xFF8799B0), fontSize = 10.sp, textAlign = TextAlign.Center, lineHeight = 15.sp)
         }
         }
     }
