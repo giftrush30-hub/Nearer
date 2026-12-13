@@ -67,8 +67,8 @@ internal object GiftRushOnlineApi {
     suspend fun login(emailOrUsername: String, password: String): OnlineAccount =
         withContext(Dispatchers.IO) {
             val cleanIdentity = emailOrUsername.trim()
-            require(cleanIdentity.isNotBlank()) { "Enter your GiftRush email or username." }
-            require(password.isNotBlank()) { "Enter your GiftRush password." }
+            require(cleanIdentity.isNotBlank()) { "Enter your NeaRer email or username." }
+            require(password.isNotBlank()) { "Enter your NeaRer password." }
             val response = request(
                 path = "/api/auth/login",
                 method = "POST",
@@ -80,7 +80,7 @@ internal object GiftRushOnlineApi {
             val refreshToken = response.optString("refreshToken").trim()
             val user = response.optJSONObject("user")
             require(token.isNotBlank() && refreshToken.isNotBlank() && user != null) {
-                "GiftRush did not return a complete secure account session. Please try again."
+                "NeaRer could not complete your secure account sign-in. Please try again."
             }
             val userId = user.optString("id").trim()
             require(userId.isNotBlank()) { "The connected account has no valid member ID." }
@@ -102,7 +102,7 @@ internal object GiftRushOnlineApi {
         withContext(Dispatchers.IO) {
             val cleanEmail = email.trim()
             require(cleanEmail.contains("@") && cleanEmail.length <= 254) {
-                "Enter the email address linked to your GiftRush account."
+                "Enter the email address linked to your NeaRer account."
             }
             val response = request(
                 "/api/auth/forgot-password",
@@ -360,12 +360,12 @@ internal object GiftRushOnlineApi {
      */
     suspend fun uploadVoiceNote(accessToken: String, file: File): UploadedVoiceNote =
         withContext(Dispatchers.IO) {
-            require(accessToken.isNotBlank()) { "Connect your GiftRush account first." }
+            require(accessToken.isNotBlank()) { "Connect your NeaRer account first." }
             require(file.isFile && file.length() > 0L && file.length() <= MAX_UPLOAD_BYTES) {
                 "Voice note must be a valid file no larger than 15 MB."
             }
             val mime = GiftRushVoiceUploadPolicy.mimeTypeFor(file.extension)
-                ?: throw IllegalArgumentException("This voice-note format is not supported by GiftRush chat storage.")
+                ?: throw IllegalArgumentException("This voice-note format is not supported in NeaRer Chats.")
             val ticketResponse = request(
                 path = "/api/media/upload-ticket",
                 method = "POST",
@@ -386,7 +386,7 @@ internal object GiftRushOnlineApi {
                     ticket.token.isNotBlank() &&
                     ticket.publishableKey.isNotBlank() &&
                     ticket.storagePath.isNotBlank()
-            ) { "GiftRush did not return a valid private-storage upload ticket." }
+            ) { "NeaRer could not prepare secure voice-note storage." }
             uploadTusFile(file, mime, ticket)
             UploadedVoiceNote(ticket.storagePath, mime, file.length())
         }
@@ -592,7 +592,7 @@ internal object GiftRushOnlineApi {
             val accessToken = response.optString("token").trim()
             val refreshToken = response.optString("refreshToken").trim()
             require(accessToken.isNotBlank() && refreshToken.isNotBlank()) {
-                "GiftRush did not return a refreshed account session."
+                "NeaRer could not refresh your secure account session."
             }
             store.saveSession(accessToken, refreshToken)
             return accessToken
