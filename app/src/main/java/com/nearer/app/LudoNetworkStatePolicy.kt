@@ -15,6 +15,7 @@ internal object LudoNetworkStatePolicy {
         if (state.diceValue != null && state.diceValue !in 1..6) return false
         if (state.diceValue == 6 && state.consecutiveSixes !in 1..3) return false
         if (state.diceValue != null && state.diceValue != 6 && state.consecutiveSixes != 0) return false
+        if (state.diceValue == null && state.consecutiveSixes == 3) return false
         // A six grants another roll, so the die is cleared while the six counter remains.
 
         if (players.any { player ->
