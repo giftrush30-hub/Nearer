@@ -21,9 +21,13 @@ class LudoNetworkStatePolicyTest {
         }
     }
 
-    @Test fun acceptsAValidSixRollAndItsTurnCounter() {
+    @Test fun acceptsAValidSixRollAndItsBonusRollState() {
         val rolled = LudoEngine.rollDice(validState(), 6)
         assertTrue(LudoNetworkStatePolicy.isValid(rolled))
+        val bonusRollReady = LudoEngine.moveToken(rolled, 0).state
+        assertTrue(bonusRollReady.diceValue == null)
+        assertTrue(bonusRollReady.consecutiveSixes == 1)
+        assertTrue(LudoNetworkStatePolicy.isValid(bonusRollReady))
     }
 
     @Test fun rejectsWrongPlayerCountDuplicateColorsAndInvalidTurn() {
