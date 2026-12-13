@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -234,6 +235,8 @@ internal fun PeopleScreen(
             onlineNotice = if (onlinePeople.isEmpty()) {
                 if (search.isBlank()) "No online members are showing yet." else "No matching members were found."
             } else ""
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             onlineNotice = error.message ?: "Could not load online members."
         } finally {
