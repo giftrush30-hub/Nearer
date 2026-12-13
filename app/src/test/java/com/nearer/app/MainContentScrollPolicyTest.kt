@@ -9,7 +9,7 @@ class MainContentScrollPolicyTest {
     fun independentlyScrollableDepartmentsDoNotReceiveParentVerticalScroll() {
         listOf(
             "Share", "Share Hub", "Studio", "Academy", "Library",
-            "Business Center", "Movies", "File Hub", "Chats", "Scanner", "People"
+            "Business Center", "Movies", "File Hub", "Chats", "Scanner", "Backup & Restore", "People"
         ).forEach { destination ->
             assertFalse("$destination owns its vertical scrolling", MainContentScrollPolicy.shouldUseParentVerticalScroll(destination))
         }
