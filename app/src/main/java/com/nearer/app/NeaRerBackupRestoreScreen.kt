@@ -78,7 +78,7 @@ internal fun NeaRerBackupRestoreScreen(onBack: () -> Unit) {
                     notice = error.message?.takeIf { it.isNotBlank() } ?: "NeaRer could not save this backup."
                     noticeIsError = true
                 } finally {
-                    password.fill('\\u0000')
+                    password.fill('\u0000')
                     recoveryPassword = ""
                     confirmPassword = ""
                     busy = false
@@ -200,7 +200,7 @@ internal fun NeaRerBackupRestoreScreen(onBack: () -> Unit) {
                                 notice = error.message?.takeIf { it.isNotBlank() } ?: "NeaRer could not restore this backup."
                                 noticeIsError = true
                             } finally {
-                                password.fill('\\u0000')
+                                password.fill('\u0000')
                                 recoveryPassword = ""
                                 confirmPassword = ""
                                 busy = false
