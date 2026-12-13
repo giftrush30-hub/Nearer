@@ -77,6 +77,7 @@ internal fun PeopleScreen(
     hybridPeers: Map<String, String>,
     hybridPeerStableIds: Map<String, String>,
     hybridPeerAvatarIds: Map<String, String>,
+    connectedEndpointIds: Set<String>,
     nearbyDiscoverable: Boolean,
     onNearbyDiscoverableChange: (Boolean) -> Unit,
     verifiedPeerPhoneNumbers: Map<String, String>,
@@ -326,7 +327,7 @@ internal fun PeopleScreen(
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("PEOPLE FAR AWAY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text("PEOPLE ANYWHERE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                     Text("Find NeaRer members online", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(if (!onlineMode) "OFF" else if (onlineLoading) "SEARCHING" else "ONLINE", color = if (onlineMode) NeaRerPalette.Mint else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -344,7 +345,7 @@ internal fun PeopleScreen(
                             NeaRerProfileAvatar(null, 40)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(name, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(person.optString("username").takeIf { it.isNotBlank() }?.let { "@$it · Online member" } ?: "Online member", color = Muted, fontSize = 10.sp)
+                                Text(person.optString("username").takeIf { it.isNotBlank() }?.let { "@$it · NeaRer member" } ?: "NeaRer member", color = Muted, fontSize = 10.sp)
                             }
                             Text("Chat", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = userId.isNotBlank()) {
                                 val token = NeaRerOnlineSessionStore(context).readToken()
@@ -393,7 +394,7 @@ internal fun PeopleScreen(
                         it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
                     }
                     val directEndpointId = hybridPeerStableIds.entries.firstOrNull { (endpointId, stableId) ->
-                        NeaRerIdentity.normalize(stableId) == person.peerId && endpointId in hybridPeers.keys
+                        NeaRerIdentity.normalize(stableId) == person.peerId && endpointId in connectedEndpointIds
                     }?.key
                     // The directory's saved label is canonical across the app; a
                     // transient transport advertisement must not rename this contact.
