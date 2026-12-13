@@ -488,7 +488,7 @@ internal fun NeaRerOnboarding(
         // Android's native sans-serif (Roboto on Android) keeps the clean, familiar reading feel.
         CompositionLocalProvider(LocalTextStyle provides NeaRerTypography.Body) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -511,21 +511,29 @@ internal fun NeaRerOnboarding(
                     )
                 }
                 Surface(color = Color(0xFF1B304B), shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334A67))) {
-                    Text("YOUR SPACE STARTS HERE", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFFB9CBE1), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.45.sp)
+                    Text("A space for everything", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Color(0xFFD4DFEC), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.15.sp)
                 }
             }
-            Spacer(Modifier.height(22.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                pages.forEachIndexed { index, _ ->
-                    Box(modifier = Modifier.weight(1f).height(if (index == page) 6.dp else 4.dp).clip(CircleShape).background(if (index <= page) Color(0xFFFFD12D) else Color(0xFF26374D)))
+            Spacer(Modifier.height(26.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFF14263D),
+                shape = RoundedCornerShape(22.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2B4059))
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Getting started", color = Color(0xFFDCE7F5), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${page + 1} of ${pages.size}", color = Color(0xFFFFD45A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                        pages.forEachIndexed { index, _ ->
+                            Box(modifier = Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (index <= page) Color(0xFFFFD12D) else Color(0xFF30435B)))
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("STEP ${page + 1} OF ${pages.size}", color = Color(0xFFFFD12D), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Text(pages[page].uppercase(), color = Color(0xFF8195AF), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-            }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(25.dp))
             Text(
                 when (page) {
                     0 -> "Hey there! 👋 Welcome to NeaRer."
@@ -535,7 +543,7 @@ internal fun NeaRerOnboarding(
                     4 -> "You’re all set! 🎉"
                     else -> "Let’s get your phone ready 💛"
                 },
-                color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 35.sp, letterSpacing = (-0.5).sp
+                color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 33.sp, letterSpacing = (-0.65).sp
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -547,7 +555,7 @@ internal fun NeaRerOnboarding(
                     4 -> "Here’s your NeaRer ID! It helps people find you nearby."
                     else -> "A quick setup helps NeaRer show your media and find nearby phones. You stay in control of every permission."
                 },
-                color = Color(0xFFAAB9CC), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
+                color = Color(0xFFB8C7D9), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp
             )
             Spacer(Modifier.height(28.dp))
 
@@ -571,10 +579,10 @@ internal fun NeaRerOnboarding(
                                 letterSpacing = (-0.7).sp
                             )
                             NeaRerWelcomeArtwork()
-                            Text("YOUR PEOPLE. YOUR WORLD.", color = Color(0xFFFFD12D), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-                            Text("Chat, share, create, play and learn — all in one place.", color = Color(0xFFD0DCEC), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
-                            Surface(color = Color(0xFF0F2034).copy(alpha = 0.72f), shape = RoundedCornerShape(50)) {
-                                Text("BUILT TO KEEP YOU CONNECTED, EVEN OFFLINE", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Color(0xFF9FB2CC), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
+                            Text("YOUR PEOPLE. YOUR WORLD.", color = Color(0xFFFFD45A), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                            Text("Chat, share, play and discover — all in one place.", color = Color(0xFFD7E1EE), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
+                            Surface(color = Color(0xFF10243A), shape = RoundedCornerShape(50), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF344D69))) {
+                                Text("MADE TO WORK ONLINE & OFFLINE", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Color(0xFFB9CBE1), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.35.sp, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -912,7 +920,7 @@ internal fun NeaRerOnboarding(
                 Text("Skip for now", modifier = Modifier.padding(top = 14.dp).clickable(role = Role.Button) { photoUri = null; page = 4 }, color = Color(0xFFB8C8DD), fontSize = 13.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("Your profile is saved on this phone. You can update it whenever you like.", color = Color(0xFF71849E), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
+            Text("Your profile stays on this phone. You can update it whenever you like.", color = Color(0xFF8799B0), fontSize = 10.sp, textAlign = TextAlign.Center, lineHeight = 15.sp)
         }
         }
     }
