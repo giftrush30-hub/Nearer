@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -47,10 +48,12 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     var token by remember { mutableStateOf(sessionStore.readToken()) }
     var accountLabel by remember { mutableStateOf("Your account") }
     var showLogin by remember { mutableStateOf(false) }
+    var showRegistration by remember { mutableStateOf(false) }
     var showRecovery by remember { mutableStateOf(false) }
     var recoveryEmail by remember { mutableStateOf("") }
     var identity by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showLoginPassword by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var notifications by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -273,7 +276,12 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         value = password,
                         onValueChange = { password = it },
                         label = { Text("Account password") },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showLoginPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { showLoginPassword = !showLoginPassword }, enabled = !busy) {
+                                Text(if (showLoginPassword) "👁 Hide" else "👁 Show")
+                            }
+                        },
                         singleLine = true,
                         enabled = !busy
                     )
@@ -324,7 +332,35 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 ) { Text(if (busy) "Connecting…" else "Connect") }
             },
             dismissButton = {
-                TextButton(onClick = { if (!busy) showLogin = false }) { Text("Cancel") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        if (!busy) {
+                            showLogin = false
+                            showRegistration = true
+                            notice = ""
+                        }
+                    }, enabled = !busy) { Text("Create account", color = NeaRerPalette.Gold) }
+                    TextButton(onClick = { if (!busy) showLogin = false }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
+    if (showRegistration) {
+        GiftRushOnlineRegistrationDialog(
+            onDismiss = { showRegistration = false },
+            onRegistered = { account, message ->
+                showRegistration = false
+                notice = message
+                if (account != null) {
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            sessionStore.saveSession(account.accessToken, account.refreshToken)
+                        }
+                        token = account.accessToken
+                        accountLabel = account.username.ifBlank { account.displayName }
+                    }
+                }
             }
         )
     }
@@ -332,18 +368,18 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     if (showRecovery) {
         AlertDialog(
             onDismissRequest = { if (!busy) showRecovery = false },
-            title = { Text("Reset your GiftRush password") },
+            title = { Text("Reset your NeaRer password") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(
-                        "Enter the email address on your GiftRush account. If it exists, GiftRush will send a secure reset link. Open that link, finish the reset on the GiftRush website, then return here to sign in.",
+                        "Enter the email address linked to your NeaRer online account. If it exists, we'll send a secure reset link. Follow the link, then return here to sign in.",
                         fontSize = 12.sp,
                         lineHeight = 17.sp
                     )
                     OutlinedTextField(
                         value = recoveryEmail,
                         onValueChange = { recoveryEmail = it.trim().take(254) },
-                        label = { Text("GiftRush email address") },
+                        label = { Text("NeaRer account email") },
                         singleLine = true,
                         enabled = !busy
                     )
