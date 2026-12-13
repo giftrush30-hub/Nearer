@@ -6423,7 +6423,7 @@ private fun NeaRerHome(
                     if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && activeChatsMode == "Online") {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
-                            onNearbyChats = { selectedTab = "Nearby" },
+                            onNearbyChats = { selectedTab = "People" },
                             initialConversationId = selectedOnlineConversationId,
                             initialConversationTitle = selectedOnlineConversationTitle,
                             newChatOnly = showOnlineNewChat,
@@ -6468,7 +6468,7 @@ private fun NeaRerHome(
                             onDeleteMessage = onDeleteMessage,
                             onEditMessage = onEditMessage,
                             onReactToMessage = onReactToMessage,
-                            onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
+                            onFindNearby = { selectedTab = "People"; onFindNearby() },
                             onBackToInbox = { onSelectMeshRecipient(null) },
                             onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
                             onSendVoiceNote = { uri ->
