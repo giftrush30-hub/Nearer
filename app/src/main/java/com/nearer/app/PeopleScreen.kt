@@ -143,9 +143,9 @@ internal fun PeopleScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("Your people, all in one place", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text("Find someone once. Use that connection across NeaRer.", color = Muted, fontSize = 11.sp)
+            Text("PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("Your people, all in one place", color = NeaRerPalette.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("Find someone once. Use that connection across NeaRer.", color = NeaRerPalette.Muted, fontSize = 11.sp)
         }
 
         OutlinedTextField(
@@ -165,7 +165,7 @@ internal fun PeopleScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    color = if (scanning) Mint.copy(alpha = .15f) else NeaRerPalette.Gold.copy(alpha = .14f),
+                    color = if (scanning) NeaRerPalette.Mint.copy(alpha = .15f) else NeaRerPalette.Gold.copy(alpha = .14f),
                     shape = CircleShape,
                     modifier = Modifier.size(38.dp)
                 ) {
