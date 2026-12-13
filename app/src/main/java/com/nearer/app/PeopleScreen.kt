@@ -159,6 +159,13 @@ internal fun PeopleScreen(
             stored.keys().forEach { key -> stored.optString(key).takeIf { it.isNotBlank() }?.let { linkedContactIds[key] = it } }
         }
         if (hasContactsPermission) loadContacts()
+        // App startup normally has discovery running already; re-check on entry.
+        if (!scanning) onFindNearby()
+    }
+
+    LaunchedEffect(hybridPeerStableIds, meshRecipients) {
+        savedPeople.clear()
+        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
     }
 
     fun saveId() {
@@ -192,36 +199,43 @@ internal fun PeopleScreen(
     val filteredContacts = contacts.filter {
         search.isBlank() || it.name.contains(search, true) || it.number.contains(search, true)
     }.take(100)
+    val filteredNearbyPeers = hybridPeers.entries
+        .filter { (endpointId, name) -> search.isBlank() || name.contains(search, true) || hybridPeerStableIds[endpointId].orEmpty().contains(search.removePrefix("NR-"), true) }
+        .sortedBy { it.value.lowercase() }
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR CONTACTS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
             Text("Find your people", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Find people using their NeaRer ID, nearby phones or your phone contacts.", color = Muted, fontSize = 13.sp)
+            Text("Find someone once. Connect and use that connection across NeaRer.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
 
-        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("FIND SOMEONE NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Find NeaRer users close to you. Phones you have connected to before can connect again when they are nearby.", color = White, fontSize = 13.sp, lineHeight = 19.sp)
-                Surface(
-                    color = NeaRerPalette.Midnight,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("WI-FI + BLUETOOTH", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-                        Text("Turn on both to find nearby NeaRer phones. Mobile data is not required.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+            singleLine = true, label = { Text("Search by name or NeaRer ID") },
+            placeholder = { Text("Who are you looking for?") }, shape = RoundedCornerShape(15.dp))
+
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Surface(color = if (scanning) NeaRerPalette.Mint.copy(alpha = .14f) else NeaRerPalette.Gold.copy(alpha = .13f), shape = CircleShape, modifier = Modifier.size(42.dp)) {
+                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                        Text(if (scanning) "●" else "◎", color = if (scanning) NeaRerPalette.Mint else Gold, fontSize = 17.sp)
                     }
                 }
-                Button(onClick = onFindNearby, modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight),
-                    shape = RoundedCornerShape(14.dp)) {
-                    Text(if (scanning) "Searching nearby…" else "Find people nearby", fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(if (scanning) "Searching automatically" else "Nearby search is ready", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(if (scanning) "NeaRer is looking for people around you." else "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
+                if (!scanning) Text("Search", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onFindNearby() }.padding(5.dp))
+            }
+        }
+
+        Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("WI-FI + BLUETOOTH", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                Text("· No mobile data needed nearby", color = Muted, fontSize = 10.sp)
             }
         }
 
@@ -236,25 +250,42 @@ internal fun PeopleScreen(
             }
         }
 
-        if (hybridPeers.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("DISCOVERED NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (endpointId, peerName) ->
-                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("AVAILABLE NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text("${filteredNearbyPeers.size} ${if (filteredNearbyPeers.size == 1) "person" else "people"} found", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(if (scanning) "LIVE" else "PAUSED", color = if (scanning) NeaRerPalette.Mint else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            if (filteredNearbyPeers.isEmpty()) {
+                Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(17.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(if (scanning) "◎" else "⌁", color = Gold, fontSize = 27.sp)
+                        Text(if (scanning) "Looking for NeaRer people…" else "No one nearby yet", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("People will appear here when their NeaRer profile is discoverable.", color = Muted, fontSize = 10.sp)
+                    }
+                }
+            } else {
+                filteredNearbyPeers.forEach { (endpointId, peerName) ->
+                    val stableId = hybridPeerStableIds[endpointId].orEmpty()
+                    val trustedRoute = meshRecipients.firstOrNull { stableId.isNotBlank() && NeaRerIdentity.normalize(it.peerId) == NeaRerIdentity.normalize(stableId) }
+                    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 40)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 43)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(peerName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { "NR-$it · Nearby" } ?: "Nearby · identity not verified", color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (stableId.isNotBlank()) "NR-$stableId" else "Nearby · profile not verified", color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (trustedRoute != null) "Connected · ready to use" else "Available nearby", color = if (trustedRoute != null) NeaRerPalette.Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                             }
-                            Text("Connect", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { onConnectNearby(endpointId) }.padding(7.dp))
+                            Text(if (trustedRoute != null) "Chat" else "Connect", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                if (trustedRoute != null) { onSelectMeshRecipient(trustedRoute.peerId); onOpenChat() } else onConnectNearby(endpointId)
+                            }.padding(7.dp))
                         }
                     }
                 }
             }
         }
-
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(if (selectedContactForLink == null) "ADD BY NEARER ID" else "ADD ID FOR ${selectedContactForLink?.name?.uppercase()}", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -324,8 +355,6 @@ internal fun PeopleScreen(
                     }.padding(8.dp))
             }
             if (hasContactsPermission && contacts.isNotEmpty()) {
-                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, label = { Text("Search phone contacts") }, shape = RoundedCornerShape(14.dp))
                 filteredContacts.forEach { contact ->
                     Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
