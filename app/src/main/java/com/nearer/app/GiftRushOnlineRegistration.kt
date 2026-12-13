@@ -135,7 +135,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         TextButton(onClick = { showPassword = !showPassword }, enabled = !busy) {
-                            Text(if (showPassword) "◉ Hide" else "◉ Show")
+                            Text(if (showPassword) "👁 Hide" else "👁 Show")
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -147,7 +147,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                     visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         TextButton(onClick = { showConfirmPassword = !showConfirmPassword }, enabled = !busy) {
-                            Text(if (showConfirmPassword) "◉ Hide" else "◉ Show")
+                            Text(if (showConfirmPassword) "👁 Hide" else "👁 Show")
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
