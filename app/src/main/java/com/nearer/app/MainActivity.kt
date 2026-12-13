@@ -5683,7 +5683,7 @@ private fun NeaRerHome(
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
     var showOnlineNewChat by remember { mutableStateOf(false) }
     var onlineInboxRefreshKey by remember { mutableStateOf(0) }
-    // Keep the Nearby / Online route selector visible in the unified Chats inbox.
+    // Keep the chat route choice visible. The Home switch still controls internet access.
     var activeChatsMode by remember { mutableStateOf(if (onlineMode) "Online" else "Nearby") }
     LaunchedEffect(onlineMode) {
         if (!onlineMode) {
@@ -6356,7 +6356,7 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Chats") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChatsModeSwitcher(
                         onlineSelected = onlineMode && activeChatsMode == "Online",
                         onSelectNearby = {
@@ -6372,8 +6372,8 @@ private fun NeaRerHome(
                     )
                     if (!onlineMode) {
                         Text(
-                            "Switch to Online on Home to use NeaRer online chats. Nearby chat stays available.",
-                            color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+                            "Turn on Online mode on Home to use online chats. Nearby chats work without data.",
+                            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                         )
                     }
                     if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && activeChatsMode == "Online") {
