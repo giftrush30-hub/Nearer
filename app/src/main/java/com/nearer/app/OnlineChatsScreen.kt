@@ -151,7 +151,7 @@ internal fun OnlineChatsScreen(
         }
     }
     // The existing online API is request-based rather than a realtime socket.
-    // Refresh the open conversation modestly so messages from the other person appear
+    // Reload the open conversation modestly so messages from the other person appear
     // without requiring the user to leave and reopen the chat. The inbox refreshes
     // less often to limit mobile-data use.
     LaunchedEffect(selectedConversationId, token, newChatOnly) {
@@ -207,7 +207,7 @@ internal fun OnlineChatsScreen(
                     TextButton(onClick = onBackToInbox) { Text("‹", color = NeaRerPalette.Gold, fontSize = 25.sp) }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text("New online chat", color = NeaRerPalette.TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Find a NeaRer member", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        Text("Search someone on NeaRer", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                     }
                 }
             } else {
@@ -218,7 +218,7 @@ internal fun OnlineChatsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text("Chats", color = NeaRerPalette.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Text("Your conversations", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        Text("Your chats", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                     }
                     TextButton(onClick = onNearbyChats) { Text("Nearby", color = NeaRerPalette.Gold, fontSize = 12.sp) }
                 }
@@ -232,9 +232,9 @@ internal fun OnlineChatsScreen(
                 border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
             ) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Connect your online account", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Connect your NeaRer account", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Online chats use your existing GiftRush account. Connect it from Home to see online conversations in this same Chats inbox.",
+                        "Online chats use the account you already have. Connect it from Home to see them in this Chats inbox.",
                         color = NeaRerPalette.TextMuted,
                         fontSize = 12.sp,
                         lineHeight = 18.sp
@@ -251,7 +251,7 @@ internal fun OnlineChatsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Online", color = NeaRerPalette.TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 TextButton(onClick = { scope.launch { loadConversations() } }, enabled = !busy) {
-                    Text("Refresh", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    Text("Reload", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                 }
                 Button(
                     onClick = {
@@ -288,20 +288,20 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
-            Text("Start a conversation", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("Start a chat", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = searchText,
                     onValueChange = { searchText = it.take(80) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    placeholder = { Text("Search by name or username") }
+                    placeholder = { Text("Search by name") }
                 )
                 Button(
                     onClick = { scope.launch { busy = true; loadContacts(searchText); busy = false } },
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Find") }
+                ) { Text("Search") }
             }
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
@@ -364,8 +364,8 @@ internal fun OnlineChatsScreen(
                     border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.45f))
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Voice notes waiting to send", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text("These recordings are saved on this phone. Retry when your connection is stable.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                        Text("Voice notes to send", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("These voice notes are saved on this phone. Try again when your internet is working.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                         conversationOutbox.forEach { pending ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Voice note · ${pending.durationSeconds}s", color = NeaRerPalette.TextPrimary, modifier = Modifier.weight(1f), fontSize = 11.sp)
@@ -460,10 +460,10 @@ internal fun OnlineChatsScreen(
         if (showCreateGroup) {
             AlertDialog(
                 onDismissRequest = { if (!busy) showCreateGroup = false },
-                title = { Text("Create an online group") },
+                title = { Text("Create a group") },
                 text = {
                     Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Give your group a name and choose members to invite.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                        Text("Name your group and choose who to add.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
                         OutlinedTextField(
                             value = newGroupTitle,
                             onValueChange = { newGroupTitle = it.take(100) },
@@ -471,7 +471,7 @@ internal fun OnlineChatsScreen(
                             label = { Text("Name") },
                             enabled = !busy
                         )
-                        Text("Room type", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("Group type", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                             listOf("group" to "Group", "channel" to "Channel", "community" to "Community").forEach { (type, label) ->
                                 Surface(
@@ -484,9 +484,9 @@ internal fun OnlineChatsScreen(
                                 }
                             }
                         }
-                        Text("Invite members (optional)", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("Add people (optional)", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         if (contacts.isEmpty()) {
-                            Text("No members are available right now. You can create the group and invite people later.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                            Text("No one is available to add now. You can add people later.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 contacts.take(12).forEach { person ->
