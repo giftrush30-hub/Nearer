@@ -1,12 +1,6 @@
 package com.nearer.app
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,26 +24,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
-
-private data class LocalPhoneContact(val id: String, val name: String, val number: String)
 
 @Composable
 internal fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
@@ -76,6 +65,7 @@ internal fun PeopleScreen(
     hybridPeers: Map<String, String>,
     hybridPeerStableIds: Map<String, String>,
     hybridPeerAvatarIds: Map<String, String>,
+    connectedEndpointIds: Set<String>,
     nearbyDiscoverable: Boolean,
     onNearbyDiscoverableChange: (Boolean) -> Unit,
     verifiedPeerPhoneNumbers: Map<String, String>,
@@ -83,228 +73,209 @@ internal fun PeopleScreen(
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
     onFindNearby: () -> Unit,
-    onConnectNearby: (String) -> Unit
+    onConnectNearby: (String) -> Unit,
+    onlineMode: Boolean,
+    onOpenOnlineChat: (String, String) -> Unit,
+    onOpenShare: (String) -> Unit,
+    onOpenGames: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val contacts = remember { mutableStateListOf<LocalPhoneContact>() }
-    val savedIds = remember { mutableStateListOf<String>() }
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
-    val linkedContactIds = remember { mutableStateMapOf<String, String>() }
-    var selectedContactForLink by remember { mutableStateOf<LocalPhoneContact?>(null) }
-    var idDraft by remember { mutableStateOf("") }
-    BackHandler(enabled = selectedContactForLink != null) {
-        selectedContactForLink = null
-        idDraft = ""
-    }
     var search by remember { mutableStateOf("") }
-    BackHandler(enabled = selectedContactForLink == null && search.isNotBlank()) {
-        search = ""
-    }
-    var loadingContacts by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf("Your address book stays on this phone. NeaRer IDs can be linked when someone shares theirs with you.") }
-    val hasContactsPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    var onlinePeople by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var onlineLoading by remember { mutableStateOf(false) }
+    var onlineNotice by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
 
-    fun loadContacts() {
-        loadingContacts = true
-        scope.launch {
-            val found = withContext(Dispatchers.IO) {
-                val result = LinkedHashMap<String, LocalPhoneContact>()
-                runCatching {
-                    context.contentResolver.query(
-                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        arrayOf(
-                            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
-                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                            ContactsContract.CommonDataKinds.Phone.NUMBER
-                        ),
-                        null, null,
-                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
-                    )?.use { cursor ->
-                        val idCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
-                        val nameCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                        val numberCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                        while (cursor.moveToNext()) {
-                            if (idCol < 0 || nameCol < 0 || numberCol < 0) continue
-                            val id = cursor.getString(idCol) ?: continue
-                            val name = cursor.getString(nameCol)?.takeIf { it.isNotBlank() } ?: "Unnamed contact"
-                            val number = cursor.getString(numberCol).orEmpty()
-                            if (result[id] == null) result[id] = LocalPhoneContact(id, name, number)
-                        }
-                    }
-                }
-                result.values.toList()
-            }
-            contacts.clear()
-            contacts.addAll(found)
-            loadingContacts = false
-            notice = if (found.isEmpty()) "No phone contacts were found. You can still connect using a NeaRer ID or Nearby." else "${found.size} phone contacts loaded locally."
-        }
-    }
-
-    val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) loadContacts() else notice = "Contacts access was declined. You can still use NeaRer IDs and Nearby discovery."
-    }
+    BackHandler(enabled = search.isNotBlank()) { search = "" }
 
     LaunchedEffect(Unit) {
-        val prefs = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
-        val directoryPeople = NeaRerPeopleDirectory.saved(context)
         savedPeople.clear()
-        savedPeople.addAll(directoryPeople)
-        val directoryIds = directoryPeople.map { it.peerId }
-        val legacyIds = prefs.getStringSet("saved_nearer_ids", emptySet()).orEmpty()
-        savedIds.addAll((directoryIds + legacyIds).distinct().sorted())
-        runCatching {
-            val stored = JSONObject(prefs.getString("linked_contact_ids", "{}").orEmpty())
-            stored.keys().forEach { key -> stored.optString(key).takeIf { it.isNotBlank() }?.let { linkedContactIds[key] = it } }
-        }
-        if (hasContactsPermission) loadContacts()
+        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+        if (!scanning) onFindNearby()
+    }
+    LaunchedEffect(hybridPeerStableIds, meshRecipients) {
+        savedPeople.clear()
+        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
     }
 
-    fun saveId() {
-        val normalized = NeaRerIdentity.normalize(idDraft.trim().removePrefix("NR-").removePrefix("nr-"))
-        if (normalized == null) {
-            notice = "That ID format is not recognised. Check the ID and try again."
-            return
+    val nearby = hybridPeers.entries
+        .filter { (endpointId, name) ->
+            search.isBlank() || name.contains(search, true) ||
+                hybridPeerStableIds[endpointId].orEmpty().contains(search.removePrefix("NR-"), true)
         }
-        if (normalized.isNotBlank()) {
-            if (normalized !in savedIds) savedIds.add(normalized)
-            NeaRerPeopleDirectory.savePerson(context, normalized, selectedContactForLink?.name ?: "NeaRer user")
-            savedPeople.clear()
-            savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
-            val prefs = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
-            val editor = prefs.edit().putStringSet("saved_nearer_ids", savedIds.toSet())
-            val linkingContact = selectedContactForLink
-            if (linkingContact != null) {
-                linkedContactIds[linkingContact.id] = normalized
-                val mapping = JSONObject().apply { linkedContactIds.forEach { (contactId, nearerId) -> put(contactId, nearerId) } }
-                editor.putString("linked_contact_ids", mapping.toString())
-                notice = "Linked ${linkingContact.name} to NeaRer ID NR-$normalized."
-                selectedContactForLink = null
-            } else {
-                notice = "NeaRer ID saved. NeaRer will recognise it when that identity is discovered nearby."
+        .sortedBy { it.value.lowercase() }
+
+    LaunchedEffect(onlineMode, search) {
+        if (!onlineMode) {
+            onlinePeople = emptyList()
+            onlineNotice = "Turn on Online mode to find people far away."
+            return@LaunchedEffect
+        }
+        delay(350)
+        val token = NeaRerOnlineSessionStore(context).readToken()
+        if (token.isNullOrBlank()) {
+            onlinePeople = emptyList()
+            onlineNotice = "Sign in to find NeaRer members anywhere."
+            return@LaunchedEffect
+        }
+        onlineLoading = true
+        try {
+            val response = GiftRushOnlineApi.getOnlineContacts(token, search)
+            onlinePeople = response.optJSONArray("contacts").let { array ->
+                if (array == null) emptyList() else (0 until array.length()).mapNotNull { array.optJSONObject(it) }
             }
-            editor.apply()
-            idDraft = ""
+            onlineNotice = if (onlinePeople.isEmpty()) {
+                if (search.isBlank()) "No matching members to show yet." else "No matching members found."
+            } else ""
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            onlineNotice = error.message ?: "Could not load members."
+        } finally {
+            onlineLoading = false
         }
     }
-
-    val filteredContacts = contacts.filter {
-        search.isBlank() || it.name.contains(search, true) || it.number.contains(search, true)
-    }.take(100)
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR CONTACTS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("Find your people", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Find people using their NeaRer ID, nearby phones or your phone contacts.", color = Muted, fontSize = 13.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("Your people, all in one place", color = NeaRerPalette.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("Find someone once. Use that connection across NeaRer.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
         }
 
-        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("FIND SOMEONE NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Find NeaRer users close to you. Phones you have connected to before can connect again when they are nearby.", color = White, fontSize = 13.sp, lineHeight = 19.sp)
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Search people") },
+            placeholder = { Text("Name or NeaRer ID") },
+            shape = RoundedCornerShape(16.dp)
+        )
+
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Surface(
-                    color = NeaRerPalette.Midnight,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    color = if (scanning) NeaRerPalette.Mint.copy(alpha = .15f) else NeaRerPalette.Gold.copy(alpha = .14f),
+                    shape = CircleShape,
+                    modifier = Modifier.size(38.dp)
                 ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("WI-FI + BLUETOOTH", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-                        Text("Turn on both to find nearby NeaRer phones. Mobile data is not required.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                        Text(if (scanning) "⌁" else "⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
                     }
                 }
-                Button(onClick = onFindNearby, modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight),
-                    shape = RoundedCornerShape(14.dp)) {
-                    Text(if (scanning) "Searching nearby…" else "Find people nearby", fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (scanning) "Looking nearby" else "Nearby search is paused", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(if (scanning) "Discoverable NeaRer profiles appear below." else "Search again to find people around you.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                }
+                if (!scanning) {
+                    Button(
+                        onClick = onFindNearby,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 13.dp, vertical = 8.dp)
+                    ) { Text("Search", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
             }
         }
 
-        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("NEARBY PROFILE VISIBILITY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(if (nearbyDiscoverable) "Visible to nearby NeaRer phones" else "Hidden from nearby discovery", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("When visible, your name, NeaRer ID and chosen illustrated avatar are shared. Your personal photo and phone number are not broadcast. You can still search while hidden.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Wi-Fi + Bluetooth", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("· Nearby search uses no mobile data", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+        }
+
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Let people find you", color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Share your NeaRer name, ID and avatar nearby.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 Switch(checked = nearbyDiscoverable, onCheckedChange = onNearbyDiscoverableChange)
             }
         }
 
-        if (hybridPeers.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("DISCOVERED NEARBY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (endpointId, peerName) ->
-                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 40)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(peerName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { "NR-$it · Nearby" } ?: "Nearby · identity not verified", color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Text("Connect", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { onConnectNearby(endpointId) }.padding(7.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("NEARBY", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Spacer(Modifier.weight(1f))
+                Text("${nearby.size} found", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+            }
+            if (nearby.isEmpty()) {
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        if (search.isNotBlank()) "No nearby match. Try another name or ID." else "People will appear here when their NeaRer profile is discoverable nearby.",
+                        color = NeaRerPalette.TextMuted, fontSize = 11.sp, modifier = Modifier.padding(14.dp)
+                    )
+                }
+            } else nearby.forEach { (endpointId, peerName) ->
+                val stableId = hybridPeerStableIds[endpointId].orEmpty()
+                val route = meshRecipients.firstOrNull {
+                    stableId.isNotBlank() && NeaRerIdentity.normalize(it.peerId) == NeaRerIdentity.normalize(stableId)
+                }
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 42)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(peerName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (stableId.isNotBlank()) "NR-$stableId" else "NeaRer profile not verified", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                            Text(if (route != null) "Connected · ready to use" else "Available nearby", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.Gold, fontSize = 9.sp)
                         }
+                        Button(
+                            onClick = { if (route != null) { onSelectMeshRecipient(route.peerId); onOpenChat() } else onConnectNearby(endpointId) },
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+                        ) { Text(if (route != null) "Chat" else "Connect", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
             }
         }
 
-        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(if (selectedContactForLink == null) "ADD BY NEARER ID" else "ADD ID FOR ${selectedContactForLink?.name?.uppercase()}", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                OutlinedTextField(
-                    value = idDraft,
-                    onValueChange = { idDraft = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(15) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("NeaRer ID") },
-                    placeholder = { Text("NR-XXXXXXXXXXXX") },
-                    shape = RoundedCornerShape(14.dp)
-                )
-                Button(onClick = ::saveId, enabled = idDraft.isNotBlank(), modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
-                    shape = RoundedCornerShape(14.dp)) { Text("Save NeaRer ID", fontWeight = FontWeight.Bold) }
-                Text("Saving an ID does not search the internet or connect you to that person. It helps NeaRer find them when they are nearby.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-            }
-        }
-
         if (savedPeople.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("YOUR NEARER PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                savedPeople.toList().forEach { person ->
-                    val recipient = meshRecipients.firstOrNull {
+                Text("SAVED PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                savedPeople.filter {
+                    search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search.removePrefix("NR-"), true)
+                }.forEach { person ->
+                    val route = meshRecipients.firstOrNull {
                         it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
                     }
-                    // The directory's saved label is canonical across the app; a
-                    // transient transport advertisement must not rename this contact.
-                    val liveName = person.displayName
-                    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            NeaRerProfileAvatar(person.avatarId, 42)
+                    val endpoint = hybridPeerStableIds.entries.firstOrNull { (id, stable) ->
+                        NeaRerIdentity.normalize(stable) == person.peerId && id in connectedEndpointIds
+                    }?.key
+                    Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            NeaRerProfileAvatar(person.avatarId, 40)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(liveName, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("NR-${person.peerId} · " + when {
-                                    recipient != null -> "Nearby · ready to chat"
-                                    else -> "Saved · offline"
-                                }, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(person.displayName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("NR-${person.peerId}", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                Text(if (route != null) "Available now" else "Not available now", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
                             }
-                            if (recipient != null) {
-                                Text("Chat", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clickable { onSelectMeshRecipient(recipient.peerId); onOpenChat() }.padding(8.dp))
-                            } else {
-                                Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable {
-                                    savedIds.remove(person.peerId)
-                                    savedPeople.removeAll { it.peerId == person.peerId }
-                                    NeaRerPeopleDirectory.forget(context, person.peerId)
-                                    context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE).edit()
-                                        .putStringSet("saved_nearer_ids", savedIds.toSet()).apply()
-                                }.padding(8.dp))
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Button(
+                                    onClick = { if (route != null) { onSelectMeshRecipient(route.peerId); onOpenChat() } else notice = "This person is not connected nearby right now." },
+                                    enabled = route != null,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight, disabledContainerColor = NeaRerPalette.RaisedPanel, disabledContentColor = NeaRerPalette.TextMuted),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) { Text("Chat", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    if (endpoint != null) {
+                                        Text("Share", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable { onOpenShare(endpoint) }.padding(4.dp))
+                                    }
+                                    Text("Play", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable { onOpenGames() }.padding(4.dp))
+                                }
                             }
                         }
                     }
@@ -314,111 +285,55 @@ internal fun PeopleScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("PHONE CONTACTS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Your address book", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("PEOPLE ANYWHERE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Find members online", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(if (hasContactsPermission) "Refresh" else "Allow access", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable {
-                        if (hasContactsPermission) loadContacts() else contactsPermission.launch(Manifest.permission.READ_CONTACTS)
-                    }.padding(8.dp))
+                Text(if (!onlineMode) "OFFLINE" else if (onlineLoading) "SEARCHING" else "ONLINE", color = if (onlineMode) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
-            if (hasContactsPermission && contacts.isNotEmpty()) {
-                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, label = { Text("Search phone contacts") }, shape = RoundedCornerShape(14.dp))
-                filteredContacts.forEach { contact ->
-                    Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(color = NeaRerPalette.RaisedPanel, shape = CircleShape, modifier = Modifier.size(38.dp)) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text(contact.name.take(1).uppercase(), color = White, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(contact.name, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(contact.number, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            val matchedPeerId = ContactIdentityDisclosureCodec.findMatchingPeerId(
-                                contact.number, verifiedPeerPhoneNumbers
-                            )
-                            val linkedId = linkedContactIds[contact.id] ?: matchedPeerId
-                            val linkedRecipient = linkedId?.let { id ->
-                                meshRecipients.firstOrNull { it.peerId.equals(id, true) || NeaRerIdentity.normalize(it.peerId) == id }
-                            }
-                            if (linkedId != null) {
-                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        if (matchedPeerId != null) "NeaRer · ${linkedId.takeLast(4)}" else "ID · ${linkedId.takeLast(4)}",
-                                        color = if (matchedPeerId != null) Mint else Muted, fontSize = 9.sp
-                                    )
-                                    Text(
-                                        when {
-                                            linkedRecipient != null -> "Message"
-                                            matchedPeerId != null && linkedContactIds[contact.id] == null -> "Save"
-                                            else -> "Change"
-                                        },
-                                        color = NeaRerPalette.Gold, fontSize = 10.sp,
-                                        modifier = Modifier.clickable {
-                                            if (linkedRecipient != null) {
-                                                onSelectMeshRecipient(linkedRecipient.peerId)
-                                                onOpenChat()
-                                            } else if (matchedPeerId != null && linkedContactIds[contact.id] == null) {
-                                                NeaRerPeopleDirectory.savePerson(context, matchedPeerId, contact.name)
-                                                savedPeople.clear()
-                                                savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
-                                                if (matchedPeerId !in savedIds) savedIds.add(matchedPeerId)
-                                                val saved = context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
-                                                    .getStringSet("saved_nearer_ids", emptySet()).orEmpty() + matchedPeerId
-                                                context.getSharedPreferences("nearer_people", Context.MODE_PRIVATE)
-                                                    .edit().putStringSet("saved_nearer_ids", saved).apply()
-                                                notice = "${contact.name} was saved to your NeaRer people."
-                                            } else {
-                                                selectedContactForLink = contact
-                                                idDraft = linkedId
-                                            }
-                                        }.padding(4.dp))
-                                }
-                            } else {
-                                Text("Link ID", color = NeaRerPalette.Gold, fontSize = 10.sp,
-                                    modifier = Modifier.clickable {
-                                        selectedContactForLink = contact
-                                        idDraft = ""
-                                        notice = "Enter the NeaRer ID shared by ${contact.name}."
-                                    }.padding(4.dp))
-                            }
-                        }
-                    }
+            if (onlinePeople.isEmpty()) {
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(if (onlineLoading) "Finding members…" else onlineNotice, color = NeaRerPalette.TextMuted, fontSize = 10.sp, modifier = Modifier.padding(13.dp))
                 }
-            } else if (!hasContactsPermission) {
-                Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                    Text("Allow NeaRer to show your phone contacts. Your contacts will not be sent online.", color = Muted, fontSize = 12.sp,
-                        modifier = Modifier.padding(14.dp))
-                }
-            } else {
-                Text(if (loadingContacts) "Loading contacts…" else "No contacts to show.", color = Muted, fontSize = 12.sp)
-            }
-        }
-
-        if (meshRecipients.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("TRUSTED NEARBY PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                meshRecipients.forEach { person ->
-                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()
-                        .clickable { onSelectMeshRecipient(person.peerId); onOpenChat() }) {
-                        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeaRerProfileAvatar(null, 42)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(person.displayName, color = White, fontWeight = FontWeight.Bold)
-                                Text(if (person.isDirect) "Connected directly" else "Sent through ${person.hopCount} other phone(s)", color = Muted, fontSize = 10.sp)
-                            }
-                            Text("Message  ›", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            } else onlinePeople.take(20).forEach { person ->
+                val userId = person.optString("id")
+                val name = person.optString("fullName").ifBlank { person.optString("username", "NeaRer member") }
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        NeaRerProfileAvatar(null, 38)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(name, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(person.optString("username").takeIf { it.isNotBlank() }?.let { "@$it" } ?: "NeaRer member", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                         }
+                        Button(
+                            onClick = {
+                                val token = NeaRerOnlineSessionStore(context).readToken()
+                                if (token.isNullOrBlank()) notice = "Sign in to start an online chat."
+                                else scope.launch {
+                                    onlineLoading = true
+                                    try {
+                                        val response = GiftRushOnlineApi.startConversation(token, userId)
+                                        val conversationId = response.optJSONObject("conversation")?.optString("id").orEmpty()
+                                        if (conversationId.isNotBlank()) onOpenOnlineChat(conversationId, name)
+                                        else notice = "Could not start that chat. Try again."
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        notice = error.message ?: "Could not start that chat."
+                                    } finally { onlineLoading = false }
+                                }
+                            },
+                            enabled = userId.isNotBlank(),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) { Text("Chat", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
             }
         }
 
-        Text(notice, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-        Spacer(Modifier.height(8.dp))
+        if (notice.isNotBlank()) Text(notice, color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+        Spacer(Modifier.height(6.dp))
     }
 }
