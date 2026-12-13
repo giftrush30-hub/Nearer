@@ -42,14 +42,13 @@ internal object UnifiedChatThreadIdentityPolicy {
         verifiedLinks: Collection<VerifiedChatIdentityLink>
     ): String? = when (identity) {
         is ChatThreadIdentity.NearbyPeer -> nearbyKey(identity.stablePeerId)
-        is ChatThreadIdentity.OnlineConversation -> {
-            val conversationId = normalize(identity.conversationId) ?: return null
-            val link = verifiedLinks.singleOrNull {
-                normalize(it.onlineConversationId) == conversationId &&
-                    normalize(it.stablePeerId) != null
+        is ChatThreadIdentity.OnlineConversation ->
+            normalize(identity.conversationId)?.let { conversationId ->
+                val link = validLinks(verifiedLinks).singleOrNull {
+                    it.onlineConversationId == conversationId
+                }
+                link?.let { nearbyKey(it.stablePeerId) } ?: "online:$conversationId"
             }
-            link?.let { nearbyKey(it.stablePeerId) } ?: "online:$conversationId"
-        }
         is ChatThreadIdentity.OnlineGroup ->
             normalize(identity.conversationId)?.let { "online-group:$it" }
     }
