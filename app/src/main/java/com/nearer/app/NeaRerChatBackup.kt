@@ -74,7 +74,7 @@ internal object NeaRerChatBackup {
                 byId[item.getString("id")] = item // Current local state wins on conflict.
             }
             val merged = JSONArray()
-            byId.values.takeLast(MAX_MESSAGES).forEach(merged::put)
+            byId.values.toList().takeLast(MAX_MESSAGES).forEach(merged::put)
             check(preferences.edit().putString(KEY, merged.toString()).commit()) {
                 "NeaRer could not safely save the restored chat history."
             }
