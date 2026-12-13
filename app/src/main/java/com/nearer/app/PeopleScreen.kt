@@ -307,8 +307,8 @@ internal fun PeopleScreen(
 
         if (savedPeople.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("YOUR NEARER PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                savedPeople.toList().forEach { person ->
+                Text("SAVED PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                savedPeople.toList().filter { search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search.removePrefix("NR-"), true) }.forEach { person ->
                     val recipient = meshRecipients.firstOrNull {
                         it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
                     }
@@ -425,25 +425,6 @@ internal fun PeopleScreen(
                 }
             } else {
                 Text(if (loadingContacts) "Loading contacts…" else "No contacts to show.", color = Muted, fontSize = 12.sp)
-            }
-        }
-
-        if (meshRecipients.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("TRUSTED NEARBY PEOPLE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                meshRecipients.forEach { person ->
-                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()
-                        .clickable { onSelectMeshRecipient(person.peerId); onOpenChat() }) {
-                        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeaRerProfileAvatar(null, 42)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(person.displayName, color = White, fontWeight = FontWeight.Bold)
-                                Text(if (person.isDirect) "Connected directly" else "Sent through ${person.hopCount} other phone(s)", color = Muted, fontSize = 10.sp)
-                            }
-                            Text("Message  ›", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
             }
         }
 
