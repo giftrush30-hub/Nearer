@@ -279,7 +279,6 @@ internal fun NeaRerShareHub(
                         onClick = {
                             showMoreShareTools = true
                             advancedTool = ShareAdvancedTool.APPS
-                            if (apps.isEmpty() && !appsLoading) onLoadApps()
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
