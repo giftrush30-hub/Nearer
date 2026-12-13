@@ -412,47 +412,10 @@ internal fun NeaRerShareHub(
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
                     ) {
                         Text(
-                            if (selectedGroupPeers.size == 1) "Choose files" else "Choose files for ${selectedGroupPeers.size} phones",
+                            if (selectedGroupPeers.size == 1) "Choose files" else "Choose files for ${selectedGroupPeers.size} people",
                             fontWeight = FontWeight.Bold
                         )
                     }
-                } else {
-                    Text("When someone connects, they will appear here. Choose files after the connection is ready.", color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp)
-                }
-                if (unconnectedNearbyPeers.isNotEmpty()) {
-                    Text("Phones nearby", color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        unconnectedNearbyPeers.forEach { (endpointId, peerName) ->
-                            Surface(
-                                modifier = Modifier.clickable { onConnectDiscoveredPeer(endpointId) },
-                                shape = RoundedCornerShape(14.dp),
-                                color = ShareMidnight
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                ) {
-                                    NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 36)
-                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        Text(peerName, color = ShareWhite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(
-                                            hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { "NR-$it" } ?: "Nearby · identity not verified",
-                                            color = ShareMuted,
-                                            fontSize = 9.sp,
-                                            maxLines = 1
-                                        )
-                                        Text("Tap to connect", color = ShareGold, fontSize = 9.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if (nearbySearching && connectedPeers.isEmpty()) {
-                    Text("Looking for NeaRer phones… Keep this screen open.", color = ShareMuted, fontSize = 10.sp)
                 }
             }
         }
