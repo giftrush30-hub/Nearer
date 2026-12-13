@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -89,11 +94,13 @@ internal fun GiftRushOnlineRegistrationDialog(
     var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var referralCode by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var country by remember { mutableStateOf("Nigeria") }
     var role by remember { mutableStateOf("MEMBER") }
     var termsAccepted by remember { mutableStateOf(false) }
+    var rulesAccepted by remember { mutableStateOf(false) }
     var ageConfirmed by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
     var showConfirmPassword by remember { mutableStateOf(false) }
@@ -117,7 +124,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                 OutlinedTextField(email, { email = it.trim().take(254) }, label = { Text("Email address") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(phone, { phone = it.take(30) }, label = { Text("Phone / WhatsApp (optional)") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(country, { country = it.take(60) }, label = { Text("Country") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
-                Text("Choose your account type")
+                OutlinedTextField(referralCode, { referralCode = it.trim().uppercase().take(40) }, label = { Text("Referral code (optional)") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())\n                Text("Choose your account type")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf("MEMBER", "HELPER", "INFLUENCER").forEach { option ->
                         FilterChip(
@@ -135,7 +142,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         TextButton(onClick = { showPassword = !showPassword }, enabled = !busy) {
-                            Text(if (showPassword) "👁 Hide" else "👁 Show")
+                            EyeVisibilityIcon(visible = showPassword)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -147,7 +154,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                     visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         TextButton(onClick = { showConfirmPassword = !showConfirmPassword }, enabled = !busy) {
-                            Text(if (showConfirmPassword) "👁 Hide" else "👁 Show")
+                            EyeVisibilityIcon(visible = showConfirmPassword)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -167,7 +174,7 @@ internal fun GiftRushOnlineRegistrationDialog(
             Button(
                 enabled = !busy && fullName.trim().length >= 2 && username.length >= 3 &&
                     email.contains("@") && password.length >= 10 && password == confirmPassword &&
-                    termsAccepted && ageConfirmed,
+                    termsAccepted && rulesAccepted && ageConfirmed,
                 onClick = {
                     val validUsername = Regex("^[a-zA-Z0-9_]{3,30}$").matches(username)
                     if (!validUsername) {
@@ -208,4 +215,33 @@ internal fun GiftRushOnlineRegistrationDialog(
             TextButton(onClick = { if (!busy) onDismiss() }, enabled = !busy) { Text("Cancel") }
         }
     )
+}
+
+
+@Composable
+private fun EyeVisibilityIcon(visible: Boolean) {
+    Canvas(modifier = Modifier.padding(4.dp)) {
+        val w = size.width
+        val h = size.height
+        val eye = Path().apply {
+            moveTo(w * 0.08f, h * 0.5f)
+            quadraticTo(w * 0.5f, h * 0.02f, w * 0.92f, h * 0.5f)
+            quadraticTo(w * 0.5f, h * 0.98f, w * 0.08f, h * 0.5f)
+        }
+        drawPath(eye, color = androidx.compose.ui.graphics.Color.Gray, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
+        drawCircle(
+            color = androidx.compose.ui.graphics.Color.Gray,
+            radius = h * 0.14f,
+            center = Offset(w * 0.5f, h * 0.5f)
+        )
+        if (visible) {
+            drawLine(
+                color = androidx.compose.ui.graphics.Color.Gray,
+                start = Offset(w * 0.12f, h * 0.88f),
+                end = Offset(w * 0.88f, h * 0.12f),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+    }
 }
