@@ -1609,12 +1609,19 @@ internal fun FileCentreScreen(
                                 }
                             }
                         }
-                    ) { Text(if (connected) "Send" else "Find nearby phone") }
+                    ) { Text(if (connected) "Send to nearby" else "Connect to nearby") }
                 },
                 dismissButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
                             enabled = selectedItems.isNotEmpty(),
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = White),
                             onClick = {
                                 showReview = false
                                 notice = "Preparing files for your other apps…"
@@ -1668,8 +1675,8 @@ internal fun FileCentreScreen(
                                     }
                                 }
                             }
-                        ) { Text("Share to apps", color = Mint, fontWeight = FontWeight.Bold) }
-                        TextButton(onClick = { showReview = false }) { Text("Back") }
+                        ) { Text("Share outside NeaRer", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                        TextButton(onClick = { showReview = false }) { Text("Back", color = Mint) }
                     }
                 }
             )
