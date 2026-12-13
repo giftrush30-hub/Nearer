@@ -1313,7 +1313,7 @@ internal fun FileCentreScreen(
             // The parent File Centre column is the sole vertical scroll owner.
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columnCount = (maxWidth / 156.dp).toInt().coerceIn(2, 4)
+                val columnCount = (maxWidth / 132.dp).toInt().coerceIn(2, 4)
                 // BoxWithConstraints is a Box: its direct children overlap.
                 // Put every file row in a Column so the grid grows vertically.
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
