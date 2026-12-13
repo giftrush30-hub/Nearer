@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,12 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Personal landing page for NeaRer. This is deliberately a lightweight directory:
- * it renders no department data, starts no discovery scans and makes no network calls.
- */
-/**
- * Keep the Home Nearby shortcut useful without showing a fake connecting state.
- * Startup radio guidance is surfaced immediately; live connection/search state wins.
+ * Home stays light and simple. It shows the main places people use most.
+ * It does not start nearby scans or make network calls by itself.
  */
 internal fun nearerHomeNearbyHint(status: String, connected: Boolean, scanning: Boolean): String {
     if (connected) return "Connected to a nearby NeaRer phone."
@@ -43,9 +40,10 @@ internal fun nearerHomeNearbyHint(status: String, connected: Boolean, scanning: 
             normalized.contains("turn on wi-fi") ||
             normalized.contains("turn on both wi-fi") ->
             "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data needed."
-        normalized.contains("permission") || normalized.contains("location") -> status
+        normalized.contains("permission") || normalized.contains("location") ->
+            "Allow access so NeaRer can find nearby phones."
         normalized.contains("nearby people will appear automatically") ->
-            "Nearby discovery is ready. People appear automatically while NeaRer is open."
+            "Nearby phones show here while NeaRer is open."
         else -> "Find and connect to people close to you."
     }
 }
@@ -60,9 +58,10 @@ internal fun NeaRerHomeScreen(
     onOpen: (String) -> Unit
 ) {
     val firstName = displayName.trim().substringBefore(" ").ifBlank { "friend" }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -70,111 +69,130 @@ internal fun NeaRerHomeScreen(
             horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Box(
-                modifier = Modifier.size(58.dp).background(
-                    Brush.linearGradient(listOf(NeaRerPalette.Gold.copy(alpha = 0.8f), NeaRerPalette.RaisedPanel)),
-                    CircleShape
-                ).padding(3.dp),
+                modifier = Modifier
+                    .size(58.dp)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                NeaRerPalette.Gold.copy(alpha = 0.85f),
+                                NeaRerPalette.RaisedPanel
+                            )
+                        ),
+                        CircleShape
+                    )
+                    .padding(3.dp),
                 contentAlignment = Alignment.Center
             ) {
                 NeaRerAvatarBadge(avatarId, Modifier.size(52.dp), animateMotion = true)
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("YOUR NEARER SPACE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Good to see you, $firstName", color = NeaRerPalette.TextPrimary, style = NeaRerTypography.Display, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("What would you like to do today?", color = NeaRerPalette.TextMuted, style = NeaRerTypography.Supporting)
-            }
-        }
-        ConnectionModeCard(onlineMode = onlineMode, onModeChange = onOnlineModeChange)
-        if (onlineMode) GiftRushOnlineAccountCard(onlineMode = true)
-        FlashHomeCard(onClick = { onOpen("Flash") })
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            HomeActionTile("Chats", "Your messages", "✉", Modifier.weight(1f), "💬") { onOpen("Chats") }
-            HomeActionTile("Share", "Send anything", "⇧", Modifier.weight(1f), "📁") { onOpen("Share") }
-        }
-        NeaRerInvitationCard(compact = true, onSendApk = { onOpen("Share") })
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { onOpen("Nearby") },
-            color = NeaRerPalette.Panel,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, NeaRerPalette.Border)
-        ) {
-            Row(Modifier.padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                Surface(modifier = Modifier.size(40.dp), color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(12.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Text("◎", color = NeaRerPalette.Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold) }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Nearby", color = NeaRerPalette.TextPrimary, style = NeaRerTypography.Label)
-                    Text(nearbyStatus, color = NeaRerPalette.TextMuted, style = NeaRerTypography.Supporting, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
-            }
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { onOpen("More") },
-            color = NeaRerPalette.Panel,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, NeaRerPalette.Border)
-        ) {
-            Row(Modifier.padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                Surface(modifier = Modifier.size(40.dp), color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(12.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Text("⋯", color = NeaRerPalette.Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Explore more", color = NeaRerPalette.TextPrimary, style = NeaRerTypography.Label)
-                    Text("Studio, Library, Movies and other tools.", color = NeaRerPalette.TextMuted, style = NeaRerTypography.Supporting)
-                }
-                Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FlashHomeCard(onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        color = Color.Transparent,
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.55f))
-    ) {
-        Row(
-            modifier = Modifier
-                .background(Brush.linearGradient(listOf(Color(0xFF263B5B), Color(0xFF101B2D), Color(0xFF17243A))))
-                .padding(horizontal = 17.dp, vertical = 17.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Surface(
-                modifier = Modifier.size(54.dp),
-                color = NeaRerPalette.Gold.copy(alpha = 0.13f),
-                shape = RoundedCornerShape(17.dp),
-                border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("ϟ", color = NeaRerPalette.Gold, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold)
-                }
+                Text(
+                    "YOUR NEARER",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+                Text(
+                    "Good to see you, $firstName",
+                    color = NeaRerPalette.TextPrimary,
+                    style = NeaRerTypography.Display,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "What do you want to do?",
+                    color = NeaRerPalette.TextMuted,
+                    style = NeaRerTypography.Supporting
+                )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("NEARER FLASH", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp)
-                    Surface(color = NeaRerPalette.Gold.copy(alpha = 0.14f), shape = RoundedCornerShape(20.dp)) {
-                        Text("SIGNAL", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = NeaRerPalette.Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+
+        ConnectionModeCard(
+            onlineMode = onlineMode,
+            onModeChange = onOnlineModeChange
+        )
+
+        if (onlineMode) {
+            GiftRushOnlineAccountCard(onlineMode = true)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeActionTile(
+                title = "Chats",
+                subtitle = "Your messages",
+                glyph = "✉",
+                modifier = Modifier.weight(1f)
+            ) { onOpen("Chats") }
+
+            HomeActionTile(
+                title = "Share",
+                subtitle = "Send files",
+                glyph = "⇧",
+                modifier = Modifier.weight(1f)
+            ) { onOpen("Share") }
+        }
+
+        HomeWideActionTile(
+            title = "Games",
+            subtitle = "Play with friends",
+            glyph = "♟",
+            onClick = { onOpen("Games") }
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpen("Nearby") },
+            color = NeaRerPalette.Panel,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, NeaRerPalette.Border)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.size(40.dp),
+                    color = NeaRerPalette.RaisedPanel,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            "◎",
+                            color = NeaRerPalette.Gold,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
-                Text("Send preset signals without mobile data", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("Cellular voice coverage required · Airtime may apply", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("EXPLORE FLASH  ›", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        "Nearby phones",
+                        color = NeaRerPalette.TextPrimary,
+                        style = NeaRerTypography.Label
+                    )
+                    Text(
+                        nearbyStatus,
+                        color = NeaRerPalette.TextMuted,
+                        style = NeaRerTypography.Supporting,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
             }
-            Text("›", color = NeaRerPalette.Gold, fontSize = 27.sp, fontWeight = FontWeight.Light)
         }
-    }
-}
-
-@Composable
-private fun HomeSectionHeading(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = NeaRerPalette.TextPrimary, style = NeaRerTypography.SectionTitle)
-        Text(subtitle, color = NeaRerPalette.TextMuted, style = NeaRerTypography.Supporting)
     }
 }
 
@@ -184,67 +202,100 @@ private fun HomeActionTile(
     subtitle: String,
     glyph: String,
     modifier: Modifier,
-    emoji: String,
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.height(106.dp).clickable(onClick = onClick),
+        modifier = modifier
+            .height(112.dp)
+            .clickable(onClick = onClick),
         color = NeaRerPalette.Panel,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(19.dp),
         border = BorderStroke(1.dp, NeaRerPalette.Border)
     ) {
         Column(
-            modifier = Modifier.padding(13.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(glyph, color = NeaRerPalette.Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text(emoji, fontSize = 17.sp)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = NeaRerPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, color = NeaRerPalette.TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                glyph,
+                color = NeaRerPalette.Gold,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    title,
+                    color = NeaRerPalette.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    subtitle,
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
 }
 
 @Composable
-private fun HomeFeatureTile(
+private fun HomeWideActionTile(
     title: String,
-    description: String,
+    subtitle: String,
     glyph: String,
-    modifier: Modifier,
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.height(104.dp).clickable(onClick = onClick),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(76.dp)
+            .clickable(onClick = onClick),
         color = NeaRerPalette.Panel,
-        shape = RoundedCornerShape(17.dp),
+        shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, NeaRerPalette.Border)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             Surface(
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(43.dp),
                 color = NeaRerPalette.RaisedPanel,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(13.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(glyph, color = NeaRerPalette.Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        glyph,
+                        color = NeaRerPalette.Gold,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(description, color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    title,
+                    color = NeaRerPalette.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    subtitle,
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 11.sp
+                )
             }
+            Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
         }
     }
 }
-
 
 @Composable
 private fun ConnectionModeCard(
@@ -254,68 +305,41 @@ private fun ConnectionModeCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = NeaRerPalette.Panel,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, NeaRerPalette.Border)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("CONNECTION", color = NeaRerPalette.TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text(if (onlineMode) "Online services" else "Offline ready", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
-            Row(
-                modifier = Modifier.background(NeaRerPalette.Midnight, RoundedCornerShape(12.dp)).padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                listOf(false to "Offline", true to "Online").forEach { (online, label) ->
-                    Surface(
-                        modifier = Modifier.clickable { onModeChange(online) },
-                        color = if (onlineMode == online) NeaRerPalette.RaisedPanel else Color.Transparent,
-                        shape = RoundedCornerShape(9.dp)
-                    ) {
-                        Text(
-                            label,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            color = if (onlineMode == online) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                Text(
+                    "APP MODE",
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Text(
+                    if (onlineMode) "Online" else "Offline",
+                    color = NeaRerPalette.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (onlineMode) "Use online features" else "Use NeaRer without data",
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 10.sp
+                )
             }
-        }
-    }
-}
-
-@Composable
-private fun ModeChoice(
-    title: String,
-    subtitle: String,
-    symbol: String,
-    selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        color = if (selected) NeaRerPalette.RaisedPanel else NeaRerPalette.Midnight,
-        shape = RoundedCornerShape(15.dp),
-        border = BorderStroke(
-            if (selected) 1.5.dp else 1.dp,
-            if (selected) NeaRerPalette.Gold else NeaRerPalette.Border
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(symbol, color = if (selected) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(title, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-            Text(subtitle, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
-            if (selected) Text("SELECTED", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Switch(
+                checked = onlineMode,
+                onCheckedChange = onModeChange
+            )
         }
     }
 }
