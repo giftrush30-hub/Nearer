@@ -233,12 +233,35 @@ internal fun PeopleScreen(
                             Text(if (stableId.isNotBlank()) "NR-$stableId" else "NeaRer profile not verified", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                             Text(if (route != null) "Connected · ready to use" else "Available nearby", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.Gold, fontSize = 9.sp)
                         }
-                        Button(
-                            onClick = { if (route != null) { onSelectMeshRecipient(route.peerId); onOpenChat() } else onConnectNearby(endpointId) },
-                            shape = RoundedCornerShape(11.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 7.dp)
-                        ) { Text(if (route != null) "Chat" else "Connect", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Button(
+                                onClick = { if (route != null) { onSelectMeshRecipient(route.peerId); onOpenChat() } else onConnectNearby(endpointId) },
+                                shape = RoundedCornerShape(11.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+                            ) { Text(if (route != null) "Chat" else "Connect", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            if (route != null && endpointId in connectedEndpointIds) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(
+                                        "Share",
+                                        color = NeaRerPalette.Mint,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable { onOpenShare(endpointId) }.padding(3.dp)
+                                    )
+                                    Text(
+                                        "Play",
+                                        color = NeaRerPalette.Gold,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable { onOpenGames(route.peerId, peerName) }.padding(3.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
