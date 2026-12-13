@@ -98,12 +98,12 @@ internal fun PremiumChatsScreen(
     onDeleteMessage: (String) -> Boolean,
     onEditMessage: (String, String) -> Boolean,
     onReactToMessage: (String, String) -> Unit,
-    onFindNearby: () -> Unit,
+    onSearchNearby: () -> Unit,
     onBackToInbox: () -> Unit,
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
     onlineMode: Boolean = false,
-    onlineInboxRefreshKey: Int = 0,
+    onlineInboxReloadKey: Int = 0,
     onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
     onStartOnlineChat: () -> Unit = {},
 ) {
@@ -123,10 +123,10 @@ internal fun PremiumChatsScreen(
             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
             onSelectConversation = onSelectMeshRecipient,
             onlineMode = onlineMode,
-            onlineInboxRefreshKey = onlineInboxRefreshKey,
+            onlineInboxReloadKey = onlineInboxReloadKey,
             onSelectOnlineConversation = onSelectOnlineConversation,
             onStartOnlineChat = onStartOnlineChat,
-            onFindNearby = onFindNearby
+            onSearchNearby = onSearchNearby
         )
         return
     }
@@ -174,13 +174,13 @@ internal fun PremiumChatsScreen(
     pendingDeleteForEveryone?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteForEveryone = null },
-            title = { Text("Delete for both of you?") },
-            text = { Text("This removes the message from both phones after the other phone gets the request. You can only take back messages that were delivered.") },
+            title = { Text("Delete for both phones?") },
+            text = { Text("This deletes the message from both phones once the other person gets the request. You can only delete messages that were sent.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (onDeleteMessageForEveryone(target.id) && replyingTo?.id == target.id) replyingTo = null
                     pendingDeleteForEveryone = null
-                }) { Text("Delete for both of you", color = Color(0xFFE6A0A0)) }
+                }) { Text("Delete for both phones", color = Color(0xFFE6A0A0)) }
             },
             dismissButton = { TextButton(onClick = { pendingDeleteForEveryone = null }) { Text("Cancel") } }
         )
@@ -189,7 +189,7 @@ internal fun PremiumChatsScreen(
         AlertDialog(
             onDismissRequest = { pendingDeleteMessage = null },
             title = { Text("Delete this message?") },
-            text = { Text("This removes the message from your phone only. The other person will still have it.") },
+            text = { Text("This deletes the message from your phone only. The other person will still see it.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (onDeleteMessage(target.id) && replyingTo?.id == target.id) replyingTo = null
@@ -198,7 +198,7 @@ internal fun PremiumChatsScreen(
                         onDraftChange("")
                     }
                     pendingDeleteMessage = null
-                }) { Text("Delete from my phone", color = Color(0xFFE6A0A0)) }
+                }) { Text("Delete for me", color = Color(0xFFE6A0A0)) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteMessage = null }) { Text("Cancel") }
@@ -260,8 +260,8 @@ internal fun PremiumChatsScreen(
         NeaRerChatConversationHeader(
             title = activeName ?: "Chat",
             subtitle = when {
-                selectedRecipientUnavailable -> "Offline · your message will wait"
-                selectedRecipient?.isDirect == false -> "Available through a trusted contact"
+                selectedRecipientUnavailable -> "Offline · your message will send later"
+                selectedRecipient?.isDirect == false -> "Available through someone you know"
                 chatAvailable -> "Nearby"
                 else -> "Not connected"
             },
@@ -278,7 +278,7 @@ internal fun PremiumChatsScreen(
                         onClick = { onReadReceiptsEnabledChange(!readReceiptsEnabled); recipientMenuExpanded = false }
                     )
                     DropdownMenuItem(
-                        text = { Text("Enable message alerts") },
+                        text = { Text("Turn on message alerts") },
                         onClick = { onRequestNotifications(); recipientMenuExpanded = false }
                     )
                     }
@@ -302,8 +302,8 @@ internal fun PremiumChatsScreen(
                             onValueChange = { conversationSearchQuery = it.take(80) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("Search this conversation") },
-                            placeholder = { Text("Find a message or quoted reply") },
+                            label = { Text("Search this chat") },
+                            placeholder = { Text("Search a message") },
                             trailingIcon = {
                                 if (conversationSearchQuery.isNotBlank()) {
                                     TextButton(onClick = { conversationSearchQuery = "" }) { Text("Clear") }
@@ -319,10 +319,10 @@ internal fun PremiumChatsScreen(
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Text("✦", color = Gold, fontSize = 25.sp)
-                                Text(if (selectedRecipientUnavailable) "This chat is saved on your phone" else "Start a new chat", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(if (selectedRecipientUnavailable) "Chat saved on your phone" else "Start a new chat", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 Text(
                                     when {
-                                        selectedRecipientUnavailable -> "Write your message. It will send when this person is nearby again."
+                                        selectedRecipientUnavailable -> "Write a message. It will send when this person is nearby again."
                                         selectedRecipient?.isDirect == false -> "Your message stays private to the person you chose."
                                         else -> "Say hello."
                                     },
@@ -438,7 +438,7 @@ internal fun PremiumChatsScreen(
                                                             )
                                                         ) {
                                                             DropdownMenuItem(
-                                                                text = { Text("Delete for both of you") },
+                                                                text = { Text("Delete for both phones") },
                                                                 onClick = {
                                                                     pendingDeleteForEveryone = message
                                                                     expandedMessageActions = null
@@ -446,7 +446,7 @@ internal fun PremiumChatsScreen(
                                                             )
                                                         }
                                                         DropdownMenuItem(
-                                                            text = { Text("Delete from my phone") },
+                                                            text = { Text("Delete for me") },
                                                             onClick = {
                                                                 expandedMessageActions = null
                                                                 pendingDeleteMessage = message
@@ -558,7 +558,7 @@ internal fun PremiumChatsScreen(
                         )
                     } else {
                         Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(14.dp)) {
-                            Text("Offline · reconnect to send a new message", color = Muted, fontSize = 11.sp,
+                            Text("Offline · connect again to send a new message", color = Muted, fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().padding(13.dp))
                         }
                     }
@@ -581,7 +581,7 @@ internal fun PremiumChatsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         } else {
-                            Text("Voice notes and file sharing need a direct nearby connection.", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            Text("Voice notes and files need a nearby connection.", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         }
                     }
 
@@ -596,11 +596,11 @@ internal fun PremiumChatsScreen(
                             color = Muted, fontSize = 12.sp, lineHeight = 19.sp
                         )
                         Button(
-                            onClick = onFindNearby,
+                            onClick = onSearchNearby,
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(15.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
-                        ) { Text("Find people nearby", fontWeight = FontWeight.Bold) }
+                        ) { Text("Search people nearby", fontWeight = FontWeight.Bold) }
                         Text(connectionMessage, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
                     }
                 }
@@ -624,10 +624,10 @@ private fun PremiumChatsInboxScreen(
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onSelectConversation: (String) -> Unit,
     onlineMode: Boolean,
-    onlineInboxRefreshKey: Int,
+    onlineInboxReloadKey: Int,
     onSelectOnlineConversation: (String, String) -> Unit,
     onStartOnlineChat: () -> Unit,
-    onFindNearby: () -> Unit
+    onSearchNearby: () -> Unit
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -640,7 +640,7 @@ private fun PremiumChatsInboxScreen(
     }
     var onlineInboxNotice by remember { mutableStateOf("") }
     var onlineInboxLoading by remember { mutableStateOf(false) }
-    LaunchedEffect(onlineMode, onlineToken, onlineInboxRefreshKey) {
+    LaunchedEffect(onlineMode, onlineToken, onlineInboxReloadKey) {
         if (onlineToken.isNullOrBlank()) {
             onlineConversationPreviews = emptyList()
             onlineInboxNotice = ""
@@ -716,7 +716,7 @@ private fun PremiumChatsInboxScreen(
         when (selectedFilter) {
             "Archived" -> isArchived
             "Unread" -> !isArchived && unread > 0
-            "Favourites" -> !isArchived && ChatFavouritePolicy.isFavourite(id, favouriteIds)
+            "Starred" -> !isArchived && ChatFavouritePolicy.isFavourite(id, favouriteIds)
             else -> !isArchived
         }
     }
@@ -727,7 +727,7 @@ private fun PremiumChatsInboxScreen(
             (searchQuery.isBlank() || person.displayName.contains(searchQuery, true) || person.peerId.contains(searchQuery, true)) &&
             when (selectedFilter) {
                 "All" -> true
-                "Favourites" -> ChatFavouritePolicy.isFavourite(person.peerId, favouriteIds)
+                "Starred" -> ChatFavouritePolicy.isFavourite(person.peerId, favouriteIds)
                 else -> false
             }
     }.map { it.peerId }
@@ -772,7 +772,7 @@ private fun PremiumChatsInboxScreen(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("YOUR CONVERSATIONS", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text("YOUR CHATS", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Chats", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
             Box {
@@ -782,9 +782,9 @@ private fun PremiumChatsInboxScreen(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
                 }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
-                    DropdownMenuItem(text = { Text("Find someone nearby") }, onClick = { showNewChatMenu = false; onFindNearby() })
+                    DropdownMenuItem(text = { Text("Search someone nearby") }, onClick = { showNewChatMenu = false; onSearchNearby() })
                     if (onlineMode) {
-                        DropdownMenuItem(text = { Text("Find an online member") }, onClick = { showNewChatMenu = false; onStartOnlineChat() })
+                        DropdownMenuItem(text = { Text("Search someone online") }, onClick = { showNewChatMenu = false; onStartOnlineChat() })
                     }
                 }
             }
@@ -797,7 +797,7 @@ private fun PremiumChatsInboxScreen(
                 shape = RoundedCornerShape(13.dp)
             ) {
                 Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Contact requests · ${contactRequests.size}", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("New chat requests · ${contactRequests.size}", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text(if (showContactRequests) "Hide" else "Review", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -813,7 +813,7 @@ private fun PremiumChatsInboxScreen(
                     ) {
                         Text("Contact requests", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Review a first message before adding the person to your chats.",
+                            "Check the message before adding this person to your chats.",
                             color = Muted, fontSize = 12.sp
                         )
                         contactRequests.forEach { request ->
@@ -843,7 +843,7 @@ private fun PremiumChatsInboxScreen(
                                     TextButton(onClick = {
                                         (context as? MainActivity)?.declineChatContactRequest(request.peerId)
                                         contactRequests = ChatContactRequestStore.pending(context)
-                                    }) { Text("Decline", color = Muted, fontSize = 12.sp) }
+                                    }) { Text("Not now", color = Muted, fontSize = 12.sp) }
                                     TextButton(onClick = {
                                         (context as? MainActivity)?.blockChatContactRequest(request.peerId)
                                         contactRequests = ChatContactRequestStore.pending(context)
@@ -861,7 +861,7 @@ private fun PremiumChatsInboxScreen(
             onValueChange = { searchQuery = it.take(80) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Search people or messages", color = Color(0xFF9BA9BA), fontSize = 14.sp) },
+            placeholder = { Text("Search names or messages", color = Color(0xFF9BA9BA), fontSize = 14.sp) },
             shape = RoundedCornerShape(18.dp),
             textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -874,7 +874,7 @@ private fun PremiumChatsInboxScreen(
         )
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("All", "Unread", "Favourites", "Archived").forEach { filter ->
+            listOf("All", "Unread", "Starred", "Archived").forEach { filter ->
                 val selected = selectedFilter == filter
                 Surface(
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedFilter = filter },
@@ -905,24 +905,24 @@ private fun PremiumChatsInboxScreen(
                         }
                     }
                     Text(
-                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (selectedFilter == "Favourites") "No favourite chats yet" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your conversations start here",
+                        if (selectedFilter == "Archived") "No archived chats" else if (selectedFilter == "Unread") "You're all caught up" else if (selectedFilter == "Starred") "No starred chats yet" else if (searchQuery.isNotBlank() || selectedFilter != "All") "No matching conversations" else "Your chats start here",
                         color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold
                     )
                     Text(
                         if (selectedFilter == "Archived")
-                            "Chats you archive will be kept here, separate from your main inbox."
+                            "Chats you hide will be kept here."
                         else if (selectedFilter == "Unread")
                             "New messages will appear here until you open their conversation."
-                        else if (selectedFilter == "Favourites")
-                            "Mark important conversations with the heart so they are easy to find here."
+                        else if (selectedFilter == "Starred")
+                            "Star chats you want to find quickly."
                         else if (searchQuery.isNotBlank() || selectedFilter != "All")
                             "Try another name or message, or clear the current search and filter."
                         else
-                            "Find someone nearby or add a trusted NeaRer ID. Your conversations will stay here when you disconnect.",
+                            "Search someone nearby or enter their NeaRer ID. Your chats stay here when you go offline.",
                         color = Muted, fontSize = 12.sp, lineHeight = 18.sp
                     )
                     if (onlineMode && onlineToken.isNullOrBlank()) {
-                        Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Connect your NeaRer online account from Home to see online chats here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     }
                     if (selectedFilter == "All" && searchQuery.isBlank()) {
                         NeaRerInvitationCard(compact = true)
@@ -943,7 +943,7 @@ private fun PremiumChatsInboxScreen(
             }
         } else {
             if (onlineInboxLoading && conversationIds.isEmpty() && visibleOnlineConversations.isEmpty()) {
-                Text("Loading GiftRush conversations…", color = Muted, fontSize = 12.sp)
+                Text("Loading online chats…", color = Muted, fontSize = 12.sp)
             }
             conversationIds.forEach { id ->
                 val recipient = meshRecipients.firstOrNull { it.peerId == id }
@@ -996,7 +996,7 @@ private fun PremiumChatsInboxScreen(
                                 fontSize = 9.sp
                             )
                             if (ChatMutePolicy.isMuted(id, mutedIds)) {
-                                Text("MUTED", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Text("ALERTS OFF", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                             }
                             val unreadCount = ChatInboxStatePolicy.unreadCount(
                                 messages.filter { it.conversationId == id },
@@ -1025,19 +1025,19 @@ private fun PremiumChatsInboxScreen(
                                         onDismissRequest = { expandedConversationActions = null }
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text(if (id in archivedIds) "Unarchive chat" else "Archive chat") },
+                                            text = { Text(if (id in archivedIds) "Show chat" else "Hide chat") },
                                             onClick = { setArchived(id, id !in archivedIds) }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text(if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) "Remove from favourites" else "Add to favourites") },
+                                            text = { Text(if (ChatFavouritePolicy.isFavourite(id, favouriteIds)) "Remove star" else "Star chat") },
                                             onClick = { toggleFavourite(id) }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text(if (ChatMutePolicy.isMuted(id, mutedIds)) "Unmute chat" else "Mute notifications") },
+                                            text = { Text(if (ChatMutePolicy.isMuted(id, mutedIds)) "Turn on alerts" else "Turn off alerts") },
                                             onClick = { toggleMuted(id) }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Mark as unread") },
+                                            text = { Text("Mark as new") },
                                             onClick = { markConversationUnread(id) }
                                         )
                                         DropdownMenuItem(
@@ -1055,7 +1055,7 @@ private fun PremiumChatsInboxScreen(
                 NeaRerChatInboxRow(
                     title = conversation.displayName,
                     preview = conversation.preview,
-                    sourceLabel = "GIFT RUSH",
+                    sourceLabel = "ONLINE",
                     unreadCount = conversation.unreadCount,
                     enabled = onlineMode
                 ) {
@@ -1063,10 +1063,10 @@ private fun PremiumChatsInboxScreen(
                 }
             }
             if (!onlineMode && visibleOnlineConversations.isNotEmpty()) {
-                Text("GiftRush conversations stay in this inbox. Switch to Online to open them.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Online chats stay here. Switch to Online to open them.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             if (onlineMode && onlineToken.isNullOrBlank()) {
-                Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Connect your NeaRer online account from Home to see online chats here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             if (onlineInboxNotice.isNotBlank()) {
                 Text(onlineInboxNotice, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
