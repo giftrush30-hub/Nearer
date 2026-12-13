@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -83,7 +84,9 @@ internal fun PeopleScreen(
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
     onFindNearby: () -> Unit,
-    onConnectNearby: (String) -> Unit
+    onConnectNearby: (String) -> Unit,
+    onlineMode: Boolean,
+    onOpenOnlineChat: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,6 +94,9 @@ internal fun PeopleScreen(
     val savedIds = remember { mutableStateListOf<String>() }
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
     val linkedContactIds = remember { mutableStateMapOf<String, String>() }
+    var onlinePeople by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var onlineLoading by remember { mutableStateOf(false) }
+    var onlineNotice by remember { mutableStateOf("") }
     var selectedContactForLink by remember { mutableStateOf<LocalPhoneContact?>(null) }
     var idDraft by remember { mutableStateOf("") }
     BackHandler(enabled = selectedContactForLink != null) {
@@ -203,6 +209,35 @@ internal fun PeopleScreen(
         .filter { (endpointId, name) -> search.isBlank() || name.contains(search, true) || hybridPeerStableIds[endpointId].orEmpty().contains(search.removePrefix("NR-"), true) }
         .sortedBy { it.value.lowercase() }
 
+    LaunchedEffect(onlineMode, search) {
+        if (!onlineMode) {
+            onlinePeople = emptyList()
+            onlineNotice = "Turn on Online mode on Home to find people far away."
+            return@LaunchedEffect
+        }
+        delay(350)
+        val token = NeaRerOnlineSessionStore(context).readToken()
+        if (token.isNullOrBlank()) {
+            onlinePeople = emptyList()
+            onlineNotice = "Sign in to your NeaRer account to find people far away."
+            return@LaunchedEffect
+        }
+        onlineLoading = true
+        try {
+            val response = GiftRushOnlineApi.getOnlineContacts(token, search)
+            onlinePeople = response.optJSONArray("contacts").let { array ->
+                if (array == null) emptyList() else (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+            }
+            onlineNotice = if (onlinePeople.isEmpty()) {
+                if (search.isBlank()) "No online members are showing yet." else "No matching members were found."
+            } else ""
+        } catch (error: Exception) {
+            onlineNotice = error.message ?: "Could not load online members."
+        } finally {
+            onlineLoading = false
+        }
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -280,6 +315,49 @@ internal fun PeopleScreen(
                             }
                             Text(if (trustedRoute != null) "Chat" else "Connect", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                                 if (trustedRoute != null) { onSelectMeshRecipient(trustedRoute.peerId); onOpenChat() } else onConnectNearby(endpointId)
+                            }.padding(7.dp))
+                        }
+                    }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("PEOPLE FAR AWAY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text("Find NeaRer members online", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(if (!onlineMode) "OFF" else if (onlineLoading) "SEARCHING" else "ONLINE", color = if (onlineMode) NeaRerPalette.Mint else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            if (onlinePeople.isEmpty()) {
+                Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(if (onlineLoading) "Searching NeaRer members…" else onlineNotice.ifBlank { "People you can reach online will appear here." }, color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(14.dp))
+                }
+            } else {
+                onlinePeople.take(30).forEach { person ->
+                    val userId = person.optString("id")
+                    val name = person.optString("fullName").ifBlank { person.optString("username", "NeaRer member") }
+                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            NeaRerProfileAvatar(null, 40)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(name, color = White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(person.optString("username").takeIf { it.isNotBlank() }?.let { "@$it · Online member" } ?: "Online member", color = Muted, fontSize = 10.sp)
+                            }
+                            Text("Chat", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(enabled = userId.isNotBlank()) {
+                                val token = NeaRerOnlineSessionStore(context).readToken()
+                                if (token.isNullOrBlank()) { onlineNotice = "Sign in to start an online chat." } else {
+                                    scope.launch {
+                                        onlineLoading = true
+                                        try {
+                                            val response = GiftRushOnlineApi.startConversation(token, userId)
+                                            val conversationId = response.optJSONObject("conversation")?.optString("id").orEmpty()
+                                            if (conversationId.isNotBlank()) onOpenOnlineChat(conversationId, name)
+                                            else onlineNotice = "Could not start that chat. Please try again."
+                                        } catch (error: Exception) { onlineNotice = error.message ?: "Could not start that chat." }
+                                        finally { onlineLoading = false }
+                                    }
+                                }
                             }.padding(7.dp))
                         }
                     }
