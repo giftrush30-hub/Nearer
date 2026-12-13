@@ -1055,7 +1055,7 @@ private fun PremiumChatsInboxScreen(
                 NeaRerChatInboxRow(
                     title = conversation.displayName,
                     preview = conversation.preview,
-                    sourceLabel = "GIFT RUSH",
+                    sourceLabel = "ONLINE",
                     unreadCount = conversation.unreadCount,
                     enabled = onlineMode
                 ) {
