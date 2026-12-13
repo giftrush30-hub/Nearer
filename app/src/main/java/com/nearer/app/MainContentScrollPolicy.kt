@@ -20,6 +20,7 @@ internal object MainContentScrollPolicy {
         "File Hub",
         "Chats",
         "Scanner",
+        "Backup & Restore",
         "People"
     )
 

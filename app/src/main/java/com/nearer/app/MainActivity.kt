@@ -1267,6 +1267,7 @@ class MainActivity : ComponentActivity() {
                     status = statusMessage,
                     onlineMode = onlineMode,
                     onOnlineModeChange = ::updateOnlineMode,
+                    onChatBackupRestored = { restoreLocalData() },
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
                     scanning = scanning,
@@ -5466,6 +5467,7 @@ private fun NeaRerHome(
     status: String,
     onlineMode: Boolean,
     onOnlineModeChange: (Boolean) -> Unit,
+    onChatBackupRestored: () -> Unit,
     scanning: Boolean,
     devices: List<WifiP2pDevice>,
     connectingAddress: String?,
@@ -6806,6 +6808,10 @@ private fun NeaRerHome(
                 FileHubWorkspaceScreen(onBack = { returnToPreviousDepartment() })
             }
 
+            if (selectedTab == "Backup & Restore") {
+                NeaRerBackupRestoreScreen(onBack = { returnToPreviousDepartment() }, onRestoreCompleted = onChatBackupRestored)
+            }
+
             if (selectedTab == "More") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -6831,7 +6837,8 @@ private fun NeaRerHome(
                             "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
                             "Movies" to "Watch videos saved on your phone",
                             "File Hub" to "Find and organise your files",
-                            "Scanner" to "Check, capture and explore with offline tools"
+                            "Scanner" to "Check, capture and explore with offline tools",
+                            "Backup & Restore" to "Save or restore your encrypted chat history"
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
@@ -6844,13 +6851,14 @@ private fun NeaRerHome(
                                     "Movies" -> selectedTab = "Movies"
                                     "File Hub" -> selectedTab = "File Hub"
                                     "Scanner" -> selectedTab = "Scanner"
+                                    "Backup & Restore" -> selectedTab = "Backup & Restore"
                                 }
                             }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner"
+                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner" || space.first == "Backup & Restore"
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
