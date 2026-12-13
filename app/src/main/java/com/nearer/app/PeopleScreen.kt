@@ -144,8 +144,8 @@ internal fun PeopleScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("Your people, all in one place", color = NeaRerPalette.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text("Find someone once. Use that connection across NeaRer.", color = NeaRerPalette.Muted, fontSize = 11.sp)
+            Text("Your people, all in one place", color = NeaRerPalette.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("Find someone once. Use that connection across NeaRer.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
         }
 
         OutlinedTextField(
@@ -174,8 +174,8 @@ internal fun PeopleScreen(
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (scanning) "Looking nearby" else "Nearby search is paused", color = NeaRerPalette.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(if (scanning) "Discoverable NeaRer profiles appear below." else "Search again to find people around you.", color = NeaRerPalette.Muted, fontSize = 10.sp)
+                    Text(if (scanning) "Looking nearby" else "Nearby search is paused", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(if (scanning) "Discoverable NeaRer profiles appear below." else "Search again to find people around you.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 if (!scanning) {
                     Button(
@@ -190,14 +190,14 @@ internal fun PeopleScreen(
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Wi-Fi + Bluetooth", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("· Nearby search uses no mobile data", color = NeaRerPalette.Muted, fontSize = 10.sp)
+            Text("· Nearby search uses no mobile data", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
         }
 
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Let people find you", color = NeaRerPalette.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Share your NeaRer name, ID and avatar nearby.", color = NeaRerPalette.Muted, fontSize = 10.sp)
+                    Text("Let people find you", color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Share your NeaRer name, ID and avatar nearby.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 Switch(checked = nearbyDiscoverable, onCheckedChange = onNearbyDiscoverableChange)
             }
@@ -207,13 +207,13 @@ internal fun PeopleScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("NEARBY", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.weight(1f))
-                Text("${nearby.size} found", color = NeaRerPalette.Muted, fontSize = 10.sp)
+                Text("${nearby.size} found", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
             }
             if (nearby.isEmpty()) {
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         if (search.isNotBlank()) "No nearby match. Try another name or ID." else "People will appear here when their NeaRer profile is discoverable nearby.",
-                        color = NeaRerPalette.Muted, fontSize = 11.sp, modifier = Modifier.padding(14.dp)
+                        color = NeaRerPalette.TextMuted, fontSize = 11.sp, modifier = Modifier.padding(14.dp)
                     )
                 }
             } else nearby.forEach { (endpointId, peerName) ->
@@ -225,8 +225,8 @@ internal fun PeopleScreen(
                     Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         NeaRerProfileAvatar(hybridPeerAvatarIds[endpointId], 42)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(peerName, color = NeaRerPalette.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (stableId.isNotBlank()) "NR-$stableId" else "NeaRer profile not verified", color = NeaRerPalette.Muted, fontSize = 9.sp)
+                            Text(peerName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (stableId.isNotBlank()) "NR-$stableId" else "NeaRer profile not verified", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                             Text(if (route != null) "Connected · ready to use" else "Available nearby", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.Gold, fontSize = 9.sp)
                         }
                         Button(
@@ -256,16 +256,16 @@ internal fun PeopleScreen(
                         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             NeaRerProfileAvatar(person.avatarId, 40)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(person.displayName, color = NeaRerPalette.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("NR-${person.peerId}", color = NeaRerPalette.Muted, fontSize = 9.sp)
-                                Text(if (route != null) "Available now" else "Not available now", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.Muted, fontSize = 9.sp)
+                                Text(person.displayName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("NR-${person.peerId}", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                Text(if (route != null) "Available now" else "Not available now", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(
                                     onClick = { if (route != null) { onSelectMeshRecipient(route.peerId); onOpenChat() } else notice = "This person is not connected nearby right now." },
                                     enabled = route != null,
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight, disabledContainerColor = NeaRerPalette.RaisedPanel, disabledContentColor = NeaRerPalette.Muted),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight, disabledContainerColor = NeaRerPalette.RaisedPanel, disabledContentColor = NeaRerPalette.TextMuted),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) { Text("Chat", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -287,13 +287,13 @@ internal fun PeopleScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("PEOPLE ANYWHERE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Find members online", color = NeaRerPalette.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Find members online", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(if (!onlineMode) "OFFLINE" else if (onlineLoading) "SEARCHING" else "ONLINE", color = if (onlineMode) NeaRerPalette.Mint else NeaRerPalette.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(if (!onlineMode) "OFFLINE" else if (onlineLoading) "SEARCHING" else "ONLINE", color = if (onlineMode) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             if (onlinePeople.isEmpty()) {
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (onlineLoading) "Finding members…" else onlineNotice, color = NeaRerPalette.Muted, fontSize = 10.sp, modifier = Modifier.padding(13.dp))
+                    Text(if (onlineLoading) "Finding members…" else onlineNotice, color = NeaRerPalette.TextMuted, fontSize = 10.sp, modifier = Modifier.padding(13.dp))
                 }
             } else onlinePeople.take(20).forEach { person ->
                 val userId = person.optString("id")
@@ -302,8 +302,8 @@ internal fun PeopleScreen(
                     Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         NeaRerProfileAvatar(null, 38)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(name, color = NeaRerPalette.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(person.optString("username").takeIf { it.isNotBlank() }?.let { "@$it" } ?: "NeaRer member", color = NeaRerPalette.Muted, fontSize = 9.sp)
+                            Text(name, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(person.optString("username").takeIf { it.isNotBlank() }?.let { "@$it" } ?: "NeaRer member", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                         }
                         Button(
                             onClick = {
@@ -333,7 +333,7 @@ internal fun PeopleScreen(
             }
         }
 
-        if (notice.isNotBlank()) Text(notice, color = NeaRerPalette.Muted, fontSize = 10.sp, lineHeight = 14.sp)
+        if (notice.isNotBlank()) Text(notice, color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
         Spacer(Modifier.height(6.dp))
     }
 }
