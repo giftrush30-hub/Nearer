@@ -1287,6 +1287,7 @@ class MainActivity : ComponentActivity() {
                     connectedPeerStableId = hybridConnectedStableId,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
+                    connectedEndpointIds = connectedNearbyPeers.keys.toSet(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = ::updateNearbyDiscoverability,
                     messages = chatMessages,
