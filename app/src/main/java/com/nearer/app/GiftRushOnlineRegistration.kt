@@ -108,7 +108,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                 modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Create an online account with GiftRush. Your NeaRer offline profile and Nearby features remain available independently.")
+                Text("Create your NeaRer online account. Your offline profile and Nearby features remain available independently.")
                 OutlinedTextField(fullName, { fullName = it.take(80) }, label = { Text("Full name") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     username, { username = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(30) },
