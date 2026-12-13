@@ -36,9 +36,9 @@ internal fun nearerHomeNearbyHint(status: String, connected: Boolean, scanning: 
 
     val normalized = status.trim().lowercase()
     return when {
-        normalized.contains("turn on bluetooth") ||
-            normalized.contains("turn on wi-fi") ||
-            normalized.contains("turn on both wi-fi") ->
+        normalized.contains("turn on both wi-fi") ->
+            "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data needed."
+        normalized.contains("turn on bluetooth") || normalized.contains("turn on wi-fi") ->
             "Turn on Wi-Fi and Bluetooth to find nearby phones. No mobile data needed."
         normalized.contains("permission") || normalized.contains("location") ->
             "Allow access so NeaRer can find nearby phones."
