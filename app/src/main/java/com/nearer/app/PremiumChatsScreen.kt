@@ -98,12 +98,12 @@ internal fun PremiumChatsScreen(
     onDeleteMessage: (String) -> Boolean,
     onEditMessage: (String, String) -> Boolean,
     onReactToMessage: (String, String) -> Unit,
-    onSearchNearby: () -> Unit,
+    onFindNearby: () -> Unit,
     onBackToInbox: () -> Unit,
     onChooseFiles: () -> Unit,
     onSendVoiceNote: (Uri) -> Unit,
     onlineMode: Boolean = false,
-    onlineInboxReloadKey: Int = 0,
+    onlineInboxRefreshKey: Int = 0,
     onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
     onStartOnlineChat: () -> Unit = {},
 ) {
@@ -123,10 +123,10 @@ internal fun PremiumChatsScreen(
             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
             onSelectConversation = onSelectMeshRecipient,
             onlineMode = onlineMode,
-            onlineInboxReloadKey = onlineInboxReloadKey,
+            onlineInboxRefreshKey = onlineInboxRefreshKey,
             onSelectOnlineConversation = onSelectOnlineConversation,
             onStartOnlineChat = onStartOnlineChat,
-            onSearchNearby = onSearchNearby
+            onFindNearby = onFindNearby
         )
         return
     }
@@ -596,7 +596,7 @@ internal fun PremiumChatsScreen(
                             color = Muted, fontSize = 12.sp, lineHeight = 19.sp
                         )
                         Button(
-                            onClick = onSearchNearby,
+                            onClick = onFindNearby,
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(15.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = Midnight)
@@ -624,10 +624,10 @@ private fun PremiumChatsInboxScreen(
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onSelectConversation: (String) -> Unit,
     onlineMode: Boolean,
-    onlineInboxReloadKey: Int,
+    onlineInboxRefreshKey: Int,
     onSelectOnlineConversation: (String, String) -> Unit,
     onStartOnlineChat: () -> Unit,
-    onSearchNearby: () -> Unit
+    onFindNearby: () -> Unit
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -640,7 +640,7 @@ private fun PremiumChatsInboxScreen(
     }
     var onlineInboxNotice by remember { mutableStateOf("") }
     var onlineInboxLoading by remember { mutableStateOf(false) }
-    LaunchedEffect(onlineMode, onlineToken, onlineInboxReloadKey) {
+    LaunchedEffect(onlineMode, onlineToken, onlineInboxRefreshKey) {
         if (onlineToken.isNullOrBlank()) {
             onlineConversationPreviews = emptyList()
             onlineInboxNotice = ""
@@ -782,7 +782,7 @@ private fun PremiumChatsInboxScreen(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
                 }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
-                    DropdownMenuItem(text = { Text("Search someone nearby") }, onClick = { showNewChatMenu = false; onSearchNearby() })
+                    DropdownMenuItem(text = { Text("Search someone nearby") }, onClick = { showNewChatMenu = false; onFindNearby() })
                     if (onlineMode) {
                         DropdownMenuItem(text = { Text("Search someone online") }, onClick = { showNewChatMenu = false; onStartOnlineChat() })
                     }
