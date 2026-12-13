@@ -31,20 +31,20 @@ import androidx.compose.ui.unit.sp
  * It does not start nearby scans or make network calls by itself.
  */
 internal fun nearerHomeNearbyHint(status: String, connected: Boolean, scanning: Boolean): String {
-    if (connected) return "You are linked to a nearby NeaRer phone."
-    if (scanning) return "Looking for NeaRer phones nearby…"
+    if (connected) return "Connected to a nearby NeaRer phone."
+    if (scanning) return "Looking for nearby NeaRer phones…"
 
     val normalized = status.trim().lowercase()
     return when {
-        normalized.contains("turn on both wi-fi") ->
+        normalized.contains("turn on bluetooth") ||
+            normalized.contains("turn on wi-fi") ||
+            normalized.contains("turn on both wi-fi") ->
             "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data needed."
-        normalized.contains("turn on bluetooth") || normalized.contains("turn on wi-fi") ->
-            "Turn on Wi-Fi and Bluetooth to find nearby phones. No mobile data needed."
         normalized.contains("permission") || normalized.contains("location") ->
             "Allow access so NeaRer can find nearby phones."
         normalized.contains("nearby people will appear automatically") ->
             "Nearby phones show here while NeaRer is open."
-        else -> "Find NeaRer phones close to you."
+        else -> "Find and connect to people close to you."
     }
 }
 
