@@ -5683,11 +5683,9 @@ private fun NeaRerHome(
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
     var showOnlineNewChat by remember { mutableStateOf(false) }
     var onlineInboxRefreshKey by remember { mutableStateOf(0) }
-    // Keep the Nearby / Online route selector visible in the unified Chats inbox.
-    var activeChatsMode by remember { mutableStateOf(if (onlineMode) "Online" else "Nearby") }
+    // The inbox combines both routes. The app-wide Online switch controls network access.
     LaunchedEffect(onlineMode) {
         if (!onlineMode) {
-            activeChatsMode = nearerChatsModeForGlobalSetting(onlineMode, "Nearby")
             selectedOnlineConversationId = null
             showOnlineNewChat = false
         }
@@ -6279,7 +6277,6 @@ private fun NeaRerHome(
                     onConnectNearby = onHybridConnect,
                     onlineMode = onlineMode,
                     onOpenOnlineChat = { conversationId, title ->
-                        activeChatsMode = "Online"
                         selectedOnlineConversationId = conversationId
                         selectedOnlineConversationTitle = title
                         showOnlineNewChat = false
