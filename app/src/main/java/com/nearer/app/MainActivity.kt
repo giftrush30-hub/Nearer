@@ -6357,26 +6357,13 @@ private fun NeaRerHome(
 
             if (selectedTab == "Chats") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ChatsModeSwitcher(
-                        onlineSelected = onlineMode && activeChatsMode == "Online",
-                        onSelectNearby = {
-                            activeChatsMode = "Nearby"
-                            selectedOnlineConversationId = null
-                            showOnlineNewChat = false
-                            onSelectMeshRecipient(null)
-                        },
-                        onSelectOnline = {
-                            activeChatsMode = nearerChatsModeForGlobalSetting(onlineMode, "Online")
-                            onSelectMeshRecipient(null)
-                        }
-                    )
                     if (!onlineMode) {
                         Text(
-                            "Switch to Online on Home to use NeaRer online chats. Nearby chat stays available.",
+                            "Online chats are saved in this inbox. Turn on Online mode on Home to open them. Nearby chats work without data.",
                             color = Muted, fontSize = 10.sp, lineHeight = 14.sp
                         )
                     }
-                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && activeChatsMode == "Online") {
+                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode) {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
                             onNearbyChats = { selectedTab = "Nearby" },
@@ -6432,7 +6419,7 @@ private fun NeaRerHome(
                                     ChatAttachmentRequest(listOf(uri.toString()), ChatAttachmentOrigin.VOICE_NOTE)
                                 )
                             },
-                            onlineMode = onlineMode && activeChatsMode == "Online",
+                            onlineMode = onlineMode,
                             onlineInboxRefreshKey = onlineInboxRefreshKey,
                             onSelectOnlineConversation = { conversationId, title ->
                                 onSelectMeshRecipient(null)
