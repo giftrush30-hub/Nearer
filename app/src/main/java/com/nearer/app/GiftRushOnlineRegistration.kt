@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -128,7 +129,8 @@ internal fun GiftRushOnlineRegistrationDialog(
                 OutlinedTextField(email, { email = it.trim().take(254) }, label = { Text("Email address") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(phone, { phone = it.take(30) }, label = { Text("Phone / WhatsApp (optional)") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(country, { country = it.take(60) }, label = { Text("Country") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(referralCode, { referralCode = it.trim().uppercase().take(40) }, label = { Text("Referral code (optional)") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())\n                Text("Choose your account type")
+                OutlinedTextField(referralCode, { referralCode = it.trim().uppercase().take(40) }, label = { Text("Referral code (optional)") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                Text("Choose your account type")
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf("MEMBER", "HELPER", "INFLUENCER").forEach { option ->
                         FilterChip(
@@ -228,7 +230,7 @@ internal fun GiftRushOnlineRegistrationDialog(
 
 @Composable
 internal fun EyeVisibilityIcon(visible: Boolean) {
-    Canvas(modifier = Modifier.padding(4.dp)) {
+    Canvas(modifier = Modifier.size(20.dp).padding(1.dp)) {
         val w = size.width
         val h = size.height
         val eye = Path().apply {
