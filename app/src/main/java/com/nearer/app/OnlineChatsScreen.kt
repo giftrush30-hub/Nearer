@@ -234,7 +234,7 @@ internal fun OnlineChatsScreen(
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Connect your online account", color = NeaRerPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Online chats use your existing GiftRush account. Connect it from Home to see online conversations in this same Chats inbox.",
+                        "Online chats use your NeaRer online account. Connect it from Home to see online conversations in this same Chats inbox.",
                         color = NeaRerPalette.TextMuted,
                         fontSize = 12.sp,
                         lineHeight = 18.sp
