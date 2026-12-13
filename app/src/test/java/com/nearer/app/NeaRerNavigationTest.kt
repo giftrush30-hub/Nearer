@@ -9,10 +9,10 @@ class NeaRerNavigationTest {
     @Test
     fun bottomNavigationMatchesMessagingFirstPhoneDestinations() {
         val destinations = NeaRerNavigation.destinations
-        assertEquals(4, destinations.size)
-        assertEquals(4, destinations.map { it.id }.distinct().size)
-        assertEquals(listOf("home", "chats", "share", "games"), destinations.map { it.id })
-        assertEquals(listOf("Home", "Chats", "Share", "Games"), destinations.map { it.label })
+        assertEquals(5, destinations.size)
+        assertEquals(5, destinations.map { it.id }.distinct().size)
+        assertEquals(listOf("home", "chats", "share", "games", "people"), destinations.map { it.id })
+        assertEquals(listOf("Home", "Chats", "Share", "Games", "People"), destinations.map { it.label })
     }
 
     @Test
@@ -22,7 +22,8 @@ class NeaRerNavigationTest {
         assertTrue(destinations.any { it.id == "chats" })
         assertTrue(destinations.any { it.id == "share" })
         assertTrue(destinations.any { it.id == "games" })
-        assertFalse(destinations.any { it.id == "people" || it.id == "more" })
+        assertTrue(destinations.any { it.id == "people" })
+        assertFalse(destinations.any { it.id == "more" })
         assertFalse(destinations.any { it.id == "studio" || it.id == "academy" || it.id == "movies" })
     }
 
