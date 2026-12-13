@@ -44,7 +44,6 @@ class NeaRerChatBackupTest {
                 .put("messages", JSONArray().put(message("same", "backup")))
                 .toString().toByteArray(), password
         )
-        NeaRererNoop()
         NeaRerChatBackup.restore(context, imported, password)
         assertEquals("local", JSONArray(preferences.getString("messages", "[]")).getJSONObject(0).getString("body"))
     }
