@@ -6257,6 +6257,7 @@ private fun NeaRerHome(
                     hybridPeers = hybridPeers,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
+                    connectedEndpointIds = connectedNearbyPeers.keys.toSet(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = onNearbyDiscoverableChange,
                     verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
