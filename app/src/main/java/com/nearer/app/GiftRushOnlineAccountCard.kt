@@ -279,7 +279,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         visualTransformation = if (showLoginPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             TextButton(onClick = { showLoginPassword = !showLoginPassword }, enabled = !busy) {
-                                EyeVisibilityIcon(visible = showLoginPassword)
+                                Text(if (showLoginPassword) "👁 Hide" else "👁 Show")
                             }
                         },
                         singleLine = true,
