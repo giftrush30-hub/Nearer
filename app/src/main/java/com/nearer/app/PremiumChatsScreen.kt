@@ -782,7 +782,7 @@ private fun PremiumChatsInboxScreen(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
                 }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
-                    DropdownMenuItem(text = { Text("Find someone nearby") }, onClick = { showNewChatMenu = false; onFindNearby() })
+                    DropdownMenuItem(text = { Text("Find someone in People") }, onClick = { showNewChatMenu = false; onFindNearby() })
                     if (onlineMode) {
                         DropdownMenuItem(text = { Text("Find an online member") }, onClick = { showNewChatMenu = false; onStartOnlineChat() })
                     }
@@ -918,11 +918,11 @@ private fun PremiumChatsInboxScreen(
                         else if (searchQuery.isNotBlank() || selectedFilter != "All")
                             "Try another name or message, or clear the current search and filter."
                         else
-                            "Find someone nearby or add a trusted NeaRer ID. Your conversations will stay here when you disconnect.",
+                            "Find someone in People. Your chats will stay here when they are offline.",
                         color = Muted, fontSize = 12.sp, lineHeight = 18.sp
                     )
                     if (onlineMode && onlineToken.isNullOrBlank()) {
-                        Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Connect your NeaRer online account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     }
                     if (selectedFilter == "All" && searchQuery.isBlank()) {
                         NeaRerInvitationCard(compact = true)
@@ -943,7 +943,7 @@ private fun PremiumChatsInboxScreen(
             }
         } else {
             if (onlineInboxLoading && conversationIds.isEmpty() && visibleOnlineConversations.isEmpty()) {
-                Text("Loading GiftRush conversations…", color = Muted, fontSize = 12.sp)
+                Text("Loading online conversations…", color = Muted, fontSize = 12.sp)
             }
             conversationIds.forEach { id ->
                 val recipient = meshRecipients.firstOrNull { it.peerId == id }
@@ -1055,7 +1055,7 @@ private fun PremiumChatsInboxScreen(
                 NeaRerChatInboxRow(
                     title = conversation.displayName,
                     preview = conversation.preview,
-                    sourceLabel = "GIFT RUSH",
+                    sourceLabel = "ONLINE",
                     unreadCount = conversation.unreadCount,
                     enabled = onlineMode
                 ) {
@@ -1063,7 +1063,7 @@ private fun PremiumChatsInboxScreen(
                 }
             }
             if (!onlineMode && visibleOnlineConversations.isNotEmpty()) {
-                Text("GiftRush conversations stay in this inbox. Switch to Online to open them.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Your online conversations stay in this inbox. Switch to Online to open them.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             if (onlineMode && onlineToken.isNullOrBlank()) {
                 Text("Connect your GiftRush account from Home to see online conversations here.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
