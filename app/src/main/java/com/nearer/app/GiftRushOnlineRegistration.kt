@@ -37,6 +37,33 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+internal object GiftRushRegistrationPolicy {
+    private val usernamePattern = Regex("^[A-Za-z0-9_]{3,30}$")
+    private val emailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+
+    fun isValidUsername(value: String): Boolean = usernamePattern.matches(value.trim())
+    fun isValidEmail(value: String): Boolean = emailPattern.matches(value.trim())
+
+    fun canSubmit(
+        fullName: String,
+        username: String,
+        email: String,
+        password: String,
+        confirmPassword: String,
+        role: String,
+        termsAccepted: Boolean,
+        rulesAccepted: Boolean,
+        ageConfirmed: Boolean
+    ): Boolean =
+        fullName.trim().length in 2..80 &&
+            isValidUsername(username) &&
+            isValidEmail(email) &&
+            password.length in 10..128 &&
+            password == confirmPassword &&
+            role in setOf("MEMBER", "HELPER", "INFLUENCER") &&
+            termsAccepted && rulesAccepted && ageConfirmed
+}
+
 /** Uses GiftRush's existing public registration route; no second account store is created. */
 internal object GiftRushRegistrationApi {
     suspend fun register(
@@ -123,7 +150,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                 Text("Create an online account with GiftRush. Your NeaRer offline profile and Nearby features remain available independently.")
                 OutlinedTextField(fullName, { fullName = it.take(80) }, label = { Text("Full name") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    username, { username = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(30) },
+                    username, { username = it.lowercase().filter { ch -> ch in 'a'..'z' || ch in '0'..'9' || ch == '_' }.take(30) },
                     label = { Text("Username") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(email, { email = it.trim().take(254) }, label = { Text("Email address") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
@@ -171,7 +198,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(rulesAccepted, { rulesAccepted = it }, enabled = !busy)
-                    Text("I agree to the community rules.")
+                    Text("I agree not to use bots, create fake accounts, or share private sign-in codes.")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(ageConfirmed, { ageConfirmed = it }, enabled = !busy)
@@ -182,11 +209,12 @@ internal fun GiftRushOnlineRegistrationDialog(
         },
         confirmButton = {
             Button(
-                enabled = !busy && fullName.trim().length >= 2 && username.length >= 3 &&
-                    email.contains("@") && password.length >= 10 && password == confirmPassword &&
-                    termsAccepted && rulesAccepted && ageConfirmed,
+                enabled = !busy && GiftRushRegistrationPolicy.canSubmit(
+                    fullName, username, email, password, confirmPassword, role,
+                    termsAccepted, rulesAccepted, ageConfirmed
+                ),
                 onClick = {
-                    val validUsername = Regex("^[a-zA-Z0-9_]{3,30}$").matches(username)
+                    val validUsername = GiftRushRegistrationPolicy.isValidUsername(username)
                     if (!validUsername) {
                         error = "Username must be 3–30 letters, numbers or underscores."
                         return@Button
