@@ -29,11 +29,11 @@ class NeaRerNavigationTest {
     @Test
     fun homeNearbyShortcutPromptsForRadiosWhenTheyAreOff() {
         assertEquals(
-            "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data needed.",
+            "Turn on Wi-Fi and Bluetooth to find nearby phones. No mobile data needed.",
             nearerHomeNearbyHint("NeaRer is ready. Turn on Bluetooth or Wi-Fi to discover nearby people.", connected = false, scanning = false)
         )
         assertEquals(
-            "Turn on Wi-Fi and Bluetooth to find nearby NeaRer phones. No mobile data needed.",
+            "Turn on Wi-Fi and Bluetooth to find nearby phones. No mobile data needed.",
             nearerHomeNearbyHint("Nearby discovery is active. Turn on both Wi-Fi and Bluetooth for the best nearby experience.", connected = false, scanning = false)
         )
     }
@@ -41,7 +41,7 @@ class NeaRerNavigationTest {
     @Test
     fun unrelatedOnlineModeNoticeDoesNotMasqueradeAsNearbyRadioGuidance() {
         assertEquals(
-            "Find and connect to people close to you.",
+            "Find NeaRer phones close to you.",
             nearerHomeNearbyHint(
                 "Online mode selected. Turn on mobile data or connect to Wi-Fi for NeaRer online services.",
                 connected = false,
@@ -53,7 +53,7 @@ class NeaRerNavigationTest {
     @Test
     fun liveNearbyStateTakesPriorityOverSetupHint() {
         assertEquals(
-            "Connected to a nearby NeaRer phone.",
+            "You are linked to a nearby NeaRer phone.",
             nearerHomeNearbyHint("Turn on Bluetooth or Wi-Fi", connected = true, scanning = false)
         )
         assertEquals(
