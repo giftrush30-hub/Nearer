@@ -774,7 +774,7 @@ internal fun FileCentreScreen(
             notice = if (imported.isEmpty()) {
                 "NeaRer could not access the files shared by the other app. Choose them again."
             } else {
-                imported.size.toString() + " file(s) from another app added to your send basket. Connect to a nearby phone and tap Send selected."
+                imported.size.toString() + " file(s) added to your basket. Review them to send to a nearby NeaRer phone or share through WhatsApp, Telegram, Bluetooth and other apps."
             }
             onExternalShareConsumed()
         }
@@ -1529,7 +1529,7 @@ internal fun FileCentreScreen(
                             enabled = selectedItems.isNotEmpty(),
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Review and send") }
+                        ) { Text("Review & choose where to share") }
                     }
                 }
             }
