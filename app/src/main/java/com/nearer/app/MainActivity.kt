@@ -6263,7 +6263,15 @@ private fun NeaRerHome(
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
                     onFindNearby = onFindNearby,
-                    onConnectNearby = onHybridConnect
+                    onConnectNearby = onHybridConnect,
+                    onlineMode = onlineMode,
+                    onOpenOnlineChat = { conversationId, title ->
+                        activeChatsMode = "Online"
+                        selectedOnlineConversationId = conversationId
+                        selectedOnlineConversationTitle = title
+                        showOnlineNewChat = false
+                        selectedTab = "Chats"
+                    }
                 )
             }
 
