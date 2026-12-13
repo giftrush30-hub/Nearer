@@ -6271,7 +6271,13 @@ private fun NeaRerHome(
                         selectedOnlineConversationTitle = title
                         showOnlineNewChat = false
                         selectedTab = "Chats"
-                    }
+                    },
+                    onOpenShare = { endpointId ->
+                        pendingGroupShareEndpoints = listOf(endpointId)
+                        shareSection = "Files"
+                        selectedTab = "Share"
+                    },
+                    onOpenGames = { selectedTab = "Games" }
                 )
             }
 
