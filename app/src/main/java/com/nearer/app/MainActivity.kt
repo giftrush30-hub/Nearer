@@ -7056,7 +7056,13 @@ private fun NeaRerHome(
                             color = if (selected) Gold.copy(alpha = 0.12f) else Panel
                         ) {
                             Column(
-                                modifier = Modifier.clickable { selectedTab = item.label }.padding(vertical = 8.dp),
+                                modifier = Modifier.clickable {
+                                    if (item.label != "Games") {
+                                        pendingGameInvitePeerId = null
+                                        pendingGameInvitePeerName = null
+                                    }
+                                    selectedTab = item.label
+                                }.padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
