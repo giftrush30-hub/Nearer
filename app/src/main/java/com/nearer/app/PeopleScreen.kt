@@ -101,7 +101,7 @@ internal fun PeopleScreen(
     }
 
     val nearbyStableIds = hybridPeers.keys.mapNotNull { endpointId ->
-        hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let(NeaRerIdentity::normalize)
+        hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let { NeaRerIdentity.normalize(it) }
     }.toSet()
 
     val nearby = hybridPeers.entries
