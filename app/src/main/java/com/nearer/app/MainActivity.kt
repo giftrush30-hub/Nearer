@@ -1267,6 +1267,7 @@ class MainActivity : ComponentActivity() {
                     status = statusMessage,
                     onlineMode = onlineMode,
                     onOnlineModeChange = ::updateOnlineMode,
+                    onChatBackupRestored = { restoreLocalData() },
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
                     scanning = scanning,
@@ -5466,6 +5467,7 @@ private fun NeaRerHome(
     status: String,
     onlineMode: Boolean,
     onOnlineModeChange: (Boolean) -> Unit,
+    onChatBackupRestored: () -> Unit,
     scanning: Boolean,
     devices: List<WifiP2pDevice>,
     connectingAddress: String?,
@@ -6807,7 +6809,7 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Backup & Restore") {
-                NeaRerBackupRestoreScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerBackupRestoreScreen(onBack = { returnToPreviousDepartment() }, onRestoreCompleted = onChatBackupRestored)
             }
 
             if (selectedTab == "More") {
