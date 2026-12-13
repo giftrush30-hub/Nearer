@@ -43,7 +43,7 @@ import java.io.ByteArrayOutputStream
 private const val MAX_CHAT_BACKUP_FILE_BYTES = EncryptedBackupArchive.MAX_ARCHIVE_BYTES
 
 @Composable
-internal fun NeaRerBackupRestoreScreen(onBack: () -> Unit) {
+internal fun NeaRerBackupRestoreScreen(onBack: () -> Unit, onRestoreCompleted: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var recoveryPassword by remember { mutableStateOf("") }
@@ -195,6 +195,7 @@ internal fun NeaRerBackupRestoreScreen(onBack: () -> Unit) {
                                         archive.fill(0)
                                     }
                                 }
+                                onRestoreCompleted()
                                 notice = "Restored ${result.restoredCount} backed-up messages. Your existing chats were kept; total saved messages: ${result.totalCount}."
                                 noticeIsError = false
                                 selectedBackup = null
