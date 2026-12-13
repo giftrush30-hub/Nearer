@@ -6345,7 +6345,7 @@ private fun NeaRerHome(
                     )
                     if (!onlineMode) {
                         Text(
-                            "Switch to Online on Home to use GiftRush chats. Nearby chat stays available.",
+                            "Switch to Online on Home to use NeaRer online chats. Nearby chat stays available.",
                             color = Muted, fontSize = 10.sp, lineHeight = 14.sp
                         )
                     }
