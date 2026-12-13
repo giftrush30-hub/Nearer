@@ -148,12 +148,26 @@ internal fun OnlineChatsScreen(
             } catch (error: Exception) {
                 notice = error.message ?: "Could not verify your online account."
             }
-            loadConversations()
         }
     }
-    LaunchedEffect(selectedConversationId, token) {
-        val id = selectedConversationId ?: return@LaunchedEffect
-        loadMessages(id)
+    // The existing online API is request-based rather than a realtime socket.
+    // Refresh the open conversation modestly so messages from the other person appear
+    // without requiring the user to leave and reopen the chat. The inbox refreshes
+    // less often to limit mobile-data use.
+    LaunchedEffect(selectedConversationId, token, newChatOnly) {
+        if (token == null) return@LaunchedEffect
+        val conversationId = selectedConversationId
+        if (conversationId != null) {
+            while (true) {
+                loadMessages(conversationId)
+                kotlinx.coroutines.delay(10_000)
+            }
+        } else if (!newChatOnly) {
+            while (true) {
+                loadConversations()
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
     }
 
     val messageListState = rememberLazyListState()
