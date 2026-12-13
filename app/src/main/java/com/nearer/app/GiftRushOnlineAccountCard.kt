@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     var recoveryEmail by remember { mutableStateOf("") }
     var identity by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showLoginPassword by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     var notifications by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -274,7 +276,12 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         value = password,
                         onValueChange = { password = it },
                         label = { Text("Account password") },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showLoginPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { showLoginPassword = !showLoginPassword }, enabled = !busy) {
+                                Text(if (showLoginPassword) "◉ Hide" else "◉ Show")
+                            }
+                        },
                         singleLine = true,
                         enabled = !busy
                     )
