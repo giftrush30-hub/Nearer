@@ -1270,6 +1270,14 @@ class MainActivity : ComponentActivity() {
                     status = statusMessage,
                     onlineMode = onlineMode,
                     onOnlineModeChange = ::updateOnlineMode,
+                    onOpenGameForPeer = { peerId, peerName ->
+                        pendingGameInvitePeerId = peerId
+                        pendingGameInvitePeerName = peerName
+                    },
+                    onClearPendingGameInvite = {
+                        pendingGameInvitePeerId = null
+                        pendingGameInvitePeerName = null
+                    },
                     onChatBackupRestored = { restoreLocalData() },
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
@@ -5519,6 +5527,8 @@ private fun NeaRerHome(
     status: String,
     onlineMode: Boolean,
     onOnlineModeChange: (Boolean) -> Unit,
+    onOpenGameForPeer: (String, String) -> Unit,
+    onClearPendingGameInvite: () -> Unit,
     onChatBackupRestored: () -> Unit,
     scanning: Boolean,
     devices: List<WifiP2pDevice>,
@@ -6331,8 +6341,7 @@ private fun NeaRerHome(
                         selectedTab = "Share"
                     },
                     onOpenGames = { peerId, peerName ->
-                        pendingGameInvitePeerId = peerId
-                        pendingGameInvitePeerName = peerName
+                        onOpenGameForPeer(peerId, peerName)
                         selectedTab = "Games"
                     }
                 )
@@ -7057,10 +7066,7 @@ private fun NeaRerHome(
                         ) {
                             Column(
                                 modifier = Modifier.clickable {
-                                    if (item.label != "Games") {
-                                        pendingGameInvitePeerId = null
-                                        pendingGameInvitePeerName = null
-                                    }
+                                    if (item.label != "Games") onClearPendingGameInvite()
                                     selectedTab = item.label
                                 }.padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
