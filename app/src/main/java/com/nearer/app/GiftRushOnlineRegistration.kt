@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +39,6 @@ internal object GiftRushRegistrationApi {
         phone: String,
         country: String,
         password: String,
-        role: String,
         termsAccepted: Boolean,
         ageConfirmed: Boolean
     ): JSONObject = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -51,7 +49,7 @@ internal object GiftRushRegistrationApi {
             .put("phone", phone.trim())
             .put("country", country)
             .put("password", password)
-            .put("role", role)
+            .put("role", "MEMBER")
             .put("termsAccepted", termsAccepted)
             .put("ageConfirmed", ageConfirmed)
         val connection = (URL("https://giftrushglobal.vercel.app/api/auth/register").openConnection() as HttpURLConnection).apply {
@@ -92,7 +90,6 @@ internal fun GiftRushOnlineRegistrationDialog(
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var country by remember { mutableStateOf("Nigeria") }
-    var role by remember { mutableStateOf("MEMBER") }
     var termsAccepted by remember { mutableStateOf(false) }
     var ageConfirmed by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
@@ -117,17 +114,6 @@ internal fun GiftRushOnlineRegistrationDialog(
                 OutlinedTextField(email, { email = it.trim().take(254) }, label = { Text("Email address") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(phone, { phone = it.take(30) }, label = { Text("Phone / WhatsApp (optional)") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(country, { country = it.take(60) }, label = { Text("Country") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
-                Text("Choose your account type")
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf("MEMBER", "HELPER", "INFLUENCER").forEach { option ->
-                        FilterChip(
-                            selected = role == option,
-                            onClick = { role = option },
-                            label = { Text(option.lowercase().replaceFirstChar { it.uppercase() }) },
-                            enabled = !busy
-                        )
-                    }
-                }
                 OutlinedTextField(
                     value = password, onValueChange = { password = it.take(128) },
                     label = { Text("Password (at least 10 characters)") },
@@ -183,7 +169,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                     scope.launch {
                         try {
                             val result = GiftRushRegistrationApi.register(
-                                fullName, username, email, phone, country, password, role,
+                                fullName, username, email, phone, country, password,
                                 termsAccepted, ageConfirmed
                             )
                             val requiresVerification = result.optBoolean("requiresEmailVerification")
