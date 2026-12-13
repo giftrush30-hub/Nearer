@@ -77,7 +77,7 @@ internal fun PeopleScreen(
     onlineMode: Boolean,
     onOpenOnlineChat: (String, String) -> Unit,
     onOpenShare: (String) -> Unit,
-    onOpenGames: () -> Unit
+    onOpenGames: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -99,6 +99,10 @@ internal fun PeopleScreen(
         savedPeople.clear()
         savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
     }
+
+    val nearbyStableIds = hybridPeers.keys.mapNotNull { endpointId ->
+        hybridPeerStableIds[endpointId]?.takeIf { it.isNotBlank() }?.let(NeaRerIdentity::normalize)
+    }.toSet()
 
     val nearby = hybridPeers.entries
         .filter { (endpointId, name) ->
@@ -244,7 +248,8 @@ internal fun PeopleScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("SAVED PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 savedPeople.filter {
-                    search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search.removePrefix("NR-"), true)
+                    it.peerId !in nearbyStableIds &&
+                        (search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search.removePrefix("NR-"), true))
                 }.forEach { person ->
                     val route = meshRecipients.firstOrNull {
                         it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
@@ -273,8 +278,10 @@ internal fun PeopleScreen(
                                         Text("Share", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                             modifier = Modifier.clickable { onOpenShare(endpoint) }.padding(4.dp))
                                     }
-                                    Text("Play", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable { onOpenGames() }.padding(4.dp))
+                                    if (endpoint != null) {
+                                        Text("Play", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable { onOpenGames(person.peerId, person.displayName) }.padding(4.dp))
+                                    }
                                 }
                             }
                         }
