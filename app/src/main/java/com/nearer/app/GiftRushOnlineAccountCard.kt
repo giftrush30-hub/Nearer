@@ -47,6 +47,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     var token by remember { mutableStateOf(sessionStore.readToken()) }
     var accountLabel by remember { mutableStateOf("Your account") }
     var showLogin by remember { mutableStateOf(false) }
+    var showRegistration by remember { mutableStateOf(false) }
     var showRecovery by remember { mutableStateOf(false) }
     var recoveryEmail by remember { mutableStateOf("") }
     var identity by remember { mutableStateOf("") }
@@ -324,7 +325,37 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 ) { Text(if (busy) "Connecting…" else "Connect") }
             },
             dismissButton = {
-                TextButton(onClick = { if (!busy) showLogin = false }) { Text("Cancel") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        if (!busy) {
+                            showLogin = false
+                            showRegistration = true
+                            notice = ""
+                        }
+                    }, enabled = !busy) { Text("Create account", color = NeaRerPalette.Gold) }
+                    TextButton(onClick = { if (!busy) showLogin = false }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
+    if (showRegistration) {
+        GiftRushOnlineRegistrationDialog(
+            onDismiss = { showRegistration = false },
+            onRegistered = { account, message ->
+                showRegistration = false
+                notice = message
+                if (account != null) {
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            sessionStore.saveSession(account.accessToken, account.refreshToken)
+                        }
+                        token = account.accessToken
+                        accountLabel = account.username.ifBlank { account.displayName }
+                    }
+                } else {
+                    showLogin = true
+                }
             }
         )
     }
