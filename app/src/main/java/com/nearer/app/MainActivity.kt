@@ -1287,7 +1287,6 @@ class MainActivity : ComponentActivity() {
                     connectedPeerStableId = hybridConnectedStableId,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
-                    connectedEndpointIds = connectedNearbyPeers.keys.toSet(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = ::updateNearbyDiscoverability,
                     messages = chatMessages,
@@ -1346,6 +1345,7 @@ class MainActivity : ComponentActivity() {
                     onGameRematch = ::requestGameRematch,
                     onEndGame = ::endGame,
                     onSendFiles = ::sendFiles,
+                    onSetGroupShareEndpoints = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onSendFolder = ::prepareAndSendFolder,
                     connectedNearbyPeers = connectedNearbyPeers.toMap(),
                     groupShareProgress = groupShareProgress.values.toList(),
@@ -5543,6 +5543,7 @@ private fun NeaRerHome(
     onGameRematch: () -> Unit,
     onEndGame: () -> Unit,
     onSendFiles: (List<Uri>) -> Unit,
+    onSetGroupShareEndpoints: (List<String>) -> Unit,
     onSendFolder: (Uri) -> Unit,
     connectedNearbyPeers: Map<String, String>,
     groupShareProgress: List<SharePeerProgress>,
@@ -6275,7 +6276,7 @@ private fun NeaRerHome(
                         selectedTab = "Chats"
                     },
                     onOpenShare = { endpointId ->
-                        pendingGroupShareEndpoints = listOf(endpointId)
+                        onSetGroupShareEndpoints(listOf(endpointId))
                         shareSection = "Files"
                         selectedTab = "Share"
                     },
