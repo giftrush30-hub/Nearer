@@ -44,6 +44,7 @@ class LudoNetworkStatePolicyTest {
         assertFalse(LudoNetworkStatePolicy.isValid(valid.copy(diceValue = 6, consecutiveSixes = 0)))
         assertFalse(LudoNetworkStatePolicy.isValid(valid.copy(diceValue = 3, consecutiveSixes = 1)))
         assertFalse(LudoNetworkStatePolicy.isValid(valid.copy(consecutiveSixes = 4)))
+        assertFalse(LudoNetworkStatePolicy.isValid(valid.copy(consecutiveSixes = 3)))
     }
 
     @Test fun rejectsIncompleteOrImpossibleWinnerSnapshots() {
