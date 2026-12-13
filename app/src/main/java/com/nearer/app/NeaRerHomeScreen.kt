@@ -149,7 +149,7 @@ internal fun NeaRerHomeScreen(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onOpen("Nearby") },
+                .clickable { onOpen("People") },
             color = NeaRerPalette.Panel,
             shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, NeaRerPalette.Border)

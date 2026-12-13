@@ -782,7 +782,7 @@ private fun PremiumChatsInboxScreen(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
                 }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
-                    DropdownMenuItem(text = { Text("Search someone nearby") }, onClick = { showNewChatMenu = false; onFindNearby() })
+                    DropdownMenuItem(text = { Text("Find someone in People") }, onClick = { showNewChatMenu = false; onFindNearby() })
                     if (onlineMode) {
                         DropdownMenuItem(text = { Text("Search someone online") }, onClick = { showNewChatMenu = false; onStartOnlineChat() })
                     }
@@ -918,7 +918,7 @@ private fun PremiumChatsInboxScreen(
                         else if (searchQuery.isNotBlank() || selectedFilter != "All")
                             "Try another name or message, or clear the current search and filter."
                         else
-                            "Search someone nearby or enter their NeaRer ID. Your chats stay here when you go offline.",
+                            "Find someone in People. Your chats stay here when they are offline.",
                         color = Muted, fontSize = 12.sp, lineHeight = 18.sp
                     )
                     if (onlineMode && onlineToken.isNullOrBlank()) {

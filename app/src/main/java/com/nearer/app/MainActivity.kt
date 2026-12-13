@@ -982,6 +982,8 @@ class MainActivity : ComponentActivity() {
     private var communityNotice by mutableStateOf("Create or join a nearby group.")
     private var incomingGameInvite by mutableStateOf<GameInvite?>(null)
     private var activeGame by mutableStateOf<LudoNetworkMatch?>(null)
+    private var pendingGameInvitePeerId: String? = null
+    private var pendingGameInvitePeerName: String? = null
     private val gameChatMessages = mutableStateListOf<String>()
     private val receivedFiles = mutableStateListOf<ReceivedFile>()
     private var receivedFilesRestoreStarted = false
@@ -1268,6 +1270,14 @@ class MainActivity : ComponentActivity() {
                     status = statusMessage,
                     onlineMode = onlineMode,
                     onOnlineModeChange = ::updateOnlineMode,
+                    onOpenGameForPeer = { peerId, peerName ->
+                        pendingGameInvitePeerId = peerId
+                        pendingGameInvitePeerName = peerName
+                    },
+                    onClearPendingGameInvite = {
+                        pendingGameInvitePeerId = null
+                        pendingGameInvitePeerName = null
+                    },
                     onChatBackupRestored = { restoreLocalData() },
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
@@ -4032,21 +4042,44 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun inviteToGame() {
+        val targetPeerId = pendingGameInvitePeerId?.takeIf { it.isNotBlank() }
+        val targetName = pendingGameInvitePeerName?.takeIf { it.isNotBlank() }
+        fun sendInvite(packet: JSONObject): Boolean {
+            return if (targetPeerId != null) {
+                sendLudoPacket(packet, targetName?.let { setOf(it) } ?: emptySet(), setOf(targetPeerId))
+            } else {
+                sendCommunityPacket(packet)
+            }
+        }
+        fun clearTarget() {
+            pendingGameInvitePeerId = null
+            pendingGameInvitePeerName = null
+        }
+
         val existing = activeGame
         if (existing != null) {
             val canAdd = existing.isHost && existing.state.players.size < 4 &&
                 existing.state.turnNumber == 1L && existing.state.diceValue == null && !existing.state.isFinished
             if (!canAdd) {
+                clearTarget()
                 communityNotice = "This Ludo table is already playing or has four players."
                 return
             }
-            val sent = sendCommunityPacket(JSONObject().put("type", "ludo_invite")
-                .put("matchId", existing.matchId).put("sender", displayName))
-            communityNotice = if (sent) "Invitation sent. ${existing.state.players.size}/4 seats filled."
-                else "No additional nearby players are connected."
+            val sent = sendInvite(
+                JSONObject().put("type", "ludo_invite")
+                    .put("matchId", existing.matchId).put("sender", displayName)
+            )
+            clearTarget()
+            communityNotice = when {
+                sent && targetName != null -> "Invitation sent to $targetName. ${existing.state.players.size}/4 seats filled."
+                sent -> "Invitation sent. ${existing.state.players.size}/4 seats filled."
+                targetName != null -> "$targetName is no longer connected. Open People to reconnect."
+                else -> "No additional nearby players are connected."
+            }
             return
         }
-        if (!hybridConnected && !chatReady) {
+        if (targetPeerId == null && !hybridConnected && !chatReady) {
+            clearTarget()
             communityNotice = "Connect to nearby NeaRer phones first."
             return
         }
@@ -4054,9 +4087,24 @@ class MainActivity : ComponentActivity() {
         val initial = LudoEngine.newGame(mapOf(LudoColor.RED to displayName), playerColors = listOf(LudoColor.RED))
         activeGame = LudoNetworkMatch(id, initial, LudoColor.RED, true, "Waiting for players…", false)
         gameChatMessages.clear()
-        if (!sendCommunityPacket(JSONObject().put("type", "ludo_invite").put("matchId", id).put("sender", displayName))) {
+        val sent = sendInvite(
+            JSONObject().put("type", "ludo_invite").put("matchId", id).put("sender", displayName)
+        )
+        clearTarget()
+        if (!sent) {
             activeGame = null
-        } else communityNotice = "Ludo room opened. Invite up to three nearby players."
+            communityNotice = if (targetName != null) {
+                "$targetName is no longer connected. Open People to reconnect."
+            } else {
+                "No connected NeaRer phone could receive the invitation."
+            }
+        } else {
+            communityNotice = if (targetName != null) {
+                "Ludo invitation sent to $targetName."
+            } else {
+                "Ludo room opened. Invite up to three nearby players."
+            }
+        }
     }
 
     private fun rejectGameInvite() {
@@ -5479,6 +5527,8 @@ private fun NeaRerHome(
     status: String,
     onlineMode: Boolean,
     onOnlineModeChange: (Boolean) -> Unit,
+    onOpenGameForPeer: (String, String) -> Unit,
+    onClearPendingGameInvite: () -> Unit,
     onChatBackupRestored: () -> Unit,
     scanning: Boolean,
     devices: List<WifiP2pDevice>,
@@ -6290,7 +6340,10 @@ private fun NeaRerHome(
                         shareSection = "Files"
                         selectedTab = "Share"
                     },
-                    onOpenGames = { selectedTab = "Games" }
+                    onOpenGames = { peerId, peerName ->
+                        onOpenGameForPeer(peerId, peerName)
+                        selectedTab = "Games"
+                    }
                 )
             }
 
@@ -6329,7 +6382,7 @@ private fun NeaRerHome(
                         connected = chatReady || usingNearbyConnections,
                         initialCategory = requestedShareCategory,
                         onSendFiles = onSendFiles,
-                        onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
+                        onFindNearby = { selectedTab = "People"; onFindNearby() },
                         onBackToShareHome = { shareSection = "Hub" },
                         externalShareUris = externalShareUris,
                         onExternalShareConsumed = onExternalShareConsumed,
@@ -6379,7 +6432,7 @@ private fun NeaRerHome(
                     if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && activeChatsMode == "Online") {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
-                            onNearbyChats = { selectedTab = "Nearby" },
+                            onNearbyChats = { selectedTab = "People" },
                             initialConversationId = selectedOnlineConversationId,
                             initialConversationTitle = selectedOnlineConversationTitle,
                             newChatOnly = showOnlineNewChat,
@@ -6424,7 +6477,7 @@ private fun NeaRerHome(
                             onDeleteMessage = onDeleteMessage,
                             onEditMessage = onEditMessage,
                             onReactToMessage = onReactToMessage,
-                            onFindNearby = { selectedTab = "Nearby"; onFindNearby() },
+                            onFindNearby = { selectedTab = "People"; onFindNearby() },
                             onBackToInbox = { onSelectMeshRecipient(null) },
                             onChooseFiles = { chatAttachmentPicker.launch(arrayOf("*/*")) },
                             onSendVoiceNote = { uri ->
@@ -6504,13 +6557,9 @@ private fun NeaRerHome(
                         openSendNotice = "Sharing stopped. The temporary download page is closed."
                     },
                     connectedPeers = connectedNearbyPeers,
-                    discoveredPeers = hybridPeers,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
-                    onConnectDiscoveredPeer = onHybridConnect,
-                    nearbySearching = nearbySearching || scanning,
-                    onStartNearbySearch = onFindNearby,
-                    onStopNearbySearch = onStopSearch,
+                    onOpenPeople = { selectedTab = "People" },
                     groupProgress = groupShareProgress,
                     onPauseGroupTransfer = onPauseGroupTransfer,
                     onResumeGroupTransfer = onResumeGroupTransfer,
@@ -7016,7 +7065,10 @@ private fun NeaRerHome(
                             color = if (selected) Gold.copy(alpha = 0.12f) else Panel
                         ) {
                             Column(
-                                modifier = Modifier.clickable { selectedTab = item.label }.padding(vertical = 8.dp),
+                                modifier = Modifier.clickable {
+                                    if (item.label != "Games") onClearPendingGameInvite()
+                                    selectedTab = item.label
+                                }.padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
