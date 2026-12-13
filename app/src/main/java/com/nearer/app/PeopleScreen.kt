@@ -86,7 +86,9 @@ internal fun PeopleScreen(
     onFindNearby: () -> Unit,
     onConnectNearby: (String) -> Unit,
     onlineMode: Boolean,
-    onOpenOnlineChat: (String, String) -> Unit
+    onOpenOnlineChat: (String, String) -> Unit,
+    onOpenShare: (String) -> Unit,
+    onOpenGames: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -390,6 +392,9 @@ internal fun PeopleScreen(
                     val recipient = meshRecipients.firstOrNull {
                         it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
                     }
+                    val directEndpointId = hybridPeerStableIds.entries.firstOrNull { (endpointId, stableId) ->
+                        NeaRerIdentity.normalize(stableId) == person.peerId && endpointId in hybridPeers.keys
+                    }?.key
                     // The directory's saved label is canonical across the app; a
                     // transient transport advertisement must not rename this contact.
                     val liveName = person.displayName
@@ -404,8 +409,18 @@ internal fun PeopleScreen(
                                 }, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (recipient != null) {
-                                Text("Chat", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clickable { onSelectMeshRecipient(recipient.peerId); onOpenChat() }.padding(8.dp))
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Chat", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable { onSelectMeshRecipient(recipient.peerId); onOpenChat() }.padding(horizontal = 5.dp, vertical = 3.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        if (directEndpointId != null) {
+                                            Text("Share", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.clickable { onOpenShare(directEndpointId) }.padding(3.dp))
+                                        }
+                                        Text("Play", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clickable { onOpenGames() }.padding(3.dp))
+                                    }
+                                }
                             } else {
                                 Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable {
                                     savedIds.remove(person.peerId)
