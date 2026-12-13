@@ -360,8 +360,6 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         token = account.accessToken
                         accountLabel = account.username.ifBlank { account.displayName }
                     }
-                } else {
-                    showLogin = true
                 }
             }
         )
