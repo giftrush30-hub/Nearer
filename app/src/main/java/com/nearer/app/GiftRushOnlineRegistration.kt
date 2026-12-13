@@ -47,7 +47,9 @@ internal object GiftRushRegistrationApi {
         password: String,
         role: String,
         termsAccepted: Boolean,
-        ageConfirmed: Boolean
+        rulesAccepted: Boolean,
+        ageConfirmed: Boolean,
+        referralCode: String
     ): JSONObject = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val body = JSONObject()
             .put("fullName", fullName.trim())
@@ -58,7 +60,9 @@ internal object GiftRushRegistrationApi {
             .put("password", password)
             .put("role", role)
             .put("termsAccepted", termsAccepted)
+            .put("rulesAccepted", rulesAccepted)
             .put("ageConfirmed", ageConfirmed)
+            .put("referralCode", referralCode.trim())
         val connection = (URL("https://giftrushglobal.vercel.app/api/auth/register").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 12_000
@@ -164,8 +168,12 @@ internal fun GiftRushOnlineRegistrationDialog(
                     Text("I accept the Terms of Service and Community Rules.")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(rulesAccepted, { rulesAccepted = it }, enabled = !busy)
+                    Text("I agree to the community rules.")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(ageConfirmed, { ageConfirmed = it }, enabled = !busy)
-                    Text("I confirm I meet the age requirements.")
+                    Text("I confirm I meet jurisdiction age requirements.")
                 }
                 if (error.isNotBlank()) Text(error)
             }
@@ -191,7 +199,7 @@ internal fun GiftRushOnlineRegistrationDialog(
                         try {
                             val result = GiftRushRegistrationApi.register(
                                 fullName, username, email, phone, country, password, role,
-                                termsAccepted, ageConfirmed
+                                termsAccepted, rulesAccepted, ageConfirmed, referralCode
                             )
                             val requiresVerification = result.optBoolean("requiresEmailVerification")
                             if (requiresVerification) {
@@ -219,7 +227,7 @@ internal fun GiftRushOnlineRegistrationDialog(
 
 
 @Composable
-private fun EyeVisibilityIcon(visible: Boolean) {
+internal fun EyeVisibilityIcon(visible: Boolean) {
     Canvas(modifier = Modifier.padding(4.dp)) {
         val w = size.width
         val h = size.height
