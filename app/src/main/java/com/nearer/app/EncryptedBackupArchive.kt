@@ -2,7 +2,6 @@ package com.nearer.app
 
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
-import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
