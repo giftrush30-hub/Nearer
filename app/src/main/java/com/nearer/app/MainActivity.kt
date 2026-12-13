@@ -3919,9 +3919,13 @@ class MainActivity : ComponentActivity() {
                             game.remotePeerIds, game.remotePlayers, senderPeerId, sender,
                             allowLegacyNameFallback = senderPeerId.isBlank()
                         )
-                        if (senderColor != null && senderColor == game.state.currentPlayer.color &&
-                            packet.optLong("revision", -1L) == game.revision) {
-                            applyHostLudoAction(game, packet.optString("action"), packet.optInt("token", -1))
+                        val action = packet.optString("action")
+                        val token = packet.optInt("token", -1)
+                        if (senderColor != null && LudoHostActionPolicy.canApply(
+                                game.state, senderColor, packet.optLong("revision", -1L),
+                                game.revision, action, token
+                            )) {
+                            applyHostLudoAction(game, action, token)
                         } else sendLudoState(game)
                     }
                 }
