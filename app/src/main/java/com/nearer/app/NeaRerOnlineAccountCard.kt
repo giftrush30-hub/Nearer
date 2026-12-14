@@ -338,7 +338,7 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                             }
                         }
                     }
-                ) { Text(if (busy) "Connecting…" else "Connect") }
+                ) { Text(if (busy) "Signing in…" else "Log in") }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
