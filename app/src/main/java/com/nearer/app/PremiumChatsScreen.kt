@@ -72,6 +72,7 @@ import kotlinx.coroutines.coroutineScope
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 
 @Composable
@@ -892,7 +893,12 @@ private fun PremiumChatsInboxScreen(
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("NeaRer Chats", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Your conversations, all in one place", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Your conversations, all in one place", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    if (onlineMode && onlineRealtimeStatus == "Connected") {
+                        Text("LIVE", color = NeaRerPalette.Mint, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
             }
             Surface(
                 modifier = Modifier.size(42.dp).clickable { showChatsSettings = true },
@@ -914,9 +920,9 @@ private fun PremiumChatsInboxScreen(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp))
                 }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
-                    DropdownMenuItem(text = { Text("Find someone in People") }, onClick = { showNewChatMenu = false; onFindNearby() })
+                    DropdownMenuItem(text = { Text("Find nearby people") }, onClick = { showNewChatMenu = false; onFindNearby() })
                     if (onlineMode) {
-                        DropdownMenuItem(text = { Text("Search someone online") }, onClick = { showNewChatMenu = false; onStartOnlineChat() })
+                        DropdownMenuItem(text = { Text("Find online people") }, onClick = { showNewChatMenu = false; onStartOnlineChat() })
                     }
                 }
             }
