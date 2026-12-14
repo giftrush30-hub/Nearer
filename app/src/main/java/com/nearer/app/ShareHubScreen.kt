@@ -290,8 +290,16 @@ internal fun NeaRerShareHub(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            showMoreShareTools = true
-                            advancedTool = ShareAdvancedTool.APPS
+                            if (ownNeaRerApp != null) {
+                                // Share NeaRer itself directly; do not send users through
+                                // the general installed-app catalogue.
+                                onShareAppsToAnyPhone(listOf(ownPackageName))
+                            } else {
+                                // Load the catalogue only as a recovery path if the
+                                // installed NeaRer package could not be read yet.
+                                showMoreShareTools = true
+                                advancedTool = ShareAdvancedTool.APPS
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
