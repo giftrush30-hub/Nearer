@@ -794,20 +794,43 @@ private fun PremiumChatsInboxScreen(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NeaRerNavigationIcon("chats", modifier = Modifier.size(22.dp), active = true)
-            Text("YOUR CHATS", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Chats", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { showChatsSettings = true }) {
-                Text("⚙ Settings", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(52.dp).clickable { showChatsSettings = true },
+                shape = CircleShape,
+                color = NeaRerPalette.RaisedPanel,
+                border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.48f))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    ChatsProfileAvatar(profileAvatarId, profilePhotoPath, Modifier.size(50.dp))
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("NeaRer Chats", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Your conversations, all in one place", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+            }
+            Surface(
+                modifier = Modifier.size(42.dp).clickable { showChatsSettings = true },
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF202F45),
+                border = BorderStroke(1.dp, NeaRerPalette.Border)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("⚙", color = NeaRerPalette.Gold, fontSize = 20.sp)
+                }
             }
             Box {
-                Surface(color = Color(0xFF26354C), shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable { showNewChatMenu = true }) {
-                    Text("＋ New chat", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+                Surface(
+                    color = NeaRerPalette.Gold,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { showNewChatMenu = true }
+                ) {
+                    Text("＋", color = NeaRerPalette.Midnight, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp))
                 }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
                     DropdownMenuItem(text = { Text("Find someone in People") }, onClick = { showNewChatMenu = false; onFindNearby() })
