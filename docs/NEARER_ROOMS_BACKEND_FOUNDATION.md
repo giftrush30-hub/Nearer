@@ -18,7 +18,10 @@
 
 ## Feature-branch migration pending release
 
-- `20261214162000_nearer_rooms_atomic_member_room_creation.sql` adds a service-role-only, SECURITY INVOKER RPC. It serializes concurrent room-creation requests per owner, checks the configured entitlement allowance inside the transaction, and creates the room and OWNER membership atomically. This migration is committed to the feature branch but has **not** been applied to production.
+- `20261214162000_nearer_rooms_atomic_member_room_creation.sql` adds a service-role-only, SECURITY INVOKER RPC. It serializes concurrent room-creation requests per owner, checks the configured entitlement allowance inside the transaction, and creates the room and OWNER membership atomically.
+- `20261214162500_nearer_rooms_private_realtime_channels.sql` adds membership-scoped private room Broadcast/Presence RLS policies and a minimal message-created Broadcast trigger. The Android private-channel listener and project-level public-channel setting are still pending.
+
+Both migrations are committed to the feature branch and have **not** been applied to production.
 
 ## Additive database work
 
