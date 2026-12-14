@@ -191,7 +191,7 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                                 busy = true
                                 scope.launch {
                                     val hadInternet = hasValidatedInternet(context)
-                                    val serverSignOut = if (hadInternet && !token.isNullOrBlank()) {
+                                    val serverSignOut = if (NeaRerOnlineSessionPolicy.shouldAttemptServerLogout(hadInternet, !token.isNullOrBlank())) {
                                         runCatching { NeaRerOnlineApi.logout(token.orEmpty()) }.isSuccess
                                     } else {
                                         false
