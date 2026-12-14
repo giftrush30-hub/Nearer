@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -219,32 +221,132 @@ internal fun VoiceNoteComposer(
 internal fun InlineVoiceNotePlayer(file: File) {
     var player by remember(file.absolutePath) { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember(file.absolutePath) { mutableStateOf(false) }
+    var loading by remember(file.absolutePath) { mutableStateOf(false) }
+    var prepared by remember(file.absolutePath) { mutableStateOf(false) }
+    var playbackSpeed by remember(file.absolutePath) { mutableStateOf(1f) }
+    var durationMs by remember(file.absolutePath) { mutableStateOf(0) }
+    var positionMs by remember(file.absolutePath) { mutableStateOf(0) }
+    var dragging by remember(file.absolutePath) { mutableStateOf(false) }
+
     DisposableEffect(file.absolutePath) {
-        onDispose { runCatching { player?.release() }; player = null }
+        onDispose {
+            runCatching { player?.release() }
+            player = null
+        }
     }
-    Button(
-        onClick = {
-            if (playing) {
-                runCatching { player?.pause() }
-                playing = false
-            } else {
-                runCatching {
-                    if (player == null) {
+
+    LaunchedEffect(player, prepared, playing, dragging) {
+        while (prepared && playing && !dragging) {
+            val active = player
+            if (active == null) break
+            positionMs = runCatching { active.currentPosition }.getOrDefault(positionMs)
+            delay(250)
+        }
+    }
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        Button(
+            onClick = {
+                if (loading) {
+                    // Prevent duplicate preparation while the local file opens.
+                } else if (playing) {
+                    runCatching { player?.pause() }
+                    playing = false
+                } else if (prepared && player != null) {
+                    runCatching {
+                        player?.let { active ->
+                            active.playbackParams = active.playbackParams.setSpeed(playbackSpeed)
+                            active.start()
+                        }
+                        playing = true
+                    }.onFailure { playing = false }
+                } else {
+                    loading = true
+                    runCatching {
                         player = MediaPlayer().apply {
                             setDataSource(file.absolutePath)
-                            setOnCompletionListener {
-                                playing = false
-                                runCatching { it.seekTo(0) }
+                            setOnPreparedListener { ready ->
+                                durationMs = ready.duration.coerceAtLeast(0)
+                                positionMs = 0
+                                prepared = true
+                                loading = false
+                                runCatching { ready.playbackParams = ready.playbackParams.setSpeed(playbackSpeed) }
+                                ready.start()
+                                playing = true
                             }
-                            prepare()
+                            setOnCompletionListener { completed ->
+                                playing = false
+                                positionMs = durationMs
+                                runCatching { completed.seekTo(0) }
+                            }
+                            setOnErrorListener { failed, _, _ ->
+                                loading = false
+                                playing = false
+                                prepared = false
+                                runCatching { failed.release() }
+                                player = null
+                                true
+                            }
+                            prepareAsync()
                         }
+                    }.onFailure {
+                        loading = false
+                        playing = false
+                        prepared = false
+                        runCatching { player?.release() }
+                        player = null
                     }
-                    player?.start()
-                    playing = true
-                }.onFailure { playing = false }
+                }
+            },
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = NeaRerPalette.RaisedPanel,
+                contentColor = NeaRerPalette.Mint
+            )
+        ) {
+            Text(
+                when { loading -> "Loading…"; playing -> "Pause"; else -> "▶ Play" },
+                fontSize = 10.sp
+            )
+        }
+        TextButton(
+            enabled = prepared && durationMs > 0,
+            onClick = {
+                playbackSpeed = when (playbackSpeed) { 1f -> 1.5f; 1.5f -> 2f; else -> 1f }
+                player?.let { active ->
+                    runCatching { active.playbackParams = active.playbackParams.setSpeed(playbackSpeed) }
+                }
             }
-        },
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = NeaRerPalette.Mint)
-    ) { Text(if (playing) "Pause" else "Play", fontSize = 10.sp) }
+        ) {
+            Text("${playbackSpeed}x", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+    if (prepared && durationMs > 0) {
+        androidx.compose.material3.Slider(
+            value = positionMs.coerceIn(0, durationMs).toFloat(),
+            onValueChange = { value ->
+                dragging = true
+                positionMs = value.toInt().coerceIn(0, durationMs)
+            },
+            onValueChangeFinished = {
+                runCatching { player?.seekTo(positionMs) }
+                dragging = false
+            },
+            valueRange = 0f..durationMs.toFloat(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            "${formatVoiceNoteTime(positionMs)} / ${formatVoiceNoteTime(durationMs)}",
+            color = NeaRerPalette.TextMuted,
+            fontSize = 9.sp
+        )
+    }
+}
+
+private fun formatVoiceNoteTime(milliseconds: Int): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0) / 1_000)
+    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
 }
