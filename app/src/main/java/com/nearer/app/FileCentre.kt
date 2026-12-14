@@ -1566,12 +1566,11 @@ internal fun FileCentreScreen(
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        TextButton(
                             onClick = { selected.clear(); showBasketItems = false },
-                            modifier = Modifier.weight(0.8f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Muted)
-                        ) { Text("Clear") }
+                            modifier = Modifier.align(Alignment.End)
+                        ) { Text("Clear selection", color = Muted, fontSize = 11.sp) }
                         Button(
                             onClick = {
                                 notice = if (connected) "Preparing files for nearby NeaRer…" else "No NeaRer phone is connected yet. Find a nearby phone, then send your selection."
@@ -1602,9 +1601,20 @@ internal fun FileCentreScreen(
                                 }
                             },
                             enabled = selectedItems.isNotEmpty(),
-                            modifier = Modifier.weight(1.15f),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp, pressedElevation = 1.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B68), contentColor = White)
-                        ) { Text("Nearby NeaRer", fontSize = 11.sp) }
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("⌁", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(12.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Send to Nearby NeaRer", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Send directly to another NeaRer phone", fontSize = 10.sp, color = Color(0xFFD5E4F2))
+                                }
+                            }
+                        }
                         Button(
                             onClick = {
                                 notice = "Preparing your files for sharing…"
@@ -1654,9 +1664,20 @@ internal fun FileCentreScreen(
                                 }
                             },
                             enabled = selectedItems.isNotEmpty(),
-                            modifier = Modifier.weight(1.5f),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 7.dp, pressedElevation = 1.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Send anywhere", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("↗", fontSize = 27.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.width(12.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("SEND ANYWHERE", fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                                    Text("WhatsApp  •  Bluetooth  •  Quick Share  •  More", fontSize = 10.sp, color = Color(0xFF3E3522))
+                                }
+                            }
+                        }
                     }
                 }
             }
