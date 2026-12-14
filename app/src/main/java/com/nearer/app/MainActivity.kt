@@ -5734,10 +5734,13 @@ private fun NeaRerHome(
     var showOnlineNewChat by remember { mutableStateOf(false) }
     var onlineInboxRefreshKey by remember { mutableStateOf(0) }
     // Keep the chat route choice visible. The Home switch still controls internet access.
-    var activeChatsMode by remember { mutableStateOf(if (onlineMode) "Online" else "Nearby") }
+    var activeChatsMode by remember { mutableStateOf(nearerChatsDefaultModeForGlobalSetting(onlineMode)) }
     LaunchedEffect(onlineMode) {
+        // Home is the master mode switch: entering Online selects online Chats,
+        // and returning Offline selects Nearby. Users can still choose Nearby
+        // manually while the global mode remains Online.
+        activeChatsMode = nearerChatsDefaultModeForGlobalSetting(onlineMode)
         if (!onlineMode) {
-            activeChatsMode = nearerChatsModeForGlobalSetting(onlineMode, "Nearby")
             selectedOnlineConversationId = null
             showOnlineNewChat = false
         }
