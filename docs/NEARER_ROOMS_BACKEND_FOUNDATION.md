@@ -58,7 +58,7 @@ There are **1,209 public permanent rooms** in the database:
 - 1 campus community.
 - 1,158 place rooms for every indexed country/area, Nigerian state/FCT, LGA and curated Lagos neighbourhood.
 
-NeaRer maintains these rooms. Paid member-created rooms are a separate product. One-location-room-per-place is enforced by a partial unique index. General discovery hides the large location-room set until a place is selected.
+NeaRer maintains these rooms. Members cannot create public rooms, including through paid entitlements. Verified official organisation rooms are provisioned only by the founder-reviewed activation workflow. One-location-room-per-place is enforced by a partial unique index. General discovery hides the large location-room set until a place is selected.
 
 ## Verification and official organisation activation
 
