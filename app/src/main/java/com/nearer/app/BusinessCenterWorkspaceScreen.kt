@@ -110,7 +110,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
         val token = NeaRerOnlineSessionStore(context).readToken()
         if (onlineSelected && !token.isNullOrBlank()) {
             runCatching {
-                onlineAccountId = GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
+                onlineAccountId = NeaRerOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
             }
         }
     }
@@ -508,7 +508,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                         publishingDraftId = draft.id
                                         try {
                                             val accountId = onlineAccountId.ifBlank {
-                                                GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
+                                                NeaRerOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
                                             }
                                             if (accountId.isBlank()) throw IllegalStateException("Could not verify the online account before publishing.")
                                             onlineAccountId = accountId
@@ -525,7 +525,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                                 priceText.contains("EUR", true) || priceText.startsWith("€") -> "EUR"
                                                 else -> "NGN"
                                             }
-                                            val result = GiftRushOnlineApi.createMarketplaceListing(
+                                            val result = NeaRerOnlineApi.createMarketplaceListing(
                                                 accessToken = token,
                                                 listingType = listingType,
                                                 category = draft.itemCategory,
@@ -578,11 +578,11 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                             publishingDraftId = draft.id
                                             try {
                                                 val accountId = onlineAccountId.ifBlank {
-                                                    GiftRushOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
+                                                    NeaRerOnlineApi.getMyAccount(token).optJSONObject("user")?.optString("id").orEmpty()
                                                 }
                                                 if (accountId.isBlank()) throw IllegalStateException("Could not verify the online account before publishing this service.")
                                                 onlineAccountId = accountId
-                                                val current = GiftRushOnlineApi.getMyCapabilities(token).optJSONArray("capabilities")
+                                                val current = NeaRerOnlineApi.getMyCapabilities(token).optJSONArray("capabilities")
                                                 val existing = if (current == null) null else (0 until current.length())
                                                     .mapNotNull { current.optJSONObject(it) }
                                                     .firstOrNull {
@@ -602,7 +602,7 @@ internal fun BusinessCenterWorkspaceScreen(onBack: () -> Unit) {
                                                         if (businessCategory.isNotBlank()) append("\nCategory: $businessCategory")
                                                         if (serviceArea.isNotBlank()) append("\nService area: $serviceArea")
                                                     }.trim().take(2000)
-                                                    GiftRushOnlineApi.createCapability(
+                                                    NeaRerOnlineApi.createCapability(
                                                         accessToken = token,
                                                         capabilityType = "SERVICE",
                                                         title = draft.title,
