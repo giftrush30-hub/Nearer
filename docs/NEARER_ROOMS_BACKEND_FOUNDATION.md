@@ -114,7 +114,7 @@ The payment completion RPC is service-role only, idempotent and validates refere
 - Discover, Places, Churches, Organisations, My Organisations, Live, Events, Opportunities, My Rooms and founder-only Verification Desk.
 - Places supports hierarchical navigation and direct global location search.
 - Public join, text messaging and cross-links to Chats, Share and Games.
-- Paid room creation form includes category, audience scope and required location selection for local/state/country rooms.
+- Paid room creation form includes category, audience scope and required location selection for local/state/country rooms. The authenticated create_room endpoint validates the selected location's actual hierarchy level and active paid entitlement allowance; a Deno policy module has regression tests for single/multi-room limits and location-scope matching.
 - Organisation application captures public/legal details and supports private PDF/JPG/PNG document upload, status tracking and a founder-only review desk.
 - Official organisation room activation is server-side and only occurs after approved documents and verified registration payment.
 - Live voice/video is not connected yet; UI does not fabricate live sessions or audience counts.
@@ -124,7 +124,7 @@ The payment completion RPC is service-role only, idempotent and validates refere
 
 1. Curate more Nigerian neighbourhoods/campuses and validated global subdivisions.
 2. Complete final Android compile/lint and physical-device acceptance for the document picker/upload flow.
-3. Build purchase UI once pricing is approved; all products remain inactive.
+3. Approve and activate Room Creator product pricing before enabling live checkout; the Android plan and checkout UI is already wired but correctly shows no purchasable plans while products remain inactive.
 4. Select/load-test a WebRTC SFU and implement low-data public audio.
 5. Implement official video broadcast (RTMP/WHIP ingest + HLS/CDN), Q&A and replay rights.
 6. Complete live presence, reactions, voice replies, pinned messages and full room moderation UI.
