@@ -1091,9 +1091,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // AndroidX lint does not carry Media3 opt-in markers through these nested Compose call sites.
-    // Keep this suppression on the entry point rather than broadening it to the whole Activity.
-    @android.annotation.SuppressLint("UnsafeOptInUsageError")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         captureExternalShareIntent(intent)
@@ -5551,10 +5548,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(
-    androidx.media3.common.util.UnstableApi::class,
-    androidx.media3.common.util.ExperimentalApi::class
-)
 @androidx.compose.runtime.Composable
 private fun NeaRerHome(
     status: String,
