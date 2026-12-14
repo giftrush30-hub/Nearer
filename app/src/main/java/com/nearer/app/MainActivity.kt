@@ -86,6 +86,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -7196,6 +7200,52 @@ private fun GamesHub(
 }
 
 @androidx.compose.runtime.Composable
+private fun ClassicLudoArtwork() {
+    Canvas(Modifier.fillMaxWidth().height(142.dp)) {
+        val board = minOf(size.width * 0.54f, size.height * 0.88f)
+        val left = (size.width - board) / 2f
+        val top = (size.height - board) / 2f
+        val cell = board / 3f
+        val blue = Color(0xFF4D9BFF)
+        val red = Color(0xFFFF737C)
+        val green = Color(0xFF55D6A6)
+        val yellow = Color(0xFFFFD12D)
+        drawRect(Color(0xFF0F1B2D), Offset(left - 5.dp.toPx(), top - 5.dp.toPx()), Size(board + 10.dp.toPx(), board + 10.dp.toPx()))
+        drawRect(blue, Offset(left, top), Size(cell, cell))
+        drawRect(red, Offset(left + cell * 2f, top), Size(cell, cell))
+        drawRect(green, Offset(left, top + cell * 2f), Size(cell, cell))
+        drawRect(yellow, Offset(left + cell * 2f, top + cell * 2f), Size(cell, cell))
+        val tokenRadius = cell * 0.105f
+        val inset = cell * 0.27f
+        val centers = listOf(
+            Offset(left + inset, top + inset), Offset(left + cell - inset, top + inset),
+            Offset(left + inset, top + cell - inset), Offset(left + cell - inset, top + cell - inset),
+            Offset(left + cell * 2f + inset, top + inset), Offset(left + cell * 3f - inset, top + inset),
+            Offset(left + cell * 2f + inset, top + cell - inset), Offset(left + cell * 3f - inset, top + cell - inset),
+            Offset(left + inset, top + cell * 2f + inset), Offset(left + cell - inset, top + cell * 2f + inset),
+            Offset(left + inset, top + cell * 3f - inset), Offset(left + cell - inset, top + cell * 3f - inset),
+            Offset(left + cell * 2f + inset, top + cell * 2f + inset), Offset(left + cell * 3f - inset, top + cell * 2f + inset),
+            Offset(left + cell * 2f + inset, top + cell * 3f - inset), Offset(left + cell * 3f - inset, top + cell * 3f - inset)
+        )
+        centers.forEachIndexed { index, center ->
+            val color = when (index / 4) { 0 -> blue; 1 -> red; 2 -> green; else -> yellow }
+            drawCircle(Color(0xFFF8FAFF), tokenRadius * 1.45f, center)
+            drawCircle(color, tokenRadius, center)
+        }
+        val center = Offset(left + board / 2f, top + board / 2f)
+        val diamond = Path().apply {
+            moveTo(center.x, top + cell)
+            lineTo(left + cell * 2f, center.y)
+            lineTo(center.x, top + cell * 2f)
+            lineTo(left + cell, center.y)
+            close()
+        }
+        drawPath(diamond, Color(0xFFF4F6FB))
+        drawCircle(Color(0xFFFFD12D), cell * 0.09f, center)
+    }
+}
+
+@androidx.compose.runtime.Composable
 private fun GamesLandingScreen(
     nearbyConnected: Boolean,
     onPlayLudo: () -> Unit
@@ -7231,22 +7281,7 @@ private fun GamesLandingScreen(
                     shape = RoundedCornerShape(19.dp),
                     color = Color(0xFF263D5C)
                 ) {
-                    Column(
-                        Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        NeaRerNavigationIcon("games", modifier = Modifier.size(54.dp), active = true)
-                        Spacer(Modifier.height(7.dp))
-                        Text("CLASSIC LUDO", color = Color(0xFFE8E0FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                        Text(
-                            "FOUR-PLAYER CLASSIC",
-                            color = Color(0xFFD4E4F7),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp
-                        )
-                    }
+                    ClassicLudoArtwork()
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(
