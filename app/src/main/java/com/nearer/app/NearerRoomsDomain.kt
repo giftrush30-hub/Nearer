@@ -116,17 +116,14 @@ internal object NearerRoomsPolicy {
         member?.status == NearerRoomMemberStatus.ACTIVE &&
             member.role in setOf(NearerRoomRole.OWNER, NearerRoomRole.ADMIN, NearerRoomRole.MODERATOR)
 
-    fun canCreateMemberRoom(entitlement: NearerRoomEntitlement, requestedName: String): Boolean =
-        entitlement.roomCreationActive && isValidRoomName(requestedName)
+    /** Public room creation is platform-managed; members never create rooms. */
+    fun canCreateMemberRoom(entitlement: NearerRoomEntitlement, requestedName: String): Boolean = false
 
     fun canCreateAdditionalRoom(
         entitlement: NearerRoomEntitlement,
         existingMemberCreatedRooms: Int,
         requestedName: String
-    ): Boolean {
-        if (!canCreateMemberRoom(entitlement, requestedName)) return false
-        return existingMemberCreatedRooms == 0 || entitlement.multiRoomActive
-    }
+    ): Boolean = false
 
     /** Payment alone never substitutes for an organisation identity check. */
     fun canPublishOfficialOrganisationRoom(organisation: NearerRoomOrganisation): Boolean =
