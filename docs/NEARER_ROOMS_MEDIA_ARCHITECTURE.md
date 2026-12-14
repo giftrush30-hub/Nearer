@@ -107,7 +107,7 @@ Supabase Realtime is not the transport for continuous microphone or camera media
 - Presence should update only on join/leave and meaningful state changes. Do not send mic-level or animation updates through Presence. Supabase currently documents a per-client limit of five Presence calls per 30 seconds; use Broadcast for transient higher-frequency state and throttle it.
 - Reconnect with exponential backoff and re-fetch recent persisted messages after reconnect. Do not assume Broadcast alone is durable. Realtime Replay currently retains Broadcast messages for up to 72 hours with a maximum of 100 replayed messages per join; it is a catch-up aid, not the canonical message store.
 
-Implementation note: the current Android app still uses the authenticated Rooms HTTP API and does not yet subscribe to this private Realtime channel. The channel policy/trigger and Android subscription must be added and validated as one coordinated release slice; do not claim text chat is live-realtime until the Android listener is implemented and tested.
+Implementation status: a feature-branch migration now adds the private-topic membership RLS policies and a minimal database message Broadcast trigger. It is not applied to production. The current Android app still uses the authenticated Rooms HTTP API and does not yet subscribe to the private Realtime channel. The project-level public-channel setting and Android listener remain release gates; do not claim text chat is live-realtime until the Android listener is implemented and tested.
 
 
 Official documentation:
