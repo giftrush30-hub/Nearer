@@ -1,6 +1,8 @@
 package com.nearer.app
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,17 +25,22 @@ import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * One familiar home for a member's Chats profile, privacy and account controls.
@@ -58,6 +65,12 @@ internal fun NeaRerChatsSettingsDialog(
     val displayName = profileDisplayName
     val avatarId = profileAvatarId
     val clipboard = LocalClipboardManager.current
+    var profilePhotoBitmap by remember(profilePhotoPath) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(profilePhotoPath) {
+        profilePhotoBitmap = withContext(Dispatchers.IO) {
+            profilePhotoPath?.let { path -> runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
+        }
+    }
     var showEditProfile by remember { mutableStateOf(false) }
     var editedName by remember(displayName) { mutableStateOf(displayName) }
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -95,7 +108,15 @@ internal fun NeaRerChatsSettingsDialog(
                             border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
                         ) {
                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                NeaRerAvatarBadge(avatarId, Modifier.size(54.dp), animateMotion = false)
+                                if (profilePhotoBitmap != null) {
+                                    Image(
+                                        bitmap = profilePhotoBitmap!!,
+                                        contentDescription = "Your profile photo",
+                                        modifier = Modifier.size(58.dp)
+                                    )
+                                } else {
+                                    NeaRerAvatarBadge(avatarId, Modifier.size(54.dp), animateMotion = false)
+                                }
                             }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
