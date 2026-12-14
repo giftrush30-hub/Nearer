@@ -343,7 +343,7 @@ Deno.serve(async (req: Request) => {
       const category = cleanText(body.category,80);
       const audienceScope = cleanText(body.audience_scope,32).toUpperCase() || "GLOBAL";
       const locationId = cleanText(body.location_id,64) || null;
-      if (name.length < 3 || !/[\\p{L}\\p{N}]/u.test(name) || name.startsWith(".") || name.startsWith("_")) {
+      if (!isValidRoomName(name)) {
         return json({ error:"INVALID_ROOM_NAME",message:"Room names must contain 3–48 letters or numbers." },400);
       }
       if (category && !categories.has(category)) return json({ error:"INVALID_ROOM_CATEGORY" },400);
