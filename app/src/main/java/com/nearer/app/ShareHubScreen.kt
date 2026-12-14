@@ -1236,7 +1236,7 @@ private fun loadShareTransferPreview(context: Context, uri: Uri): ImageBitmap? =
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= 144 && bounds.outHeight / (sample * 2) >= 144) {
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 144) {
             sample *= 2
         }
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
