@@ -172,6 +172,7 @@ internal fun VoiceNoteComposer(
     // than the values captured when this effect was first installed.
     val latestRecorder by androidx.compose.runtime.rememberUpdatedState(recorder)
     val latestRecordingFile by androidx.compose.runtime.rememberUpdatedState(recordingFile)
+    val latestPreviewFile by androidx.compose.runtime.rememberUpdatedState(previewFile)
     val latestRecording by androidx.compose.runtime.rememberUpdatedState(recording)
     DisposableEffect(lifecycleOwner) {
         fun cancelActiveRecording() {
@@ -195,6 +196,7 @@ internal fun VoiceNoteComposer(
         onDispose {
             lifecycleOwner?.lifecycle?.removeObserver(observer)
             cancelActiveRecording()
+            latestPreviewFile?.delete()
         }
     }
 
