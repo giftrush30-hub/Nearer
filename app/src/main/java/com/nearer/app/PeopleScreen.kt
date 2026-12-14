@@ -243,6 +243,9 @@ internal fun PeopleScreen(
                     it.peerId !in nearbyStableIds &&
                         (search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search.removePrefix("NR-"), true))
                 }.forEach { person ->
+                    val route = meshRecipients.firstOrNull {
+                        it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
+                    }
                     val endpoint = hybridPeerStableIds.entries.firstOrNull { (id, stable) ->
                         NeaRerIdentity.normalize(stable) == person.peerId && id in connectedEndpointIds
                     }?.key
@@ -252,13 +255,15 @@ internal fun PeopleScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(person.displayName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("NR-${person.peerId}", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
-                                Text(if (endpoint != null) "Nearby · ready to use" else "Saved · not nearby", color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                Text(if (route != null) "Nearby · ready to chat" else "Saved · reconnect to chat", color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(
-                                    onClick = { onSelectMeshRecipient(person.peerId); onOpenChat() },
+                                    onClick = { route?.let { onSelectMeshRecipient(it.peerId); onOpenChat() } },
+                                    enabled = route != null,
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight,
+                                        disabledContainerColor = NeaRerPalette.RaisedPanel, disabledContentColor = NeaRerPalette.TextMuted),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) { Text("Chat", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
