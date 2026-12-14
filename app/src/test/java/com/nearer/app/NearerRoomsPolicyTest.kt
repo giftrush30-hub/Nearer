@@ -36,17 +36,21 @@ class NearerRoomsPolicyTest {
         assertTrue(NearerRoomsPolicy.canManageRoom(NearerRoomMember("a", NearerRoomRole.ADMIN)))
     }
 
-    @Test fun membersCannotCreateRoomsEvenWithPaidCreationEntitlements() {
+    @Test fun roomCreationRequiresPaidCreationEntitlementAndValidName() {
         assertFalse(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(), "Lagos Tech"))
-        assertFalse(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(roomCreationActive = true), "Lagos Tech"))
-        assertFalse(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(roomCreationActive = true, multiRoomActive = true), "Lagos Tech"))
+        assertTrue(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(roomCreationActive = true), "Lagos Tech"))
+        assertFalse(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(roomCreationActive = true), "ab"))
         assertTrue(NearerRoomsPolicy.canJoin(activeRoom, null))
     }
 
-    @Test fun membersCannotCreateAdditionalRoomsUnderAnyEntitlement() {
-        val paid = NearerRoomEntitlement(roomCreationActive = true, multiRoomActive = true)
-        assertFalse(NearerRoomsPolicy.canCreateAdditionalRoom(paid, 0, "First Room"))
-        assertFalse(NearerRoomsPolicy.canCreateAdditionalRoom(paid, 5, "Another Room"))
+    @Test fun singleAndMultiRoomEntitlementsEnforceTheirRoomLimits() {
+        val single = NearerRoomEntitlement(roomCreationActive = true, maxRooms = 1)
+        val multi = NearerRoomEntitlement(roomCreationActive = true, multiRoomActive = true, maxRooms = 5)
+        assertTrue(NearerRoomsPolicy.canCreateAdditionalRoom(single, 0, "First Room"))
+        assertFalse(NearerRoomsPolicy.canCreateAdditionalRoom(single, 1, "Second Room"))
+        assertTrue(NearerRoomsPolicy.canCreateAdditionalRoom(multi, 4, "Fifth Room"))
+        assertFalse(NearerRoomsPolicy.canCreateAdditionalRoom(multi, 5, "Sixth Room"))
+        assertFalse(NearerRoomsPolicy.canCreateAdditionalRoom(NearerRoomEntitlement(), 0, "First Room"))
     }
 
     @Test fun officialBadgeRequiresBothIdentityApprovalAndPayment() {
