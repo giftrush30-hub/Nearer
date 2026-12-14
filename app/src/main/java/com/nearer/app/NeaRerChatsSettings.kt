@@ -17,13 +17,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,15 +44,15 @@ internal fun NeaRerChatsSettingsDialog(
     contactIdentitySharingEnabled: Boolean,
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onRequestNotifications: () -> Unit,
+    profileDisplayName: String,
+    profileAvatarId: String,
+    onSaveProfile: (String, String, android.net.Uri?, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
-    val localPreferences = remember(context) {
-        context.getSharedPreferences("nearer_local", android.content.Context.MODE_PRIVATE)
-    }
-    val displayName = localPreferences.getString("display_name", "NeaRer User")
-        ?.takeIf { it.isNotBlank() } ?: "NeaRer User"
-    val avatarId = localPreferences.getString("profile_avatar_id", "orbit") ?: "orbit"
+    val displayName = profileDisplayName
+    val avatarId = profileAvatarId
+    var showEditProfile by remember { mutableStateOf(false) }
+    var editedName by remember(displayName) { mutableStateOf(displayName) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -89,6 +92,9 @@ internal fun NeaRerChatsSettingsDialog(
                             Text(displayName, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text("Your NeaRer profile on this phone", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                             Text("Offline identity stays available", color = NeaRerPalette.Mint, fontSize = 10.sp)
+                        }
+                        TextButton(onClick = { editedName = displayName; showEditProfile = true }) {
+                            Text("Edit", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
                     }
                 }
@@ -144,6 +150,38 @@ internal fun NeaRerChatsSettingsDialog(
             TextButton(onClick = onDismiss) { Text("Done", color = NeaRerPalette.Gold) }
         }
     )
+
+    if (showEditProfile) {
+        AlertDialog(
+            onDismissRequest = { showEditProfile = false },
+            title = { Text("Edit profile") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your name is saved to your phone and used by nearby NeaRer contacts.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    OutlinedTextField(
+                        value = editedName,
+                        onValueChange = { editedName = it.take(24) },
+                        label = { Text("Your name") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (editedName.isNotBlank()) {
+                            onSaveProfile(editedName.trim(), avatarId, null, false)
+                            showEditProfile = false
+                        }
+                    },
+                    enabled = editedName.isNotBlank()
+                ) { Text("Save", color = NeaRerPalette.Gold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditProfile = false }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
