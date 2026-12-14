@@ -17,7 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -951,7 +951,7 @@ internal fun FileCentreScreen(
         initialCatalogReady = true
     }
 
-    LaunchedEffect(category, search, sortMode, gridMode) { displayLimit = 60 }
+    LaunchedEffect(category, search, sortMode) { displayLimit = 60 }
 
     // A deliberate refresh is available after the user adds files, changes
     // Android media access, or returns to Share after moving files on the phone.
@@ -1334,7 +1334,7 @@ internal fun FileCentreScreen(
                     }
                 }
             }
-
+        }
 
         if (visible.size > displayLimit) {
             TextButton(
