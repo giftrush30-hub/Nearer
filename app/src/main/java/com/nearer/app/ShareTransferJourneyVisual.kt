@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -221,6 +222,9 @@ internal fun ShareTransferJourneyVisual(
                             verifying -> "Transfer complete; verifying saved file"
                             preparing -> "Preparing transfer"
                             else -> if (incoming) "Receiving file" else "Sending file"
+                        }
+                        if (interrupted) {
+                            error("Transfer interrupted. Check the connection before retrying.")
                         }
                         progressBarRangeInfo = ProgressBarRangeInfo(if (completed || sentUnverified) 1f else progress.coerceIn(0f, 1f), 0f..1f)
                     },
