@@ -31,6 +31,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -238,15 +242,17 @@ internal fun PremiumChatsScreen(
     var conversationSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
     var showConversationSearch by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
-    val messageScrollState = rememberScrollState()
+    val messageListState = rememberLazyListState()
     LaunchedEffect(selectedMeshRecipientId, filteredMessages.size, conversationSearchQuery) {
-        if (conversationSearchQuery.isBlank()) {
-            // Follow new messages only when the reader was already near the bottom.
-            // This avoids pulling someone away from older messages while they scroll.
-            val wasNearBottom = messageScrollState.value >= messageScrollState.maxValue - 120
+        if (conversationSearchQuery.isBlank() && filteredMessages.isNotEmpty()) {
+            // LazyColumn virtualizes long conversations and follows new messages only
+            // when the reader was already at (or immediately beside) the latest item.
+            val lastVisible = messageListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val wasNearBottom = messageListState.layoutInfo.totalItemsCount == 0 ||
+                lastVisible >= messageListState.layoutInfo.totalItemsCount - 2
             if (wasNearBottom) {
                 androidx.compose.runtime.withFrameNanos { }
-                messageScrollState.animateScrollTo(messageScrollState.maxValue)
+                messageListState.animateScrollToItem(filteredMessages.lastIndex)
             }
         }
     }
@@ -359,11 +365,13 @@ internal fun PremiumChatsScreen(
                         }
                     } else {
                         Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().verticalScroll(messageScrollState).padding(horizontal = 5.dp, vertical = 9.dp),
+                            LazyColumn(
+                                state = messageListState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 9.dp),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                            filteredMessages.forEach { message ->
+                            items(filteredMessages, key = { it.id }) { message ->
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start
