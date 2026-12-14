@@ -351,7 +351,7 @@ internal fun OnlineChatsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text("Create group") }
             }
-            if (!newChatOnly && conversations.isNotEmpty()) {
+            if (!newChatOnly && searchText.isBlank() && conversations.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     conversations.take(30).forEach { conversation ->
                         val id = conversation.optString("id")
