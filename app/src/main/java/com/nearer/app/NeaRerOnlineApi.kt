@@ -240,6 +240,14 @@ internal object NeaRerOnlineApi {
             request("/api/chat/contacts$suffix", "GET", token = accessToken)
         }
 
+    /** Public profile endpoint used by the existing NeaRer account service. */
+    suspend fun getPublicChatProfile(accessToken: String, userId: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank()) { "Connect your NeaRer account first." }
+            require(userId.isNotBlank()) { "This member does not have a valid online identity." }
+            request("/api/users/public/${segment(userId)}", "GET", token = accessToken)
+        }
+
     suspend fun getMyCapabilities(accessToken: String): JSONObject =
         withContext(Dispatchers.IO) {
             request("/api/capabilities/me", "GET", token = accessToken)

@@ -26,9 +26,50 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/**
+ * Renders WhatsApp-style inline message markers without changing the stored or
+ * transmitted message body. Supported markers: *bold*, _italic_, ~strike~,
+ * and ```monospace```. Unmatched markers remain ordinary text.
+ */
+internal fun NeaRerFormattedMessage(body: String): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    val markers = listOf("```", "*", "_", "~")
+    while (cursor < body.length) {
+        val marker = markers.firstOrNull { candidate ->
+            body.startsWith(candidate, cursor) &&
+                body.indexOf(candidate, cursor + candidate.length) > cursor + candidate.length
+        }
+        if (marker == null) {
+            append(body[cursor])
+            cursor++
+            continue
+        }
+        val closing = body.indexOf(marker, cursor + marker.length)
+        if (closing < 0) {
+            append(body[cursor])
+            cursor++
+            continue
+        }
+        val style = when (marker) {
+            "*" -> SpanStyle(fontWeight = FontWeight.Bold)
+            "_" -> SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+            "~" -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+            else -> SpanStyle(fontFamily = FontFamily.Monospace)
+        }
+        withStyle(style) { append(body.substring(cursor + marker.length, closing)) }
+        cursor = closing + marker.length
+    }
+}
 
 /**
  * Shared message silhouette and palette for Nearby and Online conversations.
@@ -107,8 +148,11 @@ internal fun NeaRerChatConversationHeader(
     title: String,
     subtitle: String,
     avatarLabel: String,
+    avatarId: String? = null,
+    avatarPhotoUrl: String? = null,
     subtitleColor: Color = NeaRerPalette.TextMuted,
     onBack: (() -> Unit)? = null,
+    onAvatarClick: (() -> Unit)? = null,
     trailingContent: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
@@ -128,20 +172,30 @@ internal fun NeaRerChatConversationHeader(
                 }
             }
         }
-        Box(modifier = Modifier.size(48.dp)) {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xFF344B6B),
-                border = BorderStroke(1.5.dp, NeaRerPalette.Gold.copy(alpha = 0.38f)),
-                modifier = Modifier.size(46.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        avatarLabel.trim().firstOrNull()?.uppercase() ?: "N",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+        Box(
+            modifier = Modifier.size(48.dp).then(
+                if (onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick) else Modifier
+            )
+        ) {
+            if (!avatarPhotoUrl.isNullOrBlank()) {
+                NeaRerChatRemoteAvatar(avatarPhotoUrl, avatarLabel, Modifier.size(46.dp))
+            } else if (!avatarId.isNullOrBlank()) {
+                ChatsProfileAvatar(avatarId, null, Modifier.size(46.dp))
+            } else {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF344B6B),
+                    border = BorderStroke(1.5.dp, NeaRerPalette.Gold.copy(alpha = 0.38f)),
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            avatarLabel.trim().firstOrNull()?.uppercase() ?: "N",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }

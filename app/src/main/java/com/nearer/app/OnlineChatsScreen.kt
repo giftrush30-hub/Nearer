@@ -3,14 +3,20 @@ package com.nearer.app
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,9 +28,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -57,6 +67,8 @@ private data class OnlineChatMessage(
     val senderId: String,
     val text: String,
     val voiceUrl: String?,
+    val voiceStoragePath: String?,
+    val voiceWaveformData: List<Int>,
     val durationSeconds: Int,
     val mine: Boolean
 )
@@ -82,6 +94,15 @@ internal fun OnlineChatsScreen(
     var selectedConversationTitle by remember(initialConversationTitle) { mutableStateOf(initialConversationTitle?.takeIf { it.isNotBlank() } ?: "Online chat") }
     var searchText by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
+    var messageSearchQuery by remember(selectedConversationId) { mutableStateOf("") }
+    var showMessageSearch by remember(selectedConversationId) { mutableStateOf(false) }
+    var expandedMessageActions by remember { mutableStateOf<String?>(null) }
+    var forwardingMessage by remember { mutableStateOf<OnlineChatMessage?>(null) }
+    var activeOnlinePeerId by remember { mutableStateOf("") }
+    var activeOnlinePeerPhotoUrl by remember { mutableStateOf<String?>(null) }
+    var publicProfile by remember { mutableStateOf<NeaRerChatPublicProfile?>(null) }
+    var profileLoading by remember { mutableStateOf(false) }
+    var profileError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
@@ -116,10 +137,38 @@ internal fun OnlineChatsScreen(
         }
     }
 
+    fun openOnlineProfile(userId: String) {
+        val activeToken = token
+        if (activeToken.isNullOrBlank() || userId.isBlank()) {
+            profileError = "This conversation does not have a verified online profile link yet."
+            return
+        }
+        scope.launch {
+            profileLoading = true
+            profileError = ""
+            publicProfile = null
+            try {
+                val response = NeaRerOnlineApi.getPublicChatProfile(activeToken, userId)
+                publicProfile = NeaRerChatPublicProfilePolicy.parse(response)
+                    ?: throw IllegalStateException("This member profile is not available.")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                profileError = error.message ?: "Could not load this member's profile."
+            } finally {
+                profileLoading = false
+            }
+        }
+    }
+
     suspend fun loadMessages(conversationId: String): Boolean {
         val activeToken = token ?: return false
         return try {
             val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
+            val conversation = response.optJSONObject("conversation")
+            activeOnlinePeerId = conversation?.optString("otherUserId").orEmpty()
+            activeOnlinePeerPhotoUrl = conversation?.optString("otherUserAvatar")
+                ?.takeIf { it.startsWith("https://") || it.startsWith("data:image/") }
             val rows = response.optJSONArray("messages").toObjectList()
             messages = rows.mapNotNull { row ->
                 val raw = row.optString("message")
@@ -128,7 +177,8 @@ internal fun OnlineChatsScreen(
                 val plainText = rich?.optString("text").orEmpty().ifBlank {
                     if (voice == null) raw else ""
                 }
-                if (plainText.isBlank() && voice?.optString("url").isNullOrBlank()) return@mapNotNull null
+                val voiceStoragePath = voice?.optString("storagePath")?.takeIf { it.isNotBlank() }
+                if (plainText.isBlank() && voice?.optString("url").isNullOrBlank() && voiceStoragePath == null) return@mapNotNull null
                 val senderId = row.optString("senderId")
                 val mine = senderId.isNotBlank() && senderId == myUserId
                 OnlineChatMessage(
@@ -137,6 +187,10 @@ internal fun OnlineChatsScreen(
                     senderId = senderId,
                     text = plainText,
                     voiceUrl = voice?.optString("url")?.takeIf { it.startsWith("https://") },
+                    voiceStoragePath = voiceStoragePath,
+                    voiceWaveformData = voice?.optJSONArray("waveformData")?.let { values ->
+                        (0 until values.length()).map { index -> values.optInt(index).coerceIn(0, 100) }.take(48)
+                    }.orEmpty(),
                     durationSeconds = voice?.optInt("duration", 0) ?: 0,
                     mine = mine
                 )
@@ -187,9 +241,37 @@ internal fun OnlineChatsScreen(
     }
 
     val messageListState = rememberLazyListState()
-    LaunchedEffect(selectedConversationId, messages.size) {
-        if (messages.isNotEmpty()) {
-            messageListState.animateScrollToItem(messages.lastIndex)
+    val visibleMessages = remember(messages, messageSearchQuery) {
+        val query = messageSearchQuery.trim()
+        if (query.isBlank()) messages else messages.filter { it.text.contains(query, ignoreCase = true) }
+    }
+    if (publicProfile != null) {
+        NeaRerChatPublicProfileDialog(profile = publicProfile!!, onDismiss = { publicProfile = null })
+    }
+    if (profileLoading) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Loading profile", color = NeaRerPalette.TextPrimary) },
+            text = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(color = NeaRerPalette.Gold, modifier = Modifier.size(22.dp))
+                Text("Getting this member's public NeaRer profile…", color = NeaRerPalette.TextMuted)
+            } },
+            confirmButton = {},
+            containerColor = NeaRerPalette.Midnight
+        )
+    }
+    if (profileError.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { profileError = "" },
+            title = { Text("Profile unavailable", color = NeaRerPalette.TextPrimary) },
+            text = { Text(profileError, color = NeaRerPalette.TextMuted) },
+            confirmButton = { TextButton(onClick = { profileError = "" }) { Text("Close", color = NeaRerPalette.Gold) } },
+            containerColor = NeaRerPalette.Midnight
+        )
+    }
+    LaunchedEffect(selectedConversationId, visibleMessages.size, messageSearchQuery) {
+        if (visibleMessages.isNotEmpty() && messageSearchQuery.isBlank()) {
+            messageListState.animateScrollToItem(visibleMessages.lastIndex)
         }
     }
 
@@ -356,6 +438,9 @@ internal fun OnlineChatsScreen(
                             Text(name, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
                             Text("@${person.optString("username")}", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                         }
+                        TextButton(onClick = { openOnlineProfile(userId) }, enabled = !busy) {
+                            Text("Profile", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                         Text("Message", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -365,8 +450,15 @@ internal fun OnlineChatsScreen(
                 title = selectedConversationTitle,
                 subtitle = "Online",
                 avatarLabel = selectedConversationTitle,
-                onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
+                onBack = { selectedConversationId = null; activeOnlinePeerId = ""; activeOnlinePeerPhotoUrl = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
+                avatarPhotoUrl = activeOnlinePeerPhotoUrl,
+                onAvatarClick = activeOnlinePeerId.takeIf { it.isNotBlank() }?.let { peerId ->
+                    { openOnlineProfile(peerId) }
+                },
                 trailingContent = {
+                    TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
+                        Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
+                    }
                     TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
                         Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
                     }
@@ -409,12 +501,29 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
+            if (showMessageSearch) {
+                OutlinedTextField(
+                    value = messageSearchQuery,
+                    onValueChange = { messageSearchQuery = it.take(100) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Search messages in this chat") },
+                    trailingIcon = {
+                        if (messageSearchQuery.isNotBlank()) {
+                            TextButton(onClick = { messageSearchQuery = "" }) { Text("Clear") }
+                        }
+                    }
+                )
+            }
+            if (visibleMessages.isEmpty() && messageSearchQuery.isNotBlank()) {
+                Text("No messages match this search.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+            }
             LazyColumn(
                 state = messageListState,
                 modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                items(messages, key = { it.id }) { message ->
+                items(visibleMessages, key = { it.id }) { message ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start
@@ -426,8 +535,37 @@ internal fun OnlineChatsScreen(
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
+                                if (message.text.isNotBlank()) Text(NeaRerFormattedMessage(message.text), color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
+                                if (message.text.isNotBlank() || message.voiceStoragePath != null) {
+                                    Box {
+                                        TextButton(
+                                            onClick = { expandedMessageActions = message.id },
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                        ) { Text("More", color = NeaRerPalette.TextMuted, fontSize = 10.sp) }
+                                        DropdownMenu(
+                                            expanded = expandedMessageActions == message.id,
+                                            onDismissRequest = { expandedMessageActions = null }
+                                        ) {
+                                            if (message.text.isNotBlank()) DropdownMenuItem(
+                                                text = { Text("Copy message") },
+                                                onClick = {
+                                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer message", message.text))
+                                                    Toast.makeText(context, "Message copied", Toast.LENGTH_SHORT).show()
+                                                    expandedMessageActions = null
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Forward") },
+                                                onClick = {
+                                                    forwardingMessage = message
+                                                    expandedMessageActions = null
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -471,6 +609,77 @@ internal fun OnlineChatsScreen(
                     }
                 },
                 successMessage = "Voice note recorded. Sending to your online chat…"
+            )
+        }
+        forwardingMessage?.let { sourceMessage ->
+            AlertDialog(
+                onDismissRequest = { if (!busy) forwardingMessage = null },
+                title = { Text("Forward message") },
+                text = {
+                    Column(
+                        modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text(
+                            if (sourceMessage.voiceStoragePath != null) "Choose a direct chat. This voice note will be forwarded without re-uploading the audio."
+                            else "Choose another direct chat. The message will be clearly labelled as forwarded.",
+                            color = NeaRerPalette.TextMuted, fontSize = 11.sp
+                        )
+                        conversations
+                            .filter { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId && it.optString("groupTitle").isBlank() }
+                            .take(40)
+                            .forEach { destination ->
+                                val destinationId = destination.optString("id")
+                                val destinationName = destination.optString("otherUserName")
+                                    .ifBlank { destination.optString("groupTitle", "Online conversation") }
+                                TextButton(
+                                    enabled = !busy,
+                                    onClick = {
+                                        val accessToken = token ?: return@TextButton
+                                        scope.launch {
+                                            busy = true
+                                            try {
+                                                if (sourceMessage.voiceStoragePath != null) {
+                                                    val waveform = JSONArray()
+                                                    sourceMessage.voiceWaveformData.forEach { value -> waveform.put(value) }
+                                                    val voicePayload = JSONObject()
+                                                        .put("storagePath", sourceMessage.voiceStoragePath)
+                                                        .put("duration", sourceMessage.durationSeconds.coerceIn(1, 600))
+                                                        .put("waveformData", waveform)
+                                                    NeaRerOnlineApi.sendMessage(
+                                                        accessToken,
+                                                        destinationId,
+                                                        message = "Forwarded voice note from ${sourceMessage.sender}",
+                                                        voiceNote = voicePayload
+                                                    )
+                                                } else {
+                                                    NeaRerOnlineApi.sendMessage(
+                                                        accessToken,
+                                                        destinationId,
+                                                        message = "Forwarded message from ${sourceMessage.sender}:\n${sourceMessage.text}"
+                                                    )
+                                                }
+                                                forwardingMessage = null
+                                                notice = if (sourceMessage.voiceStoragePath != null) "Voice note forwarded to $destinationName." else "Message forwarded to $destinationName."
+                                            } catch (error: Exception) {
+                                                notice = error.message ?: "Message could not be forwarded."
+                                            } finally {
+                                                busy = false
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(destinationName, color = NeaRerPalette.TextPrimary)
+                                }
+                            }
+                        if (conversations.none { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId && it.optString("groupTitle").isBlank() }) {
+                            Text("Start another online conversation before forwarding.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { if (!busy) forwardingMessage = null }) { Text("Cancel") }
+                }
             )
         }
         if (showCreateGroup) {
@@ -575,12 +784,30 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     var playing by remember(url) { mutableStateOf(false) }
     var loading by remember(url) { mutableStateOf(false) }
     var prepared by remember(url) { mutableStateOf(false) }
+    var playbackSpeed by remember(url) { mutableStateOf(1f) }
+    var playbackPositionMs by remember(url) { mutableStateOf(0) }
+    var playbackDurationMs by remember(url) { mutableStateOf((durationSeconds * 1000).coerceAtLeast(1)) }
+    var dragging by remember(url) { mutableStateOf(false) }
+    var playbackError by remember(url) { mutableStateOf(false) }
     DisposableEffect(url) {
         onDispose {
             runCatching { player?.release() }
             player = null
         }
     }
+    LaunchedEffect(player, playing, prepared, dragging) {
+        while (playing && prepared && !dragging) {
+            player?.let { active ->
+                runCatching {
+                    playbackPositionMs = active.currentPosition.coerceIn(0, playbackDurationMs)
+                    playbackDurationMs = active.duration.coerceAtLeast(1)
+                }
+            }
+            kotlinx.coroutines.delay(250)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
     Button(
         onClick = {
             if (loading) {
@@ -590,7 +817,10 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                 playing = false
             } else if (player != null && prepared) {
                 runCatching {
-                    player?.start()
+                    player?.let { active ->
+                        active.playbackParams = active.playbackParams.setSpeed(playbackSpeed)
+                        active.start()
+                    }
                     playing = true
                 }.onFailure {
                     playing = false
@@ -598,23 +828,29 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                 }
             } else {
                 loading = true
+                playbackError = false
                 runCatching {
                     player = MediaPlayer().apply {
                         setDataSource(url)
                         setOnPreparedListener {
                             prepared = true
                             loading = false
+                            playbackDurationMs = it.duration.coerceAtLeast(1)
+                            playbackPositionMs = it.currentPosition.coerceAtLeast(0)
+                            runCatching { it.playbackParams = it.playbackParams.setSpeed(playbackSpeed) }
                             it.start()
                             playing = true
                         }
                         setOnCompletionListener {
                             playing = false
+                            playbackPositionMs = 0
                             runCatching { it.seekTo(0) }
                         }
                         setOnErrorListener { failedPlayer, _, _ ->
                             loading = false
                             playing = false
                             prepared = false
+                            playbackError = true
                             runCatching { failedPlayer.release() }
                             player = null
                             true
@@ -625,6 +861,7 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                     loading = false
                     playing = false
                     prepared = false
+                    playbackError = true
                     runCatching { player?.release() }
                     player = null
                 }
@@ -634,10 +871,45 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
         shape = RoundedCornerShape(12.dp)
     ) {
         Text(
-            when { loading -> "Loading voice…"; playing -> "Pause voice note"; else -> "▶ Play voice note · ${durationSeconds}s" },
+            when { loading -> "Loading voice…"; playing -> "Pause voice note"; else -> "▶ Play · ${durationSeconds}s" },
             fontSize = 11.sp
         )
     }
+    TextButton(
+        enabled = prepared && !loading,
+        onClick = {
+            playbackSpeed = when (playbackSpeed) { 1f -> 1.5f; 1.5f -> 2f; else -> 1f }
+            player?.let { active -> runCatching { active.playbackParams = active.playbackParams.setSpeed(playbackSpeed) } }
+        }
+    ) { Text("${playbackSpeed}x", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+    }
+    Slider(
+        value = playbackPositionMs.toFloat().coerceIn(0f, playbackDurationMs.toFloat()),
+        onValueChange = { next ->
+            dragging = true
+            playbackPositionMs = next.toInt().coerceIn(0, playbackDurationMs)
+        },
+        onValueChangeFinished = {
+            if (prepared) runCatching { player?.seekTo(playbackPositionMs) }
+            dragging = false
+        },
+        valueRange = 0f..playbackDurationMs.toFloat(),
+        enabled = prepared && !loading,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatVoiceTime(playbackPositionMs), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+        Text(formatVoiceTime(playbackDurationMs), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+    }
+    if (playbackError) {
+        Text("This audio could not be played. Check your connection and try again.", color = Color(0xFFE6A0A0), fontSize = 9.sp)
+    }
+    }
+}
+
+private fun formatVoiceTime(milliseconds: Int): String {
+    val seconds = (milliseconds.coerceAtLeast(0) / 1000)
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }
 
 private fun JSONArray?.toObjectList(): List<JSONObject> {

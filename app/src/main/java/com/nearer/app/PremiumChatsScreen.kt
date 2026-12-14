@@ -178,6 +178,7 @@ internal fun PremiumChatsScreen(
     }
 
     var recipientMenuExpanded by remember { mutableStateOf(false) }
+    var showNearbyPeerProfile by remember { mutableStateOf(false) }
     var replyingTo by remember(selectedMeshRecipientId) { mutableStateOf<ChatMessage?>(null) }
     var editingMessage by remember(selectedMeshRecipientId) { mutableStateOf<ChatMessage?>(null) }
     var expandedMessageActions by remember { mutableStateOf<String?>(null) }
@@ -222,12 +223,24 @@ internal fun PremiumChatsScreen(
 
     val selectedRecipient = meshRecipients.firstOrNull { it.peerId == selectedMeshRecipientId }
     val savedSelectedRecipient = selectedMeshRecipientId?.let { NeaRerPeopleDirectory.find(context, it) }
+    val connectedSavedRecipient = connectedPeerStableId?.takeIf { selectedMeshRecipientId == null }
+        ?.let { NeaRerPeopleDirectory.find(context, it) }
+    val activePeerAvatarId = savedSelectedRecipient?.avatarId ?: connectedSavedRecipient?.avatarId
     val selectedRecipientUnavailable = selectedMeshRecipientId != null && selectedRecipient == null
     val chatAvailable = selectedRecipient != null || (selectedMeshRecipientId == null && chatReady)
     val activeName = selectedRecipient?.displayName
         ?: savedSelectedRecipient?.displayName
         ?: selectedMeshRecipientId?.let { "NeaRer ${it.takeLast(4)}" }
         ?: connectedDeviceName
+    if (showNearbyPeerProfile) {
+        NeaRerNearbyPeerProfileDialog(
+            displayName = activeName ?: "NeaRer member",
+            avatarId = activePeerAvatarId ?: "orbit",
+            identityId = selectedMeshRecipientId ?: connectedPeerStableId.orEmpty(),
+            connected = chatAvailable,
+            onDismiss = { showNearbyPeerProfile = false }
+        )
+    }
     val visibleMessages = selectedMeshRecipientId?.let { conversationId ->
         messages.filter { it.conversationId == conversationId }
     } ?: messages
@@ -280,8 +293,14 @@ internal fun PremiumChatsScreen(
                 else -> "Not connected"
             },
             avatarLabel = activeName ?: "NeaRer",
+            avatarId = activePeerAvatarId,
             subtitleColor = if (chatAvailable) NeaRerPalette.Mint else Muted,
             onBack = onBackToInbox,
+            onAvatarClick = {
+                if (!selectedMeshRecipientId.isNullOrBlank() || !connectedPeerStableId.isNullOrBlank()) {
+                    showNearbyPeerProfile = true
+                }
+            },
             trailingContent = {
                 Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(5.dp))
                 Box {
@@ -379,7 +398,7 @@ internal fun PremiumChatsScreen(
                                                 }
                                             }
                                             Text(
-                                                if (message.deletedForEveryone) "This message was deleted" else message.body,
+                                                NeaRerFormattedMessage(if (message.deletedForEveryone) "This message was deleted" else message.body),
                                                 color = if (message.deletedForEveryone) Color(0xFF687386) else Midnight,
                                                 fontSize = 15.sp,
                                                 lineHeight = 23.sp
