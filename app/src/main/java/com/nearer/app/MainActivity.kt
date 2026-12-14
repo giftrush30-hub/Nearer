@@ -6370,7 +6370,8 @@ private fun NeaRerHome(
                 )
             }
 
-            if (selectedTab == "Share" && shareSection != "Files") {
+            if (selectedTab == "Share") {
+                if (shareSection != "Files") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
                     Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Hub" to "Home", "Files" to "Choose files").forEach { option ->
@@ -6386,6 +6387,7 @@ private fun NeaRerHome(
                             }
                         }
                     }
+                }
                 }
                 if (shareSection == "Received") {
                     NeaRerReceivedFilesScreen(
