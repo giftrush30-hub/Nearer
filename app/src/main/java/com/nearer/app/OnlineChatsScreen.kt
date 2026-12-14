@@ -695,14 +695,16 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     var playbackSpeed by remember(url) { mutableStateOf(1f) }
     var playbackPositionMs by remember(url) { mutableStateOf(0) }
     var playbackDurationMs by remember(url) { mutableStateOf((durationSeconds * 1000).coerceAtLeast(1)) }
+    var dragging by remember(url) { mutableStateOf(false) }
+    var playbackError by remember(url) { mutableStateOf(false) }
     DisposableEffect(url) {
         onDispose {
             runCatching { player?.release() }
             player = null
         }
     }
-    LaunchedEffect(player, playing, prepared) {
-        while (playing && prepared) {
+    LaunchedEffect(player, playing, prepared, dragging) {
+        while (playing && prepared && !dragging) {
             player?.let { active ->
                 runCatching {
                     playbackPositionMs = active.currentPosition.coerceIn(0, playbackDurationMs)
@@ -734,6 +736,7 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                 }
             } else {
                 loading = true
+                playbackError = false
                 runCatching {
                     player = MediaPlayer().apply {
                         setDataSource(url)
@@ -755,6 +758,7 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                             loading = false
                             playing = false
                             prepared = false
+                            playbackError = true
                             runCatching { failedPlayer.release() }
                             player = null
                             true
@@ -765,6 +769,7 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                     loading = false
                     playing = false
                     prepared = false
+                    playbackError = true
                     runCatching { player?.release() }
                     player = null
                 }
@@ -789,8 +794,12 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     Slider(
         value = playbackPositionMs.toFloat().coerceIn(0f, playbackDurationMs.toFloat()),
         onValueChange = { next ->
+            dragging = true
             playbackPositionMs = next.toInt().coerceIn(0, playbackDurationMs)
+        },
+        onValueChangeFinished = {
             if (prepared) runCatching { player?.seekTo(playbackPositionMs) }
+            dragging = false
         },
         valueRange = 0f..playbackDurationMs.toFloat(),
         enabled = prepared && !loading,
@@ -799,6 +808,9 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(formatVoiceTime(playbackPositionMs), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
         Text(formatVoiceTime(playbackDurationMs), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+    }
+    if (playbackError) {
+        Text("This audio could not be played. Check your connection and try again.", color = Color(0xFFE6A0A0), fontSize = 9.sp)
     }
     }
 }
