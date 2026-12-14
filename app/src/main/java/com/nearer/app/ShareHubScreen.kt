@@ -2,7 +2,6 @@ package com.nearer.app
 
 import android.net.Uri
 import android.os.Build
-import android.util.Size
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
@@ -1239,7 +1238,7 @@ private fun ShareTransferJourney(
         value = withContext(Dispatchers.IO) {
             if (Build.VERSION.SDK_INT >= 29 && previewUri != null) {
                 runCatching {
-                    context.contentResolver.loadThumbnail(previewUri, Size(144, 144), null).asImageBitmap()
+                    context.contentResolver.loadThumbnail(previewUri, android.util.Size(144, 144), null).asImageBitmap()
                 }.getOrNull()
             } else null
         }
