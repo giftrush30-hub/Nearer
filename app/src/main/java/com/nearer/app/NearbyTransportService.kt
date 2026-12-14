@@ -500,11 +500,7 @@ class NearbyTransportService : Service() {
         )
     }
 
-    @OptIn(
-        androidx.media3.common.util.UnstableApi::class,
-        androidx.media3.common.util.ExperimentalApi::class
-    )
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val openApp = PendingIntent.getActivity(
             this,
             4104,
