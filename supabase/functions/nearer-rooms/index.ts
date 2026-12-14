@@ -337,51 +337,10 @@ Deno.serve(async (req: Request) => {
       return json(data);
     }
     if (action === "create_room") {
-      const name = cleanText(body.name,48).replace(/\s+/g," ");
-      const description = cleanText(body.description,500);
-      const category = cleanText(body.category,80);
-      const scope = cleanText(body.audience_scope,32) || "GLOBAL";
-      if (name.length < 3 || !/[A-Za-z0-9]/.test(name)) return json({ error:"INVALID_ROOM_NAME" },400);
-      if (!categories.has(category)) return json({ error:"INVALID_ROOM_CATEGORY" },400);
-      if (!scopes.has(scope)) return json({ error:"INVALID_AUDIENCE_SCOPE" },400);
-      const entitlements = await activeEntitlement(user.id);
-      const creation = entitlements.filter((x:any)=>x.room_creation_active);
-      if (!creation.length) return json({ error:"ROOM_CREATION_PLAN_REQUIRED",message:"Choose an active Room Creator plan first." },402);
-      const maxRooms = Math.max(...creation.map((x:any)=>Number(x.max_rooms)||0));
-      const { count,error:countError } = await db.from("nearer_rooms")
-        .select("id",{count:"exact",head:true}).eq("owner_user_id",user.id).in("status",["ACTIVE","PENDING_REVIEW"]);
-      if (countError) throw countError;
-      if ((count || 0) >= maxRooms) return json({ error:"ROOM_LIMIT_REACHED",max_rooms:maxRooms },409);
-      const locationId = cleanText(body.location_id,64) || null;
-      const expectedLocationLevel:any = {
-        NEIGHBOURHOOD:"NEIGHBOURHOOD",LOCAL_GOVERNMENT:"LGA",CITY:"CITY",STATE:"STATE",COUNTRY:"COUNTRY"
-      };
-      if (expectedLocationLevel[scope] && !locationId) return json({ error:"ROOM_LOCATION_REQUIRED" },400);
-      if (locationId) {
-        const { data:location,error } = await db.from("nearer_room_locations")
-          .select("id,level").eq("id",locationId).eq("is_active",true).maybeSingle();
-        if (error) throw error;
-        if (!location) return json({ error:"LOCATION_NOT_FOUND" },404);
-        if (expectedLocationLevel[scope] && location.level!==expectedLocationLevel[scope]) {
-          return json({ error:"ROOM_LOCATION_LEVEL_MISMATCH",expected_level:expectedLocationLevel[scope] },400);
-        }
-      }
-      const slug = slugify(name);
-      const { data:existing } = await db.from("nearer_rooms").select("id").eq("slug",slug).maybeSingle();
-      if (existing) return json({ error:"ROOM_NAME_ALREADY_IN_USE",suggested_slug:slug+"-"+crypto.randomUUID().slice(0,5) },409);
-      const { data:room,error:roomError } = await db.from("nearer_rooms").insert({
-        slug,name,description,category,room_kind:"MEMBER_CREATED",status:"ACTIVE",is_public:true,
-        audience_scope:scope,owner_user_id:user.id,location_id:locationId
-      }).select("id,slug,name,description,category,room_kind,status,audience_scope,location_id,member_count").single();
-      if (roomError) throw roomError;
-      const { error:memberError } = await db.from("nearer_room_memberships").insert({
-        room_id:room.id,user_id:user.id,role:"OWNER",member_status:"ACTIVE"
-      });
-      if (memberError) {
-        await db.from("nearer_rooms").delete().eq("id",room.id).eq("owner_user_id",user.id);
-        throw memberError;
-      }
-      return json({ ok:true,room },201);
+      // Public rooms are a NeaRer-managed permanent directory. Members cannot
+      // create rooms, regardless of paid entitlements; verified organisations
+      // are provisioned only through the founder-reviewed official workflow.
+      return json({ error:"ROOM_CREATION_DISABLED",message:"NeaRer manages the public room directory. Join an existing room or apply to verify an official organisation." },403);
     }
 
     if (action === "join_room") {
