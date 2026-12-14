@@ -27,8 +27,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /** Uses NeaRer's configured registration service; no second account store is created. */
 internal object NeaRerRegistrationApi {
@@ -52,28 +50,10 @@ internal object NeaRerRegistrationApi {
             .put("role", "MEMBER")
             .put("termsAccepted", termsAccepted)
             .put("ageConfirmed", ageConfirmed)
-        val connection = (URL("https://giftrushglobal.vercel.app/api/auth/register").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 12_000
-            readTimeout = 30_000
-            doOutput = true
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        require(NeaRerOnlineApi.isConfigured) {
+            "NeaRer account registration is not available yet. Nearby features remain available."
         }
-        try {
-            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body.toString()) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            val response = runCatching { JSONObject(responseText) }.getOrElse { JSONObject() }
-            if (status !in 200..299) {
-                val message = response.optString("error").ifBlank { "Registration could not be completed (HTTP $status)." }
-                throw NeaRerOnlineException(message, status)
-            }
-            response
-        } finally {
-            connection.disconnect()
-        }
+        NeaRerOnlineApi.registerAccount(body)
     }
 }
 
