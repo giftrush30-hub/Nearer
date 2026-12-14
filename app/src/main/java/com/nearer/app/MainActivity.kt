@@ -381,7 +381,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     val authenticatedPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                     if (authenticatedPeerId != peerId || NeaRerIdentity.normalize(peerId) != peerId) return@runOnUiThread
-                    profileActivity.nearbyMemberProfiles[peerId] = profile
+                    nearbyMemberProfiles[peerId] = profile
                     NeaRerPeopleDirectory.recordConnection(
                         this@MainActivity, peerId, profile.displayName, profile.avatarId
                     )
@@ -6864,7 +6864,7 @@ private fun NeaRerHome(
                             }
                         }
                         selectedNearbyProfilePeerId?.let { peerId ->
-                            val nearbyProfile = nearbyMemberProfiles[peerId]
+                            val nearbyProfile = profileActivity.nearbyMemberProfiles[peerId]
                             androidx.compose.material3.AlertDialog(
                                 onDismissRequest = { selectedNearbyProfilePeerId = null },
                                 title = { Text("Nearby member", color = White, fontWeight = FontWeight.ExtraBold) },
@@ -6885,7 +6885,7 @@ private fun NeaRerHome(
                                             Text("Getting this member's profile over the secure nearby connection…", color = Muted, fontSize = 12.sp)
                                             androidx.compose.material3.TextButton(onClick = {
                                                 val endpoint = profileActivity.hybridPeerStableIds.entries.firstOrNull { it.value == peerId }?.key
-                                                if (endpoint != null) nearbyTransport?.requestNearbyProfile(endpoint)
+                                                if (endpoint != null) profileActivity.nearbyTransport?.requestNearbyProfile(endpoint)
                                             }) { Text("Try again", color = Gold) }
                                         } else {
                                             Text("NeaRer ID: " + peerId.take(18), color = Muted, fontSize = 11.sp)
