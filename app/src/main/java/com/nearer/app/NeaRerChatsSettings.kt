@@ -362,7 +362,7 @@ private fun SettingsToggleRow(
 
 
 @Composable
-private fun NeaRerChatsProfileEditorDialog(
+internal fun NeaRerChatsProfileEditorDialog(
     currentName: String,
     currentAvatarId: String,
     currentPhotoPath: String?,
