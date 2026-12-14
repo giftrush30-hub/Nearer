@@ -1106,22 +1106,57 @@ internal fun FileCentreScreen(
         TextButton(onClick = onBackToShareHome) {
             Text("← Back to Share home", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
         }
-        Surface(modifier = Modifier.fillMaxWidth(), color = Midnight, shape = RoundedCornerShape(22.dp)) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Midnight,
+            shape = RoundedCornerShape(26.dp),
+            border = BorderStroke(1.dp, Gold.copy(alpha = 0.16f))
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Showing ${visible.size.coerceAtMost(displayLimit)} of ${visible.size} • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("YOUR PHONE LIBRARY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+                        Text("Choose what to share", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Browse photos, videos, music, apps and documents.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                    Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(items.size.toString(), color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("FOUND", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
+                    }
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    TextButton(
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f), shape = RoundedCornerShape(50)) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (loading) Gold else Mint))
+                            Text(if (loading) "Scanning your phone…" else "Library ready", color = if (loading) Gold else Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Text("${visible.size.coerceAtMost(displayLimit)} of ${visible.size} shown", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    Text("${selectedItems.size} selected", color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold, trackColor = Panel)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
                         onClick = { if (!loading) refreshRequested++ },
-                        enabled = !loading
+                        enabled = !loading,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text(if (loading) "Scanning…" else "↻ Scan phone again", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    Surface(
+                        color = Panel,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
                     ) {
-                        Text(if (loading) "Refreshing…" else "↻ Refresh files", color = Gold, fontSize = 10.sp)
+                        Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.Center) {
+                            Text("FAST BROWSING", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                            Text("Select files below", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -1293,6 +1328,77 @@ internal fun FileCentreScreen(
                 }
             }
         }
+        if (category == FileCentreCategory.ALL_FILES ||
+            category == FileCentreCategory.DOCUMENTS ||
+            category == FileCentreCategory.DOWNLOADS ||
+            category == FileCentreCategory.OTHER
+        ) {
+            val browseTitle = when (category) {
+                FileCentreCategory.ALL_FILES -> "Find files on your phone"
+                FileCentreCategory.DOCUMENTS -> "Find documents"
+                FileCentreCategory.DOWNLOADS -> "Find downloads"
+                else -> "Find other files"
+            }
+            val browseDescription = when (category) {
+                FileCentreCategory.ALL_FILES -> "Choose files or a folder. You stay in control of access."
+                FileCentreCategory.DOWNLOADS -> "Pick the files you want from Downloads."
+                else -> "Choose the files or folders you want to share."
+            }
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(browseTitle, color = White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        text = browseDescription,
+                        color = Muted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { documentPicker.launch(arrayOf("*/*")) },
+                            modifier = Modifier.weight(1f).height(54.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Mint,
+                                contentColor = Midnight,
+                            ),
+                        ) {
+                            Text("Choose files", fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = { folderPicker.launch(null) },
+                            modifier = Modifier.weight(1f).height(54.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Panel,
+                                contentColor = Gold,
+                            ),
+                        ) {
+                            Text("Browse folder", fontSize = 11.sp)
+                        }
+                    }
+                    if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
+                        TextButton(
+                            onClick = {
+                                permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(FileCentreCategory.ALL_FILES))
+                            },
+                        ) {
+                            Text(
+                                "Also show photos, videos and music",
+                                color = Gold,
+                                fontSize = 10.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         val selectableVisibleIds = visible.take(displayLimit).filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
         val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selected }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1346,7 +1452,7 @@ internal fun FileCentreScreen(
             // The parent File Centre column is the sole vertical scroll owner.
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columnCount = (maxWidth / 132.dp).toInt().coerceIn(2, 4)
+                val columnCount = (maxWidth / 164.dp).toInt().coerceIn(2, 4)
                 // BoxWithConstraints is a Box: its direct children overlap.
                 // Put every file row in a Column so the grid grows vertically.
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1399,78 +1505,6 @@ internal fun FileCentreScreen(
             }
         }
 
-        // Keep the primary media grid ahead of secondary SAF browsing actions so
-        // accessible phone files are the first results users see.
-        if (category == FileCentreCategory.ALL_FILES ||
-            category == FileCentreCategory.DOCUMENTS ||
-            category == FileCentreCategory.DOWNLOADS ||
-            category == FileCentreCategory.OTHER
-        ) {
-            val browseTitle = when (category) {
-                FileCentreCategory.ALL_FILES -> "Find files on your phone"
-                FileCentreCategory.DOCUMENTS -> "Find documents"
-                FileCentreCategory.DOWNLOADS -> "Find downloads"
-                else -> "Find other files"
-            }
-            val browseDescription = when (category) {
-                FileCentreCategory.ALL_FILES -> "Choose files or a folder. You stay in control of access."
-                FileCentreCategory.DOWNLOADS -> "Pick the files you want from Downloads."
-                else -> "Choose the files or folders you want to share."
-            }
-            Surface(
-                color = Panel,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(browseTitle, color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text(
-                        text = browseDescription,
-                        color = Muted,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { documentPicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Mint,
-                                contentColor = Midnight,
-                            ),
-                        ) {
-                            Text("Choose files", fontSize = 11.sp)
-                        }
-                        Button(
-                            onClick = { folderPicker.launch(null) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Panel,
-                                contentColor = Gold,
-                            ),
-                        ) {
-                            Text("Browse folder", fontSize = 11.sp)
-                        }
-                    }
-                    if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
-                        TextButton(
-                            onClick = {
-                                permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(FileCentreCategory.ALL_FILES))
-                            },
-                        ) {
-                            Text(
-                                "Also show photos, videos and music",
-                                color = Gold,
-                                fontSize = 10.sp,
-                            )
-                        }
-                    }
-                }
-            }
-        }
         if (selectedItems.isNotEmpty()) {
             Surface(color = Midnight, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1773,7 +1807,7 @@ private fun FileCentreTile(
                         bmp.asImageBitmap()
                     }
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(120.dp),
+                        modifier = Modifier.fillMaxWidth().height(156.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF101A2B)) {
@@ -1798,7 +1832,7 @@ private fun FileCentreTile(
                     Image(
                         thumbnail!!,
                         contentDescription = item.name,
-                        modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(14.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
@@ -1866,7 +1900,7 @@ private fun FileTypePreview(label: String) {
     Surface(
         color = Color(0xFF101A2B),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(120.dp)
+        modifier = Modifier.fillMaxWidth().height(156.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
