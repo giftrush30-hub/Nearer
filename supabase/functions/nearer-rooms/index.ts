@@ -337,10 +337,55 @@ Deno.serve(async (req: Request) => {
       return json(data);
     }
     if (action === "create_room") {
-      // Public rooms are a NeaRer-managed permanent directory. Members cannot
-      // create rooms, regardless of paid entitlements; verified organisations
-      // are provisioned only through the founder-reviewed official workflow.
-      return json({ error:"ROOM_CREATION_DISABLED",message:"NeaRer manages the public room directory. Join an existing room or apply to verify an official organisation." },403);
+      const name = cleanText(body.name,48).replace(/\\s+/g," ");
+      const description = cleanText(body.description,500);
+      const category = cleanText(body.category,80);
+      const audienceScope = cleanText(body.audience_scope,32).toUpperCase() || "GLOBAL";
+      const locationId = cleanText(body.location_id,64) || null;
+      if (name.length < 3 || !/[\\p{L}\\p{N}]/u.test(name) || name.startsWith(".") || name.startsWith("_")) {
+        return json({ error:"INVALID_ROOM_NAME",message:"Room names must contain 3–48 letters or numbers." },400);
+      }
+      if (category && !categories.has(category)) return json({ error:"INVALID_ROOM_CATEGORY" },400);
+      if (!scopes.has(audienceScope)) return json({ error:"INVALID_AUDIENCE_SCOPE" },400);
+      const localScopes = ["NEIGHBOURHOOD","LOCAL_GOVERNMENT","CITY","STATE","COUNTRY"];
+      if (localScopes.includes(audienceScope) && !locationId) return json({ error:"ROOM_LOCATION_REQUIRED" },400);
+      if (locationId) {
+        const { data:location,error:locationError } = await db.from("nearer_room_locations")
+          .select("id,level,is_active").eq("id",locationId).maybeSingle();
+        if (locationError) throw locationError;
+        if (!location?.is_active) return json({ error:"ROOM_LOCATION_NOT_FOUND" },404);
+      }
+
+      const entitlements = await activeEntitlement(user.id);
+      const creationPlans = entitlements.filter((x:any)=>x.room_creation_active);
+      if (!creationPlans.length) return json({ error:"ROOM_CREATION_ENTITLEMENT_REQUIRED",message:"Purchase a Room Creator plan before creating a public room." },402);
+      const { count:ownedCount,error:countError } = await db.from("nearer_rooms")
+        .select("id",{count:"exact",head:true}).eq("owner_user_id",user.id)
+        .eq("room_kind","MEMBER_CREATED").not("status","in",'("ARCHIVED","SUSPENDED")');
+      if (countError) throw countError;
+      const totalRoomAllowance = creationPlans.reduce((sum:number,x:any)=>sum+Math.max(0,Number(x.max_rooms)||0),0);
+      const multiRoomEnabled = creationPlans.some((x:any)=>x.multi_room);
+      const allowedRooms = Math.max(1,totalRoomAllowance);
+      if ((ownedCount||0) >= allowedRooms) {
+        return json({ error:multiRoomEnabled?"MULTI_ROOM_LIMIT_REACHED":"MULTI_ROOM_LICENSE_REQUIRED",message:"Your current room-creation plan has reached its room limit. Upgrade to a multi-room plan to create more." },402);
+      }
+
+      const baseSlug = slugify(name);
+      const slug = baseSlug+"-"+crypto.randomUUID().replaceAll("-","").slice(0,8);
+      const { data:room,error:roomError } = await db.from("nearer_rooms").insert({
+        slug,name,description,category:category||"Local Communities",room_kind:"MEMBER_CREATED",
+        status:"ACTIVE",is_public:true,audience_scope:audienceScope,owner_user_id:user.id,
+        location_id:locationId,metadata:{created_via:"member_room_creator",creation_entitlement_product_keys:creationPlans.map((x:any)=>x.product_key)}
+      }).select("id,slug,name,description,category,room_kind,status,audience_scope,location_id,member_count,created_at,owner_user_id").single();
+      if (roomError) throw roomError;
+      const { error:membershipError } = await db.from("nearer_room_memberships").insert({
+        room_id:room.id,user_id:user.id,role:"OWNER",member_status:"ACTIVE"
+      });
+      if (membershipError) {
+        await db.from("nearer_rooms").delete().eq("id",room.id).eq("owner_user_id",user.id);
+        throw membershipError;
+      }
+      return json({ ok:true,room,rooms_remaining:Math.max(0,allowedRooms-(ownedCount||0)-1) },201);
     }
 
     if (action === "join_room") {
