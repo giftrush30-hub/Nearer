@@ -576,7 +576,7 @@ internal fun OnlineChatsScreen(
                                             try {
                                                 if (sourceMessage.voiceStoragePath != null) {
                                                     val waveform = JSONArray()
-                                                    sourceMessage.voiceWaveformData.forEach(waveform::put)
+                                                    sourceMessage.voiceWaveformData.forEach { value -> waveform.put(value) }
                                                     val voicePayload = JSONObject()
                                                         .put("storagePath", sourceMessage.voiceStoragePath)
                                                         .put("duration", sourceMessage.durationSeconds.coerceIn(1, 600))
