@@ -19,6 +19,7 @@ internal data class NearerRoomEntitlement(
     val roomCreationActive: Boolean = false,
     val premiumAdminActive: Boolean = false,
     val multiRoomActive: Boolean = false,
+    val maxRooms: Int = 1,
     val promotionCredits: Int = 0
 )
 
@@ -116,14 +117,19 @@ internal object NearerRoomsPolicy {
         member?.status == NearerRoomMemberStatus.ACTIVE &&
             member.role in setOf(NearerRoomRole.OWNER, NearerRoomRole.ADMIN, NearerRoomRole.MODERATOR)
 
-    /** Public room creation is platform-managed; members never create rooms. */
-    fun canCreateMemberRoom(entitlement: NearerRoomEntitlement, requestedName: String): Boolean = false
+    /** Members may create additional public rooms only with a valid paid creation entitlement. */
+    fun canCreateMemberRoom(entitlement: NearerRoomEntitlement, requestedName: String): Boolean =
+        entitlement.roomCreationActive && isValidRoomName(requestedName)
 
     fun canCreateAdditionalRoom(
         entitlement: NearerRoomEntitlement,
         existingMemberCreatedRooms: Int,
         requestedName: String
-    ): Boolean = false
+    ): Boolean {
+        if (!canCreateMemberRoom(entitlement, requestedName) || existingMemberCreatedRooms < 0) return false
+        val allowedRooms = if (entitlement.multiRoomActive) entitlement.maxRooms.coerceAtLeast(1) else 1
+        return existingMemberCreatedRooms < allowedRooms
+    }
 
     /** Payment alone never substitutes for an organisation identity check. */
     fun canPublishOfficialOrganisationRoom(organisation: NearerRoomOrganisation): Boolean =
@@ -145,7 +151,7 @@ internal object NearerRoomsPolicy {
         canJoin(room, member) && member?.status == NearerRoomMemberStatus.ACTIVE
 }
 
-/** Curated NeaRer-managed seed catalogue, separate from member-created rooms. */
+/** Curated NeaRer-managed seed catalogue; paid member-created rooms are an additional room family. */
 internal object NearerRoomsCatalogue {
     val categories: List<String> = listOf(
         "Education", "Business", "Sports", "Entertainment", "Movies",
