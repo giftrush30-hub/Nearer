@@ -35,6 +35,8 @@ internal fun ShareTransferJourneyVisual(
     fileName: String,
     progress: Float,
     incoming: Boolean,
+    paused: Boolean = false,
+    transferStatus: String = "",
     modifier: Modifier = Modifier
 ) {
     val journeyProgress by animateFloatAsState(
@@ -46,6 +48,8 @@ internal fun ShareTransferJourneyVisual(
     val gold = Color(0xFFFFD166)
     val mint = Color(0xFF56E0C0)
     val accent = if (incoming) mint else gold
+    val statusLower = transferStatus.lowercase()
+    val interrupted = statusLower.contains("failed") || statusLower.contains("error") || statusLower.contains("cancel")
 
     Surface(modifier = modifier.fillMaxWidth(), color = panel, shape = RoundedCornerShape(22.dp)) {
         Column(
@@ -96,14 +100,20 @@ internal fun ShareTransferJourneyVisual(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
-                        journeyProgress >= 1f -> "Transfer complete • finalising and saving"
+                        paused -> "Transfer paused • waiting for you to resume"
+                        interrupted -> "Transfer interrupted • check connection and retry"
+                        journeyProgress >= 1f -> "Data transferred • confirming the saved file"
                         incoming -> "Receiving securely from the connected phone"
                         else -> "Sending securely to the connected phone"
                     },
                     color = Color(0xFFB8C6D8), fontSize = 10.sp, modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(4.dp))
-                Text("LIVE", color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text(
+                    when { paused -> "PAUSED"; interrupted -> "ATTENTION"; else -> "LIVE" },
+                    color = if (interrupted) Color(0xFFFF8B83) else accent,
+                    fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
+                )
             }
         }
     }
