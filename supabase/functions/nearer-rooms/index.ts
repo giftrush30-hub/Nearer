@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canCreateMemberRoom, getRoomCreationAllowance, isRoomLocationLevelValid, isValidRoomName } from "./room-creation-policy.ts";
+import { canCreateMemberRoom, canSendRoomMessage, getRoomCreationAllowance, isRoomLocationLevelValid, isValidRoomName } from "./room-creation-policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -434,7 +434,7 @@ Deno.serve(async (req: Request) => {
       if (!roomId || !message || messageType !== "TEXT") return json({ error:"INVALID_MESSAGE" },400);
       await requireActiveRoom(roomId);
       const membership = await roomMembership(roomId,user.id);
-      if (!membership || !["ACTIVE","MUTED"].includes(membership.member_status)) return json({ error:"ROOM_MEMBERSHIP_REQUIRED" },403);
+      if (!membership || !canSendRoomMessage(membership.member_status)) return json({ error:membership?.member_status === "MUTED" ? "ROOM_MEMBER_MUTED" : "ROOM_MEMBERSHIP_REQUIRED" },403);
       const since = new Date(Date.now()-10000).toISOString();
       const { count,error:rateError } = await db.from("nearer_room_messages")
         .select("id",{count:"exact",head:true}).eq("room_id",roomId).eq("sender_user_id",user.id).gte("created_at",since);
