@@ -11,7 +11,7 @@ Backend baseline: Supabase project `GiftRush` (`pyajonhdhrmxcfrngqsx`), PostgreS
 
 Rooms is a public community network inside NeaRer, not a replacement for private Chats. It combines:
 - NeaRer-maintained permanent public communities.
-- Paid member-created public rooms.
+- NeaRer-managed permanent public communities; members do not create rooms.
 - Verified official rooms for churches, brands and other institutions.
 - Place-based communities from country down to neighbourhood and campus.
 - Live audio, official live video, events, local help and opportunities.
@@ -28,15 +28,13 @@ NeaRer curates and maintains a broad catalogue. Members do not create these foun
 
 NeaRer can add, merge, rename, localise, pause or retire catalogue entries. Initial launch catalogue should contain a useful breadth (target 30–50), then grow based on real participation and moderation capacity.
 
-### 2.2 Paid member-created public rooms
+### 2.2 NeaRer-managed room catalogue
 
-Eligible members can pay for a room-creation entitlement, submit a room name/category/description/audience scope and become its owner after platform validation. Additional room count, premium administration, multi-admin features and promotion are separate entitlements.
+Members never create public rooms, whether free or paid. NeaRer creates, seeds, curates, merges, renames, localises, pauses and retires the permanent public directory. This keeps location rooms and topic communities consistent, prevents duplicates and protects the experience from spam and impersonation.
 
-Examples: Ikotun Football Fans, Young Entrepreneurs Nigeria, Nollywood Lovers, Arsenal Supporters, Christian Singles Community, Lagos Tech Founders, University Students in Lagos.
+Members can suggest missing communities through feedback, but suggestions do not create rooms automatically. Only NeaRer platform workflows provision catalogue entries. Verified churches, brands, schools and other institutions apply for official identity; after independent document review and registration payment, NeaRer provisions their official profile and room. An organisation application is not a general-purpose room-creation path.
 
-A public room is discoverable and joinable by anyone with a NeaRer account. Creation fees never become a join fee. Owners may manage the room description, branding, announcements, events, co-admins and abuse reports, but cannot monopolise ordinary speaking or access members' private data.
-
-Room naming must prevent impersonation, trademark abuse, duplicate confusion, scams and misleading location claims. NeaRer retains platform-level control, review, suspension and transfer/recovery processes.
+Anyone with a NeaRer account can discover and join public rooms freely. Paid products must never sell ordinary room creation, public joining or the right to speak.
 
 ### 2.3 Verified official organisation rooms
 
@@ -140,14 +138,13 @@ Offer fixed packages for smaller campaigns and possibly bidding for limited prem
 ## 7. Monetisation
 
 Keep the products independently priced:
-1. Member room creation entitlement.
-2. Premium room administration / multi-admin / multi-room subscription.
-3. Official organisation registration and verification.
-4. Room promotion and advertising campaigns.
-5. Optional ticketed expert workshops and special events.
-6. Virtual gifts using a separate NeaRer Stars ledger.
-7. Optional premium profile/room cosmetics and creator tools.
-8. Later creator programme and organisation analytics.
+1. Premium administration for verified official organisations, with clearly defined roles and safeguards.
+2. Official organisation registration and verification.
+3. Room promotion and advertising campaigns.
+4. Optional ticketed expert workshops and special events.
+5. Virtual gifts using a separate NeaRer Stars ledger.
+6. Optional premium profile/official-room cosmetics and organisation tools.
+7. Later creator programme and organisation analytics.
 
 Public room joining and ordinary speaking remain free. Do not make Room XP or game XP cash. Avoid gambling, wagering, pay-to-win and paid access to private Chats.
 
@@ -213,7 +210,7 @@ Paystack documents Transfers in Nigeria, Ghana, South Africa and Kenya, but avai
 - Streaming rights, moderation, privacy, costs and load tests.
 
 ### Phase 5 — commercial marketplace
-- Room creation plans, admin subscriptions, promotions, events and analytics.
+- Official organisation administration subscriptions, promotions, events and analytics.
 - Extend Paystack using explicit product codes and server-verified idempotent fulfilment.
 - Stars/gifts and creator payouts only after separate ledger and transfer review.
 
