@@ -1,14 +1,14 @@
 package com.nearer.app
 
 /**
- * Keeps request-based online chat refreshes predictable and inexpensive.
+ * Keeps online chat refreshes responsive while bounding background and failure traffic.
  *
  * Polling is only scheduled for a signed-in inbox or an open conversation.
  * The UI additionally gates the loop on the Activity being RESUMED.
  */
 internal object OnlineChatPollingPolicy {
-    const val OPEN_CONVERSATION_INTERVAL_MS = 10_000L
-    const val INBOX_INTERVAL_MS = 30_000L
+    const val OPEN_CONVERSATION_INTERVAL_MS = 3_000L
+    const val INBOX_INTERVAL_MS = 15_000L
     const val MAX_RETRY_INTERVAL_MS = 120_000L
 
     fun intervalMillis(
