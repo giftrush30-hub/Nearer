@@ -1,7 +1,6 @@
 package com.nearer.app
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -102,14 +101,20 @@ internal fun ShareTransferJourneyVisual(
             }
         }
     }
-    val journeyProgress by animateFloatAsState(
-        targetValue = if (completed) 1f else progress.coerceIn(0f, 1f),
-        label = "share-file-journey"
-    )
-    val displayedPercent by remember { derivedStateOf { (journeyProgress * 100f).toInt().coerceIn(0, 100) } }
+    val journeyProgress = remember(fileName) {
+        Animatable(progress.coerceIn(0f, 1f))
+    }
     val arrivalScale = remember { Animatable(1f) }
-    // Key by file identity too, so consecutive arrivals each receive their own pulse.
-    LaunchedEffect(completed, fileName) {
+    val displayedPercent by remember {
+        derivedStateOf { (journeyProgress.value * 100f).toInt().coerceIn(0, 100) }
+    }
+    // Drive movement from transport progress, then pulse the receiver only after
+    // the file marker has actually reached the destination.
+    LaunchedEffect(progress, completed, fileName) {
+        journeyProgress.animateTo(
+            targetValue = if (completed) 1f else progress.coerceIn(0f, 1f),
+            animationSpec = spring(dampingRatio = 0.88f, stiffness = 900f)
+        )
         if (completed) {
             arrivalScale.snapTo(0.94f)
             arrivalScale.animateTo(1.12f, spring(dampingRatio = 0.62f, stiffness = 520f))
@@ -132,8 +137,8 @@ internal fun ShareTransferJourneyVisual(
         statusLower.contains("connection ended") || statusLower.contains("not confirm"))
     val retrying = !completed && (statusLower.contains("retrying") ||
         statusLower.contains("reconnecting") || statusLower.contains("waiting to reconnect"))
-    val verifying = journeyProgress >= 1f && !interrupted && !paused && !retrying
-    val preparing = journeyProgress <= 0f && !interrupted && !paused &&
+    val verifying = progress >= 1f && !completed && !interrupted && !paused && !retrying
+    val preparing = progress <= 0f && !interrupted && !paused &&
         (statusLower.contains("wait") || statusLower.contains("connect") ||
             statusLower.contains("pending") || statusLower.contains("start"))
     val extension = fileName.substringAfterLast('.', "").take(5)
@@ -217,7 +222,7 @@ internal fun ShareTransferJourneyVisual(
                     Box(
                         Modifier.fillMaxWidth().height(6.dp)
                             .graphicsLayer {
-                                scaleX = journeyProgress
+                                scaleX = journeyProgress.value
                                 transformOrigin = TransformOrigin(0f, 0.5f)
                             }
                             .background(accent, RoundedCornerShape(50))
@@ -226,7 +231,7 @@ internal fun ShareTransferJourneyVisual(
                     Surface(
                         modifier = Modifier.align(Alignment.CenterStart)
                             .graphicsLayer {
-                                translationX = ((trackWidth - 38.dp).toPx() * journeyProgress)
+                                translationX = ((trackWidth - 38.dp).toPx() * journeyProgress.value)
                             }
                             .semantics {
                                 contentDescription = if (completed) "File delivered and saved" else "File $fileName travelling between phones"
