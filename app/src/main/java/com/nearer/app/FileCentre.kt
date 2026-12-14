@@ -247,7 +247,9 @@ internal object AndroidFileCatalog {
     internal data class MediaScanReport(
         val items: List<FileCentreItem>,
         val unavailableCategories: Set<FileCentreCategory>,
-        val failedCategories: Set<FileCentreCategory>
+        val failedCategories: Set<FileCentreCategory>,
+        val hasMoreCategories: Set<FileCentreCategory> = emptySet(),
+        val nextOffsets: Map<FileCentreCategory, Int> = emptyMap()
     ) {
         fun userMessage(): String {
             val unavailable = unavailableCategories.isNotEmpty()
@@ -267,11 +269,18 @@ internal object AndroidFileCatalog {
     fun scanMedia(context: Context, onlyCategory: FileCentreCategory? = null): List<FileCentreItem> =
         scanMediaReport(context, onlyCategory).items
 
-    internal fun scanMediaReport(context: Context, onlyCategory: FileCentreCategory? = null): MediaScanReport {
+    internal fun scanMediaReport(
+        context: Context,
+        onlyCategory: FileCentreCategory? = null,
+        pageSize: Int? = null,
+        offsets: Map<FileCentreCategory, Int> = emptyMap()
+    ): MediaScanReport {
         val resolver = context.contentResolver
         val result = ArrayList<FileCentreItem>()
         val unavailable = linkedSetOf<FileCentreCategory>()
         val failed = linkedSetOf<FileCentreCategory>()
+        val hasMore = linkedSetOf<FileCentreCategory>()
+        val nextOffsets = linkedMapOf<FileCentreCategory, Int>()
         val requested = listOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
             .filter { onlyCategory == null || onlyCategory == FileCentreCategory.ALL_FILES || it == onlyCategory }
         val collections = requested.map { category ->
@@ -298,10 +307,27 @@ internal object AndroidFileCatalog {
                 return@forEach
             }
             try {
-                val cursor = resolver.query(
-                    collection, projection, null, null,
-                    "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
-                )
+                val offset = offsets[category] ?: 0
+                val cursor = if (pageSize != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val queryArgs = android.os.Bundle().apply {
+                        putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, pageSize)
+                        putInt(android.content.ContentResolver.QUERY_ARG_OFFSET, offset)
+                        putStringArray(
+                            android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                            arrayOf(MediaStore.MediaColumns.DATE_MODIFIED)
+                        )
+                        putInt(
+                            android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                            android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING
+                        )
+                    }
+                    resolver.query(collection, projection, queryArgs, null)
+                } else {
+                    resolver.query(
+                        collection, projection, null, null,
+                        "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+                    )
+                }
                 if (cursor == null) {
                     failed.add(category)
                     return@forEach
@@ -312,7 +338,14 @@ internal object AndroidFileCatalog {
                     val sizeColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
                     val dateColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
                     val mimeColumn = it.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
-                    while (it.moveToNext()) {
+                    var rowsRead = 0
+                    if (pageSize != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                        repeat(offset.coerceAtLeast(0)) {
+                            if (!it.moveToNext()) return@repeat
+                        }
+                    }
+                    while (it.moveToNext() && (pageSize == null || rowsRead < pageSize)) {
+                        rowsRead++
                         val mediaId = it.getLong(idColumn)
                         val name = it.getString(nameColumn) ?: "Unnamed file"
                         val uri = ContentUris.withAppendedId(collection, mediaId)
@@ -322,6 +355,10 @@ internal object AndroidFileCatalog {
                             modifiedSeconds = it.getLong(dateColumn).coerceAtLeast(0L),
                             mimeType = if (mimeColumn >= 0) it.getString(mimeColumn) else null
                         )
+                    }
+                    if (pageSize != null) {
+                        nextOffsets[category] = offset + rowsRead
+                        if (rowsRead == pageSize) hasMore.add(category)
                     }
                 }
             } catch (_: SecurityException) {
@@ -333,7 +370,9 @@ internal object AndroidFileCatalog {
         return MediaScanReport(
             items = result.sortedByDescending { it.modifiedSeconds },
             unavailableCategories = unavailable,
-            failedCategories = failed
+            failedCategories = failed,
+            hasMoreCategories = hasMore,
+            nextOffsets = nextOffsets
         )
     }
 
@@ -692,6 +731,8 @@ internal fun FileCentreScreen(
     // so the category effect does not launch a second overlapping MediaStore scan.
     var initialCatalogReady by remember { mutableStateOf(false) }
     var lastMediaScanCategory by remember { mutableStateOf<FileCentreCategory?>(null) }
+    var mediaPageOffsets by remember { mutableStateOf(emptyMap<FileCentreCategory, Int>()) }
+    var mediaHasMore by remember { mutableStateOf(emptySet<FileCentreCategory>()) }
     var refreshRequested by remember { mutableStateOf(0) }
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
@@ -862,8 +903,12 @@ internal fun FileCentreScreen(
             loading = true
             scope.launch {
                 val requestedCategory = category
-                val report = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMediaReport(context, requestedCategory) }
+                val report = withContext(Dispatchers.IO) {
+                    AndroidFileCatalog.scanMediaReport(context, requestedCategory, pageSize = 120)
+                }
                 val media = report.items
+                mediaPageOffsets = report.nextOffsets
+                mediaHasMore = report.hasMoreCategories
                 val refreshedCategories = if (requestedCategory == FileCentreCategory.ALL_FILES) {
                     setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
                 } else setOf(requestedCategory)
@@ -1023,7 +1068,7 @@ internal fun FileCentreScreen(
                 val report = runCatching {
                     withContext(Dispatchers.IO) {
                         if (AndroidFileCatalog.hasMediaAccess(context, category)) {
-                            AndroidFileCatalog.scanMediaReport(context)
+                            AndroidFileCatalog.scanMediaReport(context, pageSize = 120)
                         } else null
                     }
                 }.getOrNull()
@@ -1035,6 +1080,8 @@ internal fun FileCentreScreen(
                     }
                     items.addAll(report.items)
                     lastMediaScanCategory = category
+                    mediaPageOffsets = report.nextOffsets
+                    mediaHasMore = report.hasMoreCategories
                     mediaNotice = report.userMessage()
                 } else {
                     lastMediaScanCategory = null
@@ -1064,7 +1111,7 @@ internal fun FileCentreScreen(
             runCatching { AndroidFileCatalog.installedApps(context) }
         }
         val report = withContext(Dispatchers.IO) {
-            runCatching { AndroidFileCatalog.scanMediaReport(context) }.getOrElse {
+            runCatching { AndroidFileCatalog.scanMediaReport(context, pageSize = 120) }.getOrElse {
                 AndroidFileCatalog.MediaScanReport(
                     items = emptyList(),
                     unavailableCategories = emptySet(),
@@ -1079,6 +1126,8 @@ internal fun FileCentreScreen(
         // Replace only categories that were actually refreshed. If Android
         // temporarily denies access or a provider scan fails, retain the last
         // known-good entries instead of making the user's library disappear.
+        mediaPageOffsets = report.nextOffsets
+        mediaHasMore = report.hasMoreCategories
         val refreshedMediaCategories = setOf(
             FileCentreCategory.PICTURES,
             FileCentreCategory.VIDEOS,
@@ -1138,8 +1187,10 @@ internal fun FileCentreScreen(
         ) {
             loading = true
             val scanReport = withContext(Dispatchers.IO) {
-                AndroidFileCatalog.scanMediaReport(context, category)
+                AndroidFileCatalog.scanMediaReport(context, category, pageSize = 120)
             }
+            mediaPageOffsets = scanReport.nextOffsets
+            mediaHasMore = scanReport.hasMoreCategories
             val refreshedItems = scanReport.items
             val refreshedCategories = if (category == FileCentreCategory.ALL_FILES) {
                 setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
@@ -1533,12 +1584,55 @@ internal fun FileCentreScreen(
             }
         }
 
-        if (visible.size > displayLimit) {
+        val canLoadAnotherMediaPage = when (category) {
+            FileCentreCategory.ALL_FILES -> mediaHasMore.isNotEmpty()
+            FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC ->
+                category in mediaHasMore
+            else -> false
+        }
+        if (visible.size > displayLimit || canLoadAnotherMediaPage) {
             TextButton(
-                onClick = { displayLimit = (displayLimit + 60).coerceAtMost(visible.size) },
+                onClick = {
+                    if (displayLimit < visible.size) {
+                        displayLimit = (displayLimit + 60).coerceAtMost(visible.size)
+                    } else if (canLoadAnotherMediaPage && !loading) {
+                        loading = true
+                        notice = "Loading the next group of phone files…"
+                        scope.launch {
+                            val report = withContext(Dispatchers.IO) {
+                                AndroidFileCatalog.scanMediaReport(
+                                    context,
+                                    category,
+                                    pageSize = 120,
+                                    offsets = mediaPageOffsets
+                                )
+                            }
+                            report.items.forEach { found ->
+                                if (items.none { it.id == found.id }) items.add(found)
+                            }
+                            mediaPageOffsets = report.nextOffsets
+                            mediaHasMore = report.hasMoreCategories
+                            val snapshot = items.toList()
+                            withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
+                            loading = false
+                            notice = if (report.items.isEmpty()) {
+                                "No more accessible media files were found."
+                            } else {
+                                "${report.items.size} more files added to your phone library."
+                            }
+                        }
+                    }
+                },
+                enabled = !loading,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Show more files (${visible.size - displayLimit} remaining)", color = Gold, fontWeight = FontWeight.Bold)
+                Text(
+                    if (displayLimit < visible.size) "Show more files (${visible.size - displayLimit} remaining)"
+                    else if (loading) "Loading more files…"
+                    else "Load more phone files",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
