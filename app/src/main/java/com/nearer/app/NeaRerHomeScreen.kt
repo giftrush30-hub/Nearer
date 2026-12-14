@@ -117,7 +117,7 @@ internal fun NeaRerHomeScreen(
         )
 
         if (onlineMode) {
-            GiftRushOnlineAccountCard(onlineMode = true)
+            NeaRerOnlineAccountCard(onlineMode = true)
         }
 
         Row(
