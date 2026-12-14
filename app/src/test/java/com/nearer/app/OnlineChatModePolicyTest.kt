@@ -11,6 +11,12 @@ class OnlineChatModePolicyTest {
     }
 
     @Test
+    fun homeModeChangeSelectsMatchingChatsDefault() {
+        assertEquals("Nearby", nearerChatsDefaultModeForGlobalSetting(false))
+        assertEquals("Online", nearerChatsDefaultModeForGlobalSetting(true))
+    }
+
+    @Test
     fun onlineMasterModeAllowsEitherChatRoute() {
         assertEquals("Online", nearerChatsModeForGlobalSetting(true, "Online"))
         assertEquals("Nearby", nearerChatsModeForGlobalSetting(true, "Nearby"))
