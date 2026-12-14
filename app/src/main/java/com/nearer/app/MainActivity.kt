@@ -6442,8 +6442,10 @@ private fun NeaRerHome(
                         },
                         transferIdentity = when {
                             outgoingTransferId != null -> outgoingTransferId.orEmpty()
-                            incomingTransferPayloadId != null -> "incoming:${incomingTransferPayloadId}"
-                            completedShareTransferName.isNotBlank() -> "completed:${if (completedShareTransferIncoming) incomingTransferPayloadId ?: completedShareTransferName else chatNotice}"
+                            incomingTransferName != null && incomingTransferPayloadId != null -> "incoming:${incomingTransferPayloadId}"
+                            completedShareTransferName.isNotBlank() && completedShareTransferIncoming ->
+                                "completed:incoming:${incomingTransferPayloadId ?: completedShareTransferName}"
+                            completedShareTransferName.isNotBlank() -> "completed:outgoing:$chatNotice"
                             else -> "idle"
                         },
                         transferPreviewUri = if (outgoingTransferId != null || (completedShareTransferName.isNotBlank() && !completedShareTransferIncoming)) activeOutgoingPreviewUri else null,
