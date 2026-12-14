@@ -6585,6 +6585,7 @@ private fun NeaRerHome(
                             profileDisplayName = displayName,
                             profileAvatarId = profileAvatarId,
                             profilePhotoPath = profilePhotoPath,
+                            peerProfilePhotoPaths = peerProfilePhotoPaths.toMap(),
                             nearbyIdentityId = nearbyIdentityId,
                             onSaveProfile = onSaveProfile
                         )
