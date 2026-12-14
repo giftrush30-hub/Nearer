@@ -44,11 +44,9 @@ internal object MediaUriGrantRegistry {
     private fun isUsedByStudioVideo(context: Context, uri: String): Boolean {
         val prefs = context.getSharedPreferences("nearer_studio_video_timeline", Context.MODE_PRIVATE)
         val raw = prefs.getString("project_v1", null) ?: return false
-        return runCatching {
-            val root = JSONObject(raw)
-            if (root.optInt("version", -1) != 1) return true
-            val project = StudioVideoProjectCodec.decode(raw)
-            project.clips.any { it.uri == uri } || project.backgroundAudioUri == uri
-        }.getOrDefault(true)
+        // Studio is intentionally absent from the active release. Keep any legacy
+        // persisted Studio timeline grants rather than parsing data with a removed codec.
+        // This is conservative: a stored project may still reference the URI.
+        return true
     }
 }
