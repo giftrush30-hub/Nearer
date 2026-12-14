@@ -785,6 +785,11 @@ internal object IncomingFilePayloadPolicy {
                         return
                     }
                     incomingPayloads[payload.id] = payload
+                    // Nearby may deliver onPayloadTransferUpdate(SUCCESS) before
+                    // onPayloadReceived. In that ordering the success callback has
+                    // nothing to move into completedPayloads; publish it here as well
+                    // so either callback order reaches the same finalization path.
+                    completedPayloads[payload.id] = payload
                     incomingPayloadEndpoints.putIfAbsent(payload.id, id)
                     if (existingPeerId == null || existingPeerId.isBlank()) {
                         incomingPeerIds[payload.id] = incomingPeerId
