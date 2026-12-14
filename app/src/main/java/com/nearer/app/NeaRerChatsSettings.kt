@@ -20,6 +20,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +48,7 @@ internal fun NeaRerChatsSettingsDialog(
     onRequestNotifications: () -> Unit,
     profileDisplayName: String,
     profileAvatarId: String,
+    profilePhotoPath: String?,
     onSaveProfile: (String, String, android.net.Uri?, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -53,6 +56,9 @@ internal fun NeaRerChatsSettingsDialog(
     val avatarId = profileAvatarId
     var showEditProfile by remember { mutableStateOf(false) }
     var editedName by remember(displayName) { mutableStateOf(displayName) }
+    val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onSaveProfile(displayName, avatarId, uri, false)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -95,6 +101,33 @@ internal fun NeaRerChatsSettingsDialog(
                         }
                         TextButton(onClick = { editedName = displayName; showEditProfile = true }) {
                             Text("Edit", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                    }
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = NeaRerPalette.Panel,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Border)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(
+                            if (profilePhotoPath != null && java.io.File(profilePhotoPath).exists()) "Profile photo is saved" else "No profile photo added",
+                            color = NeaRerPalette.TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { profilePhotoPicker.launch(arrayOf("image/*")) },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
+                            ) { Text(if (profilePhotoPath == null) "Add photo" else "Change photo", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            if (profilePhotoPath != null) {
+                                TextButton(onClick = { onSaveProfile(displayName, avatarId, null, true) }) {
+                                    Text("Remove", color = NeaRerPalette.Gold, fontSize = 10.sp)
+                                }
+                            }
                         }
                     }
                 }
