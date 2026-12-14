@@ -2102,7 +2102,7 @@ private fun FileCentreRow(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (appBitmap != null) {
-                            Image(appBitmap, contentDescription = "${item.name} app icon", modifier = Modifier.size(34.dp))
+                            Image(appBitmap!!, contentDescription = "${item.name} app icon", modifier = Modifier.size(34.dp))
                         } else {
                             Text(
                                 when (item.category) {
