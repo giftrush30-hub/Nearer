@@ -1856,9 +1856,12 @@ class MainActivity : ComponentActivity() {
                 profilePhotoPath = newPhotoPath
                 runCatching { nearbyTransport?.setProfile(cleanName, avatarId) }
                 var onlinePhotoSyncFailed = false
-                if (photoUri != null && newPhotoPath != null && onlineMode && NeaRerOnlineApi.isConfigured) {
+                val onlinePhotoToken = if (onlineMode && NeaRerOnlineApi.isConfigured) {
+                    NeaRerOnlineSessionStore(this@MainActivity).readToken()
+                } else null
+                if (photoUri != null && newPhotoPath != null && !onlinePhotoToken.isNullOrBlank()) {
                     try {
-                        NeaRerOnlineApi.uploadMyProfilePhoto(newPhotoPath)
+                        NeaRerOnlineApi.uploadMyProfilePhoto(onlinePhotoToken, newPhotoPath)
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
@@ -1870,8 +1873,10 @@ class MainActivity : ComponentActivity() {
                         "Your profile details were updated, but the new photo couldn't be saved. You can try again."
                     onlinePhotoSyncFailed ->
                         "Your photo is saved on this phone, but Online profile sync failed. Reconnect and try selecting the photo again."
-                    photoUri != null && onlineMode && NeaRerOnlineApi.isConfigured ->
+                    photoUri != null && !onlinePhotoToken.isNullOrBlank() ->
                         "Your profile photo is saved on this phone and synced to your Online profile."
+                    photoUri != null && onlineMode && NeaRerOnlineApi.isConfigured ->
+                        "Your photo is saved on this phone. Sign in to your NeaRer account to sync it Online."
                     removePhoto && onlineMode ->
                         "Your photo was removed from this phone. Your Online profile photo is unchanged."
                     else -> "Your NeaRer profile has been updated."
