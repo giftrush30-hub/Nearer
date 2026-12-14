@@ -143,8 +143,6 @@ internal fun PeopleScreen(
     onOpenChat: () -> Unit,
     onFindNearby: () -> Unit,
     onConnectNearby: (String) -> Unit,
-    onlineMode: Boolean,
-    onOpenOnlineChat: (String, String) -> Unit,
     onOpenShare: (String) -> Unit,
     onOpenGames: (String, String) -> Unit
 ) {
@@ -326,8 +324,13 @@ internal fun PeopleScreen(
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(
-                                    onClick = { if (route != null) { onSelectMeshRecipient(route.peerId); onOpenChat() } else notice = "This person is not connected nearby right now." },
-                                    enabled = route != null,
+                                    onClick = {
+                                        // A saved stable identity can open its local conversation history
+                                        // even when the person is not currently nearby.
+                                        onSelectMeshRecipient(person.peerId)
+                                        onOpenChat()
+                                    },
+                                    enabled = true,
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight, disabledContainerColor = NeaRerPalette.RaisedPanel, disabledContentColor = NeaRerPalette.TextMuted),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
