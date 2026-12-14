@@ -240,7 +240,7 @@ internal object NeaRerOnlineApi {
             request("/api/chat/contacts$suffix", "GET", token = accessToken)
         }
 
-    /** Public profile endpoint used by the existing NeaRer/GiftRush account service. */
+    /** Public profile endpoint used by the existing NeaRer account service. */
     suspend fun getPublicChatProfile(accessToken: String, userId: String): JSONObject =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank()) { "Connect your NeaRer account first." }
