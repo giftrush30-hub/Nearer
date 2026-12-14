@@ -54,7 +54,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Premium Chats settings hub. Account/session actions remain owned by the
- * existing GiftRush-backed account card; local profile and nearby identity
+ * existing online account card; local profile and nearby identity
  * remain separate and available without an internet connection.
  */
 @Composable
