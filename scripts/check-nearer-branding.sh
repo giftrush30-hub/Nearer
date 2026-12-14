@@ -7,11 +7,17 @@ set -euo pipefail
 scan_paths=(
   "app/src/main"
   "app/src/test"
-  "app/build.gradle.kts"
 )
 
 if grep -RniE --exclude='NeaRerOnlineSessionStore.kt' 'GiftRush|giftrush|giftrushglobal|giftrush30-hub' "${scan_paths[@]}"; then
   echo "Legacy product branding or member-facing destination found in Android app sources."
+  exit 1
+fi
+
+# The explicitly approved NeaRer GitHub Releases URL is configured in Gradle.
+# Continue rejecting the former GiftRush public host there.
+if grep -niE 'giftrushglobal' app/build.gradle.kts; then
+  echo "Legacy GiftRush branding or public host found in Android build configuration."
   exit 1
 fi
 
