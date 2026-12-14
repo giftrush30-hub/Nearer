@@ -249,14 +249,13 @@ internal fun PeopleScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(person.displayName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("NR-${person.peerId}", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
-                                Text(if (route != null) "Available now" else "Not available now", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                Text(if (endpoint != null) "Nearby · ready to use" else "Saved · not nearby", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(
-                                    onClick = { if (route != null) { onSelectMeshRecipient(route.peerId); onOpenChat() } else notice = "This person is not connected nearby right now." },
-                                    enabled = route != null,
+                                    onClick = { onSelectMeshRecipient(person.peerId); onOpenChat() },
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight, disabledContainerColor = NeaRerPalette.RaisedPanel, disabledContentColor = NeaRerPalette.TextMuted),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) { Text("Chat", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
