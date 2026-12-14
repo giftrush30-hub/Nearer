@@ -334,7 +334,7 @@ internal fun NeaRerRoomsScreen(
                     OutlinedTextField(value = createRoomName, onValueChange = { createRoomName = it.take(48) }, label = { Text("Room name") }, singleLine = true)
                     Text("Category: " + createRoomCategory, color = NeaRerPalette.Gold, fontSize = 11.sp)
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        NearerRoomsCatalogue.categories.take(8).forEach { category -> RoomsCategoryChip(category, createRoomCategory == category) { createRoomCategory = category } }
+                        NearerRoomsCatalogue.categories.forEach { category -> RoomsCategoryChip(category, createRoomCategory == category) { createRoomCategory = category } }
                     }
                     Text("Audience scope: " + createRoomScope, color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
