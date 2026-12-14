@@ -1149,7 +1149,17 @@ internal fun ShareTransferProgressCard(
                 color = ShareGold,
                 trackColor = ShareMidnight
             )
-            ShareTransferFlowAnimation(incoming = incoming, active = !paused && progress < 1f && !status.contains("saved", ignoreCase = true) && !status.contains("failed", ignoreCase = true) && !status.contains("not sent", ignoreCase = true) && !status.contains("lost", ignoreCase = true) && !status.contains("stopped", ignoreCase = true))
+            ShareTransferJourney(
+                incoming = incoming,
+                active = !paused && progress < 1f &&
+                    !status.contains("saved", ignoreCase = true) &&
+                    !status.contains("failed", ignoreCase = true) &&
+                    !status.contains("not sent", ignoreCase = true) &&
+                    !status.contains("lost", ignoreCase = true) &&
+                    !status.contains("stopped", ignoreCase = true),
+                progress = animatedProgress,
+                fileName = fileName
+            )
             ShareLiveSpeedPanel(
                 currentBytesPerSecond = currentBytesPerSecond,
                 averageBytesPerSecond = averageBytesPerSecond,
@@ -1202,47 +1212,120 @@ internal fun ShareTransferProgressCard(
 
 
 @Composable
-private fun ShareTransferFlowAnimation(incoming: Boolean, active: Boolean) {
-    if (active) {
-        val flow = rememberInfiniteTransition(label = "share-data-flow")
-        val phase by flow.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1500, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "share-data-particles"
-        )
-        ShareTransferFlowCanvas(incoming = incoming, active = true, phase = phase)
-    } else {
-        ShareTransferFlowCanvas(incoming = incoming, active = false, phase = 0f)
-    }
-}
+private fun ShareTransferJourney(
+    incoming: Boolean,
+    active: Boolean,
+    progress: Float,
+    fileName: String
+) {
+    val flow = rememberInfiniteTransition(label = "share-transfer-journey")
+    val phase by flow.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1700, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "share-transfer-flight"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(76.dp)) {
+            val w = size.width
+            val h = size.height
+            val phoneW = 34.dp.toPx()
+            val phoneH = 62.dp.toPx()
+            val phoneY = (h - phoneH) / 2f
+            val leftX = 5.dp.toPx()
+            val rightX = w - phoneW - 5.dp.toPx()
+            val midY = h / 2f
 
-@Composable
-private fun ShareTransferFlowCanvas(incoming: Boolean, active: Boolean, phase: Float) {
-    Canvas(Modifier.fillMaxWidth().height(15.dp)) {
-        val start = 7.dp.toPx()
-        val end = size.width - 7.dp.toPx()
-        val centerY = size.height / 2f
-        drawLine(
-            color = ShareMuted.copy(alpha = 0.24f),
-            start = Offset(start, centerY),
-            end = Offset(end, centerY),
-            strokeWidth = 2.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        repeat(3) { index ->
-            val step = (phase + index * 0.34f) % 1f
-            val travel = if (incoming) 1f - step else step
-            val position = if (active) start + (end - start) * travel else start + (end - start) * (index + 1) / 4f
+            // Two clear endpoints: this phone and the other phone.
+            drawRoundRect(
+                color = ShareGold.copy(alpha = 0.72f),
+                topLeft = Offset(leftX, phoneY),
+                size = Size(phoneW, phoneH),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()),
+                style = Stroke(width = 1.7.dp.toPx())
+            )
+            drawRoundRect(
+                color = ShareMint.copy(alpha = 0.78f),
+                topLeft = Offset(rightX, phoneY),
+                size = Size(phoneW, phoneH),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()),
+                style = Stroke(width = 1.7.dp.toPx())
+            )
+            drawLine(
+                color = ShareMuted.copy(alpha = 0.42f),
+                start = Offset(leftX + phoneW + 5.dp.toPx(), midY),
+                end = Offset(rightX - 5.dp.toPx(), midY),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            val travel = if (incoming) 1f - phase else phase
+            val startX = leftX + phoneW + 8.dp.toPx()
+            val endX = rightX - 8.dp.toPx()
+            val packetX = if (active) startX + (endX - startX) * travel else (startX + endX) / 2f
+            repeat(3) { index ->
+                val p = (phase + index * 0.29f) % 1f
+                val x = if (active) startX + (endX - startX) * (if (incoming) 1f - p else p) else startX + (endX - startX) * (index + 1) / 4f
+                drawCircle(
+                    color = ShareGold.copy(alpha = if (active) 0.18f + (1f - p) * 0.42f else 0.22f),
+                    radius = 3.dp.toPx(),
+                    center = Offset(x, midY)
+                )
+            }
+            // A moving file packet follows the live transfer animation. The
+            // progress meter above remains the authoritative transfer status.
             drawCircle(
-                color = ShareGold.copy(alpha = if (active) 0.35f + (1f - step) * 0.65f else 0.42f),
-                radius = 2.6f.dp.toPx(),
-                center = Offset(position, centerY)
+                color = ShareGold.copy(alpha = if (active) 0.18f else 0.08f),
+                radius = 17.dp.toPx(),
+                center = Offset(packetX, midY)
+            )
+            drawRoundRect(
+                color = ShareGold,
+                topLeft = Offset(packetX - 7.dp.toPx(), midY - 9.dp.toPx()),
+                size = Size(14.dp.toPx(), 18.dp.toPx()),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+            )
+            drawLine(
+                color = ShareMidnight,
+                start = Offset(packetX - 3.dp.toPx(), midY - 3.dp.toPx()),
+                end = Offset(packetX + 3.dp.toPx(), midY - 3.dp.toPx()),
+                strokeWidth = 1.2.dp.toPx()
+            )
+            drawLine(
+                color = ShareMidnight,
+                start = Offset(packetX - 3.dp.toPx(), midY + 1.dp.toPx()),
+                end = Offset(packetX + 3.dp.toPx(), midY + 1.dp.toPx()),
+                strokeWidth = 1.2.dp.toPx()
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(if (incoming) "Other phone" else "This phone", color = ShareMuted, fontSize = 9.sp)
+            Text(
+                when {
+                    progress >= 1f -> "Transfer check"
+                    active -> if (incoming) "File arriving" else "File on its way"
+                    else -> "Transfer paused"
+                },
+                color = ShareGold,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(if (incoming) "This phone" else "Other phone", color = ShareMuted, fontSize = 9.sp)
+        }
+        Text(
+            fileName,
+            color = ShareWhite.copy(alpha = 0.88f),
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
