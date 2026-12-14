@@ -566,7 +566,7 @@ internal object NeaRerOnlineApi {
     suspend fun roomsRealtimeCredentials(): RoomsRealtimeCredentials = withContext(Dispatchers.IO) {
         // Reuse the authenticated Rooms request path so an expired access token is
         // refreshed through the existing encrypted session store before WebSocket join.
-        roomsGet("founder_access")
+        roomsGet("my_entitlements")
         val token = sessionStore?.readSession()?.accessToken
             ?: throw IllegalStateException("Sign in to your NeaRer online account to join live room updates.")
         val base = URI(BuildConfig.NEARER_SUPABASE_URL.trim())
