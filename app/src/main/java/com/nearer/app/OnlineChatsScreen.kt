@@ -461,7 +461,7 @@ internal fun OnlineChatsScreen(
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
+                                if (message.text.isNotBlank()) Text(NeaRerFormattedMessage(message.text), color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
                                 if (message.text.isNotBlank()) {
                                     Box {
