@@ -674,7 +674,6 @@ internal fun FileCentreScreen(
     var sortMode by remember { mutableStateOf("Recent") }
     var showSortOptions by remember { mutableStateOf(false) }
     var showBasketItems by remember { mutableStateOf(false) }
-    var showReview by remember { mutableStateOf(false) }
 
     BackHandler(enabled = showBasketItems || showSortOptions) {
         when {
@@ -1570,90 +1569,14 @@ internal fun FileCentreScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { selected.clear(); showBasketItems = false },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(0.8f),
                             colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Muted)
                         ) { Text("Clear") }
                         Button(
-                            onClick = { showReview = true },
-                            enabled = selectedItems.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Review & choose where to share") }
-                    }
-                }
-            }
-        }
-        if (showReview) {
-            AlertDialog(
-                onDismissRequest = { showReview = false },
-                modifier = Modifier.fillMaxWidth(0.96f),
-                shape = RoundedCornerShape(26.dp),
-                containerColor = Color(0xFF0D1B2B),
-                titleContentColor = White,
-                textContentColor = Muted,
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Choose where to share", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Your selection is ready. Choose how you want to send it.", color = Muted, fontSize = 12.sp)
-                    }
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Surface(
-                            color = Color(0xFF172A43),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFF304761))
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("${selectedItems.size} items selected", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes }), color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        LazyColumn(
-                            modifier = Modifier.heightIn(max = 270.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            items(selectedItems, key = { it.id }) { item ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(item.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                        Text(
-                                            if (item.uri == null && (item.packageName != null || item.contactId != null)) "Size on send"
-                                            else AndroidFileCatalog.formatSize(item.sizeBytes),
-                                            color = Muted,
-                                            fontSize = 10.sp
-                                        )
-                                    }
-                                    TextButton(onClick = {
-                                        selected.remove(item.id)
-                                        notice = "${item.name} removed from your basket."
-                                    }) {
-                                        Text("Remove", color = Gold, fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
-                        enabled = selectedItems.isNotEmpty(),
-                        onClick = {
-                            showReview = false
-                            if (!connected) {
-                                notice = "Your basket is saved. Find and connect to a nearby phone to send."
-                                onFindNearby()
-                            } else if (selectedItems.isNotEmpty()) {
-                                notice = "Preparing your selected files…"
-                                scope.launch {
+                            onClick = {
+                                notice = if (connected) "Preparing files for nearby NeaRer…" else "No NeaRer phone is connected yet. Find a nearby phone, then send your selection."
+                                if (!connected) onFindNearby()
+                                else scope.launch {
                                     runCatching {
                                         withContext(Dispatchers.IO) {
                                             val contactItems = selectedItems.filter { it.contactId != null }
@@ -1662,52 +1585,29 @@ internal fun FileCentreScreen(
                                                 if (item.packageName == null || item.uri != null) item
                                                 else AndroidFileCatalog.exportAppBundle(context, item)
                                             }
-                                            val contactBundle = if (contactItems.isNotEmpty()) {
-                                                AndroidFileCatalog.exportContactsBundle(context, contactItems)
-                                            } else null
+                                            val contactBundle = if (contactItems.isNotEmpty()) AndroidFileCatalog.exportContactsBundle(context, contactItems) else null
                                             preparedFiles + listOfNotNull(contactBundle)
                                         }
                                     }.onSuccess { prepared ->
                                         val uris = prepared.mapNotNull { it.uri }.distinct()
                                         if (uris.isNotEmpty()) {
-                                            // Only show a real preview when it belongs to the first queued
-                                            // item; never display a later photo as if it were another file.
-                                            val firstPrepared = prepared.firstOrNull { it.uri != null }
-                                            val previewUri = firstPrepared
-                                                ?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }
-                                                ?.uri
-                                            onSendFilesWithPreview(uris, previewUri)
-                                            notice = "Your send request is ready. Check the transfer status."
-                                        } else {
-                                            notice = "NeaRer could not prepare the selected items. Check access and try again."
-                                        }
+                                            val first = prepared.firstOrNull { it.uri != null }
+                                            val preview = first?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }?.uri
+                                            onSendFilesWithPreview(uris, preview)
+                                            notice = "Sending to nearby NeaRer."
+                                        } else notice = "No shareable files were prepared. Check file access and try again."
                                     }.onFailure { error ->
-                                        notice = "Could not prepare everything: ${error.localizedMessage ?: "check access and try again"}"
+                                        notice = "Could not prepare the files: ${error.localizedMessage ?: "check access and try again"}"
                                     }
                                 }
-                            }
-                        }
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(if (connected) "Send to nearby NeaRer" else "Connect to a nearby phone", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(if (connected) "Transfer directly to your connected person" else "Find someone nearby before sending", fontSize = 10.sp)
-                        }
-                    }
-                },
-                dismissButton = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("OR SHARE USING OTHER APPS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Button(
+                            },
                             enabled = selectedItems.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = White),
+                            modifier = Modifier.weight(1.15f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B68), contentColor = White)
+                        ) { Text("Nearby NeaRer", fontSize = 11.sp) }
+                        Button(
                             onClick = {
-                                showReview = false
-                                notice = "Preparing files for your other apps…"
+                                notice = "Preparing your files for sharing…"
                                 scope.launch {
                                     runCatching {
                                         withContext(Dispatchers.IO) {
@@ -1717,21 +1617,16 @@ internal fun FileCentreScreen(
                                                 if (item.packageName == null || item.uri != null) item
                                                 else AndroidFileCatalog.exportAppBundle(context, item)
                                             }
-                                            val contactBundle = if (contactItems.isNotEmpty()) {
-                                                AndroidFileCatalog.exportContactsBundle(context, contactItems)
-                                            } else null
+                                            val contactBundle = if (contactItems.isNotEmpty()) AndroidFileCatalog.exportContactsBundle(context, contactItems) else null
                                             preparedFiles + listOfNotNull(contactBundle)
                                         }
                                     }.onSuccess { prepared ->
                                         val uris = prepared.mapNotNull { it.uri }.distinct()
                                         if (uris.isEmpty()) {
-                                            notice = "NeaRer could not prepare those files for sharing."
+                                            notice = "No shareable files were prepared. Check access and try again."
                                         } else {
                                             runCatching {
-                                                // Use ACTION_SEND for one item: several Android targets do not
-                                                // accept EXTRA_STREAM as a list when only one file is selected.
-                                                // Use ACTION_SEND_MULTIPLE only for a real multi-file selection.
-                                                val shareIntent = (if (uris.size == 1) {
+                                                val intent = (if (uris.size == 1) {
                                                     Intent(Intent.ACTION_SEND).apply {
                                                         type = context.contentResolver.getType(uris.first()) ?: "*/*"
                                                         putExtra(Intent.EXTRA_STREAM, uris.first())
@@ -1747,29 +1642,22 @@ internal fun FileCentreScreen(
                                                         uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
                                                     }
                                                 }
-                                                context.startActivity(Intent.createChooser(shareIntent, "Share files with"))
-                                                notice = "Choose an app to share your selected files."
+                                                context.startActivity(Intent.createChooser(intent, "Send files with"))
+                                                notice = "Choose WhatsApp, Bluetooth, Quick Share or any available app."
                                             }.onFailure { error ->
-                                                notice = "Could not open the Android sharing menu: ${error.localizedMessage ?: "try again"}"
+                                                notice = "Could not open sharing options: ${error.localizedMessage ?: "try again"}"
                                             }
                                         }
                                     }.onFailure { error ->
-                                        notice = "Could not prepare the selected files: ${error.localizedMessage ?: "check access"}"
+                                        notice = "Could not prepare the files: ${error.localizedMessage ?: "check access"}"
                                     }
                                 }
-                            }
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Share outside NeaRer", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text("WhatsApp, Telegram, Bluetooth, Quick Share and more", color = Color(0xFFB8C6D8), fontSize = 10.sp)
-                            }
-                        }
-                        TextButton(onClick = { showReview = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                            Text("Back to files", color = Mint, fontWeight = FontWeight.SemiBold)
-                        }
+                            },
+                            enabled = selectedItems.isNotEmpty(),
+                            modifier = Modifier.weight(1.5f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                        ) { Text("Send anywhere", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
-                }
-            )
         }
     }
 }
