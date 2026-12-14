@@ -1106,22 +1106,57 @@ internal fun FileCentreScreen(
         TextButton(onClick = onBackToShareHome) {
             Text("← Back to Share home", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
         }
-        Surface(modifier = Modifier.fillMaxWidth(), color = Midnight, shape = RoundedCornerShape(22.dp)) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Midnight,
+            shape = RoundedCornerShape(26.dp),
+            border = BorderStroke(1.dp, Gold.copy(alpha = 0.16f))
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Choose files", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Showing ${visible.size.coerceAtMost(displayLimit)} of ${visible.size} • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("YOUR PHONE LIBRARY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+                        Text("Choose what to share", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Browse photos, videos, music, apps and documents.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                    Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(items.size.toString(), color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("FOUND", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
+                    }
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    TextButton(
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f), shape = RoundedCornerShape(50)) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (loading) Gold else Mint))
+                            Text(if (loading) "Scanning your phone…" else "Library ready", color = if (loading) Gold else Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Text("${visible.size.coerceAtMost(displayLimit)} of ${visible.size} shown", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    Text("${selectedItems.size} selected", color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Panel)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
                         onClick = { if (!loading) refreshRequested++ },
-                        enabled = !loading
+                        enabled = !loading,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text(if (loading) "Scanning…" else "↻ Scan phone again", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    Surface(
+                        color = Panel,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
                     ) {
-                        Text(if (loading) "Refreshing…" else "↻ Refresh files", color = Gold, fontSize = 10.sp)
+                        Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.Center) {
+                            Text("FAST BROWSING", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                            Text("Select files below", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
