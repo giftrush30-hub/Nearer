@@ -1220,6 +1220,11 @@ internal fun FileCentreScreen(
             }
         }
         if (activeTransferName.isNotBlank()) {
+            ShareTransferJourneyVisual(
+                fileName = activeTransferName,
+                progress = transferProgress,
+                incoming = transferIsIncoming
+            )
             ShareTransferProgressCard(
                 fileName = activeTransferName,
                 previewUri = transferPreviewUri,
