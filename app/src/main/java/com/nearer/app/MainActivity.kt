@@ -1380,6 +1380,8 @@ class MainActivity : ComponentActivity() {
                     canPauseOutgoingTransfer = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()?.let { nearbyTransport?.canPauseOutgoingHyperTransfer(it) } == true,
                     canResumeOutgoingTransfer = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()?.let { nearbyTransport?.canResumeOutgoingHyperTransfer(it) } == true,
                     activeOutgoingFileName = activeOutgoingFileName,
+                    activeOutgoingPreviewUri = activeOutgoingPreviewUri,
+                    onSetOutgoingPreviewUri = { activeOutgoingPreviewUri = it },
                     onPauseOutgoingTransfer = {
                         val payloadId = outgoingTransferId?.substringAfter("nearby:")?.toLongOrNull()
                         if (payloadId != null && transferGateway?.pause(payloadId) == true) outgoingTransferPaused = true
@@ -4851,6 +4853,11 @@ class MainActivity : ComponentActivity() {
     private fun startNextNearbyQueuedFile() {
         if (nearbyQueueRestorePending || outgoingTransferId != null || nearbyQueueMetadataLookupPending) return
         val uri = currentNearbyQueuedFile ?: pendingNearbyFileQueue.pollFirst()?.also { currentNearbyQueuedFile = it }
+        // Keep the transfer illustration tied to the exact queue item now being offered.
+        activeOutgoingPreviewUri = uri?.takeIf { queuedUri ->
+            val mime = contentResolver.getType(queuedUri).orEmpty()
+            mime.startsWith("image/") || mime.startsWith("video/")
+        }
         if (uri == null) {
             val total = nearbyQueueTotal
             val completed = nearbyQueueCompleted
@@ -5620,6 +5627,8 @@ private fun NeaRerHome(
     canPauseOutgoingTransfer: Boolean,
     canResumeOutgoingTransfer: Boolean,
     activeOutgoingFileName: String,
+    activeOutgoingPreviewUri: Uri?,
+    onSetOutgoingPreviewUri: (Uri?) -> Unit,
     onPauseOutgoingTransfer: () -> Unit,
     onResumeOutgoingTransfer: () -> Unit,
     incomingTransferName: String?,
@@ -5651,8 +5660,6 @@ private fun NeaRerHome(
     onConnect: (WifiP2pDevice) -> Unit
 ) {
     val context = LocalContext.current
-    // This state belongs to the Share screen composable; Activity-owned state is not in scope here.
-    var activeOutgoingPreviewUri by remember { mutableStateOf<Uri?>(null) }
     fun formatLiveRate(bytesPerSecond: Long): String {
         val rate = bytesPerSecond.coerceAtLeast(0L)
         return when {
@@ -6387,7 +6394,7 @@ private fun NeaRerHome(
                         initialCategory = requestedShareCategory,
                         onSendFiles = onSendFiles,
                         onSendFilesWithPreview = { uris, previewUri ->
-                            activeOutgoingPreviewUri = previewUri
+                            onSetOutgoingPreviewUri(previewUri)
                             onSendFiles(uris)
                         },
                         onFindNearby = { selectedTab = "People"; onFindNearby() },
