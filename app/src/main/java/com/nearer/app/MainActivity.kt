@@ -181,22 +181,6 @@ private fun StartupCrashRecoveryScreen(
     }
 }
 
-@androidx.media3.common.util.UnstableApi
-@androidx.media3.common.util.ExperimentalApi
-@Composable
-private fun StudioWorkspaceEntry(onBack: () -> Unit) {
-    StudioWorkspaceScreen(onBack = onBack)
-}
-
-@androidx.media3.common.util.UnstableApi
-@androidx.media3.common.util.ExperimentalApi
-@Composable
-private fun MoviesWorkspaceEntry(onBack: () -> Unit) {
-    MoviesWorkspaceScreen(onBack = onBack)
-}
-
-@androidx.media3.common.util.UnstableApi
-@androidx.media3.common.util.ExperimentalApi
 class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var nearbyTransport: NearbyConnectionsTransport? = null
@@ -1107,9 +1091,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // AndroidX lint does not carry Media3 opt-in markers through these nested Compose call sites.
-    // Keep this suppression on the entry point rather than broadening it to the whole Activity.
-    @android.annotation.SuppressLint("UnsafeOptInUsageError")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         captureExternalShareIntent(intent)
@@ -5567,10 +5548,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(
-    androidx.media3.common.util.UnstableApi::class,
-    androidx.media3.common.util.ExperimentalApi::class
-)
 @androidx.compose.runtime.Composable
 private fun NeaRerHome(
     status: String,
@@ -6901,46 +6878,9 @@ private fun NeaRerHome(
                 }
             }
 
-            if (selectedTab == "Wallet") {
-                WalletComingSoonScreen(onBack = { returnToPreviousDepartment() })
-            }
-            if (selectedTab == "Scanner") {
-                ScannerWorkspaceScreen(onBack = { returnToPreviousDepartment() })
-            }
-            if (selectedTab == "Studio") {
-                StudioWorkspaceEntry(onBack = { returnToPreviousDepartment() })
-            }
-            if (selectedTab == "Academy") {
-                NeaRerComingSoonScreen(
-                    title = "NeaRer Academy",
-                    subtitle = "Learn skills you can use in real life.",
-                    description = "A future learning space for practical courses, guided lessons and personal growth. Academy will connect learning with hands-on practice in NeaRer Studio.",
-                    highlights = listOf("Practical courses and short lessons", "Guided learning paths and progress", "Skills you can practise in Studio"),
-                    onBack = { returnToPreviousDepartment() }
-                )
-            }
-            if (selectedTab == "Library") {
-                LibraryWorkspaceScreen(onBack = { returnToPreviousDepartment() })
-            }
             if (selectedTab == "Community") {
                 SocialWorkspaceScreen(onlineMode = onlineMode, onBack = { returnToPreviousDepartment() })
             }
-            if (selectedTab == "Business Center") {
-                NeaRerComingSoonScreen(
-                    title = "NeaRer Business Center",
-                    subtitle = "Give your business room to grow.",
-                    description = "A future home for business profiles, products, services and customer connections. The full business experience is being prepared.",
-                    highlights = listOf("Business profiles and storefronts", "Products, services and promotions", "Customer discovery and enquiries"),
-                    onBack = { returnToPreviousDepartment() }
-                )
-            }
-            if (selectedTab == "Movies") {
-                MoviesWorkspaceEntry(onBack = { returnToPreviousDepartment() })
-            }
-            if (selectedTab == "File Hub") {
-                FileHubWorkspaceScreen(onBack = { returnToPreviousDepartment() })
-            }
-
             if (selectedTab == "Backup & Restore") {
                 NeaRerBackupRestoreScreen(onBack = { returnToPreviousDepartment() }, onRestoreCompleted = onChatBackupRestored)
             }
@@ -6963,27 +6903,11 @@ private fun NeaRerHome(
                         Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
                             "Games & Communities" to "Join a group or play with friends",
-                            "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
-                            "Studio" to "Make videos, photos and sounds",
-                            "Academy" to "Coming Soon · practical learning and guided courses",
-                            "Library" to "Read books, listen and learn",
-                            "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
-                            "Movies" to "Watch videos saved on your phone",
-                            "File Hub" to "Find and organise your files",
-                            "Scanner" to "Check, capture and explore with offline tools",
                             "Backup & Restore" to "Save or restore your encrypted chat history"
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
                                     "Games & Communities" -> selectedTab = "Games"
-                                    "Wallet" -> selectedTab = "Wallet"
-                                    "Studio" -> selectedTab = "Studio"
-                                    "Academy" -> selectedTab = "Academy"
-                                    "Library" -> selectedTab = "Library"
-                                    "Business Center" -> selectedTab = "Business Center"
-                                    "Movies" -> selectedTab = "Movies"
-                                    "File Hub" -> selectedTab = "File Hub"
-                                    "Scanner" -> selectedTab = "Scanner"
                                     "Backup & Restore" -> selectedTab = "Backup & Restore"
                                 }
                             }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -6991,7 +6915,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner" || space.first == "Backup & Restore"
+                                val isAvailable = space.first == "Games & Communities" || space.first == "Backup & Restore"
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
