@@ -5651,6 +5651,8 @@ private fun NeaRerHome(
     onConnect: (WifiP2pDevice) -> Unit
 ) {
     val context = LocalContext.current
+    // This state belongs to the Share screen composable; Activity-owned state is not in scope here.
+    var activeOutgoingPreviewUri by remember { mutableStateOf<Uri?>(null) }
     fun formatLiveRate(bytesPerSecond: Long): String {
         val rate = bytesPerSecond.coerceAtLeast(0L)
         return when {
