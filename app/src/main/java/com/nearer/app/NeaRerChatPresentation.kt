@@ -148,6 +148,7 @@ internal fun NeaRerChatConversationHeader(
     title: String,
     subtitle: String,
     avatarLabel: String,
+    avatarId: String? = null,
     subtitleColor: Color = NeaRerPalette.TextMuted,
     onBack: (() -> Unit)? = null,
     trailingContent: @Composable RowScope.() -> Unit = {}
@@ -170,19 +171,23 @@ internal fun NeaRerChatConversationHeader(
             }
         }
         Box(modifier = Modifier.size(48.dp)) {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xFF344B6B),
-                border = BorderStroke(1.5.dp, NeaRerPalette.Gold.copy(alpha = 0.38f)),
-                modifier = Modifier.size(46.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        avatarLabel.trim().firstOrNull()?.uppercase() ?: "N",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+            if (!avatarId.isNullOrBlank()) {
+                ChatsProfileAvatar(avatarId, null, Modifier.size(46.dp))
+            } else {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF344B6B),
+                    border = BorderStroke(1.5.dp, NeaRerPalette.Gold.copy(alpha = 0.38f)),
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            avatarLabel.trim().firstOrNull()?.uppercase() ?: "N",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }
