@@ -973,7 +973,8 @@ private fun PremiumChatsInboxScreen(
                     ?: "NeaRer ${id.takeLast(4)}"
                 Surface(
                     color = Color(0xFF19283E),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(21.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55A7FF).copy(alpha = 0.16f)),
                     modifier = Modifier.fillMaxWidth().clickable {
                         markConversationRead(id)
                         onSelectConversation(id)
@@ -984,7 +985,12 @@ private fun PremiumChatsInboxScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        Surface(color = Color(0xFF344B6B), shape = CircleShape, modifier = Modifier.size(54.dp)) {
+                        Surface(
+                            color = Color(0xFF55A7FF).copy(alpha = 0.14f),
+                            shape = CircleShape,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55A7FF).copy(alpha = 0.28f)),
+                            modifier = Modifier.size(54.dp)
+                        ) {
                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                                 Text(displayName.take(1).uppercase(), color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                             }
