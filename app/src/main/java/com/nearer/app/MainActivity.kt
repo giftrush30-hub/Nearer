@@ -6376,13 +6376,16 @@ private fun NeaRerHome(
                         chatNotice.substringAfter("Received and saved: ").substringBefore(". Tap it below").trim()
                     chatNotice.startsWith("Received an app bundle: ") ->
                         chatNotice.substringAfter("Received an app bundle: ").substringBefore(". Review it").trim()
-                    groupShareProgress.isEmpty() && NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion(chatNotice) ->
-                        chatNotice.substringAfter(":").trim()
+                    groupShareProgress.isEmpty() ->
+                        NearbyTransferStatusPolicy.outgoingCompletionFileName(chatNotice).orEmpty()
                     else -> ""
                 }
                 val completedShareTransferIncoming =
                     chatNotice.startsWith("Received and saved: ") ||
                         chatNotice.startsWith("Received an app bundle: ")
+                val outgoingShareTransferSentUnverified =
+                    completedShareTransferName.isNotBlank() && !completedShareTransferIncoming &&
+                        NearbyTransferStatusPolicy.isTransportOnlyOutgoingCompletion(chatNotice)
                 if (shareSection != "Files") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
                     Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -6440,7 +6443,8 @@ private fun NeaRerHome(
                         },
                         transferStatus = chatNotice,
                         transferIsIncoming = if (completedShareTransferName.isNotBlank()) completedShareTransferIncoming else outgoingTransferId == null,
-                        transferCompleted = completedShareTransferName.isNotBlank(),
+                        transferCompleted = completedShareTransferName.isNotBlank() && !outgoingShareTransferSentUnverified,
+                        transferSentUnverified = outgoingShareTransferSentUnverified,
                         transferCurrentBytes = if (outgoingTransferId == null && (completedShareTransferName.isBlank() || completedShareTransferIncoming)) incomingTransferredBytes else outgoingTransferredBytes,
                         transferTotalBytes = if (outgoingTransferId == null && (completedShareTransferName.isBlank() || completedShareTransferIncoming)) incomingTotalBytes else outgoingTotalBytes,
                         transferCurrentRate = if (outgoingTransferId == null && (completedShareTransferName.isBlank() || completedShareTransferIncoming)) incomingRateBytesPerSecond else outgoingRateBytesPerSecond,
