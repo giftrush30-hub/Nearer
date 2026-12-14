@@ -1206,6 +1206,9 @@ class MainActivity : ComponentActivity() {
                     statusMessage = "NeaRer opened, but some saved local data could not be restored."
                 }
             }
+            traceStartupSection("NeaRer.restorePeerProfilePhotos") {
+                runCatching { restorePeerProfilePhotos() }
+            }
             traceStartupSection("NeaRer.restoreTransferHistory") {
                 runCatching { restoreNearbyTransferHistory() }
             }
@@ -2354,6 +2357,18 @@ class MainActivity : ComponentActivity() {
             chatReady = false
         }
         if (Looper.myLooper() == Looper.getMainLooper()) resetUi() else runOnUiThread { resetUi() }
+    }
+
+    private fun restorePeerProfilePhotos() {
+        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        val ids = preferences.getStringSet("chat_peer_profile_ids", emptySet()).orEmpty()
+        ids.forEach { rawId ->
+            val peerId = NeaRerIdentity.normalize(rawId) ?: return@forEach
+            val photo = File(File(filesDir, "peer_profiles"), "$peerId.jpg")
+            if (photo.isFile && photo.length() in 4..2_100) {
+                peerProfilePhotoPaths[peerId] = photo.absolutePath
+            }
+        }
     }
 
     private fun restoreLocalData() {
