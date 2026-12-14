@@ -16,6 +16,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +58,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
@@ -598,7 +601,6 @@ internal fun FileCentreScreen(
         mutableStateOf(initialCategory in secondaryCategories)
     }
     var search by remember { mutableStateOf("") }
-    var gridMode by remember { mutableStateOf(true) }
     // Keep composition and thumbnail work bounded for very large phone libraries.
     var displayLimit by remember { mutableStateOf(60) }
     var sortMode by remember { mutableStateOf("Recent") }
@@ -949,7 +951,7 @@ internal fun FileCentreScreen(
         initialCatalogReady = true
     }
 
-    LaunchedEffect(category, search, sortMode, gridMode) { displayLimit = 60 }
+    LaunchedEffect(category, search, sortMode) { displayLimit = 60 }
 
     // A deliberate refresh is available after the user adds files, changes
     // Android media access, or returns to Share after moving files on the phone.
@@ -1062,29 +1064,6 @@ internal fun FileCentreScreen(
                     Text("Showing ${visible.size.coerceAtMost(displayLimit)} of ${visible.size} • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(Panel)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        listOf(true to "▦ Grid", false to "☷ List").forEach { (isGrid, label) ->
-                            Surface(
-                                modifier = Modifier.clickable { gridMode = isGrid },
-                                color = if (gridMode == isGrid) Color(0xFF314967) else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(
-                                    label,
-                                    color = if (gridMode == isGrid) Gold else Muted,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
-                                )
-                            }
-                        }
-                    }
                     TextButton(
                         onClick = { if (!loading) refreshRequested++ },
                         enabled = !loading
@@ -1309,7 +1288,7 @@ internal fun FileCentreScreen(
             Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 220.dp), contentAlignment = Alignment.Center) {
                 Text(if (search.isBlank()) "Nothing found in this category yet." else "No matches. Try another search.", color = Muted)
             }
-        } else if (gridMode) {
+        } else {
             // The parent File Centre column is the sole vertical scroll owner.
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1353,33 +1332,6 @@ internal fun FileCentreScreen(
                             }
                         }
                     }
-                }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                visible.take(displayLimit).forEach { item ->
-                    FileCentreRow(
-                        item = item,
-                        selected = item.id in selected,
-                        favourite = item.id in favouriteIds,
-                        onToggleFavourite = { toggleFavourite(item.id) },
-                        context = context,
-                        onClick = {
-                            if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
-                                if (item.id in selected) {
-                                    selected.remove(item.id)
-                                    notice = "${item.name} removed from your basket."
-                                } else {
-                                    selected.add(item.id)
-                                    markRecent(item.id)
-                                    notice = "${item.name} added. Its app files will be prepared when you send."
-                                }
-                            } else if (item.uri != null || item.contactId != null) {
-                                markRecent(item.id)
-                                if (item.id in selected) selected.remove(item.id) else selected.add(item.id)
-                            }
-                        }
-                    )
                 }
             }
         }
@@ -1728,11 +1680,26 @@ private fun FileCentreTile(
     context: Context,
     onClick: () -> Unit
 ) {
+    val selectionScale by animateFloatAsState(
+        targetValue = if (selected) 1.018f else 1f,
+        label = "file-tile-selection-scale"
+    )
+    val tileColor by animateColorAsState(
+        targetValue = if (selected) Color(0xFF203D3C) else Color(0xFF142238),
+        label = "file-tile-selection-color"
+    )
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (selected) 0.92f else 0.22f,
+        label = "file-tile-selection-border"
+    )
     Surface(
-        color = if (selected) Color(0xFF203D3C) else Color(0xFF142238),
+        color = tileColor,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, if (selected) Gold.copy(alpha = 0.85f) else Color(0xFF2A3B52)),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+        border = BorderStroke(1.dp, if (selected) Gold.copy(alpha = borderAlpha) else Color(0xFF2A3B52)),
+        modifier = Modifier.fillMaxWidth().graphicsLayer {
+            scaleX = selectionScale
+            scaleY = selectionScale
+        }.clickable(onClick = onClick)
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (item.packageName != null) {
@@ -1746,7 +1713,7 @@ private fun FileCentreTile(
                         bmp.asImageBitmap()
                     }
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(108.dp),
+                        modifier = Modifier.fillMaxWidth().height(120.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF101A2B)) {
@@ -1768,7 +1735,7 @@ private fun FileCentreTile(
                     Image(
                         thumbnail!!,
                         contentDescription = item.name,
-                        modifier = Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
@@ -1836,7 +1803,7 @@ private fun FileTypePreview(label: String) {
     Surface(
         color = Color(0xFF101A2B),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(108.dp)
+        modifier = Modifier.fillMaxWidth().height(120.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
