@@ -6864,7 +6864,7 @@ private fun NeaRerHome(
                         }
                         selectedNearbyProfilePeerId?.let { peerId ->
                             val nearbyProfile = nearbyMemberProfiles[peerId]
-                            AlertDialog(
+                            androidx.compose.material3.AlertDialog(
                                 onDismissRequest = { selectedNearbyProfilePeerId = null },
                                 title = { Text("Nearby member", color = White, fontWeight = FontWeight.ExtraBold) },
                                 text = {
@@ -6882,7 +6882,7 @@ private fun NeaRerHome(
                                         )
                                         if (nearbyProfile == null) {
                                             Text("Getting this member's profile over the secure nearby connection…", color = Muted, fontSize = 12.sp)
-                                            TextButton(onClick = {
+                                            androidx.compose.material3.TextButton(onClick = {
                                                 val endpoint = hybridPeerStableIds.entries.firstOrNull { it.value == peerId }?.key
                                                 if (endpoint != null) nearbyTransport?.requestNearbyProfile(endpoint)
                                             }) { Text("Try again", color = Gold) }
@@ -6902,7 +6902,7 @@ private fun NeaRerHome(
                                     }
                                 },
                                 confirmButton = {
-                                    TextButton(onClick = { selectedNearbyProfilePeerId = null }) {
+                                    androidx.compose.material3.TextButton(onClick = { selectedNearbyProfilePeerId = null }) {
                                         Text("Close", color = Gold)
                                     }
                                 }
