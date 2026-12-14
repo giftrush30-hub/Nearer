@@ -252,9 +252,10 @@ internal object NeaRerOnlineApi {
      * Uploads the locally compressed owner photo through the existing authenticated
      * NeaRer account endpoint. The app never writes directly to Supabase Storage.
      */
-    suspend fun uploadMyProfilePhoto(photoPath: String): String = withContext(Dispatchers.IO) {
-        val session = sessionStore?.readSession()
-            ?: throw IllegalStateException("Sign in to your NeaRer account to sync your profile photo.")
+    suspend fun uploadMyProfilePhoto(accessToken: String, photoPath: String): String = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank()) {
+            "Sign in to your NeaRer account to sync your profile photo."
+        }
         val file = File(photoPath)
         require(file.isFile && file.length() in 1..(5L * 1024L * 1024L)) {
             "Choose a profile photo smaller than 5 MB."
@@ -268,7 +269,7 @@ internal object NeaRerOnlineApi {
                 .put("photoBase64", "data:image/jpeg;base64,$encoded")
                 .put("mimeType", "image/jpeg")
                 .put("fileName", "nearer-profile.jpg"),
-            session.accessToken
+            accessToken
         )
         response.optString("profilePhotoUrl")
             .takeIf { it.startsWith("https://") }
