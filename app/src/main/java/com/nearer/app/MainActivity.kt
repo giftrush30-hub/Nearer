@@ -6376,10 +6376,8 @@ private fun NeaRerHome(
                         chatNotice.substringAfter("Received and saved: ").substringBefore(". Tap it below").trim()
                     chatNotice.startsWith("Received an app bundle: ") ->
                         chatNotice.substringAfter("Received an app bundle: ").substringBefore(". Review it").trim()
-                    chatNotice.startsWith("File sent to the nearby phone and verified: ") ->
-                        chatNotice.substringAfter("File sent to the nearby phone and verified: ").trim()
-                    chatNotice.startsWith("Verified and saved on the recipient's phone: ") ->
-                        chatNotice.substringAfter("Verified and saved on the recipient's phone: ").trim()
+                    NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion(chatNotice) ->
+                        chatNotice.substringAfter(":").trim()
                     else -> ""
                 }
                 val completedShareTransferIncoming =
