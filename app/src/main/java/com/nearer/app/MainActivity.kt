@@ -154,7 +154,9 @@ private data class InitialPreferences(
     val displayName: String,
     val onboardingComplete: Boolean,
     val profileAvatarId: String,
-    val profilePhotoPath: String?
+    val profilePhotoPath: String?,
+    val nearbyProfileBio: String,
+    val nearbyProfileBioVisible: Boolean
 )
 
 @Composable
@@ -938,6 +940,8 @@ class MainActivity : ComponentActivity() {
     private var profileSaveInProgress = false
     private var profileAvatarId by mutableStateOf("orbit")
     private var profilePhotoPath by mutableStateOf<String?>(null)
+    private var nearbyProfileBio by mutableStateOf("")
+    private var nearbyProfileBioVisible by mutableStateOf(false)
     private val nearbyMemberProfiles = mutableStateMapOf<String, NearbyProfileExchangeCodec.Response>()
     private var hybridSearching by mutableStateOf(false)
     private var pendingHybridEndpoint: String? = null
@@ -1137,7 +1141,9 @@ class MainActivity : ComponentActivity() {
                                 ?.take(24)?.ifBlank { "NeaRer User" } ?: "NeaRer User",
                             onboardingComplete = preferences.getBoolean("onboarding_complete", false),
                             profileAvatarId = preferences.getString("profile_avatar_id", "orbit") ?: "orbit",
-                            profilePhotoPath = preferences.getString("profile_photo_path", null)
+                            profilePhotoPath = preferences.getString("profile_photo_path", null),
+                            nearbyProfileBio = preferences.getString("nearby_profile_bio", "").orEmpty().take(240),
+                            nearbyProfileBioVisible = preferences.getBoolean("nearby_profile_bio_visible", false)
                         )
                         initial to null
                     }
@@ -1171,6 +1177,8 @@ class MainActivity : ComponentActivity() {
             onboardingComplete = initial.onboardingComplete
             profileAvatarId = initial.profileAvatarId
             profilePhotoPath = initial.profilePhotoPath
+            nearbyProfileBio = initial.nearbyProfileBio
+            nearbyProfileBioVisible = initial.nearbyProfileBioVisible
             runCatching { nearbyTransport?.setDisplayName(displayName) }
 
             traceStartupSection("NeaRer.restoreLocalData") {
@@ -1402,6 +1410,18 @@ class MainActivity : ComponentActivity() {
                     displayName = displayName,
                     profileAvatarId = profileAvatarId,
                     profilePhotoPath = profilePhotoPath,
+                    nearbyProfileBio = nearbyProfileBio,
+                    nearbyProfileBioVisible = nearbyProfileBioVisible,
+                    onSaveNearbyProfile = { bio, visible ->
+                        val cleanBio = bio.trim().replace(Regex("[\\r\\n]"), " ").take(240)
+                        getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+                            .putString("nearby_profile_bio", cleanBio)
+                            .putBoolean("nearby_profile_bio_visible", visible)
+                            .apply()
+                        nearbyProfileBio = cleanBio
+                        nearbyProfileBioVisible = visible
+                        statusMessage = "Your Nearby profile privacy settings have been saved."
+                    },
                     onSaveProfile = ::saveProfileEdits,
                     nearbyIdentityId = localNeaRerIdentityId(),
                     ultraSpeedMode = ultraSpeedMode,
@@ -5675,6 +5695,9 @@ private fun NeaRerHome(
     displayName: String,
     profileAvatarId: String,
     profilePhotoPath: String?,
+    nearbyProfileBio: String,
+    nearbyProfileBioVisible: Boolean,
+    onSaveNearbyProfile: (String, Boolean) -> Unit,
     onSaveProfile: (String, String, Uri?, Boolean) -> Unit,
     nearbyIdentityId: String,
     ultraSpeedMode: Boolean,
@@ -7089,6 +7112,36 @@ private fun NeaRerHome(
                         Text("YOUR NEARER", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         Text("Everything closer, even without mobile data.", color = White, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Your nearby identity and direct connections stay on this phone. NeaRer’s core nearby chat and file sharing are designed to work without mobile data.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
+                var nearbyBioDraft by remember(nearbyProfileBio) { mutableStateOf(nearbyProfileBio) }
+                var shareNearbyBio by remember(nearbyProfileBioVisible) { mutableStateOf(nearbyProfileBioVisible) }
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("NEARBY PROFILE PRIVACY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Choose what an authenticated nearby connection can see on your profile. Your bio stays private unless you turn sharing on.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        OutlinedTextField(
+                            value = nearbyBioDraft,
+                            onValueChange = { nearbyBioDraft = it.take(240) },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 4,
+                            label = { Text("Your profile bio (240 characters)") },
+                            placeholder = { Text("A little about you…") }
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Share my bio Nearby", color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(if (shareNearbyBio) "Visible to securely connected NeaRer members" else "Private · only visible on this phone", color = Muted, fontSize = 11.sp)
+                            }
+                            Switch(checked = shareNearbyBio, onCheckedChange = { shareNearbyBio = it })
+                        }
+                        Button(
+                            onClick = { onSaveNearbyProfile(nearbyBioDraft, shareNearbyBio) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                        ) { Text("Save Nearby profile privacy", fontWeight = FontWeight.Bold) }
+                        Text("Profile photo sharing and download permissions are not enabled yet. Your photo remains private Nearby.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
