@@ -2,6 +2,7 @@ package com.nearer.app
 
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -45,6 +46,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -255,6 +259,7 @@ internal fun NeaRerChatsProfileDialog(
     onCopyId: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var showPhotoViewer by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Your profile", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.ExtraBold) },
@@ -265,7 +270,10 @@ internal fun NeaRerChatsProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Spacer(Modifier.height(4.dp))
-                ChatsProfileAvatar(avatarId, photoPath, Modifier.size(104.dp))
+                ChatsProfileAvatar(avatarId, photoPath, Modifier.size(104.dp).clickable(enabled = photoPath != null) { showPhotoViewer = true })
+                if (photoPath != null) {
+                    Text("Tap your photo to view it full screen.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                }
                 Text(displayName, color = NeaRerPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Text("NEARER MEMBER", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
                 Surface(
@@ -293,6 +301,96 @@ internal fun NeaRerChatsProfileDialog(
             }
         }
     )
+    if (showPhotoViewer && photoPath != null) {
+        NeaRerProfilePhotoViewer(
+            photoPath = photoPath,
+            onDismiss = { showPhotoViewer = false }
+        )
+    }
+}
+
+@Composable
+private fun NeaRerProfilePhotoViewer(
+    photoPath: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var photo by remember(photoPath) { mutableStateOf<ImageBitmap?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val savePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { destination ->
+        if (destination != null) {
+            saving = true
+            val savedPath = photoPath
+            androidx.compose.runtime.LaunchedEffect(destination) { }
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val source = java.io.File(savedPath)
+                        context.contentResolver.openOutputStream(destination, "w")?.use { output ->
+                            source.inputStream().use { input -> input.copyTo(output) }
+                        } ?: error("Could not open the selected save location.")
+                    }.isSuccess
+                }
+                saving = false
+                Toast.makeText(
+                    context,
+                    if (saved) "Profile photo saved to your phone." else "Could not save this photo. Please try again.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+    LaunchedEffect(photoPath) {
+        photo = withContext(Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(photoPath)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF080B12)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
+                }
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (photo != null) {
+                        Image(
+                            bitmap = photo!!,
+                            contentDescription = "Full-size profile photo",
+                            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                            contentScale = ContentScale.Fit
+                        )
+                    } else {
+                        Text("Photo unavailable", color = Color.White)
+                    }
+                }
+                Button(
+                    onClick = { savePicker.launch("NeaRer-profile-photo.jpg") },
+                    enabled = photo != null && !saving,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NeaRerPalette.Gold,
+                        contentColor = NeaRerPalette.Midnight
+                    )
+                ) {
+                    Text(if (saving) "Saving…" else "Save photo to phone", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
 }
 
 @Composable
