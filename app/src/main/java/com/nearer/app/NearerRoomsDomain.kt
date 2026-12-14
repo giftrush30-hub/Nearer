@@ -2,54 +2,18 @@ package com.nearer.app
 
 /**
  * Product and authorization vocabulary for NeaRer Rooms.
- *
- * This module deliberately contains no network or persistence code. Keeping room
- * rules pure makes them testable before any backend or live-media integration.
+ * Pure Kotlin: no network or persistence dependencies, so rules stay testable.
  */
-internal enum class NearerRoomKind {
-    PLATFORM_COMMUNITY,
-    MEMBER_CREATED,
-    LOCATION,
-    CAMPUS,
-    LANGUAGE,
-    OFFICIAL_ORGANISATION
-}
-
-internal enum class NearerRoomStatus {
-    DRAFT, PENDING_REVIEW, ACTIVE, SUSPENDED, ARCHIVED
-}
-
-internal enum class NearerRoomRole {
-    OWNER, ADMIN, MODERATOR, MEMBER
-}
-
-internal enum class NearerRoomMemberStatus {
-    ACTIVE, MUTED, BANNED, LEFT
-}
-
-internal enum class NearerRoomVerificationStatus {
-    NOT_REQUIRED, PENDING, APPROVED, REJECTED, EXPIRED
-}
-
-internal enum class NearerRoomOrganisationType {
-    CHURCH, BRAND, SCHOOL, UNIVERSITY, BUSINESS, NGO, INSTITUTION, OTHER
-}
-
-internal enum class NearerRoomAudienceScope {
-    NEIGHBOURHOOD, LOCAL_GOVERNMENT, CITY, STATE, COUNTRY, INTERNATIONAL, GLOBAL
-}
-
-internal enum class NearerRoomLiveMode {
-    OPEN_AUDIO, OFFICIAL_VIDEO_BROADCAST, INTERACTIVE_Q_AND_A
-}
-
-internal enum class NearerRoomLiveStatus {
-    SCHEDULED, LIVE, ENDED, CANCELLED
-}
-
-internal enum class NearerRoomCampaignStatus {
-    DRAFT, PENDING_REVIEW, SCHEDULED, ACTIVE, PAUSED, COMPLETED, REJECTED
-}
+internal enum class NearerRoomKind { PLATFORM_COMMUNITY, MEMBER_CREATED, LOCATION, CAMPUS, LANGUAGE, OFFICIAL_ORGANISATION }
+internal enum class NearerRoomStatus { DRAFT, PENDING_REVIEW, ACTIVE, SUSPENDED, ARCHIVED }
+internal enum class NearerRoomRole { OWNER, ADMIN, MODERATOR, MEMBER }
+internal enum class NearerRoomMemberStatus { ACTIVE, MUTED, BANNED, LEFT }
+internal enum class NearerRoomVerificationStatus { NOT_REQUIRED, PENDING, APPROVED, REJECTED, EXPIRED }
+internal enum class NearerRoomOrganisationType { CHURCH, BRAND, SCHOOL, UNIVERSITY, BUSINESS, NGO, INSTITUTION, OTHER }
+internal enum class NearerRoomAudienceScope { NEIGHBOURHOOD, LOCAL_GOVERNMENT, CITY, STATE, COUNTRY, INTERNATIONAL, GLOBAL }
+internal enum class NearerRoomLiveMode { OPEN_AUDIO, OFFICIAL_VIDEO_BROADCAST, INTERACTIVE_Q_AND_A }
+internal enum class NearerRoomLiveStatus { SCHEDULED, LIVE, ENDED, CANCELLED }
+internal enum class NearerRoomCampaignStatus { DRAFT, PENDING_REVIEW, SCHEDULED, ACTIVE, PAUSED, COMPLETED, REJECTED }
 
 internal data class NearerRoomEntitlement(
     val roomCreationActive: Boolean = false,
@@ -118,17 +82,16 @@ internal object NearerRoomsPolicy {
     }
 
     /**
-     * Ordinary open-audio rooms do not use a host-controlled speaker queue.
-     * A member can speak immediately after joining. A broadcast audience is
-     * watch/chat-first; speaking is available only in an explicitly opened Q&A.
+     * Ordinary public audio rooms have no host-controlled speaker queue.
+     * A member speaks immediately after joining; a missing membership row means
+     * the join has not completed yet. Broadcast audiences are watch/chat-first.
      */
     fun canSpeak(
         room: NearerRoomRecord,
         member: NearerRoomMember?,
         liveSession: NearerRoomLiveSession?
     ): Boolean {
-        if (!canJoin(room, member)) return false
-        if (member?.status == NearerRoomMemberStatus.MUTED) return false
+        if (!canJoin(room, member) || member?.status != NearerRoomMemberStatus.ACTIVE) return false
         if (liveSession?.status == NearerRoomLiveStatus.LIVE &&
             liveSession.mode == NearerRoomLiveMode.OFFICIAL_VIDEO_BROADCAST
         ) return false
@@ -140,7 +103,7 @@ internal object NearerRoomsPolicy {
         member: NearerRoomMember?,
         liveSession: NearerRoomLiveSession?
     ): Boolean {
-        if (!canJoin(room, member) || member?.status == NearerRoomMemberStatus.MUTED) return false
+        if (!canJoin(room, member) || member?.status != NearerRoomMemberStatus.ACTIVE) return false
         return liveSession?.status == NearerRoomLiveStatus.LIVE &&
             liveSession.mode == NearerRoomLiveMode.INTERACTIVE_Q_AND_A
     }
@@ -165,7 +128,7 @@ internal object NearerRoomsPolicy {
         return existingMemberCreatedRooms == 0 || entitlement.multiRoomActive
     }
 
-    /** A paid fee never substitutes for proof of an organisation's identity. */
+    /** Payment alone never substitutes for an organisation identity check. */
     fun canPublishOfficialOrganisationRoom(organisation: NearerRoomOrganisation): Boolean =
         organisation.registrationPaid &&
             organisation.verificationStatus == NearerRoomVerificationStatus.APPROVED
@@ -174,13 +137,10 @@ internal object NearerRoomsPolicy {
         organisation.verificationStatus == NearerRoomVerificationStatus.APPROVED
 
     fun isCampaignDeliverable(campaign: NearerRoomCampaign, nowMillis: Long): Boolean =
-        campaign.approved &&
-            campaign.paid &&
+        campaign.approved && campaign.paid &&
             campaign.status == NearerRoomCampaignStatus.ACTIVE &&
-            nowMillis >= campaign.startsAtMillis &&
-            nowMillis < campaign.endsAtMillis
+            nowMillis >= campaign.startsAtMillis && nowMillis < campaign.endsAtMillis
 
-    /** Campaign spend can buy visibility, never fake reach or guaranteed views. */
     fun canPromoteRoom(campaign: NearerRoomCampaign, nowMillis: Long): Boolean =
         isCampaignDeliverable(campaign, nowMillis)
 
@@ -188,7 +148,7 @@ internal object NearerRoomsPolicy {
         canJoin(room, member) && member?.status == NearerRoomMemberStatus.ACTIVE
 }
 
-/** Curated seed catalogue: these are NeaRer-managed rooms, not user-created rooms. */
+/** Curated NeaRer-managed seed catalogue, separate from member-created rooms. */
 internal object NearerRoomsCatalogue {
     val categories: List<String> = listOf(
         "Education", "Business", "Sports", "Entertainment", "Movies",
