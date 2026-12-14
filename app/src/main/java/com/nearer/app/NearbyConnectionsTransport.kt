@@ -129,6 +129,8 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val avatarIds = mutableMapOf<String, String>()
     private val activeEndpoints = mutableSetOf<String>()
     private val authenticatedEndpoints = ConcurrentHashMap.newKeySet<String>()
+    // Accept only the most recent profile response requested on each authenticated endpoint.
+    private val pendingNearbyProfileRequests = ConcurrentHashMap<String, String>()
     private data class PeerHandshakeState(
         val localNonce: ByteArray,
         val localPublicKey: ByteArray,
@@ -694,6 +696,7 @@ internal object IncomingFilePayloadPolicy {
         override fun onDisconnected(id: String) {
             connectionTimingMeter.cancel(id)
             val wasAuthenticated = authenticatedEndpoints.remove(id)
+            pendingNearbyProfileRequests.remove(id)
             peerHandshakes.remove(id)
             messageSessions.remove(id)
             val lostPeerId = synchronized(names) { stableIds[id].orEmpty() }
@@ -1956,6 +1959,11 @@ internal object IncomingFilePayloadPolicy {
         }
         if (NearbyProfileExchangeCodec.isResponse(controlBytes)) {
             val response = runCatching { NearbyProfileExchangeCodec.decodeResponse(controlBytes) }.getOrNull() ?: return
+            // The peer is authenticated, but the response must also match a request
+            // this endpoint actually made. This rejects unsolicited and stale replies.
+            val expectedRequestId = pendingNearbyProfileRequests[endpointId]
+            if (expectedRequestId == null || expectedRequestId != response.requestId) return
+            if (!pendingNearbyProfileRequests.remove(endpointId, response.requestId)) return
             if (NeaRerIdentity.normalize(peerId) != null) listener.onNearbyProfileReceived(endpointId, peerId, response)
             return
         }
@@ -2003,9 +2011,17 @@ internal object IncomingFilePayloadPolicy {
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
             NeaRerIdentity.normalize(peerId) == null) return false
         return try {
-            sendHyperTransferControl(endpointId, NearbyProfileExchangeCodec.encodeRequest(NearbyProfileExchangeCodec.Request(requestId)))
+            NearbyProfileExchangeCodec.encodeRequest(NearbyProfileExchangeCodec.Request(requestId)).also {
+                pendingNearbyProfileRequests[endpointId] = requestId
+                sendHyperTransferControl(endpointId, it, onFailure = {
+                    pendingNearbyProfileRequests.remove(endpointId, requestId)
+                })
+            }
             true
-        } catch (_: Exception) { false }
+        } catch (_: Exception) {
+            pendingNearbyProfileRequests.remove(endpointId, requestId)
+            false
+        }
     }
 
     /** Sends an offer only over the already authenticated and encrypted Nearby control channel. */
