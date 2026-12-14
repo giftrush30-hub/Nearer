@@ -396,7 +396,11 @@ internal fun NeaRerRoomsScreen(
                                 messageDraft = ""
                                 val response = NeaRerOnlineApi.roomsGet("messages", mapOf("room_id" to room.optString("id")))
                                 replaceRows(messages,response.optJSONArray("messages"))
-                            } catch (error: Exception) { notice = error.message ?: "Message could not be sent." }
+                            } catch (error: Exception) {
+                                notice = if (error.message?.contains("ROOM_MEMBER_MUTED", ignoreCase = true) == true) {
+                                    "You are muted in this room. You can still read the conversation, but sending is paused."
+                                } else error.message ?: "Message could not be sent."
+                            }
                             finally { loading = false }
                         }
                     }, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("Send") }
