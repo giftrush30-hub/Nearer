@@ -88,7 +88,7 @@ internal fun OnlineChatsScreen(
     suspend fun loadConversations() {
         val activeToken = token ?: return
         try {
-            val response = GiftRushOnlineApi.getConversations(activeToken)
+            val response = NeaRerOnlineApi.getConversations(activeToken)
             conversations = response.optJSONArray("conversations").toObjectList()
             notice = if (conversations.isEmpty()) "No online conversations yet. Search for a member to start one." else ""
         } catch (error: Exception) {
@@ -99,7 +99,7 @@ internal fun OnlineChatsScreen(
     suspend fun loadContacts(query: String) {
         val activeToken = token ?: return
         try {
-            val response = GiftRushOnlineApi.getOnlineContacts(activeToken, query)
+            val response = NeaRerOnlineApi.getOnlineContacts(activeToken, query)
             contacts = response.optJSONArray("contacts").toObjectList()
             if (contacts.isEmpty()) notice = "No matching members were found."
         } catch (error: Exception) {
@@ -110,7 +110,7 @@ internal fun OnlineChatsScreen(
     suspend fun loadMessages(conversationId: String) {
         val activeToken = token ?: return
         try {
-            val response = GiftRushOnlineApi.getConversation(activeToken, conversationId)
+            val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
             val rows = response.optJSONArray("messages").toObjectList()
             messages = rows.mapNotNull { row ->
                 val raw = row.optString("message")
@@ -142,7 +142,7 @@ internal fun OnlineChatsScreen(
         pendingVoiceNotes = emptyList()
         if (token != null) {
             try {
-                val account = GiftRushOnlineApi.getMyAccount(token)
+                val account = NeaRerOnlineApi.getMyAccount(token)
                 myUserId = account.optJSONObject("user")?.optString("id").orEmpty()
                 if (myUserId.isNotBlank()) pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
             } catch (error: Exception) {
@@ -185,7 +185,7 @@ internal fun OnlineChatsScreen(
         scope.launch {
             busy = true
             try {
-                GiftRushOnlineApi.sendMessage(accessToken, id, message = body)
+                NeaRerOnlineApi.sendMessage(accessToken, id, message = body)
                 draft = ""
                 loadMessages(id)
             } catch (error: Exception) {
@@ -277,7 +277,7 @@ internal fun OnlineChatsScreen(
                             .ifBlank { conversation.optString("groupTitle", "Online conversation") }
                         NeaRerChatInboxRow(
                             title = title,
-                            // Until the GiftRush API's latest-message contract is verified,
+                            // Until the NeaRer online service's latest-message contract is verified,
                             // show a neutral label instead of a potentially unrelated gift title.
                             preview = "Online conversation",
                             sourceLabel = "ONLINE"
@@ -311,7 +311,7 @@ internal fun OnlineChatsScreen(
                         scope.launch {
                             busy = true
                             try {
-                                val response = GiftRushOnlineApi.startConversation(token, userId)
+                                val response = NeaRerOnlineApi.startConversation(token, userId)
                                 val conversation = response.optJSONObject("conversation")
                                 val id = conversation?.optString("id").orEmpty()
                                 if (id.isNotBlank()) {
@@ -373,7 +373,7 @@ internal fun OnlineChatsScreen(
                                     scope.launch {
                                         busy = true
                                         try {
-                                            GiftRushOnlineApi.sendVoiceNote(token, pending.conversationId, OnlineVoiceNoteQueue(context).fileFor(pending, myUserId), pending.durationSeconds)
+                                            NeaRerOnlineApi.sendVoiceNote(token, pending.conversationId, OnlineVoiceNoteQueue(context).fileFor(pending, myUserId), pending.durationSeconds)
                                             val cleaned = OnlineVoiceNoteQueue(context).remove(pending.id)
                                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                                             loadMessages(pending.conversationId)
@@ -441,7 +441,7 @@ internal fun OnlineChatsScreen(
                             val queue = OnlineVoiceNoteQueue(context)
                             val pending = queue.enqueue(uri, id, duration, myUserId)
                             pendingVoiceNotes = queue.listForAccount(myUserId)
-                            GiftRushOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
+                            NeaRerOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
                             val cleaned = queue.remove(pending.id)
                             pendingVoiceNotes = queue.listForAccount(myUserId)
                             loadMessages(id)
@@ -526,7 +526,7 @@ internal fun OnlineChatsScreen(
                             scope.launch {
                                 busy = true
                                 try {
-                                    val response = GiftRushOnlineApi.createGroup(token, newGroupTitle, selectedGroupMembers.toList(), roomType = newRoomType)
+                                    val response = NeaRerOnlineApi.createGroup(token, newGroupTitle, selectedGroupMembers.toList(), roomType = newRoomType)
                                     val group = response.optJSONObject("conversation") ?: response.optJSONObject("group")
                                     val id = group?.optString("id").orEmpty()
                                     if (id.isBlank()) throw IllegalStateException("NeaRer online services did not confirm the new room.")
