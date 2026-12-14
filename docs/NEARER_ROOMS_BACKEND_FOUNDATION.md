@@ -14,6 +14,7 @@
 - `20261214150736_nearer_rooms_global_country_directory`
 - `20261214151415_nearer_rooms_seed_permanent_topic_language_and_place_rooms`
 - `20261214151945_nearer_rooms_founder_verification_and_official_room_activation`
+- `20261214152715_nearer_rooms_seed_curated_lagos_neighbourhoods`
 
 ## Additive database work
 
@@ -39,19 +40,23 @@ Private server-only tables:
 Live database counts:
 - **236 country/area entries** from Natural Earth Admin 0 Countries v5.1.1. This is a country/area directory, not a claim that all 236 are sovereign states. Public-domain source: https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/
 - **37 Nigerian first-level units** (36 states plus FCT) and **774 LGAs** from Open Admin Data, CC BY 4.0, dataset updated 2026-06-01: https://github.com/open-admin-data/nigeria-administrative-divisions
-- Ikotun is nested under Alimosho → Lagos → Nigeria. Legacy Lagos LGA UUIDs were preserved while source spellings and aliases were reconciled.
+- **111 curated Lagos neighbourhood/community locations** across all 20 LGAs, including Ikotun under Alimosho → Lagos → Nigeria. The 110 additional locality labels were cross-checked against Lagos LGA/LCDA and area guides; ambiguous boundary locations were intentionally excluded. References: https://cabans.ng/blog/guides/lagos-local-governments ; https://cabans.ng/blog/guides/areas-in-lagos-mainland ; https://cabans.ng/blog/guides/areas-in-ikeja ; https://cabans.ng/blog/guides/areas-in-lagos-island ; Lagos State LGA statistics: https://mepb.lagosstate.gov.ng/wp-content/uploads/sites/29/2022/02/LGA-Statistics-ver-2020.pdf
+
+Total indexed place nodes: **1,158** (236 country/area + 37 state/FCT + 774 LGA + 111 neighbourhood/community nodes).
+
+Neighbourhood labels are for community discovery, not legal or statutory boundary polygons. The source notes and URLs are stored in each curated row's metadata. Boundary-ambiguous locations such as parts of Gbagada, Maryland, Magodo Phase 1 and Abule Egba were not seeded under a guessed LGA.
 
 The location API supports parent-child browsing, global location search and place-aware room filtering. Selecting a country shows its room, immediate states and ancestor rooms; selecting a state shows its room and immediate LGAs; selecting an LGA shows its room and curated neighbourhood rooms. This avoids dumping every descendant into a single list.
 
-Only Ikotun is currently seeded as a neighbourhood. More Nigerian neighbourhoods/campuses and validated state/province hierarchies for other countries remain to be curated.
+More Nigerian neighbourhoods/campuses and validated state/province hierarchies for other countries remain to be curated.
 
 ## Pre-created permanent rooms
 
-There are **1,099 public permanent rooms** in the database:
+There are **1,209 public permanent rooms** in the database:
 - 40 topic communities.
 - 10 language rooms (English, Nigerian Pidgin, Yoruba, Igbo, Hausa, Tiv, Efik, Edo, French and Swahili).
 - 1 campus community.
-- 1,048 place rooms for every indexed country/area, Nigerian state/FCT, LGA and curated neighbourhood.
+- 1,158 place rooms for every indexed country/area, Nigerian state/FCT, LGA and curated Lagos neighbourhood.
 
 NeaRer maintains these rooms. Paid member-created rooms are a separate product. One-location-room-per-place is enforced by a partial unique index. General discovery hides the large location-room set until a place is selected.
 
@@ -79,7 +84,7 @@ NeaRer maintains these rooms. Paid member-created rooms are a separate product. 
 
 ## Server functions deployed
 
-### `nearer-rooms` (JWT required)
+### `nearer-rooms` (JWT required, version 11)
 
 Actions cover:
 - Directory, location browse/search, organisations, live, events, opportunities, personal rooms and personal organisation applications.
@@ -110,7 +115,7 @@ The payment completion RPC is service-role only, idempotent and validates refere
 - Places supports hierarchical navigation and direct global location search.
 - Public join, text messaging and cross-links to Chats, Share and Games.
 - Paid room creation form includes category, audience scope and required location selection for local/state/country rooms.
-- Organisation application captures legal/public details and supports private PDF/JPG/PNG document upload, status tracking and a founder-only review desk.
+- Organisation application captures public/legal details and supports private PDF/JPG/PNG document upload, status tracking and a founder-only review desk.
 - Official organisation room activation is server-side and only occurs after approved documents and verified registration payment.
 - Live voice/video is not connected yet; UI does not fabricate live sessions or audience counts.
 - No media SDK dependency or APK build has been added.

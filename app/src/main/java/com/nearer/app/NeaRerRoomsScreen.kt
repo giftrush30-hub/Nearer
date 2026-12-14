@@ -146,7 +146,11 @@ internal fun NeaRerRoomsScreen(
                     showDocumentUpload = false
                     runCatching {
                         val response = NeaRerOnlineApi.roomsGet("my_organisations")
-                        replaceRows(myOrganisations, response.optJSONArray("organisations"))
+                        val refreshed = response.optJSONArray("organisations")
+                        myOrganisations.clear()
+                        if (refreshed != null) for (index in 0 until refreshed.length()) {
+                            refreshed.optJSONObject(index)?.let { myOrganisations.add(JSONObject(it.toString())) }
+                        }
                     }
                 } catch (error: Exception) {
                     if (createdDocumentId.isNotBlank()) {
@@ -352,7 +356,7 @@ internal fun NeaRerRoomsScreen(
                 Text("Explore by place", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text("Country or area → State / region → Local Government → Neighbourhood → Campus", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                 OutlinedTextField(value = locationSearch, onValueChange = { locationSearch = it.take(80) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search any country, state, LGA or neighbourhood") }, shape = RoundedCornerShape(14.dp))
-                Text(if (locationSearch.trim().length >= 2) "Matching places worldwide" else "236 country/area entries. Nigeria: 37 first-level units and all 774 LGAs. Neighbourhoods are curated separately.", color = NeaRerPalette.Mint, fontSize = 10.sp)
+                Text(if (locationSearch.trim().length >= 2) "Matching places worldwide" else "236 country/area entries. Nigeria: 37 first-level units, 774 LGAs and 111 curated Lagos neighbourhoods.", color = NeaRerPalette.Mint, fontSize = 10.sp)
                 if (locationTrail.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { locationTrail.removeAt(locationTrail.lastIndex) }) { Text("‹ Back", color = NeaRerPalette.Gold) }
@@ -456,7 +460,7 @@ internal fun NeaRerRoomsScreen(
                                                 replaceRows(pendingOrganisations,refreshed.optJSONArray("organisations"))
                                             }.onFailure { notice=it.message ?: "Document rejection failed." }
                                         }
-                                    }) { Text("Reject", color = NeaRerPalette.Coral, fontSize = 10.sp) }
+                                    }) { Text("Reject", color = NeaRerPalette.TextMuted, fontSize = 10.sp) }
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
