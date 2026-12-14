@@ -1,6 +1,8 @@
 package com.nearer.app
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -11,6 +13,7 @@ import com.google.android.gms.nearby.connection.*
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 import java.util.UUID
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -61,6 +64,8 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
             onMeshMessage(originPeerId, senderName, messageId, body, acknowledge)
         }
         fun onMessageStatus(messageId: String, status: String)
+        /** Profile previews are delivered only after authenticated identity and visibility checks. */
+        fun onPeerProfile(peerId: String, displayName: String, photoBytes: ByteArray?, revision: Long) {}
         /** Available routes only to recipients whose signing and encryption keys are pinned. */
         fun onMeshRoutesChanged(recipients: List<MeshRecipient>) {}
         fun onFileProgress(id: String, payloadId: Long, name: String, transferred: Long, total: Long, incoming: Boolean)
@@ -125,6 +130,10 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val names = mutableMapOf<String, String>()
     private val stableIds = mutableMapOf<String, String>()
     private val avatarIds = mutableMapOf<String, String>()
+    @Volatile private var localProfilePhotoPath: String? = null
+    @Volatile private var localProfileRevision: Long = appContext.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        .getLong("chat_profile_revision", 1L).coerceAtLeast(1L)
+    private val profileSyncExecutor = Executors.newSingleThreadExecutor()
     private val activeEndpoints = mutableSetOf<String>()
     private val authenticatedEndpoints = ConcurrentHashMap.newKeySet<String>()
     private data class PeerHandshakeState(
@@ -1154,6 +1163,7 @@ internal object IncomingFilePayloadPolicy {
                 retryQueuedMessagesForPeer(details.second, endpointId)
                 resumeLegacyMetadataTransfersForPeer(details.second, endpointId)
                 listener.onConnectedProfile(endpointId, details.first, details.second, details.third)
+                publishChatProfile(endpointId)
                 announceHyperStreamCapability(endpointId)
                 resumeHyperStreamsForPeer(details.second, endpointId)
                 // Restore any paused incoming Nearby FILE payloads only after the
@@ -1934,6 +1944,18 @@ internal object IncomingFilePayloadPolicy {
     private fun handleHyperTransferControl(endpointId: String, controlBytes: ByteArray) {
         if (!authenticatedEndpoints.contains(endpointId)) return
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        val profileRaw = controlBytes.toString(Charsets.UTF_8)
+        if (runCatching { JSONObject(profileRaw).optString("kind") == "chat_profile_v1" }.getOrDefault(false)) {
+            val blockedPeers = appContext.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                .getStringSet("blocked_peer_ids", emptySet()).orEmpty()
+            val profile = ChatProfileSyncPolicy.decode(profileRaw, peerId, blockedPeers)
+            if (profile == null) return
+            val photoBytes = profile.photoBase64?.let {
+                runCatching { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }.getOrNull()
+            }
+            listener.onPeerProfile(profile.ownerPeerId, profile.displayName, photoBytes, profile.revision)
+            return
+        }
         if (HyperTransferTcpOfferCodec.isOffer(controlBytes)) {
             val offer = runCatching { HyperTransferTcpOfferCodec.decodeOffer(controlBytes) }.getOrNull()
             if (offer == null || NeaRerIdentity.normalize(peerId) == null) {
@@ -2643,7 +2665,7 @@ internal object IncomingFilePayloadPolicy {
         pendingIncomingMessageIds.removeIf { it.endsWith("|$messageId") }
     }
 
-    fun setDisplayName(name: String) = setProfile(name, localAvatarId)
+    fun setDisplayName(name: String) = setProfile(name, localAvatarId, localProfilePhotoPath)
 
     /**
      * Controls whether this phone announces itself to nearby discovery.
@@ -2661,13 +2683,65 @@ internal object IncomingFilePayloadPolicy {
 
     fun isDiscoverable(): Boolean = discoverable
 
-    fun setProfile(name: String, avatarId: String) {
+    fun setProfile(name: String, avatarId: String, photoPath: String? = localProfilePhotoPath) {
         val clean = name.trim().replace("|", " ").take(23).ifBlank { "NeaRer User" }
         val cleanAvatar = normalizeAvatarId(avatarId)
-        if (clean == localName && cleanAvatar == localAvatarId) return
+        val cleanPhotoPath = photoPath?.takeIf { it.isNotBlank() && File(it).isFile }
+        val changed = clean != localName || cleanAvatar != localAvatarId || cleanPhotoPath != localProfilePhotoPath
+        if (!changed) return
         localName = clean
         localAvatarId = cleanAvatar
+        localProfilePhotoPath = cleanPhotoPath
+        localProfileRevision = (localProfileRevision + 1L).coerceAtLeast(1L)
+        appContext.getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+            .putLong("chat_profile_revision", localProfileRevision)
+            .apply()
         if (started) { client.stopAdvertising(); startAdvertising(startGeneration) }
+        synchronized(activeEndpoints) {
+            activeEndpoints.filter { authenticatedEndpoints.contains(it) }.forEach(::publishChatProfile)
+        }
+    }
+
+    private fun publishChatProfile(endpointId: String) {
+        if (!authenticatedEndpoints.contains(endpointId)) return
+        val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (NeaRerIdentity.normalize(peerId) == null) return
+        profileSyncExecutor.execute {
+            if (!authenticatedEndpoints.contains(endpointId)) return@execute
+            try {
+                val photo = localProfilePhotoPath?.let { path ->
+                    val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+                    val decoded = BitmapFactory.decodeFile(path, options)
+                    if (decoded == null) null else try {
+                        val scaled = Bitmap.createScaledBitmap(decoded, 64, 64, true)
+                        try {
+                            ByteArrayOutputStream().use { output ->
+                                if (!scaled.compress(Bitmap.CompressFormat.JPEG, 52, output)) null
+                                else android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP)
+                            }
+                        } finally {
+                            if (scaled !== decoded) scaled.recycle()
+                        }
+                    } finally {
+                        decoded.recycle()
+                    }
+                }
+                val packet = ChatProfileSyncPolicy.encode(
+                    ChatProfileSyncPolicy.Profile(
+                        ownerPeerId = localStableId,
+                        displayName = localName,
+                        about = null,
+                        photoBase64 = photo,
+                        revision = localProfileRevision
+                    )
+                ) ?: return@execute
+                if (authenticatedEndpoints.contains(endpointId)) {
+                    sendHyperTransferControl(endpointId, packet.toByteArray(Charsets.UTF_8))
+                }
+            } catch (_: Exception) {
+                listener.onStatus("Your profile photo could not be shared with this nearby contact.")
+            }
+        }
     }
 
     fun start() {

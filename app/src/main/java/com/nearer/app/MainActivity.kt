@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
             local.attachUiListener(nearbyListener)
             local.attachWifiDirectUiListener(wifiDirectUiListener)
             local.startWifiDirect()
-            runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId) }
+            runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId, profilePhotoPath) }
             runCatching { nearbyTransport?.setDiscoverable(nearbyDiscoverable) }
             runCatching { nearbyTransport?.setMeshTransitEnabled(false) }
             runCatching { restoreReceivedFiles() }
@@ -258,6 +258,7 @@ class MainActivity : ComponentActivity() {
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
     private val hybridPeerAvatarIds = mutableStateMapOf<String, String>()
     private val hybridPeerStableIds = mutableStateMapOf<String, String>()
+    private val peerProfilePhotoPaths = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
@@ -641,6 +642,46 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (safelyStored) acknowledge()
+                }
+            }
+            override fun onPeerProfile(peerId: String, displayName: String, photoBytes: ByteArray?, revision: Long) {
+                val normalizedPeerId = NeaRerIdentity.normalize(peerId) ?: return
+                runOnUiThread {
+                    val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                    val revisionKey = "chat_peer_profile_revision_$normalizedPeerId"
+                    val currentRevision = preferences.getLong(revisionKey, 0L)
+                    if (!ChatProfileSyncPolicy.mayReplace(currentRevision, revision)) return@runOnUiThread
+                    val profileDirectory = File(filesDir, "peer_profiles")
+                    val photoFile = File(profileDirectory, "$normalizedPeerId.jpg")
+                    if (photoBytes != null) {
+                        if (photoBytes.size !in 4..2_100 ||
+                            photoBytes[0] != 0xFF.toByte() || photoBytes[1] != 0xD8.toByte() ||
+                            photoBytes[2] != 0xFF.toByte()) return@runOnUiThread
+                        try {
+                            if (!profileDirectory.exists() && !profileDirectory.mkdirs()) return@runOnUiThread
+                            val temporary = File(profileDirectory, "$normalizedPeerId.tmp")
+                            FileOutputStream(temporary).use { it.write(photoBytes) }
+                            if (photoFile.exists()) photoFile.delete()
+                            if (!temporary.renameTo(photoFile)) {
+                                temporary.delete()
+                                return@runOnUiThread
+                            }
+                            peerProfilePhotoPaths[normalizedPeerId] = photoFile.absolutePath
+                        } catch (_: Exception) {
+                            return@runOnUiThread
+                        }
+                    } else {
+                        runCatching { photoFile.delete() }
+                        peerProfilePhotoPaths.remove(normalizedPeerId)
+                    }
+                    preferences.edit()
+                        .putLong(revisionKey, revision)
+                        .putString("chat_peer_profile_name_$normalizedPeerId", ChatPrivacyPolicy.normalizeDisplayName(displayName))
+                        .putStringSet(
+                            "chat_peer_profile_ids",
+                            preferences.getStringSet("chat_peer_profile_ids", emptySet()).orEmpty() + normalizedPeerId
+                        )
+                        .apply()
                 }
             }
             override fun onMessageStatus(messageId: String, status: String) {
@@ -1162,12 +1203,15 @@ class MainActivity : ComponentActivity() {
             onboardingComplete = initial.onboardingComplete
             profileAvatarId = initial.profileAvatarId
             profilePhotoPath = initial.profilePhotoPath
-            runCatching { nearbyTransport?.setDisplayName(displayName) }
+            runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId, profilePhotoPath) }
 
             traceStartupSection("NeaRer.restoreLocalData") {
                 runCatching { restoreLocalData() }.onFailure {
                     statusMessage = "NeaRer opened, but some saved local data could not be restored."
                 }
+            }
+            traceStartupSection("NeaRer.restorePeerProfilePhotos") {
+                runCatching { restorePeerProfilePhotos() }
             }
             traceStartupSection("NeaRer.restoreTransferHistory") {
                 runCatching { restoreNearbyTransferHistory() }
@@ -1541,7 +1585,7 @@ class MainActivity : ComponentActivity() {
                 displayName = cleanName
                 profileAvatarId = avatarId
                 profilePhotoPath = photoPath
-                runCatching { nearbyTransport?.setProfile(cleanName, avatarId) }
+                runCatching { nearbyTransport?.setProfile(cleanName, avatarId, photoPath) }
                 onboardingComplete = true
                 statusMessage = if (photoUri != null && photoPath == null) {
                     "Welcome to NeaRer, $cleanName. Your profile photo couldn't be saved, but you can add it later."
@@ -1854,7 +1898,7 @@ class MainActivity : ComponentActivity() {
                 displayName = cleanName
                 profileAvatarId = avatarId
                 profilePhotoPath = newPhotoPath
-                runCatching { nearbyTransport?.setProfile(cleanName, avatarId) }
+                runCatching { nearbyTransport?.setProfile(cleanName, avatarId, newPhotoPath) }
                 statusMessage = if (photoUri != null && newPhotoPath == oldPhotoPath) {
                     "Your profile details were updated, but the new photo couldn't be saved. You can try again."
                 } else {
@@ -2318,6 +2362,28 @@ class MainActivity : ComponentActivity() {
             chatReady = false
         }
         if (Looper.myLooper() == Looper.getMainLooper()) resetUi() else runOnUiThread { resetUi() }
+    }
+
+    private fun restorePeerProfilePhotos() {
+        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        val ids = preferences.getStringSet("chat_peer_profile_ids", emptySet()).orEmpty()
+        val directory = File(filesDir, "peer_profiles")
+        peerProfilePhotoPaths.clear()
+        ids.forEach { rawId ->
+            val peerId = NeaRerIdentity.normalize(rawId) ?: return@forEach
+            val photo = File(directory, "$peerId.jpg")
+            val valid = runCatching {
+                photo.isFile && photo.length() in 4..2_100 && photo.inputStream().use { input ->
+                    val header = ByteArray(3)
+                    input.read(header) == 3 &&
+                        header[0] == 0xFF.toByte() &&
+                        header[1] == 0xD8.toByte() &&
+                        header[2] == 0xFF.toByte()
+                }
+            }.getOrDefault(false)
+            if (valid) peerProfilePhotoPaths[peerId] = photo.absolutePath
+            else runCatching { photo.delete() }
+        }
     }
 
     private fun restoreLocalData() {
