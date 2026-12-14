@@ -6553,7 +6553,7 @@ private fun NeaRerHome(
                             putExtra(
                                 Intent.EXTRA_TEXT,
                                 NeaRerInvitationPolicy.invitationText() +
-                                    "\n\nNeaRer on GitHub: https://github.com/giftrush30-hub/Nearer"
+                                    "\n\nGet NeaRer: ${BuildConfig.NEARER_RELEASES_URL}"
                             )
                         }
                         context.startActivity(Intent.createChooser(inviteIntent, "Invite someone to NeaRer"))
