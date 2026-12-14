@@ -302,7 +302,7 @@ internal fun NeaRerShareHub(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                    ) { Text("Share download link", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                    ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Invite" else "Share download link", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                 }
             }
         }
