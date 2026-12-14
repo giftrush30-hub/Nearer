@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
     private val hybridPeerAvatarIds = mutableStateMapOf<String, String>()
     private val hybridPeerStableIds = mutableStateMapOf<String, String>()
-    private val peerProfilePhotoBase64 = mutableStateMapOf<String, String>()
+    private val peerProfilePhotoPaths = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
@@ -651,21 +651,37 @@ class MainActivity : ComponentActivity() {
                     val revisionKey = "chat_peer_profile_revision_$normalizedPeerId"
                     val currentRevision = preferences.getLong(revisionKey, 0L)
                     if (!ChatProfileSyncPolicy.mayReplace(currentRevision, revision)) return@runOnUiThread
-                    val encodedPhoto = photoBytes?.takeIf { it.isNotEmpty() && it.size <= 2_100 }?.let {
-                        runCatching { LocalDataCipher.encrypt(this@MainActivity, it) }.getOrNull()
+                    val profileDirectory = File(filesDir, "peer_profiles")
+                    val photoFile = File(profileDirectory, "$normalizedPeerId.jpg")
+                    if (photoBytes != null) {
+                        if (photoBytes.size !in 4..2_100 ||
+                            photoBytes[0] != 0xFF.toByte() || photoBytes[1] != 0xD8.toByte() ||
+                            photoBytes[2] != 0xFF.toByte()) return@runOnUiThread
+                        try {
+                            if (!profileDirectory.exists() && !profileDirectory.mkdirs()) return@runOnUiThread
+                            val temporary = File(profileDirectory, "$normalizedPeerId.tmp")
+                            FileOutputStream(temporary).use { it.write(photoBytes) }
+                            if (photoFile.exists()) photoFile.delete()
+                            if (!temporary.renameTo(photoFile)) {
+                                temporary.delete()
+                                return@runOnUiThread
+                            }
+                            peerProfilePhotoPaths[normalizedPeerId] = photoFile.absolutePath
+                        } catch (_: Exception) {
+                            return@runOnUiThread
+                        }
+                    } else {
+                        runCatching { photoFile.delete() }
+                        peerProfilePhotoPaths.remove(normalizedPeerId)
                     }
-                    val saved = preferences.edit()
+                    preferences.edit()
                         .putLong(revisionKey, revision)
                         .putString("chat_peer_profile_name_$normalizedPeerId", ChatPrivacyPolicy.normalizeDisplayName(displayName))
+                        .putStringSet(
+                            "chat_peer_profile_ids",
+                            preferences.getStringSet("chat_peer_profile_ids", emptySet()).orEmpty() + normalizedPeerId
+                        )
                         .apply()
-                    if (photoBytes == null) {
-                        peerProfilePhotoBase64.remove(normalizedPeerId)
-                        preferences.edit().remove("chat_peer_profile_photo_$normalizedPeerId").apply()
-                    } else if (encodedPhoto != null) {
-                        preferences.edit().putString("chat_peer_profile_photo_$normalizedPeerId", encodedPhoto).apply()
-                        peerProfilePhotoBase64[normalizedPeerId] =
-                            android.util.Base64.encodeToString(photoBytes, android.util.Base64.NO_WRAP)
-                    }
                 }
             }
             override fun onMessageStatus(messageId: String, status: String) {
