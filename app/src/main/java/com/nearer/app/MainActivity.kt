@@ -720,6 +720,7 @@ class MainActivity : ComponentActivity() {
                         incomingAverageRateBytesPerSecond = snapshot.averageBytesPerSecond.toLong().coerceAtLeast(0L)
                         incomingPeakRateBytesPerSecond = peak
                         incomingTransferName = name
+                        incomingTransferPayloadId = payloadId
                     } else {
                         outgoingTransferredBytes = transferred.coerceAtLeast(0L)
                         outgoingTotalBytes = total.coerceAtLeast(0L)
@@ -1007,6 +1008,8 @@ class MainActivity : ComponentActivity() {
     private var nearbyQueueTotal = 0
     private var nearbyQueueCompleted = 0
     private var incomingTransferName by mutableStateOf<String?>(null)
+    // Stable Nearby payload identity lets the Share journey reset between same-name files.
+    private var incomingTransferPayloadId by mutableStateOf<Long?>(null)
     private var incomingProgress by mutableStateOf(0f)
     // These rates come from the transport's monotonic rolling-window meter.
     private var outgoingRateBytesPerSecond by mutableStateOf(0L)
@@ -2307,6 +2310,7 @@ class MainActivity : ComponentActivity() {
         cancelledOutgoingTransfers.clear()
         val resetUi = {
             incomingTransferName = null
+            incomingTransferPayloadId = null
             incomingProgress = 0f
             outgoingTransferId = null
             outgoingProgress = 0f
@@ -6435,6 +6439,12 @@ private fun NeaRerHome(
                             outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true -> activeOutgoingFileName
                             incomingTransferName != null -> incomingTransferName.orEmpty()
                             else -> completedShareTransferName
+                        },
+                        transferIdentity = when {
+                            outgoingTransferId != null -> outgoingTransferId.orEmpty()
+                            incomingTransferPayloadId != null -> "incoming:${incomingTransferPayloadId}"
+                            completedShareTransferName.isNotBlank() -> "completed:${if (completedShareTransferIncoming) incomingTransferPayloadId ?: completedShareTransferName else chatNotice}"
+                            else -> "idle"
                         },
                         transferPreviewUri = if (outgoingTransferId != null || (completedShareTransferName.isNotBlank() && !completedShareTransferIncoming)) activeOutgoingPreviewUri else null,
                         transferProgress = when {
