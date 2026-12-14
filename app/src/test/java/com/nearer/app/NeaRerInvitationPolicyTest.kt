@@ -1,20 +1,22 @@
 package com.nearer.app
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NeaRerInvitationPolicyTest {
     @Test
-    fun officialDownloadDestinationIsSecureAndPointsToNeaRerReleases() {
+    fun officialDownloadDestinationIsOptionalAndSecureWhenConfigured() {
         val url = NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL
-        assertTrue(url.startsWith("https://"))
-        assertTrue(url.contains("github.com/giftrush30-hub/Nearer/releases"))
+        assertTrue(url.isBlank() || url.startsWith("https://"))
     }
 
     @Test
-    fun invitationIncludesTheOfficialDownloadDestination() {
+    fun invitationIncludesOnlyAConfiguredNeaRerDownloadDestination() {
+        val url = NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL
         val message = NeaRerInvitationPolicy.invitationText()
         assertTrue(message.contains("Come closer. Join NeaRer"))
-        assertTrue(message.contains(NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL))
+        if (url.isBlank()) assertFalse(message.contains("https://"))
+        else assertTrue(message.contains(url))
     }
 }
