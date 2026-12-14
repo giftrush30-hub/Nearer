@@ -6844,7 +6844,12 @@ private fun NeaRerHome(
                                 onDismissRequest = { selectedNearbyProfilePeerId = null },
                                 title = { Text("Nearby member", color = White, fontWeight = FontWeight.ExtraBold) },
                                 text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        ChatsProfileAvatar(
+                                            avatarId = nearbyProfile?.avatarId ?: "orbit",
+                                            photoPath = null,
+                                            modifier = Modifier.size(88.dp)
+                                        )
                                         Text(
                                             nearbyProfile?.displayName
                                                 ?: NeaRerPeopleDirectory.find(this@MainActivity, peerId)?.displayName
@@ -6853,6 +6858,10 @@ private fun NeaRerHome(
                                         )
                                         if (nearbyProfile == null) {
                                             Text("Getting this member's profile over the secure nearby connection…", color = Muted, fontSize = 12.sp)
+                                            TextButton(onClick = {
+                                                val endpoint = hybridPeerStableIds.entries.firstOrNull { it.value == peerId }?.key
+                                                if (endpoint != null) nearbyTransport?.requestNearbyProfile(endpoint)
+                                            }) { Text("Try again", color = Gold) }
                                         } else {
                                             Text("NeaRer ID: " + peerId.take(18), color = Muted, fontSize = 11.sp)
                                             Text(
