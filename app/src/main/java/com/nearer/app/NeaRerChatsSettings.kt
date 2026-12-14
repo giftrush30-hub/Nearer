@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -315,6 +317,7 @@ private fun NeaRerProfilePhotoViewer(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var photo by remember(photoPath) { mutableStateOf<ImageBitmap?>(null) }
     var saving by remember { mutableStateOf(false) }
     val savePicker = rememberLauncherForActivityResult(
@@ -323,7 +326,7 @@ private fun NeaRerProfilePhotoViewer(
         if (destination != null) {
             saving = true
             val savedPath = photoPath
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            scope.launch {
                 val saved = withContext(Dispatchers.IO) {
                     runCatching {
                         val source = java.io.File(savedPath)
