@@ -297,10 +297,7 @@ internal fun NeaRerRoomsScreen(
                     RoomsCategoryChip("All", selectedCategory.isBlank()) { selectedCategory = "" }
                     NearerRoomsCatalogue.categories.forEach { category -> RoomsCategoryChip(category, selectedCategory == category) { selectedCategory = category } }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Public communities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { showCreateRoom = true }) { Text("+ Create room", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold) }
-                }
+                Text("Public communities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 if (rooms.isEmpty() && !loading) RoomsInfoCard("Your community directory is opening", "NeaRer will show real rooms and real activity only. No invented members or fake live counts.")
                 rooms.forEach { room -> RoomsDirectoryCard(room) {
                     scope.launch {
@@ -524,92 +521,13 @@ internal fun NeaRerRoomsScreen(
                 }
             }
             if (section == "My Rooms") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your communities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { showCreateRoom = true }) { Text("+ Create", color = NeaRerPalette.Gold) }
-                }
-                if (myRooms.isEmpty() && !loading) RoomsInfoCard("Your rooms will appear here", "Room creation requires an active paid Creator entitlement. Public rooms remain free to join.")
+                Text("Your communities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (myRooms.isEmpty() && !loading) RoomsInfoCard("Your communities will appear here", "Rooms are created and maintained by NeaRer. Join any public community freely; verified organisations receive official rooms after approval.")
                 myRooms.forEach { room -> RoomsDirectoryCard(room) { selectedRoom = room } }
             }
             if (loading) Text("Loading NeaRer Rooms…", color = NeaRerPalette.Mint, fontSize = 11.sp)
             if (notice.isNotBlank()) RoomsInfoCard("NeaRer Rooms", notice)
         }
-    }
-
-    if (showCreateRoom) {
-        AlertDialog(onDismissRequest = { showCreateRoom = false }, containerColor = NeaRerPalette.Panel,
-            title = { Text("Create a public room", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Approved members can create public rooms with an active Creator plan. Anyone can join public rooms for free.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                    OutlinedTextField(value = createRoomName, onValueChange = { createRoomName = it.take(48) }, label = { Text("Room name") }, singleLine = true)
-                    Text("Category: " + createRoomCategory, color = NeaRerPalette.Gold, fontSize = 11.sp)
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        NearerRoomsCatalogue.categories.forEach { category -> RoomsCategoryChip(category, createRoomCategory == category) { createRoomCategory = category } }
-                    }
-                    Text("Audience scope: " + createRoomScope, color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("NEIGHBOURHOOD","LOCAL_GOVERNMENT","CITY","STATE","COUNTRY","INTERNATIONAL","GLOBAL").forEach { item ->
-                            RoomsCategoryChip(item, createRoomScope == item) {
-                                createRoomScope = item
-                                createRoomLocationId = ""
-                                createRoomLocationLabel = ""
-                                createRoomLocationSearch = ""
-                                createRoomLocations.clear()
-                            }
-                        }
-                    }
-                    if (createRoomScope !in listOf("GLOBAL","INTERNATIONAL")) {
-                        Text("Choose the exact place for this room", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                        OutlinedTextField(
-                            value = createRoomLocationSearch,
-                            onValueChange = { value ->
-                                createRoomLocationSearch = value.take(80)
-                                val query = value.trim()
-                                if (query.length >= 2) {
-                                    scope.launch {
-                                        runCatching { NeaRerOnlineApi.roomsGet("location_search", mapOf("q" to query)) }
-                                            .getOrNull()?.let { response ->
-                                                if (createRoomLocationSearch.trim() == query) replaceRows(createRoomLocations, response.optJSONArray("locations"))
-                                            }
-                                    }
-                                } else createRoomLocations.clear()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            placeholder = { Text("Search Ikotun, Alimosho, Lagos…") },
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        if (createRoomLocationLabel.isNotBlank()) {
-                            Text("Selected: " + createRoomLocationLabel, color = NeaRerPalette.Mint, fontSize = 10.sp)
-                        }
-                        createRoomLocations.take(6).forEach { location ->
-                            TextButton(onClick = {
-                                createRoomLocationId = location.optString("id")
-                                createRoomLocationLabel = location.optString("name") + " • " + location.optString("level").replace("_"," ")
-                                createRoomLocationSearch = ""
-                                createRoomLocations.clear()
-                            }) {
-                                Text(location.optString("name") + " • " + location.optString("level").replace("_"," "), color = NeaRerPalette.Gold, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(enabled = createRoomName.trim().length >= 3 && (createRoomScope in listOf("GLOBAL","INTERNATIONAL") || createRoomLocationId.isNotBlank()), onClick = {
-                scope.launch {
-                    loading = true
-                    try {
-                        val request = JSONObject().put("action","create_room").put("name",createRoomName).put("category",createRoomCategory).put("audience_scope",createRoomScope)
-                        if (createRoomLocationId.isNotBlank()) request.put("location_id",createRoomLocationId)
-                        val result = NeaRerOnlineApi.roomsPost(request)
-                        selectedRoom = result.optJSONObject("room"); showCreateRoom = false; section = "My Rooms"; notice = "Your public room is ready."
-                    } catch (error: Exception) { notice = error.message ?: "Room creation is not available yet." }
-                    finally { loading = false }
-                }
-            }) { Text("Create room", color = NeaRerPalette.Gold) } },
-            dismissButton = { TextButton(onClick = { showCreateRoom = false }) { Text("Cancel", color = NeaRerPalette.TextMuted) } }
-        )
     }
 
     if (showDocumentUpload) {
