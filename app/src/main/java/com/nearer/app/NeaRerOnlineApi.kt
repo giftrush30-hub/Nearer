@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -29,7 +30,16 @@ internal object NeaRerOnlineApi {
     }
 
     private val BASE_URL: String get() = BuildConfig.NEARER_API_BASE_URL.trim().trimEnd('/')
-    internal val isConfigured: Boolean get() = BASE_URL.isNotBlank()
+    internal val isConfigured: Boolean get() = runCatching {
+        val uri = URI(BASE_URL)
+        uri.scheme.equals("https", true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.userInfo == null &&
+            uri.port == -1 &&
+            (uri.path.isNullOrEmpty() || uri.path == "/") &&
+            uri.rawQuery == null &&
+            uri.rawFragment == null
+    }.getOrDefault(false)
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 30_000
     private const val MAX_UPLOAD_BYTES = NeaRerVoiceUploadPolicy.MAX_UPLOAD_BYTES
@@ -62,7 +72,8 @@ internal object NeaRerOnlineApi {
         val uploadUrl: String,
         val token: String,
         val publishableKey: String,
-        val storagePath: String
+        val storagePath: String,
+        val bucketName: String
     )
 
     suspend fun login(emailOrUsername: String, password: String): OnlineAccount =
@@ -77,22 +88,16 @@ internal object NeaRerOnlineApi {
                     .put("emailOrUsername", cleanIdentity)
                     .put("password", password)
             )
-            val token = response.optString("token").trim()
-            val refreshToken = response.optString("refreshToken").trim()
-            val user = response.optJSONObject("user")
-            // The existing server guarantees an access token, but does not guarantee a refresh token.
-            // Keep sign-in compatible; refresh remains enabled when the server supplies one.
-            require(token.isNotBlank() && user != null) {
-                "NeaRer could not complete your secure account sign-in. Please try again."
-            }
-            val userId = user.optString("id").trim()
-            require(userId.isNotBlank()) { "The connected account has no valid member ID." }
+            val credentials = NeaRerOnlineLoginPolicy.parse(response)
+                ?: throw IllegalStateException(
+                    "NeaRer could not complete your secure account sign-in. Please try again."
+                )
             OnlineAccount(
-                accessToken = token,
-                refreshToken = refreshToken,
-                userId = userId,
-                displayName = user.optString("fullName", user.optString("full_name", "NeaRer member")),
-                username = user.optString("username")
+                accessToken = credentials.accessToken,
+                refreshToken = credentials.refreshToken,
+                userId = credentials.userId,
+                displayName = credentials.displayName,
+                username = credentials.username
             )
         }
 
@@ -393,14 +398,16 @@ internal object NeaRerOnlineApi {
                 uploadUrl = ticketResponse.optString("uploadUrl"),
                 token = ticketResponse.optString("token"),
                 publishableKey = ticketResponse.optString("publishableKey"),
-                storagePath = ticketResponse.optString("storagePath")
+                storagePath = ticketResponse.optString("storagePath"),
+                bucketName = ticketResponse.optString("bucketName").ifBlank { BuildConfig.NEARER_VOICE_BUCKET_NAME }
             )
             require(
                 ticket.uploadUrl.startsWith("https://") &&
                     ticket.uploadUrl.contains(".storage.supabase.co/") &&
                     ticket.token.isNotBlank() &&
                     ticket.publishableKey.isNotBlank() &&
-                    ticket.storagePath.isNotBlank()
+                    ticket.storagePath.isNotBlank() &&
+                    ticket.bucketName.isNotBlank()
             ) { "NeaRer could not prepare secure voice-note storage." }
             uploadTusFile(file, mime, ticket)
             UploadedVoiceNote(ticket.storagePath, mime, file.length())
@@ -412,7 +419,7 @@ internal object NeaRerOnlineApi {
         ticket: VoiceUploadTicket
     ) {
         val metadata = listOf(
-            "bucketName" to BuildConfig.NEARER_VOICE_BUCKET_NAME,
+            "bucketName" to ticket.bucketName,
             "objectName" to ticket.storagePath,
             "contentType" to mimeType,
             "cacheControl" to "3600"
