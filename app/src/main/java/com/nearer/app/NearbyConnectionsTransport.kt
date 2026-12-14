@@ -1152,6 +1152,7 @@ internal object IncomingFilePayloadPolicy {
                     )
                 }
                 retryQueuedMessagesForPeer(details.second, endpointId)
+                resumeLegacyMetadataTransfersForPeer(details.second, endpointId)
                 listener.onConnectedProfile(endpointId, details.first, details.second, details.third)
                 announceHyperStreamCapability(endpointId)
                 resumeHyperStreamsForPeer(details.second, endpointId)
@@ -3661,7 +3662,17 @@ internal object IncomingFilePayloadPolicy {
 
     private fun sendPreparedFile(payloadId: Long, outgoing: OutgoingFile, resumeOffset: Long = 0L) {
         val endpointId = outgoing.endpointId
-        if (endpointId.isBlank() || !authenticatedEndpoints.contains(endpointId) || outgoing.sha256.isBlank()) return
+        if (endpointId.isBlank() || !authenticatedEndpoints.contains(endpointId) ||
+            !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) {
+            outgoing.awaitingResume = true
+            listener.onFileStatus("Waiting to reconnect securely to the same phone before continuing ${outgoing.name}.")
+            return
+        }
+        if (outgoing.sha256.isBlank()) {
+            outgoing.awaitingResume = true
+            listener.onFileStatus("NeaRer could not verify ${outgoing.name}. Please retry the file.")
+            return
+        }
         val metadata = JSONObject().put("kind", "file_meta").put("payloadId", payloadId)
             .put("name", outgoing.name).put("size", outgoing.size).put("sha256", outgoing.sha256)
         client.sendPayload(endpointId, Payload.fromBytes(metadata.toString().toByteArray(Charsets.UTF_8)))
@@ -3688,9 +3699,31 @@ internal object IncomingFilePayloadPolicy {
     }
 
     private fun pauseOutgoingFilesForEndpoint(endpointId: String) {
-        outgoingFiles.values.filter { it.endpointId == endpointId && it.metadataReady }.forEach {
+        outgoingFiles.values.filter { it.endpointId == endpointId }.forEach {
             it.awaitingResume = true
             it.endpointId = ""
+        }
+    }
+
+    /**
+     * A metadata packet can fail before the receiver has any transfer record to
+     * request a resume offset from. Retry only those unacknowledged metadata sends
+     * after the same stable peer has authenticated again. Transfers whose metadata
+     * was accepted remain receiver-driven so they resume from the receiver's offset.
+     */
+    private fun resumeLegacyMetadataTransfersForPeer(peerId: String, endpointId: String) {
+        if (peerId.isBlank() || !authenticatedEndpoints.contains(endpointId) ||
+            !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
+            synchronized(names) { stableIds[endpointId] } != peerId) return
+
+        outgoingFiles.entries.toList().forEach { (payloadId, outgoing) ->
+            if (outgoing.stablePeerId != peerId || !outgoing.awaitingResume || outgoing.metadataReady) {
+                return@forEach
+            }
+            outgoing.endpointId = endpointId
+            outgoing.awaitingResume = false
+            listener.onFileStatus("Reconnecting the pending transfer for ${outgoing.name}…")
+            sendPreparedFile(payloadId, outgoing)
         }
     }
 
