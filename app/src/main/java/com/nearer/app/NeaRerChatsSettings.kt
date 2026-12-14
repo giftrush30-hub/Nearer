@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,11 +51,13 @@ internal fun NeaRerChatsSettingsDialog(
     profileDisplayName: String,
     profileAvatarId: String,
     profilePhotoPath: String?,
+    nearbyIdentityId: String,
     onSaveProfile: (String, String, android.net.Uri?, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val displayName = profileDisplayName
     val avatarId = profileAvatarId
+    val clipboard = LocalClipboardManager.current
     var showEditProfile by remember { mutableStateOf(false) }
     var editedName by remember(displayName) { mutableStateOf(displayName) }
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -101,6 +105,26 @@ internal fun NeaRerChatsSettingsDialog(
                         }
                         TextButton(onClick = { editedName = displayName; showEditProfile = true }) {
                             Text("Edit", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                    }
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = NeaRerPalette.Panel,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Border)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("NeaRer ID", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text(nearbyIdentityId, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                        }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(nearbyIdentityId)) }) {
+                            Text("Copy", color = NeaRerPalette.Gold, fontSize = 11.sp)
                         }
                     }
                 }
