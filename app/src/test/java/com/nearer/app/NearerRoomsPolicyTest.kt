@@ -36,17 +36,17 @@ class NearerRoomsPolicyTest {
         assertTrue(NearerRoomsPolicy.canManageRoom(NearerRoomMember("a", NearerRoomRole.ADMIN)))
     }
 
-    @Test fun paidCreationEntitlementIsSeparateFromFreeJoining() {
+    @Test fun membersCannotCreateRoomsEvenWithPaidCreationEntitlements() {
         assertFalse(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(), "Lagos Tech"))
-        assertTrue(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(roomCreationActive = true), "Lagos Tech"))
+        assertFalse(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(roomCreationActive = true), "Lagos Tech"))
+        assertFalse(NearerRoomsPolicy.canCreateMemberRoom(NearerRoomEntitlement(roomCreationActive = true, multiRoomActive = true), "Lagos Tech"))
         assertTrue(NearerRoomsPolicy.canJoin(activeRoom, null))
     }
 
-    @Test fun multiRoomCreationRequiresAdditionalEntitlement() {
-        val base = NearerRoomEntitlement(roomCreationActive = true)
-        assertTrue(NearerRoomsPolicy.canCreateAdditionalRoom(base, 0, "First Room"))
-        assertFalse(NearerRoomsPolicy.canCreateAdditionalRoom(base, 1, "Second Room"))
-        assertTrue(NearerRoomsPolicy.canCreateAdditionalRoom(base.copy(multiRoomActive = true), 1, "Second Room"))
+    @Test fun membersCannotCreateAdditionalRoomsUnderAnyEntitlement() {
+        val paid = NearerRoomEntitlement(roomCreationActive = true, multiRoomActive = true)
+        assertFalse(NearerRoomsPolicy.canCreateAdditionalRoom(paid, 0, "First Room"))
+        assertFalse(NearerRoomsPolicy.canCreateAdditionalRoom(paid, 5, "Another Room"))
     }
 
     @Test fun officialBadgeRequiresBothIdentityApprovalAndPayment() {
