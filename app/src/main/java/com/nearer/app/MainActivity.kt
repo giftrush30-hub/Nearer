@@ -7218,6 +7218,8 @@ private fun GamesLandingScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    NeaRerNavigationIcon("games", modifier = Modifier.size(22.dp), active = true)
+                    Spacer(Modifier.size(8.dp))
                     Text(
                         "NEARER GAMES",
                         color = Color(0xFFBFD7F2),
