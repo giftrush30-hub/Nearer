@@ -159,6 +159,37 @@ internal fun NeaRerHomeScreen(
         )
 
         Surface(
+            modifier = Modifier.fillMaxWidth().clickable { onOpen("More") },
+            color = NeaRerPalette.Panel,
+            shape = RoundedCornerShape(21.dp),
+            border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.30f))
+        ) {
+            Row(
+                modifier = Modifier
+                    .background(Brush.linearGradient(listOf(Color(0xFF263F60), NeaRerPalette.RaisedPanel, NeaRerPalette.Panel)))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    color = NeaRerPalette.Gold.copy(alpha = 0.13f),
+                    shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.32f))
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("✦", color = NeaRerPalette.Gold, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("More departments", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Explore everything coming to NeaRer", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                }
+                Text("VIEW ALL  ›", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+            }
+        }
+
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onOpen("People") },
