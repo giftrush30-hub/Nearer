@@ -714,6 +714,7 @@ private fun PremiumChatsInboxScreen(
     var showNewChatMenu by remember { mutableStateOf(false) }
     var showChatsSettings by remember { mutableStateOf(false) }
     var showChatsProfile by remember { mutableStateOf(false) }
+    var showChatsProfileEditor by remember { mutableStateOf(false) }
 
     // Inbox Back dismisses row actions first, then clears temporary search/filter state.
     BackHandler(enabled = expandedConversationActions != null || searchQuery.isNotBlank() || selectedFilter != "All") {
@@ -849,13 +850,26 @@ private fun PremiumChatsInboxScreen(
                 avatarId = profileAvatarId,
                 photoPath = profilePhotoPath,
                 identityId = nearbyIdentityId,
-                onEdit = { showChatsProfile = false; showChatsSettings = true },
+                onEdit = { showChatsProfile = false; showChatsProfileEditor = true },
                 onCopyId = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     clipboard?.setPrimaryClip(ClipData.newPlainText("NeaRer ID", nearbyIdentityId))
                     Toast.makeText(context, "NeaRer ID copied", Toast.LENGTH_SHORT).show()
                 },
                 onDismiss = { showChatsProfile = false }
+            )
+        }
+
+        if (showChatsProfileEditor) {
+            NeaRerChatsProfileEditorDialog(
+                currentName = profileDisplayName,
+                currentAvatarId = profileAvatarId,
+                currentPhotoPath = profilePhotoPath,
+                onSave = { name, avatar, photo, remove ->
+                    onSaveProfile(name, avatar, photo, remove)
+                    showChatsProfileEditor = false
+                },
+                onDismiss = { showChatsProfileEditor = false }
             )
         }
 
