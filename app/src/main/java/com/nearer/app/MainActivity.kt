@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
             local.attachUiListener(nearbyListener)
             local.attachWifiDirectUiListener(wifiDirectUiListener)
             local.startWifiDirect()
-            runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId) }
+            runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId, profilePhotoPath) }
             runCatching { nearbyTransport?.setDiscoverable(nearbyDiscoverable) }
             runCatching { nearbyTransport?.setMeshTransitEnabled(false) }
             runCatching { restoreReceivedFiles() }
@@ -258,6 +258,7 @@ class MainActivity : ComponentActivity() {
     private val connectedNearbyPeers = mutableStateMapOf<String, String>()
     private val hybridPeerAvatarIds = mutableStateMapOf<String, String>()
     private val hybridPeerStableIds = mutableStateMapOf<String, String>()
+    private val peerProfilePhotoBase64 = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
@@ -641,6 +642,30 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (safelyStored) acknowledge()
+                }
+            }
+            override fun onPeerProfile(peerId: String, displayName: String, photoBytes: ByteArray?, revision: Long) {
+                val normalizedPeerId = NeaRerIdentity.normalize(peerId) ?: return
+                runOnUiThread {
+                    val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                    val revisionKey = "chat_peer_profile_revision_$normalizedPeerId"
+                    val currentRevision = preferences.getLong(revisionKey, 0L)
+                    if (!ChatProfileSyncPolicy.mayReplace(currentRevision, revision)) return@runOnUiThread
+                    val encodedPhoto = photoBytes?.takeIf { it.isNotEmpty() && it.size <= 2_100 }?.let {
+                        runCatching { LocalDataCipher.encrypt(this@MainActivity, it) }.getOrNull()
+                    }
+                    val saved = preferences.edit()
+                        .putLong(revisionKey, revision)
+                        .putString("chat_peer_profile_name_$normalizedPeerId", ChatPrivacyPolicy.normalizeDisplayName(displayName))
+                        .apply()
+                    if (photoBytes == null) {
+                        peerProfilePhotoBase64.remove(normalizedPeerId)
+                        preferences.edit().remove("chat_peer_profile_photo_$normalizedPeerId").apply()
+                    } else if (encodedPhoto != null) {
+                        preferences.edit().putString("chat_peer_profile_photo_$normalizedPeerId", encodedPhoto).apply()
+                        peerProfilePhotoBase64[normalizedPeerId] =
+                            android.util.Base64.encodeToString(photoBytes, android.util.Base64.NO_WRAP)
+                    }
                 }
             }
             override fun onMessageStatus(messageId: String, status: String) {
@@ -1536,7 +1561,7 @@ class MainActivity : ComponentActivity() {
                 displayName = cleanName
                 profileAvatarId = avatarId
                 profilePhotoPath = photoPath
-                runCatching { nearbyTransport?.setProfile(cleanName, avatarId) }
+                runCatching { nearbyTransport?.setProfile(cleanName, avatarId, photoPath) }
                 onboardingComplete = true
                 statusMessage = if (photoUri != null && photoPath == null) {
                     "Welcome to NeaRer, $cleanName. Your profile photo couldn't be saved, but you can add it later."
@@ -1849,7 +1874,7 @@ class MainActivity : ComponentActivity() {
                 displayName = cleanName
                 profileAvatarId = avatarId
                 profilePhotoPath = newPhotoPath
-                runCatching { nearbyTransport?.setProfile(cleanName, avatarId) }
+                runCatching { nearbyTransport?.setProfile(cleanName, avatarId, newPhotoPath) }
                 statusMessage = if (photoUri != null && newPhotoPath == oldPhotoPath) {
                     "Your profile details were updated, but the new photo couldn't be saved. You can try again."
                 } else {
