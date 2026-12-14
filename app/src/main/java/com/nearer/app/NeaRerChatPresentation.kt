@@ -111,8 +111,6 @@ internal fun NeaRerChatConversationHeader(
     onBack: (() -> Unit)? = null,
     trailingContent: @Composable RowScope.() -> Unit = {}
 ) {
-    val connectionAvailable = !subtitle.contains("offline", ignoreCase = true) &&
-        !subtitle.contains("not connected", ignoreCase = true)
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -146,12 +144,6 @@ internal fun NeaRerChatConversationHeader(
                     )
                 }
             }
-            Surface(
-                modifier = Modifier.align(Alignment.BottomEnd).size(12.dp),
-                shape = CircleShape,
-                color = if (connectionAvailable) NeaRerPalette.Mint else Color(0xFF7D8796),
-                border = BorderStroke(2.dp, NeaRerPalette.Midnight)
-            ) {}
         }
         Column(
             modifier = Modifier.weight(1f),
