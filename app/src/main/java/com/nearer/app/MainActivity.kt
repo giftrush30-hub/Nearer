@@ -6439,7 +6439,7 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Chats") {
-                Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChatsModeSwitcher(
                         onlineSelected = onlineMode && activeChatsMode == "Online",
                         onSelectNearby = {
