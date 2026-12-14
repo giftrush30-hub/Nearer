@@ -572,34 +572,29 @@ internal fun PremiumChatsScreen(
                                         replyingTo = null
                                     }
                                 }
+                            },
+                            accessoryContent = {
+                                if (chatReady && directConversation) {
+                                    Button(
+                                        onClick = onChooseFiles,
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = White)
+                                    ) { Text("＋ File", fontSize = 12.sp) }
+                                    VoiceNoteComposer(
+                                        enabled = true,
+                                        onSend = onSendVoiceNote,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                } else {
+                                    Text("Files and voice notes need a nearby connection.", color = Muted, fontSize = 10.sp)
+                                }
                             }
                         )
                     } else {
                         Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(14.dp)) {
                             Text("Offline · connect again to send a new message", color = Muted, fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().padding(13.dp))
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (chatReady && directConversation) {
-                            Button(
-                                onClick = onChooseFiles,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = White)
-                            ) { Text("＋ File", fontSize = 12.sp) }
-                            VoiceNoteComposer(
-                                enabled = true,
-                                onSend = onSendVoiceNote,
-                                modifier = Modifier.weight(1f)
-                            )
-                        } else {
-                            Text("Voice notes and files need a nearby connection.", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         }
                     }
 
