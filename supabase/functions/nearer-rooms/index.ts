@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { canCreateMemberRoom, getRoomCreationAllowance, isValidRoomName } from "./room-creation-policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -357,17 +358,17 @@ Deno.serve(async (req: Request) => {
       }
 
       const entitlements = await activeEntitlement(user.id);
-      const creationPlans = entitlements.filter((x:any)=>x.room_creation_active);
+      const allowance = getRoomCreationAllowance(entitlements);
+      const creationPlans = allowance.active;
       if (!creationPlans.length) return json({ error:"ROOM_CREATION_ENTITLEMENT_REQUIRED",message:"Purchase a Room Creator plan before creating a public room." },402);
       const { count:ownedCount,error:countError } = await db.from("nearer_rooms")
         .select("id",{count:"exact",head:true}).eq("owner_user_id",user.id)
         .eq("room_kind","MEMBER_CREATED");
       if (countError) throw countError;
-      const totalRoomAllowance = creationPlans.reduce((sum:number,x:any)=>sum+Math.max(0,Number(x.max_rooms)||0),0);
-      const multiRoomEnabled = creationPlans.some((x:any)=>x.multi_room);
-      const allowedRooms = Math.max(1,totalRoomAllowance);
-      if ((ownedCount||0) >= allowedRooms) {
-        return json({ error:multiRoomEnabled?"MULTI_ROOM_LIMIT_REACHED":"MULTI_ROOM_LICENSE_REQUIRED",message:"Your current room-creation plan has reached its room limit. Upgrade to a multi-room plan to create more." },402);
+      const ownedRoomCount = ownedCount || 0;
+      const allowedRooms = allowance.maxRooms;
+      if (!canCreateMemberRoom(entitlements,ownedRoomCount)) {
+        return json({ error:allowance.multiRoomEnabled?"MULTI_ROOM_LIMIT_REACHED":"MULTI_ROOM_LICENSE_REQUIRED",message:"Your current room-creation plan has reached its room limit. Upgrade to a multi-room plan to create more." },402);
       }
 
       const baseSlug = slugify(name);
