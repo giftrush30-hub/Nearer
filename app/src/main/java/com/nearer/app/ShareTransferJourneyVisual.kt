@@ -1,6 +1,8 @@
 package com.nearer.app
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -92,7 +95,16 @@ internal fun ShareTransferJourneyVisual(
         label = "share-file-journey"
     )
     val displayedPercent by remember { derivedStateOf { (journeyProgress * 100f).toInt().coerceIn(0, 100) } }
-    val arrivalScale by animateFloatAsState(targetValue = if (completed) 1.08f else 1f, label = "share-arrival-pulse")
+    val arrivalScale = remember { Animatable(1f) }
+    LaunchedEffect(completed) {
+        if (completed) {
+            arrivalScale.snapTo(0.94f)
+            arrivalScale.animateTo(1.12f, spring(dampingRatio = 0.62f, stiffness = 520f))
+            arrivalScale.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 420f))
+        } else {
+            arrivalScale.snapTo(1f)
+        }
+    }
     val navy = Color(0xFF0B1728)
     val panel = Color(0xFF142238)
     val track = Color(0xFF30435B)
@@ -225,7 +237,7 @@ internal fun ShareTransferJourneyVisual(
                     tint = if (sentUnverified) deliveryAmber else mint,
                     background = navy,
                     completed = completed,
-                    arrivalScale = arrivalScale
+                    arrivalScale = { arrivalScale.value }
                 )
             }
 
@@ -280,7 +292,7 @@ private fun JourneyPhoneNode(
     tint: Color,
     background: Color,
     completed: Boolean = false,
-    arrivalScale: Float = 1f
+    arrivalScale: () -> Float = { 1f }
 ) {
     Column(
         modifier = Modifier.width(58.dp),
@@ -288,7 +300,7 @@ private fun JourneyPhoneNode(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Surface(
-            modifier = Modifier.graphicsLayer { scaleX = arrivalScale; scaleY = arrivalScale },
+            modifier = Modifier.graphicsLayer { scaleX = arrivalScale(); scaleY = arrivalScale() },
             color = background,
             contentColor = tint,
             shape = RoundedCornerShape(13.dp),
