@@ -361,7 +361,7 @@ Deno.serve(async (req: Request) => {
       if (!creationPlans.length) return json({ error:"ROOM_CREATION_ENTITLEMENT_REQUIRED",message:"Purchase a Room Creator plan before creating a public room." },402);
       const { count:ownedCount,error:countError } = await db.from("nearer_rooms")
         .select("id",{count:"exact",head:true}).eq("owner_user_id",user.id)
-        .eq("room_kind","MEMBER_CREATED").not("status","in",'("ARCHIVED","SUSPENDED")');
+        .eq("room_kind","MEMBER_CREATED");
       if (countError) throw countError;
       const totalRoomAllowance = creationPlans.reduce((sum:number,x:any)=>sum+Math.max(0,Number(x.max_rooms)||0),0);
       const multiRoomEnabled = creationPlans.some((x:any)=>x.multi_room);
