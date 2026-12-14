@@ -24,11 +24,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -111,7 +117,8 @@ internal fun PremiumChatsScreen(
     profileAvatarId: String,
     profilePhotoPath: String?,
     nearbyIdentityId: String,
-    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
         onBackToInbox()
@@ -140,7 +147,8 @@ internal fun PremiumChatsScreen(
             profileAvatarId = profileAvatarId,
             profilePhotoPath = profilePhotoPath,
             nearbyIdentityId = nearbyIdentityId,
-            onSaveProfile = onSaveProfile
+            onSaveProfile = onSaveProfile,
+            modifier = modifier
         )
         return
     }
@@ -234,15 +242,17 @@ internal fun PremiumChatsScreen(
     var conversationSearchQuery by remember(selectedMeshRecipientId) { mutableStateOf("") }
     var showConversationSearch by remember(selectedMeshRecipientId) { mutableStateOf(false) }
     val filteredMessages = ChatConversationSearchPolicy.filter(visibleMessages, conversationSearchQuery)
-    val messageScrollState = rememberScrollState()
+    val messageListState = rememberLazyListState()
     LaunchedEffect(selectedMeshRecipientId, filteredMessages.size, conversationSearchQuery) {
-        if (conversationSearchQuery.isBlank()) {
-            // Follow new messages only when the reader was already near the bottom.
-            // This avoids pulling someone away from older messages while they scroll.
-            val wasNearBottom = messageScrollState.value >= messageScrollState.maxValue - 120
+        if (conversationSearchQuery.isBlank() && filteredMessages.isNotEmpty()) {
+            // LazyColumn virtualizes long conversations and follows new messages only
+            // when the reader was already at (or immediately beside) the latest item.
+            val lastVisible = messageListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val wasNearBottom = messageListState.layoutInfo.totalItemsCount == 0 ||
+                lastVisible >= messageListState.layoutInfo.totalItemsCount - 2
             if (wasNearBottom) {
                 androidx.compose.runtime.withFrameNanos { }
-                messageScrollState.animateScrollTo(messageScrollState.maxValue)
+                messageListState.animateScrollToItem(filteredMessages.lastIndex)
             }
         }
     }
@@ -268,7 +278,7 @@ internal fun PremiumChatsScreen(
     )
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         NeaRerChatConversationHeader(
@@ -301,13 +311,13 @@ internal fun PremiumChatsScreen(
         )
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(0.dp),
             color = Panel
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                modifier = Modifier.fillMaxSize().padding(0.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (chatAvailable || selectedRecipientUnavailable) {
                     if (showConversationSearch && visibleMessages.isNotEmpty()) {
@@ -354,12 +364,14 @@ internal fun PremiumChatsScreen(
                             )
                         }
                     } else {
-                        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 340.dp, max = 520.dp).verticalScroll(messageScrollState).padding(horizontal = 11.dp, vertical = 12.dp),
+                        Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
+                            LazyColumn(
+                                state = messageListState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 9.dp),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                            filteredMessages.forEach { message ->
+                            items(filteredMessages, key = { it.id }) { message ->
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start
@@ -367,7 +379,7 @@ internal fun PremiumChatsScreen(
                                     Surface(
                                         color = NeaRerChatBubbleColor(message.outgoing),
                                         shape = NeaRerChatBubbleShape(message.outgoing),
-                                        modifier = Modifier.fillMaxWidth(0.90f)
+                                        modifier = Modifier.fillMaxWidth(0.86f)
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             if (!message.deletedForEveryone && !message.replyToPreview.isNullOrBlank()) {
@@ -475,7 +487,7 @@ internal fun PremiumChatsScreen(
                                     if (message.reactions.isNotEmpty()) {
                                         val counts = message.reactions.values.groupingBy { it }.eachCount()
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(0.90f),
+                                            modifier = Modifier.fillMaxWidth(0.94f),
                                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             counts.forEach { (emoji, count) ->
@@ -568,34 +580,29 @@ internal fun PremiumChatsScreen(
                                         replyingTo = null
                                     }
                                 }
+                            },
+                            accessoryContent = {
+                                if (chatReady && directConversation) {
+                                    Button(
+                                        onClick = onChooseFiles,
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = White)
+                                    ) { Text("＋ File", fontSize = 12.sp) }
+                                    VoiceNoteComposer(
+                                        enabled = true,
+                                        onSend = onSendVoiceNote,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                } else {
+                                    Text("Files and voice notes need a nearby connection.", color = Muted, fontSize = 10.sp)
+                                }
                             }
                         )
                     } else {
                         Surface(color = NeaRerPalette.Midnight, shape = RoundedCornerShape(14.dp)) {
                             Text("Offline · connect again to send a new message", color = Muted, fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().padding(13.dp))
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (chatReady && directConversation) {
-                            Button(
-                                onClick = onChooseFiles,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel, contentColor = White)
-                            ) { Text("＋ File", fontSize = 12.sp) }
-                            VoiceNoteComposer(
-                                enabled = true,
-                                onSend = onSendVoiceNote,
-                                modifier = Modifier.weight(1f)
-                            )
-                        } else {
-                            Text("Voice notes and files need a nearby connection.", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         }
                     }
 
@@ -649,7 +656,8 @@ private fun PremiumChatsInboxScreen(
     profileAvatarId: String,
     profilePhotoPath: String?,
     nearbyIdentityId: String,
-    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -794,8 +802,8 @@ private fun PremiumChatsInboxScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

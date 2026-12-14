@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -68,7 +69,8 @@ internal fun OnlineChatsScreen(
     initialConversationId: String? = null,
     initialConversationTitle: String? = null,
     newChatOnly: Boolean = false,
-    onBackToInbox: () -> Unit = {}
+    onBackToInbox: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -212,7 +214,7 @@ internal fun OnlineChatsScreen(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier.fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selectedConversationId == null) {
             if (newChatOnly) {
                 Row(
@@ -411,7 +413,7 @@ internal fun OnlineChatsScreen(
             }
             LazyColumn(
                 state = messageListState,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(messages, key = { it.id }) { message ->
@@ -420,7 +422,7 @@ internal fun OnlineChatsScreen(
                         horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start
                     ) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(0.88f),
+                            modifier = Modifier.fillMaxWidth(0.86f),
                             color = NeaRerChatBubbleColor(message.mine),
                             shape = NeaRerChatBubbleShape(message.mine)
                         ) {
@@ -439,38 +441,40 @@ internal fun OnlineChatsScreen(
                 enabled = !busy,
                 sendEnabled = !busy && draft.isNotBlank(),
                 placeholder = "Write a message…",
-                onSend = { sendCurrentDraft() }
-            )
-            VoiceNoteComposer(
-                enabled = !busy,
-                onSend = { uri ->
-                    val id = selectedConversationId ?: return@VoiceNoteComposer
-                    scope.launch {
-                        busy = true
-                        try {
-                            val retriever = MediaMetadataRetriever()
-                            val duration = try {
-                                retriever.setDataSource(context, uri)
-                                ((retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) / 1000L)
-                                    .toInt().coerceIn(1, 600)
-                            } finally { retriever.release() }
-                            val queue = OnlineVoiceNoteQueue(context)
-                            val pending = queue.enqueue(uri, id, duration, myUserId)
-                            pendingVoiceNotes = queue.listForAccount(myUserId)
-                            NeaRerOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
-                            val cleaned = queue.remove(pending.id)
-                            pendingVoiceNotes = queue.listForAccount(myUserId)
-                            loadMessages(id)
-                            notice = if (cleaned) "Voice note sent to your online chat." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
-                        } catch (error: Exception) {
-                            pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
-                            notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
-                        } finally {
-                            busy = false
-                        }
-                    }
-                },
-                successMessage = "Voice note recorded. Sending to your online chat…"
+                onSend = { sendCurrentDraft() },
+                accessoryContent = {
+                    VoiceNoteComposer(
+                        enabled = !busy,
+                        onSend = { uri ->
+                            val id = selectedConversationId ?: return@VoiceNoteComposer
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val retriever = MediaMetadataRetriever()
+                                    val duration = try {
+                                        retriever.setDataSource(context, uri)
+                                        ((retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) / 1000L)
+                                            .toInt().coerceIn(1, 600)
+                                    } finally { retriever.release() }
+                                    val queue = OnlineVoiceNoteQueue(context)
+                                    val pending = queue.enqueue(uri, id, duration, myUserId)
+                                    pendingVoiceNotes = queue.listForAccount(myUserId)
+                                    NeaRerOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
+                                    val cleaned = queue.remove(pending.id)
+                                    pendingVoiceNotes = queue.listForAccount(myUserId)
+                                    loadMessages(id)
+                                    notice = if (cleaned) "Voice note sent to your online chat." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
+                                } catch (error: Exception) {
+                                    pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
+                                    notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        successMessage = "Voice note recorded. Sending to your online chat…"
+                    )
+                }
             )
         }
         if (showCreateGroup) {
