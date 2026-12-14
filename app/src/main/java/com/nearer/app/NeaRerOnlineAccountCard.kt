@@ -130,8 +130,8 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
             )
             Text(
                 when {
-                    !onlineMode -> "You can register or sign in at any time. Internet is needed to verify your account; Nearby chats remain offline."
                     !NeaRerOnlineApi.isConfigured -> "Online account features are being prepared for NeaRer. Nearby chats and sharing continue to work."
+                    !onlineMode -> "You can register or sign in at any time. Internet is needed to verify your account; Nearby chats remain offline."
                     token.isNullOrBlank() -> "Use your existing account login to access supported online services. Your NeaRer local profile remains separate."
                     else -> "Your account session is stored securely on this phone. Your nearby chats and files are not uploaded automatically."
                 },
