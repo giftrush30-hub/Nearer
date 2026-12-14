@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -96,6 +97,8 @@ internal fun OnlineChatsScreen(
             conversations = response.optJSONArray("conversations").toObjectList()
             notice = if (conversations.isEmpty()) "No online conversations yet. Search for a member to start one." else ""
             true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             notice = error.message ?: "Could not load your online conversations."
             false
@@ -140,6 +143,8 @@ internal fun OnlineChatsScreen(
             }
             notice = ""
             true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             notice = error.message ?: "Could not load this conversation."
             false
