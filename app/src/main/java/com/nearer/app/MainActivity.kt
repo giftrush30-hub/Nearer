@@ -1132,34 +1132,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun restorePeerProfilePhotos() {
-        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-        val peerIds = preferences.getStringSet("chat_peer_profile_ids", emptySet()).orEmpty()
-        val directory = File(filesDir, "peer_profiles")
-        peerProfilePhotoPaths.clear()
-        peerIds.forEach { rawPeerId ->
-            val peerId = NeaRerIdentity.normalize(rawPeerId) ?: return@forEach
-            val photo = File(directory, "$peerId.jpg")
-            val valid = runCatching {
-                photo.isFile && photo.length() in 4..2_100 && photo.inputStream().use { input ->
-                    val header = ByteArray(3)
-                    input.read(header) == 3 &&
-                        header[0] == 0xFF.toByte() &&
-                        header[1] == 0xD8.toByte() &&
-                        header[2] == 0xFF.toByte()
-                }
-            }.getOrDefault(false)
-            if (valid) {
-                peerProfilePhotoPaths[peerId] = photo.absolutePath
-            } else {
-                runCatching { photo.delete() }
-            }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        restorePeerProfilePhotos()
         captureExternalShareIntent(intent)
         window.statusBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.navigationBarColor = android.graphics.Color.rgb(7, 24, 42)
@@ -2388,12 +2362,22 @@ class MainActivity : ComponentActivity() {
     private fun restorePeerProfilePhotos() {
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val ids = preferences.getStringSet("chat_peer_profile_ids", emptySet()).orEmpty()
+        val directory = File(filesDir, "peer_profiles")
+        peerProfilePhotoPaths.clear()
         ids.forEach { rawId ->
             val peerId = NeaRerIdentity.normalize(rawId) ?: return@forEach
-            val photo = File(File(filesDir, "peer_profiles"), "$peerId.jpg")
-            if (photo.isFile && photo.length() in 4..2_100) {
-                peerProfilePhotoPaths[peerId] = photo.absolutePath
-            }
+            val photo = File(directory, "$peerId.jpg")
+            val valid = runCatching {
+                photo.isFile && photo.length() in 4..2_100 && photo.inputStream().use { input ->
+                    val header = ByteArray(3)
+                    input.read(header) == 3 &&
+                        header[0] == 0xFF.toByte() &&
+                        header[1] == 0xD8.toByte() &&
+                        header[2] == 0xFF.toByte()
+                }
+            }.getOrDefault(false)
+            if (valid) peerProfilePhotoPaths[peerId] = photo.absolutePath
+            else runCatching { photo.delete() }
         }
     }
 
