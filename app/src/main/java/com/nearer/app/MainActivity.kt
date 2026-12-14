@@ -1202,7 +1202,6 @@ class MainActivity : ComponentActivity() {
             // onResume may have run while the bootstrap was still loading.
             if (activityResumed) startAlwaysReadyDiscovery()
         }
-        val profileActivity = this
         setContent {
             MaterialTheme(typography = NeaRerMaterialTypography, colorScheme = darkColorScheme(
                 background = Midnight,
@@ -5796,7 +5795,6 @@ private fun NeaRerHome(
     var draft by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     var selectedOnlineConversationId by remember { mutableStateOf<String?>(null) }
-    var selectedNearbyProfilePeerId by remember { mutableStateOf<String?>(null) }
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
     var showOnlineNewChat by remember { mutableStateOf(false) }
     var onlineInboxRefreshKey by remember { mutableStateOf(0) }
@@ -6830,17 +6828,7 @@ private fun NeaRerHome(
                             hybridPeers.entries.sortedBy { it.value.lowercase() }.forEach { (id, name) ->
                                 val isConnected = connectedNearbyPeers.containsKey(id)
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        if (isConnected) {
-                                            val peerId = hybridPeerStableIds[id].orEmpty()
-                                            if (peerId.isNotBlank()) {
-                                                selectedNearbyProfilePeerId = peerId
-                                                if (profileActivity.nearbyMemberProfiles[peerId] == null) profileActivity.nearbyTransport?.requestNearbyProfile(id)
-                                            }
-                                        } else {
-                                            onHybridConnect(id)
-                                        }
-                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable { onHybridConnect(id) },
                                     shape = RoundedCornerShape(17.dp),
                                     color = Midnight
                                 ) {
@@ -6862,52 +6850,6 @@ private fun NeaRerHome(
                                     }
                                 }
                             }
-                        }
-                        selectedNearbyProfilePeerId?.let { peerId ->
-                            val nearbyProfile = profileActivity.nearbyMemberProfiles[peerId]
-                            androidx.compose.material3.AlertDialog(
-                                onDismissRequest = { selectedNearbyProfilePeerId = null },
-                                title = { Text("Nearby member", color = White, fontWeight = FontWeight.ExtraBold) },
-                                text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        ChatsProfileAvatar(
-                                            avatarId = nearbyProfile?.avatarId ?: "orbit",
-                                            photoPath = null,
-                                            modifier = Modifier.size(88.dp)
-                                        )
-                                        Text(
-                                            nearbyProfile?.displayName
-                                                ?: NeaRerPeopleDirectory.find(profileActivity, peerId)?.displayName
-                                                ?: "NeaRer member",
-                                            color = Gold, fontSize = 19.sp, fontWeight = FontWeight.Bold
-                                        )
-                                        if (nearbyProfile == null) {
-                                            Text("Getting this member's profile over the secure nearby connection…", color = Muted, fontSize = 12.sp)
-                                            androidx.compose.material3.TextButton(onClick = {
-                                                val endpoint = profileActivity.hybridPeerStableIds.entries.firstOrNull { it.value == peerId }?.key
-                                                if (endpoint != null) profileActivity.nearbyTransport?.requestNearbyProfile(endpoint)
-                                            }) { Text("Try again", color = Gold) }
-                                        } else {
-                                            Text("NeaRer ID: " + peerId.take(18), color = Muted, fontSize = 11.sp)
-                                            Text(
-                                                nearbyProfile.bio?.takeIf { it.isNotBlank() }
-                                                    ?: "No bio is shared on this Nearby profile.",
-                                                color = White, fontSize = 13.sp, lineHeight = 19.sp
-                                            )
-                                            Text(
-                                                if (nearbyProfile.photoVisible) "Profile photo is shared by this member."
-                                                else "This member is keeping their profile photo private.",
-                                                color = Muted, fontSize = 11.sp
-                                            )
-                                        }
-                                    }
-                                },
-                                confirmButton = {
-                                    androidx.compose.material3.TextButton(onClick = { selectedNearbyProfilePeerId = null }) {
-                                        Text("Close", color = Gold)
-                                    }
-                                }
-                            )
                         }
                         AnimatedVisibility(visible = recentlySeenPeers.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
