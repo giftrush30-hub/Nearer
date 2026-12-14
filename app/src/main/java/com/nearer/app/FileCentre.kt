@@ -1169,44 +1169,54 @@ internal fun FileCentreScreen(
                 Text("↻", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            (primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()).forEach { entry ->
-                FilterChip(
-                    selected = category == entry,
-                    onClick = {
-                        category = entry
-                        if (entry in secondaryCategories) showMoreCategories = true
-                        if (entry == FileCentreCategory.CONTACTS) {
-                            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                                loading = true
-                                scope.launch {
-                                    val contacts = withContext(Dispatchers.IO) { runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList()) }
-                                    items.removeAll { it.category == FileCentreCategory.CONTACTS }
-                                    items.addAll(contacts)
-                                    loading = false
-                                    notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
+        val categoryEntries = primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()
+        val categoryChoices = categoryEntries.map { it to it.label } +
+            (null to if (showMoreCategories) "Less" else "More")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            categoryChoices.chunked(4).forEach { rowChoices ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    rowChoices.forEach { (entry, label) ->
+                        FilterChip(
+                            modifier = Modifier.weight(1f),
+                            selected = if (entry == null) showMoreCategories else category == entry,
+                            onClick = {
+                                if (entry == null) {
+                                    if (showMoreCategories && category in secondaryCategories) {
+                                        category = FileCentreCategory.ALL_FILES
+                                        showMoreCategories = false
+                                    } else {
+                                        showMoreCategories = !showMoreCategories
+                                    }
+                                } else {
+                                    category = entry
+                                    if (entry in secondaryCategories) showMoreCategories = true
+                                    if (entry == FileCentreCategory.CONTACTS) {
+                                        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                            loading = true
+                                            scope.launch {
+                                                val contacts = withContext(Dispatchers.IO) {
+                                                    runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList())
+                                                }
+                                                items.removeAll { it.category == FileCentreCategory.CONTACTS }
+                                                items.addAll(contacts)
+                                                loading = false
+                                                notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
+                                            }
+                                        } else {
+                                            notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
+                                        }
+                                    }
                                 }
-                            } else notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
-                        }
-                    },
-                    label = { Text(entry.label, fontSize = 10.sp, maxLines = 1) }
-                )
-            }
-            FilterChip(
-                selected = showMoreCategories,
-                onClick = {
-                    if (showMoreCategories && category in secondaryCategories) {
-                        category = FileCentreCategory.ALL_FILES
-                        showMoreCategories = false
-                    } else {
-                        showMoreCategories = !showMoreCategories
+                            },
+                            label = { Text(label, fontSize = 10.sp, maxLines = 1) }
+                        )
                     }
-                },
-                label = { Text(if (showMoreCategories) "Less" else "More", fontSize = 10.sp) }
-            )
+                    repeat(4 - rowChoices.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
         if (activeTransferName.isNotBlank()) {
             ShareTransferProgressCard(
