@@ -130,8 +130,8 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
             )
             Text(
                 when {
-                    !onlineMode -> "Optional. Switch to Online when you want to connect your online account and use internet-powered services."
                     !NeaRerOnlineApi.isConfigured -> "Online account features are being prepared for NeaRer. Nearby chats and sharing continue to work."
+                    !onlineMode -> "You can register or sign in at any time. Internet is needed to verify your account; Nearby chats remain offline."
                     token.isNullOrBlank() -> "Use your existing account login to access supported online services. Your NeaRer local profile remains separate."
                     else -> "Your account session is stored securely on this phone. Your nearby chats and files are not uploaded automatically."
                 },
@@ -169,9 +169,11 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                     }
                 }
             }
-            if (onlineMode) {
+            // Account access is always available from Chats settings, even while
+            // the app is in Offline mode. Only network requests require internet.
+            if (NeaRerOnlineApi.isConfigured) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (token.isNullOrBlank() && NeaRerOnlineApi.isConfigured) {
+                    if (token.isNullOrBlank()) {
                         Button(
                             onClick = {
                                 notice = ""
@@ -184,6 +186,13 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                                 contentColor = NeaRerPalette.Midnight
                             )
                         ) { Text("Log in", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                        TextButton(
+                            onClick = {
+                                notice = ""
+                                showRegistration = true
+                            },
+                            enabled = !busy
+                        ) { Text("Create account", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     } else {
                         TextButton(
                             onClick = {

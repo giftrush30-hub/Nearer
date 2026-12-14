@@ -2020,6 +2020,19 @@ class MainActivity : ComponentActivity() {
             // operating system to show its user-controlled enable/settings UI.
             try {
                 if (!bluetoothOn) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.BLUETOOTH_CONNECT
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
+                            REQUEST_DISCOVERY_PERMISSION
+                        )
+                        return
+                    }
                     startActivity(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
                 } else {
                     val wifiSettingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -6512,7 +6525,12 @@ private fun NeaRerHome(
                                 onSelectMeshRecipient(null)
                                 selectedOnlineConversationId = null
                                 showOnlineNewChat = true
-                            }
+                            },
+                            profileDisplayName = displayName,
+                            profileAvatarId = profileAvatarId,
+                            profilePhotoPath = profilePhotoPath,
+                            nearbyIdentityId = nearbyIdentityId,
+                            onSaveProfile = onSaveProfile
                         )
                     }
                 }
