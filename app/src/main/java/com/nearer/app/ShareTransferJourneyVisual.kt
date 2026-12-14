@@ -114,8 +114,12 @@ internal fun ShareTransferJourneyVisual(
     val deliveryAmber = Color(0xFFFFC46B)
     val statusLower = transferStatus.lowercase()
     val interrupted = !completed && (statusLower.contains("failed") ||
-        statusLower.contains("error") || statusLower.contains("cancel") || statusLower.contains("not sent"))
-    val verifying = journeyProgress >= 1f && !interrupted && !paused
+        statusLower.contains("error") || statusLower.contains("cancel") ||
+        statusLower.contains("not sent") || statusLower.contains("interrupted") ||
+        statusLower.contains("connection ended") || statusLower.contains("not confirm"))
+    val retrying = !completed && (statusLower.contains("retrying") ||
+        statusLower.contains("reconnecting") || statusLower.contains("waiting to reconnect"))
+    val verifying = journeyProgress >= 1f && !interrupted && !paused && !retrying
     val preparing = journeyProgress <= 0f && !interrupted && !paused &&
         (statusLower.contains("wait") || statusLower.contains("connect") ||
             statusLower.contains("pending") || statusLower.contains("start"))
@@ -248,6 +252,7 @@ internal fun ShareTransferJourneyVisual(
                         completed -> "NeaRer verified that the recipient saved this file"
                         sentUnverified -> "Sent to the nearby phone • final save was not confirmed on this route"
                         paused -> "Transfer paused. Resume when you're ready."
+                        retrying -> "Reconnecting safely • your verified progress is being kept"
                         interrupted -> "Transfer interrupted. Check the connection and retry."
                         verifying -> "All data sent. Confirming the file was saved."
                         preparing -> "Getting the connection ready…"
@@ -264,7 +269,8 @@ internal fun ShareTransferJourneyVisual(
                     completed -> "DELIVERED"
                     sentUnverified -> "SENT"
                     paused -> "PAUSED"
-                    interrupted -> "RETRY"
+                    retrying -> "RETRYING"
+                    interrupted -> "ATTENTION"
                     verifying -> "VERIFYING"
                     preparing -> "PREPARING"
                     else -> "IN MOTION"
