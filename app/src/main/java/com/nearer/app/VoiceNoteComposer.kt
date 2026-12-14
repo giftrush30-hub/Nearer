@@ -264,6 +264,7 @@ internal fun InlineVoiceNotePlayer(file: File) {
     var durationMs by remember(file.absolutePath) { mutableStateOf(0) }
     var positionMs by remember(file.absolutePath) { mutableStateOf(0) }
     var dragging by remember(file.absolutePath) { mutableStateOf(false) }
+    var playbackError by remember(file.absolutePath) { mutableStateOf(false) }
 
     DisposableEffect(file.absolutePath) {
         onDispose {
@@ -302,6 +303,7 @@ internal fun InlineVoiceNotePlayer(file: File) {
                     }.onFailure { playing = false }
                 } else {
                     loading = true
+                    playbackError = false
                     runCatching {
                         player = MediaPlayer().apply {
                             setDataSource(file.absolutePath)
@@ -316,13 +318,14 @@ internal fun InlineVoiceNotePlayer(file: File) {
                             }
                             setOnCompletionListener { completed ->
                                 playing = false
-                                positionMs = durationMs
+                                positionMs = 0
                                 runCatching { completed.seekTo(0) }
                             }
                             setOnErrorListener { failed, _, _ ->
                                 loading = false
                                 playing = false
                                 prepared = false
+                                playbackError = true
                                 runCatching { failed.release() }
                                 player = null
                                 true
@@ -333,6 +336,7 @@ internal fun InlineVoiceNotePlayer(file: File) {
                         loading = false
                         playing = false
                         prepared = false
+                        playbackError = true
                         runCatching { player?.release() }
                         player = null
                     }
@@ -380,6 +384,9 @@ internal fun InlineVoiceNotePlayer(file: File) {
             color = NeaRerPalette.TextMuted,
             fontSize = 9.sp
         )
+    }
+    if (playbackError) {
+        Text("This audio could not be played. Try again.", color = Color(0xFFE6A0A0), fontSize = 9.sp)
     }
 }
 
