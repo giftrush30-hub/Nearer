@@ -9,4 +9,14 @@ internal object NearbyTransferStatusPolicy {
     fun isVerifiedOutgoingCompletion(message: String): Boolean =
         message.startsWith("File sent to the nearby phone and verified: ") ||
             message.startsWith("Verified and saved on the recipient's phone: ")
+
+    /** Standard Nearby success confirms payload delivery, not the receiver's final library save. */
+    fun isTransportOnlyOutgoingCompletion(message: String): Boolean =
+        message.startsWith("File sent to the nearby phone: ") &&
+            !isVerifiedOutgoingCompletion(message)
+
+    fun outgoingCompletionFileName(message: String): String? {
+        if (!isVerifiedOutgoingCompletion(message) && !isTransportOnlyOutgoingCompletion(message)) return null
+        return message.substringAfter(":").trim().takeIf { it.isNotBlank() }
+    }
 }
