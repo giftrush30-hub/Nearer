@@ -6323,6 +6323,7 @@ private fun NeaRerHome(
                 )
             }
 
+            // People owns nearby discovery and saved identities; online conversations are entered from Chats.
             if (selectedTab == "People") {
                 PeopleScreen(
                     meshRecipients = meshRecipients,
@@ -6332,20 +6333,11 @@ private fun NeaRerHome(
                     connectedEndpointIds = connectedNearbyPeers.keys.toSet(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = onNearbyDiscoverableChange,
-                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
                     scanning = scanning,
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
                     onFindNearby = onFindNearby,
                     onConnectNearby = onHybridConnect,
-                    onlineMode = onlineMode,
-                    onOpenOnlineChat = { conversationId, title ->
-                        activeChatsMode = "Online"
-                        selectedOnlineConversationId = conversationId
-                        selectedOnlineConversationTitle = title
-                        showOnlineNewChat = false
-                        selectedTab = "Chats"
-                    },
                     onOpenShare = { endpointId ->
                         onSetGroupShareEndpoints(listOf(endpointId))
                         shareSection = "Files"
