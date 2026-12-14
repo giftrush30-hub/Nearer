@@ -221,7 +221,7 @@ internal fun NeaRerChatsSettingsDialog(
 }
 
 @Composable
-private fun ChatsProfileAvatar(avatarId: String, photoPath: String?, modifier: Modifier = Modifier) {
+internal fun ChatsProfileAvatar(avatarId: String, photoPath: String?, modifier: Modifier = Modifier) {
     var photo by remember(photoPath) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(photoPath) {
         photo = withContext(Dispatchers.IO) {
@@ -245,7 +245,7 @@ private fun ChatsProfileAvatar(avatarId: String, photoPath: String?, modifier: M
 }
 
 @Composable
-private fun NeaRerChatsProfileDialog(
+internal fun NeaRerChatsProfileDialog(
     displayName: String,
     avatarId: String,
     photoPath: String?,
