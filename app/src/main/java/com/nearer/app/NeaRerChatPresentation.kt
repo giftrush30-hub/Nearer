@@ -57,13 +57,18 @@ internal fun NeaRerChatComposer(
     sendEnabled: Boolean,
     placeholder: String = "Write a message…",
     sendLabel: String = "Send",
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    accessoryContent: @Composable RowScope.() -> Unit = {}
 ) {
-    Row(
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+      Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
+      ) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -96,6 +101,13 @@ internal fun NeaRerChatComposer(
         ) {
             Text(if (sendLabel == "Send") "➤" else sendLabel, fontWeight = FontWeight.ExtraBold, fontSize = if (sendLabel == "Send") 21.sp else 12.sp)
         }
+      }
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = accessoryContent
+      )
     }
 }
 
