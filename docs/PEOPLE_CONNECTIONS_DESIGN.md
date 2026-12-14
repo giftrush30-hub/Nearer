@@ -10,8 +10,8 @@ The People screen must not call the legacy GiftRush online-contacts search endpo
 
 1. **Nearby discovery** — discover NeaRer devices with the existing Nearby Connections and Wi-Fi Direct foundations. This is the only live scanning/search mode in People. It uses Wi-Fi and Bluetooth; mobile data is not required.
 2. **Saved people** — stable NeaRer IDs saved locally after an authenticated connection or explicit save. Keep the person in the directory when they are no longer nearby. Never persist ephemeral endpoint IDs as a person's identity.
-3. **Phone contacts (planned integration)** — identify registered members only after the user explicitly enables contact matching. Do not upload the full address book by default. Explain the purpose before asking for permission, offer a clear opt-out, normalize numbers consistently (including country code), and only reveal a match where the member's discoverability/phone-matching settings allow it. Prefer minimum-scope Android contact selection where it can satisfy the flow. If broad address-book matching is necessary for the core feature on a given Android/Play policy target, request the appropriate permission transparently and complete any required Play declaration. Never treat a name-only match as proof of identity.
-4. **NeaRer ID (planned online resolver)** — exact ID entry may resolve one member through an authenticated, rate-limited NeaRer endpoint. It is a deliberate exact lookup, not a browsable global directory. Until that endpoint and its privacy rules exist, only match IDs already present in nearby discoveries or the local saved directory; do not simulate remote lookup.
+3. **Phone contacts (nearby-only matching)** — the existing authenticated Nearby message exchange first establishes mutual opt-in. Only then may a peer disclose their own phone number. The People screen asks for Android Contacts permission only when the user taps Match, reads contacts locally, and compares them in memory against numbers disclosed by currently connected peers. The address book is never uploaded, persisted, or sent to Supabase. Results disappear when the peer disconnects or withdraws consent. Ambiguous duplicate-number matches are suppressed; names are labels, not identity proof.
+4. **NeaRer ID** — exact text filtering is limited to nearby discoveries and the local saved directory. Do not call the legacy online contacts API, query Supabase, or invoke any online/global member search from People. The public ID remains a local identity until an explicit future account-binding contract is designed; it is not a server lookup key today.
 5. **Previously connected people** — use the same saved identity record. Do not require the other phone to be nearby just to open its existing local conversation history.
 
 ## Connection actions across departments
@@ -41,8 +41,11 @@ Every shortcut must preserve the selected person's stable ID. It must not merely
 - Treat a discovered advertisement as unverified until the authenticated connection/identity handshake succeeds.
 - Save a person only after authenticated connection or an explicit user action tied to a verified stable identity.
 - Do not upload contact names or the address book as a side effect of nearby discovery.
+- Contact matching is a local comparison against phone numbers disclosed by currently connected, authenticated peers after mutual opt-in. It must not become an online lookup.
+- Ask for Android Contacts permission only after the user taps Match; keep contact rows in memory only and do not persist or transmit them.
+- Canonicalize Nigerian local and international phone formats before exact comparison. Suppress ambiguous duplicate-number matches; never use fuzzy suffix matching.
+- Remove contact-match results when the peer disconnects or either side opts out.
 - Do not infer real-world identity from a display name, avatar, or phone number alone.
-- Contact matching must be opt-in, purpose-limited, revocable, and protected against enumeration and account discovery abuse.
 - Do not expose whether an arbitrary NeaRer ID or phone number belongs to an account to unauthenticated callers.
 
 ## Existing implementation boundaries
