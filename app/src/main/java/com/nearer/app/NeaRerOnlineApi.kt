@@ -62,8 +62,7 @@ internal object NeaRerOnlineApi {
         val uploadUrl: String,
         val token: String,
         val publishableKey: String,
-        val storagePath: String,
-        val bucketName: String
+        val storagePath: String
     )
 
     suspend fun login(emailOrUsername: String, password: String): OnlineAccount =
@@ -370,6 +369,7 @@ internal object NeaRerOnlineApi {
     suspend fun uploadVoiceNote(accessToken: String, file: File): UploadedVoiceNote =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank()) { "Connect your NeaRer account first." }
+            require(BuildConfig.NEARER_VOICE_BUCKET_NAME.isNotBlank()) { "NeaRer voice storage is not configured yet." }
             require(file.isFile && file.length() > 0L && file.length() <= MAX_UPLOAD_BYTES) {
                 "Voice note must be a valid file no larger than 15 MB."
             }
@@ -387,16 +387,14 @@ internal object NeaRerOnlineApi {
                 uploadUrl = ticketResponse.optString("uploadUrl"),
                 token = ticketResponse.optString("token"),
                 publishableKey = ticketResponse.optString("publishableKey"),
-                storagePath = ticketResponse.optString("storagePath"),
-                bucketName = ticketResponse.optString("bucketName")
+                storagePath = ticketResponse.optString("storagePath")
             )
             require(
                 ticket.uploadUrl.startsWith("https://") &&
                     ticket.uploadUrl.contains(".storage.supabase.co/") &&
                     ticket.token.isNotBlank() &&
                     ticket.publishableKey.isNotBlank() &&
-                    ticket.storagePath.isNotBlank() &&
-                    ticket.bucketName.isNotBlank()
+                    ticket.storagePath.isNotBlank()
             ) { "NeaRer could not prepare secure voice-note storage." }
             uploadTusFile(file, mime, ticket)
             UploadedVoiceNote(ticket.storagePath, mime, file.length())
@@ -408,7 +406,7 @@ internal object NeaRerOnlineApi {
         ticket: VoiceUploadTicket
     ) {
         val metadata = listOf(
-            "bucketName" to ticket.bucketName,
+            "bucketName" to BuildConfig.NEARER_VOICE_BUCKET_NAME,
             "objectName" to ticket.storagePath,
             "contentType" to mimeType,
             "cacheControl" to "3600"

@@ -6,7 +6,7 @@ NeaRer is the only product identity presented to members. The Android app must n
 
 **Do not remove or replace the existing online backend just to complete the rebrand.** The Android app continues using the existing authenticated service and its connected Supabase project for online accounts, chats, notifications, social features and media upload. The backend hostname is an internal transport setting; it must never be shown as a member-facing website or invitation link.
 
-The current API base is supplied through the root Gradle property `nearerApiBaseUrl`. Keep it configured for production and do not default it to an empty string. If the backend is ever migrated, first deploy and verify the replacement against the same member accounts, chat data, storage and authorization rules; only then change this setting.
+The current API base is supplied through the root Gradle property `nearerApiBaseUrl`. Keep it configured for production and do not default it to an empty string. The existing private voice-media bucket is retained through the internal `nearerVoiceBucketName` setting; do not rename or recreate it as part of the app rebrand. If the backend is ever migrated, first deploy and verify the replacement against the same member accounts, chat data, storage and authorization rules; only then change this setting.
 
 ## Separate public destinations
 
@@ -28,7 +28,7 @@ The configured existing service owns authenticated registration, login, refresh,
 - Never ship a Supabase service-role key in the Android application.
 - The server issues short-lived upload capabilities after checking account and conversation authorization.
 - Each upload ticket returns the exact Storage bucket name, storage path, upload URL, temporary token and publishable key.
-- The Android app streams voice-note bytes directly to the returned Supabase Storage TUS endpoint; it does not hard-code a bucket or project hostname.
+- The Android app streams voice-note bytes directly to the returned Supabase Storage TUS endpoint; it does not hard-code the project hostname.
 - The server creates short-lived playback URLs only after checking conversation membership.
 - Keep media private and enforce object ownership and path authorization.
 

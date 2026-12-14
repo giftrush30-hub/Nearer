@@ -10,7 +10,7 @@ scan_paths=(
   "app/build.gradle.kts"
 )
 
-if grep -RniE 'GiftRush|giftrush|giftrushglobal|giftrush30-hub' "${scan_paths[@]}" --exclude='NeaRerOnlineSessionStore.kt'; then
+if grep -RniE --exclude='NeaRerOnlineSessionStore.kt' 'GiftRush|giftrush|giftrushglobal|giftrush30-hub' "${scan_paths[@]}"; then
   echo "Legacy product branding or member-facing destination found in Android app sources."
   exit 1
 fi
@@ -19,6 +19,7 @@ required_config=(
   "nearerApiBaseUrl"
   "nearerUpdateDownloadHost"
   "nearerReleasesUrl"
+  "nearerVoiceBucketName"
 )
 for key in "${required_config[@]}"; do
   if ! grep -q "$key" app/build.gradle.kts; then
