@@ -1338,7 +1338,7 @@ internal fun FileCentreScreen(
                         }
                         Button(
                             onClick = { folderPicker.launch(null) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(54.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Panel,
                                 contentColor = Gold,
@@ -1797,7 +1797,7 @@ private fun FileCentreTile(
                     Image(
                         thumbnail!!,
                         contentDescription = item.name,
-                        modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(14.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
@@ -1865,7 +1865,7 @@ private fun FileTypePreview(label: String) {
     Surface(
         color = Color(0xFF101A2B),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(120.dp)
+        modifier = Modifier.fillMaxWidth().height(156.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
