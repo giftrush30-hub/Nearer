@@ -1,5 +1,9 @@
 package com.nearer.app
 
+import android.net.Uri
+import android.os.Build
+import android.util.Size
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -40,16 +44,25 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 // Share inherits the app-wide royal palette so every department feels like one product.
 private val ShareMidnight = NeaRerPalette.Midnight
@@ -1093,6 +1106,7 @@ private fun formatShareDashboardBytes(bytes: Long): String = when {
 @Composable
 internal fun ShareTransferProgressCard(
     fileName: String,
+    previewUri: Uri? = null,
     progress: Float,
     status: String,
     incoming: Boolean,
@@ -1158,7 +1172,8 @@ internal fun ShareTransferProgressCard(
                     !status.contains("lost", ignoreCase = true) &&
                     !status.contains("stopped", ignoreCase = true),
                 progress = animatedProgress,
-                fileName = fileName
+                fileName = fileName,
+                previewUri = previewUri
             )
             ShareLiveSpeedPanel(
                 currentBytesPerSecond = currentBytesPerSecond,
@@ -1216,8 +1231,19 @@ private fun ShareTransferJourney(
     incoming: Boolean,
     active: Boolean,
     progress: Float,
-    fileName: String
+    fileName: String,
+    previewUri: Uri?
 ) {
+    val context = LocalContext.current
+    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, previewUri) {
+        value = withContext(Dispatchers.IO) {
+            if (Build.VERSION.SDK_INT >= 29 && previewUri != null) {
+                runCatching {
+                    context.contentResolver.loadThumbnail(previewUri, Size(144, 144), null).asImageBitmap()
+                }.getOrNull()
+            } else null
+        }
+    }
     val flow = rememberInfiniteTransition(label = "share-transfer-journey")
     val phase by flow.animateFloat(
         initialValue = 0f,
@@ -1283,22 +1309,34 @@ private fun ShareTransferJourney(
             )
             drawRoundRect(
                 color = ShareGold,
-                topLeft = Offset(packetX - 7.dp.toPx(), midY - 9.dp.toPx()),
-                size = Size(14.dp.toPx(), 18.dp.toPx()),
+                topLeft = Offset(packetX - 9.dp.toPx(), midY - 11.dp.toPx()),
+                size = Size(18.dp.toPx(), 22.dp.toPx()),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
             )
-            drawLine(
-                color = ShareMidnight,
-                start = Offset(packetX - 3.dp.toPx(), midY - 3.dp.toPx()),
-                end = Offset(packetX + 3.dp.toPx(), midY - 3.dp.toPx()),
-                strokeWidth = 1.2.dp.toPx()
-            )
-            drawLine(
-                color = ShareMidnight,
-                start = Offset(packetX - 3.dp.toPx(), midY + 1.dp.toPx()),
-                end = Offset(packetX + 3.dp.toPx(), midY + 1.dp.toPx()),
-                strokeWidth = 1.2.dp.toPx()
-            )
+            if (previewBitmap != null) {
+                // Draw only a bounded thumbnail in the moving packet, never the source image.
+                drawImage(
+                    image = previewBitmap!!,
+                    dstOffset = IntOffset(
+                        (packetX - 7.dp.toPx()).roundToInt(),
+                        (midY - 9.dp.toPx()).roundToInt()
+                    ),
+                    dstSize = IntSize(14.dp.toPx().roundToInt(), 18.dp.toPx().roundToInt())
+                )
+            } else {
+                drawLine(
+                    color = ShareMidnight,
+                    start = Offset(packetX - 3.dp.toPx(), midY - 3.dp.toPx()),
+                    end = Offset(packetX + 3.dp.toPx(), midY - 3.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx()
+                )
+                drawLine(
+                    color = ShareMidnight,
+                    start = Offset(packetX - 3.dp.toPx(), midY + 1.dp.toPx()),
+                    end = Offset(packetX + 3.dp.toPx(), midY + 1.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx()
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
