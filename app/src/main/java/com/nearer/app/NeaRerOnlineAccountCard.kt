@@ -186,6 +186,13 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                                 contentColor = NeaRerPalette.Midnight
                             )
                         ) { Text("Log in", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                        TextButton(
+                            onClick = {
+                                notice = ""
+                                showRegistration = true
+                            },
+                            enabled = !busy
+                        ) { Text("Create account", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     } else {
                         TextButton(
                             onClick = {
