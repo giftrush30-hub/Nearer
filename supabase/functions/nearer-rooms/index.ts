@@ -376,20 +376,24 @@ Deno.serve(async (req: Request) => {
 
       const baseSlug = slugify(name);
       const slug = baseSlug+"-"+crypto.randomUUID().replaceAll("-","").slice(0,8);
-      const { data:room,error:roomError } = await db.from("nearer_rooms").insert({
-        slug,name,description,category:category||"Local Communities",room_kind:"MEMBER_CREATED",
-        status:"ACTIVE",is_public:true,audience_scope:audienceScope,owner_user_id:user.id,
-        location_id:locationId,metadata:{created_via:"member_room_creator",creation_entitlement_product_keys:creationPlans.map((x:any)=>x.product_key)}
-      }).select("id,slug,name,description,category,room_kind,status,audience_scope,location_id,member_count,created_at,owner_user_id").single();
-      if (roomError) throw roomError;
-      const { error:membershipError } = await db.from("nearer_room_memberships").insert({
-        room_id:room.id,user_id:user.id,role:"OWNER",member_status:"ACTIVE"
+      const { data:created,error:createError } = await db.rpc("create_nearer_member_room",{
+        p_user_id:user.id,
+        p_slug:slug,
+        p_name:name,
+        p_description:description,
+        p_category:category||"Local Communities",
+        p_audience_scope:audienceScope,
+        p_location_id:locationId,
+        p_max_rooms:allowedRooms,
+        p_metadata:{created_via:"member_room_creator",creation_entitlement_product_keys:creationPlans.map((x:any)=>x.product_key)}
       });
-      if (membershipError) {
-        await db.from("nearer_rooms").delete().eq("id",room.id).eq("owner_user_id",user.id);
-        throw membershipError;
+      if (createError) {
+        if (String(createError.message||"").includes("ROOM_CREATION_LIMIT_REACHED")) {
+          return json({ error:"ROOM_CREATION_LIMIT_REACHED",message:"Your active Room Creator allowance has been used. Upgrade to a Multi-Room plan to create more." },402);
+        }
+        throw createError;
       }
-      return json({ ok:true,room,rooms_remaining:Math.max(0,allowedRooms-(ownedCount||0)-1) },201);
+      return json({ ok:true,...(created||{}) },201);
     }
 
     if (action === "join_room") {
