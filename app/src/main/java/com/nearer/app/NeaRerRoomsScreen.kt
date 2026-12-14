@@ -535,7 +535,6 @@ internal fun NeaRerRoomsScreen(
                 }
                 val creationEntitlements = roomEntitlements.filter { it.optBoolean("room_creation_active") }
                 val allowedRooms = creationEntitlements.sumOf { it.optInt("max_rooms", 0) }.coerceAtLeast(0)
-                val multiRoomEnabled = creationEntitlements.any { it.optBoolean("multi_room") }
                 val ownedRoomCount = myRooms.count { it.optString("my_role") == "OWNER" }
                 if (creationEntitlements.isNotEmpty()) {
                     RoomsInfoCard("Room Creator active", "$ownedRoomCount of $allowedRooms rooms used on your current creator entitlements.")
