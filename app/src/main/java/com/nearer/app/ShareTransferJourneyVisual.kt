@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,12 +72,19 @@ internal fun ShareTransferJourneyVisual(
                 BoxWithConstraints(modifier = Modifier.weight(1f).height(58.dp), contentAlignment = Alignment.CenterStart) {
                     val trackWidth = maxWidth
                     Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0xFF31435B), RoundedCornerShape(50)))
-                    Box(Modifier.fillMaxWidth(journeyProgress).height(5.dp).background(accent, RoundedCornerShape(50)))
+                    Box(
+                        Modifier.fillMaxWidth().height(5.dp)
+                            .graphicsLayer {
+                                scaleX = journeyProgress
+                                transformOrigin = TransformOrigin(0f, 0.5f)
+                            }
+                            .background(accent, RoundedCornerShape(50))
+                    )
                     Surface(
                         modifier = Modifier.align(Alignment.CenterStart).graphicsLayer {
                             translationX = ((trackWidth - 34.dp).toPx() * journeyProgress)
                         }.semantics { contentDescription = "File travelling between connected phones" },
-                        color = accent, shape = RoundedCornerShape(11.dp), shadowElevation = 8.dp
+                        color = accent, shape = RoundedCornerShape(11.dp), shadowElevation = 12.dp
                     ) {
                         Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
                             Text("↗", color = navy, fontSize = 20.sp, fontWeight = FontWeight.Black)
@@ -88,7 +96,7 @@ internal fun ShareTransferJourneyVisual(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
-                        journeyProgress >= 1f -> "Transfer data received • verifying and saving"
+                        journeyProgress >= 1f -> "Transfer complete • finalising and saving"
                         incoming -> "Receiving securely from the connected phone"
                         else -> "Sending securely to the connected phone"
                     },
