@@ -40,9 +40,9 @@ class OnlineChatPollingPolicyTest {
     }
 
     @Test
-    fun inboxRefreshesOftenEnoughToSurfaceNewConversations() {
+    fun inboxRefreshesEveryThreeSecondsLikeOpenConversations() {
         assertEquals(
-            15_000L,
+            3_000L,
             OnlineChatPollingPolicy.intervalMillis(
                 hasSession = true,
                 conversationId = null,
@@ -63,6 +63,6 @@ class OnlineChatPollingPolicyTest {
 
     @Test
     fun successfulRefreshCanReturnToBaseInterval() {
-        assertEquals(15_000L, OnlineChatPollingPolicy.nextDelayMillis(15_000L, 0))
+        assertEquals(3_000L, OnlineChatPollingPolicy.nextDelayMillis(3_000L, 0))
     }
 }
