@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -83,6 +85,7 @@ internal fun OnlineChatsScreen(
     var searchText by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var realtimeStatus by remember { mutableStateOf("Connecting") }
     var busy by remember { mutableStateOf(false) }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
     var showCreateGroup by remember { mutableStateOf(false) }
@@ -160,6 +163,55 @@ internal fun OnlineChatsScreen(
                 if (myUserId.isNotBlank()) pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
             } catch (error: Exception) {
                 notice = error.message ?: "Could not verify your online account."
+            }
+        }
+    }
+
+    // Keep one private Realtime channel active for the visible inbox or open
+    // conversation. Broadcasts only wake the UI; message history is reloaded
+    // from the authenticated API and never trusted from the socket payload.
+    LaunchedEffect(selectedConversationId, myUserId, token, newChatOnly, lifecycleOwner) {
+        val conversationId = selectedConversationId
+        val expectedId = conversationId ?: myUserId
+        if (token.isNullOrBlank() || expectedId.isBlank() || (newChatOnly && conversationId == null)) {
+            realtimeStatus = "Connecting"
+            return@LaunchedEffect
+        }
+        val inboxTopic = conversationId == null
+        val topic = if (inboxTopic) {
+            "nearer-chat-inbox:$myUserId"
+        } else {
+            "nearer-chat:$conversationId"
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            coroutineScope {
+                val realtime = NeaRerChatRealtimeClient(
+                    scope = this,
+                    topic = topic,
+                    credentialsProvider = { NeaRerOnlineApi.chatRealtimeCredentials() },
+                    expectedId = expectedId,
+                    inboxTopic = inboxTopic,
+                    onMessage = {
+                        scope.launch {
+                            if (conversationId == null) loadConversations()
+                            else loadMessages(conversationId)
+                        }
+                    },
+                    onConnected = {
+                        scope.launch {
+                            if (conversationId == null) loadConversations()
+                            else loadMessages(conversationId)
+                        }
+                    },
+                    onStatus = { status -> realtimeStatus = status }
+                )
+                realtime.connect()
+                try {
+                    awaitCancellation()
+                } finally {
+                    realtime.close()
+                    realtimeStatus = "Connecting"
+                }
             }
         }
     }
@@ -266,9 +318,11 @@ internal fun OnlineChatsScreen(
         if (selectedConversationId == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Online", color = NeaRerPalette.TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { scope.launch { loadConversations() } }, enabled = !busy) {
-                    Text("Reload", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                }
+                Text(
+                    if (realtimeStatus == "Connected") "Live updates" else "Updating automatically",
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 11.sp
+                )
                 Button(
                     onClick = {
                         scope.launch {
@@ -363,13 +417,11 @@ internal fun OnlineChatsScreen(
         } else {
             NeaRerChatConversationHeader(
                 title = selectedConversationTitle,
-                subtitle = "Online",
+                subtitle = if (realtimeStatus == "Connected") "Online · Live" else "Online",
                 avatarLabel = selectedConversationTitle,
                 onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
                 trailingContent = {
-                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
-                        Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
-                    }
+
                 }
             )
             val conversationOutbox = pendingVoiceNotes.filter { it.conversationId == selectedConversationId }
