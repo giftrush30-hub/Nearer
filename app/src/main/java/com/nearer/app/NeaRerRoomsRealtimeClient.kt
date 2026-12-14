@@ -36,12 +36,14 @@ internal class NeaRerRoomsRealtimeClient(
     private var reconnectJob: Job? = null
     private var heartbeatJob: Job? = null
     private var roomTopic = ""
+    private var activeRoomId = ""
 
     fun connect(roomId: String) {
         if (roomId.isBlank()) {
             onStatus("Room identifier is missing.")
             return
         }
+        activeRoomId = roomId
         roomTopic = "realtime:nearer-room:$roomId"
         closed = false
         onStatus("Connecting to live room updates…")
@@ -94,7 +96,7 @@ internal class NeaRerRoomsRealtimeClient(
                                 }
                             }
                             "broadcast" -> {
-                                NeaRerRoomsRealtimeProtocol.messageCreatedPayload(frame)?.let(onMessage)
+                                NeaRerRoomsRealtimeProtocol.messageCreatedPayload(frame, activeRoomId)?.let(onMessage)
                             }
                             "system", "phx_error", "phx_close" -> {
                                 val payload = frame.optJSONObject("payload")
