@@ -18,7 +18,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const categories = new Set([
   "Education","Business","Sports","Entertainment","Movies","Music","Lifestyle","Everyday Life",
   "Technology","Gaming","Faith & Spirituality","Health & Wellness","Travel","Parenting",
-  "Relationships","Careers & Jobs","Community Help","Politics & Society"
+  "Relationships","Careers & Jobs","Community Help","Politics & Society",
+  "Food & Culture","Language & Culture","School & Campus","Local Communities"
 ]);
 const organisationTypes = new Set(["CHURCH","BRAND","SCHOOL","UNIVERSITY","BUSINESS","NGO","INSTITUTION","OTHER"]);
 const scopes = new Set(["NEIGHBOURHOOD","LOCAL_GOVERNMENT","CITY","STATE","COUNTRY","INTERNATIONAL","GLOBAL"]);
@@ -85,16 +86,23 @@ async function listProducts() {
   return data || [];
 }
 async function descendantLocationIds(locationId: string) {
+  // Include the selected place, its immediate child places and its ancestor chain.
+  // This keeps a country result to its states rather than dumping every LGA at once.
   const ids = [locationId];
-  let frontier = [locationId];
-  for (let depth = 0; depth < 6 && frontier.length > 0; depth++) {
-    const { data, error } = await db.from("nearer_room_locations")
-      .select("id").in("parent_id", frontier).eq("is_active", true).limit(500);
+  const { data:children,error:childrenError } = await db.from("nearer_room_locations")
+    .select("id").eq("parent_id",locationId).eq("is_active",true).limit(300);
+  if (childrenError) throw childrenError;
+  ids.push(...(children || []).map((x:any)=>x.id));
+  let currentId = locationId;
+  for (let depth=0; depth<6; depth++) {
+    const { data:current,error } = await db.from("nearer_room_locations")
+      .select("parent_id").eq("id",currentId).maybeSingle();
     if (error) throw error;
-    frontier = (data || []).map((x:any) => x.id);
-    ids.push(...frontier);
+    if (!current?.parent_id) break;
+    ids.push(current.parent_id);
+    currentId = current.parent_id;
   }
-  return ids;
+  return [...new Set(ids)];
 }
 async function ensureVerificationBucket() {
   const { data, error } = await db.storage.listBuckets();
@@ -134,7 +142,8 @@ Deno.serve(async (req: Request) => {
         let query = db.from("nearer_rooms")
           .select("id,slug,name,description,category,room_kind,audience_scope,location_id,member_count,created_at")
           .eq("status","ACTIVE").eq("is_public",true)
-          .order("member_count",{ascending:false}).limit(50);
+          .order("member_count",{ascending:false}).order("name",{ascending:true}).limit(60);
+        if (!locationId) query = query.neq("room_kind","LOCATION");
         if (search) query = query.ilike("name", "%" + search.replace(/[%_]/g, "") + "%");
         if (category && categories.has(category)) query = query.eq("category", category);
         if (locationId) {
@@ -256,10 +265,18 @@ Deno.serve(async (req: Request) => {
       if (countError) throw countError;
       if ((count || 0) >= maxRooms) return json({ error:"ROOM_LIMIT_REACHED",max_rooms:maxRooms },409);
       const locationId = cleanText(body.location_id,64) || null;
+      const expectedLocationLevel:any = {
+        NEIGHBOURHOOD:"NEIGHBOURHOOD",LOCAL_GOVERNMENT:"LGA",CITY:"CITY",STATE:"STATE",COUNTRY:"COUNTRY"
+      };
+      if (expectedLocationLevel[scope] && !locationId) return json({ error:"ROOM_LOCATION_REQUIRED" },400);
       if (locationId) {
-        const { data:location,error } = await db.from("nearer_room_locations").select("id").eq("id",locationId).eq("is_active",true).maybeSingle();
+        const { data:location,error } = await db.from("nearer_room_locations")
+          .select("id,level").eq("id",locationId).eq("is_active",true).maybeSingle();
         if (error) throw error;
         if (!location) return json({ error:"LOCATION_NOT_FOUND" },404);
+        if (expectedLocationLevel[scope] && location.level!==expectedLocationLevel[scope]) {
+          return json({ error:"ROOM_LOCATION_LEVEL_MISMATCH",expected_level:expectedLocationLevel[scope] },400);
+        }
       }
       const slug = slugify(name);
       const { data:existing } = await db.from("nearer_rooms").select("id").eq("slug",slug).maybeSingle();

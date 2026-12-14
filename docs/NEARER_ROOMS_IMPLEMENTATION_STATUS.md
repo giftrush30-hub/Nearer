@@ -14,13 +14,14 @@ Updated: 14 December 2026
 - Pure Kotlin room policy/domain model and JVM tests.
 - 24 additive Supabase Rooms tables with RLS and read-only client access.
 - Private separation for organisation legal identity, campaign spend, live-provider references and verification review notes.
-- Location directory: 236 country/area entries, 37 Nigerian first-level units (36 states + FCT), 774 LGAs and the Ikotun → Alimosho → Lagos → Nigeria neighbourhood path.
-- Location search and descendant-aware directory filtering.
+- Location directory: 236 country/area entries, 37 Nigerian first-level units (36 states + FCT), 774 LGAs and Ikotun under Alimosho → Lagos → Nigeria.
+- 1,099 pre-created public rooms: 40 topic communities, 10 language rooms, one campus room and 1,048 country/state/LGA/neighbourhood rooms.
+- Location search, parent-child navigation and place-aware directory filtering.
 - Room product/entitlement catalogue (all products inactive pending pricing approval).
 - Membership-count trigger, idempotent server-only payment completion RPC and atomic ownership-transfer RPC.
-- Authenticated `nearer-rooms` Edge Function, including paid Premium Admin entitlement checks.
+- Authenticated `nearer-rooms` Edge Function, including paid Premium Admin and location/scope validation.
 - Existing Paystack webhook extended to process Rooms references without changing the existing GiftRush subscription branch.
-- Android Home entry, premium Rooms discovery screen, authenticated function client, directory/Places/organisation/live/events/opportunities/My Rooms reads, join, text messaging and cross-links to Chats/Share/Games.
+- Android Home entry, premium Rooms discovery screen, authenticated function client, directory/Places/organisation/live/events/opportunities/My Rooms reads, join, text messaging, location-specific room creation form and cross-links to Chats/Share/Games.
 
 ## Deliberately not enabled yet
 

@@ -11,6 +11,7 @@
 - `20261214150444_nearer_rooms_nigeria_states_and_lgas`
 - `20261214150525_nearer_rooms_normalize_legacy_lagos_lga_aliases`
 - `20261214150736_nearer_rooms_global_country_directory`
+- `20261214151415_nearer_rooms_seed_permanent_topic_language_and_place_rooms`
 
 ## Additive database work
 
@@ -36,11 +37,23 @@ Private server-only tables:
 Current live counts:
 - **236 country/area entries** with unique two-letter codes, sourced from Natural Earth Admin 0 Countries v5.1.1. This is a country/area directory, not a claim that all 236 are sovereign states. Natural Earth data is public domain: https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/
 - **37 Nigerian first-level units** (36 states plus the Federal Capital Territory) and **774 LGAs**, sourced from Open Admin Data's Nigeria administrative-divisions dataset, CC BY 4.0, updated 2026-06-01: https://github.com/open-admin-data/nigeria-administrative-divisions
-- **Ikotun** is curated under **Alimosho → Lagos → Nigeria**. The initial 20 Lagos LGA records were reconciled against source spellings while preserving their UUIDs; legacy spellings are kept as aliases.
+- **Ikotun** is curated under **Alimosho → Lagos → Nigeria**. The initial Lagos LGA records were reconciled against source spellings while preserving their UUIDs; legacy spellings are kept as aliases.
 
-The API supports parent-child browsing and descendant-aware room filtering. Selecting a country/state/LGA includes rooms assigned to its child areas. A global location search endpoint allows users to search for a place such as Ikotun directly.
+The API supports parent-child browsing, direct location search and place-aware room filtering. Selecting a country shows its own community plus immediate state/region communities; selecting a state shows its own room and immediate LGAs; selecting an LGA shows its own room and curated neighbourhood rooms. Ancestor rooms are also visible. This avoids dumping hundreds of descendant rooms into one screen.
 
 Important limitation: only Ikotun is currently seeded as a neighbourhood. More Nigerian neighbourhoods, campuses, cities and other countries' state/province hierarchies must be added from vetted, source-tracked datasets. The UI must not pretend that every street or neighbourhood has been catalogued.
+
+## Pre-created room catalogue
+
+The database now contains **1,099 permanent public rooms**:
+- 40 general platform communities across the agreed topic areas.
+- 10 language rooms: English, Nigerian Pidgin, Yoruba, Igbo, Hausa, Tiv, Efik, Edo, French and Swahili.
+- 1 campus community.
+- 1,048 place communities: one for each indexed country/area, Nigerian state/FCT, LGA and curated neighbourhood.
+
+These rooms are created and maintained by NeaRer, not ordinary members. A partial unique index enforces one location room per indexed place. The directory API hides the large location-room set from general discovery until a user selects a place.
+
+Member-created public rooms remain a separate paid product. This preserves both original requirements: NeaRer pre-creates its permanent rooms, and approved members can additionally pay to create their own public rooms.
 
 ## Security boundaries
 
@@ -56,13 +69,13 @@ Important limitation: only Ikotun is currently seeded as a neighbourhood. More N
 
 ## Server functions deployed
 
-### `nearer-rooms` (JWT required, version 6)
+### `nearer-rooms` (JWT required, version 9)
 
 Implemented actions include:
 - Authenticated directory, descendant-aware location browse/search, organisation, live, event, opportunity and personal-room reads.
 - Free public join and leave.
-- Paid-entitlement-gated member room creation.
-- Premium administrator invitations: accepting an ADMIN role requires an active Premium Admin entitlement; the room OWNER remains the permanent owner-level administrator. Moderator roles remain separate from paid ADMIN privileges.
+- Paid-entitlement-gated member room creation, including validation that the selected place matches the requested audience scope.
+- Premium administrator invitations: accepting an ADMIN role requires an active Premium Admin entitlement; the room OWNER remains the owner-level administrator. Moderator roles remain separate from paid ADMIN privileges.
 - Admin room list includes rooms where the caller is an active owner, admin or moderator.
 - Text messages with membership checks and rate limiting.
 - Reports, moderator actions, admin invitations and atomic ownership transfer.
@@ -102,7 +115,7 @@ All are deliberately `active=false` with zero price until the owner approves com
 - Places supports country/area → state/region → LGA → neighbourhood browsing, plus direct global location search.
 - Public room join and text conversation actions are wired.
 - The room screen links back into existing Chats, Share and Games.
-- Room creation form is wired to the paid-entitlement gate.
+- Room creation form is wired to the paid-entitlement gate and requires a location when a local/state/country scope is selected.
 - Organisation application form is wired; document upload UI and verification admin console are still pending.
 - The screen clearly states that live voice/video is not connected yet; it does not fabricate live sessions or audience counts.
 - Online mode and an authenticated GiftRush session are required. Offline Nearby Chats/Share remain separate.

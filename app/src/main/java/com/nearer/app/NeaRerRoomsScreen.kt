@@ -61,6 +61,10 @@ internal fun NeaRerRoomsScreen(
     var createRoomName by remember { mutableStateOf("") }
     var createRoomCategory by remember { mutableStateOf("Education") }
     var createRoomScope by remember { mutableStateOf("GLOBAL") }
+    var createRoomLocationSearch by remember { mutableStateOf("") }
+    var createRoomLocationId by remember { mutableStateOf("") }
+    var createRoomLocationLabel by remember { mutableStateOf("") }
+    val createRoomLocations = remember { mutableStateListOf<JSONObject>() }
     var showOrganisationForm by remember { mutableStateOf(false) }
     var organisationName by remember { mutableStateOf("") }
     var organisationLegalName by remember { mutableStateOf("") }
@@ -333,14 +337,61 @@ internal fun NeaRerRoomsScreen(
                         NearerRoomsCatalogue.categories.take(8).forEach { category -> RoomsCategoryChip(category, createRoomCategory == category) { createRoomCategory = category } }
                     }
                     Text("Audience scope: " + createRoomScope, color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("LOCAL_GOVERNMENT","STATE","COUNTRY","GLOBAL").forEach { item -> RoomsCategoryChip(item, createRoomScope == item) { createRoomScope = item } } }
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("NEIGHBOURHOOD","LOCAL_GOVERNMENT","CITY","STATE","COUNTRY","INTERNATIONAL","GLOBAL").forEach { item ->
+                            RoomsCategoryChip(item, createRoomScope == item) {
+                                createRoomScope = item
+                                createRoomLocationId = ""
+                                createRoomLocationLabel = ""
+                                createRoomLocationSearch = ""
+                                createRoomLocations.clear()
+                            }
+                        }
+                    }
+                    if (createRoomScope !in listOf("GLOBAL","INTERNATIONAL")) {
+                        Text("Choose the exact place for this room", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        OutlinedTextField(
+                            value = createRoomLocationSearch,
+                            onValueChange = { value ->
+                                createRoomLocationSearch = value.take(80)
+                                val query = value.trim()
+                                if (query.length >= 2) {
+                                    scope.launch {
+                                        runCatching { NeaRerOnlineApi.roomsGet("location_search", mapOf("q" to query)) }
+                                            .getOrNull()?.let { response ->
+                                                if (createRoomLocationSearch.trim() == query) replaceRows(createRoomLocations, response.optJSONArray("locations"))
+                                            }
+                                    }
+                                } else createRoomLocations.clear()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("Search Ikotun, Alimosho, Lagos…") },
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        if (createRoomLocationLabel.isNotBlank()) {
+                            Text("Selected: " + createRoomLocationLabel, color = NeaRerPalette.Mint, fontSize = 10.sp)
+                        }
+                        createRoomLocations.take(6).forEach { location ->
+                            TextButton(onClick = {
+                                createRoomLocationId = location.optString("id")
+                                createRoomLocationLabel = location.optString("name") + " • " + location.optString("level").replace("_"," ")
+                                createRoomLocationSearch = ""
+                                createRoomLocations.clear()
+                            }) {
+                                Text(location.optString("name") + " • " + location.optString("level").replace("_"," "), color = NeaRerPalette.Gold, fontSize = 11.sp)
+                            }
+                        }
+                    }
                 }
             },
-            confirmButton = { TextButton(enabled = createRoomName.trim().length >= 3, onClick = {
+            confirmButton = { TextButton(enabled = createRoomName.trim().length >= 3 && (createRoomScope in listOf("GLOBAL","INTERNATIONAL") || createRoomLocationId.isNotBlank()), onClick = {
                 scope.launch {
                     loading = true
                     try {
-                        val result = NeaRerOnlineApi.roomsPost(JSONObject().put("action","create_room").put("name",createRoomName).put("category",createRoomCategory).put("audience_scope",createRoomScope))
+                        val request = JSONObject().put("action","create_room").put("name",createRoomName).put("category",createRoomCategory).put("audience_scope",createRoomScope)
+                        if (createRoomLocationId.isNotBlank()) request.put("location_id",createRoomLocationId)
+                        val result = NeaRerOnlineApi.roomsPost(request)
                         selectedRoom = result.optJSONObject("room"); showCreateRoom = false; section = "My Rooms"; notice = "Your public room is ready."
                     } catch (error: Exception) { notice = error.message ?: "Room creation is not available yet." }
                     finally { loading = false }

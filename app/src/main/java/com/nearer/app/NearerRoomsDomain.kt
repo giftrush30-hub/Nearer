@@ -154,7 +154,8 @@ internal object NearerRoomsCatalogue {
         "Education", "Business", "Sports", "Entertainment", "Movies",
         "Music", "Lifestyle", "Everyday Life", "Technology", "Gaming",
         "Faith & Spirituality", "Health & Wellness", "Travel", "Parenting",
-        "Relationships", "Careers & Jobs", "Community Help", "Politics & Society"
+        "Relationships", "Careers & Jobs", "Community Help", "Politics & Society",
+        "Food & Culture", "Language & Culture", "School & Campus", "Local Communities"
     )
 
     val languageRooms: List<String> = listOf(
