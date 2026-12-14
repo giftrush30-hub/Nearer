@@ -422,7 +422,7 @@ internal fun OnlineChatsScreen(
                         horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start
                     ) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(0.88f),
+                            modifier = Modifier.fillMaxWidth(0.94f),
                             color = NeaRerChatBubbleColor(message.mine),
                             shape = NeaRerChatBubbleShape(message.mine)
                         ) {
