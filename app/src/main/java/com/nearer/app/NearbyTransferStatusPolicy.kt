@@ -19,4 +19,8 @@ internal object NearbyTransferStatusPolicy {
         if (!isVerifiedOutgoingCompletion(message) && !isTransportOnlyOutgoingCompletion(message)) return null
         return message.substringAfter(":").trim().takeIf { it.isNotBlank() }
     }
+
+    /** A stale success notice must never replace the status of a newer live transfer. */
+    fun outgoingCompletionFileNameIfIdle(message: String, hasLiveTransfer: Boolean): String? =
+        if (hasLiveTransfer) null else outgoingCompletionFileName(message)
 }
