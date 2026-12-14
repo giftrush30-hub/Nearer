@@ -772,7 +772,10 @@ private fun PremiumChatsInboxScreen(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("YOUR CHATS", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NeaRerNavigationIcon("chats", modifier = Modifier.size(22.dp), active = true)
+            Text("YOUR CHATS", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Chats", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
             Box {
