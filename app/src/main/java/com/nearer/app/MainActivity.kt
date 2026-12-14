@@ -426,6 +426,8 @@ class MainActivity : ComponentActivity() {
                     connectedDeviceName = canonicalName
                     chatReady = true
                     if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId, includePhone = false)
+                    // Fetch the remote member profile only after the secure nearby session is ready.
+                    nearbyTransport?.requestNearbyProfile(id)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
                     sendPendingChatMessages(stableId)
