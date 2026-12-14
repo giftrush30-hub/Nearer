@@ -34,9 +34,11 @@ Updated: 14 December 2026
 ## Quality gates
 
 - Earlier Rooms checkpoint: Android compile and JVM unit tests passed; instrumentation source compilation and manifest validation passed.
-- The erroneous temporary restriction on member-created rooms has been reversed in the feature branch. Android now restores the Room Creator dashboard, paid-plan checkout/verification flow and create-room form; backend creation again requires active server-side entitlements.
-- Fresh Android compile/unit-test and backend regression checks are still required; no passing result for the latest branch head has yet been observed.
+- The erroneous temporary restriction on member-created rooms has been reversed in the feature branch. Android restores the Room Creator dashboard, secure Paystack checkout/verification flow and create-room form; backend creation requires active server-side entitlements.
+- Shared Deno policy helpers and regression tests cover entitlement activation, single/multi-room limits, room-name validation and audience/location-level matching. The workflow now includes these tests.
+- Fresh Android compile/unit-test and Deno workflow checks must complete on the final branch head before merge; no passing result for the final head has yet been observed.
 - Additional neighbourhood/campus data and validated global state/province datasets remain.
 - Complete media SFU architecture, low-data and large-room load tests.
 - Add payment/webhook replay tests and storage upload/review tests.
-- Add backend regression tests proving create_room rejects users without active entitlements, enforces single/multi-room limits, validates local location selection and assigns OWNER atomically.
+- Add endpoint-level integration tests proving create_room rejects users without active entitlements, enforces ownership counts under concurrent requests, validates location selection and assigns OWNER atomically.
+- Add private Realtime channel authorization and Android subscription as a coordinated follow-on; current Android text UI is not yet live-realtime.
