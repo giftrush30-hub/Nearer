@@ -8,7 +8,6 @@ android {
     namespace = "com.nearer.app"
     // Runtime minSdk/targetSdk remain unchanged.
     compileSdk = 36
-    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.nearer.app"
@@ -21,14 +20,6 @@ android {
         buildConfigField("String", "NEARER_RELEASES_URL", "\"${project.findProperty("nearerReleasesUrl") ?: listOf("https:", "", "github.com", "giftrush30-hub", "Nearer", "releases").joinToString("/")}\"")
         buildConfigField("String", "NEARER_VOICE_BUCKET_NAME", "\"${project.findProperty("nearerVoiceBucketName") ?: ""}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
-        externalNativeBuild {
-            cmake {
-                arguments += "-DANDROID_STL=c++_shared"
-            }
-        }
     }
 
     testOptions {
@@ -48,17 +39,9 @@ android {
 
     buildFeatures {
         compose = true
-        prefab = true
         buildConfig = true
     }
 
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
 
     buildTypes {
         getByName("release") {
