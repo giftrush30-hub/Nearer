@@ -67,6 +67,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -667,6 +669,85 @@ private fun PremiumChatsInboxScreen(
     }
     var onlineInboxNotice by remember { mutableStateOf("") }
     var onlineInboxLoading by remember { mutableStateOf(false) }
+    var onlineUserId by remember(onlineToken) { mutableStateOf("") }
+    var onlineRealtimeStatus by remember { mutableStateOf("Connecting") }
+
+    suspend fun refreshOnlineInbox(): Boolean {
+        val activeToken = onlineToken ?: return false
+        onlineInboxLoading = true
+        return try {
+            val response = NeaRerOnlineApi.getConversations(activeToken)
+            val rows = response.optJSONArray("conversations") ?: JSONArray()
+            onlineConversationPreviews = (0 until rows.length()).mapNotNull { index ->
+                val row = rows.optJSONObject(index) ?: return@mapNotNull null
+                UnifiedChatInboxPolicy.fromApiFields(
+                    conversationId = row.optString("id"),
+                    otherUserName = row.optString("otherUserName"),
+                    groupTitle = row.optString("groupTitle"),
+                    lastMessage = row.optString("lastMessage").takeIf { it.isNotBlank() },
+                    unreadCount = row.optInt("unreadCount", 0),
+                    lastMessageAt = row.optString("lastMessageAt").takeIf { it.isNotBlank() }
+                )
+            }
+            UnifiedChatInboxStore.save(context, activeToken, onlineConversationPreviews)
+            onlineInboxNotice = ""
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
+            false
+        } finally {
+            onlineInboxLoading = false
+        }
+    }
+
+    LaunchedEffect(onlineToken) {
+        onlineUserId = ""
+        if (!onlineToken.isNullOrBlank()) {
+            try {
+                val account = NeaRerOnlineApi.getMyAccount(onlineToken)
+                onlineUserId = account.optJSONObject("user")?.optString("id").orEmpty()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onlineInboxNotice = error.message ?: "Could not verify your online account."
+            }
+        }
+    }
+
+    // Subscribe to the signed-in member's private inbox topic. New messages
+    // refresh the same unified list used for Nearby chats, without navigating
+    // to a separate Online inbox or waiting for a manual reload.
+    LaunchedEffect(onlineMode, onlineToken, onlineUserId, lifecycleOwner) {
+        if (!onlineMode || onlineToken.isNullOrBlank() || onlineUserId.isBlank()) {
+            onlineRealtimeStatus = "Connecting"
+            return@LaunchedEffect
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            coroutineScope {
+                val liveScope = this
+                val realtime = NeaRerChatRealtimeClient(
+                    scope = liveScope,
+                    topic = "nearer-chat-inbox:$onlineUserId",
+                    credentialsProvider = { NeaRerOnlineApi.chatRealtimeCredentials() },
+                    expectedId = onlineUserId,
+                    inboxTopic = true,
+                    onMessage = { liveScope.launch { refreshOnlineInbox() } },
+                    onConnected = { liveScope.launch { refreshOnlineInbox() } },
+                    onStatus = { status -> onlineRealtimeStatus = status }
+                )
+                realtime.connect()
+                try {
+                    awaitCancellation()
+                } finally {
+                    realtime.close()
+                    onlineRealtimeStatus = "Connecting"
+                }
+            }
+        }
+    }
+
     LaunchedEffect(onlineMode, onlineToken, onlineInboxRefreshKey, lifecycleOwner) {
         if (onlineToken.isNullOrBlank()) {
             onlineConversationPreviews = emptyList()
@@ -683,32 +764,7 @@ private fun PremiumChatsInboxScreen(
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 var consecutiveFailures = 0
                 while (true) {
-                    onlineInboxLoading = true
-                    val loaded = try {
-                        val response = NeaRerOnlineApi.getConversations(onlineToken)
-                        val rows = response.optJSONArray("conversations") ?: JSONArray()
-                        onlineConversationPreviews = (0 until rows.length()).mapNotNull { index ->
-                            val row = rows.optJSONObject(index) ?: return@mapNotNull null
-                            UnifiedChatInboxPolicy.fromApiFields(
-                                conversationId = row.optString("id"),
-                                otherUserName = row.optString("otherUserName"),
-                                groupTitle = row.optString("groupTitle"),
-                                lastMessage = row.optString("lastMessage").takeIf { it.isNotBlank() },
-                                unreadCount = row.optInt("unreadCount", 0),
-                                lastMessageAt = row.optString("lastMessageAt").takeIf { it.isNotBlank() }
-                            )
-                        }
-                        UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
-                        onlineInboxNotice = ""
-                        true
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
-                        false
-                    } finally {
-                        onlineInboxLoading = false
-                    }
+                    val loaded = refreshOnlineInbox()
                     consecutiveFailures = if (loaded) 0 else consecutiveFailures + 1
                     delay(OnlineChatPollingPolicy.nextDelayMillis(interval, consecutiveFailures))
                 }
