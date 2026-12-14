@@ -377,6 +377,10 @@ class NearbyTransportService : Service() {
         override fun onMessageStatus(messageId: String, status: String) {
             uiListener?.onMessageStatus(messageId, status)
         }
+        
+        override fun onPeerProfile(peerId: String, displayName: String, photoBytes: ByteArray?, revision: Long) {
+            uiListener?.onPeerProfile(peerId, displayName, photoBytes, revision)
+        }
 
         override fun onMeshRoutesChanged(recipients: List<MeshRecipient>) {
             uiListener?.onMeshRoutesChanged(recipients)
