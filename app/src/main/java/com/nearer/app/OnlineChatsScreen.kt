@@ -66,6 +66,8 @@ private data class OnlineChatMessage(
     val senderId: String,
     val text: String,
     val voiceUrl: String?,
+    val voiceStoragePath: String?,
+    val voiceWaveformData: List<Int>,
     val durationSeconds: Int,
     val mine: Boolean
 )
@@ -141,7 +143,8 @@ internal fun OnlineChatsScreen(
                 val plainText = rich?.optString("text").orEmpty().ifBlank {
                     if (voice == null) raw else ""
                 }
-                if (plainText.isBlank() && voice?.optString("url").isNullOrBlank()) return@mapNotNull null
+                val voiceStoragePath = voice?.optString("storagePath")?.takeIf { it.isNotBlank() }
+                if (plainText.isBlank() && voice?.optString("url").isNullOrBlank() && voiceStoragePath == null) return@mapNotNull null
                 val senderId = row.optString("senderId")
                 val mine = senderId.isNotBlank() && senderId == myUserId
                 OnlineChatMessage(
@@ -150,6 +153,10 @@ internal fun OnlineChatsScreen(
                     senderId = senderId,
                     text = plainText,
                     voiceUrl = voice?.optString("url")?.takeIf { it.startsWith("https://") },
+                    voiceStoragePath = voiceStoragePath,
+                    voiceWaveformData = voice?.optJSONArray("waveformData")?.let { values ->
+                        (0 until values.length()).map { index -> values.optInt(index).coerceIn(0, 100) }.take(48)
+                    }.orEmpty(),
                     durationSeconds = voice?.optInt("duration", 0) ?: 0,
                     mine = mine
                 )
@@ -465,7 +472,7 @@ internal fun OnlineChatsScreen(
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 if (message.text.isNotBlank()) Text(NeaRerFormattedMessage(message.text), color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
-                                if (message.text.isNotBlank()) {
+                                if (message.text.isNotBlank() || message.voiceStoragePath != null) {
                                     Box {
                                         TextButton(
                                             onClick = { expandedMessageActions = message.id },
@@ -475,7 +482,7 @@ internal fun OnlineChatsScreen(
                                             expanded = expandedMessageActions == message.id,
                                             onDismissRequest = { expandedMessageActions = null }
                                         ) {
-                                            DropdownMenuItem(
+                                            if (message.text.isNotBlank()) DropdownMenuItem(
                                                 text = { Text("Copy message") },
                                                 onClick = {
                                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -548,7 +555,11 @@ internal fun OnlineChatsScreen(
                         modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        Text("Choose another conversation. The message will be clearly labelled as forwarded.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        Text(
+                            if (sourceMessage.voiceStoragePath != null) "Choose a direct chat. This voice note will be forwarded without re-uploading the audio."
+                            else "Choose another direct chat. The message will be clearly labelled as forwarded.",
+                            color = NeaRerPalette.TextMuted, fontSize = 11.sp
+                        )
                         conversations
                             .filter { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId && it.optString("groupTitle").isBlank() }
                             .take(40)
@@ -563,13 +574,28 @@ internal fun OnlineChatsScreen(
                                         scope.launch {
                                             busy = true
                                             try {
-                                                NeaRerOnlineApi.sendMessage(
-                                                    accessToken,
-                                                    destinationId,
-                                                    message = "Forwarded message from ${sourceMessage.sender}:\n${sourceMessage.text}"
-                                                )
+                                                if (sourceMessage.voiceStoragePath != null) {
+                                                    val waveform = JSONArray()
+                                                    sourceMessage.voiceWaveformData.forEach(waveform::put)
+                                                    val voicePayload = JSONObject()
+                                                        .put("storagePath", sourceMessage.voiceStoragePath)
+                                                        .put("duration", sourceMessage.durationSeconds.coerceIn(1, 600))
+                                                        .put("waveformData", waveform)
+                                                    NeaRerOnlineApi.sendMessage(
+                                                        accessToken,
+                                                        destinationId,
+                                                        message = "Forwarded voice note from ${sourceMessage.sender}",
+                                                        voiceNote = voicePayload
+                                                    )
+                                                } else {
+                                                    NeaRerOnlineApi.sendMessage(
+                                                        accessToken,
+                                                        destinationId,
+                                                        message = "Forwarded message from ${sourceMessage.sender}:\n${sourceMessage.text}"
+                                                    )
+                                                }
                                                 forwardingMessage = null
-                                                notice = "Message forwarded to $destinationName."
+                                                notice = if (sourceMessage.voiceStoragePath != null) "Voice note forwarded to $destinationName." else "Message forwarded to $destinationName."
                                             } catch (error: Exception) {
                                                 notice = error.message ?: "Message could not be forwarded."
                                             } finally {
