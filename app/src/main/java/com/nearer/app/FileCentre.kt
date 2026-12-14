@@ -612,6 +612,7 @@ internal fun FileCentreScreen(
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
     activeTransferName: String = "",
+    transferIdentity: String = "",
     transferPreviewUri: Uri? = null,
     transferProgress: Float = 0f,
     transferStatus: String = "",
@@ -1224,6 +1225,7 @@ internal fun FileCentreScreen(
         if (activeTransferName.isNotBlank()) {
             ShareTransferJourneyVisual(
                 fileName = activeTransferName,
+                transferIdentity = transferIdentity,
                 progress = transferProgress,
                 incoming = transferIsIncoming,
                 paused = transferPaused,
