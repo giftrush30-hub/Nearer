@@ -6375,14 +6375,11 @@ private fun NeaRerHome(
                 val hasLiveShareTransfer = outgoingTransferId != null ||
                     incomingTransferName != null || groupShareProgress.isNotEmpty()
                 val completedShareTransferName = when {
-                    hasLiveShareTransfer -> ""
-                    chatNotice.startsWith("Received and saved: ") ->
+                    !hasLiveShareTransfer && chatNotice.startsWith("Received and saved: ") ->
                         chatNotice.substringAfter("Received and saved: ").substringBefore(". Tap it below").trim()
-                    chatNotice.startsWith("Received an app bundle: ") ->
+                    !hasLiveShareTransfer && chatNotice.startsWith("Received an app bundle: ") ->
                         chatNotice.substringAfter("Received an app bundle: ").substringBefore(". Review it").trim()
-                    groupShareProgress.isEmpty() ->
-                        NearbyTransferStatusPolicy.outgoingCompletionFileName(chatNotice).orEmpty()
-                    else -> ""
+                    else -> NearbyTransferStatusPolicy.outgoingCompletionFileNameIfIdle(chatNotice, hasLiveShareTransfer).orEmpty()
                 }
                 val completedShareTransferIncoming =
                     chatNotice.startsWith("Received and saved: ") ||
