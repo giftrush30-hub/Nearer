@@ -246,33 +246,35 @@ internal fun NeaRerShareHub(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeaRerNavigationIcon("share", modifier = Modifier.size(30.dp), active = true)
-                            Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Text("Share with people you have connected.", color = ShareMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                        Text("Nearby sharing works without mobile data.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
-                        val connectionColor = if (connectedPeers.isNotEmpty()) ShareMint else ShareMuted
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(shape = RoundedCornerShape(50), color = connectionColor.copy(alpha = 0.15f)) {
-                                Text("●", color = connectionColor, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
-                            }
-                            Text(
-                                if (connectedPeers.isNotEmpty()) "${connectedPeers.size} people ready" else "No connected people yet",
-                                color = connectionColor,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
+                NeaRerDepartmentHero(
+                    destinationId = "share",
+                    eyebrow = "SEND WITHOUT LIMITS",
+                    title = "Share",
+                    subtitle = "Move photos, videos, music and apps with people nearby.",
+                    accent = Color(0xFF42D6C5)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(shape = RoundedCornerShape(50), color = (if (connectedPeers.isNotEmpty()) ShareMint else ShareMuted).copy(alpha = 0.14f)) {
+                        Text(
+                            if (connectedPeers.isNotEmpty()) "${connectedPeers.size} connected" else "No one connected yet",
+                            color = if (connectedPeers.isNotEmpty()) ShareMint else ShareMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                        )
                     }
+                    Spacer(Modifier.weight(1f))
                     ShareConnectionRadar(
                         scanning = false,
                         connected = connectedPeers.isNotEmpty(),
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(42.dp)
                     )
                 }
+
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = Color(0xFF172A43),
@@ -328,22 +330,23 @@ internal fun NeaRerShareHub(
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     rowItems.forEach { (symbol, label, category) ->
                         Surface(
-                            modifier = Modifier.weight(1f).height(82.dp).clickable {
+                            modifier = Modifier.weight(1f).height(96.dp).clickable {
                                 if (category == FileCentreCategory.APPS) {
                                     showMoreShareTools = true
                                     advancedTool = ShareAdvancedTool.APPS
                                 } else onOpenFiles(category)
                             },
-                            shape = RoundedCornerShape(15.dp),
-                            color = SharePanel
+                            shape = RoundedCornerShape(18.dp),
+                            color = SharePanel,
+                            border = BorderStroke(1.dp, ShareGold.copy(alpha = 0.12f))
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Surface(shape = RoundedCornerShape(10.dp), color = ShareMidnight) {
-                                    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                                Surface(shape = RoundedCornerShape(13.dp), color = ShareMidnight) {
+                                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                                         ShareCategoryIcon(symbol)
                                     }
                                 }
@@ -934,7 +937,14 @@ private fun ShareAdvancedToolTile(
 @Composable
 private fun ShareCategoryIcon(symbol: String) {
     Canvas(Modifier.size(30.dp)) {
-        val ink = ShareGold
+        val ink = when (symbol) {
+            "▧" -> Color(0xFF55A7FF)
+            "▶" -> Color(0xFFB69AFF)
+            "♫" -> Color(0xFF42D6C5)
+            "APP" -> Color(0xFFFFB86B)
+            "PDF" -> Color(0xFF55D6A6)
+            else -> ShareGold
+        }
         val stroke = 1.8.dp.toPx()
         val left = 4.dp.toPx()
         val top = 4.dp.toPx()
