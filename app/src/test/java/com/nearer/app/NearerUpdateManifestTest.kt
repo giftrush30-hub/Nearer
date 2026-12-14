@@ -5,10 +5,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NearerUpdateManifestTest {
+    private val testDownloadHost = "downloads.nearer.example"
+
     private fun json(
         product: String = "NeaRer",
         channel: String = "stable",
-        url: String? = "https://giftrushglobal.vercel.app/releases/nearer.apk",
+        url: String? = "https://downloads.nearer.example/releases/nearer.apk",
         digest: String? = "a".repeat(64)
     ): String = JSONObject()
         .put("product", product)
@@ -20,47 +22,55 @@ class NearerUpdateManifestTest {
         .put("apkSha256", digest)
         .toString()
 
+    private fun parse(value: String): NearerUpdateManifest =
+        NearerUpdateManifest.parse(value, trustedDownloadHost = testDownloadHost)
+
     @Test fun acceptsTrustedHttpsReleaseAndNormalizesDigest() {
-        val parsed = NearerUpdateManifest.parse(json())
+        val parsed = parse(json())
         assertEquals(15L, parsed.versionCode)
         assertTrue(parsed.hasVerifiedDownload())
         assertEquals("a".repeat(64), parsed.apkSha256)
     }
 
     @Test fun acceptsManifestWithoutPublishedApk() {
-        assertFalse(NearerUpdateManifest.parse(json(url = null, digest = null)).hasVerifiedDownload())
+        assertFalse(parse(json(url = null, digest = null)).hasVerifiedDownload())
     }
 
     @Test fun comparesVersionCodesNumerically() {
-        val parsed = NearerUpdateManifest.parse(json())
+        val parsed = parse(json())
         assertTrue(parsed.isNewerThan(14))
         assertFalse(parsed.isNewerThan(15))
         assertFalse(parsed.isNewerThan(16))
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsWrongProduct() { NearerUpdateManifest.parse(json(product = "Other")) }
+    fun rejectsWrongProduct() { parse(json(product = "Other")) }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsWrongChannel() { NearerUpdateManifest.parse(json(channel = "beta")) }
+    fun rejectsWrongChannel() { parse(json(channel = "beta")) }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsHttp() { NearerUpdateManifest.parse(json(url = "http://giftrushglobal.vercel.app/a.apk")) }
+    fun rejectsHttp() { parse(json(url = "http://downloads.nearer.example/a.apk")) }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsUntrustedHost() { NearerUpdateManifest.parse(json(url = "https://evil.example/a.apk")) }
+    fun rejectsUntrustedHost() { parse(json(url = "https://evil.example/a.apk")) }
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsUserInfoHostSpoofing() {
-        NearerUpdateManifest.parse(json(url = "https://giftrushglobal.vercel.app@evil.example/a.apk"))
+        parse(json(url = "https://downloads.nearer.example@evil.example/a.apk"))
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsNonApkFile() { NearerUpdateManifest.parse(json(url = "https://giftrushglobal.vercel.app/a.zip")) }
+    fun rejectsNonApkFile() { parse(json(url = "https://downloads.nearer.example/a.zip")) }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsIncompleteReleaseMetadata() { NearerUpdateManifest.parse(json(digest = null)) }
+    fun rejectsIncompleteReleaseMetadata() { parse(json(digest = null)) }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsMalformedDigest() { NearerUpdateManifest.parse(json(digest = "bad")) }
+    fun rejectsMalformedDigest() { parse(json(digest = "bad")) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsDownloadUntilAProductionHostIsConfigured() {
+        NearerUpdateManifest.parse(json(), trustedDownloadHost = "")
+    }
 }

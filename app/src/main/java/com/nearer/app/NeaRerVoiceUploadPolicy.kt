@@ -1,7 +1,7 @@
 package com.nearer.app
 
-/** Mirrors the accepted audio MIME types and size limit of GiftRush private chat storage. */
-internal object GiftRushVoiceUploadPolicy {
+/** Mirrors the accepted audio MIME types and size limit of NeaRer private chat storage. */
+internal object NeaRerVoiceUploadPolicy {
     const val MAX_UPLOAD_BYTES = 15L * 1024L * 1024L
 
     fun mimeTypeFor(extension: String): String? = when (extension.trim().trimStart('.').lowercase()) {

@@ -24,17 +24,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object NeaRerInvitationPolicy {
-    const val OFFICIAL_RELEASES_URL = "https://github.com/giftrush30-hub/Nearer/releases"
+    val OFFICIAL_RELEASES_URL: String
+        get() = BuildConfig.NEARER_RELEASES_URL.trim()
 
-    fun invitationText(): String =
-        "Come closer. Join NeaRer! Chat, share files and discover more together. " +
-            "Find the latest public NeaRer APK on the official releases page: $OFFICIAL_RELEASES_URL"
+    fun invitationText(): String {
+        val invitation = "Come closer. Join NeaRer! Chat, share files and discover more together."
+        return if (OFFICIAL_RELEASES_URL.isBlank()) invitation
+        else "$invitation Find the latest public NeaRer APK here: $OFFICIAL_RELEASES_URL"
+    }
 }
 
 @Composable
 internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = null) {
     val context = LocalContext.current
-    val inviteQr = remember { OpenSendQrCode.createBitmap(NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL, 480).asImageBitmap() }
+    val inviteQr = remember(NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL) {
+        NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.takeIf { it.isNotBlank() }
+            ?.let { OpenSendQrCode.createBitmap(it, 480).asImageBitmap() }
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = NeaRerPalette.Panel,
@@ -47,15 +53,19 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
             Text("BRING SOMEONE CLOSER", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             Text("NeaRer is better together.", color = NeaRerPalette.TextPrimary, fontSize = if (compact) 15.sp else 19.sp, fontWeight = FontWeight.Bold)
             Text("Invite your people to chat, share and discover NeaRer with you.", color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(5.dp)) {
-                    Image(bitmap = inviteQr, contentDescription = "Scan to open the official NeaRer download page", modifier = Modifier.padding(5.dp).size(if (compact) 88.dp else 112.dp))
+            if (inviteQr != null) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(5.dp)) {
+                        Image(bitmap = inviteQr, contentDescription = "Scan to open the official NeaRer download page", modifier = Modifier.padding(5.dp).size(if (compact) 88.dp else 112.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("SCAN TO JOIN", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                        Text("Open NeaRer’s official download page with your camera.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                        Text("Latest public APK appears when a release is published.", color = NeaRerPalette.TextMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                    }
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("SCAN TO JOIN", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-                    Text("Open NeaRer’s official download page with your camera.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
-                    Text("Latest public APK appears when a release is published.", color = NeaRerPalette.TextMuted, fontSize = 9.sp, lineHeight = 13.sp)
-                }
+            } else {
+                Text("The official NeaRer download link will appear here when it is ready.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -71,7 +81,7 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Share link", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Share invite" else "Share download link", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
 
             }
             if (onSendApk != null) {
