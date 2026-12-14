@@ -26,9 +26,50 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/**
+ * Renders WhatsApp-style inline message markers without changing the stored or
+ * transmitted message body. Supported markers: *bold*, _italic_, ~strike~,
+ * and ```monospace```. Unmatched markers remain ordinary text.
+ */
+internal fun NeaRerFormattedMessage(body: String): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    val markers = listOf("```", "*", "_", "~")
+    while (cursor < body.length) {
+        val marker = markers.firstOrNull { candidate ->
+            body.startsWith(candidate, cursor) &&
+                body.indexOf(candidate, cursor + candidate.length) > cursor + candidate.length
+        }
+        if (marker == null) {
+            append(body[cursor])
+            cursor++
+            continue
+        }
+        val closing = body.indexOf(marker, cursor + marker.length)
+        if (closing < 0) {
+            append(body[cursor])
+            cursor++
+            continue
+        }
+        val style = when (marker) {
+            "*" -> SpanStyle(fontWeight = FontWeight.Bold)
+            "_" -> SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+            "~" -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+            else -> SpanStyle(fontFamily = FontFamily.Monospace)
+        }
+        withStyle(style) { append(body.substring(cursor + marker.length, closing)) }
+        cursor = closing + marker.length
+    }
+}
 
 /**
  * Shared message silhouette and palette for Nearby and Online conversations.
