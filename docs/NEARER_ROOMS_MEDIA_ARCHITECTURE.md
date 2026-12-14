@@ -98,10 +98,24 @@ Supabase Realtime is useful for:
 
 Supabase Realtime is not the transport for continuous microphone or camera media. Audio/video packets should flow through the media infrastructure, not through Postgres changes or Realtime Broadcast.
 
+### NeaRer room channel contract
+
+- Use one private topic per room: `nearer-room:<room-uuid>`. A client must join with a private channel configuration; public topic access must be disabled in the Supabase Realtime project settings before launch.
+- Authorize subscription with RLS on `realtime.messages`: only active or muted members of the matching room may receive its Broadcast/Presence events. Only active members may publish approved transient events; banned/left users are denied.
+- Keep persistent text messages in `nearer_room_messages` as the source of truth. A database Broadcast trigger should publish a minimal `message_created` payload after the message transaction, never expose private verification/payment metadata, and never accept client-forged persistent-message events.
+- Client Broadcast event names should be allowlisted (for example `typing`, `speaker_state`, and lightweight reactions). The database remains authoritative for message content and membership.
+- Presence should update only on join/leave and meaningful state changes. Do not send mic-level or animation updates through Presence. Supabase currently documents a per-client limit of five Presence calls per 30 seconds; use Broadcast for transient higher-frequency state and throttle it.
+- Reconnect with exponential backoff and re-fetch recent persisted messages after reconnect. Do not assume Broadcast alone is durable. Realtime Replay currently retains Broadcast messages for up to 72 hours with a maximum of 100 replayed messages per join; it is a catch-up aid, not the canonical message store.
+
+Implementation note: the current Android app still uses the authenticated Rooms HTTP API and does not yet subscribe to this private Realtime channel. The channel policy/trigger and Android subscription must be added and validated as one coordinated release slice; do not claim text chat is live-realtime until the Android listener is implemented and tested.
+
+
 Official documentation:
 - Realtime overview: https://supabase.com/docs/guides/realtime
-- Broadcast: https://supabase.com/docs/guides/realtime/broadcast
+- Broadcast and database triggers: https://supabase.com/docs/guides/realtime/broadcast
+- Realtime authorization/RLS: https://supabase.com/docs/guides/realtime/authorization
 - Presence: https://supabase.com/docs/guides/realtime/presence
+- Current Realtime limits and replay limits: https://supabase.com/docs/guides/realtime/limits
 
 Presence should represent slowly changing state (online, listening, speaking, current room), not rapid microphone-level or animation updates. Broadcast is suitable for lightweight events.
 
