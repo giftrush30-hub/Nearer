@@ -108,7 +108,8 @@ internal fun ShareTransferJourneyVisual(
     )
     val displayedPercent by remember { derivedStateOf { (journeyProgress * 100f).toInt().coerceIn(0, 100) } }
     val arrivalScale = remember { Animatable(1f) }
-    LaunchedEffect(completed) {
+    // Key by file identity too, so consecutive arrivals each receive their own pulse.
+    LaunchedEffect(completed, fileName) {
         if (completed) {
             arrivalScale.snapTo(0.94f)
             arrivalScale.animateTo(1.12f, spring(dampingRatio = 0.62f, stiffness = 520f))
