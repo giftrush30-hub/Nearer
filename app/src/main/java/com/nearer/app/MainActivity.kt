@@ -6550,7 +6550,11 @@ private fun NeaRerHome(
                         val inviteIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_SUBJECT, "Join NeaRer")
-                            putExtra(Intent.EXTRA_TEXT, NeaRerInvitationPolicy.invitationText())
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                NeaRerInvitationPolicy.invitationText() +
+                                    "\n\nNeaRer on GitHub: https://github.com/giftrush30-hub/Nearer"
+                            )
                         }
                         context.startActivity(Intent.createChooser(inviteIntent, "Invite someone to NeaRer"))
                     },
