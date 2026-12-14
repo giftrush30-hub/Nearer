@@ -162,6 +162,18 @@ internal fun PeopleScreen(
             hybridPeerStableIds.values.any { NeaRerIdentity.normalize(it) == match.peerId }
     }
 
+    LaunchedEffect(verifiedPeerPhoneNumbers, hybridPeerStableIds) {
+        val allowedIds = verifiedPeerPhoneNumbers.keys.mapNotNull { NeaRerIdentity.normalize(it) }.toSet()
+        val stillNearbyIds = hybridPeerStableIds.values.mapNotNull { NeaRerIdentity.normalize(it) }.toSet()
+        val retained = contactMatches.filter { it.peerId in allowedIds && it.peerId in stillNearbyIds }
+        if (retained.size != contactMatches.size) {
+            contactMatches = retained
+            if (retained.isEmpty()) {
+                contactMatchStatus = "A nearby connection ended or contact sharing was turned off."
+            }
+        }
+    }
+
     BackHandler(enabled = search.isNotBlank()) { search = "" }
 
     LaunchedEffect(Unit) {
