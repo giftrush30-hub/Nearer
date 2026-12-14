@@ -245,33 +245,33 @@ internal fun NeaRerShareHub(
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         NeaRerDepartmentHero(
-                    destinationId = "share",
-                    eyebrow = "SEND WITHOUT LIMITS",
-                    title = "Share",
-                    subtitle = "Move photos, videos, music and apps with people nearby.",
-                    accent = Color(0xFF42D6C5)
+            destinationId = "share",
+            eyebrow = "SEND WITHOUT LIMITS",
+            title = "Share",
+            subtitle = "Move photos, videos, music and apps with people nearby.",
+            accent = Color(0xFF42D6C5)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(shape = RoundedCornerShape(50), color = (if (connectedPeers.isNotEmpty()) ShareMint else ShareMuted).copy(alpha = 0.14f)) {
+                Text(
+                    if (connectedPeers.isNotEmpty()) "${connectedPeers.size} connected" else "No one connected yet",
+                    color = if (connectedPeers.isNotEmpty()) ShareMint else ShareMuted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(shape = RoundedCornerShape(50), color = (if (connectedPeers.isNotEmpty()) ShareMint else ShareMuted).copy(alpha = 0.14f)) {
-                        Text(
-                            if (connectedPeers.isNotEmpty()) "${connectedPeers.size} connected" else "No one connected yet",
-                            color = if (connectedPeers.isNotEmpty()) ShareMint else ShareMuted,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    ShareConnectionRadar(
-                        scanning = false,
-                        connected = connectedPeers.isNotEmpty(),
-                        modifier = Modifier.size(42.dp)
-                    )
-                }
+            }
+            Spacer(Modifier.weight(1f))
+            ShareConnectionRadar(
+                scanning = false,
+                connected = connectedPeers.isNotEmpty(),
+                modifier = Modifier.size(42.dp)
+            )
+        }
 
         Surface(
             shape = RoundedCornerShape(20.dp),
