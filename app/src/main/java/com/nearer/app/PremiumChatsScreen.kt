@@ -308,7 +308,7 @@ internal fun PremiumChatsScreen(
             color = Panel
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(12.dp),
+                modifier = Modifier.fillMaxSize().padding(7.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (chatAvailable || selectedRecipientUnavailable) {
@@ -358,7 +358,7 @@ internal fun PremiumChatsScreen(
                     } else {
                         Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
                             Column(
-                                modifier = Modifier.fillMaxSize().verticalScroll(messageScrollState).padding(horizontal = 11.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxSize().verticalScroll(messageScrollState).padding(horizontal = 5.dp, vertical = 9.dp),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                             filteredMessages.forEach { message ->
@@ -369,7 +369,7 @@ internal fun PremiumChatsScreen(
                                     Surface(
                                         color = NeaRerChatBubbleColor(message.outgoing),
                                         shape = NeaRerChatBubbleShape(message.outgoing),
-                                        modifier = Modifier.fillMaxWidth(0.90f)
+                                        modifier = Modifier.fillMaxWidth(0.94f)
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             if (!message.deletedForEveryone && !message.replyToPreview.isNullOrBlank()) {
@@ -477,7 +477,7 @@ internal fun PremiumChatsScreen(
                                     if (message.reactions.isNotEmpty()) {
                                         val counts = message.reactions.values.groupingBy { it }.eachCount()
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(0.90f),
+                                            modifier = Modifier.fillMaxWidth(0.94f),
                                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             counts.forEach { (emoji, count) ->
