@@ -1,70 +1,154 @@
-# NeaRer Rooms — media architecture research
+# NeaRer Rooms — live audio and video architecture research
 
-Research date: 14 December 2026  
-Scope: Android/Kotlin open-audio communities, verified-organisation video broadcasts, Nigerian low-data use, and a staged cost model.
+Updated: 14 December 2026
 
 ## Executive recommendation
 
-Use separate media paths for two different workloads:
+Use separate systems for room identity, real-time coordination, interactive voice and large-audience broadcasts:
 
-1. **Public community audio:** a WebRTC SFU, with audio-only publishing by default. LiveKit is the leading prototype candidate because it has a native Android/Kotlin SDK and can be cloud-hosted or self-hosted.
-2. **Official church/brand broadcasts:** ingest an organisation's live stream through RTMP/WHIP, then distribute a viewer-friendly HLS stream through a CDN. Use a separate small WebRTC interaction stage for moderated programme Q&A. Do not send every passive viewer a full mesh/WebRTC stream.
+1. **Supabase/Postgres** remains the source of truth for permanent room records, memberships, public directory, messages, events, moderation, entitlements, payment records and audit history.
+2. **Supabase Realtime Broadcast/Presence** handles lightweight room events and presence: who is online, join/leave state, text updates, reactions, typing and room activity. It is not the audio/video media transport.
+3. **A WebRTC Selective Forwarding Unit (SFU)** handles interactive room audio. LiveKit is the first prototype candidate because a maintained native Android/Kotlin SDK is available; mediasoup is the lower-level alternative when the team is ready to own more of the media/signalling infrastructure.
+4. **Official large-audience video broadcasts** use a separate ingest/transcode/CDN path (RTMP or WHIP ingest → adaptive HLS/Low-Latency HLS delivery). A small interactive SFU stage can be used for presenters and Q&A. Ordinary audience members watch and use text reactions; they do not all publish video.
+5. A permanent room is not the same thing as a live session. The room record persists. A live session is created when a programme begins and is closed after the broadcast/voice session ends.
 
-The room record, chat, membership and schedule remain in Supabase. Supabase Realtime is not the media transport.
+No media vendor has been selected or activated. This is an architecture recommendation, not a production deployment approval.
 
-## Evidence reviewed
+## Why a full-mesh WebRTC room is not the answer
 
-### LiveKit
+In a full mesh, each participant sends media directly to every other participant. Upload and connection load grow rapidly as people join. That is a poor fit for public rooms where a large number of people may join from mobile networks.
 
-- Native Android SDK supports realtime audio, video and data; current Android reference surfaced version 2.32.0: https://docs.livekit.io/reference/client-sdk-android/
-- Android setup documentation: https://docs.livekit.io/transport/sdk-platforms/android/
-- LiveKit is an open-source WebRTC SFU; it forwards encoded media rather than decoding/transcoding every participant stream: https://docs.livekit.io/intro/about/ and https://docs.livekit.io/reference/internals/livekit-sfu/
-- LiveKit Egress can export a room to MP4, HLS segments or RTMP destinations: https://docs.livekit.io/transport/media/ingress-egress/egress/
-- LiveKit Ingress accepts RTMP/RTMPS and WHIP sources and publishes the incoming stream into a LiveKit room: https://docs.livekit.io/transport/media/ingress-egress/ingress/
-- Self-hosted deployments require domain/TLS and network configuration for WebRTC and TURN; production setup uses UDP/TCP media ports and recommends compute/bandwidth capacity: https://docs.livekit.io/transport/self-hosting/deployment/
-- Self-hosted distributed deployments use Redis. A room remains hosted on one node; the official self-hosting comparison currently describes a single-home SFU model and an approximate per-room ceiling, which must not be treated as a NeaRer capacity promise: https://docs.livekit.io/transport/self-hosting/ and https://docs.livekit.io/transport/self-hosting/distributed/
+An SFU receives each participant's media and forwards selected streams to other participants. It avoids making every phone upload a separate copy to every other phone. The SFU can selectively forward streams and quality layers, while the app controls what each participant subscribes to.
 
-### Cost evidence
+The mediasoup project describes this SFU model and its WebRTC/RTP support in its official overview: https://mediasoup.org/documentation/overview/
 
-LiveKit's current public pricing page lists a free Build tier with 5,000 WebRTC participant minutes, 100 concurrent connections and 50 GB downstream transfer; the Ship tier starts at $50/month and lists 150,000 participant minutes, 1,000 concurrent connections and 250 GB downstream transfer, with usage-based overages. The Scale tier starts at $500/month. These are provider prices, can change, and exclude NeaRer's own engineering, storage, support and tax costs: https://livekit.com/pricing
+## Provider comparison
 
-For self-hosting, the software license cost is not the total cost. NeaRer would still pay for compute, public IPs, bandwidth, TURN traffic, load balancing, monitoring, backups, security patching and on-call operations. Ingress and Egress are separate services in self-hosted deployments. LiveKit's ingress documentation recommends at least 4 CPUs and 4 GB RAM per ingress worker for its workloads; composite egress can also require multiple CPUs: https://docs.livekit.io/transport/self-hosting/ingress/ and https://docs.livekit.io/transport/self-hosting/egress/
+### LiveKit — first prototype candidate
 
-### Alternative: mediasoup
+Strengths:
+- Native Android/Kotlin SDK and documented room lifecycle.
+- Server-issued access tokens allow NeaRer to decide which authenticated user may connect to which room.
+- Managed cloud and self-hosted deployment paths can be evaluated separately.
+- Useful for getting a native Android voice-room proof of concept running without writing a complete SFU/signalling stack.
 
-mediasoup is an open-source, signaling-agnostic SFU. Its design is flexible and efficient, but it is a lower-level Node.js/C++ media layer; NeaRer would own more of the signalling, room lifecycle, scaling, operations and client integration: https://mediasoup.org/documentation/overview/ and https://mediasoup.org/documentation/v3/scalability/
+Risks and work:
+- Managed service and egress have recurring costs.
+- Self-hosting requires region planning, TURN, load balancing, observability, autoscaling, security updates and on-call operations.
+- The team still needs to implement NeaRer-specific room policy, moderation, membership, token issuance and low-data UX.
 
-## Product architecture
+Official references:
+- Android quickstart: https://docs.livekit.io/transport/sdk-platforms/android/
+- Android SDK reference: https://docs.livekit.io/reference/client-sdk-android/
+- Android SDK repository and Apache-2.0 licence: https://github.com/livekit/client-sdk-android
 
-### A. Ordinary public rooms
+### mediasoup — flexible alternative
 
-- Audio-only by default; no video tiles in ordinary rooms.
-- All active room members can publish audio immediately after joining; no host speaking-approval queue.
-- Personal mute, per-speaker volume, block, report and leave controls.
-- Opus audio, adaptive bitrate, noise/echo handling and reconnect.
-- Low-data mode, clear data-use estimate, and no background media when the user leaves.
-- Supabase stores room metadata, membership, text chat and reports; the SFU carries live media.
-- Do not automatically record conversations.
+Strengths:
+- SFU designed for WebRTC and plain RTP.
+- Signalling-agnostic and intentionally low-level, giving the team extensive control.
+- Suitable for group conferencing and one-to-many/few-to-many real-time broadcasting.
 
-### B. Official church and brand broadcasts
+Risks and work:
+- It is a lower-level media layer, not a complete ready-made NeaRer room product.
+- NeaRer would own more signalling, orchestration, Android client integration, scaling, monitoring and operational maintenance.
+- This is a better option if the engineering team later needs deeper control and has the resources to operate it.
 
-- Verified organisation administrators schedule the broadcast.
-- The broadcaster can use a phone camera or a professional RTMP/WHIP source.
-- Broadcast video/audio is distributed to viewers through HLS/CDN where scale and data efficiency matter.
-- The room's text chat, reactions and programme information remain on NeaRer.
-- A small interactive Q&A stage can use WebRTC; the main broadcast remains separate.
-- Replays are opt-in, rights-cleared and visibly disclosed. Never record by default.
-- Video quality adapts to connection; viewers can switch to audio-only.
+Official references:
+- Overview: https://mediasoup.org/documentation/overview/
+- Documentation: https://mediasoup.org/documentation/
 
-## Rollout gates
+### Decision
 
-1. **No provider dependency in the first schema/API foundation.** This is already reflected by the current function returning `LIVE_MEDIA_PROVIDER_NOT_CONFIGURED`.
-2. Prototype a single audio room on a controlled test environment with a small cohort and Android 7/8+ compatibility checks.
-3. Measure real participant minutes, upstream/downstream bitrate, reconnect success, CPU, packet loss and TURN relay share on Nigerian mobile networks.
-4. Compare LiveKit Cloud pilot costs against a self-hosted node with real bandwidth bills. Do not choose based only on software being open source.
-5. Load-test before increasing room size or concurrent-room promises.
-6. Add official video broadcast only after a separate HLS/CDN cost and rights review.
+Prototype LiveKit first, but do not add its Android dependency to the production app until:
+- a small native proof of concept works on the supported Android range;
+- audio-only reconnect and network adaptation are tested on real Nigerian mobile networks;
+- concurrency and egress costs are measured;
+- the team compares managed service costs with self-hosting;
+- token issuance, membership checks and moderation have passed security review.
 
-## Current decision
+Keep the provider behind a NeaRer media interface so a later switch does not require redesigning room records, memberships or the UI.
 
-**LiveKit is the recommended prototype candidate, not an approved production commitment.** It is the strongest fit for a fast native Android proof of concept, while the HLS/CDN broadcast path must be costed separately. No LiveKit SDK, media server, cloud plan or recurring spend has been activated. The user must approve any paid media infrastructure before it is enabled.
+## Why church and brand video needs a separate broadcast path
+
+Interactive WebRTC is excellent for a conversation where participants need low latency. It is not automatically the cheapest or simplest way to deliver the same live video to thousands of passive viewers.
+
+For a church service, convention, brand launch or large public programme:
+- the organisation's encoder sends one contribution stream to an ingest service;
+- the stream is transcoded into multiple quality levels;
+- a CDN delivers HLS or Low-Latency HLS segments to viewers;
+- the NeaRer app selects a quality appropriate for the current network;
+- audio-only fallback remains available;
+- a separate SFU stage can host a small number of presenters or Q&A participants.
+
+Apple's HLS documentation describes adaptive delivery over ordinary web servers/CDNs and switching quality based on network conditions. Low-Latency HLS adds mechanisms for reducing latency while retaining a scalable delivery model:
+- https://developer.apple.com/streaming/
+- https://developer.apple.com/documentation/HTTP-Live-Streaming/enabling-low-latency-http-live-streaming-hls
+
+This makes HLS a strong candidate for one-to-many official broadcasts. It is not a replacement for the interactive voice SFU.
+
+## What Supabase should and should not do
+
+Supabase Realtime is useful for:
+- online presence and who-is-around state;
+- join/leave events;
+- text messages and lightweight room activity;
+- reactions, event updates and notifications;
+- reconnect catch-up for recent room messages.
+
+Supabase Realtime is not the transport for continuous microphone or camera media. Audio/video packets should flow through the media infrastructure, not through Postgres changes or Realtime Broadcast.
+
+Official documentation:
+- Realtime overview: https://supabase.com/docs/guides/realtime
+- Broadcast: https://supabase.com/docs/guides/realtime/broadcast
+- Presence: https://supabase.com/docs/guides/realtime/presence
+
+Presence should represent slowly changing state (online, listening, speaking, current room), not rapid microphone-level or animation updates. Broadcast is suitable for lightweight events.
+
+## Product behaviour to preserve
+
+### Public voice rooms
+- A member can join and speak without host approval or a raised-hand queue.
+- The member controls their own microphone and local mute/block settings.
+- A room owner or moderator can remove abusive accounts under published safety rules, but does not own the public conversation or gain access to private Chats.
+- The UI must not imply that someone is speaking when the microphone is not publishing audio.
+- No default recording of open conversations.
+
+### Official church and brand programmes
+- Verified organisations can schedule and start authorised live broadcasts.
+- Audience members can watch, use live chat and reactions, and join optional moderated Q&A sessions.
+- The broadcast operator controls the programme feed; this does not turn ordinary public rooms into host-controlled speaking queues.
+- Replays are opt-in, rights-cleared and clearly labelled. Do not record automatically.
+
+### Nigerian data-conscious operation
+- Audio-only is the default for ordinary rooms.
+- Video never autoplays merely because a user opened Rooms.
+- Provide a visible low-data mode, manual video quality, audio-only fallback and a clear data-use indicator.
+- Use adaptive media quality, reconnect/backoff and graceful text-only degradation.
+- Avoid background downloads and background microphone capture when a user has left a room.
+- Test on congested mobile networks and older supported Android devices, not only office Wi-Fi.
+
+## Capacity, cost and launch gates
+
+The main cost drivers are concurrent publishers/listeners, average session duration, audio/video bitrate, TURN relay traffic, CDN egress, transcoding, recording and peak concurrency.
+
+Before any public scale claim:
+- load-test increasing audience sizes and multiple simultaneous rooms;
+- test audio quality with several simultaneous speakers;
+- measure TURN usage and regional routing;
+- measure HLS/CDN egress at each quality level;
+- set per-organisation broadcast limits until reliability and budget are known;
+- build dashboards for active sessions, reconnects, packet loss, jitter, dropped frames, egress and provider spend;
+- model cost per active listener-hour and cost per broadcast-hour.
+
+Do not advertise guaranteed millions of live viewers until the selected provider/CDN, operational capacity and costs have been demonstrated in load tests. A promoted room can buy discovery exposure, but paid promotion must not be sold as a guaranteed audience count.
+
+## Delivery phases
+
+1. **Foundation:** permanent room records, public join, text, location browsing, roles, safety reports, official-organisation verification.
+2. **Voice prototype:** audio-only SFU proof of concept, server-issued tokens, room membership checks, local mute/block, reconnect, low-data controls.
+3. **Public voice launch:** staged concurrency limits, load tests, monitoring, abuse-response operations and cost controls.
+4. **Official video pilot:** one verified organisation, ingest, adaptive HLS, audio-only fallback, live chat and optional Q&A.
+5. **Scale:** multi-region media, CDN optimisation, organisation analytics, scheduled broadcasts and replay workflows.
+
+No phase should delay or break the existing Home, Chats, Share or Games experience.
