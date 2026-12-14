@@ -6442,9 +6442,9 @@ private fun NeaRerHome(
                         },
                         transferIdentity = when {
                             outgoingTransferId != null -> outgoingTransferId.orEmpty()
-                            incomingTransferName != null && incomingTransferPayloadId != null -> "incoming:${incomingTransferPayloadId}"
+                            incomingTransferName != null -> "incoming:${incomingTransferName}"
                             completedShareTransferName.isNotBlank() && completedShareTransferIncoming ->
-                                "completed:incoming:${incomingTransferPayloadId ?: completedShareTransferName}"
+                                "completed:incoming:${completedShareTransferName}"
                             completedShareTransferName.isNotBlank() -> "completed:outgoing:$chatNotice"
                             else -> "idle"
                         },
