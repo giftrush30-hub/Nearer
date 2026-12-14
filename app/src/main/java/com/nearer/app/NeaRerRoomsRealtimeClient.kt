@@ -64,17 +64,7 @@ internal class NeaRerRoomsRealtimeClient(
                         }
                         socket = webSocket
                         refs.set(1)
-                        val join = JSONObject()
-                            .put("topic", roomTopic)
-                            .put("event", "phx_join")
-                            .put("payload", JSONObject()
-                                .put("config", JSONObject()
-                                    .put("broadcast", JSONObject().put("ack", false).put("self", false))
-                                    .put("presence", JSONObject().put("enabled", false))
-                                    .put("private", true))
-                                .put("access_token", credentials.accessToken))
-                            .put("ref", "1")
-                            .put("join_ref", "1")
+                        val join = NeaRerRoomsRealtimeProtocol.joinFrame(roomTopic, credentials.accessToken)
                         if (!webSocket.send(join.toString())) {
                             onStatus("Live updates are reconnecting…")
                             scheduleReconnect()
@@ -103,10 +93,7 @@ internal class NeaRerRoomsRealtimeClient(
                                 }
                             }
                             "broadcast" -> {
-                                val payload = frame.optJSONObject("payload") ?: return
-                                if (payload.optString("event") == "message_created") {
-                                    payload.optJSONObject("payload")?.let(onMessage)
-                                }
+                                NeaRerRoomsRealtimeProtocol.messageCreatedPayload(frame)?.let(onMessage)
                             }
                             "system", "phx_error", "phx_close" -> {
                                 val payload = frame.optJSONObject("payload")
@@ -146,11 +133,7 @@ internal class NeaRerRoomsRealtimeClient(
         heartbeatJob = scope.launch {
             while (isActive && !closed && attemptGeneration == generation) {
                 delay(20_000L)
-                val frame = JSONObject()
-                    .put("topic", "phoenix")
-                    .put("event", "heartbeat")
-                    .put("payload", JSONObject())
-                    .put("ref", refs.incrementAndGet().toString())
+                val frame = NeaRerRoomsRealtimeProtocol.heartbeatFrame(refs.incrementAndGet())
                 if (socket?.send(frame.toString()) != true) {
                     scheduleReconnect()
                     break
