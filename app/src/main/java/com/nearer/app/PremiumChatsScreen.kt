@@ -132,8 +132,6 @@ internal fun PremiumChatsScreen(
             onFindNearby = onFindNearby,
             readReceiptsEnabled = readReceiptsEnabled,
             onReadReceiptsEnabledChange = onReadReceiptsEnabledChange,
-            contactIdentitySharingEnabled = contactIdentitySharingEnabled,
-            onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
             onRequestNotifications = onRequestNotifications,
             profileDisplayName = profileDisplayName,
             profileAvatarId = profileAvatarId,
