@@ -244,8 +244,7 @@ internal fun NeaRerShareHub(
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                NeaRerDepartmentHero(
+        NeaRerDepartmentHero(
                     destinationId = "share",
                     eyebrow = "SEND WITHOUT LIMITS",
                     title = "Share",
@@ -366,8 +365,6 @@ internal fun NeaRerShareHub(
                 }
             }
         }
-        }
-    }
 
         val connectedPeerEntries = connectedPeers.entries.sortedBy { it.value.lowercase() }
         var selectedGroupPeers by remember(connectedPeers.keys) {
