@@ -6881,10 +6881,6 @@ private fun NeaRerHome(
             if (selectedTab == "Community") {
                 SocialWorkspaceScreen(onlineMode = onlineMode, onBack = { returnToPreviousDepartment() })
             }
-            if (selectedTab == "File Hub") {
-                FileHubWorkspaceScreen(onBack = { returnToPreviousDepartment() })
-            }
-
             if (selectedTab == "Backup & Restore") {
                 NeaRerBackupRestoreScreen(onBack = { returnToPreviousDepartment() }, onRestoreCompleted = onChatBackupRestored)
             }
@@ -6907,13 +6903,11 @@ private fun NeaRerHome(
                         Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
                             "Games & Communities" to "Join a group or play with friends",
-                            "File Hub" to "Find and organise your files",
                             "Backup & Restore" to "Save or restore your encrypted chat history"
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
                                     "Games & Communities" -> selectedTab = "Games"
-                                    "File Hub" -> selectedTab = "File Hub"
                                     "Backup & Restore" -> selectedTab = "Backup & Restore"
                                 }
                             }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -6921,7 +6915,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Backup & Restore"
+                                val isAvailable = space.first == "Games & Communities" || space.first == "Backup & Restore"
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
