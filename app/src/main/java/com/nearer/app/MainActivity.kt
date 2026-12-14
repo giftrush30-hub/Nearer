@@ -6327,14 +6327,6 @@ private fun NeaRerHome(
                     onOpenChat = { selectedTab = "Chats" },
                     onFindNearby = onFindNearby,
                     onConnectNearby = onHybridConnect,
-                    onlineMode = onlineMode,
-                    onOpenOnlineChat = { conversationId, title ->
-                        activeChatsMode = "Online"
-                        selectedOnlineConversationId = conversationId
-                        selectedOnlineConversationTitle = title
-                        showOnlineNewChat = false
-                        selectedTab = "Chats"
-                    },
                     onOpenShare = { endpointId ->
                         onSetGroupShareEndpoints(listOf(endpointId))
                         shareSection = "Files"
