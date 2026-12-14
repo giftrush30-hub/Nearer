@@ -2,7 +2,7 @@ name: Android source validation (APK builds paused)
 
 on:
   push:
-    branches: [main, integration/nearer-complete-app, phase-1-smartconnect, fix/studio-native-capture-privacy, studio/five-parts-main-sync]
+    branches: [main, integration/nearer-complete-app, phase-1-smartconnect, fix/studio-native-capture-privacy, studio/five-parts-main-sync, feat/people-connections-brand-cleanup-mainline]
   pull_request:
     branches: [main, integration/nearer-complete-app, feature/messaging-people-chat-inbox]
 
