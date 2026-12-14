@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
@@ -86,6 +87,12 @@ internal fun PeopleScreen(
         if (!scanning) onFindNearby()
     }
     LaunchedEffect(scanning) { if (scanning) searchStarting = false }
+    LaunchedEffect(searchStarting) {
+        if (searchStarting) {
+            delay(2_500L)
+            if (!scanning) searchStarting = false
+        }
+    }
 
     LaunchedEffect(hybridPeerStableIds, meshRecipients) {
         savedPeople.clear()
@@ -249,7 +256,7 @@ internal fun PeopleScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(person.displayName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("NR-${person.peerId}", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
-                                Text(if (endpoint != null) "Nearby · ready to use" else "Saved · not nearby", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                Text(if (endpoint != null) "Nearby · ready to use" else "Saved · not nearby", color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(
