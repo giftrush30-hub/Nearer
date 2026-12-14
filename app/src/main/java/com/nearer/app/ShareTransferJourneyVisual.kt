@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,21 +43,24 @@ internal fun ShareTransferJourneyVisual(
     incoming: Boolean,
     paused: Boolean = false,
     transferStatus: String = "",
+    completed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val journeyProgress by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
+        targetValue = if (completed) 1f else progress.coerceIn(0f, 1f),
         label = "share-file-journey"
     )
+    val displayedPercent by remember { derivedStateOf { (journeyProgress * 100f).toInt().coerceIn(0, 100) } }
+    val arrivalScale by animateFloatAsState(targetValue = if (completed) 1.08f else 1f, label = "share-arrival-pulse")
     val navy = Color(0xFF0B1728)
     val panel = Color(0xFF142238)
     val track = Color(0xFF30435B)
     val gold = Color(0xFFFFD166)
     val mint = Color(0xFF56E0C0)
-    val accent = if (incoming) mint else gold
+    val accent = if (completed || incoming) mint else gold
     val statusLower = transferStatus.lowercase()
-    val interrupted = statusLower.contains("failed") ||
-        statusLower.contains("error") || statusLower.contains("cancel")
+    val interrupted = !completed && (statusLower.contains("failed") ||
+        statusLower.contains("error") || statusLower.contains("cancel") || statusLower.contains("not sent"))
     val verifying = journeyProgress >= 1f && !interrupted && !paused
     val preparing = journeyProgress <= 0f && !interrupted && !paused &&
         (statusLower.contains("wait") || statusLower.contains("connect") ||
@@ -88,7 +93,12 @@ internal fun ShareTransferJourneyVisual(
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
-                        if (incoming) "COMING TO THIS PHONE" else "SENDING FROM THIS PHONE",
+                        when {
+                            completed && incoming -> "ARRIVED ON THIS PHONE"
+                            completed -> "SAVED ON THE RECEIVER'S PHONE"
+                            incoming -> "COMING TO THIS PHONE"
+                            else -> "SENDING FROM THIS PHONE"
+                        },
                         color = accent,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -103,7 +113,7 @@ internal fun ShareTransferJourneyVisual(
                     )
                 }
                 Text(
-                    "${(journeyProgress * 100f).toInt()}%",
+                    "$displayedPercent%",
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold
@@ -144,28 +154,31 @@ internal fun ShareTransferJourneyVisual(
                                 translationX = ((trackWidth - 38.dp).toPx() * journeyProgress)
                             }
                             .semantics {
-                                contentDescription =
-                                    "File $fileName travelling between phones, ${(journeyProgress * 100f).toInt()} percent"
+                                contentDescription = if (completed) "File delivered and saved" else "File $fileName travelling between phones"
                             },
                         color = accent,
                         shape = RoundedCornerShape(12.dp),
                         shadowElevation = 8.dp
                     ) {
                         Box(Modifier.size(width = 38.dp, height = 34.dp), contentAlignment = Alignment.Center) {
-                            Text("▤", color = navy, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                            Text(if (completed) "✓" else "▤", color = navy, fontSize = 21.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }
                 JourneyPhoneNode(
-                    label = if (incoming) "THIS PHONE" else "RECEIVER",
+                    label = if (completed) "SAVED" else if (incoming) "THIS PHONE" else "RECEIVER",
                     tint = mint,
-                    background = navy
+                    background = navy,
+                    completed = completed,
+                    arrivalScale = arrivalScale
                 )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
+                        completed && incoming -> "Saved on this phone • ready to open"
+                        completed -> "NeaRer verified that the recipient saved this file"
                         paused -> "Transfer paused. Resume when you're ready."
                         interrupted -> "Transfer interrupted. Check the connection and retry."
                         verifying -> "All data sent. Confirming the file was saved."
@@ -179,6 +192,8 @@ internal fun ShareTransferJourneyVisual(
                 )
                 Spacer(Modifier.width(5.dp))
                 val stateLabel = when {
+                    completed && incoming -> "SAVED"
+                    completed -> "DELIVERED"
                     paused -> "PAUSED"
                     interrupted -> "RETRY"
                     verifying -> "VERIFYING"
@@ -202,20 +217,27 @@ internal fun ShareTransferJourneyVisual(
 }
 
 @Composable
-private fun JourneyPhoneNode(label: String, tint: Color, background: Color) {
+private fun JourneyPhoneNode(
+    label: String,
+    tint: Color,
+    background: Color,
+    completed: Boolean = false,
+    arrivalScale: Float = 1f
+) {
     Column(
         modifier = Modifier.width(58.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Surface(
+            modifier = Modifier.graphicsLayer { scaleX = arrivalScale; scaleY = arrivalScale },
             color = background,
             contentColor = tint,
             shape = RoundedCornerShape(13.dp),
             border = BorderStroke(1.dp, tint.copy(alpha = 0.24f))
         ) {
             Box(Modifier.size(width = 42.dp, height = 48.dp), contentAlignment = Alignment.Center) {
-                Text("▯", color = tint, fontSize = 31.sp, fontWeight = FontWeight.Bold)
+                Text(if (completed) "✓" else "▯", color = tint, fontSize = if (completed) 25.sp else 31.sp, fontWeight = FontWeight.Bold)
             }
         }
         Text(
