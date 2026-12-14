@@ -6311,6 +6311,7 @@ private fun NeaRerHome(
                 )
             }
 
+            // People owns nearby discovery and saved identities; online conversations are entered from Chats.
             if (selectedTab == "People") {
                 PeopleScreen(
                     meshRecipients = meshRecipients,
