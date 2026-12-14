@@ -6889,7 +6889,7 @@ private fun NeaRerHome(
                                             Text("NeaRer ID: " + peerId.take(18), color = Muted, fontSize = 11.sp)
                                             Text(
                                                 nearbyProfile.bio?.takeIf { it.isNotBlank() }
-                                                    ?: "This member hasn't added a bio yet.",
+                                                    ?: "No bio is shared on this Nearby profile.",
                                                 color = White, fontSize = 13.sp, lineHeight = 19.sp
                                             )
                                             Text(
