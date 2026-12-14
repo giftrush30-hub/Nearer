@@ -37,11 +37,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.Manifest
+import android.content.pm.PackageManager
+import android.provider.ContactsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/**
- * Small illustrated profile portraits. The avatar ID selects a coordinated
- * palette and hair silhouette; no emoji or remotely loaded image is needed.
- */
 @Composable
 internal fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
     val variant = when (avatarId) {
@@ -128,6 +135,7 @@ internal fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
     }
 }
 
+
 @Composable
 internal fun PeopleScreen(
     meshRecipients: List<MeshRecipient>,
@@ -135,16 +143,14 @@ internal fun PeopleScreen(
     hybridPeerStableIds: Map<String, String>,
     hybridPeerAvatarIds: Map<String, String>,
     connectedEndpointIds: Set<String>,
+    verifiedPeerPhoneNumbers: Map<String, String>,
     nearbyDiscoverable: Boolean,
     onNearbyDiscoverableChange: (Boolean) -> Unit,
-    verifiedPeerPhoneNumbers: Map<String, String>,
     scanning: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
     onFindNearby: () -> Unit,
     onConnectNearby: (String) -> Unit,
-    onlineMode: Boolean,
-    onOpenOnlineChat: (String, String) -> Unit,
     onOpenShare: (String) -> Unit,
     onOpenGames: (String, String) -> Unit
 ) {
@@ -152,6 +158,91 @@ internal fun PeopleScreen(
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
     var search by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var searchStarting by remember { mutableStateOf(false) }
+    var contactMatches by remember { mutableStateOf<List<NearbyContactMatch>>(emptyList()) }
+    var contactMatchStatus by remember { mutableStateOf("") }
+    var contactMatchLoading by remember { mutableStateOf(false) }
+    val contactMatchScope = rememberCoroutineScope()
+
+    val refreshContactMatches: () -> Unit = {
+        contactMatchScope.launch {
+            contactMatchLoading = true
+            try {
+                val contacts = withContext(Dispatchers.IO) {
+                    val rows = mutableListOf<NearbyContactEntry>()
+                    context.contentResolver.query(
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        arrayOf(
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER
+                        ),
+                        null,
+                        null,
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+                    )?.use { cursor ->
+                        val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                        val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                        while (cursor.moveToNext()) {
+                            val name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty() else ""
+                            val number = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty() else ""
+                            if (number.isNotBlank()) rows += NearbyContactEntry(name, number)
+                        }
+                    }
+                    rows
+                }
+                val nearbyNames = hybridPeerStableIds.entries.mapNotNull { (endpointId, rawId) ->
+                    val peerId = NeaRerIdentity.normalize(rawId) ?: return@mapNotNull null
+                    val peerName = hybridPeers[endpointId]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    peerId to peerName
+                }.toMap()
+                contactMatches = NearbyContactMatcher.match(
+                    contacts = contacts,
+                    verifiedPeerPhones = verifiedPeerPhoneNumbers,
+                    nearbyPeerNames = nearbyNames
+                )
+                contactMatchStatus = if (contactMatches.isEmpty()) {
+                    "No matching contacts nearby yet. Matches appear when both people connect and opt in."
+                } else {
+                    "${contactMatches.size} contact match${if (contactMatches.size == 1) "" else "es"} found nearby."
+                }
+            } catch (_: SecurityException) {
+                contactMatches = emptyList()
+                contactMatchStatus = "Contacts access is off. Allow it to match nearby people."
+            } catch (_: Exception) {
+                contactMatches = emptyList()
+                contactMatchStatus = "NeaRer couldn't read your contacts. Please try again."
+            } finally {
+                contactMatchLoading = false
+            }
+        }
+    }
+
+    val contactPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) refreshContactMatches()
+        else {
+            contactMatches = emptyList()
+            contactMatchStatus = "Contacts permission was not allowed. Nearby search still works."
+        }
+    }
+
+    val visibleContactMatches = contactMatches.filter { match ->
+        match.peerId in verifiedPeerPhoneNumbers.keys.mapNotNull { NeaRerIdentity.normalize(it) } &&
+            hybridPeerStableIds.values.any { NeaRerIdentity.normalize(it) == match.peerId }
+    }
+
+    LaunchedEffect(verifiedPeerPhoneNumbers, hybridPeerStableIds) {
+        val allowedIds = verifiedPeerPhoneNumbers.keys.mapNotNull { NeaRerIdentity.normalize(it) }.toSet()
+        val stillNearbyIds = hybridPeerStableIds.values.mapNotNull { NeaRerIdentity.normalize(it) }.toSet()
+        val retained = contactMatches.filter { it.peerId in allowedIds && it.peerId in stillNearbyIds }
+        if (retained.size != contactMatches.size) {
+            contactMatches = retained
+            if (retained.isEmpty()) {
+                contactMatchStatus = "A nearby connection ended or contact sharing was turned off."
+            }
+        }
+    }
 
     BackHandler(enabled = search.isNotBlank()) { search = "" }
 
@@ -160,6 +251,14 @@ internal fun PeopleScreen(
         savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
         if (!scanning) onFindNearby()
     }
+    LaunchedEffect(scanning) { if (scanning) searchStarting = false }
+    LaunchedEffect(searchStarting) {
+        if (searchStarting) {
+            delay(2_500L)
+            if (!scanning) searchStarting = false
+        }
+    }
+
     LaunchedEffect(hybridPeerStableIds, meshRecipients) {
         savedPeople.clear()
         savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
@@ -176,29 +275,28 @@ internal fun PeopleScreen(
         }
         .sortedBy { it.value.lowercase() }
 
+
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        NeaRerDepartmentHero(
-            destinationId = "people",
-            eyebrow = "NEARBY CONNECTIONS",
-            title = "People",
-            subtitle = "Find nearby NeaRer members and connect once.",
-            accent = Color(0xFF55D6A6)
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("Your people, all in one place", color = NeaRerPalette.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("Find people nearby, save them, and reach them across NeaRer.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+        }
 
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Search people") },
-            placeholder = { Text("Name or NeaRer ID") },
+            label = { Text("Find your people") },
+            placeholder = { Text("Search nearby or saved people") },
             shape = RoundedCornerShape(16.dp)
         )
 
-        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, NeaRerPalette.Border), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Row(
                 Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -210,34 +308,35 @@ internal fun PeopleScreen(
                     modifier = Modifier.size(38.dp)
                 ) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        NeaRerNavigationIcon("people", modifier = Modifier.size(22.dp), active = true)
+                        Text(if (scanning) "⌁" else "⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (scanning) "Looking nearby" else "Nearby search is paused", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(if (scanning) "Discoverable NeaRer profiles appear below." else "Search again to find people around you.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    Text(if (scanning) "Searching nearby" else if (searchStarting) "Starting nearby search…" else "Nearby search is paused", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(if (scanning) "Discoverable NeaRer profiles appear below." else "Use Wi-Fi and Bluetooth to find people around you.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 if (!scanning) {
                     Button(
-                        onClick = onFindNearby,
+                        onClick = { if (!searchStarting) { searchStarting = true; onFindNearby() } },
+                        enabled = !searchStarting,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 13.dp, vertical = 8.dp)
-                    ) { Text("Search", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(if (searchStarting) "Starting…" else "Search", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
             }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Wi-Fi + Bluetooth", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("· Nearby search uses no mobile data", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+            Text("· No mobile data needed", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
         }
 
-        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(19.dp), border = BorderStroke(1.dp, NeaRerPalette.Border), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Let people find you", color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Share your NeaRer name, ID and avatar nearby.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    Text("Let nearby members see your name, ID and avatar.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 Switch(checked = nearbyDiscoverable, onCheckedChange = onNearbyDiscoverableChange)
             }
@@ -245,14 +344,14 @@ internal fun PeopleScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("NEARBY", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("PEOPLE NEARBY", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.weight(1f))
                 Text("${nearby.size} found", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
             }
             if (nearby.isEmpty()) {
-                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(19.dp), border = BorderStroke(1.dp, NeaRerPalette.Border), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        if (search.isNotBlank()) "No nearby match. Try another name or ID." else "People will appear here when their NeaRer profile is discoverable nearby.",
+                        if (search.isNotBlank()) "No nearby match. Try another name or ID." else "People appear here when their NeaRer profile is discoverable nearby.",
                         color = NeaRerPalette.TextMuted, fontSize = 11.sp, modifier = Modifier.padding(14.dp)
                     )
                 }
@@ -303,9 +402,73 @@ internal fun PeopleScreen(
             }
         }
 
+        Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("MATCH YOUR CONTACTS", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("See which contacts are nearby", color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Your address book stays on this phone. Nothing is uploaded.", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                    }
+                    Button(
+                        onClick = {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                refreshContactMatches()
+                            } else {
+                                contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                            }
+                        },
+                        enabled = !contactMatchLoading,
+                        shape = RoundedCornerShape(11.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 11.dp, vertical = 7.dp)
+                    ) { Text(if (contactMatchLoading) "Checking…" else "Match", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                }
+                Text(
+                    contactMatchStatus.ifBlank {
+                        "Only connected nearby members who both choose to share their number can match."
+                    },
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+                visibleContactMatches.forEach { match ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        NeaRerProfileAvatar(
+                            hybridPeerAvatarIds.entries.firstOrNull { (endpoint, stable) ->
+                                NeaRerIdentity.normalize(stable) == match.peerId && endpoint in connectedEndpointIds
+                            }?.key?.let { hybridPeerAvatarIds[it] },
+                            32
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(match.contactName, color = NeaRerPalette.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("NeaRer · NR-${match.peerId}", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                        }
+                        Text(
+                            "Chat",
+                            color = NeaRerPalette.Gold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable {
+                                onSelectMeshRecipient(match.peerId)
+                                onOpenChat()
+                            }.padding(6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         if (savedPeople.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("SAVED PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("MY PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 savedPeople.filter {
                     it.peerId !in nearbyStableIds &&
                         (search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search.removePrefix("NR-"), true))
@@ -322,25 +485,24 @@ internal fun PeopleScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(person.displayName, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("NR-${person.peerId}", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
-                                Text(if (route != null) "Available now" else "Not available now", color = if (route != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                Text(if (endpoint != null) "Nearby · ready to chat" else "Saved · history available", color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(
-                                    onClick = { if (route != null) { onSelectMeshRecipient(route.peerId); onOpenChat() } else notice = "This person is not connected nearby right now." },
-                                    enabled = route != null,
+                                    // PremiumChatsScreen can open the stable-ID local thread while
+                                    // the person is offline; transport availability is handled there.
+                                    onClick = { onSelectMeshRecipient(person.peerId); onOpenChat() },
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight, disabledContainerColor = NeaRerPalette.RaisedPanel, disabledContentColor = NeaRerPalette.TextMuted),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) { Text("Chat", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    if (endpoint != null) {
-                                        Text("Share", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.clickable { onOpenShare(endpoint) }.padding(4.dp))
-                                    }
-                                    if (endpoint != null) {
-                                        Text("Play", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.clickable { onOpenGames(person.peerId, person.displayName) }.padding(4.dp))
-                                    }
+                                    Text("Share", color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
+                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable(enabled = endpoint != null) { endpoint?.let(onOpenShare) }.padding(4.dp))
+                                    Text("Play", color = if (endpoint != null) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
+                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable(enabled = endpoint != null) { onOpenGames(person.peerId, person.displayName) }.padding(4.dp))
                                 }
                             }
                         }
@@ -349,33 +511,13 @@ internal fun PeopleScreen(
             }
         }
 
-        Surface(
-            color = NeaRerPalette.Panel,
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, Color(0xFF55D6A6).copy(alpha = 0.18f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(38.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF55D6A6).copy(alpha = 0.12f)
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        NeaRerNavigationIcon("people", modifier = Modifier.size(22.dp), active = true)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Nearby only", color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("Discovery uses Wi-Fi and Bluetooth, not mobile data.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
-                }
+
+        if (savedPeople.isEmpty()) {
+            Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("People you connect with or save will stay here, even when they are no longer nearby.",
+                    color = NeaRerPalette.TextMuted, fontSize = 11.sp, modifier = Modifier.padding(14.dp))
             }
         }
-
         if (notice.isNotBlank()) Text(notice, color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
         Spacer(Modifier.height(6.dp))
     }
