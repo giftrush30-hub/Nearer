@@ -10,6 +10,16 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.UUID
 
+/** Ensures NeaRer can always offer its own installed package from Share → Apps. */
+internal object AppShareVisibilityPolicy {
+    fun shouldInclude(
+        packageName: String,
+        isUnmodifiedSystemApp: Boolean,
+        ownPackageName: String,
+        includeSystemApps: Boolean
+    ): Boolean = packageName == ownPackageName || includeSystemApps || !isUnmodifiedSystemApp
+}
+
 /**
  * Read-only catalogue and safe APK-set preparation for NeaRer AppShare.
  *
@@ -46,7 +56,14 @@ class AppShareCatalog(context: Context) {
     fun listApps(includeSystemApps: Boolean = false): List<ShareableApp> {
         return packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
             .asSequence()
-            .filter { app -> includeSystemApps || !isUnmodifiedSystemApp(app) }
+            .filter { app ->
+                AppShareVisibilityPolicy.shouldInclude(
+                    packageName = app.packageName,
+                    isUnmodifiedSystemApp = isUnmodifiedSystemApp(app),
+                    ownPackageName = appContext.packageName,
+                    includeSystemApps = includeSystemApps
+                )
+            }
             .mapNotNull(::toShareableApp)
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
             .toList()
