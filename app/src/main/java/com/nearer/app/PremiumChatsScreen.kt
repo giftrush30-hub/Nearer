@@ -379,7 +379,7 @@ internal fun PremiumChatsScreen(
                                                 }
                                             }
                                             Text(
-                                                if (message.deletedForEveryone) "This message was deleted" else message.body,
+                                                NeaRerFormattedMessage(if (message.deletedForEveryone) "This message was deleted" else message.body),
                                                 color = if (message.deletedForEveryone) Color(0xFF687386) else Midnight,
                                                 fontSize = 15.sp,
                                                 lineHeight = 23.sp
