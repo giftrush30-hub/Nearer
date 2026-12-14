@@ -529,8 +529,62 @@ internal fun NeaRerRoomsScreen(
                 }
             }
             if (section == "My Rooms") {
-                Text("Your communities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                if (myRooms.isEmpty() && !loading) RoomsInfoCard("Your communities will appear here", "Rooms are created and maintained by NeaRer. Join any public community freely; verified organisations receive official rooms after approval.")
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your rooms", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { showCreateRoom = true }) { Text("+ Create room", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold) }
+                }
+                val creationEntitlements = roomEntitlements.filter { it.optBoolean("room_creation_active") }
+                val allowedRooms = creationEntitlements.sumOf { it.optInt("max_rooms", 0) }.coerceAtLeast(0)
+                val multiRoomEnabled = creationEntitlements.any { it.optBoolean("multi_room") }
+                val ownedRoomCount = myRooms.count { it.optString("my_role") == "OWNER" }
+                if (creationEntitlements.isNotEmpty()) {
+                    RoomsInfoCard("Room Creator active", "$ownedRoomCount of $allowedRooms rooms used on your current creator entitlements.")
+                } else {
+                    RoomsInfoCard("Create your own public room", "NeaRer's permanent rooms are already here. You can also pay to create additional public rooms, own and manage them, and invite co-administrators. Everyone can join and speak freely.")
+                }
+                val creatorProducts = roomProducts.filter { it.optString("purpose") == "ROOM_CREATION" || it.optString("purpose") == "MULTI_ROOM_LICENSE" }
+                creatorProducts.forEach { product ->
+                    Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.25f)), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(product.optString("title"), color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(product.optString("description"), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            Text(product.optString("currency") + " " + product.optString("amount"), color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Button(enabled = !loading, onClick = {
+                                scope.launch {
+                                    loading = true
+                                    try {
+                                        val payment = NeaRerOnlineApi.roomsPost(JSONObject().put("action","payment_initialize").put("product_key",product.optString("product_key")))
+                                        pendingRoomPaymentReference = payment.optJSONObject("payment")?.optString("reference").orEmpty()
+                                        val checkout = payment.optString("authorization_url")
+                                        if (checkout.isBlank()) throw IllegalStateException("Paystack did not return a checkout link.")
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkout)))
+                                        notice = "Complete secure checkout, return here and verify payment to activate your Room Creator entitlement."
+                                    } catch (error: Exception) { notice = error.message ?: "Room Creator checkout could not be opened." }
+                                    finally { loading = false }
+                                }
+                            }, shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("Get this plan", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                }
+                if (creatorProducts.isEmpty() && creationEntitlements.isEmpty()) {
+                    RoomsInfoCard("Room Creator plans are being prepared", "Plan prices and checkout remain disabled until NeaRer approves and activates them. Existing public rooms remain free to join.")
+                }
+                if (pendingRoomPaymentReference.isNotBlank()) {
+                    Button(enabled = !loading, onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                NeaRerOnlineApi.roomsPost(JSONObject().put("action","payment_verify").put("reference",pendingRoomPaymentReference))
+                                pendingRoomPaymentReference = ""
+                                val refreshed = NeaRerOnlineApi.roomsGet("my_entitlements")
+                                replaceRows(roomEntitlements, refreshed.optJSONArray("entitlements"))
+                                notice = "Payment verified. Your Room Creator entitlement is active."
+                            } catch (error: Exception) { notice = error.message ?: "Payment verification could not be completed yet." }
+                            finally { loading = false }
+                        }
+                    }, shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Mint, contentColor = NeaRerPalette.Midnight)) { Text("I've paid — verify entitlement", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                }
+                if (myRooms.isEmpty() && !loading) RoomsInfoCard("Your created rooms will appear here", "Rooms you own or administer will be listed here. NeaRer-managed permanent communities remain in Discover and Places.")
                 myRooms.forEach { room -> RoomsDirectoryCard(room) { selectedRoom = room } }
             }
             if (loading) Text("Loading NeaRer Rooms…", color = NeaRerPalette.Mint, fontSize = 11.sp)
