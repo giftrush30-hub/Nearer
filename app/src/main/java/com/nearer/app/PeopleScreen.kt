@@ -147,7 +147,10 @@ internal fun PeopleScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NeaRerNavigationIcon("people", modifier = Modifier.size(22.dp), active = true)
+                Text("PEOPLE", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            }
             Text("Your people, all in one place", color = NeaRerPalette.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text("Find someone once. Use that connection across NeaRer.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
         }
