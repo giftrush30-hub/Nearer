@@ -77,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -374,6 +375,45 @@ internal object AndroidFileCatalog {
             failedCategories = failed,
             hasMoreCategories = hasMore,
             nextOffsets = nextOffsets
+        )
+    }
+
+    /**
+     * Finish indexing media only when the user asks for a complete search or
+     * a library-wide sort. The initial screen remains paged and lightweight.
+     * Continue from the offsets already loaded by the first-page scan.
+     */
+    internal fun scanRemainingMedia(
+        context: Context,
+        onlyCategory: FileCentreCategory,
+        startingOffsets: Map<FileCentreCategory, Int>,
+        startingHasMore: Set<FileCentreCategory>
+    ): MediaScanReport {
+        val collected = ArrayList<FileCentreItem>()
+        val unavailable = linkedSetOf<FileCentreCategory>()
+        val failed = linkedSetOf<FileCentreCategory>()
+        var offsets = startingOffsets
+        var remaining = startingHasMore
+        while (remaining.isNotEmpty()) {
+            val page = scanMediaReport(
+                context = context,
+                onlyCategory = onlyCategory,
+                pageSize = 240,
+                offsets = offsets
+            )
+            collected.addAll(page.items)
+            unavailable.addAll(page.unavailableCategories)
+            failed.addAll(page.failedCategories)
+            offsets = page.nextOffsets
+            remaining = page.hasMoreCategories
+            if (page.items.isEmpty()) break
+        }
+        return MediaScanReport(
+            items = collected.distinctBy { it.id }.sortedByDescending { it.modifiedSeconds },
+            unavailableCategories = unavailable,
+            failedCategories = failed,
+            hasMoreCategories = remaining,
+            nextOffsets = offsets
         )
     }
 
@@ -1098,7 +1138,43 @@ internal fun FileCentreScreen(
         initialCatalogReady = true
     }
 
-    LaunchedEffect(category, search, sortMode) { displayLimit = 60 }
+    LaunchedEffect(category, search, sortMode, initialCatalogReady, mediaHasMore, mediaPageOffsets) {
+        displayLimit = 60
+        val needsCompleteMedia = search.isNotBlank() || sortMode != "Recent"
+        val mediaCategory = category in setOf(
+            FileCentreCategory.ALL_FILES,
+            FileCentreCategory.PICTURES,
+            FileCentreCategory.VIDEOS,
+            FileCentreCategory.MUSIC
+        )
+        if (!initialCatalogReady || !needsCompleteMedia || !mediaCategory || mediaHasMore.isEmpty()) {
+            return@LaunchedEffect
+        }
+        // Debounce typing so we do not start a full-library scan for every key.
+        delay(350)
+        loading = true
+        notice = if (search.isNotBlank()) {
+            "Searching the complete phone media library…"
+        } else {
+            "Preparing the complete library for sorting…"
+        }
+        val report = withContext(Dispatchers.IO) {
+            AndroidFileCatalog.scanRemainingMedia(context, category, mediaPageOffsets, mediaHasMore)
+        }
+        report.items.forEach { found ->
+            if (items.none { it.id == found.id }) items.add(found)
+        }
+        mediaPageOffsets = report.nextOffsets
+        mediaHasMore = report.hasMoreCategories
+        val snapshot = items.toList()
+        withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
+        loading = false
+        notice = when {
+            report.failedCategories.isNotEmpty() -> "Some media could not be searched. Check access and try again."
+            report.unavailableCategories.isNotEmpty() -> "Search includes all media you have allowed NeaRer to access."
+            else -> "Complete accessible media library is ready."
+        }
+    }
 
     // A deliberate refresh is available after the user adds files, changes
     // Android media access, or returns to Share after moving files on the phone.
