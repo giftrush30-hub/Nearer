@@ -1223,7 +1223,9 @@ internal fun FileCentreScreen(
             ShareTransferJourneyVisual(
                 fileName = activeTransferName,
                 progress = transferProgress,
-                incoming = transferIsIncoming
+                incoming = transferIsIncoming,
+                paused = transferPaused,
+                transferStatus = transferStatus
             )
             ShareTransferProgressCard(
                 fileName = activeTransferName,
