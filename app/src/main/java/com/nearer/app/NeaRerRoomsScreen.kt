@@ -65,6 +65,18 @@ internal fun NeaRerRoomsScreen(
     var messageDraft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var showCreateRoom by remember { mutableStateOf(false) }
+    var createRoomName by remember { mutableStateOf("") }
+    var createRoomDescription by remember { mutableStateOf("") }
+    var createRoomCategory by remember { mutableStateOf("Education") }
+    var createRoomScope by remember { mutableStateOf("GLOBAL") }
+    var createRoomLocationSearch by remember { mutableStateOf("") }
+    var createRoomLocationId by remember { mutableStateOf("") }
+    var createRoomLocationLabel by remember { mutableStateOf("") }
+    val createRoomLocations = remember { mutableStateListOf<JSONObject>() }
+    val roomEntitlements = remember { mutableStateListOf<JSONObject>() }
+    val roomProducts = remember { mutableStateListOf<JSONObject>() }
+    var pendingRoomPaymentReference by remember { mutableStateOf("") }
     var showOrganisationForm by remember { mutableStateOf(false) }
     var showDocumentUpload by remember { mutableStateOf(false) }
     var selectedOrganisationId by remember { mutableStateOf("") }
@@ -231,6 +243,10 @@ internal fun NeaRerRoomsScreen(
                 section == "My Rooms" -> {
                     val response = NeaRerOnlineApi.roomsGet("my_rooms")
                     replaceRows(myRooms, response.optJSONArray("rooms"))
+                    val entitlementsResponse = NeaRerOnlineApi.roomsGet("my_entitlements")
+                    replaceRows(roomEntitlements, entitlementsResponse.optJSONArray("entitlements"))
+                    val productsResponse = NeaRerOnlineApi.roomsGet("products")
+                    replaceRows(roomProducts, productsResponse.optJSONArray("products"))
                 }
                 section == "My Organisations" -> {
                     val response = NeaRerOnlineApi.roomsGet("my_organisations")
