@@ -216,7 +216,7 @@ internal fun VoiceNoteComposer(
                 )
             ) {
                 Text(
-                    if (recording) "■ Stop · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}" else "● Voice",
+                    if (recording) "■ Stop & preview · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}" else "● Voice",
                     fontSize = 11.sp
                 )
             }
@@ -230,8 +230,7 @@ internal fun VoiceNoteComposer(
         }
         previewFile?.let { file ->
             Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 5.dp)
-                    .then(Modifier),
+                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text("VOICE NOTE PREVIEW · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
