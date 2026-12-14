@@ -96,7 +96,7 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                 sessionStore.clear()
                 token = null
                 accountLabel = "Your account"
-                notice = "Your saved session has expired. Connect your account again."
+                notice = "Your saved session has expired. Log in to NeaRer again."
             } else {
                 notice = error.message ?: "Could not verify the saved account right now."
             }
@@ -130,7 +130,8 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
             )
             Text(
                 when {
-                    !onlineMode -> "Optional. Switch to Online when you want to connect your online account and use internet-powered services."
+                    !NeaRerOnlineApi.isConfigured -> "Online account features are being prepared for NeaRer. Nearby chats and sharing continue to work."
+                    !onlineMode -> "You can register or sign in at any time. Internet is needed to verify your account; Nearby chats remain offline."
                     token.isNullOrBlank() -> "Use your existing account login to access supported online services. Your NeaRer local profile remains separate."
                     else -> "Your account session is stored securely on this phone. Your nearby chats and files are not uploaded automatically."
                 },
@@ -138,7 +139,15 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
-            if (onlineMode && token.isNullOrBlank() && !hasValidatedInternet(context)) {
+            if (onlineMode && !NeaRerOnlineApi.isConfigured) {
+                Text(
+                    "Online account connection will appear when NeaRer’s secure service is ready. Your offline features are unaffected.",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+            }
+            if (onlineMode && token.isNullOrBlank() && NeaRerOnlineApi.isConfigured && !hasValidatedInternet(context)) {
                 Text(
                     "Turn on mobile data or connect to Wi-Fi for online services. Nearby chats and sharing still work locally.",
                     color = NeaRerPalette.Gold,
@@ -160,7 +169,9 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                     }
                 }
             }
-            if (onlineMode) {
+            // Account access is always available from Chats settings, even while
+            // the app is in Offline mode. Only network requests require internet.
+            if (NeaRerOnlineApi.isConfigured) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (token.isNullOrBlank()) {
                         Button(
@@ -174,17 +185,39 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                                 containerColor = NeaRerPalette.Gold,
                                 contentColor = NeaRerPalette.Midnight
                             )
-                        ) { Text("Connect account", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                        ) { Text("Log in", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                        TextButton(
+                            onClick = {
+                                notice = ""
+                                showRegistration = true
+                            },
+                            enabled = !busy
+                        ) { Text("Create account", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     } else {
                         TextButton(
                             onClick = {
-                                sessionStore.clear()
-                                token = null
-                                accountLabel = "Your account"
-                                notice = "Your account is disconnected from this phone."
+                                if (busy) return@TextButton
+                                busy = true
+                                scope.launch {
+                                    val hadInternet = hasValidatedInternet(context)
+                                    val serverSignOut = if (NeaRerOnlineSessionPolicy.shouldAttemptServerLogout(hadInternet, !token.isNullOrBlank())) {
+                                        runCatching { NeaRerOnlineApi.logout(token.orEmpty()) }.isSuccess
+                                    } else {
+                                        false
+                                    }
+                                    sessionStore.clear()
+                                    token = null
+                                    accountLabel = "Your account"
+                                    notice = if (serverSignOut) {
+                                        "You are logged out. You can log in again whenever you want."
+                                    } else {
+                                        "You are logged out on this phone. Connect to the internet to complete server sign-out if needed."
+                                    }
+                                    busy = false
+                                }
                             },
                             enabled = !busy
-                        ) { Text("Disconnect account", color = NeaRerPalette.Gold) }
+                        ) { Text("Log out", color = NeaRerPalette.Gold) }
                     }
                 }
             }
@@ -258,7 +291,7 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
     if (showLogin) {
         AlertDialog(
             onDismissRequest = { if (!busy) showLogin = false },
-            title = { Text("Connect your account") },
+            title = { Text("Log in to NeaRer") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -321,15 +354,15 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                                 password = ""
                                 identity = ""
                                 showLogin = false
-                                notice = "Your account is connected successfully."
+                                notice = "You are logged in successfully."
                             } catch (error: Exception) {
-                                notice = error.message ?: "Could not connect this account."
+                                notice = error.message ?: "Could not log in. Check your details and try again."
                             } finally {
                                 busy = false
                             }
                         }
                     }
-                ) { Text(if (busy) "Connecting…" else "Connect") }
+                ) { Text(if (busy) "Signing in…" else "Log in") }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

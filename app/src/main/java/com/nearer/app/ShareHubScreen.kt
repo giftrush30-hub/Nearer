@@ -284,7 +284,7 @@ internal fun NeaRerShareHub(
                     NeaRerBrandMark(modifier = Modifier.size(48.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Share NeaRer", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Send the NeaRer app itself or invite someone to join." else "Send the app itself or share the official download link.", color = ShareMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                        Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Send the app itself now. The official download link will appear here when ready." else "Send the app itself or invite someone with the official link.", color = ShareMuted, fontSize = 11.sp, lineHeight = 15.sp)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,10 +299,11 @@ internal fun NeaRerShareHub(
                     ) { Text("Share APK", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     Button(
                         onClick = onShareNeaRerLink,
+                        enabled = NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isNotBlank(),
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                    ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Share invite" else "Share download link", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                    ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Link coming soon" else "Share download link", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                 }
             }
         }
@@ -793,10 +794,11 @@ internal fun NeaRerShareHub(
                 }
                 Button(
                     onClick = onShareNeaRerLink,
+                    enabled = NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                ) { Text("Share official NeaRer download link", fontWeight = FontWeight.Bold) }
+                ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Official download link coming soon" else "Share official NeaRer download link", fontWeight = FontWeight.Bold) }
                 Button(
                     onClick = onLoadApps,
                     modifier = Modifier.fillMaxWidth(),

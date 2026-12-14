@@ -11,4 +11,8 @@ internal object NeaRerOnlineSessionPolicy {
 
     fun shouldClearSession(statusCode: Int?): Boolean =
         statusCode == 400 || statusCode == 401 || statusCode == 403
+
+    /** Local logout must always be available; server revocation needs a live token and network. */
+    fun shouldAttemptServerLogout(hasInternet: Boolean, hasAccessToken: Boolean): Boolean =
+        hasInternet && hasAccessToken
 }

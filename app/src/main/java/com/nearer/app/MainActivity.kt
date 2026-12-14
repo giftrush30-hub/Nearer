@@ -2020,6 +2020,19 @@ class MainActivity : ComponentActivity() {
             // operating system to show its user-controlled enable/settings UI.
             try {
                 if (!bluetoothOn) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.BLUETOOTH_CONNECT
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
+                            REQUEST_DISCOVERY_PERMISSION
+                        )
+                        return
+                    }
                     startActivity(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
                 } else {
                     val wifiSettingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -6344,14 +6357,6 @@ private fun NeaRerHome(
                     onOpenChat = { selectedTab = "Chats" },
                     onFindNearby = onFindNearby,
                     onConnectNearby = onHybridConnect,
-                    onlineMode = onlineMode,
-                    onOpenOnlineChat = { conversationId, title ->
-                        activeChatsMode = "Online"
-                        selectedOnlineConversationId = conversationId
-                        selectedOnlineConversationTitle = title
-                        showOnlineNewChat = false
-                        selectedTab = "Chats"
-                    },
                     onOpenShare = { endpointId ->
                         onSetGroupShareEndpoints(listOf(endpointId))
                         shareSection = "Files"
@@ -6519,7 +6524,12 @@ private fun NeaRerHome(
                                 onSelectMeshRecipient(null)
                                 selectedOnlineConversationId = null
                                 showOnlineNewChat = true
-                            }
+                            },
+                            profileDisplayName = displayName,
+                            profileAvatarId = profileAvatarId,
+                            profilePhotoPath = profilePhotoPath,
+                            nearbyIdentityId = nearbyIdentityId,
+                            onSaveProfile = onSaveProfile
                         )
                     }
                 }
@@ -6923,82 +6933,42 @@ private fun NeaRerHome(
                         }
                     }
                 }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = Panel,
-                    border = BorderStroke(1.dp, Gold.copy(alpha = 0.20f))
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(
-                                modifier = Modifier.size(42.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                color = Gold.copy(alpha = 0.13f),
-                                border = BorderStroke(1.dp, Gold.copy(alpha = 0.28f))
-                            ) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text("✦", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        listOf(
+                            "Games & Communities" to "Join a group or play with friends",
+                            "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
+                            "Studio" to "Make videos, photos and sounds",
+                            "Academy" to "Coming Soon · practical learning and guided courses",
+                            "Library" to "Read books, listen and learn",
+                            "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
+                            "Movies" to "Watch videos saved on your phone",
+                            "File Hub" to "Find and organise your files",
+                            "Scanner" to "Check, capture and explore with offline tools",
+                            "Backup & Restore" to "Save or restore your encrypted chat history"
+                        ).forEach { space ->
+                            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
+                                when (space.first) {
+                                    "Games & Communities" -> selectedTab = "Games"
+                                    "Wallet" -> selectedTab = "Wallet"
+                                    "Studio" -> selectedTab = "Studio"
+                                    "Academy" -> selectedTab = "Academy"
+                                    "Library" -> selectedTab = "Library"
+                                    "Business Center" -> selectedTab = "Business Center"
+                                    "Movies" -> selectedTab = "Movies"
+                                    "File Hub" -> selectedTab = "File Hub"
+                                    "Scanner" -> selectedTab = "Scanner"
+                                    "Backup & Restore" -> selectedTab = "Backup & Restore"
                                 }
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("THE NEARER COLLECTION", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
-                                Text("More to explore", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Text(
-                            "Every department has a place in NeaRer. These spaces are being prepared and will appear here as they are ready.",
-                            color = Muted, fontSize = 12.sp, lineHeight = 18.sp
-                        )
-                        val upcomingDepartments = listOf(
-                            "Studio" to "Create and edit videos, photos and audio",
-                            "Graphic Studio" to "Design graphics, posters and creative work",
-                            "Library" to "Books, dictionaries and reading",
-                            "Movies" to "Your personal movie experience",
-                            "Business Center" to "Business profiles, services and customers",
-                            "Wallet" to "Payments and money tools",
-                            "Academy" to "Learning and guided courses",
-                            "Directory" to "Places, countries and communities",
-                            "People" to "Your wider NeaRer people directory",
-                            "File Hub" to "Organise and manage your files",
-                            "Scanner" to "Document and everyday scanning tools",
-                            "Backup & Restore" to "Protect and restore your NeaRer data",
-                            "Community" to "Groups and shared spaces",
-                            "Health Scanner" to "Everyday phone-based health tools"
-                        )
-                        upcomingDepartments.forEach { department ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .background(Midnight.copy(alpha = 0.72f), RoundedCornerShape(15.dp))
-                                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(11.dp)
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(40.dp),
-                                    shape = RoundedCornerShape(13.dp),
-                                    color = Gold.copy(alpha = 0.10f),
-                                    border = BorderStroke(1.dp, Gold.copy(alpha = 0.18f))
-                                ) {
-                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                        Text(department.first.take(1).uppercase(), color = Gold, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                    }
+                            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(department.first, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(department.second, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = Gold.copy(alpha = 0.12f),
-                                    border = BorderStroke(1.dp, Gold.copy(alpha = 0.22f))
-                                ) {
-                                    Text(
-                                        "COMING SOON",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                        color = Gold, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.35.sp
-                                    )
-                                }
+                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner" || space.first == "Backup & Restore"
+                                Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

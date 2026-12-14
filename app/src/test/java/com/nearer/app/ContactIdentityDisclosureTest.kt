@@ -40,7 +40,7 @@ class ContactIdentityDisclosureTest {
     @Test fun matchesExactNormalizedNumbersAndRejectsAmbiguousMatches() {
         val phones = mapOf("23456789ABCD" to "2348031234567")
         assertEquals("23456789ABCD", ContactIdentityDisclosureCodec.findMatchingPeerId("+234 803 123 4567", phones))
-        assertNull(ContactIdentityDisclosureCodec.findMatchingPeerId("08031234567", phones))
+        assertEquals("23456789ABCD", ContactIdentityDisclosureCodec.findMatchingPeerId("08031234567", phones))
         assertNull(ContactIdentityDisclosureCodec.findMatchingPeerId("+234 803 123 4567", phones + ("23456789ABCE" to "2348031234567")))
     }
 

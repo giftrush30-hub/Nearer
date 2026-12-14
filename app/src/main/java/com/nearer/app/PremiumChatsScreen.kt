@@ -106,6 +106,11 @@ internal fun PremiumChatsScreen(
     onlineInboxRefreshKey: Int = 0,
     onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
     onStartOnlineChat: () -> Unit = {},
+    profileDisplayName: String,
+    profileAvatarId: String,
+    profilePhotoPath: String?,
+    nearbyIdentityId: String,
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
         onBackToInbox()
@@ -126,7 +131,15 @@ internal fun PremiumChatsScreen(
             onlineInboxRefreshKey = onlineInboxRefreshKey,
             onSelectOnlineConversation = onSelectOnlineConversation,
             onStartOnlineChat = onStartOnlineChat,
-            onFindNearby = onFindNearby
+            onFindNearby = onFindNearby,
+            readReceiptsEnabled = readReceiptsEnabled,
+            onReadReceiptsEnabledChange = onReadReceiptsEnabledChange,
+            onRequestNotifications = onRequestNotifications,
+            profileDisplayName = profileDisplayName,
+            profileAvatarId = profileAvatarId,
+            profilePhotoPath = profilePhotoPath,
+            nearbyIdentityId = nearbyIdentityId,
+            onSaveProfile = onSaveProfile
         )
         return
     }
@@ -627,7 +640,15 @@ private fun PremiumChatsInboxScreen(
     onlineInboxRefreshKey: Int,
     onSelectOnlineConversation: (String, String) -> Unit,
     onStartOnlineChat: () -> Unit,
-    onFindNearby: () -> Unit
+    onFindNearby: () -> Unit,
+    readReceiptsEnabled: Boolean,
+    onReadReceiptsEnabledChange: (Boolean) -> Unit,
+    onRequestNotifications: () -> Unit,
+    profileDisplayName: String,
+    profileAvatarId: String,
+    profilePhotoPath: String?,
+    nearbyIdentityId: String,
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -690,6 +711,7 @@ private fun PremiumChatsInboxScreen(
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
     var showContactRequests by remember { mutableStateOf(false) }
     var showNewChatMenu by remember { mutableStateOf(false) }
+    var showChatsSettings by remember { mutableStateOf(false) }
 
     // Inbox Back dismisses row actions first, then clears temporary search/filter state.
     BackHandler(enabled = expandedConversationActions != null || searchQuery.isNotBlank() || selectedFilter != "All") {
@@ -772,32 +794,20 @@ private fun PremiumChatsInboxScreen(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        NeaRerDepartmentHero(
-            destinationId = "chats",
-            eyebrow = "YOUR MESSAGES",
-            title = "Chats",
-            subtitle = "Your conversations, all together.",
-            accent = Color(0xFF55A7FF)
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NeaRerNavigationIcon("chats", modifier = Modifier.size(22.dp), active = true)
+            Text("YOUR CHATS", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Chats", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showChatsSettings = true }) {
+                Text("⚙ Settings", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
             Box {
-                Surface(
-                    color = Color(0xFF263F61),
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55A7FF).copy(alpha = 0.28f)),
-                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { showNewChatMenu = true }
-                ) {
-                    Text(
-                        "＋ New chat",
-                        color = NeaRerPalette.TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
-                    )
+                Surface(color = Color(0xFF26354C), shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable { showNewChatMenu = true }) {
+                    Text("＋ New chat", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
                 }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
                     DropdownMenuItem(text = { Text("Find someone in People") }, onClick = { showNewChatMenu = false; onFindNearby() })
@@ -806,6 +816,23 @@ private fun PremiumChatsInboxScreen(
                     }
                 }
             }
+        }
+
+        if (showChatsSettings) {
+            NeaRerChatsSettingsDialog(
+                onlineMode = onlineMode,
+                readReceiptsEnabled = readReceiptsEnabled,
+                onReadReceiptsEnabledChange = onReadReceiptsEnabledChange,
+                contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+                onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
+                onRequestNotifications = onRequestNotifications,
+                profileDisplayName = profileDisplayName,
+                profileAvatarId = profileAvatarId,
+                profilePhotoPath = profilePhotoPath,
+                nearbyIdentityId = nearbyIdentityId,
+                onSaveProfile = onSaveProfile,
+                onDismiss = { showChatsSettings = false }
+            )
         }
 
         if (contactRequests.isNotEmpty()) {
@@ -973,8 +1000,7 @@ private fun PremiumChatsInboxScreen(
                     ?: "NeaRer ${id.takeLast(4)}"
                 Surface(
                     color = Color(0xFF19283E),
-                    shape = RoundedCornerShape(21.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55A7FF).copy(alpha = 0.16f)),
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth().clickable {
                         markConversationRead(id)
                         onSelectConversation(id)
@@ -985,12 +1011,7 @@ private fun PremiumChatsInboxScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        Surface(
-                            color = Color(0xFF55A7FF).copy(alpha = 0.14f),
-                            shape = CircleShape,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55A7FF).copy(alpha = 0.28f)),
-                            modifier = Modifier.size(54.dp)
-                        ) {
+                        Surface(color = Color(0xFF344B6B), shape = CircleShape, modifier = Modifier.size(54.dp)) {
                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                                 Text(displayName.take(1).uppercase(), color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                             }
