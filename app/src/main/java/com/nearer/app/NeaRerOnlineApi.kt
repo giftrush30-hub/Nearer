@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,7 +19,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * Online bridge to NeaRer's configured online service.
  *
  * The Android app never receives a Supabase service-role key. All privileged
- * privileged storage/database operations stay behind NeaRer's authenticated service.
+ * storage and database operations stay behind NeaRer's authenticated service.
  */
 internal object NeaRerOnlineApi {
     @Volatile private var sessionStore: NeaRerOnlineSessionStore? = null
@@ -29,7 +30,15 @@ internal object NeaRerOnlineApi {
     }
 
     val BASE_URL: String = BuildConfig.NEARER_API_BASE_URL.trim().trimEnd('/')
-    val isConfigured: Boolean get() = BASE_URL.startsWith("https://")
+    val isConfigured: Boolean get() = runCatching {
+        val uri = URI(BASE_URL)
+        uri.scheme.equals("https", true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.userInfo == null &&
+            uri.port == -1 &&
+            uri.rawQuery == null &&
+            uri.rawFragment == null
+    }.getOrDefault(false)
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 30_000
     private const val MAX_UPLOAD_BYTES = NeaRerVoiceUploadPolicy.MAX_UPLOAD_BYTES
