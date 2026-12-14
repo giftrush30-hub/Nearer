@@ -96,7 +96,7 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                 sessionStore.clear()
                 token = null
                 accountLabel = "Your account"
-                notice = "Your saved session has expired. Connect your account again."
+                notice = "Your saved session has expired. Log in to NeaRer again."
             } else {
                 notice = error.message ?: "Could not verify the saved account right now."
             }
@@ -183,17 +183,17 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                                 containerColor = NeaRerPalette.Gold,
                                 contentColor = NeaRerPalette.Midnight
                             )
-                        ) { Text("Connect account", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                        ) { Text("Log in", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     } else {
                         TextButton(
                             onClick = {
                                 sessionStore.clear()
                                 token = null
                                 accountLabel = "Your account"
-                                notice = "Your account is disconnected from this phone."
+                                notice = "You are logged out on this phone. You can log in again whenever you want."
                             },
                             enabled = !busy
-                        ) { Text("Disconnect account", color = NeaRerPalette.Gold) }
+                        ) { Text("Log out", color = NeaRerPalette.Gold) }
                     }
                 }
             }
@@ -267,7 +267,7 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
     if (showLogin) {
         AlertDialog(
             onDismissRequest = { if (!busy) showLogin = false },
-            title = { Text("Connect your account") },
+            title = { Text("Log in to NeaRer") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -330,9 +330,9 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                                 password = ""
                                 identity = ""
                                 showLogin = false
-                                notice = "Your account is connected successfully."
+                                notice = "You are logged in successfully."
                             } catch (error: Exception) {
-                                notice = error.message ?: "Could not connect this account."
+                                notice = error.message ?: "Could not log in. Check your details and try again."
                             } finally {
                                 busy = false
                             }
