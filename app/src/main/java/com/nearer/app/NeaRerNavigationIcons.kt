@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -35,7 +36,7 @@ internal fun NeaRerNavigationIcon(
     val primary = if (active) accent else accent.copy(alpha = 0.78f)
     val detail = Color(0xFFFFD12D).copy(alpha = if (active) 1f else 0.82f)
 
-    Box(modifier = modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(25.dp)) {
             val sx = size.width / 24f
             val sy = size.height / 24f
