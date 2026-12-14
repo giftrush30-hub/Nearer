@@ -1229,7 +1229,8 @@ internal fun FileCentreScreen(
                 paused = transferPaused,
                 transferStatus = transferStatus,
                 completed = transferCompleted,
-                sentUnverified = transferSentUnverified
+                sentUnverified = transferSentUnverified,
+                previewUri = transferPreviewUri
             )
             ShareTransferProgressCard(
                 fileName = activeTransferName,
