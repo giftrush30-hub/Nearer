@@ -163,23 +163,24 @@ internal fun NeaRerHomeScreen(
                 .fillMaxWidth()
                 .clickable { onOpen("People") },
             color = NeaRerPalette.Panel,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, NeaRerPalette.Border)
+            shape = RoundedCornerShape(21.dp),
+            border = BorderStroke(1.dp, Color(0xFF55D6A6).copy(alpha = 0.22f))
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Surface(
-                    modifier = Modifier.size(40.dp),
-                    color = NeaRerPalette.RaisedPanel,
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.size(48.dp),
+                    color = Color(0xFF55D6A6).copy(alpha = 0.13f),
+                    shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(1.dp, Color(0xFF55D6A6).copy(alpha = 0.28f))
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         NeaRerNavigationIcon(
                             destinationId = "people",
-                            modifier = Modifier.size(25.dp),
+                            modifier = Modifier.size(28.dp),
                             active = true
                         )
                     }
