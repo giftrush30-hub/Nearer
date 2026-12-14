@@ -451,7 +451,9 @@ internal fun OnlineChatsScreen(
                 avatarLabel = selectedConversationTitle,
                 onBack = { selectedConversationId = null; activeOnlinePeerId = ""; activeOnlinePeerPhotoUrl = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
                 avatarPhotoUrl = activeOnlinePeerPhotoUrl,
-                onAvatarClick = { openOnlineProfile(activeOnlinePeerId) },
+                onAvatarClick = activeOnlinePeerId.takeIf { it.isNotBlank() }?.let { peerId ->
+                    { openOnlineProfile(peerId) }
+                },
                 trailingContent = {
                     TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
                         Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
