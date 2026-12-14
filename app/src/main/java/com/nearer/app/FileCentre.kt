@@ -309,9 +309,12 @@ internal object AndroidFileCatalog {
             }
             try {
                 val offset = offsets[category] ?: 0
-                val cursor = if (pageSize != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                // Fetch one sentinel row so an exact page boundary does not
+                // require a later empty query just to discover that the list ended.
+                val queryLimit = pageSize?.let { it + 1 }
+                val cursor = if (queryLimit != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     val queryArgs = android.os.Bundle().apply {
-                        putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, pageSize)
+                        putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, queryLimit)
                         putInt(android.content.ContentResolver.QUERY_ARG_OFFSET, offset)
                         putStringArray(
                             android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS,
@@ -339,15 +342,17 @@ internal object AndroidFileCatalog {
                     val sizeColumn = mediaCursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
                     val dateColumn = mediaCursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
                     val mimeColumn = mediaCursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
-                    var rowsRead = 0
-                    if (pageSize != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    var fetchedRows = 0
+                    if (queryLimit != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                         var skipped = 0
                         while (skipped < offset.coerceAtLeast(0) && mediaCursor.moveToNext()) {
                             skipped++
                         }
                     }
-                    while (mediaCursor.moveToNext() && (pageSize == null || rowsRead < pageSize)) {
-                        rowsRead++
+                    while (mediaCursor.moveToNext() && (queryLimit == null || fetchedRows < queryLimit)) {
+                        fetchedRows++
+                        // The extra row is only a sentinel; don't add it to the catalogue.
+                        if (pageSize != null && fetchedRows > pageSize) continue
                         val mediaId = mediaCursor.getLong(idColumn)
                         val name = mediaCursor.getString(nameColumn) ?: "Unnamed file"
                         val uri = ContentUris.withAppendedId(collection, mediaId)
@@ -359,8 +364,9 @@ internal object AndroidFileCatalog {
                         )
                     }
                     if (pageSize != null) {
-                        nextOffsets[category] = offset + rowsRead
-                        if (rowsRead == pageSize) hasMore.add(category)
+                        val visibleRows = minOf(fetchedRows, pageSize)
+                        nextOffsets[category] = offset + visibleRows
+                        if (fetchedRows > pageSize) hasMore.add(category)
                     }
                 }
             } catch (_: SecurityException) {
