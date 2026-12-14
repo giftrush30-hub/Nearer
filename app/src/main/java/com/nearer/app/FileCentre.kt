@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -988,27 +990,36 @@ internal fun FileCentreScreen(
             items.addAll(permittedCached)
             notice = "Showing your recent library while NeaRer refreshes the phone index."
         }
-        loading = permittedCached.isEmpty()
-
-        // Refresh in the background so first paint is not blocked by a full
-        // MediaStore and installed-app scan on every app launch.
-        val apps = withContext(Dispatchers.IO) { AndroidFileCatalog.installedApps(context) }
-        items.removeAll { it.category == FileCentreCategory.APPS }
-        items.addAll(apps)
-        if (AndroidFileCatalog.hasMediaAccess(context, category)) {
-            val report = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMediaReport(context) }
-            val media = report.items
-            items.removeAll {
-                it.category == FileCentreCategory.PICTURES ||
-                    it.category == FileCentreCategory.VIDEOS ||
-                    it.category == FileCentreCategory.MUSIC
+        // Never put the whole library behind a blocking spinner. Cached rows
+        // are already on screen; on a first visit, category tiles remain usable
+        // while apps and media are indexed concurrently on IO threads.
+        loading = false
+        coroutineScope {
+            val appsTask = async(Dispatchers.IO) { AndroidFileCatalog.installedApps(context) }
+            val mediaTask = async(Dispatchers.IO) {
+                if (AndroidFileCatalog.hasMediaAccess(context, category)) {
+                    AndroidFileCatalog.scanMediaReport(context)
+                } else null
             }
-            items.addAll(media)
-            lastMediaScanCategory = category
-            notice = report.userMessage()
-        } else {
-            lastMediaScanCategory = null
-            notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
+
+            val apps = runCatching { appsTask.await() }.getOrDefault(emptyList())
+            items.removeAll { it.category == FileCentreCategory.APPS }
+            items.addAll(apps)
+
+            val report = runCatching { mediaTask.await() }.getOrNull()
+            if (report != null) {
+                items.removeAll {
+                    it.category == FileCentreCategory.PICTURES ||
+                        it.category == FileCentreCategory.VIDEOS ||
+                        it.category == FileCentreCategory.MUSIC
+                }
+                items.addAll(report.items)
+                lastMediaScanCategory = category
+                notice = report.userMessage()
+            } else {
+                lastMediaScanCategory = null
+                notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
+            }
         }
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
