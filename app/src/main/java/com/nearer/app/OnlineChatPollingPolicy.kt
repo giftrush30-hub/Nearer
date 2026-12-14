@@ -31,6 +31,7 @@ internal object OnlineChatPollingPolicy {
         val base = baseIntervalMillis.coerceAtLeast(1L)
         if (consecutiveFailures <= 0) return base
         val multiplier = 1L shl consecutiveFailures.coerceIn(0, 20)
+        if (base > MAX_RETRY_INTERVAL_MS / multiplier) return MAX_RETRY_INTERVAL_MS
         return (base * multiplier).coerceAtMost(MAX_RETRY_INTERVAL_MS)
     }
 }
