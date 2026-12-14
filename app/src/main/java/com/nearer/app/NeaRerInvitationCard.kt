@@ -30,7 +30,7 @@ internal object NeaRerInvitationPolicy {
     fun invitationText(): String {
         val invitation = "Come closer. Join NeaRer! Chat, share files and discover more together."
         return if (OFFICIAL_RELEASES_URL.isBlank()) invitation
-        else "$invitation Find the latest public NeaRer APK here: $OFFICIAL_RELEASES_URL"
+        else "$invitation See NeaRer releases and available APK downloads here: $OFFICIAL_RELEASES_URL"
     }
 }
 
