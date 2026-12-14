@@ -11,6 +11,7 @@ on:
       - "gradle.properties"
       - ".github/workflows/rooms-android-validation.yml"
       - "supabase/functions/nearer-rooms/**"
+      - "supabase/migrations/**"
   workflow_dispatch:
 
 permissions:
