@@ -37,6 +37,7 @@ Updated: 14 December 2026
 - The erroneous temporary restriction on member-created rooms has been reversed in the feature branch. Android restores the Room Creator dashboard, secure Paystack checkout/verification flow and create-room form; backend creation requires active server-side entitlements.
 - Shared Deno policy helpers and regression tests cover entitlement activation, single/multi-room limits, room-name validation and audience/location-level matching. The workflow now includes these tests.
 - Added a service-role-only, SECURITY INVOKER database RPC that serializes room creation per owner with a transaction-scoped advisory lock, rechecks the room allowance atomically, and inserts the room plus OWNER membership in one transaction. The migration is committed to this feature branch only and has not been applied to production.
+- Added feature-branch migration for private room Broadcast/Presence RLS policies and a minimal database message-created Broadcast trigger. It is not applied to production; the Android private-channel listener and project-level public-channel setting remain pending.
 - Fresh Android compile/unit-test and Deno workflow checks must complete on the final branch head before merge; no passing result for the final head has yet been observed.
 - Additional neighbourhood/campus data and validated global state/province datasets remain.
 - Complete media SFU architecture, low-data and large-room load tests.
