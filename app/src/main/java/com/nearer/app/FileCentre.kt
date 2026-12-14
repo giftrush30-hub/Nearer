@@ -634,17 +634,19 @@ internal fun FileCentreScreen(
     }
     val favouriteIds = remember { mutableStateListOf<String>() }
     val recentIds = remember { mutableStateListOf<String>() }
+    // Keep the everyday phone-library categories visible together, like a
+    // dedicated transfer app. Less-used views remain available under More.
     val primaryCategories = listOf(
         FileCentreCategory.ALL_FILES,
+        FileCentreCategory.APPS,
         FileCentreCategory.PICTURES,
         FileCentreCategory.VIDEOS,
         FileCentreCategory.MUSIC,
-        FileCentreCategory.APPS
+        FileCentreCategory.DOCUMENTS,
+        FileCentreCategory.OTHER
     )
     val secondaryCategories = listOf(
-        FileCentreCategory.DOCUMENTS,
         FileCentreCategory.DOWNLOADS,
-        FileCentreCategory.OTHER,
         FileCentreCategory.CONTACTS,
         FileCentreCategory.FAVOURITES,
         FileCentreCategory.RECENT
@@ -1096,70 +1098,78 @@ internal fun FileCentreScreen(
         }
     }
 
-    // Share is excluded from the activity's parent scroll. This screen owns
-    // exactly one vertical scroll surface; grid rows and list rows are ordinary
-    // children, so files, controls and the send basket move together.
+    // The file centre owns the full content area. Keep the top chrome compact
+    // so the phone library grid, not a large promotional card, gets the screen.
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        TextButton(onClick = onBackToShareHome) {
-            Text("← Back to Share home", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-        }
-        Surface(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            color = Midnight,
-            shape = RoundedCornerShape(26.dp),
-            border = BorderStroke(1.dp, Gold.copy(alpha = 0.16f))
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("YOUR PHONE LIBRARY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
-                        Text("Choose what to share", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("Browse photos, videos, music, apps and documents.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                    }
-                    Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(items.size.toString(), color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("FOUND", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f), shape = RoundedCornerShape(50)) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (loading) Gold else Mint))
-                            Text(if (loading) "Scanning your phone…" else "Library ready", color = if (loading) Gold else Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    Text("${visible.size.coerceAtMost(displayLimit)} of ${visible.size} shown", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    Text("${selectedItems.size} selected", color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                }
-                if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold, trackColor = Panel)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { if (!loading) refreshRequested++ },
-                        enabled = !loading,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
-                        shape = RoundedCornerShape(14.dp)
-                    ) { Text(if (loading) "Scanning…" else "↻ Scan phone again", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    Surface(
-                        color = Panel,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) {
-                        Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.Center) {
-                            Text("FAST BROWSING", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-                            Text("Select files below", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+            TextButton(onClick = onBackToShareHome) {
+                Text("‹", color = Mint, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("Phone files", color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${items.size} items found", color = Muted, fontSize = 10.sp)
+            }
+            Surface(
+                color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(
+                    if (loading) "Scanning" else "On this phone",
+                    color = if (loading) Gold else Mint,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+            TextButton(onClick = { if (!loading) refreshRequested++ }, enabled = !loading) {
+                Text("↻", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            (primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()).forEach { entry ->
+                FilterChip(
+                    selected = category == entry,
+                    onClick = {
+                        category = entry
+                        if (entry in secondaryCategories) showMoreCategories = true
+                        if (entry == FileCentreCategory.CONTACTS) {
+                            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                loading = true
+                                scope.launch {
+                                    val contacts = withContext(Dispatchers.IO) { runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList()) }
+                                    items.removeAll { it.category == FileCentreCategory.CONTACTS }
+                                    items.addAll(contacts)
+                                    loading = false
+                                    notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
+                                }
+                            } else notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
+                        }
+                    },
+                    label = { Text(entry.label, fontSize = 10.sp, maxLines = 1) }
+                )
+            }
+            FilterChip(
+                selected = showMoreCategories,
+                onClick = {
+                    if (showMoreCategories && category in secondaryCategories) {
+                        category = FileCentreCategory.ALL_FILES
+                        showMoreCategories = false
+                    } else {
+                        showMoreCategories = !showMoreCategories
+                    }
+                },
+                label = { Text(if (showMoreCategories) "Less" else "More", fontSize = 10.sp) }
+            )
         }
         if (activeTransferName.isNotBlank()) {
             ShareTransferProgressCard(
@@ -1272,45 +1282,6 @@ internal fun FileCentreScreen(
             placeholder = { Text("Search files", color = Muted, fontSize = 12.sp) },
             shape = RoundedCornerShape(14.dp)
         )
-        Row(
-            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            (primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()).forEach { entry ->
-                FilterChip(
-                    selected = category == entry,
-                    onClick = {
-                        category = entry
-                        if (entry in secondaryCategories) showMoreCategories = true
-                        if (entry == FileCentreCategory.CONTACTS) {
-                            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                                loading = true
-                                scope.launch {
-                                    val contacts = withContext(Dispatchers.IO) { runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList()) }
-                                    items.removeAll { it.category == FileCentreCategory.CONTACTS }
-                                    items.addAll(contacts)
-                                    loading = false
-                                    notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
-                                }
-                            } else notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
-                        }
-                    },
-                    label = { Text(entry.label, fontSize = 10.sp) }
-                )
-            }
-            FilterChip(
-                selected = showMoreCategories,
-                onClick = {
-                    if (showMoreCategories && category in secondaryCategories) {
-                        category = FileCentreCategory.ALL_FILES
-                        showMoreCategories = false
-                    } else {
-                        showMoreCategories = !showMoreCategories
-                    }
-                },
-                label = { Text(if (showMoreCategories) "Less" else "More", fontSize = 10.sp) }
-            )
-        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable { showSortOptions = !showSortOptions }.padding(vertical = 3.dp),
@@ -1452,7 +1423,7 @@ internal fun FileCentreScreen(
             // The parent File Centre column is the sole vertical scroll owner.
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columnCount = (maxWidth / 164.dp).toInt().coerceIn(2, 4)
+                val columnCount = (maxWidth / 92.dp).toInt().coerceIn(3, 5)
                 // BoxWithConstraints is a Box: its direct children overlap.
                 // Put every file row in a Column so the grid grows vertically.
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
