@@ -1004,33 +1004,46 @@ internal fun FileCentreScreen(
         // are already on screen; on a first visit, category tiles remain usable
         // while apps and media are indexed concurrently on IO threads.
         loading = false
+        var appNotice = "Installed apps could not be refreshed; previous app results were kept."
+        var mediaNotice = "Allow media access to show pictures, videos and music."
+        // Publish whichever catalogue finishes first. Waiting for app discovery
+        // before publishing media (or the reverse) makes a fast source appear slow.
         coroutineScope {
-            val appsTask = async(Dispatchers.IO) { AndroidFileCatalog.installedApps(context) }
-            val mediaTask = async(Dispatchers.IO) {
-                if (AndroidFileCatalog.hasMediaAccess(context, category)) {
-                    AndroidFileCatalog.scanMediaReport(context)
-                } else null
-            }
-
-            val apps = runCatching { appsTask.await() }.getOrDefault(emptyList())
-            items.removeAll { it.category == FileCentreCategory.APPS }
-            items.addAll(apps)
-
-            val report = runCatching { mediaTask.await() }.getOrNull()
-            if (report != null) {
-                items.removeAll {
-                    it.category == FileCentreCategory.PICTURES ||
-                        it.category == FileCentreCategory.VIDEOS ||
-                        it.category == FileCentreCategory.MUSIC
+            val appsJob = launch {
+                val apps = runCatching {
+                    withContext(Dispatchers.IO) { AndroidFileCatalog.installedApps(context) }
                 }
-                items.addAll(report.items)
-                lastMediaScanCategory = category
-                notice = report.userMessage()
-            } else {
-                lastMediaScanCategory = null
-                notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
+                apps.onSuccess { foundApps ->
+                    items.removeAll { it.category == FileCentreCategory.APPS }
+                    items.addAll(foundApps)
+                    appNotice = "${foundApps.size} installed app(s) available."
+                }
             }
+            val mediaJob = launch {
+                val report = runCatching {
+                    withContext(Dispatchers.IO) {
+                        if (AndroidFileCatalog.hasMediaAccess(context, category)) {
+                            AndroidFileCatalog.scanMediaReport(context)
+                        } else null
+                    }
+                }.getOrNull()
+                if (report != null) {
+                    items.removeAll {
+                        it.category == FileCentreCategory.PICTURES ||
+                            it.category == FileCentreCategory.VIDEOS ||
+                            it.category == FileCentreCategory.MUSIC
+                    }
+                    items.addAll(report.items)
+                    lastMediaScanCategory = category
+                    mediaNotice = report.userMessage()
+                } else {
+                    lastMediaScanCategory = null
+                }
+            }
+            appsJob.join()
+            mediaJob.join()
         }
+        notice = "$mediaNotice $appNotice"
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
         loading = false
