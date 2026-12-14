@@ -1,6 +1,9 @@
 package com.nearer.app
 
 import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -207,7 +211,7 @@ internal fun NeaRerChatsSettingsDialog(
 
                 SettingsSectionTitle("CHATS")
                 Text(
-                    "Pinned, starred, archived and muted conversations are available from the chat list. Your offline messages stay on this phone.",
+                    "Archive or mute conversations from the chat list. Your offline messages stay on this phone.",
                     color = NeaRerPalette.TextMuted,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -269,4 +273,75 @@ private fun SettingsToggleRow(
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
+}
+
+
+@Composable
+private fun NeaRerProfileEditor(
+    currentName: String,
+    currentAvatarId: String,
+    currentPhotoPath: String?,
+    onSave: (String, String, Uri?, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember(currentName) { mutableStateOf(currentName) }
+    var selectedPhoto by remember { mutableStateOf<Uri?>(null) }
+    var removePhoto by remember { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            selectedPhoto = uri
+            removePhoto = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit your profile", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Display name", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                TextField(
+                    value = name,
+                    onValueChange = { name = it.take(24).replace(Regex("[\\r\\n|]"), " ") },
+                    singleLine = true,
+                    placeholder = { Text("Your name") }
+                )
+                Text(
+                    when {
+                        selectedPhoto != null -> "A new photo is selected."
+                        removePhoto -> "Your current photo will be removed."
+                        currentPhotoPath != null -> "A profile photo is saved on this phone."
+                        else -> "You are using your NeaRer avatar."
+                    },
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 10.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { photoPicker.launch(arrayOf("image/*")) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeaRerPalette.Gold,
+                            contentColor = NeaRerPalette.Midnight
+                        )
+                    ) { Text(if (currentPhotoPath == null && selectedPhoto == null) "Choose photo" else "Change photo", fontSize = 10.sp) }
+                    if (currentPhotoPath != null || selectedPhoto != null) {
+                        TextButton(onClick = { selectedPhoto = null; removePhoto = true }) {
+                            Text("Remove", color = NeaRerPalette.Gold, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.trim().isNotEmpty(),
+                onClick = { onSave(name.trim(), currentAvatarId, selectedPhoto, removePhoto) }
+            ) { Text("Save", color = NeaRerPalette.Gold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = NeaRerPalette.TextMuted) }
+        }
+    )
 }
