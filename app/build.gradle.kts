@@ -14,9 +14,11 @@ android {
         val onlineApiBaseUrl = providers.gradleProperty("nearerApiBaseUrl").orElse("").get().trim().trimEnd('/')
         val updateDownloadHost = providers.gradleProperty("nearerUpdateDownloadHost").orElse("").get().trim()
         val releasesUrl = providers.gradleProperty("nearerReleasesUrl").orElse("").get().trim()
+        val voiceStorageBucket = providers.gradleProperty("nearerVoiceBucketName").orElse("").get().trim()
         buildConfigField("String", "NEARER_API_BASE_URL", "\"$onlineApiBaseUrl\"")
         buildConfigField("String", "NEARER_UPDATE_DOWNLOAD_HOST", "\"$updateDownloadHost\"")
         buildConfigField("String", "NEARER_RELEASES_URL", "\"$releasesUrl\"")
+        buildConfigField("String", "NEARER_VOICE_BUCKET_NAME", "\"$voiceStorageBucket\"")
         applicationId = "com.nearer.app"
         minSdk = 26
         targetSdk = 35
