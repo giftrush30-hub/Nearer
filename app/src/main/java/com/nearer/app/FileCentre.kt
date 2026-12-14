@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Size
+import android.util.LruCache
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.DocumentsContract
@@ -81,13 +82,20 @@ import java.util.zip.ZipOutputStream
  * API; older Android versions decode image files with sampling so a large camera
  * photo is never fully decoded just to fill a small grid tile.
  */
+private val fileCentreThumbnailCache = object : LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(6 * 1024) {
+    override fun sizeOf(key: String, value: androidx.compose.ui.graphics.ImageBitmap): Int =
+        (value.width * value.height * 4 / 1024).coerceAtLeast(1)
+}
+
 private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): androidx.compose.ui.graphics.ImageBitmap? {
     val uri = item.uri ?: return null
+    val cacheKey = uri.toString()
+    fileCentreThumbnailCache.get(cacheKey)?.let { return it }
     val mime = item.mimeType.orEmpty()
     return runCatching {
         val platformThumbnail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching {
-                context.contentResolver.loadThumbnail(uri, Size(360, 360), null)
+                context.contentResolver.loadThumbnail(uri, Size(180, 180), null)
             }.getOrNull()
         } else null
 
@@ -100,7 +108,7 @@ private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): and
                 null
             } else {
                 var sampleSize = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= 360) {
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2)  >= 180) {
                     sampleSize *= 2
                 }
                 val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
@@ -112,8 +120,8 @@ private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): and
 
         bitmap?.let { decoded ->
             val longestEdge = maxOf(decoded.width, decoded.height)
-            if (longestEdge > 480) {
-                val scale = 480f / longestEdge.toFloat()
+            val image = if (longestEdge > 180) {
+                val scale = 180f / longestEdge.toFloat()
                 Bitmap.createScaledBitmap(
                     decoded,
                     (decoded.width * scale).toInt().coerceAtLeast(1),
@@ -121,6 +129,8 @@ private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): and
                     true
                 ).asImageBitmap()
             } else decoded.asImageBitmap()
+            fileCentreThumbnailCache.put(cacheKey, image)
+            image
         }
     }.getOrNull()
 }
@@ -960,12 +970,12 @@ internal fun FileCentreScreen(
         // Paint the last known catalogue first. Each cached media category is
         // re-authorized before it is shown; the cache never grants file access.
         val cachedCatalog = withContext(Dispatchers.IO) { FileCentreIndexCache.read(context) }
-        val permittedCached = withContext(Dispatchers.IO) {
-            cachedCatalog.take(500).filter { item ->
-                (item.category == FileCentreCategory.APPS ||
-                    AndroidFileCatalog.hasMediaAccess(context, item.category)) &&
-                    AndroidFileCatalog.isCachedItemAvailable(context, item)
-            }
+        // Avoid one ContentResolver query per cached row during first paint.
+        // Re-authorize each category once; stale URIs fall back to placeholders
+        // and are corrected by the background catalogue refresh.
+        val permittedCached = cachedCatalog.take(500).filter { item ->
+            item.category == FileCentreCategory.APPS ||
+                AndroidFileCatalog.hasMediaAccess(context, item.category)
         }
         if (permittedCached.isNotEmpty()) {
             val cachedCategories = setOf(
@@ -1768,21 +1778,30 @@ private fun FileCentreTile(
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (item.packageName != null) {
-                val icon = remember(item.packageName) { AndroidFileCatalog.appIcon(context, item.packageName) }
-                if (icon != null) {
-                    val bitmap = remember(icon) {
-                        val bmp = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
-                        val canvas = android.graphics.Canvas(bmp)
-                        icon.setBounds(0, 0, 96, 96)
-                        icon.draw(canvas)
-                        bmp.asImageBitmap()
+                val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                    initialValue = null,
+                    item.packageName
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val icon = AndroidFileCatalog.appIcon(context, item.packageName)
+                            if (icon == null) null else {
+                                val bmp = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                                val canvas = android.graphics.Canvas(bmp)
+                                icon.setBounds(0, 0, 96, 96)
+                                icon.draw(canvas)
+                                bmp.asImageBitmap()
+                            }
+                        }.getOrNull()
                     }
+                }
+                if (bitmap != null) {
                     Box(
                         modifier = Modifier.fillMaxWidth().height(156.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF101A2B)) {
-                            Image(bitmap, contentDescription = item.name, modifier = Modifier.size(72.dp).padding(4.dp))
+                            Image(bitmap!!, contentDescription = item.name, modifier = Modifier.size(72.dp).padding(4.dp))
                         }
                     }
                 } else {
@@ -1790,13 +1809,15 @@ private fun FileCentreTile(
                 }
             } else {
                 val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-                    initialValue = null,
+                    initialValue = item.uri?.let { fileCentreThumbnailCache.get(it.toString()) },
                     item.uri,
                     item.mimeType,
                     item.category
                 ) {
-                    value = withContext(Dispatchers.IO) {
-                        loadFileCentreThumbnail(context, item)
+                    if (value == null) {
+                        value = withContext(Dispatchers.IO) {
+                            loadFileCentreThumbnail(context, item)
+                        }
                     }
                 }
                 if (thumbnail != null) {
