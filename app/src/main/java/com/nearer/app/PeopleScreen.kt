@@ -277,9 +277,7 @@ internal fun PeopleScreen(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
+        Surface(
             color = NeaRerPalette.Panel,
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, Color(0xFF55D6A6).copy(alpha = 0.18f)),
