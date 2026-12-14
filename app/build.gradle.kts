@@ -16,6 +16,10 @@ android {
         targetSdk = 35
         versionCode = 14
         versionName = "0.5.5"
+        buildConfigField("String", "NEARER_API_BASE_URL", "\"${project.findProperty("nearerApiBaseUrl") ?: ""}\"")
+        buildConfigField("String", "NEARER_UPDATE_DOWNLOAD_HOST", "\"${project.findProperty("nearerUpdateDownloadHost") ?: ""}\"")
+        buildConfigField("String", "NEARER_RELEASES_URL", "\"${project.findProperty("nearerReleasesUrl") ?: ""}\"")
+        buildConfigField("String", "NEARER_VOICE_BUCKET_NAME", "\"${project.findProperty("nearerVoiceBucketName") ?: ""}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -45,6 +49,7 @@ android {
     buildFeatures {
         compose = true
         prefab = true
+        buildConfig = true
     }
 
 

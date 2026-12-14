@@ -15,12 +15,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * Online bridge to the existing GiftRush application API.
+ * Online bridge to the existing NeaRer application API.
  *
  * The Android app never receives a Supabase service-role key. All privileged
- * storage/database operations stay behind GiftRush's authenticated server.
+ * storage/database operations stay behind NeaRer's authenticated server.
  */
-internal object GiftRushOnlineApi {
+internal object NeaRerOnlineApi {
     @Volatile private var sessionStore: NeaRerOnlineSessionStore? = null
     private val refreshLock = Any()
 
@@ -28,10 +28,11 @@ internal object GiftRushOnlineApi {
         sessionStore = NeaRerOnlineSessionStore(context.applicationContext)
     }
 
-    const val BASE_URL = "https://giftrushglobal.vercel.app"
+    private val BASE_URL: String get() = BuildConfig.NEARER_API_BASE_URL.trim().trimEnd('/')
+    internal val isConfigured: Boolean get() = BASE_URL.isNotBlank()
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 30_000
-    private const val MAX_UPLOAD_BYTES = GiftRushVoiceUploadPolicy.MAX_UPLOAD_BYTES
+    private const val MAX_UPLOAD_BYTES = NeaRerVoiceUploadPolicy.MAX_UPLOAD_BYTES
     private const val TUS_CHUNK_BYTES = 6 * 1024 * 1024
     private val tusClient by lazy {
         OkHttpClient.Builder()
@@ -93,6 +94,11 @@ internal object GiftRushOnlineApi {
                 displayName = user.optString("fullName", user.optString("full_name", "NeaRer member")),
                 username = user.optString("username")
             )
+        }
+
+    suspend fun registerAccount(body: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/auth/register", "POST", body)
         }
 
     suspend fun getMyAccount(accessToken: String): JSONObject =
@@ -358,15 +364,16 @@ internal object GiftRushOnlineApi {
 
     /**
      * Uploads directly to Supabase Storage using a short-lived ticket issued by
-     * GiftRush. Audio bytes never pass through the Vercel API request body.
+     * NeaRer. Audio bytes never pass through the Vercel API request body.
      */
     suspend fun uploadVoiceNote(accessToken: String, file: File): UploadedVoiceNote =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank()) { "Connect your NeaRer account first." }
+            require(BuildConfig.NEARER_VOICE_BUCKET_NAME.isNotBlank()) { "NeaRer voice storage is not configured yet." }
             require(file.isFile && file.length() > 0L && file.length() <= MAX_UPLOAD_BYTES) {
                 "Voice note must be a valid file no larger than 15 MB."
             }
-            val mime = GiftRushVoiceUploadPolicy.mimeTypeFor(file.extension)
+            val mime = NeaRerVoiceUploadPolicy.mimeTypeFor(file.extension)
                 ?: throw IllegalArgumentException("This voice-note format is not supported in NeaRer Chats.")
             val ticketResponse = request(
                 path = "/api/media/upload-ticket",
@@ -399,7 +406,7 @@ internal object GiftRushOnlineApi {
         ticket: VoiceUploadTicket
     ) {
         val metadata = listOf(
-            "bucketName" to "giftrush-chat-media",
+            "bucketName" to BuildConfig.NEARER_VOICE_BUCKET_NAME,
             "objectName" to ticket.storagePath,
             "contentType" to mimeType,
             "cacheControl" to "3600"
@@ -418,7 +425,7 @@ internal object GiftRushOnlineApi {
             .build()
         val uploadLocation = tusClient.newCall(createRequest).execute().use { response ->
             if (response.code != 201) {
-                throw GiftRushOnlineException("Supabase could not start the voice upload (HTTP ${response.code}).", response.code)
+                throw NeaRerOnlineException("Supabase could not start the voice upload (HTTP ${response.code}).", response.code)
             }
             response.header("Location")
                 ?: throw IllegalStateException("Supabase did not return an upload location.")
@@ -445,7 +452,7 @@ internal object GiftRushOnlineApi {
                     .build()
                 tusClient.newCall(patchRequest).execute().use { response ->
                     if (response.code != 204) {
-                        throw GiftRushOnlineException("Voice upload stopped at $offset bytes (HTTP ${response.code}).", response.code)
+                        throw NeaRerOnlineException("Voice upload stopped at $offset bytes (HTTP ${response.code}).", response.code)
                     }
                     offset = response.header("Upload-Offset")?.toLongOrNull()
                         ?: (offset + chunkLength)
@@ -555,8 +562,8 @@ internal object GiftRushOnlineApi {
         val activeToken = if (token.isNullOrBlank()) null else if (store != null) storedSession?.accessToken else token
         return try {
             executeRequest(path, method, body, activeToken)
-        } catch (error: GiftRushOnlineException) {
-            if (!GiftRushOnlineSessionPolicy.shouldAttemptRefresh(
+        } catch (error: NeaRerOnlineException) {
+            if (!NeaRerOnlineSessionPolicy.shouldAttemptRefresh(
                     statusCode = error.statusCode,
                     hasBearerToken = !activeToken.isNullOrBlank(),
                     hasRefreshToken = !storedSession?.refreshToken.isNullOrBlank(),
@@ -567,8 +574,8 @@ internal object GiftRushOnlineApi {
             val refreshedToken = try {
                 refreshStoredSession(store, storedSession)
             } catch (refreshError: Exception) {
-                val refreshStatus = (refreshError as? GiftRushOnlineException)?.statusCode
-                if (GiftRushOnlineSessionPolicy.shouldClearSession(refreshStatus)) store?.clear()
+                val refreshStatus = (refreshError as? NeaRerOnlineException)?.statusCode
+                if (NeaRerOnlineSessionPolicy.shouldClearSession(refreshStatus)) store?.clear()
                 throw refreshError
             } ?: throw error
 
@@ -607,6 +614,7 @@ internal object GiftRushOnlineApi {
         body: JSONObject? = null,
         token: String? = null
     ): JSONObject {
+        require(isConfigured) { "NeaRer online services are not configured yet." }
         val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = CONNECT_TIMEOUT_MS
@@ -630,7 +638,7 @@ internal object GiftRushOnlineApi {
                 val message = parsed.optString("error").ifBlank {
                     parsed.optString("message").ifBlank { "Online service returned HTTP $status." }
                 }
-                throw GiftRushOnlineException(message, status)
+                throw NeaRerOnlineException(message, status)
             }
             return parsed
         } finally {
@@ -642,7 +650,7 @@ internal object GiftRushOnlineApi {
         java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 }
 
-internal class GiftRushOnlineException(
+internal class NeaRerOnlineException(
     message: String,
     val statusCode: Int? = null
 ) : Exception(message)

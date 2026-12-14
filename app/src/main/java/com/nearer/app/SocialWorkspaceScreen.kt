@@ -57,7 +57,7 @@ internal fun SocialWorkspaceScreen(
         if (token.isNullOrBlank()) return
         loading = true
         try {
-            val response = GiftRushOnlineApi.getSocialFeed(token, page = 1, limit = 25)
+            val response = NeaRerOnlineApi.getSocialFeed(token, page = 1, limit = 25)
             val rows = response.optJSONArray("posts")
             posts.clear()
             if (rows != null) for (index in 0 until rows.length()) {
@@ -74,7 +74,7 @@ internal fun SocialWorkspaceScreen(
     suspend fun refreshStories() {
         if (token.isNullOrBlank()) return
         try {
-            val response = GiftRushOnlineApi.getStories(token)
+            val response = NeaRerOnlineApi.getStories(token)
             val rows = response.optJSONArray("stories")
             stories.clear()
             if (rows != null) for (index in 0 until rows.length()) {
@@ -157,7 +157,7 @@ internal fun SocialWorkspaceScreen(
                                     scope.launch {
                                         publishing = true
                                         try {
-                                            GiftRushOnlineApi.createTextStory(token, storyDraft)
+                                            NeaRerOnlineApi.createTextStory(token, storyDraft)
                                             storyDraft = ""
                                             refreshStories()
                                             notice = "Your story is live."
@@ -178,7 +178,7 @@ internal fun SocialWorkspaceScreen(
                                     TextButton(onClick = {
                                         val id = story.optString("id")
                                         if (id.isNotBlank()) scope.launch {
-                                            try { GiftRushOnlineApi.viewStory(token, id) }
+                                            try { NeaRerOnlineApi.viewStory(token, id) }
                                             catch (error: Exception) { notice = error.message ?: "Could not record story view." }
                                         }
                                     }) { Text("View", color = NeaRerPalette.Gold) }
@@ -198,7 +198,7 @@ internal fun SocialWorkspaceScreen(
                                         publishing = true
                                         notice = ""
                                         try {
-                                            GiftRushOnlineApi.createSocialPost(token, composer)
+                                            NeaRerOnlineApi.createSocialPost(token, composer)
                                             composer = ""
                                             refreshFeed()
                                             notice = "Your update has been published."
@@ -258,7 +258,7 @@ internal fun SocialWorkspaceScreen(
                                             TextButton(onClick = {
                                                 scope.launch {
                                                     try {
-                                                        GiftRushOnlineApi.reactToSocialPost(token, postId, "like")
+                                                        NeaRerOnlineApi.reactToSocialPost(token, postId, "like")
                                                         refreshFeed()
                                                     } catch (error: Exception) { notice = error.message ?: "Could not like this post." }
                                                 }
@@ -266,7 +266,7 @@ internal fun SocialWorkspaceScreen(
                                             TextButton(onClick = {
                                                 scope.launch {
                                                     try {
-                                                        GiftRushOnlineApi.reactToSocialPost(token, postId, "love")
+                                                        NeaRerOnlineApi.reactToSocialPost(token, postId, "love")
                                                         refreshFeed()
                                                     } catch (error: Exception) { notice = error.message ?: "Could not love this post." }
                                                 }
@@ -276,7 +276,7 @@ internal fun SocialWorkspaceScreen(
                                                 if (!expanded && !commentsByPost.containsKey(postId)) {
                                                     scope.launch {
                                                         try {
-                                                            val response = GiftRushOnlineApi.getSocialPostComments(token, postId)
+                                                            val response = NeaRerOnlineApi.getSocialPostComments(token, postId)
                                                             val rows = response.optJSONArray("comments")
                                                             commentsByPost[postId] = buildList {
                                                                 if (rows != null) for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { add(JSONObject(it.toString())) }
@@ -313,9 +313,9 @@ internal fun SocialWorkspaceScreen(
                                                 onClick = {
                                                     scope.launch {
                                                         try {
-                                                            GiftRushOnlineApi.addSocialPostComment(token, postId, commentDraft)
+                                                            NeaRerOnlineApi.addSocialPostComment(token, postId, commentDraft)
                                                             commentDraft = ""
-                                                            val response = GiftRushOnlineApi.getSocialPostComments(token, postId)
+                                                            val response = NeaRerOnlineApi.getSocialPostComments(token, postId)
                                                             val rows = response.optJSONArray("comments")
                                                             commentsByPost[postId] = buildList {
                                                                 if (rows != null) for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { add(JSONObject(it.toString())) }

@@ -39,22 +39,27 @@ internal object NeaRerRegistrationApi {
         password: String,
         termsAccepted: Boolean,
         ageConfirmed: Boolean
-    ): JSONObject = GiftRushRegistrationApi.register(
-        fullName = fullName,
-        username = username,
-        email = email,
-        phone = phone,
-        country = country,
-        password = password,
-        termsAccepted = termsAccepted,
-        ageConfirmed = ageConfirmed
-    )
+    ): JSONObject = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val body = JSONObject()
+            .put("fullName", fullName.trim())
+            .put("username", username.trim())
+            .put("email", email.trim())
+            .put("phone", phone.trim())
+            .put("country", country)
+            .put("password", password)
+            .put("role", "MEMBER")
+            .put("termsAccepted", termsAccepted)
+            .put("ageConfirmed", ageConfirmed)
+        require(NeaRerOnlineApi.isConfigured) {
+            "NeaRer account registration is not available yet. Nearby features remain available."
+        }
+        NeaRerOnlineApi.registerAccount(body)
+    }
 }
-
 @Composable
 internal fun NeaRerOnlineRegistrationDialog(
     onDismiss: () -> Unit,
-    onRegistered: (GiftRushOnlineApi.OnlineAccount?, String) -> Unit
+    onRegistered: (NeaRerOnlineApi.OnlineAccount?, String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var fullName by remember { mutableStateOf("") }
@@ -150,7 +155,7 @@ internal fun NeaRerOnlineRegistrationDialog(
                             if (requiresVerification) {
                                 onRegistered(null, "Account created. Check your email to verify it, then return to Log In.")
                             } else {
-                                val account = GiftRushOnlineApi.login(email, password)
+                                val account = NeaRerOnlineApi.login(email, password)
                                 onRegistered(account, "Your NeaRer account has been created and connected.")
                             }
                         } catch (failure: Exception) {

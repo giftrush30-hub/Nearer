@@ -650,7 +650,7 @@ private fun PremiumChatsInboxScreen(
         } else {
             onlineInboxLoading = true
             try {
-                val response = GiftRushOnlineApi.getConversations(onlineToken)
+                val response = NeaRerOnlineApi.getConversations(onlineToken)
                 val rows = response.optJSONArray("conversations") ?: JSONArray()
                 onlineConversationPreviews = (0 until rows.length()).mapNotNull { index ->
                     val row = rows.optJSONObject(index) ?: return@mapNotNull null

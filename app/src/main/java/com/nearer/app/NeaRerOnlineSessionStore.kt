@@ -94,6 +94,7 @@ internal class NeaRerOnlineSessionStore(context: Context) {
 
     private companion object {
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        // Keep the original Keystore alias internally so existing encrypted online sessions remain readable.
         const val KEY_ALIAS = "nearer.giftrush.online.session.v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val KEY_CIPHERTEXT = "token_ciphertext"

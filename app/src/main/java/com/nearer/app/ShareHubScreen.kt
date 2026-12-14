@@ -284,7 +284,7 @@ internal fun NeaRerShareHub(
                     NeaRerBrandMark(modifier = Modifier.size(48.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Share NeaRer", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Send the app itself or invite someone with the official link.", color = ShareMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                        Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Send the NeaRer app itself or invite someone to join." else "Send the app itself or share the official download link.", color = ShareMuted, fontSize = 11.sp, lineHeight = 15.sp)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -302,7 +302,7 @@ internal fun NeaRerShareHub(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                    ) { Text("Share download link", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                    ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Share invite" else "Share download link", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                 }
             }
         }

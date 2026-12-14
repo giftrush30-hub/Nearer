@@ -1,0 +1,13 @@
+name: NeaRer Brand Guard
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  android-brand-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject legacy branding and hard-coded destinations
+        run: bash scripts/check-nearer-branding.sh
