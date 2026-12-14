@@ -598,7 +598,6 @@ internal fun FileCentreScreen(
         mutableStateOf(initialCategory in secondaryCategories)
     }
     var search by remember { mutableStateOf("") }
-    var gridMode by remember { mutableStateOf(true) }
     // Keep composition and thumbnail work bounded for very large phone libraries.
     var displayLimit by remember { mutableStateOf(60) }
     var sortMode by remember { mutableStateOf("Recent") }
@@ -1062,29 +1061,6 @@ internal fun FileCentreScreen(
                     Text("Showing ${visible.size.coerceAtMost(displayLimit)} of ${visible.size} • ${selectedItems.size} selected", color = Muted, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(Panel)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        listOf(true to "▦ Grid", false to "☷ List").forEach { (isGrid, label) ->
-                            Surface(
-                                modifier = Modifier.clickable { gridMode = isGrid },
-                                color = if (gridMode == isGrid) Color(0xFF314967) else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(
-                                    label,
-                                    color = if (gridMode == isGrid) Gold else Muted,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
-                                )
-                            }
-                        }
-                    }
                     TextButton(
                         onClick = { if (!loading) refreshRequested++ },
                         enabled = !loading
@@ -1309,7 +1285,7 @@ internal fun FileCentreScreen(
             Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 220.dp), contentAlignment = Alignment.Center) {
                 Text(if (search.isBlank()) "Nothing found in this category yet." else "No matches. Try another search.", color = Muted)
             }
-        } else if (gridMode) {
+        } else {
             // The parent File Centre column is the sole vertical scroll owner.
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1355,34 +1331,7 @@ internal fun FileCentreScreen(
                     }
                 }
             }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                visible.take(displayLimit).forEach { item ->
-                    FileCentreRow(
-                        item = item,
-                        selected = item.id in selected,
-                        favourite = item.id in favouriteIds,
-                        onToggleFavourite = { toggleFavourite(item.id) },
-                        context = context,
-                        onClick = {
-                            if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
-                                if (item.id in selected) {
-                                    selected.remove(item.id)
-                                    notice = "${item.name} removed from your basket."
-                                } else {
-                                    selected.add(item.id)
-                                    markRecent(item.id)
-                                    notice = "${item.name} added. Its app files will be prepared when you send."
-                                }
-                            } else if (item.uri != null || item.contactId != null) {
-                                markRecent(item.id)
-                                if (item.id in selected) selected.remove(item.id) else selected.add(item.id)
-                            }
-                        }
-                    )
-                }
-            }
-        }
+
 
         if (visible.size > displayLimit) {
             TextButton(
@@ -1746,7 +1695,7 @@ private fun FileCentreTile(
                         bmp.asImageBitmap()
                     }
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(108.dp),
+                        modifier = Modifier.fillMaxWidth().height(120.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF101A2B)) {
@@ -1768,7 +1717,7 @@ private fun FileCentreTile(
                     Image(
                         thumbnail!!,
                         contentDescription = item.name,
-                        modifier = Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp)),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
@@ -1836,7 +1785,7 @@ private fun FileTypePreview(label: String) {
     Surface(
         color = Color(0xFF101A2B),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(108.dp)
+        modifier = Modifier.fillMaxWidth().height(120.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
