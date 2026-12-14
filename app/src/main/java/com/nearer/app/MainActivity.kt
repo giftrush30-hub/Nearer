@@ -6371,7 +6371,11 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Share") {
+                // Never let a previous completion notice override a newer live transfer.
+                val hasLiveShareTransfer = outgoingTransferId != null ||
+                    incomingTransferName != null || groupShareProgress.isNotEmpty()
                 val completedShareTransferName = when {
+                    hasLiveShareTransfer -> ""
                     chatNotice.startsWith("Received and saved: ") ->
                         chatNotice.substringAfter("Received and saved: ").substringBefore(". Tap it below").trim()
                     chatNotice.startsWith("Received an app bundle: ") ->
