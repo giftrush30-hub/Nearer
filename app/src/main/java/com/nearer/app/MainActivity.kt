@@ -6512,7 +6512,10 @@ private fun NeaRerHome(
                                 onSelectMeshRecipient(null)
                                 selectedOnlineConversationId = null
                                 showOnlineNewChat = true
-                            }
+                            },
+                            profileDisplayName = displayName,
+                            profileAvatarId = profileAvatarId,
+                            onSaveProfile = ::saveProfileEdits
                         )
                     }
                 }
