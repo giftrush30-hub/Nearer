@@ -110,7 +110,6 @@ internal fun PremiumChatsScreen(
     profileAvatarId: String,
     profilePhotoPath: String?,
     nearbyIdentityId: String,
-    nearbyIdentityId: String,
     onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
@@ -648,6 +647,7 @@ private fun PremiumChatsInboxScreen(
     profileDisplayName: String,
     profileAvatarId: String,
     profilePhotoPath: String?,
+    nearbyIdentityId: String,
     onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     val latestMessages = messages
