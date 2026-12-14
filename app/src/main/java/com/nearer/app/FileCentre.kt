@@ -10,6 +10,8 @@ import android.os.Build
 import android.provider.MediaStore
 import android.provider.DocumentsContract
 import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import androidx.core.content.FileProvider
 import androidx.activity.compose.BackHandler
@@ -73,6 +75,55 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+
+/**
+ * Load a bounded preview for a media tile. Android 10+ uses the platform thumbnail
+ * API; older Android versions decode image files with sampling so a large camera
+ * photo is never fully decoded just to fill a small grid tile.
+ */
+private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): androidx.compose.ui.graphics.ImageBitmap? {
+    val uri = item.uri ?: return null
+    val mime = item.mimeType.orEmpty()
+    return runCatching {
+        val platformThumbnail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                context.contentResolver.loadThumbnail(uri, Size(360, 360), null)
+            }.getOrNull()
+        } else null
+
+        val bitmap = platformThumbnail ?: if (mime.startsWith("image/") || item.category == FileCentreCategory.PICTURES) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                null
+            } else {
+                var sampleSize = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= 360) {
+                    sampleSize *= 2
+                }
+                val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, options)
+                }
+            }
+        } else null
+
+        bitmap?.let { decoded ->
+            val longestEdge = maxOf(decoded.width, decoded.height)
+            if (longestEdge > 480) {
+                val scale = 480f / longestEdge.toFloat()
+                Bitmap.createScaledBitmap(
+                    decoded,
+                    (decoded.width * scale).toInt().coerceAtLeast(1),
+                    (decoded.height * scale).toInt().coerceAtLeast(1),
+                    true
+                ).asImageBitmap()
+            } else decoded.asImageBitmap()
+        }
+    }.getOrNull()
+}
 
 internal enum class FileCentreCategory(val label: String) {
     ALL_FILES("All files"), PICTURES("Photos"), VIDEOS("Videos"), MUSIC("Music"), APPS("Apps"),
@@ -1733,11 +1784,14 @@ private fun FileCentreTile(
                     FileTypePreview("APP")
                 }
             } else {
-                val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, item.uri) {
+                val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                    initialValue = null,
+                    item.uri,
+                    item.mimeType,
+                    item.category
+                ) {
                     value = withContext(Dispatchers.IO) {
-                        if (Build.VERSION.SDK_INT >= 29 && item.uri != null) runCatching {
-                            context.contentResolver.loadThumbnail(item.uri, Size(360, 360), null).asImageBitmap()
-                        }.getOrNull() else null
+                        loadFileCentreThumbnail(context, item)
                     }
                 }
                 if (thumbnail != null) {
