@@ -641,8 +641,6 @@ private fun PremiumChatsInboxScreen(
     onFindNearby: () -> Unit,
     readReceiptsEnabled: Boolean,
     onReadReceiptsEnabledChange: (Boolean) -> Unit,
-    contactIdentitySharingEnabled: Boolean,
-    onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     onRequestNotifications: () -> Unit,
     profileDisplayName: String,
     profileAvatarId: String,
