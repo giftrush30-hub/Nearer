@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -209,8 +210,19 @@ internal fun ShareTransferJourneyVisual(
                 )
                 BoxWithConstraints(
                     modifier = Modifier.weight(1f).height(64.dp).semantics {
-                        contentDescription = "File transfer progress"
-                        progressBarRangeInfo = ProgressBarRangeInfo(if (completed) 1f else progress.coerceIn(0f, 1f), 0f..1f)
+                        contentDescription = "File transfer progress for $fileName"
+                        stateDescription = when {
+                            completed && incoming -> "Saved on this phone"
+                            completed -> "Delivered and saved on the recipient's phone"
+                            sentUnverified -> "Sent; recipient save not confirmed"
+                            paused -> "Transfer paused"
+                            retrying -> "Reconnecting"
+                            interrupted -> "Transfer interrupted"
+                            verifying -> "Transfer complete; verifying saved file"
+                            preparing -> "Preparing transfer"
+                            else -> if (incoming) "Receiving file" else "Sending file"
+                        }
+                        progressBarRangeInfo = ProgressBarRangeInfo(if (completed || sentUnverified) 1f else progress.coerceIn(0f, 1f), 0f..1f)
                     },
                     contentAlignment = Alignment.CenterStart
                 ) {
