@@ -187,10 +187,25 @@ internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
                     } else {
                         TextButton(
                             onClick = {
-                                sessionStore.clear()
-                                token = null
-                                accountLabel = "Your account"
-                                notice = "You are logged out on this phone. You can log in again whenever you want."
+                                if (busy) return@TextButton
+                                busy = true
+                                scope.launch {
+                                    val hadInternet = hasValidatedInternet(context)
+                                    val serverSignOut = if (hadInternet && !token.isNullOrBlank()) {
+                                        runCatching { NeaRerOnlineApi.logout(token.orEmpty()) }.isSuccess
+                                    } else {
+                                        false
+                                    }
+                                    sessionStore.clear()
+                                    token = null
+                                    accountLabel = "Your account"
+                                    notice = if (serverSignOut) {
+                                        "You are logged out. You can log in again whenever you want."
+                                    } else {
+                                        "You are logged out on this phone. Connect to the internet to complete server sign-out if needed."
+                                    }
+                                    busy = false
+                                }
                             },
                             enabled = !busy
                         ) { Text("Log out", color = NeaRerPalette.Gold) }
