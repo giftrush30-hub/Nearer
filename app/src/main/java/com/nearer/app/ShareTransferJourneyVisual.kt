@@ -44,6 +44,7 @@ internal fun ShareTransferJourneyVisual(
     paused: Boolean = false,
     transferStatus: String = "",
     completed: Boolean = false,
+    sentUnverified: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val journeyProgress by animateFloatAsState(
@@ -58,6 +59,7 @@ internal fun ShareTransferJourneyVisual(
     val gold = Color(0xFFFFD166)
     val mint = Color(0xFF56E0C0)
     val accent = if (completed || incoming) mint else gold
+    val deliveryAmber = Color(0xFFFFC46B)
     val statusLower = transferStatus.lowercase()
     val interrupted = !completed && (statusLower.contains("failed") ||
         statusLower.contains("error") || statusLower.contains("cancel") || statusLower.contains("not sent"))
@@ -96,6 +98,7 @@ internal fun ShareTransferJourneyVisual(
                         when {
                             completed && incoming -> "ARRIVED ON THIS PHONE"
                             completed -> "SAVED ON THE RECEIVER'S PHONE"
+                            sentUnverified -> "TRANSFER SENT • SAVE NOT CONFIRMED"
                             incoming -> "COMING TO THIS PHONE"
                             else -> "SENDING FROM THIS PHONE"
                         },
@@ -166,8 +169,8 @@ internal fun ShareTransferJourneyVisual(
                     }
                 }
                 JourneyPhoneNode(
-                    label = if (completed) "SAVED" else if (incoming) "THIS PHONE" else "RECEIVER",
-                    tint = mint,
+                    label = when { completed -> "SAVED"; sentUnverified -> "TRANSFERRED"; incoming -> "THIS PHONE"; else -> "RECEIVER" },
+                    tint = if (sentUnverified) deliveryAmber else mint,
                     background = navy,
                     completed = completed,
                     arrivalScale = arrivalScale
@@ -179,6 +182,7 @@ internal fun ShareTransferJourneyVisual(
                     when {
                         completed && incoming -> "Saved on this phone • ready to open"
                         completed -> "NeaRer verified that the recipient saved this file"
+                        sentUnverified -> "Sent to the nearby phone • final save was not confirmed on this route"
                         paused -> "Transfer paused. Resume when you're ready."
                         interrupted -> "Transfer interrupted. Check the connection and retry."
                         verifying -> "All data sent. Confirming the file was saved."
@@ -194,6 +198,7 @@ internal fun ShareTransferJourneyVisual(
                 val stateLabel = when {
                     completed && incoming -> "SAVED"
                     completed -> "DELIVERED"
+                    sentUnverified -> "SENT"
                     paused -> "PAUSED"
                     interrupted -> "RETRY"
                     verifying -> "VERIFYING"
@@ -205,6 +210,7 @@ internal fun ShareTransferJourneyVisual(
                     color = when {
                         interrupted -> Color(0xFFFF8B83)
                         paused -> gold
+                        sentUnverified -> deliveryAmber
                         else -> accent
                     },
                     fontSize = 8.sp,
