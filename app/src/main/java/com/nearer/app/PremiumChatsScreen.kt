@@ -14,6 +14,7 @@ import android.provider.ContactsContract
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -712,6 +713,7 @@ private fun PremiumChatsInboxScreen(
     var showContactRequests by remember { mutableStateOf(false) }
     var showNewChatMenu by remember { mutableStateOf(false) }
     var showChatsSettings by remember { mutableStateOf(false) }
+    var showChatsProfile by remember { mutableStateOf(false) }
 
     // Inbox Back dismisses row actions first, then clears temporary search/filter state.
     BackHandler(enabled = expandedConversationActions != null || searchQuery.isNotBlank() || selectedFilter != "All") {
@@ -800,7 +802,7 @@ private fun PremiumChatsInboxScreen(
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Surface(
-                modifier = Modifier.size(52.dp).clickable { showChatsSettings = true },
+                modifier = Modifier.size(52.dp).clickable { showChatsProfile = true },
                 shape = CircleShape,
                 color = NeaRerPalette.RaisedPanel,
                 border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.48f))
@@ -839,6 +841,22 @@ private fun PremiumChatsInboxScreen(
                     }
                 }
             }
+        }
+
+        if (showChatsProfile) {
+            NeaRerChatsProfileDialog(
+                displayName = profileDisplayName,
+                avatarId = profileAvatarId,
+                photoPath = profilePhotoPath,
+                identityId = nearbyIdentityId,
+                onEdit = { showChatsProfile = false; showChatsSettings = true },
+                onCopyId = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("NeaRer ID", nearbyIdentityId))
+                    Toast.makeText(context, "NeaRer ID copied", Toast.LENGTH_SHORT).show()
+                },
+                onDismiss = { showChatsProfile = false }
+            )
         }
 
         if (showChatsSettings) {
