@@ -1658,6 +1658,8 @@ internal fun FileCentreScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
                         ) { Text("Send anywhere", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
+                }
+            }
         }
     }
 }
