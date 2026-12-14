@@ -7,6 +7,6 @@ package com.nearer.app
  */
 internal object NearbyTransferStatusPolicy {
     fun isVerifiedOutgoingCompletion(message: String): Boolean =
-        message.startsWith("File sent to the nearby phone: ") ||
+        message.startsWith("File sent to the nearby phone and verified: ") ||
             message.startsWith("Verified and saved on the recipient's phone: ")
 }
