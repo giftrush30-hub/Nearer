@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun ShareTransferJourneyVisual(
     fileName: String,
+    transferIdentity: String = "",
     progress: Float,
     incoming: Boolean,
     paused: Boolean = false,
@@ -103,16 +104,17 @@ internal fun ShareTransferJourneyVisual(
             }
         }
     }
-    val journeyProgress = remember(fileName) {
+    val journeyKey = transferIdentity.ifBlank { "$fileName:$incoming" }
+    val journeyProgress = remember(journeyKey) {
         Animatable(progress.coerceIn(0f, 1f))
     }
-    val arrivalScale = remember { Animatable(1f) }
+    val arrivalScale = remember(journeyKey) { Animatable(1f) }
     val displayedPercent by remember {
         derivedStateOf { (journeyProgress.value * 100f).toInt().coerceIn(0, 100) }
     }
     // Drive movement from transport progress, then pulse the receiver only after
     // the file marker has actually reached the destination.
-    LaunchedEffect(progress, completed, fileName) {
+    LaunchedEffect(journeyKey, progress, completed, fileName) {
         journeyProgress.animateTo(
             targetValue = if (completed) 1f else progress.coerceIn(0f, 1f),
             animationSpec = spring(dampingRatio = 0.88f, stiffness = 900f)
