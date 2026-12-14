@@ -19,11 +19,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,10 +70,6 @@ internal fun NeaRerChatsSettingsDialog(
         }
     }
     var showEditProfile by remember { mutableStateOf(false) }
-    var editedName by remember(displayName) { mutableStateOf(displayName) }
-    val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onSaveProfile(displayName, avatarId, uri, false)
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -126,7 +119,7 @@ internal fun NeaRerChatsSettingsDialog(
                             Text("Your NeaRer profile on this phone", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                             Text("Offline identity stays available", color = NeaRerPalette.Mint, fontSize = 10.sp)
                         }
-                        TextButton(onClick = { editedName = displayName; showEditProfile = true }) {
+                        TextButton(onClick = { showEditProfile = true }) {
                             Text("Edit", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
                     }
@@ -232,37 +225,17 @@ internal fun NeaRerChatsSettingsDialog(
     )
 
     if (showEditProfile) {
-        AlertDialog(
-            onDismissRequest = { showEditProfile = false },
-            title = { Text("Edit profile") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your name is saved to your phone and used by nearby NeaRer contacts.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                    OutlinedTextField(
-                        value = editedName,
-                        onValueChange = { editedName = it.take(24) },
-                        label = { Text("Your name") },
-                        singleLine = true
-                    )
-                }
+        NeaRerProfileEditor(
+            currentName = displayName,
+            currentAvatarId = avatarId,
+            currentPhotoPath = profilePhotoPath,
+            onSave = { name, avatar, photo, remove ->
+                onSaveProfile(name, avatar, photo, remove)
+                showEditProfile = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (editedName.isNotBlank()) {
-                            onSaveProfile(editedName.trim(), avatarId, null, false)
-                            showEditProfile = false
-                        }
-                    },
-                    enabled = editedName.isNotBlank()
-                ) { Text("Save", color = NeaRerPalette.Gold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditProfile = false }) { Text("Cancel") }
-            }
+            onDismiss = { showEditProfile = false }
         )
-    }
-}
+    }}
 
 @Composable
 private fun SettingsSectionTitle(title: String) {
