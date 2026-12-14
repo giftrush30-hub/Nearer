@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - "main"
+      - "feat/people-connections-brand-cleanup-mainline"
     paths:
       - "app/src/main/AndroidManifest.xml"
       - "app/build.gradle.kts"
