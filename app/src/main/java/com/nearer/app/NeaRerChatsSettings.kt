@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -236,9 +237,9 @@ internal fun ChatsProfileAvatar(avatarId: String, photoPath: String?, modifier: 
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (photo != null) {
-                Image(bitmap = photo!!, contentDescription = "Profile photo", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Crop)
+                Image(bitmap = photo!!, contentDescription = "Profile photo", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
-                NeaRerAvatarBadge(avatarId, Modifier.size(60.dp), animateMotion = false)
+                NeaRerAvatarBadge(avatarId, Modifier.fillMaxSize(), animateMotion = false)
             }
         }
     }
