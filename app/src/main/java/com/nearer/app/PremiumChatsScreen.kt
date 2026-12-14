@@ -109,6 +109,8 @@ internal fun PremiumChatsScreen(
     profileDisplayName: String,
     profileAvatarId: String,
     profilePhotoPath: String?,
+    nearbyIdentityId: String,
+    nearbyIdentityId: String,
     onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
@@ -137,6 +139,7 @@ internal fun PremiumChatsScreen(
             profileDisplayName = profileDisplayName,
             profileAvatarId = profileAvatarId,
             profilePhotoPath = profilePhotoPath,
+            nearbyIdentityId = nearbyIdentityId,
             onSaveProfile = onSaveProfile
         )
         return
@@ -826,6 +829,7 @@ private fun PremiumChatsInboxScreen(
                 profileDisplayName = profileDisplayName,
                 profileAvatarId = profileAvatarId,
                 profilePhotoPath = profilePhotoPath,
+                nearbyIdentityId = nearbyIdentityId,
                 onSaveProfile = onSaveProfile,
                 onDismiss = { showChatsSettings = false }
             )
