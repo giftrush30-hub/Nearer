@@ -6376,7 +6376,7 @@ private fun NeaRerHome(
                         chatNotice.substringAfter("Received and saved: ").substringBefore(". Tap it below").trim()
                     chatNotice.startsWith("Received an app bundle: ") ->
                         chatNotice.substringAfter("Received an app bundle: ").substringBefore(". Review it").trim()
-                    NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion(chatNotice) ->
+                    groupShareProgress.isEmpty() && NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion(chatNotice) ->
                         chatNotice.substringAfter(":").trim()
                     else -> ""
                 }
