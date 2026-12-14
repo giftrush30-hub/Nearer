@@ -541,11 +541,13 @@ internal fun FileCentreScreen(
     connected: Boolean,
     initialCategory: FileCentreCategory = FileCentreCategory.ALL_FILES,
     onSendFiles: (List<Uri>) -> Unit,
+    onSendFilesWithPreview: (List<Uri>, Uri?) -> Unit = { uris, _ -> onSendFiles(uris) },
     onFindNearby: () -> Unit,
     onBackToShareHome: () -> Unit = {},
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
     activeTransferName: String = "",
+    transferPreviewUri: Uri? = null,
     transferProgress: Float = 0f,
     transferStatus: String = "",
     transferIsIncoming: Boolean = false,
@@ -1076,6 +1078,7 @@ internal fun FileCentreScreen(
         if (activeTransferName.isNotBlank()) {
             ShareTransferProgressCard(
                 fileName = activeTransferName,
+                previewUri = transferPreviewUri,
                 progress = transferProgress,
                 status = transferStatus,
                 incoming = transferIsIncoming,
@@ -1573,7 +1576,13 @@ internal fun FileCentreScreen(
                                     }.onSuccess { prepared ->
                                         val uris = prepared.mapNotNull { it.uri }.distinct()
                                         if (uris.isNotEmpty()) {
-                                            onSendFiles(uris)
+                                            // Only show a real preview when it belongs to the first queued
+                                            // item; never display a later photo as if it were another file.
+                                            val firstPrepared = prepared.firstOrNull { it.uri != null }
+                                            val previewUri = firstPrepared
+                                                ?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }
+                                                ?.uri
+                                            onSendFilesWithPreview(uris, previewUri)
                                             notice = "Your send request is ready. Check the transfer status."
                                         } else {
                                             notice = "NeaRer could not prepare the selected items. Check access and try again."

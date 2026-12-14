@@ -993,6 +993,8 @@ class MainActivity : ComponentActivity() {
     private var transferHistoryRestoreReady = false
     private var transferHistoryDirty = false
     private var activeOutgoingFileName = "shared-file"
+    // A lightweight URI reference only; the UI decodes a bounded thumbnail off the main thread.
+    private var activeOutgoingPreviewUri by mutableStateOf<Uri?>(null)
     private var activeOutgoingFileBytes = 0L
     private val pendingDirectOutgoing = ConcurrentHashMap<String, DirectOutgoingTransfer>()
     // Legacy Wi-Fi Direct sends multi-select baskets sequentially to bound memory and receiver load.
@@ -5649,6 +5651,8 @@ private fun NeaRerHome(
     onConnect: (WifiP2pDevice) -> Unit
 ) {
     val context = LocalContext.current
+    // This state belongs to the Share screen composable; Activity-owned state is not in scope here.
+    var activeOutgoingPreviewUri by remember { mutableStateOf<Uri?>(null) }
     fun formatLiveRate(bytesPerSecond: Long): String {
         val rate = bytesPerSecond.coerceAtLeast(0L)
         return when {
@@ -6382,11 +6386,16 @@ private fun NeaRerHome(
                         connected = chatReady || usingNearbyConnections,
                         initialCategory = requestedShareCategory,
                         onSendFiles = onSendFiles,
+                        onSendFilesWithPreview = { uris, previewUri ->
+                            activeOutgoingPreviewUri = previewUri
+                            onSendFiles(uris)
+                        },
                         onFindNearby = { selectedTab = "People"; onFindNearby() },
                         onBackToShareHome = { shareSection = "Hub" },
                         externalShareUris = externalShareUris,
                         onExternalShareConsumed = onExternalShareConsumed,
                         activeTransferName = if (outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true) activeOutgoingFileName else if (outgoingTransferId == null) incomingTransferName.orEmpty() else "",
+                        transferPreviewUri = if (outgoingTransferId != null) activeOutgoingPreviewUri else null,
                         transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
                         transferStatus = chatNotice,
                         transferIsIncoming = outgoingTransferId == null,
