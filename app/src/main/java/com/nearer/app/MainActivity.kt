@@ -374,6 +374,16 @@ class MainActivity : ComponentActivity() {
                     statusMessage = "$name is requesting a first-time nearby connection."
                 }
             }
+            override fun onNearbyProfileReceived(id: String, peerId: String, profile: NearbyProfileExchangeCodec.Response) {
+                runOnUiThread {
+                    val authenticatedPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
+                    if (authenticatedPeerId != peerId || NeaRerIdentity.normalize(peerId) != peerId) return@runOnUiThread
+                    nearbyMemberProfiles[peerId] = profile
+                    NeaRerPeopleDirectory.recordConnection(
+                        this@MainActivity, peerId, profile.displayName, profile.avatarId
+                    )
+                }
+            }
             override fun onConnectedProfile(id: String, name: String, stableId: String, avatarId: String) {
                 runOnUiThread {
                     hybridPeerAvatarIds[id] = avatarId
@@ -926,6 +936,7 @@ class MainActivity : ComponentActivity() {
     private var profileSaveInProgress = false
     private var profileAvatarId by mutableStateOf("orbit")
     private var profilePhotoPath by mutableStateOf<String?>(null)
+    private val nearbyMemberProfiles = mutableStateMapOf<String, NearbyProfileExchangeCodec.Response>()
     private var hybridSearching by mutableStateOf(false)
     private var pendingHybridEndpoint: String? = null
     private var hybridConnected = false
