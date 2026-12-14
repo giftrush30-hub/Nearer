@@ -3,6 +3,7 @@ package com.nearer.app
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NearbyTransferStatusPolicyTest {
@@ -23,6 +24,9 @@ class NearbyTransferStatusPolicyTest {
         assertFalse(NearbyTransferStatusPolicy.isTransportOnlyOutgoingCompletion(verified))
         assertTrue(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion(verified))
         assertEquals("video.mp4", NearbyTransferStatusPolicy.outgoingCompletionFileName(legacy))
+        assertEquals("video.mp4", NearbyTransferStatusPolicy.outgoingCompletionFileName(verified))
+        assertNull(NearbyTransferStatusPolicy.outgoingCompletionFileName("Sending video.mp4 • 100%"))
+        assertNull(NearbyTransferStatusPolicy.outgoingCompletionFileName("Nearby file transfer paused. Reconnect to resume."))
     }
 
     @Test fun doesNotTreatProgressOrRetryAsCompletion() {
