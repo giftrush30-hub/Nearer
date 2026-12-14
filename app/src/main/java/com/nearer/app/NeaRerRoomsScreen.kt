@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -65,6 +66,7 @@ internal fun NeaRerRoomsScreen(
     var messageDraft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var realtimeStatus by remember { mutableStateOf("") }
     var showCreateRoom by remember { mutableStateOf(false) }
     var createRoomName by remember { mutableStateOf("") }
     var createRoomDescription by remember { mutableStateOf("") }
@@ -196,6 +198,39 @@ internal fun NeaRerRoomsScreen(
         } else isRoomsFounder = false
     }
 
+    val activeRoomId = selectedRoom?.optString("id").orEmpty()
+    DisposableEffect(onlineMode, activeRoomId) {
+        if (onlineMode && activeRoomId.isNotBlank()) {
+            val realtime = NeaRerRoomsRealtimeClient(
+                scope = scope,
+                onMessage = { incoming ->
+                    scope.launch(Dispatchers.Main) {
+                        val messageId = incoming.optString("id")
+                        if (messageId.isNotBlank() && messages.none { it.optString("id") == messageId }) {
+                            messages.add(JSONObject(incoming.toString()))
+                        }
+                    }
+                },
+                onStatus = { status ->
+                    scope.launch(Dispatchers.Main) {
+                        realtimeStatus = status
+                        if (status == "Connected") {
+                            runCatching {
+                                val refreshed = NeaRerOnlineApi.roomsGet("messages", mapOf("room_id" to activeRoomId))
+                                replaceRows(messages, refreshed.optJSONArray("messages"))
+                            }
+                        }
+                    }
+                }
+            )
+            realtime.connect(activeRoomId)
+            onDispose { realtime.close() }
+        } else {
+            realtimeStatus = ""
+            onDispose { }
+        }
+    }
+
     LaunchedEffect(onlineMode, section, appliedSearch, selectedCategory, selectedLocationId, locationSearch, selectedRoom?.optString("id"), locationTrail.size) {
         if (!onlineMode) {
             notice = "Turn on Online mode from Home to explore Rooms. Nearby Chats and Share remain separate."
@@ -323,6 +358,7 @@ internal fun NeaRerRoomsScreen(
                         Text(room.optString("category").uppercase(), color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         Text(room.optString("name"), color = NeaRerPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(room.optString("audience_scope") + " • " + room.optLong("member_count") + " members", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                        if (realtimeStatus.isNotBlank()) Text("Live updates • " + realtimeStatus, color = if (realtimeStatus == "Connected") NeaRerPalette.Mint else NeaRerPalette.TextMuted, fontSize = 9.sp)
                     }
                     TextButton(onClick = { selectedRoom = null }) { Text("Back", color = NeaRerPalette.Gold) }
                 }
