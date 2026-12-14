@@ -45,7 +45,7 @@ class NearerUpdateManifestTest {
     fun rejectsWrongChannel() { NearerUpdateManifest.parse(json(channel = "beta")) }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsHttp() { NearerUpdateManifest.parse(json(url = "http://giftrushglobal.vercel.app/a.apk")) }
+    fun rejectsHttp() { NearerUpdateManifest.parse(json(url = "http://updates.nearer.test/a.apk"), trustedDownloadHost = "updates.nearer.test") }
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsUntrustedHost() { NearerUpdateManifest.parse(json(url = "https://evil.example/a.apk"), trustedDownloadHost = "updates.nearer.test") }
