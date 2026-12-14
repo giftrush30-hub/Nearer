@@ -259,14 +259,12 @@ internal fun PeopleScreen(
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) { Text("Chat", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    if (endpoint != null) {
-                                        Text("Share", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.clickable { onOpenShare(endpoint) }.padding(4.dp))
-                                    }
-                                    if (endpoint != null) {
-                                        Text("Play", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.clickable { onOpenGames(person.peerId, person.displayName) }.padding(4.dp))
-                                    }
+                                    Text("Share", color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
+                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable(enabled = endpoint != null) { endpoint?.let(onOpenShare) }.padding(4.dp))
+                                    Text("Play", color = if (endpoint != null) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
+                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable(enabled = endpoint != null) { onOpenGames(person.peerId, person.displayName) }.padding(4.dp))
                                 }
                             }
                         }
