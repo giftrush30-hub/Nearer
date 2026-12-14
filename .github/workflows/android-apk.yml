@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/android-apk.yml'
+      - 'app/build.gradle.kts'
 
 permissions:
   contents: read
@@ -47,5 +48,3 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-
-# Build trigger requested by project owner on 2026-12-14.
