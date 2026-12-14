@@ -75,6 +75,9 @@ object NearbyProfileExchangeCodec {
         val saveAllowed = input.readBoolean()
         val transferId = if (input.readBoolean()) readString(input, MAX_PHOTO_TRANSFER_ID_BYTES) else null
         Response(requestId, name, avatar, bio, photoVisible, saveAllowed, transferId).also {
+            if (it.displayName.isBlank() || it.avatarId.isBlank()) {
+                throw IOException("Profile identity fields cannot be blank")
+            }
             if (!it.photoVisible && (it.photoSaveAllowed || it.photoTransferId != null) ||
                 it.photoSaveAllowed && !it.photoVisible) {
                 throw IOException("Profile photo permissions are inconsistent")
