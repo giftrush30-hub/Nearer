@@ -51,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -1088,17 +1089,29 @@ internal fun FileCentreScreen(
         notice = report.userMessage() + " " + appNotice
     }
 
-    val visible = items.filter { item ->
-        (when (category) { FileCentreCategory.ALL_FILES -> true; FileCentreCategory.FAVOURITES -> item.id in favouriteIds; FileCentreCategory.RECENT -> item.id in recentIds; else -> item.category == category }) &&
-            (search.isBlank() || item.name.contains(search.trim(), ignoreCase = true))
-    }.let { matches ->
-        when (sortMode) {
-            "Name" -> matches.sortedBy { it.name.lowercase(Locale.getDefault()) }
-            "Largest" -> matches.sortedByDescending { it.sizeBytes }
-            else -> if (category == FileCentreCategory.RECENT) matches.sortedBy { recentIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index } } else matches.sortedByDescending { it.modifiedSeconds }
+    // Keep filtering/sorting derived from the catalogue state instead of
+    // repeating a full-library sort during unrelated UI recompositions.
+    val visible by remember(category, search, sortMode) {
+        derivedStateOf {
+            items.filter { item ->
+                (when (category) {
+                    FileCentreCategory.ALL_FILES -> true
+                    FileCentreCategory.FAVOURITES -> item.id in favouriteIds
+                    FileCentreCategory.RECENT -> item.id in recentIds
+                    else -> item.category == category
+                }) && (search.isBlank() || item.name.contains(search.trim(), ignoreCase = true))
+            }.let { matches ->
+                when (sortMode) {
+                    "Name" -> matches.sortedBy { it.name.lowercase(Locale.getDefault()) }
+                    "Largest" -> matches.sortedByDescending { it.sizeBytes }
+                    else -> if (category == FileCentreCategory.RECENT) {
+                        matches.sortedBy { recentIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index } }
+                    } else matches.sortedByDescending { it.modifiedSeconds }
+                }
+            }
         }
     }
-    val selectedItems = items.filter { it.id in selected }
+    val selectedItems by remember { derivedStateOf { items.filter { it.id in selected } } }
 
     LaunchedEffect(category, hasAccess, initialCatalogReady) {
         if (!initialCatalogReady) return@LaunchedEffect
