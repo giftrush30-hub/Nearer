@@ -127,14 +127,14 @@ internal fun NeaRerHomeScreen(
             HomeActionTile(
                 title = "Chats",
                 subtitle = "Your messages",
-                glyph = "✉",
+                destinationId = "chats",
                 modifier = Modifier.weight(1f)
             ) { onOpen("Chats") }
 
             HomeActionTile(
                 title = "Share",
                 subtitle = "Send files",
-                glyph = "⇧",
+                destinationId = "share",
                 modifier = Modifier.weight(1f)
             ) { onOpen("Share") }
         }
@@ -142,7 +142,7 @@ internal fun NeaRerHomeScreen(
         HomeWideActionTile(
             title = "Games",
             subtitle = "Play with friends",
-            glyph = "♟",
+            destinationId = "games",
             onClick = { onOpen("Games") }
         )
 
@@ -165,11 +165,10 @@ internal fun NeaRerHomeScreen(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            "◎",
-                            color = NeaRerPalette.Gold,
-                            fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold
+                        NeaRerNavigationIcon(
+                            destinationId = "people",
+                            modifier = Modifier.size(25.dp),
+                            active = true
                         )
                     }
                 }
@@ -200,7 +199,7 @@ internal fun NeaRerHomeScreen(
 private fun HomeActionTile(
     title: String,
     subtitle: String,
-    glyph: String,
+    destinationId: String,
     modifier: Modifier,
     onClick: () -> Unit
 ) {
@@ -216,11 +215,10 @@ private fun HomeActionTile(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                glyph,
-                color = NeaRerPalette.Gold,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold
+            NeaRerNavigationIcon(
+                destinationId = destinationId,
+                modifier = Modifier.size(27.dp),
+                active = true
             )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -245,7 +243,7 @@ private fun HomeActionTile(
 private fun HomeWideActionTile(
     title: String,
     subtitle: String,
-    glyph: String,
+    destinationId: String,
     onClick: () -> Unit
 ) {
     Surface(
@@ -268,11 +266,10 @@ private fun HomeWideActionTile(
                 shape = RoundedCornerShape(13.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        glyph,
-                        color = NeaRerPalette.Gold,
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold
+                    NeaRerNavigationIcon(
+                        destinationId = destinationId,
+                        modifier = Modifier.size(26.dp),
+                        active = true
                     )
                 }
             }
