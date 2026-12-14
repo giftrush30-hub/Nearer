@@ -188,7 +188,7 @@ internal fun ShareTransferJourneyVisual(
                 BoxWithConstraints(
                     modifier = Modifier.weight(1f).height(64.dp).semantics {
                         contentDescription = "File transfer progress"
-                        progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
+                        progressBarRangeInfo = ProgressBarRangeInfo(if (completed) 1f else progress.coerceIn(0f, 1f), 0f..1f)
                     },
                     contentAlignment = Alignment.CenterStart
                 ) {
