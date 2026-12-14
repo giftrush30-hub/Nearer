@@ -37,10 +37,10 @@ Updated: 14 December 2026
 - The erroneous temporary restriction on member-created rooms has been reversed in the feature branch. Android restores the Room Creator dashboard, secure Paystack checkout/verification flow and create-room form; backend creation requires active server-side entitlements.
 - Shared Deno policy helpers and regression tests cover entitlement activation, single/multi-room limits, room-name validation and audience/location-level matching. The workflow now includes these tests.
 - Added a service-role-only, SECURITY INVOKER database RPC that serializes room creation per owner with a transaction-scoped advisory lock, rechecks the room allowance atomically, and inserts the room plus OWNER membership in one transaction. The migration is committed to this feature branch only and has not been applied to production.
-- Added feature-branch migration for private room Broadcast/Presence RLS policies and a minimal database message-created Broadcast trigger. It is not applied to production; the Android private-channel listener and project-level public-channel setting remain pending.
+- Added feature-branch migration for private room Broadcast/Presence RLS policies and a minimal database message-created Broadcast trigger. Added an Android private-channel client with member-JWT join, heartbeat, reconnect backoff, duplicate-safe message delivery and foreground-only lifecycle. The migration is not applied to production; project-level private-channel settings, CI and physical-device validation remain pending.
 - Fresh Android compile/unit-test and Deno workflow checks must complete on the final branch head before merge; no passing result for the final head has yet been observed.
 - Additional neighbourhood/campus data and validated global state/province datasets remain.
 - Complete media SFU architecture, low-data and large-room load tests.
 - Add payment/webhook replay tests and storage upload/review tests.
 - Add endpoint-level integration tests proving create_room rejects users without active entitlements, enforces ownership counts under concurrent requests, validates location selection and assigns OWNER atomically.
-- Add private Realtime channel authorization and Android subscription as a coordinated follow-on; current Android text UI is not yet live-realtime.
+- Validate the private Realtime migration and Android subscription end-to-end against a non-production Supabase branch, then confirm foreground/background reconnect and message delivery on physical devices. Presence/online-member UI remains a separate follow-on.
