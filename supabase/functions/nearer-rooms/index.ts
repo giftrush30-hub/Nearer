@@ -53,6 +53,12 @@ async function requireRoomAdmin(roomId: string, userId: string, moderatorsAllowe
   if (!membership || membership.member_status !== "ACTIVE" || !allowed.includes(membership.role)) {
     throw Object.assign(new Error("ROOM_ADMIN_REQUIRED"), { status: 403 });
   }
+  if (membership.role === "ADMIN") {
+    const entitlements = await activeEntitlement(userId);
+    if (!entitlements.some((x:any) => x.premium_admin)) {
+      throw Object.assign(new Error("PREMIUM_ADMIN_PLAN_REQUIRED"), { status: 402 });
+    }
+  }
   return membership;
 }
 async function requireActiveRoom(roomId: string) {
@@ -180,11 +186,18 @@ Deno.serve(async (req: Request) => {
         return json({ sessions:(data || []).map(({room,...session}:any)=>session) });
       }
       if (action === "my_rooms") {
+        const { data:memberships,error:membershipError } = await db.from("nearer_room_memberships")
+          .select("room_id,role,member_status").eq("user_id",user.id)
+          .in("role",["OWNER","ADMIN","MODERATOR"]).in("member_status",["ACTIVE","MUTED"]).limit(150);
+        if (membershipError) throw membershipError;
+        const roomIds = [...new Set((memberships || []).map((x:any)=>x.room_id))];
+        if (roomIds.length===0) return json({ rooms:[] });
         const { data,error } = await db.from("nearer_rooms")
-          .select("id,slug,name,description,category,room_kind,status,audience_scope,member_count,created_at")
-          .eq("owner_user_id",user.id).order("created_at",{ascending:false}).limit(100);
+          .select("id,slug,name,description,category,room_kind,status,audience_scope,member_count,created_at,owner_user_id")
+          .in("id",roomIds).order("created_at",{ascending:false}).limit(100);
         if (error) throw error;
-        return json({ rooms:data || [] });
+        const roles = new Map((memberships || []).map((x:any)=>[x.room_id,x.role]));
+        return json({ rooms:(data || []).map((room:any)=>({...room,my_role:roles.get(room.id)||"MEMBER"})) });
       }
       if (action === "my_entitlements") return json({ entitlements:await activeEntitlement(user.id) });
       if (action === "products") return json({ products:await listProducts() });
@@ -432,6 +445,10 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       if (!invite || invite.invite_status!=="PENDING" || Date.parse(invite.expires_at)<=Date.now()) return json({ error:"INVITE_NOT_AVAILABLE" },409);
       await requireActiveRoom(invite.room_id);
+      if (invite.invited_role==="ADMIN") {
+        const entitlements = await activeEntitlement(user.id);
+        if (!entitlements.some((x:any)=>x.premium_admin)) return json({ error:"PREMIUM_ADMIN_PLAN_REQUIRED",message:"An active Premium Admin subscription is required to accept an administrator role." },402);
+      }
       const existing = await roomMembership(invite.room_id,user.id);
       if (existing?.role==="OWNER") return json({ error:"ROOM_OWNER_ROLE_PROTECTED" },409);
       if (existing) {

@@ -18,7 +18,7 @@ Updated: 14 December 2026
 - Location search and descendant-aware directory filtering.
 - Room product/entitlement catalogue (all products inactive pending pricing approval).
 - Membership-count trigger, idempotent server-only payment completion RPC and atomic ownership-transfer RPC.
-- Authenticated `nearer-rooms` Edge Function.
+- Authenticated `nearer-rooms` Edge Function, including paid Premium Admin entitlement checks.
 - Existing Paystack webhook extended to process Rooms references without changing the existing GiftRush subscription branch.
 - Android Home entry, premium Rooms discovery screen, authenticated function client, directory/Places/organisation/live/events/opportunities/My Rooms reads, join, text messaging and cross-links to Chats/Share/Games.
 
@@ -32,7 +32,7 @@ Updated: 14 December 2026
 
 ## Quality gates still in progress
 
-- GitHub JVM/manifest tests and repository checks.
+- Android compile, JVM tests, manifest checks and instrumentation source compilation.
 - Fix any compile/test issues before merging.
 - Add more neighbourhoods/campuses and validated global state/province datasets.
 - Complete document upload UI and review console.
