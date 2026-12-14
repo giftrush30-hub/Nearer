@@ -1380,6 +1380,7 @@ class MainActivity : ComponentActivity() {
                         if (payloadId != null && transferGateway?.resume(payloadId) == true) outgoingTransferPaused = false
                     },
                     incomingTransferName = incomingTransferName,
+                    incomingTransferPayloadId = incomingTransferPayloadId,
                     incomingProgress = incomingProgress,
                     onOpenFile = ::openReceivedFile,
                     onForwardReceivedFile = ::forwardReceivedFile,
@@ -5653,6 +5654,7 @@ private fun NeaRerHome(
     onPauseOutgoingTransfer: () -> Unit,
     onResumeOutgoingTransfer: () -> Unit,
     incomingTransferName: String?,
+    incomingTransferPayloadId: Long?,
     incomingProgress: Float,
     onOpenFile: (ReceivedFile) -> Unit,
     onForwardReceivedFile: (ReceivedFile) -> Unit,
