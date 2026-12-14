@@ -28,6 +28,8 @@ Configure the official invite/release page independently with:
 
 All three values are empty by default. With no API endpoint, online account registration, login, chat, social feed, notifications and online media upload fail closed with a clear NeaRer message. Offline identity, nearby discovery, local chat history, and device-to-device sharing remain available.
 
+A required CI brand guard scans Android production sources, tests, and build configuration for legacy product identifiers and former destinations. Keep those references out of shipped Android code.
+
 The update manifest may still describe an app version without an APK URL. A download URL is accepted only when its HTTPS hostname exactly matches the configured NeaRer update host and its SHA-256 digest is valid. Do not weaken host validation or accept arbitrary download hosts.
 
 ## API contract
