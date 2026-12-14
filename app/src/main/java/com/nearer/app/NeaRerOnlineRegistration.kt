@@ -1,0 +1,178 @@
+package com.nearer.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+/** Uses NeaRer's configured registration service; no second account store is created. */
+internal object NeaRerRegistrationApi {
+    suspend fun register(
+        fullName: String,
+        username: String,
+        email: String,
+        phone: String,
+        country: String,
+        password: String,
+        termsAccepted: Boolean,
+        ageConfirmed: Boolean
+    ): JSONObject = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val body = JSONObject()
+            .put("fullName", fullName.trim())
+            .put("username", username.trim())
+            .put("email", email.trim())
+            .put("phone", phone.trim())
+            .put("country", country)
+            .put("password", password)
+            .put("role", "MEMBER")
+            .put("termsAccepted", termsAccepted)
+            .put("ageConfirmed", ageConfirmed)
+        require(NeaRerOnlineApi.isConfigured) {
+            "NeaRer account registration is not available yet. Nearby features remain available."
+        }
+        val response = NeaRerOnlineApi.requestRegistration(body)
+        response
+    }
+}
+
+@Composable
+internal fun NeaRerOnlineRegistrationDialog(
+    onDismiss: () -> Unit,
+    onRegistered: (NeaRerOnlineApi.OnlineAccount?, String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var fullName by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var country by remember { mutableStateOf("Nigeria") }
+    var termsAccepted by remember { mutableStateOf(false) }
+    var ageConfirmed by remember { mutableStateOf(false) }
+    var showPassword by remember { mutableStateOf(false) }
+    var showConfirmPassword by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Create your NeaRer account") },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Create your NeaRer online account. Your offline profile and Nearby features remain available independently.")
+                OutlinedTextField(fullName, { fullName = it.take(80) }, label = { Text("Full name") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    username, { username = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(30) },
+                    label = { Text("Username") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(email, { email = it.trim().take(254) }, label = { Text("Email address") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(phone, { phone = it.take(30) }, label = { Text("Phone / WhatsApp (optional)") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(country, { country = it.take(60) }, label = { Text("Country") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it.take(128) },
+                    label = { Text("Password (at least 10 characters)") },
+                    singleLine = true, enabled = !busy,
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { showPassword = !showPassword }, enabled = !busy) {
+                            Text(if (showPassword) "👁 Hide" else "👁 Show")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirmPassword, onValueChange = { confirmPassword = it.take(128) },
+                    label = { Text("Confirm password") },
+                    singleLine = true, enabled = !busy,
+                    visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { showConfirmPassword = !showConfirmPassword }, enabled = !busy) {
+                            Text(if (showConfirmPassword) "👁 Hide" else "👁 Show")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(termsAccepted, { termsAccepted = it }, enabled = !busy)
+                    Text("I accept the Terms of Service and Community Rules.")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(ageConfirmed, { ageConfirmed = it }, enabled = !busy)
+                    Text("I confirm I meet the age requirements.")
+                }
+                if (error.isNotBlank()) Text(error)
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy && fullName.trim().length >= 2 && username.length >= 3 &&
+                    email.contains("@") && password.length >= 10 && password == confirmPassword &&
+                    termsAccepted && ageConfirmed,
+                onClick = {
+                    val validUsername = Regex("^[a-zA-Z0-9_]{3,30}$").matches(username)
+                    if (!validUsername) {
+                        error = "Username must be 3–30 letters, numbers or underscores."
+                        return@Button
+                    }
+                    if (password != confirmPassword) {
+                        error = "Your passwords do not match."
+                        return@Button
+                    }
+                    busy = true
+                    error = ""
+                    scope.launch {
+                        try {
+                            val result = NeaRerRegistrationApi.register(
+                                fullName, username, email, phone, country, password,
+                                termsAccepted, ageConfirmed
+                            )
+                            val requiresVerification = result.optBoolean("requiresEmailVerification")
+                            if (requiresVerification) {
+                                onRegistered(null, "Account created. Check your email to verify it, then return to Log In.")
+                            } else {
+                                val account = NeaRerOnlineApi.login(email, password)
+                                onRegistered(account, "Your NeaRer account has been created and connected.")
+                            }
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Could not create your account. Please try again."
+                        } finally {
+                            busy = false
+                            password = ""
+                            confirmPassword = ""
+                        }
+                    }
+                }
+            ) { Text(if (busy) "Creating account…" else "Create account") }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (!busy) onDismiss() }, enabled = !busy) { Text("Cancel") }
+        }
+    )
+}
