@@ -248,7 +248,10 @@ internal fun NeaRerShareHub(
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            NeaRerNavigationIcon("share", modifier = Modifier.size(30.dp), active = true)
+                            Text("Share", color = ShareWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        }
                         Text("Share with people you have connected.", color = ShareMuted, fontSize = 12.sp, lineHeight = 17.sp)
                         Text("Nearby sharing works without mobile data.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
                         val connectionColor = if (connectedPeers.isNotEmpty()) ShareMint else ShareMuted
