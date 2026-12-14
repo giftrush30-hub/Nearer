@@ -159,15 +159,10 @@ internal fun NeaRerChatsSettingsDialog(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { profilePhotoPicker.launch(arrayOf("image/*")) },
+                                onClick = { showEditProfile = true },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                             ) { Text(if (profilePhotoPath == null) "Add photo" else "Change photo", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                            if (profilePhotoPath != null) {
-                                TextButton(onClick = { onSaveProfile(displayName, avatarId, null, true) }) {
-                                    Text("Remove", color = NeaRerPalette.Gold, fontSize = 10.sp)
-                                }
-                            }
                         }
                     }
                 }
@@ -235,7 +230,8 @@ internal fun NeaRerChatsSettingsDialog(
             },
             onDismiss = { showEditProfile = false }
         )
-    }}
+    }
+}
 
 @Composable
 private fun SettingsSectionTitle(title: String) {
