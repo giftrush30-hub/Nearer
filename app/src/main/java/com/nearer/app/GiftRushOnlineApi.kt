@@ -79,7 +79,9 @@ internal object GiftRushOnlineApi {
             val token = response.optString("token").trim()
             val refreshToken = response.optString("refreshToken").trim()
             val user = response.optJSONObject("user")
-            require(token.isNotBlank() && refreshToken.isNotBlank() && user != null) {
+            // The existing server guarantees an access token, but does not guarantee a refresh token.
+            // Keep sign-in compatible; refresh remains enabled when the server supplies one.
+            require(token.isNotBlank() && user != null) {
                 "NeaRer could not complete your secure account sign-in. Please try again."
             }
             val userId = user.optString("id").trim()
