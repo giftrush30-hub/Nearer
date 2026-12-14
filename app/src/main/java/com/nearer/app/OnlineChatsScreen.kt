@@ -548,7 +548,7 @@ internal fun OnlineChatsScreen(
                     ) {
                         Text("Choose another conversation. The message will be clearly labelled as forwarded.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                         conversations
-                            .filter { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId }
+                            .filter { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId && it.optString("groupTitle").isBlank() }
                             .take(40)
                             .forEach { destination ->
                                 val destinationId = destination.optString("id")
@@ -564,7 +564,7 @@ internal fun OnlineChatsScreen(
                                                 NeaRerOnlineApi.sendMessage(
                                                     accessToken,
                                                     destinationId,
-                                                    message = "Forwarded message from ${sourceMessage.sender}:\\n${sourceMessage.text}"
+                                                    message = "Forwarded message from ${sourceMessage.sender}:\n${sourceMessage.text}"
                                                 )
                                                 forwardingMessage = null
                                                 notice = "Message forwarded to $destinationName."
@@ -579,7 +579,7 @@ internal fun OnlineChatsScreen(
                                     Text(destinationName, color = NeaRerPalette.TextPrimary)
                                 }
                             }
-                        if (conversations.none { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId }) {
+                        if (conversations.none { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId && it.optString("groupTitle").isBlank() }) {
                             Text("Start another online conversation before forwarding.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                         }
                     }
