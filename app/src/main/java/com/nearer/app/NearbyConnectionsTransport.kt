@@ -92,6 +92,8 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         fun onIncomingHyperTransferOffer(id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer) {}
         /** Sender-side response to an exact transfer offer. */
         fun onHyperTransferOfferDecision(id: String, peerId: String, decision: HyperTransferTcpOfferCodec.Decision) {}
+        /** Remote profile metadata received only after the encrypted peer session authenticated. */
+        fun onNearbyProfileReceived(id: String, peerId: String, profile: NearbyProfileExchangeCodec.Response) {}
     }
 
     /** Convenience base for service-owned listeners that override only selected events. */
@@ -1934,6 +1936,29 @@ internal object IncomingFilePayloadPolicy {
     private fun handleHyperTransferControl(endpointId: String, controlBytes: ByteArray) {
         if (!authenticatedEndpoints.contains(endpointId)) return
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (NearbyProfileExchangeCodec.isRequest(controlBytes)) {
+            val request = runCatching { NearbyProfileExchangeCodec.decodeRequest(controlBytes) }.getOrNull() ?: return
+            if (NeaRerIdentity.normalize(peerId) == null) return
+            // Until explicit owner-controlled Nearby visibility preferences are available,
+            // share identity text only. Never expose a local photo by default.
+            val prefs = appContext.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+            val response = NearbyProfileExchangeCodec.Response(
+                requestId = request.requestId,
+                displayName = synchronized(names) { names[endpointId] }.orEmpty().ifBlank { localName },
+                avatarId = synchronized(names) { avatarIds[endpointId] }.orEmpty().ifBlank { "orbit" },
+                bio = prefs.getString("nearby_profile_bio", null)?.takeIf { it.isNotBlank() },
+                photoVisible = false,
+                photoSaveAllowed = false,
+                photoTransferId = null
+            )
+            runCatching { sendHyperTransferControl(endpointId, NearbyProfileExchangeCodec.encodeResponse(response)) }
+            return
+        }
+        if (NearbyProfileExchangeCodec.isResponse(controlBytes)) {
+            val response = runCatching { NearbyProfileExchangeCodec.decodeResponse(controlBytes) }.getOrNull() ?: return
+            if (NeaRerIdentity.normalize(peerId) != null) listener.onNearbyProfileReceived(endpointId, peerId, response)
+            return
+        }
         if (HyperTransferTcpOfferCodec.isOffer(controlBytes)) {
             val offer = runCatching { HyperTransferTcpOfferCodec.decodeOffer(controlBytes) }.getOrNull()
             if (offer == null || NeaRerIdentity.normalize(peerId) == null) {
@@ -1969,6 +1994,18 @@ internal object IncomingFilePayloadPolicy {
             }
             HyperTransferCompletionReceiptCodec.MAGIC -> handleHyperTransferCompletionReceipt(endpointId, controlBytes)
         }
+    }
+
+    /** Request a peer profile over the authenticated encrypted control channel. */
+    fun requestNearbyProfile(endpointId: String, requestId: String = UUID.randomUUID().toString().replace("-", "")): Boolean {
+        val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (!authenticatedEndpoints.contains(endpointId) ||
+            !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
+            NeaRerIdentity.normalize(peerId) == null) return false
+        return try {
+            sendHyperTransferControl(endpointId, NearbyProfileExchangeCodec.encodeRequest(NearbyProfileExchangeCodec.Request(requestId)))
+            true
+        } catch (_: Exception) { false }
     }
 
     /** Sends an offer only over the already authenticated and encrypted Nearby control channel. */
