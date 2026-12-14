@@ -975,9 +975,13 @@ internal fun FileCentreScreen(
         // Avoid one ContentResolver query per cached row during first paint.
         // Re-authorize each category once; stale URIs fall back to placeholders
         // and are corrected by the background catalogue refresh.
+        val cachedMediaCategories = setOf(
+            FileCentreCategory.PICTURES,
+            FileCentreCategory.VIDEOS,
+            FileCentreCategory.MUSIC
+        ).filter { AndroidFileCatalog.hasMediaAccess(context, it) }.toSet()
         val permittedCached = cachedCatalog.take(500).filter { item ->
-            item.category == FileCentreCategory.APPS ||
-                AndroidFileCatalog.hasMediaAccess(context, item.category)
+            item.category == FileCentreCategory.APPS || item.category in cachedMediaCategories
         }
         if (permittedCached.isNotEmpty()) {
             val cachedCategories = setOf(
