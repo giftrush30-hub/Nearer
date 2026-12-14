@@ -691,12 +691,14 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     var playing by remember(url) { mutableStateOf(false) }
     var loading by remember(url) { mutableStateOf(false) }
     var prepared by remember(url) { mutableStateOf(false) }
+    var playbackSpeed by remember(url) { mutableStateOf(1f) }
     DisposableEffect(url) {
         onDispose {
             runCatching { player?.release() }
             player = null
         }
     }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
     Button(
         onClick = {
             if (loading) {
@@ -706,7 +708,10 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                 playing = false
             } else if (player != null && prepared) {
                 runCatching {
-                    player?.start()
+                    player?.let { active ->
+                        active.playbackParams = active.playbackParams.setSpeed(playbackSpeed)
+                        active.start()
+                    }
                     playing = true
                 }.onFailure {
                     playing = false
@@ -720,6 +725,7 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                         setOnPreparedListener {
                             prepared = true
                             loading = false
+                            runCatching { it.playbackParams = it.playbackParams.setSpeed(playbackSpeed) }
                             it.start()
                             playing = true
                         }
@@ -750,9 +756,17 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
         shape = RoundedCornerShape(12.dp)
     ) {
         Text(
-            when { loading -> "Loading voice…"; playing -> "Pause voice note"; else -> "▶ Play voice note · ${durationSeconds}s" },
+            when { loading -> "Loading voice…"; playing -> "Pause voice note"; else -> "▶ Play · ${durationSeconds}s" },
             fontSize = 11.sp
         )
+    }
+    TextButton(
+        enabled = prepared && !loading,
+        onClick = {
+            playbackSpeed = when (playbackSpeed) { 1f -> 1.5f; 1.5f -> 2f; else -> 1f }
+            player?.let { active -> runCatching { active.playbackParams = active.playbackParams.setSpeed(playbackSpeed) } }
+        }
+    ) { Text("${playbackSpeed}x", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
