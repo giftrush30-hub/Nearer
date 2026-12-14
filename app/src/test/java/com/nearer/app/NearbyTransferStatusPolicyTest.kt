@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,16 @@ class NearbyTransferStatusPolicyTest {
     @Test fun recognizesActualHyperTransferReceiptCompletion() {
         assertTrue(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion("File sent to the nearby phone and verified: video.mp4"))
         assertTrue(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion("Verified and saved on the recipient's phone: video.mp4"))
+    }
+
+    @Test fun distinguishesTransportSentFromVerifiedSaved() {
+        val legacy = "File sent to the nearby phone: video.mp4"
+        assertTrue(NearbyTransferStatusPolicy.isTransportOnlyOutgoingCompletion(legacy))
+        assertFalse(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion(legacy))
+        val verified = "File sent to the nearby phone and verified: video.mp4"
+        assertFalse(NearbyTransferStatusPolicy.isTransportOnlyOutgoingCompletion(verified))
+        assertTrue(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion(verified))
+        assertEquals("video.mp4", NearbyTransferStatusPolicy.outgoingCompletionFileName(legacy))
     }
 
     @Test fun doesNotTreatProgressOrRetryAsCompletion() {
