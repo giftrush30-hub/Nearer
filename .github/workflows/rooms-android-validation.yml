@@ -35,6 +35,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
 
       - name: Compile Android app and run unit tests (no APK packaging)
-        run: ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --no-daemon
+        run: gradle --no-daemon --stacktrace :app:compileDebugKotlin :app:testDebugUnitTest
