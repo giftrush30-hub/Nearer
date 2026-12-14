@@ -178,6 +178,7 @@ internal fun PremiumChatsScreen(
     }
 
     var recipientMenuExpanded by remember { mutableStateOf(false) }
+    var showNearbyPeerProfile by remember { mutableStateOf(false) }
     var replyingTo by remember(selectedMeshRecipientId) { mutableStateOf<ChatMessage?>(null) }
     var editingMessage by remember(selectedMeshRecipientId) { mutableStateOf<ChatMessage?>(null) }
     var expandedMessageActions by remember { mutableStateOf<String?>(null) }
@@ -231,6 +232,15 @@ internal fun PremiumChatsScreen(
         ?: savedSelectedRecipient?.displayName
         ?: selectedMeshRecipientId?.let { "NeaRer ${it.takeLast(4)}" }
         ?: connectedDeviceName
+    if (showNearbyPeerProfile) {
+        NeaRerNearbyPeerProfileDialog(
+            displayName = activeName ?: "NeaRer member",
+            avatarId = activePeerAvatarId ?: "orbit",
+            identityId = selectedMeshRecipientId ?: connectedPeerStableId.orEmpty(),
+            connected = chatAvailable,
+            onDismiss = { showNearbyPeerProfile = false }
+        )
+    }
     val visibleMessages = selectedMeshRecipientId?.let { conversationId ->
         messages.filter { it.conversationId == conversationId }
     } ?: messages
@@ -286,6 +296,11 @@ internal fun PremiumChatsScreen(
             avatarId = activePeerAvatarId,
             subtitleColor = if (chatAvailable) NeaRerPalette.Mint else Muted,
             onBack = onBackToInbox,
+            onAvatarClick = {
+                if (!selectedMeshRecipientId.isNullOrBlank() || !connectedPeerStableId.isNullOrBlank()) {
+                    showNearbyPeerProfile = true
+                }
+            },
             trailingContent = {
                 Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(5.dp))
                 Box {
