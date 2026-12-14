@@ -151,6 +151,7 @@ internal fun NeaRerChatConversationHeader(
     avatarId: String? = null,
     subtitleColor: Color = NeaRerPalette.TextMuted,
     onBack: (() -> Unit)? = null,
+    onAvatarClick: (() -> Unit)? = null,
     trailingContent: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
@@ -170,7 +171,11 @@ internal fun NeaRerChatConversationHeader(
                 }
             }
         }
-        Box(modifier = Modifier.size(48.dp)) {
+        Box(
+            modifier = Modifier.size(48.dp).then(
+                if (onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick) else Modifier
+            )
+        ) {
             if (!avatarId.isNullOrBlank()) {
                 ChatsProfileAvatar(avatarId, null, Modifier.size(46.dp))
             } else {
