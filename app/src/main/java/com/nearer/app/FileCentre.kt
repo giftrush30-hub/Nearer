@@ -2074,14 +2074,24 @@ private fun FileCentreRow(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val appBitmap = remember(item.packageName) {
-                    item.packageName?.let { packageName ->
-                        AndroidFileCatalog.appIcon(context, packageName)?.let { drawable ->
-                            val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
-                            val canvas = android.graphics.Canvas(bitmap)
-                            drawable.setBounds(0, 0, 96, 96)
-                            drawable.draw(canvas)
-                            bitmap.asImageBitmap()
+                val appBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                    initialValue = null,
+                    item.packageName
+                ) {
+                    val packageName = item.packageName
+                    value = if (packageName == null) null else withContext(Dispatchers.IO) {
+                        fileCentreThumbnailSemaphore.withPermit {
+                            runCatching {
+                                AndroidFileCatalog.appIcon(context, packageName)?.let { drawable ->
+                                    val bitmap = android.graphics.Bitmap.createBitmap(
+                                        96, 96, android.graphics.Bitmap.Config.ARGB_8888
+                                    )
+                                    val canvas = android.graphics.Canvas(bitmap)
+                                    drawable.setBounds(0, 0, 96, 96)
+                                    drawable.draw(canvas)
+                                    bitmap.asImageBitmap()
+                                }
+                            }.getOrNull()
                         }
                     }
                 }
