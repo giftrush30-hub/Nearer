@@ -888,6 +888,8 @@ internal fun NeaRerShareHub(
             }
         }
                 }
+            }
+        }
 
         if (pendingApp != null) {
             Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFF173C3A), modifier = Modifier.fillMaxWidth()) {
