@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -112,7 +113,8 @@ internal fun NeaRerChatsSettingsDialog(
                                     Image(
                                         bitmap = profilePhotoBitmap!!,
                                         contentDescription = "Your profile photo",
-                                        modifier = Modifier.size(58.dp)
+                                        modifier = Modifier.size(58.dp),
+                                        contentScale = ContentScale.Crop
                                     )
                                 } else {
                                     NeaRerAvatarBadge(avatarId, Modifier.size(54.dp), animateMotion = false)
