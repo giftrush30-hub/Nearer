@@ -2,49 +2,105 @@
 
 **Project:** GiftRush (`pyajonhdhrmxcfrngqsx`)  
 **Database:** PostgreSQL 17  
-**Applied migrations:** `nearer_rooms_foundation_v1`, `nearer_rooms_private_data_separation`
+**Applied migrations:**
+- `20261214144914_nearer_rooms_foundation_v1`
+- `20261214145016_nearer_rooms_private_data_separation`
+- `20261214145340_nearer_rooms_entitlements_and_payment_ledger`
+- `20261214145354_nearer_rooms_payment_fulfilment_hardening`
 
 ## Additive database work
 
-The first migration added 18 Rooms tables without altering existing GiftRush tables or payment functions:
+The foundation added 18 Rooms tables, then four private data tables and two entitlement/product tables. All 24 new tables have RLS enabled. Existing GiftRush tables were not altered.
 
+Core tables:
 - `nearer_rooms`, `nearer_room_locations`, `nearer_room_memberships`, `nearer_room_messages`
 - `nearer_room_organisations`, `nearer_room_verification_documents`
 - `nearer_room_live_sessions`, `nearer_room_events`, `nearer_room_campaigns`
 - `nearer_room_payments`, `nearer_room_star_wallets`, `nearer_room_star_ledger`
 - `nearer_room_opportunities`, `nearer_room_reports`, `nearer_room_follows`
 - `nearer_room_saved_items`, `nearer_room_admin_invites`, `nearer_room_audit_events`
+- `nearer_room_products`, `nearer_room_entitlements`
 
-The location starter hierarchy is Nigeria → Lagos → 20 LGAs, with Ikotun nested under Alimosho. It is intentionally a starter seed; other states, countries, cities, neighbourhoods and campuses must be imported from validated datasets.
+Private server-only tables:
+- `nearer_room_organisation_private`
+- `nearer_room_campaign_private`
+- `nearer_room_live_session_private`
+- `nearer_room_verification_document_reviews`
 
-## Security verification
+## Location seed
 
-- RLS is enabled on every Rooms table.
-- Client grants are read-only. No direct client INSERT/UPDATE/DELETE policies were created.
-- Writes, room creation, joining, role changes, verification decisions, payment fulfilment, Stars and moderation actions must be exposed through authenticated server-side functions.
-- Private verification files and internal review notes are not public.
-- Payment, legal identity, promotion budget and live-provider identifiers are separated from public directory/session rows in the private-data migration.
-- Audit events have no client read policy.
-- The service role is reserved for trusted server-side functions; it must never be included in the Android app.
+The starter hierarchy is Nigeria → Lagos → 20 Lagos LGAs, with Ikotun nested under Alimosho. This is intentionally not represented as a complete Nigeria/world directory. Remaining Nigerian states/LGAs, other countries, cities, neighbourhoods and campuses must be imported from validated, source-tracked datasets.
 
-## Public/private data boundaries
+## Security boundaries
 
-The public directory contains only approved organisation identity fields. Legal name, owner identity, registration payment status and review notes are in `nearer_room_organisation_private`.
+- RLS is enabled on all 24 Rooms tables.
+- Client access is read-only. No direct client INSERT/UPDATE/DELETE policies exist.
+- The client cannot read internal audit events, legal organisation identity, private document paths/reviewer notes, campaign spend/owner records or live-provider room keys.
+- `nearer_room_products` is service-role only; prices and active flags are not client-controlled.
+- `nearer_room_entitlements` is readable only by the owning user.
+- Verification documents live in a private bucket and are accessed through short-lived signed upload links.
+- All writes, role changes, payment fulfilment, verification decisions and moderation are server-side.
+- The Supabase service-role key is never embedded in Android.
 
-Campaign placement and measured delivery are separate from campaign owner, budget and internal approval details in `nearer_room_campaign_private`.
+## Server functions deployed
 
-Public live-session state is separate from SFU provider keys, host identity and provider metadata in `nearer_room_live_session_private`.
+### `nearer-rooms` (JWT required, version 2)
 
-Verification document storage paths and reviewer notes are server-only. A future application-status API should return only safe status information to the applicant; it must not return storage paths or internal review notes.
+Implemented actions include:
+- Authenticated directory, location, organisation, live, event, opportunity and personal-room reads.
+- Free public join and leave.
+- Paid-entitlement-gated member room creation.
+- Text messages with membership checks and rate limiting.
+- Reports, moderator actions and admin invitations.
+- Organisation application and private verification-document upload-link generation.
+- Event and opportunity submission.
+- Promotion campaign application.
+- Server-priced Paystack payment initialization and transaction verification.
+- Explicit response that live-media tokens are unavailable until the SFU is configured.
 
-## Not yet implemented
+The function uses the existing Supabase user session and service role only server-side. It validates the caller before any service-role operation.
 
-- Edge Functions for create/join/leave room, room messaging, role/invite management, reports, verification workflow, payment initialize/verify/webhook fulfilment, Stars ledger, promotion campaigns and live-media token issuance.
-- Private Storage bucket and tightly scoped upload/signing workflow for verification documents.
-- Complete international/Nigerian location dataset.
-- Android Rooms API and connected UI.
-- LiveKit/SFU provider selection and load/cost tests.
+### Existing `giftrush-paystack-webhook` (version 5)
 
-## Payment integration guardrail
+The existing webhook now routes references found in `nearer_room_payments` through the Rooms completion RPC, while retaining the original GiftRush `payment_transactions` flow. It verifies Paystack's HMAC signature, re-verifies the transaction with Paystack, checks amount/currency/transaction ID and payment metadata, then invokes idempotent fulfilment. Existing GiftRush plan processing remains in place.
 
-The existing `giftrush-payment` Edge Function currently supports only `GENERAL_ACCESS`, `MARKETPLACE` and `SKILLS_SERVICES`, and calls `complete_giftrush_payment`. Do not reuse those plan keys for Rooms. Add explicit Rooms payment purposes and idempotent fulfilment without changing current GiftRush membership or marketplace billing. Paystack secret keys remain server-side.
+A second standalone signed Rooms webhook function was deployed during exploration but is not the configured endpoint; the existing configured GiftRush webhook is the one extended to handle both ledgers. Do not change the Paystack dashboard webhook URL.
+
+## Payment and pricing state
+
+The product catalogue contains starter product definitions for:
+- Single-room creation.
+- Multi-room creation.
+- Premium administration.
+- Official organisation registration.
+- Local and national promotion.
+- NeaRer Stars packs.
+
+All are deliberately `active=false` with zero price until the owner approves commercial pricing. No user can purchase these products or create a paid room until prices are configured and product activation is approved.
+
+`complete_nearer_room_payment` is a SECURITY DEFINER RPC with a fixed search path and execute permission restricted to `service_role`. It checks reference, user, provider transaction ID, amount and currency; it is idempotent. It fulfils room entitlements, official registration payment status, approved promotion payment and Stars ledger credits. Event ticket fulfilment and creator withdrawals remain disabled.
+
+## Android integration currently on the feature branch
+
+- Home now has a Rooms entry.
+- A premium navy/gold Rooms discovery screen connects to the authenticated Edge Function.
+- It presents Discover, Places, Churches, Organisations, Live, Events, Opportunities and My Rooms.
+- Public room join and text conversation actions are wired.
+- The room screen links back into existing Chats, Share and Games.
+- Room creation form is wired to the paid-entitlement gate.
+- Organisation application form is wired; document upload UI and verification admin console are still pending.
+- The screen clearly states that live voice/video is not connected yet; it does not fabricate live sessions or audience counts.
+- Online mode and an authenticated GiftRush session are required. Offline Nearby Chats/Share remain separate.
+- No media SDK dependency or APK build has been added.
+
+## Remaining work
+
+1. Add verified full Nigeria/world location data, including state/LGA/neighbourhood/campus hierarchy.
+2. Add private document upload UI, upload confirmation and staff verification/review console.
+3. Implement room profile/avatar display, presence, voice replies, reactions, pinned messages and complete moderation controls.
+4. Select and load-test a WebRTC SFU; LiveKit remains a candidate, not yet committed. Then implement low-data open audio.
+5. Add verified church/brand live video broadcasting, schedule, audience chat, optional Q&A and replay rights.
+6. Complete creator/admin dashboard, room transfer/recovery, promotion review, campaign analytics and ad labels.
+7. Configure prices only after owner approval; add Paystack callback/webhook reconciliation tests and creator payout capability review.
+8. Connect room share actions to actual Share payloads and game challenge invitations to Classic Ludo.
+9. Run JVM tests, lint review, RLS tests, payment idempotency tests and physical-device acceptance. No APK is built in this phase.
