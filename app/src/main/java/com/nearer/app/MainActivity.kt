@@ -79,7 +79,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -6141,7 +6140,7 @@ private fun NeaRerHome(
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().then(if (!MainContentScrollPolicy.shouldUseParentVerticalScroll(selectedTab)) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (selectedTab == "Chats") Modifier.imePadding() else Modifier).padding(horizontal = if (selectedTab == "Share" && shareSection == "Files") 0.dp else if (selectedTab == "Share") 2.dp else 20.dp, vertical = if (selectedTab == "Share" && shareSection == "Files") 0.dp else if (selectedTab == "Share") 8.dp else if (selectedTab == "Chats") 8.dp else 18.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().then(if (!MainContentScrollPolicy.shouldUseParentVerticalScroll(selectedTab)) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (selectedTab == "Chats") Modifier.imePadding() else Modifier).padding(horizontal = if (selectedTab == "Share" && shareSection == "Files") 0.dp else if (selectedTab == "Share") 2.dp else if (selectedTab == "Chats") 4.dp else 20.dp, vertical = if (selectedTab == "Share" && shareSection == "Files") 0.dp else if (selectedTab == "Share") 8.dp else if (selectedTab == "Chats") 8.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(if (selectedTab == "Share" && shareSection == "Files") 0.dp else if (selectedTab == "Chats") 8.dp else 16.dp)
             ) {
             if (selectedTab != "Chats" && !(selectedTab == "Share" && shareSection == "Files")) {
