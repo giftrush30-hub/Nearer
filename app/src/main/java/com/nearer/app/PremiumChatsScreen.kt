@@ -126,7 +126,12 @@ internal fun PremiumChatsScreen(
             onlineInboxRefreshKey = onlineInboxRefreshKey,
             onSelectOnlineConversation = onSelectOnlineConversation,
             onStartOnlineChat = onStartOnlineChat,
-            onFindNearby = onFindNearby
+            onFindNearby = onFindNearby,
+            readReceiptsEnabled = readReceiptsEnabled,
+            onReadReceiptsEnabledChange = onReadReceiptsEnabledChange,
+            contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+            onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
+            onRequestNotifications = onRequestNotifications
         )
         return
     }
@@ -627,7 +632,12 @@ private fun PremiumChatsInboxScreen(
     onlineInboxRefreshKey: Int,
     onSelectOnlineConversation: (String, String) -> Unit,
     onStartOnlineChat: () -> Unit,
-    onFindNearby: () -> Unit
+    onFindNearby: () -> Unit,
+    readReceiptsEnabled: Boolean,
+    onReadReceiptsEnabledChange: (Boolean) -> Unit,
+    contactIdentitySharingEnabled: Boolean,
+    onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
+    onRequestNotifications: () -> Unit
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -690,6 +700,7 @@ private fun PremiumChatsInboxScreen(
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
     var showContactRequests by remember { mutableStateOf(false) }
     var showNewChatMenu by remember { mutableStateOf(false) }
+    var showChatsSettings by remember { mutableStateOf(false) }
 
     // Inbox Back dismisses row actions first, then clears temporary search/filter state.
     BackHandler(enabled = expandedConversationActions != null || searchQuery.isNotBlank() || selectedFilter != "All") {
@@ -778,6 +789,9 @@ private fun PremiumChatsInboxScreen(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Chats", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showChatsSettings = true }) {
+                Text("⚙ Settings", color = NeaRerPalette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
             Box {
                 Surface(color = Color(0xFF26354C), shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable { showNewChatMenu = true }) {
@@ -791,6 +805,18 @@ private fun PremiumChatsInboxScreen(
                     }
                 }
             }
+        }
+
+        if (showChatsSettings) {
+            NeaRerChatsSettingsDialog(
+                onlineMode = onlineMode,
+                readReceiptsEnabled = readReceiptsEnabled,
+                onReadReceiptsEnabledChange = onReadReceiptsEnabledChange,
+                contactIdentitySharingEnabled = contactIdentitySharingEnabled,
+                onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
+                onRequestNotifications = onRequestNotifications,
+                onDismiss = { showChatsSettings = false }
+            )
         }
 
         if (contactRequests.isNotEmpty()) {
