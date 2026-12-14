@@ -64,7 +64,6 @@ internal fun PeopleScreen(
     connectedEndpointIds: Set<String>,
     nearbyDiscoverable: Boolean,
     onNearbyDiscoverableChange: (Boolean) -> Unit,
-    verifiedPeerPhoneNumbers: Map<String, String>,
     scanning: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
@@ -244,9 +243,6 @@ internal fun PeopleScreen(
                     it.peerId !in nearbyStableIds &&
                         (search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search.removePrefix("NR-"), true))
                 }.forEach { person ->
-                    val route = meshRecipients.firstOrNull {
-                        it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
-                    }
                     val endpoint = hybridPeerStableIds.entries.firstOrNull { (id, stable) ->
                         NeaRerIdentity.normalize(stable) == person.peerId && id in connectedEndpointIds
                     }?.key
