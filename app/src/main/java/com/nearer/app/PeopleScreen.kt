@@ -138,7 +138,7 @@ internal fun PeopleScreen(
                     modifier = Modifier.size(38.dp)
                 ) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(if (scanning) "⌁" else "⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
+                        NeaRerNavigationIcon("people", modifier = Modifier.size(22.dp), active = true)
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -178,7 +178,7 @@ internal fun PeopleScreen(
                 Text("${nearby.size} found", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
             }
             if (nearby.isEmpty()) {
-                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(19.dp), border = BorderStroke(1.dp, NeaRerPalette.Border), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         if (search.isNotBlank()) "No nearby match. Try another name or ID." else "People will appear here when their NeaRer profile is discoverable nearby.",
                         color = NeaRerPalette.TextMuted, fontSize = 11.sp, modifier = Modifier.padding(14.dp)
