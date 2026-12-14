@@ -213,6 +213,24 @@ internal fun NeaRerOnlineMemberProfileDialog(
                     onClick = { showFullPhoto = false },
                     modifier = Modifier.align(Alignment.TopEnd)
                 ) { Text("Close", color = Color.White) }
+                if (canSavePhoto) {
+                    Button(
+                        onClick = {
+                            val extension = when (photo?.mimeType?.substringBefore(";")?.lowercase()) {
+                                "image/png" -> "png"
+                                "image/webp" -> "webp"
+                                "image/gif" -> "gif"
+                                else -> "jpg"
+                            }
+                            savePicker.launch("NeaRer-" + username.ifBlank { "member" } + "-profile." + extension)
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeaRerPalette.Gold,
+                            contentColor = NeaRerPalette.Midnight
+                        )
+                    ) { Text("Save photo to phone", fontWeight = FontWeight.Bold) }
+                }
             }
         }
     }
