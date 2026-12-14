@@ -16,6 +16,10 @@
 - `20261214151945_nearer_rooms_founder_verification_and_official_room_activation`
 - `20261214152715_nearer_rooms_seed_curated_lagos_neighbourhoods`
 
+## Feature-branch migration pending release
+
+- `20261214162000_nearer_rooms_atomic_member_room_creation.sql` adds a service-role-only, SECURITY INVOKER RPC. It serializes concurrent room-creation requests per owner, checks the configured entitlement allowance inside the transaction, and creates the room and OWNER membership atomically. This migration is committed to the feature branch but has **not** been applied to production.
+
 ## Additive database work
 
 The foundation added 18 Rooms tables, then four private data tables and two entitlement/product tables. All 24 new tables have RLS enabled. Existing GiftRush tables were not altered.
@@ -114,7 +118,7 @@ The payment completion RPC is service-role only, idempotent and validates refere
 - Discover, Places, Churches, Organisations, My Organisations, Live, Events, Opportunities, My Rooms and founder-only Verification Desk.
 - Places supports hierarchical navigation and direct global location search.
 - Public join, text messaging and cross-links to Chats, Share and Games.
-- Paid room creation form includes category, audience scope and required location selection for local/state/country rooms. The authenticated create_room endpoint validates the selected location's actual hierarchy level and active paid entitlement allowance; a Deno policy module has regression tests for single/multi-room limits and location-scope matching.
+- Paid room creation form includes category, audience scope and required location selection for local/state/country rooms. The authenticated create_room endpoint validates the selected location's actual hierarchy level and active paid entitlement allowance, then delegates room insertion and OWNER membership to the atomic room-creation RPC. A Deno policy module has regression tests for single/multi-room limits and location-scope matching.
 - Organisation application captures public/legal details and supports private PDF/JPG/PNG document upload, status tracking and a founder-only review desk.
 - Official organisation room activation is server-side and only occurs after approved documents and verified registration payment.
 - Live voice/video is not connected yet; UI does not fabricate live sessions or audience counts.
