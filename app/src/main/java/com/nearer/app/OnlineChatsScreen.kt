@@ -48,6 +48,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -117,6 +118,17 @@ internal fun OnlineChatsScreen(
         } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
+    }
+
+    // Search as the member types; no separate Search button or extra step.
+    LaunchedEffect(searchText, selectedConversationId, token) {
+        val query = searchText.trim()
+        if (query.isBlank() || selectedConversationId != null || token.isNullOrBlank()) {
+            contacts = emptyList()
+            return@LaunchedEffect
+        }
+        delay(350L)
+        loadContacts(query)
     }
 
     suspend fun loadMessages(conversationId: String): Boolean {
@@ -358,21 +370,15 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
-            Text("Start a chat", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it.take(80) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    placeholder = { Text("Search by name") }
-                )
-                Button(
-                    onClick = { scope.launch { busy = true; loadContacts(searchText); busy = false } },
-                    enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Search") }
-            }
+            Text(if (searchText.isBlank()) "Find someone" else "People", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it.take(80) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Search people by name") },
+                leadingIcon = { Text("⌕", color = NeaRerPalette.TextMuted, fontSize = 20.sp) }
+            )
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
                 val name = person.optString("fullName").ifBlank { person.optString("username", "NeaRer member") }
