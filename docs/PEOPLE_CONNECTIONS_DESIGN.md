@@ -59,7 +59,7 @@ The app already has authenticated Nearby Connections, a local chat identity mode
 1. Remove the global online People search and its automatic query-on-keystroke behavior.
 2. Make nearby search restart-safe and keep local search filtering separate from radio discovery.
 3. Make saved people a durable list with stable-ID Chat access and connection-gated Share/Games actions.
-4. Add explicit, privacy-reviewed phone-contact matching and exact NeaRer ID resolution only after the relevant backend/API contract and Android permission flow are implemented.
+4. Add local, opt-in contact matching against mutually disclosed phone numbers from currently connected peers; keep exact NeaRer ID filtering local to nearby and saved people.
 5. Add instrumentation/unit coverage for search re-entry, saved identity continuity, navigation target identity, and permission/error states.
 6. Verify with two physical Android phones: discover, authenticate, save, disconnect, reopen the local chat, reconnect, share, and invite to Ludo. CI success alone is not device acceptance.
 
