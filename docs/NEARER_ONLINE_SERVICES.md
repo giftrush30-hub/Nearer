@@ -1,40 +1,27 @@
 # NeaRer Online Services
 
-## Product boundary
+## Product identity and existing backend
 
-NeaRer is the only product identity presented by the Android app. Online accounts, messaging, notifications, media upload and social features must use a NeaRer-controlled HTTPS service endpoint. The app must never display another product name or send members to another product's website.
+NeaRer is the only product identity presented to members. The Android app must not display the previous product name, old branding, or an old website link.
 
-## Endpoint configuration
+**Do not remove or replace the existing online backend just to complete the rebrand.** The Android app continues using the existing authenticated service and its connected Supabase project for online accounts, chats, notifications, social features and media upload. The backend hostname is an internal transport setting; it must never be shown as a member-facing website or invitation link.
 
-The Android client has no hard-coded production website or download host.
+The current API base is supplied through the root Gradle property `nearerApiBaseUrl`. Keep it configured for production and do not default it to an empty string. If the backend is ever migrated, first deploy and verify the replacement against the same member accounts, chat data, storage and authorization rules; only then change this setting.
 
-Configure the API endpoint at build time with:
+## Separate public destinations
 
-```bash
-./gradlew :app:assembleDebug -PnearerApiBaseUrl=https://<your-nearer-api-host>
-```
+Update downloads and member-facing release/invitation links are separate from the API transport host. They may remain unconfigured until a NeaRer-controlled destination is ready. Never expose the internal API hostname as an app download or website link.
 
-Configure the update-download hostname independently with:
+Configure these independently when ready:
 
 ```bash
 ./gradlew :app:assembleDebug -PnearerUpdateDownloadHost=<your-nearer-download-host>
-```
-
-Configure the official invite/release page independently with:
-
-```bash
 ./gradlew :app:assembleDebug -PnearerReleasesUrl=https://<your-nearer-release-page>
 ```
 
-All three values are empty by default. With no API endpoint, online account registration, login, chat, social feed, notifications and online media upload fail closed with a clear NeaRer message. Offline identity, nearby discovery, local chat history, and device-to-device sharing remain available.
-
-A required CI brand guard scans Android production sources, tests, and build configuration for legacy product identifiers and former destinations. Keep those references out of shipped Android code.
-
-The update manifest may still describe an app version without an APK URL. A download URL is accepted only when its HTTPS hostname exactly matches the configured NeaRer update host and its SHA-256 digest is valid. Do not weaken host validation or accept arbitrary download hosts.
-
 ## API contract
 
-The configured service owns these authenticated routes:
+The configured existing service owns these authenticated routes:
 
 - `POST /api/auth/register`
 - `POST /api/auth/login`
@@ -47,7 +34,7 @@ The configured service owns these authenticated routes:
 - `GET /api/notifications`
 - `GET /api/social/feed`
 
-Additional routes are declared by the Android online client. The service must authenticate every member request, authorize conversation membership, rate-limit identity and recovery routes, and return only the fields required by NeaRer.
+Additional routes are declared by the Android online client. Preserve the existing service contract unless a tested, backward-compatible migration is approved. The service must authenticate every member request, authorize conversation membership, rate-limit identity and recovery routes, and return only the fields required by NeaRer.
 
 ## Media security
 
@@ -75,11 +62,8 @@ Additional routes are declared by the Android online client. The service must au
 
 ## Release gate
 
-Before enabling online features in a production build:
-
-1. Deploy and security-review the NeaRer API service.
-2. Configure the HTTPS API host and update-download host using protected build configuration.
-3. Verify authentication, session rotation, authorization, rate limits, and RLS against the connected production database.
-4. Verify private media upload and playback with real accounts.
-5. Run Android unit tests and device acceptance tests on supported Android versions.
-6. Confirm the app, Play listing, update flow, password recovery and all links display only NeaRer branding and NeaRer-controlled destinations.
+1. Keep the existing API and Supabase project connected during the rebrand.
+2. Verify authentication, session rotation, authorization, rate limits, and RLS against the connected production database.
+3. Verify private media upload and playback with real accounts.
+4. Run Android unit tests and device acceptance tests on supported Android versions.
+5. Confirm the app, Play listing, password recovery and member-facing links display only NeaRer branding.
