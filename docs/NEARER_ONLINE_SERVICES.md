@@ -20,7 +20,13 @@ Configure the update-download hostname independently with:
 ./gradlew :app:assembleDebug -PnearerUpdateDownloadHost=<your-nearer-download-host>
 ```
 
-Both values are empty by default. With no API endpoint, online account registration, login, chat, social feed, notifications and online media upload fail closed with a clear NeaRer message. Offline identity, nearby discovery, local chat history, and device-to-device sharing remain available.
+Configure the official invite/release page independently with:
+
+```bash
+./gradlew :app:assembleDebug -PnearerReleasesUrl=https://<your-nearer-release-page>
+```
+
+All three values are empty by default. With no API endpoint, online account registration, login, chat, social feed, notifications and online media upload fail closed with a clear NeaRer message. Offline identity, nearby discovery, local chat history, and device-to-device sharing remain available.
 
 The update manifest may still describe an app version without an APK URL. A download URL is accepted only when its HTTPS hostname exactly matches the configured NeaRer update host and its SHA-256 digest is valid. Do not weaken host validation or accept arbitrary download hosts.
 
