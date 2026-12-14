@@ -63,63 +63,51 @@ internal fun NeaRerHomeScreen(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
-        Surface(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            color = NeaRerPalette.Panel,
-            shape = RoundedCornerShape(25.dp),
-            border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.24f))
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            Row(
+            Box(
                 modifier = Modifier
+                    .size(58.dp)
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFF263F60), NeaRerPalette.RaisedPanel, NeaRerPalette.Panel)
-                        )
+                            listOf(
+                                NeaRerPalette.Gold.copy(alpha = 0.85f),
+                                NeaRerPalette.RaisedPanel
+                            )
+                        ),
+                        CircleShape
                     )
-                    .padding(horizontal = 18.dp, vertical = 19.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(3.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Text(
-                        "YOUR NEARER",
-                        color = NeaRerPalette.Gold,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.5.sp
-                    )
-                    Text(
-                        "Good to see you, $firstName",
-                        color = NeaRerPalette.TextPrimary,
-                        fontSize = 23.sp,
-                        lineHeight = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "Your world, closer.",
-                        color = NeaRerPalette.TextMuted,
-                        style = NeaRerTypography.Supporting
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(66.dp)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(NeaRerPalette.Gold, NeaRerPalette.RaisedPanel)
-                            ),
-                            CircleShape
-                        )
-                        .padding(3.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    NeaRerAvatarBadge(avatarId, Modifier.size(60.dp), animateMotion = true)
-                }
+                NeaRerAvatarBadge(avatarId, Modifier.size(52.dp), animateMotion = true)
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    "YOUR NEARER",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+                Text(
+                    "Good to see you, $firstName",
+                    color = NeaRerPalette.TextPrimary,
+                    style = NeaRerTypography.Display,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "What do you want to do?",
+                    color = NeaRerPalette.TextMuted,
+                    style = NeaRerTypography.Supporting
+                )
             }
         }
 
@@ -129,7 +117,7 @@ internal fun NeaRerHomeScreen(
         )
 
         if (onlineMode) {
-            GiftRushOnlineAccountCard(onlineMode = true)
+            NeaRerOnlineAccountCard(onlineMode = true)
         }
 
         Row(
@@ -163,24 +151,23 @@ internal fun NeaRerHomeScreen(
                 .fillMaxWidth()
                 .clickable { onOpen("People") },
             color = NeaRerPalette.Panel,
-            shape = RoundedCornerShape(21.dp),
-            border = BorderStroke(1.dp, Color(0xFF55D6A6).copy(alpha = 0.22f))
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, NeaRerPalette.Border)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Surface(
-                    modifier = Modifier.size(48.dp),
-                    color = Color(0xFF55D6A6).copy(alpha = 0.13f),
-                    shape = RoundedCornerShape(15.dp),
-                    border = BorderStroke(1.dp, Color(0xFF55D6A6).copy(alpha = 0.28f))
+                    modifier = Modifier.size(40.dp),
+                    color = NeaRerPalette.RaisedPanel,
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         NeaRerNavigationIcon(
                             destinationId = "people",
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(25.dp),
                             active = true
                         )
                     }
@@ -221,32 +208,18 @@ private fun HomeActionTile(
             .height(112.dp)
             .clickable(onClick = onClick),
         color = NeaRerPalette.Panel,
-        shape = RoundedCornerShape(21.dp),
+        shape = RoundedCornerShape(19.dp),
         border = BorderStroke(1.dp, NeaRerPalette.Border)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            val accent = when (destinationId) {
-                "chats" -> Color(0xFF55A7FF)
-                "share" -> Color(0xFF42D6C5)
-                else -> NeaRerPalette.Gold
-            }
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(15.dp),
-                color = accent.copy(alpha = 0.13f),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    NeaRerNavigationIcon(
-                        destinationId = destinationId,
-                        modifier = Modifier.size(27.dp),
-                        active = true
-                    )
-                }
-            }
+            NeaRerNavigationIcon(
+                destinationId = destinationId,
+                modifier = Modifier.size(27.dp),
+                active = true
+            )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     title,
@@ -287,20 +260,15 @@ private fun HomeWideActionTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            val accent = when (destinationId) {
-                "games" -> Color(0xFFB69AFF)
-                else -> NeaRerPalette.Mint
-            }
             Surface(
-                modifier = Modifier.size(50.dp),
-                color = accent.copy(alpha = 0.13f),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+                modifier = Modifier.size(43.dp),
+                color = NeaRerPalette.RaisedPanel,
+                shape = RoundedCornerShape(13.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     NeaRerNavigationIcon(
                         destinationId = destinationId,
-                        modifier = Modifier.size(29.dp),
+                        modifier = Modifier.size(26.dp),
                         active = true
                     )
                 }

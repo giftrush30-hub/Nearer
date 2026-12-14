@@ -17,7 +17,7 @@ internal data class NeaRerOnlineSession(
 )
 
 /**
- * Stores the optional GiftRush session encrypted with an Android Keystore AES key.
+ * Stores the optional NeaRer online account session encrypted with an Android Keystore AES key.
  * Passwords are never persisted. Both rotating session tokens remain encrypted
  * together so an interrupted refresh cannot leave mismatched token pairs.
  */
@@ -41,7 +41,7 @@ internal class NeaRerOnlineSessionStore(context: Context) {
                 .putString(KEY_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
                 .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
                 .commit()
-        ) { "Could not save the encrypted GiftRush session." }
+        ) { "Could not save the encrypted NeaRer online account session." }
     }
 
     fun readSession(): NeaRerOnlineSession? {
@@ -94,7 +94,7 @@ internal class NeaRerOnlineSessionStore(context: Context) {
 
     private companion object {
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "nearer.giftrush.online.session.v1"
+        const val KEY_ALIAS = "nearer.online.session.v2"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val KEY_CIPHERTEXT = "token_ciphertext"
         const val KEY_IV = "token_iv"

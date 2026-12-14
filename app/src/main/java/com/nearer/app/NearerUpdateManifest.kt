@@ -17,9 +17,10 @@ internal data class NearerUpdateManifest(
     fun hasVerifiedDownload(): Boolean = downloadUrl != null && apkSha256 != null
 
     companion object {
-        private const val TRUSTED_DOWNLOAD_HOST = "giftrushglobal.vercel.app"
-
-        fun parse(json: String): NearerUpdateManifest {
+        fun parse(
+            json: String,
+            trustedDownloadHost: String = BuildConfig.NEARER_UPDATE_DOWNLOAD_HOST.trim()
+        ): NearerUpdateManifest {
             val root = JSONObject(json)
             require(root.optString("product") == "NeaRer") { "Unexpected product" }
             require(root.optString("channel") == "stable") { "Unsupported update channel" }
@@ -36,7 +37,7 @@ internal data class NearerUpdateManifest(
                 val uri = runCatching { URI(url) }
                     .getOrElse { throw IllegalArgumentException("Invalid APK URL") }
                 require(uri.scheme.equals("https", true)) { "APK URL must use HTTPS" }
-                require(uri.host.equals(TRUSTED_DOWNLOAD_HOST, true)) { "APK host is not trusted" }
+                require(trustedDownloadHost.isNotBlank() && uri.host.equals(trustedDownloadHost, true)) { "APK host is not trusted" }
                 require(uri.userInfo == null && uri.port == -1) { "Unsupported APK URL authority" }
                 require(uri.path.endsWith(".apk", true)) { "Download must be an APK" }
                 require(uri.rawQuery == null && uri.rawFragment == null) { "APK URL must not contain query or fragment" }

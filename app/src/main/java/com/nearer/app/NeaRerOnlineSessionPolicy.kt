@@ -1,6 +1,6 @@
 package com.nearer.app
 
-internal object GiftRushOnlineSessionPolicy {
+internal object NeaRerOnlineSessionPolicy {
     fun shouldAttemptRefresh(
         statusCode: Int?,
         hasBearerToken: Boolean,

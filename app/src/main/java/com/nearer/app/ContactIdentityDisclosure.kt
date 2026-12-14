@@ -54,10 +54,8 @@ internal object ContactIdentityDisclosureCodec {
     }
 
     /** Strict digit-only comparison avoids risky fuzzy/name-based contact matches. */
-    fun normalizePhoneNumber(raw: String?): String? {
-        val digits = raw.orEmpty().filter { it in '0'..'9' }
-        return digits.takeIf { it.length in 7..15 }
-    }
+    fun normalizePhoneNumber(raw: String?): String? =
+        NearbyContactMatcher.normalizePhoneNumber(raw)
 
     /** Returns an identity only when exactly one peer matches this local contact. */
     fun findMatchingPeerId(contactNumber: String?, verifiedPeerPhones: Map<String, String>): String? {

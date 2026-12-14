@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Composable
-internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
+internal fun NeaRerOnlineAccountCard(onlineMode: Boolean) {
     val context = LocalContext.current
     val sessionStore = remember(context) { NeaRerOnlineSessionStore(context) }
     val scope = rememberCoroutineScope()
@@ -63,7 +63,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     suspend fun refreshNotifications() {
         val activeToken = token ?: return
         try {
-            val response = GiftRushOnlineApi.getNotifications(activeToken, page = 1, limit = 20)
+            val response = NeaRerOnlineApi.getNotifications(activeToken, page = 1, limit = 20)
             val rows = response.optJSONArray("notifications")
             notifications = buildList {
                 if (rows != null) for (index in 0 until rows.length()) rows.optJSONObject(index)?.let(::add)
@@ -82,7 +82,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
         }
         busy = true
         try {
-            val response = GiftRushOnlineApi.getMyAccount(token!!)
+            val response = NeaRerOnlineApi.getMyAccount(token!!)
             val user = response.optJSONObject("user")
             accountLabel = user?.optString("username")
                 ?.takeIf { !it.isNullOrBlank() }
@@ -91,7 +91,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             notice = "Your account is ready for NeaRer online services."
             refreshNotifications()
         } catch (error: Exception) {
-            val status = (error as? GiftRushOnlineException)?.statusCode
+            val status = (error as? NeaRerOnlineException)?.statusCode
             if (status == 401 || status == 403) {
                 sessionStore.clear()
                 token = null
@@ -131,6 +131,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             Text(
                 when {
                     !onlineMode -> "Optional. Switch to Online when you want to connect your online account and use internet-powered services."
+                    !NeaRerOnlineApi.isConfigured -> "Online account features are being prepared for NeaRer. Nearby chats and sharing continue to work."
                     token.isNullOrBlank() -> "Use your existing account login to access supported online services. Your NeaRer local profile remains separate."
                     else -> "Your account session is stored securely on this phone. Your nearby chats and files are not uploaded automatically."
                 },
@@ -138,7 +139,15 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
-            if (onlineMode && token.isNullOrBlank() && !hasValidatedInternet(context)) {
+            if (onlineMode && !NeaRerOnlineApi.isConfigured) {
+                Text(
+                    "Online account connection will appear when NeaRer’s secure service is ready. Your offline features are unaffected.",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+            }
+            if (onlineMode && token.isNullOrBlank() && NeaRerOnlineApi.isConfigured && !hasValidatedInternet(context)) {
                 Text(
                     "Turn on mobile data or connect to Wi-Fi for online services. Nearby chats and sharing still work locally.",
                     color = NeaRerPalette.Gold,
@@ -162,7 +171,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
             }
             if (onlineMode) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (token.isNullOrBlank()) {
+                    if (token.isNullOrBlank() && NeaRerOnlineApi.isConfigured) {
                         Button(
                             onClick = {
                                 notice = ""
@@ -212,7 +221,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                                     if (id.isNotBlank()) scope.launch {
                                         busy = true
                                         try {
-                                            GiftRushOnlineApi.markNotificationRead(token.orEmpty(), id)
+                                            NeaRerOnlineApi.markNotificationRead(token.orEmpty(), id)
                                             refreshNotifications()
                                         } catch (error: Exception) {
                                             notice = error.message ?: "Could not update this notification."
@@ -240,7 +249,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         scope.launch {
                             busy = true
                             try {
-                                GiftRushOnlineApi.markAllNotificationsRead(token.orEmpty())
+                                NeaRerOnlineApi.markAllNotificationsRead(token.orEmpty())
                                 refreshNotifications()
                             } catch (error: Exception) {
                                 notice = error.message ?: "Could not mark notifications as read."
@@ -312,7 +321,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                         notice = ""
                         scope.launch {
                             try {
-                                val account = GiftRushOnlineApi.login(identity, password)
+                                val account = NeaRerOnlineApi.login(identity, password)
                                 withContext(Dispatchers.IO) {
                                     sessionStore.saveSession(account.accessToken, account.refreshToken)
                                 }
@@ -347,7 +356,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
     }
 
     if (showRegistration) {
-        GiftRushOnlineRegistrationDialog(
+        NeaRerOnlineRegistrationDialog(
             onDismiss = { showRegistration = false },
             onRegistered = { account, message ->
                 showRegistration = false
@@ -400,7 +409,7 @@ internal fun GiftRushOnlineAccountCard(onlineMode: Boolean) {
                             busy = true
                             notice = ""
                             try {
-                                notice = GiftRushOnlineApi.requestPasswordReset(recoveryEmail)
+                                notice = NeaRerOnlineApi.requestPasswordReset(recoveryEmail)
                                 showRecovery = false
                                 showLogin = true
                             } catch (error: Exception) {
