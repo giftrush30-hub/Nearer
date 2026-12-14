@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canCreateMemberRoom, getRoomCreationAllowance, isValidRoomName } from "./room-creation-policy.ts";
+import { canCreateMemberRoom, getRoomCreationAllowance, isRoomLocationLevelValid, isValidRoomName } from "./room-creation-policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -355,6 +355,9 @@ Deno.serve(async (req: Request) => {
           .select("id,level,is_active").eq("id",locationId).maybeSingle();
         if (locationError) throw locationError;
         if (!location?.is_active) return json({ error:"ROOM_LOCATION_NOT_FOUND" },404);
+        if (!isRoomLocationLevelValid(audienceScope,location.level)) {
+          return json({ error:"ROOM_LOCATION_SCOPE_MISMATCH",message:"Choose a location that matches the selected audience level." },400);
+        }
       }
 
       const entitlements = await activeEntitlement(user.id);
