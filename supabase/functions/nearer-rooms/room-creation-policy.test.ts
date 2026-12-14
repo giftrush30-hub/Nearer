@@ -1,5 +1,6 @@
 import {
   canCreateMemberRoom,
+  canSendRoomMessage,
   getRoomCreationAllowance,
   isValidRoomName,
   isRoomLocationLevelValid,
@@ -58,4 +59,11 @@ Deno.test("local room scopes must match a real catalogue location level", () => 
   if (isRoomLocationLevelValid("STATE", "LGA")) throw new Error("LGA accepted as state");
   if (isRoomLocationLevelValid("CITY", "COUNTRY")) throw new Error("country accepted as city");
   if (!isRoomLocationLevelValid("GLOBAL", "COUNTRY")) throw new Error("global scope should not constrain optional location levels");
+});
+
+Deno.test("muted members can read but cannot send room messages", () => {
+  if (!canSendRoomMessage("ACTIVE")) throw new Error("active member should be able to send");
+  for (const status of ["MUTED", "BANNED", "LEFT", "PENDING", "", null, undefined]) {
+    if (canSendRoomMessage(status)) throw new Error("non-active member was allowed to send: " + status);
+  }
 });
