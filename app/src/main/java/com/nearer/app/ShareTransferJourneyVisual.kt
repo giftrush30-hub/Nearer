@@ -34,6 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import android.util.Size
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -72,21 +74,27 @@ internal fun ShareTransferJourneyVisual(
         value = withContext(Dispatchers.IO) {
             previewUri?.let { uri ->
                 runCatching {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream, null, bounds)
-                    }
-                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                        null
-                    } else {
-                        var sampleSize = 1
-                        while (bounds.outWidth / sampleSize > 144 || bounds.outHeight / sampleSize > 144) {
-                            sampleSize *= 2
-                        }
-                        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        context.contentResolver.loadThumbnail(uri, Size(144, 144), null).asImageBitmap()
+                    } else if (context.contentResolver.getType(uri).orEmpty().startsWith("image/")) {
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         context.contentResolver.openInputStream(uri)?.use { stream ->
-                            BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
+                            BitmapFactory.decodeStream(stream, null, bounds)
                         }
+                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                            null
+                        } else {
+                            var sampleSize = 1
+                            while (bounds.outWidth / sampleSize > 144 || bounds.outHeight / sampleSize > 144) {
+                                sampleSize *= 2
+                            }
+                            val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                            context.contentResolver.openInputStream(uri)?.use { stream ->
+                                BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
+                            }
+                        }
+                    } else {
+                        null
                     }
                 }.getOrNull()
             }
