@@ -78,6 +78,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -87,6 +89,8 @@ import java.util.zip.ZipOutputStream
  * API; older Android versions decode image files with sampling so a large camera
  * photo is never fully decoded just to fill a small grid tile.
  */
+private val fileCentreThumbnailSemaphore = Semaphore(3)
+
 private val fileCentreThumbnailCache = object : LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(6 * 1024) {
     override fun sizeOf(key: String, value: androidx.compose.ui.graphics.ImageBitmap): Int =
         (value.width * value.height * 4 / 1024).coerceAtLeast(1)
@@ -1734,7 +1738,8 @@ private fun FileCentreTile(
                     item.packageName
                 ) {
                     value = withContext(Dispatchers.IO) {
-                        runCatching {
+                        fileCentreThumbnailSemaphore.withPermit {
+                            runCatching {
                             val icon = AndroidFileCatalog.appIcon(context, item.packageName)
                             if (icon == null) null else {
                                 val bmp = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
@@ -1744,6 +1749,7 @@ private fun FileCentreTile(
                                 bmp.asImageBitmap()
                             }
                         }.getOrNull()
+                        }
                     }
                 }
                 if (bitmap != null) {
@@ -1767,7 +1773,9 @@ private fun FileCentreTile(
                 ) {
                     if (value == null) {
                         value = withContext(Dispatchers.IO) {
-                            loadFileCentreThumbnail(context, item)
+                            fileCentreThumbnailSemaphore.withPermit {
+                                loadFileCentreThumbnail(context, item)
+                            }
                         }
                     }
                 }
