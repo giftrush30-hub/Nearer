@@ -60,6 +60,18 @@ android {
         }
     }
 
+    buildTypes {
+        getByName("release") {
+            // Let R8 remove unreachable code and optimize bytecode for release APKs.
+            // Resource shrinking is enabled only together with code shrinking.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt")
+            )
+        }
+    }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
