@@ -332,28 +332,29 @@ internal object AndroidFileCatalog {
                     failed.add(category)
                     return@forEach
                 }
-                cursor.use {
-                    val idColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-                    val nameColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-                    val sizeColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-                    val dateColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
-                    val mimeColumn = it.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                cursor.use { mediaCursor ->
+                    val idColumn = mediaCursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                    val nameColumn = mediaCursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                    val sizeColumn = mediaCursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                    val dateColumn = mediaCursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                    val mimeColumn = mediaCursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
                     var rowsRead = 0
                     if (pageSize != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-                        repeat(offset.coerceAtLeast(0)) {
-                            if (!it.moveToNext()) return@repeat
+                        var skipped = 0
+                        while (skipped < offset.coerceAtLeast(0) && mediaCursor.moveToNext()) {
+                            skipped++
                         }
                     }
-                    while (it.moveToNext() && (pageSize == null || rowsRead < pageSize)) {
+                    while (mediaCursor.moveToNext() && (pageSize == null || rowsRead < pageSize)) {
                         rowsRead++
-                        val mediaId = it.getLong(idColumn)
-                        val name = it.getString(nameColumn) ?: "Unnamed file"
+                        val mediaId = mediaCursor.getLong(idColumn)
+                        val name = mediaCursor.getString(nameColumn) ?: "Unnamed file"
                         val uri = ContentUris.withAppendedId(collection, mediaId)
                         result += FileCentreItem(
                             id = uri.toString(), name = name, category = category, uri = uri,
-                            sizeBytes = it.getLong(sizeColumn).coerceAtLeast(0L),
-                            modifiedSeconds = it.getLong(dateColumn).coerceAtLeast(0L),
-                            mimeType = if (mimeColumn >= 0) it.getString(mimeColumn) else null
+                            sizeBytes = mediaCursor.getLong(sizeColumn).coerceAtLeast(0L),
+                            modifiedSeconds = mediaCursor.getLong(dateColumn).coerceAtLeast(0L),
+                            mimeType = if (mimeColumn >= 0) mediaCursor.getString(mimeColumn) else null
                         )
                     }
                     if (pageSize != null) {
