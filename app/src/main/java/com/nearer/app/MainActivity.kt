@@ -381,7 +381,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     val authenticatedPeerId = messagingGateway?.stableIdentityForEndpoint(id).orEmpty()
                     if (authenticatedPeerId != peerId || NeaRerIdentity.normalize(peerId) != peerId) return@runOnUiThread
-                    nearbyMemberProfiles[peerId] = profile
+                    profileActivity.nearbyMemberProfiles[peerId] = profile
                     NeaRerPeopleDirectory.recordConnection(
                         this@MainActivity, peerId, profile.displayName, profile.avatarId
                     )
@@ -430,7 +430,7 @@ class MainActivity : ComponentActivity() {
                     chatReady = true
                     if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId, includePhone = false)
                     // Fetch the remote member profile only after the secure nearby session is ready.
-                    nearbyTransport?.requestNearbyProfile(id)
+                    profileActivity.nearbyTransport?.requestNearbyProfile(id)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
                     sendPendingChatMessages(stableId)
@@ -1202,6 +1202,7 @@ class MainActivity : ComponentActivity() {
             // onResume may have run while the bootstrap was still loading.
             if (activityResumed) startAlwaysReadyDiscovery()
         }
+        val profileActivity = this
         setContent {
             MaterialTheme(typography = NeaRerMaterialTypography, colorScheme = darkColorScheme(
                 background = Midnight,
@@ -6834,7 +6835,7 @@ private fun NeaRerHome(
                                             val peerId = hybridPeerStableIds[id].orEmpty()
                                             if (peerId.isNotBlank()) {
                                                 selectedNearbyProfilePeerId = peerId
-                                                if (nearbyMemberProfiles[peerId] == null) nearbyTransport?.requestNearbyProfile(id)
+                                                if (profileActivity.nearbyMemberProfiles[peerId] == null) profileActivity.nearbyTransport?.requestNearbyProfile(id)
                                             }
                                         } else {
                                             onHybridConnect(id)
@@ -6876,14 +6877,14 @@ private fun NeaRerHome(
                                         )
                                         Text(
                                             nearbyProfile?.displayName
-                                                ?: NeaRerPeopleDirectory.find(this@MainActivity, peerId)?.displayName
+                                                ?: NeaRerPeopleDirectory.find(profileActivity, peerId)?.displayName
                                                 ?: "NeaRer member",
                                             color = Gold, fontSize = 19.sp, fontWeight = FontWeight.Bold
                                         )
                                         if (nearbyProfile == null) {
                                             Text("Getting this member's profile over the secure nearby connection…", color = Muted, fontSize = 12.sp)
                                             androidx.compose.material3.TextButton(onClick = {
-                                                val endpoint = hybridPeerStableIds.entries.firstOrNull { it.value == peerId }?.key
+                                                val endpoint = profileActivity.hybridPeerStableIds.entries.firstOrNull { it.value == peerId }?.key
                                                 if (endpoint != null) nearbyTransport?.requestNearbyProfile(endpoint)
                                             }) { Text("Try again", color = Gold) }
                                         } else {
