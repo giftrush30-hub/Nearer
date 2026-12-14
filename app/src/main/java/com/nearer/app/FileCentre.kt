@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Size
+import android.util.LruCache
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.DocumentsContract
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -70,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -81,13 +86,20 @@ import java.util.zip.ZipOutputStream
  * API; older Android versions decode image files with sampling so a large camera
  * photo is never fully decoded just to fill a small grid tile.
  */
+private val fileCentreThumbnailCache = object : LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(6 * 1024) {
+    override fun sizeOf(key: String, value: androidx.compose.ui.graphics.ImageBitmap): Int =
+        (value.width * value.height * 4 / 1024).coerceAtLeast(1)
+}
+
 private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): androidx.compose.ui.graphics.ImageBitmap? {
     val uri = item.uri ?: return null
+    val cacheKey = uri.toString()
+    fileCentreThumbnailCache.get(cacheKey)?.let { return it }
     val mime = item.mimeType.orEmpty()
     return runCatching {
         val platformThumbnail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching {
-                context.contentResolver.loadThumbnail(uri, Size(360, 360), null)
+                context.contentResolver.loadThumbnail(uri, Size(180, 180), null)
             }.getOrNull()
         } else null
 
@@ -100,7 +112,7 @@ private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): and
                 null
             } else {
                 var sampleSize = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= 360) {
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2)  >= 180) {
                     sampleSize *= 2
                 }
                 val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
@@ -112,8 +124,8 @@ private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): and
 
         bitmap?.let { decoded ->
             val longestEdge = maxOf(decoded.width, decoded.height)
-            if (longestEdge > 480) {
-                val scale = 480f / longestEdge.toFloat()
+            val image = if (longestEdge > 180) {
+                val scale = 180f / longestEdge.toFloat()
                 Bitmap.createScaledBitmap(
                     decoded,
                     (decoded.width * scale).toInt().coerceAtLeast(1),
@@ -121,6 +133,8 @@ private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): and
                     true
                 ).asImageBitmap()
             } else decoded.asImageBitmap()
+            fileCentreThumbnailCache.put(cacheKey, image)
+            image
         }
     }.getOrNull()
 }
@@ -634,17 +648,19 @@ internal fun FileCentreScreen(
     }
     val favouriteIds = remember { mutableStateListOf<String>() }
     val recentIds = remember { mutableStateListOf<String>() }
+    // Keep the everyday phone-library categories visible together, like a
+    // dedicated transfer app. Less-used views remain available under More.
     val primaryCategories = listOf(
         FileCentreCategory.ALL_FILES,
+        FileCentreCategory.APPS,
         FileCentreCategory.PICTURES,
         FileCentreCategory.VIDEOS,
         FileCentreCategory.MUSIC,
-        FileCentreCategory.APPS
+        FileCentreCategory.DOCUMENTS,
+        FileCentreCategory.OTHER
     )
     val secondaryCategories = listOf(
-        FileCentreCategory.DOCUMENTS,
         FileCentreCategory.DOWNLOADS,
-        FileCentreCategory.OTHER,
         FileCentreCategory.CONTACTS,
         FileCentreCategory.FAVOURITES,
         FileCentreCategory.RECENT
@@ -659,7 +675,6 @@ internal fun FileCentreScreen(
     var sortMode by remember { mutableStateOf("Recent") }
     var showSortOptions by remember { mutableStateOf(false) }
     var showBasketItems by remember { mutableStateOf(false) }
-    var showReview by remember { mutableStateOf(false) }
 
     BackHandler(enabled = showBasketItems || showSortOptions) {
         when {
@@ -958,12 +973,16 @@ internal fun FileCentreScreen(
         // Paint the last known catalogue first. Each cached media category is
         // re-authorized before it is shown; the cache never grants file access.
         val cachedCatalog = withContext(Dispatchers.IO) { FileCentreIndexCache.read(context) }
-        val permittedCached = withContext(Dispatchers.IO) {
-            cachedCatalog.take(500).filter { item ->
-                (item.category == FileCentreCategory.APPS ||
-                    AndroidFileCatalog.hasMediaAccess(context, item.category)) &&
-                    AndroidFileCatalog.isCachedItemAvailable(context, item)
-            }
+        // Avoid one ContentResolver query per cached row during first paint.
+        // Re-authorize each category once; stale URIs fall back to placeholders
+        // and are corrected by the background catalogue refresh.
+        val cachedMediaCategories = setOf(
+            FileCentreCategory.PICTURES,
+            FileCentreCategory.VIDEOS,
+            FileCentreCategory.MUSIC
+        ).filter { AndroidFileCatalog.hasMediaAccess(context, it) }.toSet()
+        val permittedCached = cachedCatalog.take(500).filter { item ->
+            item.category == FileCentreCategory.APPS || item.category in cachedMediaCategories
         }
         if (permittedCached.isNotEmpty()) {
             val cachedCategories = setOf(
@@ -976,27 +995,36 @@ internal fun FileCentreScreen(
             items.addAll(permittedCached)
             notice = "Showing your recent library while NeaRer refreshes the phone index."
         }
-        loading = permittedCached.isEmpty()
-
-        // Refresh in the background so first paint is not blocked by a full
-        // MediaStore and installed-app scan on every app launch.
-        val apps = withContext(Dispatchers.IO) { AndroidFileCatalog.installedApps(context) }
-        items.removeAll { it.category == FileCentreCategory.APPS }
-        items.addAll(apps)
-        if (AndroidFileCatalog.hasMediaAccess(context, category)) {
-            val report = withContext(Dispatchers.IO) { AndroidFileCatalog.scanMediaReport(context) }
-            val media = report.items
-            items.removeAll {
-                it.category == FileCentreCategory.PICTURES ||
-                    it.category == FileCentreCategory.VIDEOS ||
-                    it.category == FileCentreCategory.MUSIC
+        // Never put the whole library behind a blocking spinner. Cached rows
+        // are already on screen; on a first visit, category tiles remain usable
+        // while apps and media are indexed concurrently on IO threads.
+        loading = false
+        coroutineScope {
+            val appsTask = async(Dispatchers.IO) { AndroidFileCatalog.installedApps(context) }
+            val mediaTask = async(Dispatchers.IO) {
+                if (AndroidFileCatalog.hasMediaAccess(context, category)) {
+                    AndroidFileCatalog.scanMediaReport(context)
+                } else null
             }
-            items.addAll(media)
-            lastMediaScanCategory = category
-            notice = report.userMessage()
-        } else {
-            lastMediaScanCategory = null
-            notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
+
+            val apps = runCatching { appsTask.await() }.getOrDefault(emptyList())
+            items.removeAll { it.category == FileCentreCategory.APPS }
+            items.addAll(apps)
+
+            val report = runCatching { mediaTask.await() }.getOrNull()
+            if (report != null) {
+                items.removeAll {
+                    it.category == FileCentreCategory.PICTURES ||
+                        it.category == FileCentreCategory.VIDEOS ||
+                        it.category == FileCentreCategory.MUSIC
+                }
+                items.addAll(report.items)
+                lastMediaScanCategory = category
+                notice = report.userMessage()
+            } else {
+                lastMediaScanCategory = null
+                notice = "Allow media access to show pictures, videos and music. Your installed apps are already listed."
+            }
         }
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
@@ -1061,17 +1089,29 @@ internal fun FileCentreScreen(
         notice = report.userMessage() + " " + appNotice
     }
 
-    val visible = items.filter { item ->
-        (when (category) { FileCentreCategory.ALL_FILES -> true; FileCentreCategory.FAVOURITES -> item.id in favouriteIds; FileCentreCategory.RECENT -> item.id in recentIds; else -> item.category == category }) &&
-            (search.isBlank() || item.name.contains(search.trim(), ignoreCase = true))
-    }.let { matches ->
-        when (sortMode) {
-            "Name" -> matches.sortedBy { it.name.lowercase(Locale.getDefault()) }
-            "Largest" -> matches.sortedByDescending { it.sizeBytes }
-            else -> if (category == FileCentreCategory.RECENT) matches.sortedBy { recentIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index } } else matches.sortedByDescending { it.modifiedSeconds }
+    // Keep filtering/sorting derived from the catalogue state instead of
+    // repeating a full-library sort during unrelated UI recompositions.
+    val visible by remember(category, search, sortMode) {
+        derivedStateOf {
+            items.filter { item ->
+                (when (category) {
+                    FileCentreCategory.ALL_FILES -> true
+                    FileCentreCategory.FAVOURITES -> item.id in favouriteIds
+                    FileCentreCategory.RECENT -> item.id in recentIds
+                    else -> item.category == category
+                }) && (search.isBlank() || item.name.contains(search.trim(), ignoreCase = true))
+            }.let { matches ->
+                when (sortMode) {
+                    "Name" -> matches.sortedBy { it.name.lowercase(Locale.getDefault()) }
+                    "Largest" -> matches.sortedByDescending { it.sizeBytes }
+                    else -> if (category == FileCentreCategory.RECENT) {
+                        matches.sortedBy { recentIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index } }
+                    } else matches.sortedByDescending { it.modifiedSeconds }
+                }
+            }
         }
     }
-    val selectedItems = items.filter { it.id in selected }
+    val selectedItems by remember { derivedStateOf { items.filter { it.id in selected } } }
 
     LaunchedEffect(category, hasAccess, initialCatalogReady) {
         if (!initialCatalogReady) return@LaunchedEffect
@@ -1096,68 +1136,86 @@ internal fun FileCentreScreen(
         }
     }
 
-    // Share is excluded from the activity's parent scroll. This screen owns
-    // exactly one vertical scroll surface; grid rows and list rows are ordinary
-    // children, so files, controls and the send basket move together.
+    // The file centre owns the full content area. Keep the top chrome compact
+    // so the phone library grid, not a large promotional card, gets the screen.
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        TextButton(onClick = onBackToShareHome) {
-            Text("← Back to Share home", color = Mint, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-        }
-        Surface(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            color = Midnight,
-            shape = RoundedCornerShape(26.dp),
-            border = BorderStroke(1.dp, Gold.copy(alpha = 0.16f))
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
+            TextButton(onClick = onBackToShareHome) {
+                Text("‹", color = Mint, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("Phone files", color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${items.size} items found", color = Muted, fontSize = 10.sp)
+            }
+            Surface(
+                color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(50)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("YOUR PHONE LIBRARY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
-                        Text("Choose what to share", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("Browse photos, videos, music, apps and documents.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(
+                    if (loading) "Scanning" else "On this phone",
+                    color = if (loading) Gold else Mint,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+            TextButton(onClick = { if (!loading) refreshRequested++ }, enabled = !loading) {
+                Text("↻", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        val categoryEntries = primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()
+        val categoryChoices = categoryEntries.map { it to it.label } +
+            (null to if (showMoreCategories) "Less" else "More")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            categoryChoices.chunked(4).forEach { rowChoices ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    rowChoices.forEach { (entry, label) ->
+                        FilterChip(
+                            modifier = Modifier.weight(1f),
+                            selected = if (entry == null) showMoreCategories else category == entry,
+                            onClick = {
+                                if (entry == null) {
+                                    if (showMoreCategories && category in secondaryCategories) {
+                                        category = FileCentreCategory.ALL_FILES
+                                        showMoreCategories = false
+                                    } else {
+                                        showMoreCategories = !showMoreCategories
+                                    }
+                                } else {
+                                    category = entry
+                                    if (entry in secondaryCategories) showMoreCategories = true
+                                    if (entry == FileCentreCategory.CONTACTS) {
+                                        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                            loading = true
+                                            scope.launch {
+                                                val contacts = withContext(Dispatchers.IO) {
+                                                    runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList())
+                                                }
+                                                items.removeAll { it.category == FileCentreCategory.CONTACTS }
+                                                items.addAll(contacts)
+                                                loading = false
+                                                notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
+                                            }
+                                        } else {
+                                            notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
+                                        }
+                                    }
+                                }
+                            },
+                            label = { Text(label, fontSize = 10.sp, maxLines = 1) }
+                        )
                     }
-                    Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(items.size.toString(), color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("FOUND", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f), shape = RoundedCornerShape(50)) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (loading) Gold else Mint))
-                            Text(if (loading) "Scanning your phone…" else "Library ready", color = if (loading) Gold else Mint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    Text("${visible.size.coerceAtMost(displayLimit)} of ${visible.size} shown", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    Text("${selectedItems.size} selected", color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                }
-                if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold, trackColor = Panel)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { if (!loading) refreshRequested++ },
-                        enabled = !loading,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
-                        shape = RoundedCornerShape(14.dp)
-                    ) { Text(if (loading) "Scanning…" else "↻ Scan phone again", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    Surface(
-                        color = Panel,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) {
-                        Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.Center) {
-                            Text("FAST BROWSING", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-                            Text("Select files below", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                    repeat(4 - rowChoices.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -1272,45 +1330,6 @@ internal fun FileCentreScreen(
             placeholder = { Text("Search files", color = Muted, fontSize = 12.sp) },
             shape = RoundedCornerShape(14.dp)
         )
-        Row(
-            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            (primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()).forEach { entry ->
-                FilterChip(
-                    selected = category == entry,
-                    onClick = {
-                        category = entry
-                        if (entry in secondaryCategories) showMoreCategories = true
-                        if (entry == FileCentreCategory.CONTACTS) {
-                            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                                loading = true
-                                scope.launch {
-                                    val contacts = withContext(Dispatchers.IO) { runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList()) }
-                                    items.removeAll { it.category == FileCentreCategory.CONTACTS }
-                                    items.addAll(contacts)
-                                    loading = false
-                                    notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
-                                }
-                            } else notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
-                        }
-                    },
-                    label = { Text(entry.label, fontSize = 10.sp) }
-                )
-            }
-            FilterChip(
-                selected = showMoreCategories,
-                onClick = {
-                    if (showMoreCategories && category in secondaryCategories) {
-                        category = FileCentreCategory.ALL_FILES
-                        showMoreCategories = false
-                    } else {
-                        showMoreCategories = !showMoreCategories
-                    }
-                },
-                label = { Text(if (showMoreCategories) "Less" else "More", fontSize = 10.sp) }
-            )
-        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable { showSortOptions = !showSortOptions }.padding(vertical = 3.dp),
@@ -1452,7 +1471,7 @@ internal fun FileCentreScreen(
             // The parent File Centre column is the sole vertical scroll owner.
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columnCount = (maxWidth / 164.dp).toInt().coerceIn(2, 4)
+                val columnCount = (maxWidth / 92.dp).toInt().coerceIn(3, 5)
                 // BoxWithConstraints is a Box: its direct children overlap.
                 // Put every file row in a Column so the grid grows vertically.
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1558,93 +1577,16 @@ internal fun FileCentreScreen(
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        TextButton(
                             onClick = { selected.clear(); showBasketItems = false },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Muted)
-                        ) { Text("Clear") }
+                            modifier = Modifier.align(Alignment.End)
+                        ) { Text("Clear selection", color = Muted, fontSize = 11.sp) }
                         Button(
-                            onClick = { showReview = true },
-                            enabled = selectedItems.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Review & choose where to share") }
-                    }
-                }
-            }
-        }
-        if (showReview) {
-            AlertDialog(
-                onDismissRequest = { showReview = false },
-                modifier = Modifier.fillMaxWidth(0.96f),
-                shape = RoundedCornerShape(26.dp),
-                containerColor = Color(0xFF0D1B2B),
-                titleContentColor = White,
-                textContentColor = Muted,
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Choose where to share", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Your selection is ready. Choose how you want to send it.", color = Muted, fontSize = 12.sp)
-                    }
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Surface(
-                            color = Color(0xFF172A43),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFF304761))
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("${selectedItems.size} items selected", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes }), color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        LazyColumn(
-                            modifier = Modifier.heightIn(max = 270.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            items(selectedItems, key = { it.id }) { item ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(item.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                        Text(
-                                            if (item.uri == null && (item.packageName != null || item.contactId != null)) "Size on send"
-                                            else AndroidFileCatalog.formatSize(item.sizeBytes),
-                                            color = Muted,
-                                            fontSize = 10.sp
-                                        )
-                                    }
-                                    TextButton(onClick = {
-                                        selected.remove(item.id)
-                                        notice = "${item.name} removed from your basket."
-                                    }) {
-                                        Text("Remove", color = Gold, fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
-                        enabled = selectedItems.isNotEmpty(),
-                        onClick = {
-                            showReview = false
-                            if (!connected) {
-                                notice = "Your basket is saved. Find and connect to a nearby phone to send."
-                                onFindNearby()
-                            } else if (selectedItems.isNotEmpty()) {
-                                notice = "Preparing your selected files…"
-                                scope.launch {
+                            onClick = {
+                                notice = if (connected) "Preparing files for nearby NeaRer…" else "No NeaRer phone is connected yet. Find a nearby phone, then send your selection."
+                                if (!connected) onFindNearby()
+                                else scope.launch {
                                     runCatching {
                                         withContext(Dispatchers.IO) {
                                             val contactItems = selectedItems.filter { it.contactId != null }
@@ -1653,52 +1595,40 @@ internal fun FileCentreScreen(
                                                 if (item.packageName == null || item.uri != null) item
                                                 else AndroidFileCatalog.exportAppBundle(context, item)
                                             }
-                                            val contactBundle = if (contactItems.isNotEmpty()) {
-                                                AndroidFileCatalog.exportContactsBundle(context, contactItems)
-                                            } else null
+                                            val contactBundle = if (contactItems.isNotEmpty()) AndroidFileCatalog.exportContactsBundle(context, contactItems) else null
                                             preparedFiles + listOfNotNull(contactBundle)
                                         }
                                     }.onSuccess { prepared ->
                                         val uris = prepared.mapNotNull { it.uri }.distinct()
                                         if (uris.isNotEmpty()) {
-                                            // Only show a real preview when it belongs to the first queued
-                                            // item; never display a later photo as if it were another file.
-                                            val firstPrepared = prepared.firstOrNull { it.uri != null }
-                                            val previewUri = firstPrepared
-                                                ?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }
-                                                ?.uri
-                                            onSendFilesWithPreview(uris, previewUri)
-                                            notice = "Your send request is ready. Check the transfer status."
-                                        } else {
-                                            notice = "NeaRer could not prepare the selected items. Check access and try again."
-                                        }
+                                            val first = prepared.firstOrNull { it.uri != null }
+                                            val preview = first?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }?.uri
+                                            onSendFilesWithPreview(uris, preview)
+                                            notice = "Sending to nearby NeaRer."
+                                        } else notice = "No shareable files were prepared. Check file access and try again."
                                     }.onFailure { error ->
-                                        notice = "Could not prepare everything: ${error.localizedMessage ?: "check access and try again"}"
+                                        notice = "Could not prepare the files: ${error.localizedMessage ?: "check access and try again"}"
                                     }
+                                }
+                            },
+                            enabled = selectedItems.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp, pressedElevation = 1.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B68), contentColor = White)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("⌁", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(12.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Send to Nearby NeaRer", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Send directly to another NeaRer phone", fontSize = 10.sp, color = Color(0xFFD5E4F2))
                                 }
                             }
                         }
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(if (connected) "Send to nearby NeaRer" else "Connect to a nearby phone", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(if (connected) "Transfer directly to your connected person" else "Find someone nearby before sending", fontSize = 10.sp)
-                        }
-                    }
-                },
-                dismissButton = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("OR SHARE USING OTHER APPS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Button(
-                            enabled = selectedItems.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = White),
                             onClick = {
-                                showReview = false
-                                notice = "Preparing files for your other apps…"
+                                notice = "Preparing your files for sharing…"
                                 scope.launch {
                                     runCatching {
                                         withContext(Dispatchers.IO) {
@@ -1708,21 +1638,16 @@ internal fun FileCentreScreen(
                                                 if (item.packageName == null || item.uri != null) item
                                                 else AndroidFileCatalog.exportAppBundle(context, item)
                                             }
-                                            val contactBundle = if (contactItems.isNotEmpty()) {
-                                                AndroidFileCatalog.exportContactsBundle(context, contactItems)
-                                            } else null
+                                            val contactBundle = if (contactItems.isNotEmpty()) AndroidFileCatalog.exportContactsBundle(context, contactItems) else null
                                             preparedFiles + listOfNotNull(contactBundle)
                                         }
                                     }.onSuccess { prepared ->
                                         val uris = prepared.mapNotNull { it.uri }.distinct()
                                         if (uris.isEmpty()) {
-                                            notice = "NeaRer could not prepare those files for sharing."
+                                            notice = "No shareable files were prepared. Check access and try again."
                                         } else {
                                             runCatching {
-                                                // Use ACTION_SEND for one item: several Android targets do not
-                                                // accept EXTRA_STREAM as a list when only one file is selected.
-                                                // Use ACTION_SEND_MULTIPLE only for a real multi-file selection.
-                                                val shareIntent = (if (uris.size == 1) {
+                                                val intent = (if (uris.size == 1) {
                                                     Intent(Intent.ACTION_SEND).apply {
                                                         type = context.contentResolver.getType(uris.first()) ?: "*/*"
                                                         putExtra(Intent.EXTRA_STREAM, uris.first())
@@ -1738,29 +1663,35 @@ internal fun FileCentreScreen(
                                                         uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
                                                     }
                                                 }
-                                                context.startActivity(Intent.createChooser(shareIntent, "Share files with"))
-                                                notice = "Choose an app to share your selected files."
+                                                context.startActivity(Intent.createChooser(intent, "Send files with"))
+                                                notice = "Choose WhatsApp, Bluetooth, Quick Share or any available app."
                                             }.onFailure { error ->
-                                                notice = "Could not open the Android sharing menu: ${error.localizedMessage ?: "try again"}"
+                                                notice = "Could not open sharing options: ${error.localizedMessage ?: "try again"}"
                                             }
                                         }
                                     }.onFailure { error ->
-                                        notice = "Could not prepare the selected files: ${error.localizedMessage ?: "check access"}"
+                                        notice = "Could not prepare the files: ${error.localizedMessage ?: "check access"}"
                                     }
                                 }
-                            }
+                            },
+                            enabled = selectedItems.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 7.dp, pressedElevation = 1.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Share outside NeaRer", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text("WhatsApp, Telegram, Bluetooth, Quick Share and more", color = Color(0xFFB8C6D8), fontSize = 10.sp)
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("↗", fontSize = 27.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.width(12.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("SEND ANYWHERE", fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                                    Text("WhatsApp  •  Bluetooth  •  Quick Share  •  More", fontSize = 10.sp, color = Color(0xFF3E3522))
+                                }
                             }
-                        }
-                        TextButton(onClick = { showReview = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                            Text("Back to files", color = Mint, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
-            )
+            }
         }
     }
 }
@@ -1797,21 +1728,30 @@ private fun FileCentreTile(
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (item.packageName != null) {
-                val icon = remember(item.packageName) { AndroidFileCatalog.appIcon(context, item.packageName) }
-                if (icon != null) {
-                    val bitmap = remember(icon) {
-                        val bmp = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
-                        val canvas = android.graphics.Canvas(bmp)
-                        icon.setBounds(0, 0, 96, 96)
-                        icon.draw(canvas)
-                        bmp.asImageBitmap()
+                val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                    initialValue = null,
+                    item.packageName
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val icon = AndroidFileCatalog.appIcon(context, item.packageName)
+                            if (icon == null) null else {
+                                val bmp = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                                val canvas = android.graphics.Canvas(bmp)
+                                icon.setBounds(0, 0, 96, 96)
+                                icon.draw(canvas)
+                                bmp.asImageBitmap()
+                            }
+                        }.getOrNull()
                     }
+                }
+                if (bitmap != null) {
                     Box(
                         modifier = Modifier.fillMaxWidth().height(156.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF101A2B)) {
-                            Image(bitmap, contentDescription = item.name, modifier = Modifier.size(72.dp).padding(4.dp))
+                            Image(bitmap!!, contentDescription = item.name, modifier = Modifier.size(72.dp).padding(4.dp))
                         }
                     }
                 } else {
@@ -1819,13 +1759,15 @@ private fun FileCentreTile(
                 }
             } else {
                 val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-                    initialValue = null,
+                    initialValue = item.uri?.let { fileCentreThumbnailCache.get(it.toString()) },
                     item.uri,
                     item.mimeType,
                     item.category
                 ) {
-                    value = withContext(Dispatchers.IO) {
-                        loadFileCentreThumbnail(context, item)
+                    if (value == null) {
+                        value = withContext(Dispatchers.IO) {
+                            loadFileCentreThumbnail(context, item)
+                        }
                     }
                 }
                 if (thumbnail != null) {

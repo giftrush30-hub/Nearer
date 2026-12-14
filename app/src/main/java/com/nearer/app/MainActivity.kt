@@ -6139,10 +6139,10 @@ private fun NeaRerHome(
     Surface(modifier = Modifier.fillMaxSize(), color = Midnight) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().then(if (!MainContentScrollPolicy.shouldUseParentVerticalScroll(selectedTab)) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (selectedTab == "Share") 2.dp else 20.dp, vertical = if (selectedTab == "Share") 8.dp else if (selectedTab == "Chats") 8.dp else 18.dp),
-                verticalArrangement = Arrangement.spacedBy(if (selectedTab == "Chats") 8.dp else 16.dp)
+                modifier = Modifier.weight(1f).fillMaxWidth().then(if (!MainContentScrollPolicy.shouldUseParentVerticalScroll(selectedTab)) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = if (selectedTab == "Share" && shareSection == "Files") 0.dp else if (selectedTab == "Share") 2.dp else 20.dp, vertical = if (selectedTab == "Share" && shareSection == "Files") 0.dp else if (selectedTab == "Share") 8.dp else if (selectedTab == "Chats") 8.dp else 18.dp),
+                verticalArrangement = Arrangement.spacedBy(if (selectedTab == "Share" && shareSection == "Files") 0.dp else if (selectedTab == "Chats") 8.dp else 16.dp)
             ) {
-            if (selectedTab != "Chats") {
+            if (selectedTab != "Chats" && !(selectedTab == "Share" && shareSection == "Files")) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -6166,7 +6166,7 @@ private fun NeaRerHome(
 
             // Keep the live transfer meter visible when the user navigates away
             // from Chats to the file centre, People, Games or another section.
-            if (selectedTab != "Chats" && (outgoingTransferId != null || incomingTransferName != null)) {
+            if (selectedTab != "Chats" && !(selectedTab == "Share" && shareSection == "Files") && (outgoingTransferId != null || incomingTransferName != null)) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().animateContentSize(),
                     shape = RoundedCornerShape(16.dp),
@@ -6370,7 +6370,7 @@ private fun NeaRerHome(
                 )
             }
 
-            if (selectedTab == "Share") {
+            if (selectedTab == "Share" && shareSection != "Files") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
                     Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Hub" to "Home", "Files" to "Choose files").forEach { option ->
@@ -6550,7 +6550,11 @@ private fun NeaRerHome(
                         val inviteIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_SUBJECT, "Join NeaRer")
-                            putExtra(Intent.EXTRA_TEXT, NeaRerInvitationPolicy.invitationText())
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                NeaRerInvitationPolicy.invitationText() +
+                                    "\n\nGet NeaRer: ${BuildConfig.NEARER_RELEASES_URL}"
+                            )
                         }
                         context.startActivity(Intent.createChooser(inviteIntent, "Invite someone to NeaRer"))
                     },
