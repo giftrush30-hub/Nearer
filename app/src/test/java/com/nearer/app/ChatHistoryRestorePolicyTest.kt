@@ -56,3 +56,33 @@ class ChatHistoryRestorePolicyTest {
         }
     }
 }
+
+
+class ChatHistorySnapshotReaderTest {
+    @Test fun readsOnlyNewestWindowFromLargeSnapshot() {
+        val snapshot = (1..1200).joinToString(prefix = "[", postfix = "]") {
+            """{"id":"$it","body":"message-$it","outgoing":false}"""
+        }
+        val newest = ChatHistorySnapshotReader.readNewestObjects(snapshot, limit = 500)
+        assertEquals(500, newest.size)
+        assertEquals("701", newest.first().getString("id"))
+        assertEquals("1200", newest.last().getString("id"))
+    }
+
+    @Test fun emptyArrayAndZeroLimitAreSupported() {
+        assertEquals(0, ChatHistorySnapshotReader.readNewestObjects("[]").size)
+        assertEquals(0, ChatHistorySnapshotReader.readNewestObjects("""[{"id":"1"}]""", limit = 0).size)
+    }
+
+    @Test fun malformedArraysAreRejected() {
+        listOf(
+            """{"id":"1"}""",
+            """[{"id":"1"},]""",
+            """[{"id":"1"}] trailing"""
+        ).forEach { snapshot ->
+            assertThrows(org.json.JSONException::class.java) {
+                ChatHistorySnapshotReader.readNewestObjects(snapshot)
+            }
+        }
+    }
+}
