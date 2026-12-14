@@ -53,3 +53,8 @@ export function isRoomLocationLevelValid(scope: string, locationLevel: string): 
   const requiredLevel = scopeLocationLevels[scope];
   return requiredLevel === undefined || requiredLevel === locationLevel;
 }
+
+/** Only active members may publish; muted members may still read the room. */
+export function canSendRoomMessage(memberStatus: string | null | undefined): boolean {
+  return memberStatus === "ACTIVE";
+}
