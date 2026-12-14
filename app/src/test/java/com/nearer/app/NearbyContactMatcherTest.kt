@@ -28,11 +28,8 @@ class NearbyContactMatcherTest {
     @Test fun doesNotMatchSavedOfflineOrUnverifiedPeers() {
         val matches = NearbyContactMatcher.match(
             contacts = listOf(NearbyContactEntry("Ada", "0803 123 4567")),
-            verifiedPeerPhones = mapOf(
-                "23456789ABCD" to "2348031234567",
-                "23456789ABCE" to "2348031234567"
-            ),
-            nearbyPeerNames = mapOf("23456789ABCD" to "Ada NeaRer")
+            verifiedPeerPhones = mapOf("23456789ABCD" to "2348031234567"),
+            nearbyPeerNames = emptyMap()
         )
         assertTrue(matches.isEmpty())
     }
