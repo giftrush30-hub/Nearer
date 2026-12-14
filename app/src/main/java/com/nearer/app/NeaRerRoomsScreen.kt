@@ -25,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -67,6 +70,16 @@ internal fun NeaRerRoomsScreen(
     var notice by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var realtimeStatus by remember { mutableStateOf("") }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleStarted by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) lifecycleStarted = true
+            if (event == Lifecycle.Event.ON_STOP) lifecycleStarted = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var showCreateRoom by remember { mutableStateOf(false) }
     var createRoomName by remember { mutableStateOf("") }
     var createRoomDescription by remember { mutableStateOf("") }
@@ -199,8 +212,8 @@ internal fun NeaRerRoomsScreen(
     }
 
     val activeRoomId = selectedRoom?.optString("id").orEmpty()
-    DisposableEffect(onlineMode, activeRoomId) {
-        if (onlineMode && activeRoomId.isNotBlank()) {
+    DisposableEffect(onlineMode, activeRoomId, lifecycleStarted) {
+        if (onlineMode && activeRoomId.isNotBlank() && lifecycleStarted) {
             val realtime = NeaRerRoomsRealtimeClient(
                 scope = scope,
                 onMessage = { incoming ->
@@ -226,7 +239,7 @@ internal fun NeaRerRoomsScreen(
             realtime.connect(activeRoomId)
             onDispose { realtime.close() }
         } else {
-            realtimeStatus = ""
+            realtimeStatus = if (onlineMode && activeRoomId.isNotBlank()) "Paused while app is in background" else ""
             onDispose { }
         }
     }
