@@ -2,7 +2,15 @@ package com.nearer.app
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import android.graphics.BitmapFactory
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,8 +59,34 @@ internal fun ShareTransferJourneyVisual(
     transferStatus: String = "",
     completed: Boolean = false,
     sentUnverified: Boolean = false,
+    previewUri: Uri? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = previewUri) {
+        value = withContext(Dispatchers.IO) {
+            previewUri?.let { uri ->
+                runCatching {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, bounds)
+                    }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                        null
+                    } else {
+                        var sampleSize = 1
+                        while (bounds.outWidth / sampleSize > 144 || bounds.outHeight / sampleSize > 144) {
+                            sampleSize *= 2
+                        }
+                        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
+                        }
+                    }
+                }.getOrNull()
+            }
+        }
+    }
     val journeyProgress by animateFloatAsState(
         targetValue = if (completed) 1f else progress.coerceIn(0f, 1f),
         label = "share-file-journey"
@@ -169,7 +207,16 @@ internal fun ShareTransferJourneyVisual(
                         shadowElevation = 8.dp
                     ) {
                         Box(Modifier.size(width = 38.dp, height = 34.dp), contentAlignment = Alignment.Center) {
-                            Text(if (completed) "✓" else "▤", color = navy, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                            if (previewBitmap != null && !incoming) {
+                                Image(
+                                    bitmap = previewBitmap!!,
+                                    contentDescription = "$fileName preview",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                )
+                            } else {
+                                Text(if (completed) "✓" else "▤", color = navy, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                            }
                         }
                     }
                 }
