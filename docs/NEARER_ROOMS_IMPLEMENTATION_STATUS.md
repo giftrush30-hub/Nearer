@@ -16,8 +16,9 @@ Updated: 14 December 2026
 - Location directory: 236 country/area entries, 37 Nigerian first-level units (36 states + FCT), 774 LGAs and 111 curated Lagos neighbourhoods.
 - 1,209 permanent public rooms: 40 topic communities, 10 language rooms, one campus room and 1,158 country/state/LGA/neighbourhood rooms.
 - Location search, parent-child navigation and place-aware room filtering.
-- Public room creation is platform-managed only; member-created room endpoints and UI are disabled. Verified organisation rooms are provisioned only after founder review and confirmed registration payment.
-- Premium Admin entitlement gates remain for authorised official-room administrators; all prices/products remain inactive pending owner approval.
+- Permanent NeaRer-created public rooms coexist with paid member-created additional public rooms.
+- Room Creator and Multi-Room entitlements are server-fulfilled from verified Paystack payments; creation checks entitlement and owned-room limits. Product prices remain zero/inactive pending owner approval.
+- Official church/brand/institution identity remains a separate founder-reviewed verification and registration workflow.
 - Existing Paystack webhook extended for Rooms references while preserving GiftRush payments.
 - Founder-only organisation verification workflow reuses existing GiftRush founder identity fields.
 - Private document upload links, PDF/JPG/PNG upload flow, applicant status screen, founder review queue and official room activation RPC.
@@ -33,9 +34,9 @@ Updated: 14 December 2026
 ## Quality gates
 
 - Earlier Rooms checkpoint: Android compile and JVM unit tests passed; instrumentation source compilation and manifest validation passed.
-- The Rooms screen and backend were updated to remove member-created public rooms and enforce the platform-managed directory model. A focused unit-test update now asserts that paid entitlements cannot enable member room creation.
-- The previously recorded four Kotlin compile issues require a fresh CI run; no passing result for the latest branch head has yet been observed.
+- The erroneous temporary restriction on member-created rooms has been reversed in the feature branch. Android now restores the Room Creator dashboard, paid-plan checkout/verification flow and create-room form; backend creation again requires active server-side entitlements.
+- Fresh Android compile/unit-test and backend regression checks are still required; no passing result for the latest branch head has yet been observed.
 - Additional neighbourhood/campus data and validated global state/province datasets remain.
 - Complete media SFU architecture, low-data and large-room load tests.
 - Add payment/webhook replay tests and storage upload/review tests.
-- Add backend regression tests proving the create_room action is rejected for every authenticated member and cannot bypass platform-managed room provisioning.
+- Add backend regression tests proving create_room rejects users without active entitlements, enforces single/multi-room limits, validates local location selection and assigns OWNER atomically.
