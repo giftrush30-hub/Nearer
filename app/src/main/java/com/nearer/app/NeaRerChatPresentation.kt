@@ -149,6 +149,7 @@ internal fun NeaRerChatConversationHeader(
     subtitle: String,
     avatarLabel: String,
     avatarId: String? = null,
+    avatarPhotoUrl: String? = null,
     subtitleColor: Color = NeaRerPalette.TextMuted,
     onBack: (() -> Unit)? = null,
     onAvatarClick: (() -> Unit)? = null,
@@ -176,7 +177,9 @@ internal fun NeaRerChatConversationHeader(
                 if (onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick) else Modifier
             )
         ) {
-            if (!avatarId.isNullOrBlank()) {
+            if (!avatarPhotoUrl.isNullOrBlank()) {
+                NeaRerChatRemoteAvatar(avatarPhotoUrl, avatarLabel, Modifier.size(46.dp))
+            } else if (!avatarId.isNullOrBlank()) {
                 ChatsProfileAvatar(avatarId, null, Modifier.size(46.dp))
             } else {
                 Surface(
