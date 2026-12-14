@@ -76,6 +76,7 @@ internal class NeaRerRoomsRealtimeClient(
                         val frame = runCatching { JSONObject(text) }.getOrNull() ?: return
                         when (frame.optString("event")) {
                             "phx_reply" -> {
+                                if (frame.optString("ref") != "1") return
                                 val payload = frame.optJSONObject("payload") ?: return
                                 if (payload.optString("status") == "ok") {
                                     reconnectAttempt = 0
@@ -150,6 +151,8 @@ internal class NeaRerRoomsRealtimeClient(
     private fun scheduleReconnect() {
         if (closed || reconnectJob?.isActive == true) return
         stopHeartbeat()
+        socket?.close(1000, "Rejoining NeaRer room")
+        socket = null
         val wait = reconnectDelays[reconnectAttempt.coerceAtMost(reconnectDelays.lastIndex)]
         reconnectAttempt = (reconnectAttempt + 1).coerceAtMost(reconnectDelays.lastIndex)
         reconnectJob = scope.launch {
