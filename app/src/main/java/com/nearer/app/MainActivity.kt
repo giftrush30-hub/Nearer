@@ -6371,6 +6371,18 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Share") {
+                val completedShareTransferName = when {
+                    chatNotice.startsWith("Received and saved: ") ->
+                        chatNotice.substringAfter("Received and saved: ").substringBefore(". Tap it below").trim()
+                    chatNotice.startsWith("Received an app bundle: ") ->
+                        chatNotice.substringAfter("Received an app bundle: ").substringBefore(". Review it").trim()
+                    chatNotice.startsWith("Verified and saved on the recipient's phone: ") ->
+                        chatNotice.substringAfter("Verified and saved on the recipient's phone: ").trim()
+                    else -> ""
+                }
+                val completedShareTransferIncoming =
+                    chatNotice.startsWith("Received and saved: ") ||
+                        chatNotice.startsWith("Received an app bundle: ")
                 if (shareSection != "Files") {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel) {
                     Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -6415,17 +6427,26 @@ private fun NeaRerHome(
                         onBackToShareHome = { shareSection = "Hub" },
                         externalShareUris = externalShareUris,
                         onExternalShareConsumed = onExternalShareConsumed,
-                        activeTransferName = if (outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true) activeOutgoingFileName else if (outgoingTransferId == null) incomingTransferName.orEmpty() else "",
+                        activeTransferName = when {
+                            outgoingTransferId != null && outgoingTransferId?.startsWith("group:") != true -> activeOutgoingFileName
+                            incomingTransferName != null -> incomingTransferName.orEmpty()
+                            else -> completedShareTransferName
+                        },
                         transferPreviewUri = if (outgoingTransferId != null) activeOutgoingPreviewUri else null,
-                        transferProgress = if (outgoingTransferId != null) outgoingProgress else incomingProgress,
+                        transferProgress = when {
+                            completedShareTransferName.isNotBlank() -> 1f
+                            outgoingTransferId != null -> outgoingProgress
+                            else -> incomingProgress
+                        },
                         transferStatus = chatNotice,
-                        transferIsIncoming = outgoingTransferId == null,
+                        transferIsIncoming = if (completedShareTransferName.isNotBlank()) completedShareTransferIncoming else outgoingTransferId == null,
+                        transferCompleted = completedShareTransferName.isNotBlank(),
                         transferCurrentBytes = if (outgoingTransferId == null) incomingTransferredBytes else outgoingTransferredBytes,
                         transferTotalBytes = if (outgoingTransferId == null) incomingTotalBytes else outgoingTotalBytes,
                         transferCurrentRate = if (outgoingTransferId == null) incomingRateBytesPerSecond else outgoingRateBytesPerSecond,
                         transferAverageRate = if (outgoingTransferId == null) incomingAverageRateBytesPerSecond else outgoingAverageRateBytesPerSecond,
                         transferPeakRate = if (outgoingTransferId == null) incomingPeakRateBytesPerSecond else outgoingPeakRateBytesPerSecond,
-                        transferPaused = outgoingTransferPaused,
+                        transferPaused = outgoingTransferPaused && completedShareTransferName.isBlank(),
                         canPauseTransfer = canPauseOutgoingTransfer,
                         canResumeTransfer = canResumeOutgoingTransfer,
                         onPauseTransfer = onPauseOutgoingTransfer,
