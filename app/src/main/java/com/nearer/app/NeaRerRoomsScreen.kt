@@ -592,6 +592,83 @@ internal fun NeaRerRoomsScreen(
         }
     }
 
+    if (showCreateRoom) {
+        AlertDialog(
+            onDismissRequest = { if (!loading) showCreateRoom = false },
+            containerColor = NeaRerPalette.Panel,
+            title = { Text("Create a public room", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Create an additional community with your active Room Creator entitlement. You become its owner. Public joining and speaking stay free for everyone.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    OutlinedTextField(value = createRoomName, onValueChange = { createRoomName = it.take(48) }, label = { Text("Room name") }, singleLine = true)
+                    OutlinedTextField(value = createRoomDescription, onValueChange = { createRoomDescription = it.take(500) }, label = { Text("Description") }, minLines = 2, maxLines = 3)
+                    Text("Category", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NearerRoomsCatalogue.categories.forEach { category -> RoomsCategoryChip(category, createRoomCategory == category) { createRoomCategory = category } }
+                    }
+                    Text("Audience", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("GLOBAL","INTERNATIONAL","COUNTRY","STATE","CITY","LOCAL_GOVERNMENT","NEIGHBOURHOOD").forEach { scopeName ->
+                            RoomsCategoryChip(scopeName.replace("_"," "), createRoomScope == scopeName) {
+                                createRoomScope = scopeName
+                                createRoomLocationId = ""
+                                createRoomLocationLabel = ""
+                            }
+                        }
+                    }
+                    if (createRoomScope in setOf("COUNTRY","STATE","CITY","LOCAL_GOVERNMENT","NEIGHBOURHOOD")) {
+                        OutlinedTextField(value = createRoomLocationSearch, onValueChange = { value ->
+                            createRoomLocationSearch = value.take(80)
+                            createRoomLocationId = ""
+                            createRoomLocationLabel = ""
+                            if (value.trim().length >= 2) scope.launch {
+                                runCatching { NeaRerOnlineApi.roomsGet("location_search", mapOf("q" to value.trim())) }
+                                    .onSuccess { replaceRows(createRoomLocations, it.optJSONArray("locations")) }
+                            } else createRoomLocations.clear()
+                        }, label = { Text("Find the room's location") }, singleLine = true)
+                        if (createRoomLocationLabel.isNotBlank()) Text("Selected: $createRoomLocationLabel", color = NeaRerPalette.Mint, fontSize = 10.sp)
+                        createRoomLocations.take(8).forEach { location ->
+                            TextButton(onClick = {
+                                createRoomLocationId = location.optString("id")
+                                createRoomLocationLabel = location.optString("name") + " • " + location.optString("level")
+                                createRoomLocationSearch = location.optString("name")
+                                createRoomLocations.clear()
+                            }) { Text(location.optString("name") + " • " + location.optString("level"), color = NeaRerPalette.TextPrimary, fontSize = 10.sp) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !loading && createRoomName.trim().length >= 3 &&
+                    roomEntitlements.any { it.optBoolean("room_creation_active") } &&
+                    (createRoomScope !in setOf("COUNTRY","STATE","CITY","LOCAL_GOVERNMENT","NEIGHBOURHOOD") || createRoomLocationId.isNotBlank()),
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                val result = NeaRerOnlineApi.roomsPost(JSONObject().put("action","create_room")
+                                    .put("name",createRoomName.trim()).put("description",createRoomDescription.trim())
+                                    .put("category",createRoomCategory).put("audience_scope",createRoomScope)
+                                    .put("location_id",createRoomLocationId.takeIf { it.isNotBlank() }))
+                                val created = result.optJSONObject("room")
+                                if (created != null) myRooms.add(0, created.put("my_role","OWNER"))
+                                createRoomName = ""
+                                createRoomDescription = ""
+                                createRoomScope = "GLOBAL"
+                                createRoomLocationId = ""
+                                createRoomLocationLabel = ""
+                                createRoomLocationSearch = ""
+                                showCreateRoom = false
+                                notice = "Your room is live. You are its owner; everyone can join and speak freely."
+                            } catch (error: Exception) { notice = error.message ?: "Room could not be created. Check your Room Creator entitlement." }
+                            finally { loading = false }
+                        }
+                    }) { Text("Create room", color = NeaRerPalette.Gold) }
+            },
+            dismissButton = { TextButton(onClick = { showCreateRoom = false }) { Text("Cancel", color = NeaRerPalette.TextMuted) } }
+        )
+    }
+
     if (showDocumentUpload) {
         AlertDialog(
             onDismissRequest = { if (!loading) showDocumentUpload = false },
