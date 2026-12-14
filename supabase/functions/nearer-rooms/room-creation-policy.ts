@@ -40,3 +40,16 @@ export function canCreateMemberRoom(
     allowance.maxRooms > 0 &&
     existingOwnedRooms < allowance.maxRooms;
 }
+
+const scopeLocationLevels: Record<string, string> = {
+  COUNTRY: "COUNTRY",
+  STATE: "STATE",
+  CITY: "CITY",
+  LOCAL_GOVERNMENT: "LGA",
+  NEIGHBOURHOOD: "NEIGHBOURHOOD",
+};
+
+export function isRoomLocationLevelValid(scope: string, locationLevel: string): boolean {
+  const requiredLevel = scopeLocationLevels[scope];
+  return requiredLevel === undefined || requiredLevel === locationLevel;
+}
