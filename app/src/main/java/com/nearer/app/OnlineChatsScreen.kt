@@ -89,6 +89,7 @@ internal fun OnlineChatsScreen(
     var newGroupTitle by remember { mutableStateOf("") }
     var selectedGroupMembers by remember { mutableStateOf<Set<String>>(emptySet()) }
     var newRoomType by remember { mutableStateOf("group") }
+    var selectedMemberProfile by remember { mutableStateOf<JSONObject?>(null) }
 
     suspend fun loadConversations(): Boolean {
         val activeToken = token ?: return false
@@ -324,27 +325,13 @@ internal fun OnlineChatsScreen(
                 val name = person.optString("fullName").ifBlank { person.optString("username", "NeaRer member") }
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
-                        scope.launch {
-                            busy = true
-                            try {
-                                val response = NeaRerOnlineApi.startConversation(token, userId)
-                                val conversation = response.optJSONObject("conversation")
-                                val id = conversation?.optString("id").orEmpty()
-                                if (id.isNotBlank()) {
-                                    selectedConversationTitle = name
-                                    selectedConversationId = id
-                                    loadConversations()
-                                } else notice = "Could not start that conversation."
-                            } catch (error: Exception) {
-                                notice = error.message ?: "Could not start that conversation."
-                            } finally { busy = false }
-                        }
+                        selectedMemberProfile = JSONObject(person.toString())
                     },
                     color = NeaRerPalette.Panel,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
@@ -352,11 +339,30 @@ internal fun OnlineChatsScreen(
                             Text(name.take(1).uppercase(), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                         }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(modifier = Modifier.weight(1f).clickable { selectedMemberProfile = JSONObject(person.toString()) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(name, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
-                            Text("@${person.optString("username")}", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            Text("@${person.optString("username")} · View profile", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                         }
-                        Text("Message", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        TextButton(
+                            enabled = !busy,
+                            onClick = {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        val response = NeaRerOnlineApi.startConversation(token, userId)
+                                        val conversation = response.optJSONObject("conversation")
+                                        val id = conversation?.optString("id").orEmpty()
+                                        if (id.isNotBlank()) {
+                                            selectedConversationTitle = name
+                                            selectedConversationId = id
+                                            loadConversations()
+                                        } else notice = "Could not start that conversation."
+                                    } catch (error: Exception) {
+                                        notice = error.message ?: "Could not start that conversation."
+                                    } finally { busy = false }
+                                }
+                            }
+                        ) { Text("Message", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                     }
                 }
             }
@@ -566,6 +572,9 @@ internal fun OnlineChatsScreen(
         }
         if (busy) Text("Sending…", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
         if (notice.isNotBlank()) Text(notice, color = NeaRerPalette.TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+    }
+    selectedMemberProfile?.let { member ->
+        NeaRerOnlineMemberProfileDialog(member = member, onDismiss = { selectedMemberProfile = null })
     }
 }
 
