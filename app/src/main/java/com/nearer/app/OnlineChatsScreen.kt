@@ -37,11 +37,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,6 +71,7 @@ internal fun OnlineChatsScreen(
     onBackToInbox: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val token = remember(context) { NeaRerOnlineSessionStore(context).readToken() }
     var conversations by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -85,14 +90,18 @@ internal fun OnlineChatsScreen(
     var selectedGroupMembers by remember { mutableStateOf<Set<String>>(emptySet()) }
     var newRoomType by remember { mutableStateOf("group") }
 
-    suspend fun loadConversations() {
-        val activeToken = token ?: return
-        try {
+    suspend fun loadConversations(): Boolean {
+        val activeToken = token ?: return false
+        return try {
             val response = NeaRerOnlineApi.getConversations(activeToken)
             conversations = response.optJSONArray("conversations").toObjectList()
             notice = if (conversations.isEmpty()) "No online conversations yet. Search for a member to start one." else ""
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             notice = error.message ?: "Could not load your online conversations."
+            false
         }
     }
 
@@ -107,9 +116,9 @@ internal fun OnlineChatsScreen(
         }
     }
 
-    suspend fun loadMessages(conversationId: String) {
-        val activeToken = token ?: return
-        try {
+    suspend fun loadMessages(conversationId: String): Boolean {
+        val activeToken = token ?: return false
+        return try {
             val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
             val rows = response.optJSONArray("messages").toObjectList()
             messages = rows.mapNotNull { row ->
@@ -133,8 +142,12 @@ internal fun OnlineChatsScreen(
                 )
             }
             notice = ""
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             notice = error.message ?: "Could not load this conversation."
+            false
         }
     }
 
@@ -151,21 +164,24 @@ internal fun OnlineChatsScreen(
         }
     }
     // The existing online API is request-based rather than a realtime socket.
-    // Reload the open conversation modestly so messages from the other person appear
-    // without requiring the user to leave and reopen the chat. The inbox refreshes
-    // less often to limit mobile-data use.
-    LaunchedEffect(selectedConversationId, token, newChatOnly) {
-        if (token == null) return@LaunchedEffect
-        val conversationId = selectedConversationId
-        if (conversationId != null) {
+    // Poll only while this screen is resumed. Android can keep a composed screen
+    // alive while backgrounded; without the lifecycle gate it would continue
+    // spending mobile data and waking the CPU after the user leaves NeaRer.
+    LaunchedEffect(selectedConversationId, token, newChatOnly, lifecycleOwner) {
+        val interval = OnlineChatPollingPolicy.intervalMillis(
+            hasSession = !token.isNullOrBlank(),
+            conversationId = selectedConversationId,
+            newChatOnly = newChatOnly
+        ) ?: return@LaunchedEffect
+
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var consecutiveFailures = 0
             while (true) {
-                loadMessages(conversationId)
-                kotlinx.coroutines.delay(10_000)
-            }
-        } else if (!newChatOnly) {
-            while (true) {
-                loadConversations()
-                kotlinx.coroutines.delay(30_000)
+                val loaded = selectedConversationId?.let { loadMessages(it) } ?: loadConversations()
+                consecutiveFailures = if (loaded) 0 else consecutiveFailures + 1
+                kotlinx.coroutines.delay(
+                    OnlineChatPollingPolicy.nextDelayMillis(interval, consecutiveFailures)
+                )
             }
         }
     }
