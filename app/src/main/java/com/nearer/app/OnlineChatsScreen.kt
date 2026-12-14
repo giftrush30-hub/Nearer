@@ -242,7 +242,7 @@ internal fun OnlineChatsScreen(
         if (query.isBlank()) messages else messages.filter { it.text.contains(query, ignoreCase = true) }
     }
     if (publicProfile != null) {
-        NeaRererChatPublicProfileDialog(profile = publicProfile!!, onDismiss = { publicProfile = null })
+        NeaRerChatPublicProfileDialog(profile = publicProfile!!, onDismiss = { publicProfile = null })
     }
     if (profileLoading) {
         AlertDialog(
