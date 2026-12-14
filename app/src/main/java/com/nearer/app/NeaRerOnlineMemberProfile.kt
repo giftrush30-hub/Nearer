@@ -189,7 +189,6 @@ internal fun NeaRerOnlineMemberProfileDialog(
                 } else if (photo != null) {
                     Text("This member hasn't allowed profile-photo downloads.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                 }
-                saveError?.let { Text(it, color = NeaRerPalette.TextMuted, fontSize = 11.sp) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = NeaRerPalette.Gold) } }
