@@ -1,5 +1,7 @@
 package com.nearer.app
 
+import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 
@@ -1225,6 +1227,25 @@ internal fun ShareTransferProgressCard(
 }
 
 
+private fun loadShareTransferPreview(context: Context, uri: Uri): ImageBitmap? = runCatching {
+    if (Build.VERSION.SDK_INT >= 29) {
+        context.contentResolver.loadThumbnail(uri, android.util.Size(144, 144), null).asImageBitmap()
+    } else {
+        // Android 7/8 compatibility: inspect dimensions first, then decode only a small sample.
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 144 && bounds.outHeight / (sample * 2) >= 144) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
+        }
+    }
+}.getOrNull()
+
 @Composable
 private fun ShareTransferJourney(
     incoming: Boolean,
@@ -1236,11 +1257,7 @@ private fun ShareTransferJourney(
     val context = LocalContext.current
     val previewBitmap by produceState<ImageBitmap?>(initialValue = null, previewUri) {
         value = withContext(Dispatchers.IO) {
-            if (Build.VERSION.SDK_INT >= 29 && previewUri != null) {
-                runCatching {
-                    context.contentResolver.loadThumbnail(previewUri, android.util.Size(144, 144), null).asImageBitmap()
-                }.getOrNull()
-            } else null
+            previewUri?.let { uri -> loadShareTransferPreview(context, uri) }
         }
     }
     val flow = rememberInfiniteTransition(label = "share-transfer-journey")
