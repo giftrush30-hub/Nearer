@@ -441,38 +441,40 @@ internal fun OnlineChatsScreen(
                 enabled = !busy,
                 sendEnabled = !busy && draft.isNotBlank(),
                 placeholder = "Write a message…",
-                onSend = { sendCurrentDraft() }
-            )
-            VoiceNoteComposer(
-                enabled = !busy,
-                onSend = { uri ->
-                    val id = selectedConversationId ?: return@VoiceNoteComposer
-                    scope.launch {
-                        busy = true
-                        try {
-                            val retriever = MediaMetadataRetriever()
-                            val duration = try {
-                                retriever.setDataSource(context, uri)
-                                ((retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) / 1000L)
-                                    .toInt().coerceIn(1, 600)
-                            } finally { retriever.release() }
-                            val queue = OnlineVoiceNoteQueue(context)
-                            val pending = queue.enqueue(uri, id, duration, myUserId)
-                            pendingVoiceNotes = queue.listForAccount(myUserId)
-                            NeaRerOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
-                            val cleaned = queue.remove(pending.id)
-                            pendingVoiceNotes = queue.listForAccount(myUserId)
-                            loadMessages(id)
-                            notice = if (cleaned) "Voice note sent to your online chat." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
-                        } catch (error: Exception) {
-                            pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
-                            notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
-                        } finally {
-                            busy = false
-                        }
-                    }
-                },
-                successMessage = "Voice note recorded. Sending to your online chat…"
+                onSend = { sendCurrentDraft() },
+                accessoryContent = {
+                    VoiceNoteComposer(
+                        enabled = !busy,
+                        onSend = { uri ->
+                            val id = selectedConversationId ?: return@VoiceNoteComposer
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val retriever = MediaMetadataRetriever()
+                                    val duration = try {
+                                        retriever.setDataSource(context, uri)
+                                        ((retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1L) / 1000L)
+                                            .toInt().coerceIn(1, 600)
+                                    } finally { retriever.release() }
+                                    val queue = OnlineVoiceNoteQueue(context)
+                                    val pending = queue.enqueue(uri, id, duration, myUserId)
+                                    pendingVoiceNotes = queue.listForAccount(myUserId)
+                                    NeaRerOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
+                                    val cleaned = queue.remove(pending.id)
+                                    pendingVoiceNotes = queue.listForAccount(myUserId)
+                                    loadMessages(id)
+                                    notice = if (cleaned) "Voice note sent to your online chat." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
+                                } catch (error: Exception) {
+                                    pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
+                                    notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        successMessage = "Voice note recorded. Sending to your online chat…"
+                    )
+                }
             )
         }
         if (showCreateGroup) {
