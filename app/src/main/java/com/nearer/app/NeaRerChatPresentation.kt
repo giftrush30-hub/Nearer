@@ -62,17 +62,17 @@ internal fun NeaRerChatComposer(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).heightIn(min = 54.dp, max = 132.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp),
             placeholder = { Text(placeholder, color = NeaRerPalette.TextMuted, fontSize = 14.sp) },
             enabled = enabled,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(26.dp),
             minLines = 1,
-            maxLines = 4,
+            maxLines = 5,
             textStyle = androidx.compose.ui.text.TextStyle(color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = NeaRerPalette.Gold,
@@ -86,14 +86,15 @@ internal fun NeaRerChatComposer(
         Button(
             onClick = onSend,
             enabled = enabled && sendEnabled,
-            modifier = Modifier.height(54.dp),
-            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.size(56.dp),
+            shape = CircleShape,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = NeaRerPalette.Gold,
                 contentColor = NeaRerPalette.Midnight
             )
         ) {
-            Text(sendLabel, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+            Text(if (sendLabel == "Send") "➤" else sendLabel, fontWeight = FontWeight.ExtraBold, fontSize = if (sendLabel == "Send") 21.sp else 12.sp)
         }
     }
 }
