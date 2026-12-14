@@ -88,20 +88,16 @@ internal object NeaRerOnlineApi {
                     .put("emailOrUsername", cleanIdentity)
                     .put("password", password)
             )
-            val token = response.optString("token").trim()
-            val refreshToken = response.optString("refreshToken").trim()
-            val user = response.optJSONObject("user")
-            require(token.isNotBlank() && refreshToken.isNotBlank() && user != null) {
-                "NeaRer could not complete your secure account sign-in. Please try again."
-            }
-            val userId = user.optString("id").trim()
-            require(userId.isNotBlank()) { "The connected account has no valid member ID." }
+            val credentials = NeaRerOnlineLoginPolicy.parse(response)
+                ?: throw IllegalStateException(
+                    "NeaRer could not complete your secure account sign-in. Please try again."
+                )
             OnlineAccount(
-                accessToken = token,
-                refreshToken = refreshToken,
-                userId = userId,
-                displayName = user.optString("fullName", user.optString("full_name", "NeaRer member")),
-                username = user.optString("username")
+                accessToken = credentials.accessToken,
+                refreshToken = credentials.refreshToken,
+                userId = credentials.userId,
+                displayName = credentials.displayName,
+                username = credentials.username
             )
         }
 
