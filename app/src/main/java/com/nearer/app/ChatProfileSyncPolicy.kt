@@ -32,6 +32,7 @@ internal object ChatProfileSyncPolicy {
             profile.photoVisible && isValidPhoto(it)
         }
         val packet = JSONObject()
+            .put("kind", "chat_profile_v1")
             .put("version", VERSION)
             .put("ownerPeerId", owner)
             .put("displayName", name)
@@ -51,7 +52,7 @@ internal object ChatProfileSyncPolicy {
     ): Profile? {
         if (raw.isBlank() || raw.length > MAX_PACKET_LENGTH) return null
         val packet = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-        if (packet.optInt("version", 0) != VERSION) return null
+        if (packet.optString("kind") != "chat_profile_v1" || packet.optInt("version", 0) != VERSION) return null
         val owner = NeaRerIdentity.normalize(packet.optString("ownerPeerId")) ?: return null
         val authenticated = NeaRerIdentity.normalize(authenticatedPeerId) ?: return null
         if (owner != authenticated || BlockedPeerPolicy.isBlocked(owner, blockedPeerIds)) return null
