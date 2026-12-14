@@ -110,6 +110,7 @@ internal fun PremiumChatsScreen(
     profileDisplayName: String,
     profileAvatarId: String,
     profilePhotoPath: String?,
+    peerProfilePhotoPaths: Map<String, String> = emptyMap(),
     nearbyIdentityId: String,
     onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
@@ -139,6 +140,7 @@ internal fun PremiumChatsScreen(
             profileDisplayName = profileDisplayName,
             profileAvatarId = profileAvatarId,
             profilePhotoPath = profilePhotoPath,
+            peerProfilePhotoPaths = peerProfilePhotoPaths,
             nearbyIdentityId = nearbyIdentityId,
             onSaveProfile = onSaveProfile
         )
@@ -280,6 +282,7 @@ internal fun PremiumChatsScreen(
                 else -> "Not connected"
             },
             avatarLabel = activeName ?: "NeaRer",
+            avatarPhotoPath = peerProfilePhotoPaths[selectedMeshRecipientId],
             subtitleColor = if (chatAvailable) NeaRerPalette.Mint else Muted,
             onBack = onBackToInbox,
             trailingContent = {
@@ -648,6 +651,7 @@ private fun PremiumChatsInboxScreen(
     profileDisplayName: String,
     profileAvatarId: String,
     profilePhotoPath: String?,
+    peerProfilePhotoPaths: Map<String, String>,
     nearbyIdentityId: String,
     onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
@@ -1066,11 +1070,7 @@ private fun PremiumChatsInboxScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        Surface(color = Color(0xFF344B6B), shape = CircleShape, modifier = Modifier.size(54.dp)) {
-                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text(displayName.take(1).uppercase(), color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
+                        ChatsProfileAvatar("orbit", peerProfilePhotoPaths[id], Modifier.size(54.dp))
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
