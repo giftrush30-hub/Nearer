@@ -106,6 +106,9 @@ internal fun PremiumChatsScreen(
     onlineInboxRefreshKey: Int = 0,
     onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
     onStartOnlineChat: () -> Unit = {},
+    profileDisplayName: String,
+    profileAvatarId: String,
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
         onBackToInbox()
@@ -131,7 +134,10 @@ internal fun PremiumChatsScreen(
             onReadReceiptsEnabledChange = onReadReceiptsEnabledChange,
             contactIdentitySharingEnabled = contactIdentitySharingEnabled,
             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
-            onRequestNotifications = onRequestNotifications
+            onRequestNotifications = onRequestNotifications,
+            profileDisplayName = profileDisplayName,
+            profileAvatarId = profileAvatarId,
+            onSaveProfile = onSaveProfile
         )
         return
     }
@@ -637,7 +643,10 @@ private fun PremiumChatsInboxScreen(
     onReadReceiptsEnabledChange: (Boolean) -> Unit,
     contactIdentitySharingEnabled: Boolean,
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
-    onRequestNotifications: () -> Unit
+    onRequestNotifications: () -> Unit,
+    profileDisplayName: String,
+    profileAvatarId: String,
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -815,6 +824,9 @@ private fun PremiumChatsInboxScreen(
                 contactIdentitySharingEnabled = contactIdentitySharingEnabled,
                 onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
                 onRequestNotifications = onRequestNotifications,
+                profileDisplayName = profileDisplayName,
+                profileAvatarId = profileAvatarId,
+                onSaveProfile = onSaveProfile,
                 onDismiss = { showChatsSettings = false }
             )
         }
