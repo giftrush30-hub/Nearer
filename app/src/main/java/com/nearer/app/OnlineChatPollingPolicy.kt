@@ -8,7 +8,7 @@ package com.nearer.app
  */
 internal object OnlineChatPollingPolicy {
     const val OPEN_CONVERSATION_INTERVAL_MS = 3_000L
-    const val INBOX_INTERVAL_MS = 15_000L
+    const val INBOX_INTERVAL_MS = 3_000L
     const val MAX_RETRY_INTERVAL_MS = 120_000L
 
     fun intervalMillis(
