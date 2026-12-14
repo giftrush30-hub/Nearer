@@ -5,11 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NearbyTransferStatusPolicyTest {
-    @Test fun recognizesLegacyVerifiedCompletion() {
-        assertTrue(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion("File sent to the nearby phone: video.mp4"))
+    @Test fun doesNotTreatTransportDeliveryAsVerifiedSave() {
+        assertFalse(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion("File sent to the nearby phone: video.mp4"))
     }
 
-    @Test fun recognizesHyperTransferReceiptCompletion() {
+    @Test fun recognizesActualHyperTransferReceiptCompletion() {
+        assertTrue(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion("File sent to the nearby phone and verified: video.mp4"))
         assertTrue(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion("Verified and saved on the recipient's phone: video.mp4"))
     }
 
