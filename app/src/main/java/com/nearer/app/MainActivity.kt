@@ -2856,9 +2856,33 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7901)
+            val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+            val hasAskedBefore = preferences.getBoolean("notification_permission_requested", false)
+            if (!hasAskedBefore || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                preferences.edit().putBoolean("notification_permission_requested", true).apply()
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7901)
+                return
+            }
+        }
+
+        // Permission is already granted, or Android has stopped showing the
+        // permission prompt. Take the member to the real app notification page.
+        val notificationSettings = if (Build.VERSION.SDK_INT >= 26) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(
+                Settings.EXTRA_APP_PACKAGE,
+                packageName
+            )
         } else {
-            chatNotice = "Message alerts are controlled by your Android notification settings."
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        }
+        try {
+            startActivity(notificationSettings)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                chatNotice = "Open Android Settings, choose Apps, then NeaRer to manage message notifications."
+            }
         }
     }
 
