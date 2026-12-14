@@ -32,6 +32,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -692,12 +693,26 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
     var loading by remember(url) { mutableStateOf(false) }
     var prepared by remember(url) { mutableStateOf(false) }
     var playbackSpeed by remember(url) { mutableStateOf(1f) }
+    var playbackPositionMs by remember(url) { mutableStateOf(0) }
+    var playbackDurationMs by remember(url) { mutableStateOf((durationSeconds * 1000).coerceAtLeast(1)) }
     DisposableEffect(url) {
         onDispose {
             runCatching { player?.release() }
             player = null
         }
     }
+    LaunchedEffect(player, playing, prepared) {
+        while (playing && prepared) {
+            player?.let { active ->
+                runCatching {
+                    playbackPositionMs = active.currentPosition.coerceIn(0, playbackDurationMs)
+                    playbackDurationMs = active.duration.coerceAtLeast(1)
+                }
+            }
+            kotlinx.coroutines.delay(250)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
     Button(
         onClick = {
@@ -725,12 +740,15 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
                         setOnPreparedListener {
                             prepared = true
                             loading = false
+                            playbackDurationMs = it.duration.coerceAtLeast(1)
+                            playbackPositionMs = it.currentPosition.coerceAtLeast(0)
                             runCatching { it.playbackParams = it.playbackParams.setSpeed(playbackSpeed) }
                             it.start()
                             playing = true
                         }
                         setOnCompletionListener {
                             playing = false
+                            playbackPositionMs = 0
                             runCatching { it.seekTo(0) }
                         }
                         setOnErrorListener { failedPlayer, _, _ ->
@@ -768,6 +786,26 @@ private fun OnlineVoiceNotePlayer(url: String, durationSeconds: Int) {
         }
     ) { Text("${playbackSpeed}x", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
     }
+    Slider(
+        value = playbackPositionMs.toFloat().coerceIn(0f, playbackDurationMs.toFloat()),
+        onValueChange = { next ->
+            playbackPositionMs = next.toInt().coerceIn(0, playbackDurationMs)
+            if (prepared) runCatching { player?.seekTo(playbackPositionMs) }
+        },
+        valueRange = 0f..playbackDurationMs.toFloat(),
+        enabled = prepared && !loading,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatVoiceTime(playbackPositionMs), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+        Text(formatVoiceTime(playbackDurationMs), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+    }
+    }
+}
+
+private fun formatVoiceTime(milliseconds: Int): String {
+    val seconds = (milliseconds.coerceAtLeast(0) / 1000)
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }
 
 private fun JSONArray?.toObjectList(): List<JSONObject> {
