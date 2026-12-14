@@ -24,10 +24,15 @@ internal object NeaRerRoomsRealtimeProtocol {
             .put("payload", JSONObject())
             .put("ref", ref.toString())
 
-    fun messageCreatedPayload(frame: JSONObject): JSONObject? {
-        if (frame.optString("event") != "broadcast") return null
+    fun messageCreatedPayload(frame: JSONObject, expectedRoomId: String): JSONObject? {
+        if (expectedRoomId.isBlank() || frame.optString("event") != "broadcast") return null
         val envelope = frame.optJSONObject("payload") ?: return null
         if (envelope.optString("event") != "message_created") return null
-        return envelope.optJSONObject("payload")
+        val message = envelope.optJSONObject("payload") ?: return null
+        // Treat the socket as an untrusted transport: only accept a persisted message
+        // with an identifier that belongs to the room currently displayed.
+        if (message.optString("id").isBlank()) return null
+        if (message.optString("room_id") != expectedRoomId) return null
+        return message
     }
 }
