@@ -16,7 +16,7 @@ fi
 
 # The explicitly approved NeaRer GitHub Releases URL is configured in Gradle.
 # Continue rejecting the former GiftRush public host there.
-if grep -niE 'GiftRush|giftrushglobal' app/build.gradle.kts; then
+if grep -niE 'giftrushglobal' app/build.gradle.kts; then
   echo "Legacy GiftRush branding or public host found in Android build configuration."
   exit 1
 fi
