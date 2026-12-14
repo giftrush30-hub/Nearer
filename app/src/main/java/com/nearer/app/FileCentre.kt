@@ -16,6 +16,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +58,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
@@ -1677,11 +1680,26 @@ private fun FileCentreTile(
     context: Context,
     onClick: () -> Unit
 ) {
+    val selectionScale by animateFloatAsState(
+        targetValue = if (selected) 1.018f else 1f,
+        label = "file-tile-selection-scale"
+    )
+    val tileColor by animateColorAsState(
+        targetValue = if (selected) Color(0xFF203D3C) else Color(0xFF142238),
+        label = "file-tile-selection-color"
+    )
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (selected) 0.92f else 0.22f,
+        label = "file-tile-selection-border"
+    )
     Surface(
-        color = if (selected) Color(0xFF203D3C) else Color(0xFF142238),
+        color = tileColor,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, if (selected) Gold.copy(alpha = 0.85f) else Color(0xFF2A3B52)),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+        border = BorderStroke(1.dp, if (selected) Gold.copy(alpha = borderAlpha) else Color(0xFF2A3B52)),
+        modifier = Modifier.fillMaxWidth().graphicsLayer {
+            scaleX = selectionScale
+            scaleY = selectionScale
+        }.clickable(onClick = onClick)
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (item.packageName != null) {
