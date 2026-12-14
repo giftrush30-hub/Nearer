@@ -108,6 +108,7 @@ internal fun PremiumChatsScreen(
     onStartOnlineChat: () -> Unit = {},
     profileDisplayName: String,
     profileAvatarId: String,
+    profilePhotoPath: String?,
     onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
@@ -135,6 +136,7 @@ internal fun PremiumChatsScreen(
             onRequestNotifications = onRequestNotifications,
             profileDisplayName = profileDisplayName,
             profileAvatarId = profileAvatarId,
+            profilePhotoPath = profilePhotoPath,
             onSaveProfile = onSaveProfile
         )
         return
@@ -642,6 +644,7 @@ private fun PremiumChatsInboxScreen(
     onRequestNotifications: () -> Unit,
     profileDisplayName: String,
     profileAvatarId: String,
+    profilePhotoPath: String?,
     onSaveProfile: (String, String, Uri?, Boolean) -> Unit
 ) {
     val latestMessages = messages
@@ -822,6 +825,7 @@ private fun PremiumChatsInboxScreen(
                 onRequestNotifications = onRequestNotifications,
                 profileDisplayName = profileDisplayName,
                 profileAvatarId = profileAvatarId,
+                profilePhotoPath = profilePhotoPath,
                 onSaveProfile = onSaveProfile,
                 onDismiss = { showChatsSettings = false }
             )
