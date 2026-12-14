@@ -6885,71 +6885,8 @@ private fun NeaRerHome(
                 }
             }
 
-            if (selectedTab == "Wallet") {
-                NeaRerComingSoonScreen(
-                    title = "NeaRer Wallet",
-                    subtitle = "A simpler way to manage value in NeaRer.",
-                    description = "Wallet is being prepared. Its full experience will arrive in a future NeaRer update.",
-                    highlights = listOf("Personal wallet", "Nearer-to-Nearer transfers", "Payment tools"),
-                    onBack = { returnToPreviousDepartment() }
-                )
-            }
-            if (selectedTab == "Scanner") {
-                NeaRerComingSoonScreen(
-                    title = "NeaRer Scanner",
-                    subtitle = "Useful tools, all in one place.",
-                    description = "Scanner is being prepared for a future NeaRer update.",
-                    highlights = listOf("Document capture", "Helpful offline tools", "Private scan history"),
-                    onBack = { returnToPreviousDepartment() }
-                )
-            }
-            if (selectedTab == "Studio") {
-                NeaRerComingSoonScreen(
-                    title = "NeaRer Studio",
-                    subtitle = "Create videos, photos and sounds.",
-                    description = "Studio is being prepared. Your creative workspace will return in a future NeaRer update.",
-                    highlights = listOf("Movie editing", "Photo editing", "Audio editing"),
-                    onBack = { returnToPreviousDepartment() }
-                )
-            }
-            if (selectedTab == "Academy") {
-                NeaRerComingSoonScreen(
-                    title = "NeaRer Academy",
-                    subtitle = "Learn skills you can use in real life.",
-                    description = "A future learning space for practical courses, guided lessons and personal growth. Academy will connect learning with hands-on practice in NeaRer Studio.",
-                    highlights = listOf("Practical courses and short lessons", "Guided learning paths and progress", "Skills you can practise in Studio"),
-                    onBack = { returnToPreviousDepartment() }
-                )
-            }
-            if (selectedTab == "Library") {
-                NeaRerComingSoonScreen(
-                    title = "NeaRer Library",
-                    subtitle = "Read, listen and learn.",
-                    description = "Library is being prepared for a future NeaRer update.",
-                    highlights = listOf("Books and reading", "Bible and dictionary", "Audio learning"),
-                    onBack = { returnToPreviousDepartment() }
-                )
-            }
             if (selectedTab == "Community") {
                 SocialWorkspaceScreen(onlineMode = onlineMode, onBack = { returnToPreviousDepartment() })
-            }
-            if (selectedTab == "Business Center") {
-                NeaRerComingSoonScreen(
-                    title = "NeaRer Business Center",
-                    subtitle = "Give your business room to grow.",
-                    description = "A future home for business profiles, products, services and customer connections. The full business experience is being prepared.",
-                    highlights = listOf("Business profiles and storefronts", "Products, services and promotions", "Customer discovery and enquiries"),
-                    onBack = { returnToPreviousDepartment() }
-                )
-            }
-            if (selectedTab == "Movies") {
-                NeaRerComingSoonScreen(
-                    title = "Movies",
-                    subtitle = "Your media space is coming soon.",
-                    description = "This experience is being prepared for a future NeaRer update.",
-                    highlights = listOf("Video library", "Easy playback"),
-                    onBack = { returnToPreviousDepartment() }
-                )
             }
             if (selectedTab == "File Hub") {
                 FileHubWorkspaceScreen(onBack = { returnToPreviousDepartment() })
@@ -6977,27 +6914,13 @@ private fun NeaRerHome(
                         Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
                             "Games & Communities" to "Join a group or play with friends",
-                            "Wallet" to "Coming Soon · a simpler way to manage value",
-                            "Studio" to "Coming Soon · create videos, photos and sounds",
-                            "Academy" to "Coming Soon · practical learning and guided courses",
-                            "Library" to "Coming Soon · read books, listen and learn",
-                            "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
-                            "Movies" to "Coming Soon · your personal media space",
                             "File Hub" to "Find and organise your files",
-                            "Scanner" to "Coming Soon · useful tools and private capture",
                             "Backup & Restore" to "Save or restore your encrypted chat history"
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
                                 when (space.first) {
                                     "Games & Communities" -> selectedTab = "Games"
-                                    "Wallet" -> selectedTab = "Wallet"
-                                    "Studio" -> selectedTab = "Studio"
-                                    "Academy" -> selectedTab = "Academy"
-                                    "Library" -> selectedTab = "Library"
-                                    "Business Center" -> selectedTab = "Business Center"
-                                    "Movies" -> selectedTab = "Movies"
                                     "File Hub" -> selectedTab = "File Hub"
-                                    "Scanner" -> selectedTab = "Scanner"
                                     "Backup & Restore" -> selectedTab = "Backup & Restore"
                                 }
                             }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
