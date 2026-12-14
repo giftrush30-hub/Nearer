@@ -76,6 +76,7 @@ internal fun PeopleScreen(
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
     var search by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var searchStarting by remember { mutableStateOf(false) }
 
     BackHandler(enabled = search.isNotBlank()) { search = "" }
 
@@ -84,6 +85,8 @@ internal fun PeopleScreen(
         savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
         if (!scanning) onFindNearby()
     }
+    LaunchedEffect(scanning) { if (scanning) searchStarting = false }
+
     LaunchedEffect(hybridPeerStableIds, meshRecipients) {
         savedPeople.clear()
         savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
@@ -137,30 +140,31 @@ internal fun PeopleScreen(
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (scanning) "Looking nearby" else "Nearby search is paused", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(if (scanning) "Discoverable NeaRer profiles appear below." else "Search again to find people around you.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    Text(if (scanning) "Searching nearby" else if (searchStarting) "Starting nearby search…" else "Nearby search is paused", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(if (scanning) "Discoverable NeaRer profiles appear below." else "Use Wi-Fi and Bluetooth to find people around you.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 if (!scanning) {
                     Button(
-                        onClick = onFindNearby,
+                        onClick = { if (!searchStarting) { searchStarting = true; onFindNearby() } },
+                        enabled = !searchStarting,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 13.dp, vertical = 8.dp)
-                    ) { Text("Search", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(if (searchStarting) "Starting…" else "Search", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
             }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Wi-Fi + Bluetooth", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("· Nearby search uses no mobile data", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+            Text("· No mobile data needed", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
         }
 
         Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Let people find you", color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Share your NeaRer name, ID and avatar nearby.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    Text("Let nearby members see your name, ID and avatar.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 Switch(checked = nearbyDiscoverable, onCheckedChange = onNearbyDiscoverableChange)
             }
@@ -175,7 +179,7 @@ internal fun PeopleScreen(
             if (nearby.isEmpty()) {
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        if (search.isNotBlank()) "No nearby match. Try another name or ID." else "People will appear here when their NeaRer profile is discoverable nearby.",
+                        if (search.isNotBlank()) "No nearby match. Try another name or ID." else "People appear here when their NeaRer profile is discoverable nearby.",
                         color = NeaRerPalette.TextMuted, fontSize = 11.sp, modifier = Modifier.padding(14.dp)
                     )
                 }
