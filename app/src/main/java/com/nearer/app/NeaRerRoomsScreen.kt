@@ -688,7 +688,8 @@ internal fun NeaRerRoomsScreen(
             },
             confirmButton = {
                 TextButton(enabled = !loading && createRoomName.trim().length >= 3 &&
-                    roomEntitlements.any { it.optBoolean("room_creation_active") } &&
+                    roomEntitlements.filter { it.optBoolean("room_creation_active") }.sumOf { it.optInt("max_rooms", 0) } >
+                        myRooms.count { it.optString("my_role") == "OWNER" } &&
                     (createRoomScope !in setOf("COUNTRY","STATE","CITY","LOCAL_GOVERNMENT","NEIGHBOURHOOD") || createRoomLocationId.isNotBlank()),
                     onClick = {
                         scope.launch {
