@@ -1944,8 +1944,8 @@ internal object IncomingFilePayloadPolicy {
             val prefs = appContext.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
             val response = NearbyProfileExchangeCodec.Response(
                 requestId = request.requestId,
-                displayName = synchronized(names) { names[endpointId] }.orEmpty().ifBlank { localName },
-                avatarId = synchronized(names) { avatarIds[endpointId] }.orEmpty().ifBlank { "orbit" },
+                displayName = localName,
+                avatarId = localAvatarId,
                 bio = prefs.getString("nearby_profile_bio", null)?.takeIf { it.isNotBlank() },
                 photoVisible = false,
                 photoSaveAllowed = false,
