@@ -1199,7 +1199,7 @@ class MainActivity : ComponentActivity() {
             onboardingComplete = initial.onboardingComplete
             profileAvatarId = initial.profileAvatarId
             profilePhotoPath = initial.profilePhotoPath
-            runCatching { nearbyTransport?.setDisplayName(displayName) }
+            runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId, profilePhotoPath) }
 
             traceStartupSection("NeaRer.restoreLocalData") {
                 runCatching { restoreLocalData() }.onFailure {
