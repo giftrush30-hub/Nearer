@@ -256,6 +256,44 @@ internal fun NeaRerShareHub(
                         modifier = Modifier.size(56.dp)
                     )
                 }
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF172A43),
+            border = BorderStroke(1.dp, ShareGold.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(13.dp), color = ShareGold.copy(alpha = 0.14f)) {
+                        Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                            Text("N", color = ShareGold, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Share NeaRer", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Send the app itself or invite someone with the official link.", color = ShareMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            showMoreShareTools = true
+                            advancedTool = ShareAdvancedTool.APPS
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
+                    ) { Text("Share APK", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    Button(
+                        onClick = onShareNeaRerLink,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
+                    ) { Text("Share download link", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                }
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose what to share", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text("Your files, apps and media — all in their own places.", color = ShareMuted, fontSize = 12.sp)

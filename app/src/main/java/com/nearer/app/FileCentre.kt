@@ -774,7 +774,7 @@ internal fun FileCentreScreen(
             notice = if (imported.isEmpty()) {
                 "NeaRer could not access the files shared by the other app. Choose them again."
             } else {
-                imported.size.toString() + " file(s) from another app added to your send basket. Connect to a nearby phone and tap Send selected."
+                imported.size.toString() + " file(s) added to your basket. Review them to send to a nearby NeaRer phone or share through WhatsApp, Telegram, Bluetooth and other apps."
             }
             onExternalShareConsumed()
         }
@@ -1313,7 +1313,7 @@ internal fun FileCentreScreen(
             // The parent File Centre column is the sole vertical scroll owner.
             // Render adaptive rows in that column instead of nesting a LazyVerticalGrid.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columnCount = (maxWidth / 156.dp).toInt().coerceIn(2, 4)
+                val columnCount = (maxWidth / 132.dp).toInt().coerceIn(2, 4)
                 // BoxWithConstraints is a Box: its direct children overlap.
                 // Put every file row in a Column so the grid grows vertically.
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1529,7 +1529,7 @@ internal fun FileCentreScreen(
                             enabled = selectedItems.isNotEmpty(),
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Review and send") }
+                        ) { Text("Review & choose where to share") }
                     }
                 }
             }
@@ -1537,14 +1537,34 @@ internal fun FileCentreScreen(
         if (showReview) {
             AlertDialog(
                 onDismissRequest = { showReview = false },
-                title = { Text("Review your files") },
+                modifier = Modifier.fillMaxWidth(0.96f),
+                shape = RoundedCornerShape(26.dp),
+                containerColor = Color(0xFF0D1B2B),
+                titleContentColor = White,
+                textContentColor = Muted,
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Choose where to share", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Your selection is ready. Choose how you want to send it.", color = Muted, fontSize = 12.sp)
+                    }
+                },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text(
-                            "${selectedItems.size} selected • ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}${if (selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) " + pending items" else ""}",
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Surface(
+                            color = Color(0xFF172A43),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, Color(0xFF304761))
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${selectedItems.size} items selected", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes }), color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                         LazyColumn(
                             modifier = Modifier.heightIn(max = 270.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -1572,7 +1592,10 @@ internal fun FileCentreScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
                         enabled = selectedItems.isNotEmpty(),
                         onClick = {
                             showReview = false
@@ -1609,12 +1632,24 @@ internal fun FileCentreScreen(
                                 }
                             }
                         }
-                    ) { Text(if (connected) "Send" else "Find nearby phone") }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(if (connected) "Send to nearby NeaRer" else "Connect to a nearby phone", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(if (connected) "Transfer directly to your connected person" else "Find someone nearby before sending", fontSize = 10.sp)
+                        }
+                    }
                 },
                 dismissButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("OR SHARE USING OTHER APPS", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Button(
                             enabled = selectedItems.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = White),
                             onClick = {
                                 showReview = false
                                 notice = "Preparing files for your other apps…"
@@ -1668,8 +1703,15 @@ internal fun FileCentreScreen(
                                     }
                                 }
                             }
-                        ) { Text("Share to apps", color = Mint, fontWeight = FontWeight.Bold) }
-                        TextButton(onClick = { showReview = false }) { Text("Back") }
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Share outside NeaRer", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("WhatsApp, Telegram, Bluetooth, Quick Share and more", color = Color(0xFFB8C6D8), fontSize = 10.sp)
+                            }
+                        }
+                        TextButton(onClick = { showReview = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text("Back to files", color = Mint, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             )
