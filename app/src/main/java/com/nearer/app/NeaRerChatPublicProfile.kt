@@ -50,7 +50,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import java.io.ByteArrayOutputStream
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
@@ -143,6 +142,42 @@ private suspend fun loadPublicProfilePhoto(source: String): LoadedProfilePhoto? 
         }
         LoadedProfilePhoto(bitmap, jpeg)
     }.getOrNull()
+}
+
+@Composable
+internal fun NeaRerChatRemoteAvatar(
+    photoUrl: String?,
+    fallbackLabel: String,
+    modifier: Modifier = Modifier
+) {
+    var loadedPhoto by remember(photoUrl) { mutableStateOf<LoadedProfilePhoto?>(null) }
+    LaunchedEffect(photoUrl) {
+        loadedPhoto = null
+        if (!photoUrl.isNullOrBlank()) loadedPhoto = loadPublicProfilePhoto(photoUrl)
+    }
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = NeaRerPalette.Panel
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (loadedPhoto != null) {
+                Image(
+                    bitmap = loadedPhoto!!.bitmap.asImageBitmap(),
+                    contentDescription = "Member profile photo",
+                    modifier = Modifier.size(46.dp),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Text(
+                    fallbackLabel.trim().firstOrNull()?.uppercase() ?: "N",
+                    color = NeaRerPalette.Gold,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+    }
 }
 
 @Composable
