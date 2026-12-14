@@ -53,6 +53,8 @@ class NearbyTransportService : Service() {
             hyperTransferTcpManager?.cancel(payloadId)
         }
 
+        fun requestNearbyProfile(endpointId: String): Boolean = nearbyTransport.requestNearbyProfile(endpointId)
+
         internal fun sendHyperTransferTcpOffer(endpointId: String, offer: HyperTransferTcpOfferCodec.Offer): Boolean {
             val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
             if (hyperTransferApprovals.recordOutgoingOffer(endpointId, peerId, offer) != HyperTransferApprovalLedger.OfferResult.ADDED) return false
@@ -427,6 +429,12 @@ class NearbyTransportService : Service() {
                 HyperTransferApprovalLedger.OfferResult.REJECTED ->
                     uiListener?.onFileStatus("A duplicate, conflicting, or excessive HyperTransfer offer was rejected.")
             }
+        }
+
+        override fun onNearbyProfileReceived(
+            id: String, peerId: String, profile: NearbyProfileExchangeCodec.Response
+        ) {
+            uiListener?.onNearbyProfileReceived(id, peerId, profile)
         }
 
         override fun onHyperTransferOfferDecision(
