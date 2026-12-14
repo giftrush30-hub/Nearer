@@ -16,7 +16,8 @@ Updated: 14 December 2026
 - Location directory: 236 country/area entries, 37 Nigerian first-level units (36 states + FCT), 774 LGAs and 111 curated Lagos neighbourhoods.
 - 1,209 permanent public rooms: 40 topic communities, 10 language rooms, one campus room and 1,158 country/state/LGA/neighbourhood rooms.
 - Location search, parent-child navigation and place-aware room filtering.
-- Paid member room creation and paid Premium Admin entitlement gates (all prices/products inactive pending owner approval).
+- Public room creation is platform-managed only; member-created room endpoints and UI are disabled. Verified organisation rooms are provisioned only after founder review and confirmed registration payment.
+- Premium Admin entitlement gates remain for authorised official-room administrators; all prices/products remain inactive pending owner approval.
 - Existing Paystack webhook extended for Rooms references while preserving GiftRush payments.
 - Founder-only organisation verification workflow reuses existing GiftRush founder identity fields.
 - Private document upload links, PDF/JPG/PNG upload flow, applicant status screen, founder review queue and official room activation RPC.
@@ -32,7 +33,9 @@ Updated: 14 December 2026
 ## Quality gates
 
 - Earlier Rooms checkpoint: Android compile and JVM unit tests passed; instrumentation source compilation and manifest validation passed.
-- Latest document-upload/founder-review UI checkpoint: compile found four Kotlin issues in the new screen (local helper reference before declaration and unsupported palette color); these are being corrected before merge.
+- The Rooms screen and backend were updated to remove member-created public rooms and enforce the platform-managed directory model. A focused unit-test update now asserts that paid entitlements cannot enable member room creation.
+- The previously recorded four Kotlin compile issues require a fresh CI run; no passing result for the latest branch head has yet been observed.
 - Additional neighbourhood/campus data and validated global state/province datasets remain.
 - Complete media SFU architecture, low-data and large-room load tests.
 - Add payment/webhook replay tests and storage upload/review tests.
+- Add backend regression tests proving the create_room action is rejected for every authenticated member and cannot bypass platform-managed room provisioning.
