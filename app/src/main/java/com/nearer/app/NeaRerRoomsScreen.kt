@@ -65,14 +65,6 @@ internal fun NeaRerRoomsScreen(
     var messageDraft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    var showCreateRoom by remember { mutableStateOf(false) }
-    var createRoomName by remember { mutableStateOf("") }
-    var createRoomCategory by remember { mutableStateOf("Education") }
-    var createRoomScope by remember { mutableStateOf("GLOBAL") }
-    var createRoomLocationSearch by remember { mutableStateOf("") }
-    var createRoomLocationId by remember { mutableStateOf("") }
-    var createRoomLocationLabel by remember { mutableStateOf("") }
-    val createRoomLocations = remember { mutableStateListOf<JSONObject>() }
     var showOrganisationForm by remember { mutableStateOf(false) }
     var showDocumentUpload by remember { mutableStateOf(false) }
     var selectedOrganisationId by remember { mutableStateOf("") }
