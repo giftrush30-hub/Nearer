@@ -36,6 +36,7 @@ internal object NeaRerOnlineApi {
             !uri.host.isNullOrBlank() &&
             uri.userInfo == null &&
             uri.port == -1 &&
+            (uri.path.isNullOrEmpty() || uri.path == "/") &&
             uri.rawQuery == null &&
             uri.rawFragment == null
     }.getOrDefault(false)
