@@ -97,6 +97,10 @@ internal fun OnlineChatsScreen(
     var showMessageSearch by remember(selectedConversationId) { mutableStateOf(false) }
     var expandedMessageActions by remember { mutableStateOf<String?>(null) }
     var forwardingMessage by remember { mutableStateOf<OnlineChatMessage?>(null) }
+    var activeOnlinePeerId by remember { mutableStateOf("") }
+    var publicProfile by remember { mutableStateOf<NeaRerChatPublicProfile?>(null) }
+    var profileLoading by remember { mutableStateOf(false) }
+    var profileError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
@@ -131,10 +135,36 @@ internal fun OnlineChatsScreen(
         }
     }
 
+    fun openOnlineProfile(userId: String) {
+        val activeToken = token
+        if (activeToken.isNullOrBlank() || userId.isBlank()) {
+            profileError = "This conversation does not have a verified online profile link yet."
+            return
+        }
+        scope.launch {
+            profileLoading = true
+            profileError = ""
+            publicProfile = null
+            try {
+                val response = NeaRerOnlineApi.getPublicChatProfile(activeToken, userId)
+                publicProfile = NeaRerChatPublicProfilePolicy.parse(response)
+                    ?: throw IllegalStateException("This member profile is not available.")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                profileError = error.message ?: "Could not load this member's profile."
+            } finally {
+                profileLoading = false
+            }
+        }
+    }
+
     suspend fun loadMessages(conversationId: String): Boolean {
         val activeToken = token ?: return false
         return try {
             val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
+            activeOnlinePeerId = response.optJSONObject("conversation")
+                ?.optString("otherUserId").orEmpty()
             val rows = response.optJSONArray("messages").toObjectList()
             messages = rows.mapNotNull { row ->
                 val raw = row.optString("message")
@@ -210,6 +240,30 @@ internal fun OnlineChatsScreen(
     val visibleMessages = remember(messages, messageSearchQuery) {
         val query = messageSearchQuery.trim()
         if (query.isBlank()) messages else messages.filter { it.text.contains(query, ignoreCase = true) }
+    }
+    if (publicProfile != null) {
+        NeaRererChatPublicProfileDialog(profile = publicProfile!!, onDismiss = { publicProfile = null })
+    }
+    if (profileLoading) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Loading profile", color = NeaRerPalette.TextPrimary) },
+            text = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(color = NeaRerPalette.Gold, modifier = Modifier.size(22.dp))
+                Text("Getting this member's public NeaRer profile…", color = NeaRerPalette.TextMuted)
+            } },
+            confirmButton = {},
+            containerColor = NeaRerPalette.Midnight
+        )
+    }
+    if (profileError.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { profileError = "" },
+            title = { Text("Profile unavailable", color = NeaRerPalette.TextPrimary) },
+            text = { Text(profileError, color = NeaRerPalette.TextMuted) },
+            confirmButton = { TextButton(onClick = { profileError = "" }) { Text("Close", color = NeaRerPalette.Gold) } },
+            containerColor = NeaRerPalette.Midnight
+        )
     }
     LaunchedEffect(selectedConversationId, visibleMessages.size, messageSearchQuery) {
         if (visibleMessages.isNotEmpty() && messageSearchQuery.isBlank()) {
@@ -380,6 +434,9 @@ internal fun OnlineChatsScreen(
                             Text(name, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
                             Text("@${person.optString("username")}", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                         }
+                        TextButton(onClick = { openOnlineProfile(userId) }, enabled = !busy) {
+                            Text("Profile", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                         Text("Message", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -389,7 +446,8 @@ internal fun OnlineChatsScreen(
                 title = selectedConversationTitle,
                 subtitle = "Online",
                 avatarLabel = selectedConversationTitle,
-                onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
+                onBack = { selectedConversationId = null; activeOnlinePeerId = ""; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
+                onAvatarClick = { openOnlineProfile(activeOnlinePeerId) },
                 trailingContent = {
                     TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
                         Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
