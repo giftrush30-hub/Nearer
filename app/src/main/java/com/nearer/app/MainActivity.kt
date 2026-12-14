@@ -1304,6 +1304,7 @@ class MainActivity : ComponentActivity() {
                     contactIdentitySharingEnabled = contactIdentitySharingEnabled,
                     contactPhoneNumber = contactPhoneNumber,
                     onSaveContactPhoneNumber = ::updateContactPhoneNumber,
+                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
                     onContactIdentitySharingEnabledChange = ::updateContactIdentitySharingEnabled,
                     incomingRateBytesPerSecond = incomingRateBytesPerSecond,
                     incomingAverageRateBytesPerSecond = incomingAverageRateBytesPerSecond,
