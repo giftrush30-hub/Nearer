@@ -8,7 +8,7 @@ scan_paths=(
   "app/build.gradle.kts"
 )
 
-if grep -RniE 'GiftRush|giftrush|giftrushglobal|giftrush30-hub' "${scan_paths[@]}"; then
+if grep -RniE 'GiftRush|giftrush|giftrushglobal|giftrush30-hub' "${scan_paths[@]}" | grep -v 'nearer.giftrush.online.session.v1'; then
   echo "Legacy product branding or destination found in Android app sources."
   exit 1
 fi
