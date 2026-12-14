@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,21 +38,92 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * Small illustrated profile portraits. The avatar ID selects a coordinated
+ * palette and hair silhouette; no emoji or remotely loaded image is needed.
+ */
 @Composable
 internal fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
-    val symbol = when (avatarId) {
-        "aurora" -> "🌌"
-        "spark" -> "✨"
-        "wave" -> "🌊"
-        "sun" -> "☀️"
-        "bloom" -> "🌸"
-        "leaf" -> "🍃"
-        "star" -> "⭐"
-        else -> "🪐"
+    val variant = when (avatarId) {
+        "aurora" -> 0
+        "spark" -> 1
+        "wave" -> 2
+        "sun" -> 3
+        "bloom" -> 4
+        "leaf" -> 5
+        "star" -> 6
+        else -> 7
     }
-    Surface(color = NeaRerPalette.AccentBlue, shape = CircleShape, modifier = Modifier.size(size.dp)) {
-        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-            Text(symbol, fontSize = (size * 0.48f).sp)
+    val backdrops = listOf(
+        Color(0xFF294A78), Color(0xFF654879), Color(0xFF23616A), Color(0xFF80603B),
+        Color(0xFF70475B), Color(0xFF42644D), Color(0xFF46558A), Color(0xFF3B5670)
+    )
+    val skinTones = listOf(
+        Color(0xFFE9B995), Color(0xFFB97854), Color(0xFFD99A72), Color(0xFF8F583F),
+        Color(0xFFE4B18B), Color(0xFFA96F50), Color(0xFFD18D69), Color(0xFFC58B68)
+    )
+    val hairTones = listOf(
+        Color(0xFF20243B), Color(0xFF30212B), Color(0xFF172B35), Color(0xFF3A2520),
+        Color(0xFF34202D), Color(0xFF1E3028), Color(0xFF29243D), Color(0xFF292A31)
+    )
+    val backdrop = backdrops[variant]
+    val skin = skinTones[variant]
+    val hair = hairTones[variant]
+
+    Surface(
+        color = backdrop,
+        shape = CircleShape,
+        modifier = Modifier.size(size.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.padding((size * 0.055f).dp)) {
+            val w = this.size.width
+            val h = this.size.height
+            val cx = w * 0.5f
+            // Soft halo and shoulders create a compact, friendly portrait.
+            drawCircle(Color.White.copy(alpha = 0.08f), w * 0.43f, Offset(cx, h * 0.43f))
+            drawRoundRect(
+                color = hair.copy(alpha = 0.96f),
+                topLeft = Offset(w * 0.13f, h * 0.68f),
+                size = androidx.compose.ui.geometry.Size(w * 0.74f, h * 0.48f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.28f)
+            )
+            drawRoundRect(
+                color = skin,
+                topLeft = Offset(w * 0.43f, h * 0.61f),
+                size = androidx.compose.ui.geometry.Size(w * 0.14f, h * 0.19f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f)
+            )
+            drawCircle(skin, w * 0.265f, Offset(cx, h * 0.43f))
+            // Hair cap and side locks vary subtly by chosen avatar.
+            drawArc(
+                color = hair,
+                startAngle = 180f,
+                sweepAngle = if (variant % 2 == 0) 180f else 205f,
+                useCenter = false,
+                topLeft = Offset(w * 0.235f, h * 0.15f),
+                size = androidx.compose.ui.geometry.Size(w * 0.53f, h * 0.48f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.105f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            )
+            if (variant == 1 || variant == 4 || variant == 6) {
+                drawCircle(hair, w * 0.075f, Offset(w * 0.27f, h * 0.43f))
+                drawCircle(hair, w * 0.075f, Offset(w * 0.73f, h * 0.43f))
+            }
+            // Eyes and a gentle smile stay readable at small sizes.
+            drawCircle(Color(0xFF292633), w * 0.025f, Offset(w * 0.405f, h * 0.445f))
+            drawCircle(Color(0xFF292633), w * 0.025f, Offset(w * 0.595f, h * 0.445f))
+            val smile = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.425f, h * 0.535f)
+                cubicTo(w * 0.465f, h * 0.59f, w * 0.535f, h * 0.59f, w * 0.575f, h * 0.535f)
+            }
+            drawPath(
+                smile,
+                Color(0xFF8B4C45),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.022f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            )
+            // Tiny highlights give the portraits a finished illustrated feel.
+            drawCircle(Color.White.copy(alpha = 0.75f), w * 0.018f, Offset(w * 0.395f, h * 0.435f))
+            drawCircle(Color.White.copy(alpha = 0.75f), w * 0.585f, Offset(w * 0.435f, h * 0.435f))
         }
     }
 }
