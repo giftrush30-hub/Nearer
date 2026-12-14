@@ -7201,71 +7201,13 @@ private fun GamesLandingScreen(
     onPlayLudo: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(26.dp),
-            color = Color(0xFF142A45),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .48f))
-        ) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(
-                        androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(Color(0xFF244D78), Color(0xFF172F4D), Color(0xFF101A2B))
-                        )
-                    )
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NeaRerNavigationIcon("games", modifier = Modifier.size(22.dp), active = true)
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        "NEARER GAMES",
-                        color = Color(0xFFBFD7F2),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.8.sp
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Surface(color = Color(0xFF173C3B), shape = RoundedCornerShape(50)) {
-                        Text(
-                            "READY OFFLINE",
-                            color = Color(0xFF91E6C6),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-                Text(
-                    "Good games.\nCloser together.",
-                    color = White,
-                    fontSize = 27.sp,
-                    lineHeight = 32.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    "One great game to start. Play without data, pass the phone around, or challenge a nearby NeaRer friend.",
-                    color = Color(0xFFD2DFEE),
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("OFFLINE", "PASS & PLAY", "NEARBY").forEach { item ->
-                        Surface(color = Color(0xFF263D5C), shape = RoundedCornerShape(50)) {
-                            Text(
-                                item,
-                                color = Color(0xFFE5D5A6),
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        NeaRerDepartmentHero(
+            destinationId = "games",
+            eyebrow = if (nearbyConnected) "FRIENDS CONNECTED" else "READY TO PLAY",
+            title = "Games",
+            subtitle = "Good games. Closer together. Play Classic Ludo offline or with a nearby friend.",
+            accent = Color(0xFFB69AFF)
+        )
 
         Text(
             "PLAY NOW",
@@ -7276,17 +7218,17 @@ private fun GamesLandingScreen(
         )
         Surface(
             Modifier.fillMaxWidth().clickable(onClick = onPlayLudo),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(24.dp),
             color = Color(0xFF1B304A),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .65f))
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB69AFF).copy(alpha = .38f))
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    Modifier.fillMaxWidth().height(116.dp),
-                    shape = RoundedCornerShape(17.dp),
+                    Modifier.fillMaxWidth().height(142.dp),
+                    shape = RoundedCornerShape(19.dp),
                     color = Color(0xFF263D5C)
                 ) {
                     Column(
@@ -7294,7 +7236,9 @@ private fun GamesLandingScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text("🏆", fontSize = 44.sp)
+                        NeaRerNavigationIcon("games", modifier = Modifier.size(54.dp), active = true)
+                        Spacer(Modifier.height(7.dp))
+                        Text("CLASSIC LUDO", color = Color(0xFFE8E0FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                         Text(
                             "FOUR-PLAYER CLASSIC",
                             color = Color(0xFFD4E4F7),
