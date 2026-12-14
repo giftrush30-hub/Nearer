@@ -314,7 +314,7 @@ internal object AndroidFileCatalog {
                         putInt(android.content.ContentResolver.QUERY_ARG_OFFSET, offset)
                         putStringArray(
                             android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS,
-                            arrayOf(MediaStore.MediaColumns.DATE_MODIFIED)
+                            arrayOf(MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns._ID)
                         )
                         putInt(
                             android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION,
