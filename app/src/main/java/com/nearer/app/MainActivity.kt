@@ -6515,6 +6515,7 @@ private fun NeaRerHome(
                             },
                             profileDisplayName = displayName,
                             profileAvatarId = profileAvatarId,
+                            profilePhotoPath = profilePhotoPath,
                             onSaveProfile = ::saveProfileEdits
                         )
                     }
