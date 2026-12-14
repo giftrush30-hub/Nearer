@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 
-/** A GiftRush-backed conversation shown alongside nearby conversations in one inbox. */
+/** A NeaRer online-service conversation shown alongside nearby conversations in one inbox. */
 internal data class OnlineConversationPreview(
     val conversationId: String,
     val displayName: String,
@@ -66,11 +66,11 @@ internal object UnifiedChatInboxStore {
 }
 
 /**
- * Keeps route identity explicit. A GiftRush conversation ID is not a NeaRer peer ID,
+ * Keeps route identity explicit. An online-service conversation ID is not a NeaRer peer ID,
  * so the inbox never guesses that two people are the same from matching display names.
  */
 internal object UnifiedChatInboxPolicy {
-    /** Maps the verified GiftRush conversations API response fields. */
+    /** Maps the verified online conversations API response fields. */
     fun fromApiFields(
         conversationId: String,
         otherUserName: String?,
