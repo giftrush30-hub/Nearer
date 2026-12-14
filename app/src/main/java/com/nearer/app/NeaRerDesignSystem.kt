@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -144,6 +150,67 @@ internal fun NeaRerDepartmentHero(
                     lineHeight = 16.sp
                 )
             }
+        }
+    }
+}
+
+
+/**
+ * NeaRer signature mark: a clean white N-form, twin gold motion strokes and
+ * four small lights on the royal-blue tile. Drawn locally so it is crisp at
+ * every display density and available without network or image assets.
+ */
+@Composable
+internal fun NeaRerBrandMark(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val tile = Path().apply {
+            moveTo(w * 0.22f, h * 0.04f)
+            lineTo(w * 0.78f, h * 0.04f)
+            quadraticTo(w * 0.96f, h * 0.04f, w * 0.96f, h * 0.22f)
+            lineTo(w * 0.96f, h * 0.78f)
+            quadraticTo(w * 0.96f, h * 0.96f, w * 0.78f, h * 0.96f)
+            lineTo(w * 0.22f, h * 0.96f)
+            quadraticTo(w * 0.04f, h * 0.96f, w * 0.04f, h * 0.78f)
+            lineTo(w * 0.04f, h * 0.22f)
+            quadraticTo(w * 0.04f, h * 0.04f, w * 0.22f, h * 0.04f)
+            close()
+        }
+        drawPath(tile, Color(0xFF07549A))
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.29f, h * 0.70f)
+                lineTo(w * 0.29f, h * 0.30f)
+                lineTo(w * 0.70f, h * 0.70f)
+                lineTo(w * 0.70f, h * 0.30f)
+            },
+            Color.White,
+            style = Stroke(width = w * 0.105f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        )
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.24f, h * 0.77f)
+                cubicTo(w * 0.40f, h * 0.67f, w * 0.59f, h * 0.67f, w * 0.76f, h * 0.77f)
+            },
+            NeaRerPalette.SignatureGold,
+            style = Stroke(width = w * 0.045f, cap = StrokeCap.Round)
+        )
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.34f, h * 0.84f)
+                cubicTo(w * 0.46f, h * 0.78f, w * 0.55f, h * 0.78f, w * 0.67f, h * 0.84f)
+            },
+            NeaRerPalette.SignatureGold.copy(alpha = 0.9f),
+            style = Stroke(width = w * 0.035f, cap = StrokeCap.Round)
+        )
+        listOf(
+            Offset(w * 0.24f, h * 0.19f),
+            Offset(w * 0.38f, h * 0.13f),
+            Offset(w * 0.62f, h * 0.13f),
+            Offset(w * 0.76f, h * 0.19f)
+        ).forEach { dot ->
+            drawCircle(NeaRerPalette.SignatureGold, w * 0.025f, dot)
         }
     }
 }

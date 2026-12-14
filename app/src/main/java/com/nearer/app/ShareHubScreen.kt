@@ -281,11 +281,7 @@ internal fun NeaRerShareHub(
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = RoundedCornerShape(13.dp), color = ShareGold.copy(alpha = 0.14f)) {
-                        Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                            Text("N", color = ShareGold, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                        }
-                    }
+                    NeaRerBrandMark(modifier = Modifier.size(48.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Share NeaRer", color = ShareWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("Send the app itself or invite someone with the official link.", color = ShareMuted, fontSize = 11.sp, lineHeight = 15.sp)
