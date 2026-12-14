@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ChatProfileSyncPolicyTest {
     private val profile = ChatProfileSyncPolicy.Profile(
-        ownerPeerId = "PEER_A",
+        ownerPeerId = "23456789ABCD",
         displayName = "Ada",
         about = "Available",
         photoBase64 = "AQID",
@@ -14,22 +14,22 @@ class ChatProfileSyncPolicyTest {
 
     @Test fun acceptsOnlyTheAuthenticatedProfileOwner() {
         val raw = ChatProfileSyncPolicy.encode(profile)!!
-        assertNotNull(ChatProfileSyncPolicy.decode(raw, "peer_a", emptySet()))
-        assertNull(ChatProfileSyncPolicy.decode(raw, "peer_b", emptySet()))
+        assertNotNull(ChatProfileSyncPolicy.decode(raw, "23456789ABCD", emptySet()))
+        assertNull(ChatProfileSyncPolicy.decode(raw, "23456789ABCE", emptySet()))
     }
 
     @Test fun rejectsBlockedPeersAndMalformedPhotos() {
         val raw = ChatProfileSyncPolicy.encode(profile)!!
-        assertNull(ChatProfileSyncPolicy.decode(raw, "PEER_A", setOf("peer_a")))
+        assertNull(ChatProfileSyncPolicy.decode(raw, "23456789ABCD", setOf("23456789ABCD")))
         val malformed = raw.replace("\"photo\":\"AQID\"", "\"photo\":\"not an image!\"")
-        assertNull(ChatProfileSyncPolicy.decode(malformed, "PEER_A", emptySet()))
+        assertNull(ChatProfileSyncPolicy.decode(malformed, "23456789ABCD", emptySet()))
     }
 
     @Test fun hiddenPhotoAndAboutAreNotIncludedInEncodedPayload() {
         val raw = ChatProfileSyncPolicy.encode(
             profile.copy(aboutVisible = false, photoVisible = false)
         )!!
-        val decoded = ChatProfileSyncPolicy.decode(raw, "PEER_A", emptySet())!!
+        val decoded = ChatProfileSyncPolicy.decode(raw, "23456789ABCD", emptySet())!!
         assertFalse(decoded.aboutVisible)
         assertFalse(decoded.photoVisible)
         assertNull(decoded.about)
@@ -39,7 +39,7 @@ class ChatProfileSyncPolicyTest {
     @Test fun rejectsPayloadThatClaimsHiddenFieldsAreVisible() {
         val raw = ChatProfileSyncPolicy.encode(profile.copy(photoVisible = false))!!
         val forged = raw.replace("\"photo\":null", "\"photo\":\"AQID\"")
-        assertNull(ChatProfileSyncPolicy.decode(forged, "PEER_A", emptySet()))
+        assertNull(ChatProfileSyncPolicy.decode(forged, "23456789ABCD", emptySet()))
     }
 
     @Test fun newerRevisionWinsAndOldOrDuplicateRevisionDoesNot() {
@@ -50,8 +50,8 @@ class ChatProfileSyncPolicyTest {
     }
 
     @Test fun rejectsOversizedAndInvalidPackets() {
-        assertNull(ChatProfileSyncPolicy.decode("x".repeat(4_000), "PEER_A", emptySet()))
-        assertNull(ChatProfileSyncPolicy.decode("{", "PEER_A", emptySet()))
+        assertNull(ChatProfileSyncPolicy.decode("x".repeat(4_000), "23456789ABCD", emptySet()))
+        assertNull(ChatProfileSyncPolicy.decode("{", "23456789ABCD", emptySet()))
         assertNull(ChatProfileSyncPolicy.encode(profile.copy(revision = 0L)))
     }
 }
