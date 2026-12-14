@@ -6,3 +6,7 @@ package com.nearer.app
  */
 internal fun nearerChatsModeForGlobalSetting(onlineMode: Boolean, requestedMode: String): String =
     if (onlineMode && requestedMode == "Online") "Online" else "Nearby"
+
+/** The Home switch chooses the matching default route whenever its value changes. */
+internal fun nearerChatsDefaultModeForGlobalSetting(onlineMode: Boolean): String =
+    if (onlineMode) "Online" else "Nearby"
