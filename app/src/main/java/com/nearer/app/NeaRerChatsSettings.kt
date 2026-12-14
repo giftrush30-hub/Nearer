@@ -88,7 +88,7 @@ internal fun NeaRerChatsSettingsDialog(
                                 NeaRerAvatarBadge(avatarId, Modifier.size(54.dp), animateMotion = false)
                             }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(displayName, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text("Your NeaRer profile on this phone", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                             Text("Offline identity stays available", color = NeaRerPalette.Mint, fontSize = 10.sp)
