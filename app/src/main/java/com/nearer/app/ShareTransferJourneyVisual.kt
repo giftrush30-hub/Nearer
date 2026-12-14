@@ -73,10 +73,14 @@ internal fun ShareTransferJourneyVisual(
     val previewBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = previewUri) {
         value = withContext(Dispatchers.IO) {
             previewUri?.let { uri ->
-                runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val mimeType = runCatching { context.contentResolver.getType(uri).orEmpty() }.getOrDefault("")
+                val providerThumbnail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    runCatching {
                         context.contentResolver.loadThumbnail(uri, Size(144, 144), null).asImageBitmap()
-                    } else if (context.contentResolver.getType(uri).orEmpty().startsWith("image/")) {
+                    }.getOrNull()
+                } else null
+                providerThumbnail ?: if (mimeType.startsWith("image/")) {
+                    runCatching {
                         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         context.contentResolver.openInputStream(uri)?.use { stream ->
                             BitmapFactory.decodeStream(stream, null, bounds)
@@ -93,10 +97,8 @@ internal fun ShareTransferJourneyVisual(
                                 BitmapFactory.decodeStream(stream, null, options)?.asImageBitmap()
                             }
                         }
-                    } else {
-                        null
-                    }
-                }.getOrNull()
+                    }.getOrNull()
+                } else null
             }
         }
     }
