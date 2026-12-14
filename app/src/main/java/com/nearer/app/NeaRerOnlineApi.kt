@@ -561,6 +561,26 @@ internal object NeaRerOnlineApi {
         request("/api/calls/${segment(callId)}/signals$query", "GET", token = accessToken)
     }
 
+    data class RoomsRealtimeCredentials(val websocketUrl: String, val accessToken: String)
+
+    suspend fun roomsRealtimeCredentials(): RoomsRealtimeCredentials = withContext(Dispatchers.IO) {
+        // Reuse the authenticated Rooms request path so an expired access token is
+        // refreshed through the existing encrypted session store before WebSocket join.
+        roomsGet("founder_access")
+        val token = sessionStore?.readSession()?.accessToken
+            ?: throw IllegalStateException("Sign in to your NeaRer online account to join live room updates.")
+        val base = URI(BuildConfig.NEARER_SUPABASE_URL.trim())
+        val publishableKey = BuildConfig.NEARER_SUPABASE_PUBLISHABLE_KEY.trim()
+        require(base.scheme.equals("https", true) && !base.host.isNullOrBlank() && publishableKey.startsWith("sb_publishable_")) {
+            "NeaRer Realtime is not configured."
+        }
+        val encodedKey = java.net.URLEncoder.encode(publishableKey, "UTF-8")
+        RoomsRealtimeCredentials(
+            websocketUrl = "wss://" + base.host + "/realtime/v1/websocket?apikey=" + encodedKey + "&vsn=1.0.0",
+            accessToken = token
+        )
+    }
+
     suspend fun roomsGet(action: String, params: Map<String, String> = emptyMap()): JSONObject =
         withContext(Dispatchers.IO) {
             val query = buildList {
