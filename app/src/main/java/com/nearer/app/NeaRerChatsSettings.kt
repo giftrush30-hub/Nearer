@@ -6,10 +6,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,21 +38,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * One familiar home for a member's Chats profile, privacy and account controls.
- * Local profile data remains on this phone; online account controls use the
- * existing NeaRer service and do not replace the offline identity.
+ * Premium Chats settings hub. Account/session actions remain owned by the
+ * existing GiftRush-backed account card; local profile and nearby identity
+ * remain separate and available without an internet connection.
  */
 @Composable
 internal fun NeaRerChatsSettingsDialog(
@@ -64,109 +72,64 @@ internal fun NeaRerChatsSettingsDialog(
     onSaveProfile: (String, String, android.net.Uri?, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val displayName = profileDisplayName
-    val avatarId = profileAvatarId
-    val clipboard = LocalClipboardManager.current
-    var profilePhotoBitmap by remember(profilePhotoPath) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(profilePhotoPath) {
-        profilePhotoBitmap = withContext(Dispatchers.IO) {
-            profilePhotoPath?.let { path -> runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
-        }
-    }
     var showEditProfile by remember { mutableStateOf(false) }
+    var showProfileDetails by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Chats settings", fontWeight = FontWeight.Bold)
-                Text("Your profile, privacy and account", fontSize = 11.sp, color = NeaRerPalette.TextMuted)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Chats settings", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
+                Text("Make your messaging experience yours.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
             }
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 590.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { showProfileDetails = true },
                     color = NeaRerPalette.RaisedPanel,
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, NeaRerPalette.Border)
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.32f))
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(13.dp),
+                        modifier = Modifier.fillMaxWidth().padding(15.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier.size(58.dp),
-                            shape = CircleShape,
-                            color = NeaRerPalette.Panel,
-                            border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.35f))
-                        ) {
-                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                if (profilePhotoBitmap != null) {
-                                    Image(
-                                        bitmap = profilePhotoBitmap!!,
-                                        contentDescription = "Your profile photo",
-                                        modifier = Modifier.size(58.dp),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    NeaRerAvatarBadge(avatarId, Modifier.size(54.dp), animateMotion = false)
-                                }
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(displayName, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("Your NeaRer profile on this phone", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
-                            Text("Offline identity stays available", color = NeaRerPalette.Mint, fontSize = 10.sp)
+                        ChatsProfileAvatar(profileAvatarId, profilePhotoPath, Modifier.size(64.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(profileDisplayName, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Your NeaRer identity", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                            Text("View profile  ›", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
                         TextButton(onClick = { showEditProfile = true }) {
-                            Text("Edit", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("Edit", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = NeaRerPalette.Panel,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, NeaRerPalette.Border)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("NeaRer ID", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            Text(nearbyIdentityId, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            Text("YOUR NEARER ID", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                            Text(nearbyIdentityId, color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Your offline identity stays available on this phone.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                         }
                         TextButton(onClick = { clipboard.setText(AnnotatedString(nearbyIdentityId)) }) {
-                            Text("Copy", color = NeaRerPalette.Gold, fontSize = 11.sp)
-                        }
-                    }
-                }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = NeaRerPalette.Panel,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, NeaRerPalette.Border)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(
-                            if (profilePhotoPath != null && java.io.File(profilePhotoPath).exists()) "Profile photo is saved" else "No profile photo added",
-                            color = NeaRerPalette.TextPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { showEditProfile = true },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                            ) { Text(if (profilePhotoPath == null) "Add photo" else "Change photo", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            Text("Copy", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -190,43 +153,63 @@ internal fun NeaRerChatsSettingsDialog(
 
                 SettingsSectionTitle("NOTIFICATIONS")
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onRequestNotifications),
                     color = NeaRerPalette.Panel,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, NeaRerPalette.Border)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Message alerts", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("Manage NeaRer notification permission on this phone.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
-                        Button(
-                            onClick = onRequestNotifications,
-                            shape = RoundedCornerShape(11.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NeaRerPalette.Gold,
-                                contentColor = NeaRerPalette.Midnight
-                            )
-                        ) { Text("Notification settings", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SettingsIconTile("♢")
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Message notifications", color = NeaRerPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Manage NeaRer alerts in your phone settings.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                        }
+                        Text("Open  ›", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                SettingsSectionTitle("CHATS")
-                Text(
-                    "Archive or mute conversations from the chat list. Your offline messages stay on this phone.",
-                    color = NeaRerPalette.TextMuted,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
+                SettingsSectionTitle("CHAT EXPERIENCE")
+                SettingsInfoRow(
+                    symbol = "☆",
+                    title = "Starred conversations",
+                    description = "Keep important conversations easy to find from the inbox filters."
+                )
+                SettingsInfoRow(
+                    symbol = "◷",
+                    title = "Archive and mute",
+                    description = "Manage individual conversations directly from their chat-list actions."
+                )
+                SettingsInfoRow(
+                    symbol = "↗",
+                    title = "Online and Nearby",
+                    description = "Your online account and offline identity work side by side."
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done", color = NeaRerPalette.Gold) }
+            TextButton(onClick = onDismiss) { Text("Done", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold) }
         }
     )
 
+    if (showProfileDetails) {
+        NeaRerChatsProfileDialog(
+            displayName = profileDisplayName,
+            avatarId = profileAvatarId,
+            photoPath = profilePhotoPath,
+            identityId = nearbyIdentityId,
+            onEdit = { showProfileDetails = false; showEditProfile = true },
+            onCopyId = { clipboard.setText(AnnotatedString(nearbyIdentityId)) },
+            onDismiss = { showProfileDetails = false }
+        )
+    }
     if (showEditProfile) {
         NeaRerChatsProfileEditorDialog(
-            currentName = displayName,
-            currentAvatarId = avatarId,
+            currentName = profileDisplayName,
+            currentAvatarId = profileAvatarId,
             currentPhotoPath = profilePhotoPath,
             onSave = { name: String, avatar: String, photo: Uri?, remove: Boolean ->
                 onSaveProfile(name, avatar, photo, remove)
@@ -234,6 +217,107 @@ internal fun NeaRerChatsSettingsDialog(
             },
             onDismiss = { showEditProfile = false }
         )
+    }
+}
+
+@Composable
+private fun ChatsProfileAvatar(avatarId: String, photoPath: String?, modifier: Modifier = Modifier) {
+    var photo by remember(photoPath) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(photoPath) {
+        photo = withContext(Dispatchers.IO) {
+            photoPath?.let { path -> runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
+        }
+    }
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = NeaRerPalette.Panel,
+        border = BorderStroke(2.dp, NeaRerPalette.Gold.copy(alpha = 0.55f))
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (photo != null) {
+                Image(bitmap = photo!!, contentDescription = "Profile photo", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.Crop)
+            } else {
+                NeaRerAvatarBadge(avatarId, Modifier.size(60.dp), animateMotion = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NeaRerChatsProfileDialog(
+    displayName: String,
+    avatarId: String,
+    photoPath: String?,
+    identityId: String,
+    onEdit: () -> Unit,
+    onCopyId: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Your profile", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Spacer(Modifier.height(4.dp))
+                ChatsProfileAvatar(avatarId, photoPath, Modifier.size(104.dp))
+                Text(displayName, color = NeaRerPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("NEARER MEMBER", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = NeaRerPalette.Panel,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Border)
+                ) {
+                    Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("NEARER ID", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        Text(identityId, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("This ID represents your nearby NeaRer identity on this phone.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                    }
+                }
+                Text("Your local profile remains available even when you are offline.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onEdit) { Text("Edit profile", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onCopyId) { Text("Copy ID", color = NeaRerPalette.Gold) }
+                TextButton(onClick = onDismiss) { Text("Close", color = NeaRerPalette.TextMuted) }
+            }
+        }
+    )
+}
+
+@Composable
+private fun SettingsIconTile(symbol: String) {
+    Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(38.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(symbol, color = NeaRerPalette.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun SettingsInfoRow(symbol: String, title: String, description: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = NeaRerPalette.Panel,
+        shape = RoundedCornerShape(15.dp),
+        border = BorderStroke(1.dp, NeaRerPalette.Border)
+    ) {
+        Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SettingsIconTile(symbol)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text(description, color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+            }
+        }
     }
 }
 
