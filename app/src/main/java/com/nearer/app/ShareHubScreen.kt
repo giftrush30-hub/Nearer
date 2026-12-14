@@ -244,8 +244,7 @@ internal fun NeaRerShareHub(
     val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(shape = RoundedCornerShape(24.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 NeaRerDepartmentHero(
                     destinationId = "share",
                     eyebrow = "SEND WITHOUT LIMITS",
@@ -892,8 +891,6 @@ internal fun NeaRerShareHub(
             }
         }
                 }
-            }
-        }
 
         if (pendingApp != null) {
             Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFF173C3A), modifier = Modifier.fillMaxWidth()) {
