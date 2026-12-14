@@ -622,6 +622,7 @@ internal fun FileCentreScreen(
     transferAverageRate: Long = 0L,
     transferPeakRate: Long = 0L,
     transferPaused: Boolean = false,
+    transferCompleted: Boolean = false,
     canPauseTransfer: Boolean = false,
     canResumeTransfer: Boolean = false,
     onPauseTransfer: () -> Unit = {},
@@ -1225,7 +1226,8 @@ internal fun FileCentreScreen(
                 progress = transferProgress,
                 incoming = transferIsIncoming,
                 paused = transferPaused,
-                transferStatus = transferStatus
+                transferStatus = transferStatus,
+                completed = transferCompleted
             )
             ShareTransferProgressCard(
                 fileName = activeTransferName,
