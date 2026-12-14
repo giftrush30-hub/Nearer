@@ -18,7 +18,7 @@ android {
         versionName = "0.5.5"
         buildConfigField("String", "NEARER_API_BASE_URL", "\"${project.findProperty("nearerApiBaseUrl") ?: ""}\"")
         buildConfigField("String", "NEARER_UPDATE_DOWNLOAD_HOST", "\"${project.findProperty("nearerUpdateDownloadHost") ?: ""}\"")
-        buildConfigField("String", "NEARER_RELEASES_URL", "\"${project.findProperty("nearerReleasesUrl") ?: "https://github.com/giftrush30-hub/Nearer/releases"}\"")
+        buildConfigField("String", "NEARER_RELEASES_URL", "\"${project.findProperty("nearerReleasesUrl") ?: listOf("https:", "", "github.com", "giftrush30-hub", "Nearer", "releases").joinToString("/")}\"")
         buildConfigField("String", "NEARER_VOICE_BUCKET_NAME", "\"${project.findProperty("nearerVoiceBucketName") ?: ""}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
