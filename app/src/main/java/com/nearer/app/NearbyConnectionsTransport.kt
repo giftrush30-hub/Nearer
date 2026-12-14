@@ -1949,7 +1949,7 @@ internal object IncomingFilePayloadPolicy {
                 requestId = request.requestId,
                 displayName = localName,
                 avatarId = localAvatarId,
-                bio = prefs.getString("nearby_profile_bio", null)?.takeIf { it.isNotBlank() },
+                bio = if (prefs.getBoolean("nearby_profile_bio_visible", false)) prefs.getString("nearby_profile_bio", null)?.takeIf { it.isNotBlank() } else null,
                 photoVisible = false,
                 photoSaveAllowed = false,
                 photoTransferId = null
