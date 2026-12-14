@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Progress-truthful file journey. Motion follows measured transfer progress. */
+/**
+ * A progress-truthful, lightweight visualisation of a real active transfer.
+ * The moving file marker is driven only by the transfer callback percentage.
+ */
 @Composable
 internal fun ShareTransferJourneyVisual(
     fileName: String,
@@ -45,74 +49,152 @@ internal fun ShareTransferJourneyVisual(
     )
     val navy = Color(0xFF0B1728)
     val panel = Color(0xFF142238)
+    val track = Color(0xFF30435B)
     val gold = Color(0xFFFFD166)
     val mint = Color(0xFF56E0C0)
     val accent = if (incoming) mint else gold
     val statusLower = transferStatus.lowercase()
-    val interrupted = statusLower.contains("failed") || statusLower.contains("error") || statusLower.contains("cancel")
+    val interrupted = statusLower.contains("failed") ||
+        statusLower.contains("error") || statusLower.contains("cancel")
+    val verifying = journeyProgress >= 1f && !interrupted && !paused
+    val preparing = journeyProgress <= 0f && !interrupted && !paused &&
+        (statusLower.contains("wait") || statusLower.contains("connect") ||
+            statusLower.contains("pending") || statusLower.contains("start"))
+    val extension = fileName.substringAfterLast('.', "").take(5)
+        .ifBlank { "FILE" }.uppercase()
 
-    Surface(modifier = modifier.fillMaxWidth(), color = panel, shape = RoundedCornerShape(22.dp)) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = panel,
+        shape = RoundedCornerShape(23.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.22f))
+    ) {
         Column(
             modifier = Modifier.padding(horizontal = 15.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        if (incoming) "ARRIVING ON THIS PHONE" else "YOUR FILE IS ON ITS WAY",
-                        color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.05.sp
-                    )
-                    Text(fileName, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Surface(
+                    color = accent.copy(alpha = 0.13f),
+                    shape = RoundedCornerShape(13.dp),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.22f))
+                ) {
+                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                        Text(extension, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
                 }
-                Text("${(journeyProgress * 100f).toInt()}%", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Column(
+                    modifier = Modifier.weight(1f).padding(start = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        if (incoming) "COMING TO THIS PHONE" else "SENDING FROM THIS PHONE",
+                        color = accent,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Text(
+                        fileName,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    "${(journeyProgress * 100f).toInt()}%",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
             }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                JourneyPhoneNode(if (incoming) "SENDER" else "THIS PHONE", gold, navy)
-                BoxWithConstraints(modifier = Modifier.weight(1f).height(58.dp), contentAlignment = Alignment.CenterStart) {
+                JourneyPhoneNode(
+                    label = if (incoming) "SENDER" else "THIS PHONE",
+                    tint = gold,
+                    background = navy
+                )
+                BoxWithConstraints(
+                    modifier = Modifier.weight(1f).height(64.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
                     val trackWidth = maxWidth
-                    Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0xFF31435B), RoundedCornerShape(50)))
                     Box(
-                        Modifier.fillMaxWidth().height(5.dp)
+                        Modifier.fillMaxWidth().height(6.dp)
+                            .background(track, RoundedCornerShape(50))
+                    )
+                    Box(
+                        Modifier.fillMaxWidth().height(6.dp)
                             .graphicsLayer {
                                 scaleX = journeyProgress
                                 transformOrigin = TransformOrigin(0f, 0.5f)
                             }
                             .background(accent, RoundedCornerShape(50))
                     )
+                    // Translation is draw-phase work: no per-frame row re-layout.
                     Surface(
-                        modifier = Modifier.align(Alignment.CenterStart).graphicsLayer {
-                            translationX = ((trackWidth - 34.dp).toPx() * journeyProgress)
-                        }.semantics { contentDescription = "File travelling between connected phones" },
-                        color = accent, shape = RoundedCornerShape(11.dp), shadowElevation = 12.dp
+                        modifier = Modifier.align(Alignment.CenterStart)
+                            .graphicsLayer {
+                                translationX = ((trackWidth - 38.dp).toPx() * journeyProgress)
+                            }
+                            .semantics {
+                                contentDescription =
+                                    "File $fileName travelling between phones, ${(journeyProgress * 100f).toInt()} percent"
+                            },
+                        color = accent,
+                        shape = RoundedCornerShape(12.dp),
+                        shadowElevation = 8.dp
                     ) {
-                        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                            Text("↗", color = navy, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Box(Modifier.size(width = 38.dp, height = 34.dp), contentAlignment = Alignment.Center) {
+                            Text("▤", color = navy, fontSize = 21.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }
-                JourneyPhoneNode(if (incoming) "THIS PHONE" else "RECEIVER", mint, navy)
+                JourneyPhoneNode(
+                    label = if (incoming) "THIS PHONE" else "RECEIVER",
+                    tint = mint,
+                    background = navy
+                )
             }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
-                        paused -> "Transfer paused • waiting for you to resume"
-                        interrupted -> "Transfer interrupted • check connection and retry"
-                        journeyProgress >= 1f -> "Data transferred • confirming the saved file"
-                        incoming -> "Receiving securely from the connected phone"
-                        else -> "Sending securely to the connected phone"
+                        paused -> "Transfer paused. Resume when you're ready."
+                        interrupted -> "Transfer interrupted. Check the connection and retry."
+                        verifying -> "All data sent. Confirming the file was saved."
+                        preparing -> "Getting the connection ready…"
+                        incoming -> "Your file is arriving from the connected phone."
+                        else -> "Your file is travelling to the connected phone."
                     },
-                    color = Color(0xFFB8C6D8), fontSize = 10.sp, modifier = Modifier.weight(1f)
+                    color = Color(0xFFB8C6D8),
+                    fontSize = 10.sp,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(5.dp))
+                val stateLabel = when {
+                    paused -> "PAUSED"
+                    interrupted -> "RETRY"
+                    verifying -> "VERIFYING"
+                    preparing -> "PREPARING"
+                    else -> "IN MOTION"
+                }
                 Text(
-                    when { paused -> "PAUSED"; interrupted -> "ATTENTION"; else -> "LIVE" },
-                    color = if (interrupted) Color(0xFFFF8B83) else accent,
-                    fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
+                    stateLabel,
+                    color = when {
+                        interrupted -> Color(0xFFFF8B83)
+                        paused -> gold
+                        else -> accent
+                    },
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.65.sp
                 )
             }
         }
@@ -122,15 +204,27 @@ internal fun ShareTransferJourneyVisual(
 @Composable
 private fun JourneyPhoneNode(label: String, tint: Color, background: Color) {
     Column(
-        modifier = Modifier.width(57.dp),
+        modifier = Modifier.width(58.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Surface(color = background, contentColor = tint, shape = RoundedCornerShape(13.dp), shadowElevation = 2.dp) {
+        Surface(
+            color = background,
+            contentColor = tint,
+            shape = RoundedCornerShape(13.dp),
+            border = BorderStroke(1.dp, tint.copy(alpha = 0.24f))
+        ) {
             Box(Modifier.size(width = 42.dp, height = 48.dp), contentAlignment = Alignment.Center) {
                 Text("▯", color = tint, fontSize = 31.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Text(label, color = tint, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, letterSpacing = 0.3.sp)
+        Text(
+            label,
+            color = tint,
+            fontSize = 7.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            letterSpacing = 0.25.sp
+        )
     }
 }
