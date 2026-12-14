@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +68,84 @@ internal object NeaRerDimensions {
     const val CornerSmall = 12
     const val CornerMedium = 16
     const val CornerLarge = 22
+}
+
+
+/**
+ * Shared department masthead: one calm layout, a distinct accent and the
+ * same custom vector icon used in primary navigation.
+ */
+@Composable
+internal fun NeaRerDepartmentHero(
+    destinationId: String,
+    eyebrow: String,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = NeaRerPalette.Panel,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.24f))
+    ) {
+        Row(
+            modifier = Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            accent.copy(alpha = 0.16f),
+                            NeaRerPalette.RaisedPanel.copy(alpha = 0.96f),
+                            NeaRerPalette.Panel
+                        )
+                    )
+                )
+                .padding(horizontal = 17.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(58.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = accent.copy(alpha = 0.13f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.34f))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    NeaRerNavigationIcon(
+                        destinationId = destinationId,
+                        modifier = Modifier.size(32.dp),
+                        active = true
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    eyebrow.uppercase(),
+                    color = accent,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.35.sp
+                )
+                Text(
+                    title,
+                    color = NeaRerPalette.TextPrimary,
+                    fontSize = 23.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    subtitle,
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+            }
+        }
+    }
 }
 
 /** Shared accent token used by separate Compose screens. */

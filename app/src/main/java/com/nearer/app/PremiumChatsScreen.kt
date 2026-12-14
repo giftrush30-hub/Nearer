@@ -772,17 +772,32 @@ private fun PremiumChatsInboxScreen(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NeaRerNavigationIcon("chats", modifier = Modifier.size(22.dp), active = true)
-            Text("YOUR CHATS", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Chats", color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+        NeaRerDepartmentHero(
+            destinationId = "chats",
+            eyebrow = "YOUR MESSAGES",
+            title = "Chats",
+            subtitle = "Your conversations, all together.",
+            accent = Color(0xFF55A7FF)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box {
-                Surface(color = Color(0xFF26354C), shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable { showNewChatMenu = true }) {
-                    Text("＋ New chat", color = NeaRerPalette.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+                Surface(
+                    color = Color(0xFF263F61),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55A7FF).copy(alpha = 0.28f)),
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { showNewChatMenu = true }
+                ) {
+                    Text(
+                        "＋ New chat",
+                        color = NeaRerPalette.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
+                    )
                 }
                 DropdownMenu(expanded = showNewChatMenu, onDismissRequest = { showNewChatMenu = false }) {
                     DropdownMenuItem(text = { Text("Find someone in People") }, onClick = { showNewChatMenu = false; onFindNearby() })
@@ -958,7 +973,8 @@ private fun PremiumChatsInboxScreen(
                     ?: "NeaRer ${id.takeLast(4)}"
                 Surface(
                     color = Color(0xFF19283E),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(21.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55A7FF).copy(alpha = 0.16f)),
                     modifier = Modifier.fillMaxWidth().clickable {
                         markConversationRead(id)
                         onSelectConversation(id)
@@ -969,7 +985,12 @@ private fun PremiumChatsInboxScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        Surface(color = Color(0xFF344B6B), shape = CircleShape, modifier = Modifier.size(54.dp)) {
+                        Surface(
+                            color = Color(0xFF55A7FF).copy(alpha = 0.14f),
+                            shape = CircleShape,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF55A7FF).copy(alpha = 0.28f)),
+                            modifier = Modifier.size(54.dp)
+                        ) {
                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                                 Text(displayName.take(1).uppercase(), color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                             }
