@@ -250,7 +250,7 @@ internal object NeaRerOnlineApi {
 
     /**
      * Uploads the locally compressed owner photo through the existing authenticated
-     * GiftRush/NeaRer endpoint. The app never writes directly to Supabase Storage.
+     * NeaRer account endpoint. The app never writes directly to Supabase Storage.
      */
     suspend fun uploadMyProfilePhoto(photoPath: String): String = withContext(Dispatchers.IO) {
         val session = sessionStore?.readSession()
