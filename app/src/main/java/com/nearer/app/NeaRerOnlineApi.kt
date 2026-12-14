@@ -111,6 +111,12 @@ internal object NeaRerOnlineApi {
             request("/api/auth/me", "GET", token = accessToken)
         }
 
+    suspend fun logout(accessToken: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(accessToken.isNotBlank()) { "No active NeaRer account session." }
+            request("/api/auth/logout", "POST", JSONObject(), token = accessToken)
+        }
+
     suspend fun requestPasswordReset(email: String): String =
         withContext(Dispatchers.IO) {
             val cleanEmail = email.trim()
