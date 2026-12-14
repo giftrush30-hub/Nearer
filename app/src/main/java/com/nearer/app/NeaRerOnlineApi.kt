@@ -95,6 +95,11 @@ internal object NeaRerOnlineApi {
             )
         }
 
+    suspend fun registerAccount(body: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) {
+            request("/api/auth/register", "POST", body)
+        }
+
     suspend fun getMyAccount(accessToken: String): JSONObject =
         withContext(Dispatchers.IO) {
             request("/api/auth/me", "GET", token = accessToken)
