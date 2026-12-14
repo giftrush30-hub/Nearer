@@ -7072,7 +7072,7 @@ private fun NeaRerHome(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(item.glyph, color = if (selected) Gold else Muted, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                NeaRerNavigationIcon(item.id, modifier = Modifier.size(25.dp), active = selected)
                                 Text(item.label, color = if (selected) White else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                                 Surface(
                                     modifier = Modifier.width(16.dp).height(2.dp),
