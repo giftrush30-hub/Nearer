@@ -6366,6 +6366,16 @@ private fun NeaRerHome(
                 )
             }
 
+            if (selectedTab == "Rooms") {
+                NeaRerRoomsScreen(
+                    onlineMode = onlineMode,
+                    onBack = { selectedTab = "Home" },
+                    onOpenChats = { selectedTab = "Chats" },
+                    onOpenShare = { shareSection = "Hub"; selectedTab = "Share" },
+                    onOpenGames = { selectedTab = "Games" }
+                )
+            }
+
             if (selectedTab == "People") {
                 PeopleScreen(
                     meshRecipients = meshRecipients,

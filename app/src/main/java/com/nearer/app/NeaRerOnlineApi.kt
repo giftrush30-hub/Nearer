@@ -561,6 +561,67 @@ internal object NeaRerOnlineApi {
         request("/api/calls/${segment(callId)}/signals$query", "GET", token = accessToken)
     }
 
+    suspend fun roomsGet(action: String, params: Map<String, String> = emptyMap()): JSONObject =
+        withContext(Dispatchers.IO) {
+            val query = buildList {
+                add("action=" + java.net.URLEncoder.encode(action, "UTF-8"))
+                params.forEach { (key, value) ->
+                    add(java.net.URLEncoder.encode(key, "UTF-8") + "=" + java.net.URLEncoder.encode(value, "UTF-8"))
+                }
+            }.joinToString("&")
+            roomsRequest("GET", query, null)
+        }
+
+    suspend fun roomsPost(body: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) { roomsRequest("POST", "", body) }
+
+    private fun roomsRequest(method: String, query: String, body: JSONObject?): JSONObject {
+        val store = sessionStore
+        val observed = store?.readSession()
+        val token = observed?.accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Sign in to your NeaRer online account to use Rooms.")
+        return try {
+            executeRoomsRequest(method, query, body, token)
+        } catch (error: NeaRerOnlineException) {
+            if (error.statusCode != 401 || observed.refreshToken.isBlank()) throw error
+            val refreshed = refreshStoredSession(store, observed)
+                ?: throw IllegalStateException("Your online session expired. Please sign in again.")
+            executeRoomsRequest(method, query, body, refreshed)
+        }
+    }
+
+    private fun executeRoomsRequest(method: String, query: String, body: JSONObject?, token: String): JSONObject {
+        val base = BuildConfig.NEARER_ROOMS_FUNCTION_URL.trim().trimEnd('/')
+        val publishableKey = BuildConfig.NEARER_SUPABASE_PUBLISHABLE_KEY.trim()
+        require(base.startsWith("https://") && publishableKey.startsWith("sb_publishable_")) {
+            "NeaRer Rooms online services are not configured."
+        }
+        val endpoint = base + if (query.isBlank()) "" else "?" + query
+        val connection = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("apikey", publishableKey)
+            setRequestProperty("Authorization", "Bearer " + token)
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (body != null) connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body.toString()) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val parsed = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (status !in 200..299) {
+                val message = parsed.optString("error").ifBlank { parsed.optString("message").ifBlank { "Rooms service returned HTTP " + status + "." } }
+                throw NeaRerOnlineException(message, status)
+            }
+            return parsed
+        } finally { connection.disconnect() }
+    }
     private fun request(
         path: String,
         method: String,

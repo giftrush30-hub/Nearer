@@ -1,0 +1,395 @@
+package com.nearer.app
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+private val roomsSections = listOf("Discover", "Places", "Churches", "Organisations", "Live", "Events", "Opportunities", "My Rooms")
+
+@Composable
+internal fun NeaRerRoomsScreen(
+    onlineMode: Boolean,
+    onBack: () -> Unit,
+    onOpenChats: () -> Unit,
+    onOpenShare: () -> Unit,
+    onOpenGames: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var section by remember { mutableStateOf("Discover") }
+    var searchDraft by remember { mutableStateOf("") }
+    var appliedSearch by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("") }
+    var selectedLocationId by remember { mutableStateOf("") }
+    var selectedRoom by remember { mutableStateOf<JSONObject?>(null) }
+    var messageDraft by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var showCreateRoom by remember { mutableStateOf(false) }
+    var createRoomName by remember { mutableStateOf("") }
+    var createRoomCategory by remember { mutableStateOf("Education") }
+    var createRoomScope by remember { mutableStateOf("GLOBAL") }
+    var showOrganisationForm by remember { mutableStateOf(false) }
+    var organisationName by remember { mutableStateOf("") }
+    var organisationLegalName by remember { mutableStateOf("") }
+    var organisationCountry by remember { mutableStateOf("Nigeria") }
+    var organisationType by remember { mutableStateOf("CHURCH") }
+    val rooms = remember { mutableStateListOf<JSONObject>() }
+    val locations = remember { mutableStateListOf<JSONObject>() }
+    val organisations = remember { mutableStateListOf<JSONObject>() }
+    val liveSessions = remember { mutableStateListOf<JSONObject>() }
+    val events = remember { mutableStateListOf<JSONObject>() }
+    val opportunities = remember { mutableStateListOf<JSONObject>() }
+    val myRooms = remember { mutableStateListOf<JSONObject>() }
+    val messages = remember { mutableStateListOf<JSONObject>() }
+
+    fun replaceRows(target: MutableList<JSONObject>, source: JSONArray?) {
+        target.clear()
+        if (source != null) for (index in 0 until source.length()) {
+            source.optJSONObject(index)?.let { target.add(JSONObject(it.toString())) }
+        }
+    }
+
+    suspend fun loadDirectory() {
+        val params = buildMap {
+            if (appliedSearch.isNotBlank()) put("q", appliedSearch)
+            if (selectedCategory.isNotBlank()) put("category", selectedCategory)
+            if (selectedLocationId.isNotBlank()) put("location_id", selectedLocationId)
+        }
+        val response = NeaRerOnlineApi.roomsGet("directory", params)
+        replaceRows(rooms, response.optJSONArray("rooms"))
+    }
+
+    LaunchedEffect(onlineMode, section, appliedSearch, selectedCategory, selectedLocationId, selectedRoom?.optString("id")) {
+        if (!onlineMode) {
+            notice = "Turn on Online mode from Home to explore Rooms. Nearby Chats and Share remain separate."
+            return@LaunchedEffect
+        }
+        loading = true
+        notice = ""
+        try {
+            when {
+                selectedRoom != null -> {
+                    val response = NeaRerOnlineApi.roomsGet("messages", mapOf("room_id" to selectedRoom!!.optString("id")))
+                    replaceRows(messages, response.optJSONArray("messages"))
+                }
+                section == "Discover" -> loadDirectory()
+                section == "Places" -> {
+                    val response = NeaRerOnlineApi.roomsGet("locations")
+                    replaceRows(locations, response.optJSONArray("locations"))
+                }
+                section == "Churches" -> {
+                    val response = NeaRerOnlineApi.roomsGet("organisations", mapOf("type" to "CHURCH"))
+                    replaceRows(organisations, response.optJSONArray("organisations"))
+                }
+                section == "Organisations" -> {
+                    val response = NeaRerOnlineApi.roomsGet("organisations")
+                    replaceRows(organisations, response.optJSONArray("organisations"))
+                }
+                section == "Live" -> {
+                    val response = NeaRerOnlineApi.roomsGet("live")
+                    replaceRows(liveSessions, response.optJSONArray("sessions"))
+                }
+                section == "Events" -> {
+                    val response = NeaRerOnlineApi.roomsGet("events")
+                    replaceRows(events, response.optJSONArray("events"))
+                }
+                section == "Opportunities" -> {
+                    val response = NeaRerOnlineApi.roomsGet("opportunities")
+                    replaceRows(opportunities, response.optJSONArray("opportunities"))
+                }
+                section == "My Rooms" -> {
+                    val response = NeaRerOnlineApi.roomsGet("my_rooms")
+                    replaceRows(myRooms, response.optJSONArray("rooms"))
+                }
+            }
+        } catch (error: Exception) {
+            notice = error.message ?: "NeaRer could not load Rooms right now."
+        } finally { loading = false }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("NEARER LIVE COMMUNITIES", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                Text("Rooms", color = NeaRerPalette.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Find your people. Join the conversation.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+            }
+            TextButton(onClick = onBack) { Text("Back", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold) }
+        }
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp), border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.28f)), color = NeaRerPalette.Panel) {
+            Column(modifier = Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("YOUR WORLD, CLOSER", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                Text("Discover communities everywhere.", color = NeaRerPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Join public rooms freely. Meet people around your interests and neighbourhood, then continue privately in Chats.", color = NeaRerPalette.TextMuted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RoomsQuickAction("Chats", onOpenChats)
+                    RoomsQuickAction("Share", onOpenShare)
+                    RoomsQuickAction("Play", onOpenGames)
+                }
+            }
+        }
+        if (!onlineMode) {
+            RoomsInfoCard("Rooms needs Online mode", "Turn on Online mode from Home. Your offline Chats and file sharing are not changed.")
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                roomsSections.forEach { item ->
+                    val selected = section == item
+                    Surface(modifier = Modifier.clickable { selectedRoom = null; section = item; notice = "" }, shape = RoundedCornerShape(13.dp),
+                        color = if (selected) NeaRerPalette.Gold.copy(alpha = 0.16f) else NeaRerPalette.Panel,
+                        border = BorderStroke(1.dp, if (selected) NeaRerPalette.Gold.copy(alpha = 0.45f) else NeaRerPalette.Border)) {
+                        Text(item, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), color = if (selected) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+            }
+            if (selectedRoom == null && section == "Discover") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = searchDraft, onValueChange = { searchDraft = it.take(80) }, modifier = Modifier.weight(1f), singleLine = true, placeholder = { Text("Search rooms and communities") }, shape = RoundedCornerShape(14.dp))
+                    Button(onClick = { appliedSearch = searchDraft.trim() }, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("Find") }
+                }
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    RoomsCategoryChip("All", selectedCategory.isBlank()) { selectedCategory = "" }
+                    NearerRoomsCatalogue.categories.forEach { category -> RoomsCategoryChip(category, selectedCategory == category) { selectedCategory = category } }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Public communities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { showCreateRoom = true }) { Text("+ Create room", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold) }
+                }
+                if (rooms.isEmpty() && !loading) RoomsInfoCard("Your community directory is opening", "NeaRer will show real rooms and real activity only. No invented members or fake live counts.")
+                rooms.forEach { room -> RoomsDirectoryCard(room) {
+                    scope.launch {
+                        loading = true
+                        try { NeaRerOnlineApi.roomsPost(JSONObject().put("action","join_room").put("room_id",room.optString("id"))); selectedRoom = room; notice = "You joined " + room.optString("name") + "." }
+                        catch (error: Exception) { notice = error.message ?: "Could not join this room." }
+                        finally { loading = false }
+                    }
+                } }
+            }
+            if (selectedRoom != null) {
+                val room = selectedRoom!!
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(room.optString("category").uppercase(), color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(room.optString("name"), color = NeaRerPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(room.optString("audience_scope") + " • " + room.optLong("member_count") + " members", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = { selectedRoom = null }) { Text("Back", color = NeaRerPalette.Gold) }
+                }
+                RoomsInfoCard("Open community conversation", "The voice provider is not connected yet. Ordinary public rooms are designed for open speaking without host approval; text chat is available first.")
+                messages.takeLast(30).forEach { message ->
+                    Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(message.optString("sender_user_id").take(8), color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(message.optString("body"), color = NeaRerPalette.TextPrimary, fontSize = 12.sp)
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = messageDraft, onValueChange = { messageDraft = it.take(10000) }, modifier = Modifier.weight(1f), placeholder = { Text("Write a message") }, maxLines = 3, shape = RoundedCornerShape(14.dp))
+                    Button(enabled = messageDraft.isNotBlank() && !loading, onClick = {
+                        val clean = messageDraft.trim()
+                        scope.launch {
+                            loading = true
+                            try {
+                                NeaRerOnlineApi.roomsPost(JSONObject().put("action","send_message").put("room_id",room.optString("id")).put("body",clean))
+                                messageDraft = ""
+                                val response = NeaRerOnlineApi.roomsGet("messages", mapOf("room_id" to room.optString("id")))
+                                replaceRows(messages,response.optJSONArray("messages"))
+                            } catch (error: Exception) { notice = error.message ?: "Message could not be sent." }
+                            finally { loading = false }
+                        }
+                    }, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("Send") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RoomsQuickAction("Private chat", onOpenChats)
+                    RoomsQuickAction("Share resource", onOpenShare)
+                    RoomsQuickAction("Play Ludo", onOpenGames)
+                }
+            }
+            if (section == "Places" && selectedRoom == null) {
+                Text("Explore by place", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Country → State → Local Government → Neighbourhood → Campus", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                if (locations.isEmpty() && !loading) RoomsInfoCard("Location directory is expanding", "The initial Nigeria and Lagos hierarchy is seeded. More states, LGAs, cities and neighbourhoods will be imported from validated location data.")
+                locations.forEach { location ->
+                    Surface(modifier = Modifier.fillMaxWidth().clickable { selectedLocationId = location.optString("id"); selectedCategory = ""; section = "Discover"; appliedSearch = "" }, color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp,NeaRerPalette.Border)) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) { Text(location.optString("name"), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp); Text(location.optString("level").replace("_"," "), color = NeaRerPalette.TextMuted, fontSize = 10.sp) }
+                            Text("Explore ›", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+            if (section == "Churches" || section == "Organisations") {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (section == "Churches") "Verified churches" else "Verified organisations", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { showOrganisationForm = true }) { Text("Register", color = NeaRerPalette.Gold, fontWeight = FontWeight.Bold) }
+                }
+                if (organisations.isEmpty() && !loading) RoomsInfoCard("Official directory", "Only organisations approved after document checks and registration payment will appear here. Payment alone never creates a verified badge.")
+                organisations.forEach { org ->
+                    Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(org.optString("public_name"), color = NeaRerPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(org.optString("organisation_type") + " • " + org.optString("city") + " " + org.optString("state_or_region"), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            Text("✓ Verified official organisation", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            if (section == "Live") {
+                Text("Live across NeaRer", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (liveSessions.isEmpty() && !loading) RoomsInfoCard("No public programmes are live yet", "Church and brand video broadcasting will appear after the streaming provider and verified organisation dashboard are connected.")
+                liveSessions.forEach { session -> RoomsInfoCard("Live programme", session.optString("mode") + " • " + session.optLong("audience_count") + " watching") }
+            }
+            if (section == "Events") {
+                Text("Community events", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (events.isEmpty() && !loading) RoomsInfoCard("No scheduled events yet", "Church services, conventions, campus programmes, product launches and community events will appear here.")
+                events.forEach { event -> RoomsInfoCard(event.optString("title"), event.optString("event_type") + " • " + event.optString("starts_at")) }
+            }
+            if (section == "Opportunities") {
+                Text("Opportunities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (opportunities.isEmpty() && !loading) RoomsInfoCard("No published opportunities yet", "Jobs, internships, scholarships, training and volunteer opportunities will appear after review.")
+                opportunities.forEach { item -> RoomsInfoCard(item.optString("title"), item.optString("opportunity_type")) }
+            }
+            if (section == "My Rooms") {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your communities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { showCreateRoom = true }) { Text("+ Create", color = NeaRerPalette.Gold) }
+                }
+                if (myRooms.isEmpty() && !loading) RoomsInfoCard("Your rooms will appear here", "Room creation requires an active paid Creator entitlement. Public rooms remain free to join.")
+                myRooms.forEach { room -> RoomsDirectoryCard(room) { selectedRoom = room } }
+            }
+            if (loading) Text("Loading NeaRer Rooms…", color = NeaRerPalette.Mint, fontSize = 11.sp)
+            if (notice.isNotBlank()) RoomsInfoCard("NeaRer Rooms", notice)
+        }
+    }
+
+    if (showCreateRoom) {
+        AlertDialog(onDismissRequest = { showCreateRoom = false }, containerColor = NeaRerPalette.Panel,
+            title = { Text("Create a public room", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Approved members can create public rooms with an active Creator plan. Anyone can join public rooms for free.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    OutlinedTextField(value = createRoomName, onValueChange = { createRoomName = it.take(48) }, label = { Text("Room name") }, singleLine = true)
+                    Text("Category: " + createRoomCategory, color = NeaRerPalette.Gold, fontSize = 11.sp)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NearerRoomsCatalogue.categories.take(8).forEach { category -> RoomsCategoryChip(category, createRoomCategory == category) { createRoomCategory = category } }
+                    }
+                    Text("Audience scope: " + createRoomScope, color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("LOCAL_GOVERNMENT","STATE","COUNTRY","GLOBAL").forEach { item -> RoomsCategoryChip(item, createRoomScope == item) { createRoomScope = item } } }
+                }
+            },
+            confirmButton = { TextButton(enabled = createRoomName.trim().length >= 3, onClick = {
+                scope.launch {
+                    loading = true
+                    try {
+                        val result = NeaRerOnlineApi.roomsPost(JSONObject().put("action","create_room").put("name",createRoomName).put("category",createRoomCategory).put("audience_scope",createRoomScope))
+                        selectedRoom = result.optJSONObject("room"); showCreateRoom = false; section = "My Rooms"; notice = "Your public room is ready."
+                    } catch (error: Exception) { notice = error.message ?: "Room creation is not available yet." }
+                    finally { loading = false }
+                }
+            }) { Text("Create room", color = NeaRerPalette.Gold) } },
+            dismissButton = { TextButton(onClick = { showCreateRoom = false }) { Text("Cancel", color = NeaRerPalette.TextMuted) } }
+        )
+    }
+
+    if (showOrganisationForm) {
+        AlertDialog(onDismissRequest = { showOrganisationForm = false }, containerColor = NeaRerPalette.Panel,
+            title = { Text("Register an official organisation", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Official names appear only after valid documents are checked and registration payment is confirmed.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    OutlinedTextField(value = organisationName, onValueChange = { organisationName = it.take(120) }, label = { Text("Public organisation name") }, singleLine = true)
+                    OutlinedTextField(value = organisationLegalName, onValueChange = { organisationLegalName = it.take(180) }, label = { Text("Registered legal name") }, singleLine = true)
+                    OutlinedTextField(value = organisationCountry, onValueChange = { organisationCountry = it.take(80) }, label = { Text("Country") }, singleLine = true)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("CHURCH","BRAND","SCHOOL","BUSINESS","NGO","OTHER").forEach { type -> RoomsCategoryChip(type, organisationType == type) { organisationType = type } }
+                    }
+                }
+            },
+            confirmButton = { TextButton(enabled = organisationName.isNotBlank() && organisationLegalName.isNotBlank() && organisationCountry.isNotBlank(), onClick = {
+                scope.launch {
+                    loading = true
+                    try {
+                        NeaRerOnlineApi.roomsPost(JSONObject().put("action","apply_organisation").put("organisation_type",organisationType).put("public_name",organisationName).put("legal_name",organisationLegalName).put("country",organisationCountry))
+                        notice = "Application received. The verification-document upload step must be completed before registration payment and official activation."
+                        showOrganisationForm = false; organisationName = ""; organisationLegalName = ""
+                    } catch (error: Exception) { notice = error.message ?: "Organisation application could not be submitted." }
+                    finally { loading = false }
+                }
+            }) { Text("Submit application", color = NeaRerPalette.Gold) } },
+            dismissButton = { TextButton(onClick = { showOrganisationForm = false }) { Text("Cancel", color = NeaRerPalette.TextMuted) } }
+        )
+    }
+}
+
+@Composable
+private fun RoomsQuickAction(label: String, onClick: () -> Unit) {
+    Surface(modifier = Modifier.clickable(onClick = onClick), color = NeaRerPalette.Gold.copy(alpha = 0.12f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.25f))) {
+        Text(label, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp))
+    }
+}
+
+@Composable
+private fun RoomsCategoryChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(modifier = Modifier.clickable(onClick = onClick), color = if (selected) NeaRerPalette.Gold.copy(alpha = 0.15f) else NeaRerPalette.Panel, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (selected) NeaRerPalette.Gold.copy(alpha = 0.4f) else NeaRerPalette.Border)) {
+        Text(label, color = if (selected) NeaRerPalette.Gold else NeaRerPalette.TextMuted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), maxLines = 1)
+    }
+}
+
+@Composable
+private fun RoomsDirectoryCard(room: JSONObject, onJoin: () -> Unit) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = NeaRerPalette.Panel, shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, NeaRerPalette.Border)) {
+        Row(modifier = Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(modifier = Modifier.size(43.dp), color = NeaRerPalette.Gold.copy(alpha = 0.12f), shape = RoundedCornerShape(14.dp)) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) { Text("◉", color = NeaRerPalette.Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(room.optString("name"), color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(room.optString("category") + " • " + room.optString("audience_scope"), color = NeaRerPalette.TextMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(room.optLong("member_count").toString() + " members", color = NeaRerPalette.Mint, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Button(onClick = onJoin, shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) { Text("Join", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable
+private fun RoomsInfoCard(title: String, message: String) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, NeaRerPalette.Border)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(message, color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+        }
+    }
+}
