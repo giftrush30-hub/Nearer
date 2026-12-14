@@ -396,7 +396,7 @@ internal object NeaRerOnlineApi {
                 token = ticketResponse.optString("token"),
                 publishableKey = ticketResponse.optString("publishableKey"),
                 storagePath = ticketResponse.optString("storagePath"),
-                bucketName = ticketResponse.optString("bucketName")
+                bucketName = ticketResponse.optString("bucketName").ifBlank { BuildConfig.NEARER_VOICE_BUCKET_NAME }
             )
             require(
                 ticket.uploadUrl.startsWith("https://") &&
