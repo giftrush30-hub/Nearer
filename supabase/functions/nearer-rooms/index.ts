@@ -78,6 +78,18 @@ async function listProducts() {
   if (error) throw error;
   return data || [];
 }
+async function descendantLocationIds(locationId: string) {
+  const ids = [locationId];
+  let frontier = [locationId];
+  for (let depth = 0; depth < 6 && frontier.length > 0; depth++) {
+    const { data, error } = await db.from("nearer_room_locations")
+      .select("id").in("parent_id", frontier).eq("is_active", true).limit(500);
+    if (error) throw error;
+    frontier = (data || []).map((x:any) => x.id);
+    ids.push(...frontier);
+  }
+  return ids;
+}
 async function ensureVerificationBucket() {
   const { data, error } = await db.storage.listBuckets();
   if (error) throw error;
@@ -119,7 +131,10 @@ Deno.serve(async (req: Request) => {
           .order("member_count",{ascending:false}).limit(50);
         if (search) query = query.ilike("name", "%" + search.replace(/[%_]/g, "") + "%");
         if (category && categories.has(category)) query = query.eq("category", category);
-        if (locationId) query = query.eq("location_id", locationId);
+        if (locationId) {
+          const descendants = await descendantLocationIds(locationId);
+          query = query.in("location_id", descendants);
+        }
         const { data, error } = await query;
         if (error) throw error;
         return json({ rooms: data || [] });
@@ -351,6 +366,10 @@ Deno.serve(async (req: Request) => {
         .select("organisation_id").eq("organisation_id",organisationId).eq("owner_user_id",user.id).maybeSingle();
       if (ownerError) throw ownerError;
       if (!owned) return json({ error:"ORGANISATION_OWNER_MISMATCH" },403);
+      const { count:documentCount,error:documentCountError } = await db.from("nearer_room_verification_documents")
+        .select("id",{count:"exact",head:true}).eq("organisation_id",organisationId).eq("uploaded_by",user.id);
+      if (documentCountError) throw documentCountError;
+      if ((documentCount || 0) >= 10) return json({ error:"DOCUMENT_UPLOAD_LIMIT_REACHED" },409);
       await ensureVerificationBucket();
       const path = organisationId+"/"+user.id+"/"+crypto.randomUUID()+"_"+fileName;
       const { data:signed,error:signedError } = await db.storage.from(VERIFY_BUCKET).createSignedUploadUrl(path);
@@ -380,6 +399,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "invite_admin") {
       const roomId = cleanText(body.room_id,64);
+      await requireActiveRoom(roomId);
       const invitedUserId = cleanText(body.invited_user_id,64);
       const role = cleanText(body.role,20).toUpperCase();
       if (!roomId || !invitedUserId || !["ADMIN","MODERATOR"].includes(role)) return json({ error:"INVALID_ADMIN_INVITE" },400);
@@ -401,6 +421,7 @@ Deno.serve(async (req: Request) => {
         .eq("id",inviteId).eq("invited_user_id",user.id).maybeSingle();
       if (error) throw error;
       if (!invite || invite.invite_status!=="PENDING" || Date.parse(invite.expires_at)<=Date.now()) return json({ error:"INVITE_NOT_AVAILABLE" },409);
+      await requireActiveRoom(invite.room_id);
       const existing = await roomMembership(invite.room_id,user.id);
       if (existing?.role==="OWNER") return json({ error:"ROOM_OWNER_ROLE_PROTECTED" },409);
       if (existing) {
@@ -418,8 +439,20 @@ Deno.serve(async (req: Request) => {
       return json({ ok:true,role:invite.invited_role });
     }
 
+    if (action === "transfer_ownership") {
+      const roomId = cleanText(body.room_id,64);
+      const targetUserId = cleanText(body.target_user_id,64);
+      if (!roomId || !targetUserId || targetUserId===user.id) return json({ error:"INVALID_OWNERSHIP_TRANSFER" },400);
+      const { data:transfer,error } = await db.rpc("transfer_nearer_room_ownership",{
+        p_room_id:roomId,p_current_owner_id:user.id,p_new_owner_id:targetUserId
+      });
+      if (error) throw error;
+      return json(transfer);
+    }
+
     if (action === "moderate_member") {
       const roomId = cleanText(body.room_id,64);
+      await requireActiveRoom(roomId);
       const targetUserId = cleanText(body.target_user_id,64);
       const operation = cleanText(body.operation,20).toUpperCase();
       const actor = await requireRoomAdmin(roomId,user.id,true);
@@ -435,6 +468,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "create_event") {
       const roomId = cleanText(body.room_id,64);
+      await requireActiveRoom(roomId);
       await requireRoomAdmin(roomId,user.id,true);
       const title = cleanText(body.title,140);
       const startsAt = cleanText(body.starts_at,50);
@@ -475,6 +509,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "create_campaign") {
       const roomId = cleanText(body.room_id,64);
+      await requireActiveRoom(roomId);
       await requireRoomAdmin(roomId,user.id);
       const productKey = cleanText(body.product_key,80);
       const { data:product,error:productError } = await db.from("nearer_room_products")
@@ -483,12 +518,20 @@ Deno.serve(async (req: Request) => {
       if (!product || !product.active || product.purpose!=="ROOM_PROMOTION" || Number(product.amount)<=0) return json({ error:"PROMOTION_PRODUCT_NOT_AVAILABLE" },409);
       const startsAt = cleanText(body.starts_at,50);
       const endsAt = cleanText(body.ends_at,50);
-      if (!startsAt || !endsAt || Date.parse(endsAt)<=Date.parse(startsAt)) return json({ error:"INVALID_CAMPAIGN_WINDOW" },400);
+      const campaignType = cleanText(body.campaign_type,40)||"FEATURED_ROOM";
+      if (!["FEATURED_ROOM","CATEGORY_SPOTLIGHT","LOCAL_FEATURED","STATE_CAMPAIGN","NATIONAL_CAMPAIGN","GLOBAL_CAMPAIGN","LIVE_EVENT"].includes(campaignType)) return json({ error:"INVALID_CAMPAIGN_TYPE" },400);
+      if (!startsAt || !endsAt || Number.isNaN(Date.parse(startsAt)) || Date.parse(endsAt)<=Date.parse(startsAt)) return json({ error:"INVALID_CAMPAIGN_WINDOW" },400);
+      const targetLocationId = cleanText(body.target_location_id,64)||null;
+      if (targetLocationId) {
+        const { data:targetLocation,error:targetError } = await db.from("nearer_room_locations").select("id").eq("id",targetLocationId).eq("is_active",true).maybeSingle();
+        if (targetError) throw targetError;
+        if (!targetLocation) return json({ error:"CAMPAIGN_LOCATION_NOT_FOUND" },404);
+      }
       const { data:campaign,error } = await db.from("nearer_room_campaigns").insert({
-        room_id:roomId,campaign_type:cleanText(body.campaign_type,40)||"FEATURED_ROOM",
+        room_id:roomId,campaign_type:campaignType,
         placement:cleanText(body.placement,60)||"ROOMS_DISCOVERY",
         status:"PENDING_REVIEW",starts_at:new Date(startsAt).toISOString(),ends_at:new Date(endsAt).toISOString(),
-        currency:product.currency,target_location_id:cleanText(body.target_location_id,64)||null
+        currency:product.currency,target_location_id:targetLocationId
       }).select("id,room_id,campaign_type,placement,status,starts_at,ends_at").single();
       if (error) throw error;
       const { error:privateError } = await db.from("nearer_room_campaign_private").insert({

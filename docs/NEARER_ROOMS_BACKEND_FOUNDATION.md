@@ -7,6 +7,7 @@
 - `20261214145016_nearer_rooms_private_data_separation`
 - `20261214145340_nearer_rooms_entitlements_and_payment_ledger`
 - `20261214145354_nearer_rooms_payment_fulfilment_hardening`
+- `20261214150216_nearer_rooms_atomic_ownership_transfer`
 
 ## Additive database work
 
@@ -29,7 +30,7 @@ Private server-only tables:
 
 ## Location seed
 
-The starter hierarchy is Nigeria → Lagos → 20 Lagos LGAs, with Ikotun nested under Alimosho. This is intentionally not represented as a complete Nigeria/world directory. Remaining Nigerian states/LGAs, other countries, cities, neighbourhoods and campuses must be imported from validated, source-tracked datasets.
+The starter hierarchy is Nigeria → Lagos → 20 Lagos LGAs, with Ikotun nested under Alimosho. The directory API expands a selected location to its descendant locations so selecting a state or LGA can include its neighbourhoods. This is intentionally not represented as a complete Nigeria/world directory. Remaining Nigerian states/LGAs, other countries, cities, neighbourhoods and campuses must be imported from validated, source-tracked datasets.
 
 ## Security boundaries
 
@@ -41,17 +42,18 @@ The starter hierarchy is Nigeria → Lagos → 20 Lagos LGAs, with Ikotun nested
 - Verification documents live in a private bucket and are accessed through short-lived signed upload links.
 - All writes, role changes, payment fulfilment, verification decisions and moderation are server-side.
 - The Supabase service-role key is never embedded in Android.
+- Ownership transfer is performed by a service-role-only transaction that locks the room and both memberships, updates the room owner and membership roles atomically, and writes an audit event.
 
 ## Server functions deployed
 
-### `nearer-rooms` (JWT required, version 2)
+### `nearer-rooms` (JWT required, version 4)
 
 Implemented actions include:
-- Authenticated directory, location, organisation, live, event, opportunity and personal-room reads.
+- Authenticated directory, descendant-aware location, organisation, live, event, opportunity and personal-room reads.
 - Free public join and leave.
 - Paid-entitlement-gated member room creation.
 - Text messages with membership checks and rate limiting.
-- Reports, moderator actions and admin invitations.
+- Reports, moderator actions, admin invitations and atomic ownership transfer.
 - Organisation application and private verification-document upload-link generation.
 - Event and opportunity submission.
 - Promotion campaign application.
@@ -64,7 +66,7 @@ The function uses the existing Supabase user session and service role only serve
 
 The existing webhook now routes references found in `nearer_room_payments` through the Rooms completion RPC, while retaining the original GiftRush `payment_transactions` flow. It verifies Paystack's HMAC signature, re-verifies the transaction with Paystack, checks amount/currency/transaction ID and payment metadata, then invokes idempotent fulfilment. Existing GiftRush plan processing remains in place.
 
-A second standalone signed Rooms webhook function was deployed during exploration but is not the configured endpoint; the existing configured GiftRush webhook is the one extended to handle both ledgers. Do not change the Paystack dashboard webhook URL.
+The separate standalone Rooms webhook endpoint is not the configured endpoint. The existing configured GiftRush webhook is the one extended to handle both ledgers. Do not change the Paystack dashboard webhook URL.
 
 ## Payment and pricing state
 
@@ -100,7 +102,7 @@ All are deliberately `active=false` with zero price until the owner approves com
 3. Implement room profile/avatar display, presence, voice replies, reactions, pinned messages and complete moderation controls.
 4. Select and load-test a WebRTC SFU; LiveKit remains a candidate, not yet committed. Then implement low-data open audio.
 5. Add verified church/brand live video broadcasting, schedule, audience chat, optional Q&A and replay rights.
-6. Complete creator/admin dashboard, room transfer/recovery, promotion review, campaign analytics and ad labels.
-7. Configure prices only after owner approval; add Paystack callback/webhook reconciliation tests and creator payout capability review.
+6. Complete creator/admin dashboard, room recovery, promotion review, campaign analytics and ad labels.
+7. Configure prices only after owner approval; add payment/webhook replay tests and creator payout capability review.
 8. Connect room share actions to actual Share payloads and game challenge invitations to Classic Ludo.
 9. Run JVM tests, lint review, RLS tests, payment idempotency tests and physical-device acceptance. No APK is built in this phase.
