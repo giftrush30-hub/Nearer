@@ -2,6 +2,7 @@ import {
   canCreateMemberRoom,
   getRoomCreationAllowance,
   isValidRoomName,
+  isRoomLocationLevelValid,
   normalizeRoomName,
 } from "./room-creation-policy.ts";
 
@@ -48,4 +49,13 @@ Deno.test("invalid owned-room counts are rejected", () => {
   const plans = [{ room_creation_active: true, max_rooms: 5 }];
   if (canCreateMemberRoom(plans, -1)) throw new Error("negative count accepted");
   if (canCreateMemberRoom(plans, 1.5)) throw new Error("fractional count accepted");
+});
+
+Deno.test("local room scopes must match a real catalogue location level", () => {
+  if (!isRoomLocationLevelValid("COUNTRY", "COUNTRY")) throw new Error("country location rejected");
+  if (!isRoomLocationLevelValid("LOCAL_GOVERNMENT", "LGA")) throw new Error("LGA location rejected");
+  if (!isRoomLocationLevelValid("NEIGHBOURHOOD", "NEIGHBOURHOOD")) throw new Error("neighbourhood location rejected");
+  if (isRoomLocationLevelValid("STATE", "LGA")) throw new Error("LGA accepted as state");
+  if (isRoomLocationLevelValid("CITY", "COUNTRY")) throw new Error("country accepted as city");
+  if (!isRoomLocationLevelValid("GLOBAL", "COUNTRY")) throw new Error("global scope should not constrain optional location levels");
 });
