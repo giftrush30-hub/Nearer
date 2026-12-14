@@ -134,7 +134,9 @@ internal data class NeaRerAvatarMotionProfile(
     val glintMillis: Int,
     val cheekMillis: Int,
     val blinkMillis: Int,
-    val blinkLeadMillis: Int
+    val blinkLeadMillis: Int,
+    val gazeMillis: Int,
+    val expressionMillis: Int
 )
 
 /**
@@ -149,7 +151,9 @@ internal fun nearerAvatarMotionProfile(avatarId: String): NeaRerAvatarMotionProf
         glintMillis = 3_800 + index * 310,
         cheekMillis = 3_000 + index * 170,
         blinkMillis = 5_000 + index * 230,
-        blinkLeadMillis = 700 + (index % 3) * 90
+        blinkLeadMillis = 700 + (index % 3) * 90,
+        gazeMillis = 7_200 + index * 310,
+        expressionMillis = 6_800 + index * 275
     )
 }
 
@@ -215,6 +219,8 @@ internal fun NeaRerAvatarBadge(
     val cheekDuration = motionProfile.cheekMillis
     val blinkDuration = motionProfile.blinkMillis
     val blinkLead = motionProfile.blinkLeadMillis
+    val gazeDuration = motionProfile.gazeMillis
+    val expressionDuration = motionProfile.expressionMillis
     val motion = rememberInfiniteTransition(label = "nearer-living-avatar")
     val breathing = if (motionEnabled) motion.animateFloat(
         initialValue = 1f,
@@ -258,6 +264,62 @@ internal fun NeaRerAvatarBadge(
         label = "avatar-smile-warmth"
     ) else remember { mutableFloatStateOf(0.035f) }
 
+    // Slow, deliberate eye glances: centre, a brief look to one side, then back.
+    // The small range keeps the gaze friendly rather than cartoon-like.
+    val gazeX = if (motionEnabled) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = gazeDuration
+                0f at 0
+                0f at gazeDuration * 2 / 10
+                0.012f at gazeDuration * 3 / 10
+                0.012f at gazeDuration * 4 / 10
+                0f at gazeDuration * 5 / 10
+                -0.012f at gazeDuration * 7 / 10
+                -0.012f at gazeDuration * 8 / 10
+                0f at gazeDuration
+            },
+            initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
+        ),
+        label = "avatar-gaze-glance"
+    ) else remember { mutableFloatStateOf(0f) }
+    val gazeY = if (motionEnabled) motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = gazeDuration
+                0f at 0
+                0f at gazeDuration * 3 / 10
+                -0.006f at gazeDuration * 4 / 10
+                0f at gazeDuration * 5 / 10
+                0f at gazeDuration
+            },
+            initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
+        ),
+        label = "avatar-gaze-height"
+    ) else remember { mutableFloatStateOf(0f) }
+    // A tiny smile variation makes the face feel warm and responsive without changing identity.
+    val expression = if (motionEnabled) motion.animateFloat(
+        initialValue = 0.22f,
+        targetValue = 0.22f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = expressionDuration
+                0.22f at 0
+                0.22f at expressionDuration * 2 / 10
+                0.58f at expressionDuration * 4 / 10
+                0.72f at expressionDuration * 5 / 10
+                0.48f at expressionDuration * 7 / 10
+                0.22f at expressionDuration
+            },
+            initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
+        ),
+        label = "avatar-changing-smile"
+    ) else remember { mutableFloatStateOf(0.22f) }
+
     // A relaxed blink with a long open-eye interval and a quick close/open.
     val blink = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
@@ -288,7 +350,10 @@ internal fun NeaRerAvatarBadge(
     ) {
         NeaRerVectorAvatarPortrait(
             avatar = avatar,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            gazeX = { gazeX.value },
+            gazeY = { gazeY.value },
+            smile = { expression.value }
         )
         // Lightweight eyelid pass: no extra bitmaps, network calls, or animation library.
         // Coordinates are normalized to the face crop and stay clipped to the portrait.
@@ -357,11 +422,19 @@ internal fun NeaRerAvatarBadge(
 @Composable
 private fun NeaRerVectorAvatarPortrait(
     avatar: NeaRerAvatarChoice,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    gazeX: () -> Float = { 0f },
+    gazeY: () -> Float = { 0f },
+    smile: () -> Float = { 0.5f }
 ) {
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
+        // Read animated values in the draw phase, not composition, to avoid rebuilding
+        // the onboarding/profile UI on every animation frame.
+        val gazeOffsetX = gazeX().coerceIn(-0.014f, 0.014f)
+        val gazeOffsetY = gazeY().coerceIn(-0.008f, 0.008f)
+        val smileAmount = smile().coerceIn(0f, 1f)
         fun p(x: Float, y: Float) = Offset(w * x, h * y)
         val background = Brush.linearGradient(
             colors = listOf(avatar.tint.copy(alpha = 0.98f), avatar.tint.copy(alpha = 0.72f), Color(0xFF10233B)),
@@ -540,10 +613,10 @@ private fun NeaRerVectorAvatarPortrait(
                 }
                 else -> drawOval(Color(0xFF2C2020), p(x - 0.036f, 0.432f), Size(w * 0.072f, h * 0.055f))
             }
-            drawOval(Color(0xFF76503D), p(x - 0.020f, 0.438f), Size(w * 0.040f, h * 0.044f))
-            drawOval(Color(0xFF17191F), p(x - 0.012f, 0.441f), Size(w * 0.024f, h * 0.036f))
-            drawCircle(Color.White.copy(alpha = 0.96f), w * 0.012f, p(x - 0.012f, 0.447f))
-            drawCircle(Color.White.copy(alpha = 0.48f), w * 0.005f, p(x + 0.014f, 0.463f))
+            drawOval(Color(0xFF76503D), p(x - 0.020f + gazeOffsetX, 0.438f + gazeOffsetY), Size(w * 0.040f, h * 0.044f))
+            drawOval(Color(0xFF17191F), p(x - 0.012f + gazeOffsetX, 0.441f + gazeOffsetY), Size(w * 0.024f, h * 0.036f))
+            drawCircle(Color.White.copy(alpha = 0.96f), w * 0.012f, p(x - 0.012f + gazeOffsetX, 0.447f + gazeOffsetY))
+            drawCircle(Color.White.copy(alpha = 0.48f), w * 0.005f, p(x + 0.014f + gazeOffsetX, 0.463f + gazeOffsetY))
         }
         // Nose, warm cheeks and a clear friendly smile.
         drawLine(Color(0xFF805A4B).copy(alpha = 0.25f), p(0.505f, 0.475f), p(0.49f, 0.545f), w * 0.010f)
@@ -552,13 +625,23 @@ private fun NeaRerVectorAvatarPortrait(
         drawCircle(Color(0xFF805A4B).copy(alpha = 0.30f), w * 0.006f, p(0.53f, 0.566f))
         drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.34f, 0.57f))
         drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.66f, 0.57f))
+        val smileDepth = 0.055f + smileAmount * 0.035f
         val smile = Path().apply {
             moveTo(w * 0.385f, h * 0.625f)
-            quadraticTo(w * 0.50f, h * 0.72f, w * 0.615f, h * 0.625f)
+            quadraticTo(w * 0.50f, h * (0.625f + smileDepth), w * 0.615f, h * 0.625f)
         }
         drawPath(smile, Color(0xFF713B3A), style = Stroke(width = w * 0.025f))
-        drawArc(Color(0xFF713B3A).copy(alpha = 0.88f), 0f, 180f, false, p(0.405f, 0.622f), Size(w * 0.19f, h * 0.075f))
-        drawLine(Color.White.copy(alpha = 0.82f), p(0.435f, 0.646f), p(0.565f, 0.646f), w * 0.009f)
+        drawArc(
+            Color(0xFF713B3A).copy(alpha = 0.76f + smileAmount * 0.18f),
+            0f, 180f, false,
+            p(0.405f, 0.622f - smileAmount * 0.008f),
+            Size(w * 0.19f, h * (0.065f + smileAmount * 0.022f))
+        )
+        drawLine(
+            Color.White.copy(alpha = 0.30f + smileAmount * 0.52f),
+            p(0.435f, 0.646f), p(0.565f, 0.646f),
+            w * (0.006f + smileAmount * 0.004f)
+        )
         // Soft cheek and forehead highlights add dimension without a plastic 3D effect.
         drawOval(Color.White.copy(alpha = 0.12f), p(0.31f, 0.31f), Size(w * 0.10f, h * 0.19f))
         // Optional glasses / headwear details distinguish the selected identities.
