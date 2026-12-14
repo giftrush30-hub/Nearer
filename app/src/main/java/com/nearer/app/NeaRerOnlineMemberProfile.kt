@@ -76,9 +76,8 @@ internal fun NeaRerOnlineMemberProfileDialog(
     var photo by remember(photoUrl) { mutableStateOf<OnlineMemberPhoto?>(null) }
     var photoLoading by remember(photoUrl) { mutableStateOf(false) }
     var showFullPhoto by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
 
-    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { destination: Uri? ->
+    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/*")) { destination: Uri? ->
         val current = photo
         if (destination != null && current != null && canSavePhoto) {
             scope.launch {
@@ -112,7 +111,14 @@ internal fun NeaRerOnlineMemberProfileDialog(
                     require(body.contentLength() in 1..(6L * 1024L * 1024L)) { "Photo is too large to display." }
                     val bytes = body.bytes()
                     require(bytes.size in 1..(6 * 1024 * 1024))
-                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("Unsupported photo.")
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported photo." }
+                    val largestSide = maxOf(bounds.outWidth, bounds.outHeight)
+                    val sampleSize = (largestSide / 2048).coerceAtLeast(1)
+                    val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
+                        ?: error("Unsupported photo.")
                     OnlineMemberPhoto(bytes, bitmap, response.header("Content-Type") ?: "image/jpeg")
                 }
             }.getOrNull()
@@ -169,7 +175,15 @@ internal fun NeaRerOnlineMemberProfileDialog(
                 }
                 if (photo != null && canSavePhoto) {
                     Button(
-                        onClick = { savePicker.launch("NeaRer-$username-profile.jpg") },
+                        onClick = {
+                            val extension = when (photo?.mimeType?.substringBefore(";")?.lowercase()) {
+                                "image/png" -> "png"
+                                "image/webp" -> "webp"
+                                "image/gif" -> "gif"
+                                else -> "jpg"
+                            }
+                            savePicker.launch("NeaRer-" + username.ifBlank { "member" } + "-profile." + extension)
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                     ) { Text("Save photo to phone", fontWeight = FontWeight.Bold) }
                 } else if (photo != null) {
