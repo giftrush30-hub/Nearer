@@ -68,7 +68,8 @@ internal fun OnlineChatsScreen(
     initialConversationId: String? = null,
     initialConversationTitle: String? = null,
     newChatOnly: Boolean = false,
-    onBackToInbox: () -> Unit = {}
+    onBackToInbox: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -212,7 +213,7 @@ internal fun OnlineChatsScreen(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier.fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selectedConversationId == null) {
             if (newChatOnly) {
                 Row(
@@ -411,7 +412,7 @@ internal fun OnlineChatsScreen(
             }
             LazyColumn(
                 state = messageListState,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(messages, key = { it.id }) { message ->
