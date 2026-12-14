@@ -172,6 +172,5 @@ internal class NeaRerRoomsRealtimeClient(
         socket = null
         http.dispatcher.executorService.shutdown()
         http.connectionPool.evictAll()
-        onStatus("Disconnected")
     }
 }
