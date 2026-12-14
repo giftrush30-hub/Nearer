@@ -48,6 +48,16 @@ async function roomMembership(roomId: string, userId: string) {
   if (error) throw error;
   return data;
 }
+async function requireFounder(userId: string) {
+  const { data:founder,error } = await db.from("users")
+    .select("id,is_verified_founder,account_status,is_suspended,full_name,username")
+    .eq("id",userId).maybeSingle();
+  if (error) throw error;
+  if (!founder?.is_verified_founder || founder.account_status!=="ACTIVE" || founder.is_suspended) {
+    throw Object.assign(new Error("FOUNDER_ACCESS_REQUIRED"),{status:403});
+  }
+  return founder;
+}
 async function requireRoomAdmin(roomId: string, userId: string, moderatorsAllowed = false) {
   const membership = await roomMembership(roomId, userId);
   const allowed = moderatorsAllowed ? ["OWNER","ADMIN","MODERATOR"] : ["OWNER","ADMIN"];
@@ -135,6 +145,60 @@ Deno.serve(async (req: Request) => {
 
     if (req.method === "GET") {
       const action = url.searchParams.get("action") || "directory";
+      if (action === "founder_access") {
+        const { data:founder,error } = await db.from("users")
+          .select("id,is_verified_founder,account_status,is_suspended").eq("id",user.id).maybeSingle();
+        if (error) throw error;
+        return json({ is_founder:!!founder?.is_verified_founder && founder.account_status==="ACTIVE" && !founder.is_suspended });
+      }
+      if (action === "my_organisations") {
+        const { data:privateRows,error:privateError } = await db.from("nearer_room_organisation_private")
+          .select("organisation_id,legal_name,registration_payment_status,reviewed_at,review_note_private")
+          .eq("owner_user_id",user.id).limit(50);
+        if (privateError) throw privateError;
+        const ids=(privateRows||[]).map((x:any)=>x.organisation_id);
+        if (!ids.length) return json({ organisations:[] });
+        const [{data:orgs,error:orgError},{data:docs,error:docsError}] = await Promise.all([
+          db.from("nearer_room_organisations").select("id,organisation_type,public_name,slug,country,state_or_region,city,verification_status,verified_at,created_at,metadata").in("id",ids),
+          db.from("nearer_room_verification_documents").select("id,organisation_id,document_type,review_status,created_at").in("organisation_id",ids).order("created_at",{ascending:false})
+        ]);
+        if (orgError) throw orgError;
+        if (docsError) throw docsError;
+        const privates=new Map((privateRows||[]).map((x:any)=>[x.organisation_id,x]));
+        const grouped=new Map<string,any[]>();
+        for (const doc of docs||[]) grouped.set(doc.organisation_id,[...(grouped.get(doc.organisation_id)||[]),doc]);
+        return json({ organisations:(orgs||[]).map((org:any)=>({...org,legal_name:privates.get(org.id)?.legal_name,registration_payment_status:privates.get(org.id)?.registration_payment_status,review_note_private:privates.get(org.id)?.review_note_private,documents:grouped.get(org.id)||[]})) });
+      }
+      if (action === "admin_pending_organisations") {
+        await requireFounder(user.id);
+        const { data:orgs,error:orgError } = await db.from("nearer_room_organisations")
+          .select("id,organisation_type,public_name,slug,country,state_or_region,city,website_url,verification_status,created_at")
+          .in("verification_status",["PENDING","REJECTED"]).order("created_at").limit(50);
+        if (orgError) throw orgError;
+        const ids=(orgs||[]).map((x:any)=>x.id);
+        if (!ids.length) return json({ organisations:[] });
+        const [{data:privateRows,error:privateError},{data:docs,error:docsError}] = await Promise.all([
+          db.from("nearer_room_organisation_private").select("organisation_id,owner_user_id,legal_name,registration_payment_status,private_contact_email").in("organisation_id",ids),
+          db.from("nearer_room_verification_documents").select("id,organisation_id,document_type,review_status,created_at,private_object_path").in("organisation_id",ids).order("created_at",{ascending:false})
+        ]);
+        if (privateError) throw privateError;
+        if (docsError) throw docsError;
+        const owners=[...new Set((privateRows||[]).map((x:any)=>x.owner_user_id))];
+        const {data:ownerProfiles,error:ownerError}=await db.from("users").select("id,full_name,username,profile_photo_url").in("id",owners);
+        if (ownerError) throw ownerError;
+        const privates=new Map((privateRows||[]).map((x:any)=>[x.organisation_id,x]));
+        const profiles=new Map((ownerProfiles||[]).map((x:any)=>[x.id,x]));
+        const docsWithUrls=await Promise.all((docs||[]).map(async (doc:any)=>{
+          const {data:signed}=await db.storage.from(VERIFY_BUCKET).createSignedUrl(doc.private_object_path,600);
+          return {id:doc.id,organisation_id:doc.organisation_id,document_type:doc.document_type,review_status:doc.review_status,created_at:doc.created_at,review_url:signed?.signedUrl||null};
+        }));
+        const grouped=new Map<string,any[]>();
+        for(const doc of docsWithUrls) grouped.set(doc.organisation_id,[...(grouped.get(doc.organisation_id)||[]),doc]);
+        return json({ organisations:(orgs||[]).map((org:any)=>{
+          const priv=privates.get(org.id);
+          return {...org,owner:profiles.get(priv?.owner_user_id),legal_name:priv?.legal_name,registration_payment_status:priv?.registration_payment_status,private_contact_email:priv?.private_contact_email,documents:grouped.get(org.id)||[]};
+        }) });
+      }
       if (action === "directory") {
         const search = cleanText(url.searchParams.get("q"), 80);
         const category = cleanText(url.searchParams.get("category"), 80);
@@ -248,6 +312,30 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "").toLowerCase();
 
+    if (action === "admin_review_document") {
+      await requireFounder(user.id);
+      const documentId=cleanText(body.document_id,64);
+      const decision=cleanText(body.decision,16).toUpperCase();
+      const note=cleanText(body.private_note,1000);
+      if (!documentId || !["APPROVE","REJECT"].includes(decision)) return json({ error:"INVALID_DOCUMENT_REVIEW" },400);
+      const {data,error}=await db.rpc("review_nearer_room_document",{
+        p_document_id:documentId,p_reviewer_id:user.id,p_decision:decision,p_private_note:note||null
+      });
+      if (error) throw error;
+      return json(data);
+    }
+    if (action === "admin_review_organisation") {
+      await requireFounder(user.id);
+      const organisationId=cleanText(body.organisation_id,64);
+      const decision=cleanText(body.decision,16).toUpperCase();
+      const note=cleanText(body.private_note,1000);
+      if (!organisationId || !["APPROVE","REJECT"].includes(decision)) return json({ error:"INVALID_ORGANISATION_REVIEW" },400);
+      const {data,error}=await db.rpc("review_nearer_room_organisation",{
+        p_organisation_id:organisationId,p_reviewer_id:user.id,p_decision:decision,p_private_note:note||null
+      });
+      if (error) throw error;
+      return json(data);
+    }
     if (action === "create_room") {
       const name = cleanText(body.name,48).replace(/\s+/g," ");
       const description = cleanText(body.description,500);
@@ -406,6 +494,10 @@ Deno.serve(async (req: Request) => {
         .select("organisation_id").eq("organisation_id",organisationId).eq("owner_user_id",user.id).maybeSingle();
       if (ownerError) throw ownerError;
       if (!owned) return json({ error:"ORGANISATION_OWNER_MISMATCH" },403);
+      const {data:publicOrg,error:publicOrgError}=await db.from("nearer_room_organisations")
+        .select("verification_status").eq("id",organisationId).maybeSingle();
+      if (publicOrgError) throw publicOrgError;
+      if (!publicOrg || publicOrg.verification_status==="APPROVED" || publicOrg.verification_status==="SUSPENDED") return json({ error:"ORGANISATION_DOCUMENTS_LOCKED" },409);
       const { count:documentCount,error:documentCountError } = await db.from("nearer_room_verification_documents")
         .select("id",{count:"exact",head:true}).eq("organisation_id",organisationId).eq("uploaded_by",user.id);
       if (documentCountError) throw documentCountError;
@@ -435,6 +527,20 @@ Deno.serve(async (req: Request) => {
       if (storageError) throw storageError;
       if (!(objects || []).some((x:any)=>x.name===fileName)) return json({ error:"DOCUMENT_UPLOAD_NOT_FOUND" },409);
       return json({ ok:true,document_id:doc.id,review_status:doc.review_status });
+    }
+
+    if (action === "delete_verification_document") {
+      const documentId=cleanText(body.document_id,64);
+      const {data:doc,error}=await db.from("nearer_room_verification_documents")
+        .select("id,private_object_path,review_status").eq("id",documentId).eq("uploaded_by",user.id).maybeSingle();
+      if (error) throw error;
+      if (!doc) return json({ error:"DOCUMENT_NOT_FOUND" },404);
+      if (doc.review_status!=="PENDING") return json({ error:"DOCUMENT_ALREADY_REVIEWED" },409);
+      const {error:storageError}=await db.storage.from(VERIFY_BUCKET).remove([doc.private_object_path]);
+      if (storageError && !String(storageError.message||"").toLowerCase().includes("not found")) throw storageError;
+      const {error:deleteError}=await db.from("nearer_room_verification_documents").delete().eq("id",documentId).eq("uploaded_by",user.id);
+      if (deleteError) throw deleteError;
+      return json({ ok:true,deleted:true });
     }
 
     if (action === "invite_admin") {
@@ -603,14 +709,16 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         if (!owned) return json({ error:"ORGANISATION_OWNER_MISMATCH" },403);
         const { data:docs,error:docsError } = await db.from("nearer_room_verification_documents")
-          .select("private_object_path").eq("organisation_id",organisationId).eq("uploaded_by",user.id);
+          .select("private_object_path,review_status").eq("organisation_id",organisationId).eq("uploaded_by",user.id);
         if (docsError) throw docsError;
         if (!docs?.length) return json({ error:"VERIFICATION_DOCUMENT_REQUIRED" },409);
+        if (!docs.some((d:any)=>d.review_status==="APPROVED")) return json({ error:"DOCUMENT_APPROVAL_REQUIRED",message:"A valid registration document must be approved before payment." },409);
+        if (docs.some((d:any)=>d.review_status==="PENDING")) return json({ error:"DOCUMENT_REVIEW_PENDING" },409);
         const { data:objects,error:storageError } = await db.storage.from(VERIFY_BUCKET).list(organisationId+"/"+user.id);
         if (storageError) throw storageError;
         const uploadedNames = new Set((objects || []).map((x:any)=>x.name));
-        const hasUploadedDocument = docs.some((d:any)=>uploadedNames.has(d.private_object_path.split("/").pop()));
-        if (!hasUploadedDocument) return json({ error:"UPLOAD_VERIFICATION_DOCUMENT_BEFORE_PAYMENT" },409);
+        const hasApprovedUploadedDocument = docs.some((d:any)=>d.review_status==="APPROVED" && uploadedNames.has(d.private_object_path.split("/").pop()));
+        if (!hasApprovedUploadedDocument) return json({ error:"APPROVED_VERIFICATION_DOCUMENT_NOT_FOUND" },409);
       }
       if (product.purpose==="ROOM_PROMOTION") {
         const { data:owned,error } = await db.from("nearer_room_campaign_private")

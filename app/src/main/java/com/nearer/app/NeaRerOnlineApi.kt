@@ -622,6 +622,54 @@ internal object NeaRerOnlineApi {
             return parsed
         } finally { connection.disconnect() }
     }
+    suspend fun uploadVerificationDocument(
+        bucket: String,
+        path: String,
+        token: String,
+        mimeType: String,
+        bytes: ByteArray
+    ) = withContext(Dispatchers.IO) {
+        require(bucket == "nearer-room-verification") { "Invalid verification storage bucket." }
+        require(path.isNotBlank() && token.isNotBlank()) { "The secure upload link is incomplete." }
+        require(mimeType in setOf("application/pdf", "image/jpeg", "image/png")) { "Only PDF, JPG and PNG documents are accepted." }
+        require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "The document must be between 1 byte and 10 MB." }
+        val base = BuildConfig.NEARER_SUPABASE_URL.trim().trimEnd('/')
+        val publishableKey = BuildConfig.NEARER_SUPABASE_PUBLISHABLE_KEY.trim()
+        require(base.startsWith("https://") && publishableKey.startsWith("sb_publishable_")) {
+            "NeaRer secure document upload is not configured."
+        }
+        val encodedPath = path.split('/').joinToString("/") {
+            java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+        }
+        val encodedToken = java.net.URLEncoder.encode(token, "UTF-8")
+        val endpoint = "$base/storage/v1/object/upload/sign/$bucket/$encodedPath?token=$encodedToken"
+        val connection = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "PUT"
+            doOutput = true
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Content-Type", mimeType)
+            setRequestProperty("apikey", publishableKey)
+            setRequestProperty("x-upsert", "false")
+            setFixedLengthStreamingMode(bytes.size)
+        }
+        try {
+            connection.outputStream.use { it.write(bytes) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val parsed = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                val message = parsed.optString("message").ifBlank {
+                    parsed.optString("error").ifBlank { "Secure document upload failed (HTTP $status)." }
+                }
+                throw NeaRerOnlineException(message, status)
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun request(
         path: String,
         method: String,

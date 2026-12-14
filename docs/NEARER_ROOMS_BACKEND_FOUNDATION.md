@@ -1,8 +1,9 @@
 # NeaRer Rooms — Supabase backend foundation
 
 **Project:** GiftRush (`pyajonhdhrmxcfrngqsx`)  
-**Database:** PostgreSQL 17  
-**Applied migrations:**
+**Database:** PostgreSQL 17
+
+## Applied migrations
 - `20261214144914_nearer_rooms_foundation_v1`
 - `20261214145016_nearer_rooms_private_data_separation`
 - `20261214145340_nearer_rooms_entitlements_and_payment_ledger`
@@ -12,6 +13,7 @@
 - `20261214150525_nearer_rooms_normalize_legacy_lagos_lga_aliases`
 - `20261214150736_nearer_rooms_global_country_directory`
 - `20261214151415_nearer_rooms_seed_permanent_topic_language_and_place_rooms`
+- `20261214151945_nearer_rooms_founder_verification_and_official_room_activation`
 
 ## Additive database work
 
@@ -32,103 +34,95 @@ Private server-only tables:
 - `nearer_room_live_session_private`
 - `nearer_room_verification_document_reviews`
 
-## Location directory — database counts verified
+## Location directory
 
-Current live counts:
-- **236 country/area entries** with unique two-letter codes, sourced from Natural Earth Admin 0 Countries v5.1.1. This is a country/area directory, not a claim that all 236 are sovereign states. Natural Earth data is public domain: https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/
-- **37 Nigerian first-level units** (36 states plus the Federal Capital Territory) and **774 LGAs**, sourced from Open Admin Data's Nigeria administrative-divisions dataset, CC BY 4.0, updated 2026-06-01: https://github.com/open-admin-data/nigeria-administrative-divisions
-- **Ikotun** is curated under **Alimosho → Lagos → Nigeria**. The initial Lagos LGA records were reconciled against source spellings while preserving their UUIDs; legacy spellings are kept as aliases.
+Live database counts:
+- **236 country/area entries** from Natural Earth Admin 0 Countries v5.1.1. This is a country/area directory, not a claim that all 236 are sovereign states. Public-domain source: https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/
+- **37 Nigerian first-level units** (36 states plus FCT) and **774 LGAs** from Open Admin Data, CC BY 4.0, dataset updated 2026-06-01: https://github.com/open-admin-data/nigeria-administrative-divisions
+- Ikotun is nested under Alimosho → Lagos → Nigeria. Legacy Lagos LGA UUIDs were preserved while source spellings and aliases were reconciled.
 
-The API supports parent-child browsing, direct location search and place-aware room filtering. Selecting a country shows its own community plus immediate state/region communities; selecting a state shows its own room and immediate LGAs; selecting an LGA shows its own room and curated neighbourhood rooms. Ancestor rooms are also visible. This avoids dumping hundreds of descendant rooms into one screen.
+The location API supports parent-child browsing, global location search and place-aware room filtering. Selecting a country shows its room, immediate states and ancestor rooms; selecting a state shows its room and immediate LGAs; selecting an LGA shows its room and curated neighbourhood rooms. This avoids dumping every descendant into a single list.
 
-Important limitation: only Ikotun is currently seeded as a neighbourhood. More Nigerian neighbourhoods, campuses, cities and other countries' state/province hierarchies must be added from vetted, source-tracked datasets. The UI must not pretend that every street or neighbourhood has been catalogued.
+Only Ikotun is currently seeded as a neighbourhood. More Nigerian neighbourhoods/campuses and validated state/province hierarchies for other countries remain to be curated.
 
-## Pre-created room catalogue
+## Pre-created permanent rooms
 
-The database now contains **1,099 permanent public rooms**:
-- 40 general platform communities across the agreed topic areas.
-- 10 language rooms: English, Nigerian Pidgin, Yoruba, Igbo, Hausa, Tiv, Efik, Edo, French and Swahili.
+There are **1,099 public permanent rooms** in the database:
+- 40 topic communities.
+- 10 language rooms (English, Nigerian Pidgin, Yoruba, Igbo, Hausa, Tiv, Efik, Edo, French and Swahili).
 - 1 campus community.
-- 1,048 place communities: one for each indexed country/area, Nigerian state/FCT, LGA and curated neighbourhood.
+- 1,048 place rooms for every indexed country/area, Nigerian state/FCT, LGA and curated neighbourhood.
 
-These rooms are created and maintained by NeaRer, not ordinary members. A partial unique index enforces one location room per indexed place. The directory API hides the large location-room set from general discovery until a user selects a place.
+NeaRer maintains these rooms. Paid member-created rooms are a separate product. One-location-room-per-place is enforced by a partial unique index. General discovery hides the large location-room set until a place is selected.
 
-Member-created public rooms remain a separate paid product. This preserves both original requirements: NeaRer pre-creates its permanent rooms, and approved members can additionally pay to create their own public rooms.
+## Verification and official organisation activation
+
+- The private verification bucket is `nearer-room-verification`; it is created lazily by the Edge Function as private storage.
+- Applicants can upload PDF, JPG or PNG documents up to 10 MB through short-lived signed upload links. The client never receives service-role credentials or private object paths.
+- The founder review queue checks the existing GiftRush `users.is_verified_founder`, `account_status='ACTIVE'` and `is_suspended=false` fields. No new staff-role system was created.
+- Founder-only document review uses the service-role-only `review_nearer_room_document` RPC and records review history.
+- An organisation can pay its registration fee only after at least one submitted document is approved and no document review remains pending.
+- Founder-only organisation approval uses `review_nearer_room_organisation`. It requires a paid registration and approved documents, then creates/activates one official organisation room and makes the organisation publicly discoverable.
+- Payment alone never verifies an organisation. Rejection suspends any existing official room and stores a private review reason.
+- The founder queue receives temporary signed document-view URLs (10 minutes); public directory responses never expose legal identity or documents.
 
 ## Security boundaries
 
 - RLS is enabled on all 24 Rooms tables.
-- Client access is read-only. No direct client INSERT/UPDATE/DELETE policies exist.
-- The client cannot read internal audit events, legal organisation identity, private document paths/reviewer notes, campaign spend/owner records or live-provider room keys.
-- `nearer_room_products` is service-role only; prices and active flags are not client-controlled.
-- `nearer_room_entitlements` is readable only by the owning user.
-- Verification documents live in a private bucket and are accessed through short-lived signed upload links.
+- Client table access is read-only. No direct client INSERT/UPDATE/DELETE policies exist.
+- Legal identity, private document paths/reviewer notes, campaign spend, live-provider references and audit records are separated from public data.
+- Product prices and active flags are server-only.
+- Entitlements are readable only by their owning user.
 - All writes, role changes, payment fulfilment, verification decisions and moderation are server-side.
 - The Supabase service-role key is never embedded in Android.
-- Ownership transfer is performed by a service-role-only transaction that locks the room and both memberships, updates the room owner and membership roles atomically, and writes an audit event.
+- Payment completion and ownership transfer are atomic service-role-only RPCs.
 
 ## Server functions deployed
 
-### `nearer-rooms` (JWT required, version 9)
+### `nearer-rooms` (JWT required)
 
-Implemented actions include:
-- Authenticated directory, descendant-aware location browse/search, organisation, live, event, opportunity and personal-room reads.
-- Free public join and leave.
-- Paid-entitlement-gated member room creation, including validation that the selected place matches the requested audience scope.
-- Premium administrator invitations: accepting an ADMIN role requires an active Premium Admin entitlement; the room OWNER remains the owner-level administrator. Moderator roles remain separate from paid ADMIN privileges.
-- Admin room list includes rooms where the caller is an active owner, admin or moderator.
-- Text messages with membership checks and rate limiting.
-- Reports, moderator actions, admin invitations and atomic ownership transfer.
-- Organisation application and private verification-document upload-link generation.
-- Event and opportunity submission.
-- Promotion campaign application.
-- Server-priced Paystack payment initialization and transaction verification.
-- Explicit response that live-media tokens are unavailable until the SFU is configured.
-
-The function uses the existing Supabase user session and service role only server-side. It validates the caller before any service-role operation.
+Actions cover:
+- Directory, location browse/search, organisations, live, events, opportunities, personal rooms and personal organisation applications.
+- Public join/leave and text messaging with membership checks/rate limiting.
+- Paid room creation with audience-scope/location-level validation.
+- Premium Admin invitation acceptance; an ADMIN role requires active Premium Admin entitlement. OWNER remains owner-level authority and MODERATOR is a separate safety role.
+- Reports, moderation, admin invitations and atomic ownership transfer.
+- Organisation application, private upload-link creation, upload confirmation and failed-upload cleanup.
+- Founder access check, private verification queue, document review and official organisation approval/rejection.
+- Event/opportunity submission, campaign application and Paystack payment initialization/verification.
+- Explicit no-provider response for live media until SFU is configured.
 
 ### Existing `giftrush-paystack-webhook` (version 5)
 
-The existing webhook now routes references found in `nearer_room_payments` through the Rooms completion RPC, while retaining the original GiftRush `payment_transactions` flow. It verifies Paystack's HMAC signature, re-verifies the transaction with Paystack, checks amount/currency/transaction ID and payment metadata, then invokes idempotent fulfilment. Existing GiftRush plan processing remains in place.
-
-The separate standalone Rooms webhook endpoint is not the configured endpoint. The existing configured GiftRush webhook is the one extended to handle both ledgers. Do not change the Paystack dashboard webhook URL.
+The existing GiftRush webhook routes Rooms references through the idempotent Rooms payment completion RPC while preserving the original GiftRush `payment_transactions` branch. It verifies Paystack HMAC and re-verifies the transaction, amount, currency and metadata. Do not change the configured Paystack webhook URL.
 
 ## Payment and pricing state
 
-The product catalogue contains starter product definitions for:
-- Single-room creation.
-- Multi-room creation.
-- Premium administration.
-- Official organisation registration.
-- Local and national promotion.
-- NeaRer Stars packs.
+Products exist for single/multi-room creation, Premium Admin, official organisation registration, local/national promotion and NeaRer Stars. All remain inactive with zero price until the owner approves pricing. No purchase is enabled yet.
 
-All are deliberately `active=false` with zero price until the owner approves commercial pricing. No user can purchase these products or create a paid room until prices are configured and product activation is approved.
-
-`complete_nearer_room_payment` is a SECURITY DEFINER RPC with a fixed search path and execute permission restricted to `service_role`. It checks reference, user, provider transaction ID, amount and currency; it is idempotent. It fulfils room entitlements, official registration payment status, approved promotion payment and Stars ledger credits. Event ticket fulfilment and creator withdrawals remain disabled.
+The payment completion RPC is service-role only, idempotent and validates reference, user, provider transaction ID, amount and currency. Event ticketing and creator withdrawals remain disabled.
 
 ## Android integration currently on the feature branch
 
-- Home now has a Rooms entry.
-- A premium navy/gold Rooms discovery screen connects to the authenticated Edge Function.
-- It presents Discover, Places, Churches, Organisations, Live, Events, Opportunities and My Rooms.
-- Places supports country/area → state/region → LGA → neighbourhood browsing, plus direct global location search.
-- Public room join and text conversation actions are wired.
-- The room screen links back into existing Chats, Share and Games.
-- Room creation form is wired to the paid-entitlement gate and requires a location when a local/state/country scope is selected.
-- Organisation application form is wired; document upload UI and verification admin console are still pending.
-- The screen clearly states that live voice/video is not connected yet; it does not fabricate live sessions or audience counts.
-- Online mode and an authenticated GiftRush session are required. Offline Nearby Chats/Share remain separate.
+- Home Rooms entry and premium navy/gold discovery screen.
+- Authenticated Supabase function client reuses the existing GiftRush session/refresh flow.
+- Discover, Places, Churches, Organisations, My Organisations, Live, Events, Opportunities, My Rooms and founder-only Verification Desk.
+- Places supports hierarchical navigation and direct global location search.
+- Public join, text messaging and cross-links to Chats, Share and Games.
+- Paid room creation form includes category, audience scope and required location selection for local/state/country rooms.
+- Organisation application captures legal/public details and supports private PDF/JPG/PNG document upload, status tracking and a founder-only review desk.
+- Official organisation room activation is server-side and only occurs after approved documents and verified registration payment.
+- Live voice/video is not connected yet; UI does not fabricate live sessions or audience counts.
 - No media SDK dependency or APK build has been added.
 
 ## Remaining work
 
-1. Curate and import more Nigerian neighbourhoods/campuses, and add validated state/province hierarchies for other countries.
-2. Add private document upload UI, upload confirmation and staff verification/review console.
-3. Implement room profile/avatar display, presence, voice replies, reactions, pinned messages and complete moderation controls.
-4. Select and load-test a WebRTC SFU; LiveKit remains a candidate, not yet committed. Then implement low-data open audio.
-5. Add verified church/brand live video broadcasting, schedule, audience chat, optional Q&A and replay rights.
-6. Complete creator/admin dashboard, room recovery, promotion review, campaign analytics and ad labels.
-7. Configure prices only after owner approval; add payment/webhook replay tests and creator payout capability review.
-8. Connect room share actions to actual Share payloads and game challenge invitations to Classic Ludo.
-9. Run JVM tests, lint review, RLS tests, payment idempotency tests and physical-device acceptance. No APK is built in this phase.
+1. Curate more Nigerian neighbourhoods/campuses and validated global subdivisions.
+2. Complete final Android compile/lint and physical-device acceptance for the document picker/upload flow.
+3. Build purchase UI once pricing is approved; all products remain inactive.
+4. Select/load-test a WebRTC SFU and implement low-data public audio.
+5. Implement official video broadcast (RTMP/WHIP ingest + HLS/CDN), Q&A and replay rights.
+6. Complete live presence, reactions, voice replies, pinned messages and full room moderation UI.
+7. Complete promotion analytics, creator tools, event ticketing and payout capability review.
+8. Connect actual Share payloads and Classic Ludo challenges.
+9. Test Paystack webhook replay/idempotency, RLS, admin review, storage upload and physical devices. No APK is built in this phase.

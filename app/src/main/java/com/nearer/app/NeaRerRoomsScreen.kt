@@ -1,5 +1,10 @@
 package com.nearer.app
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,15 +33,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val roomsSections = listOf("Discover", "Places", "Churches", "Organisations", "Live", "Events", "Opportunities", "My Rooms")
+private val roomsSections = listOf("Discover", "Places", "Churches", "Organisations", "My Organisations", "Live", "Events", "Opportunities", "My Rooms")
 
 @Composable
 internal fun NeaRerRoomsScreen(
@@ -66,9 +74,17 @@ internal fun NeaRerRoomsScreen(
     var createRoomLocationLabel by remember { mutableStateOf("") }
     val createRoomLocations = remember { mutableStateListOf<JSONObject>() }
     var showOrganisationForm by remember { mutableStateOf(false) }
+    var showDocumentUpload by remember { mutableStateOf(false) }
+    var selectedOrganisationId by remember { mutableStateOf("") }
+    var selectedDocumentType by remember { mutableStateOf("CAC Certificate") }
+    var documentUploadStatus by remember { mutableStateOf("") }
     var organisationName by remember { mutableStateOf("") }
     var organisationLegalName by remember { mutableStateOf("") }
     var organisationCountry by remember { mutableStateOf("Nigeria") }
+    var organisationState by remember { mutableStateOf("") }
+    var organisationCity by remember { mutableStateOf("") }
+    var organisationWebsite by remember { mutableStateOf("") }
+    var organisationEmail by remember { mutableStateOf("") }
     var organisationType by remember { mutableStateOf("CHURCH") }
     val rooms = remember { mutableStateListOf<JSONObject>() }
     val locations = remember { mutableStateListOf<JSONObject>() }
@@ -78,7 +94,74 @@ internal fun NeaRerRoomsScreen(
     val events = remember { mutableStateListOf<JSONObject>() }
     val opportunities = remember { mutableStateListOf<JSONObject>() }
     val myRooms = remember { mutableStateListOf<JSONObject>() }
+    val myOrganisations = remember { mutableStateListOf<JSONObject>() }
+    val pendingOrganisations = remember { mutableStateListOf<JSONObject>() }
+    var isRoomsFounder by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf<JSONObject>() }
+    val context = LocalContext.current
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null && selectedOrganisationId.isNotBlank()) {
+            scope.launch {
+                loading = true
+                documentUploadStatus = "Preparing secure upload…"
+                var createdDocumentId = ""
+                try {
+                    val mimeType = context.contentResolver.getType(uri)
+                        ?: throw IllegalArgumentException("NeaRer could not identify this document type.")
+                    if (mimeType !in setOf("application/pdf", "image/jpeg", "image/png")) {
+                        throw IllegalArgumentException("Please choose a PDF, JPG or PNG document.")
+                    }
+                    val fileName = withContext(Dispatchers.IO) {
+                        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        } ?: "registration-document"
+                    }
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException("NeaRer could not read the selected document.")
+                    }
+                    if (bytes.size > 10 * 1024 * 1024) throw IllegalArgumentException("The document must be 10 MB or smaller.")
+                    val created = NeaRerOnlineApi.roomsPost(
+                        JSONObject().put("action", "create_verification_upload")
+                            .put("organisation_id", selectedOrganisationId)
+                            .put("document_type", selectedDocumentType)
+                            .put("file_name", fileName)
+                            .put("mime_type", mimeType)
+                    )
+                    val document = created.optJSONObject("document")
+                        ?: throw IllegalStateException("NeaRer could not create the secure document record.")
+                    val upload = created.optJSONObject("upload")
+                        ?: throw IllegalStateException("NeaRer did not return a secure upload link.")
+                    createdDocumentId = document.optString("id")
+                    NeaRerOnlineApi.uploadVerificationDocument(
+                        upload.optString("bucket"), upload.optString("path"),
+                        upload.optString("token"), mimeType, bytes
+                    )
+                    NeaRerOnlineApi.roomsPost(
+                        JSONObject().put("action", "confirm_verification_upload")
+                            .put("document_id", createdDocumentId)
+                    )
+                    documentUploadStatus = "Document uploaded securely. NeaRer will review it before registration payment is enabled."
+                    notice = documentUploadStatus
+                    showDocumentUpload = false
+                    runCatching {
+                        val response = NeaRerOnlineApi.roomsGet("my_organisations")
+                        replaceRows(myOrganisations, response.optJSONArray("organisations"))
+                    }
+                } catch (error: Exception) {
+                    if (createdDocumentId.isNotBlank()) {
+                        runCatching {
+                            NeaRerOnlineApi.roomsPost(JSONObject().put("action", "delete_verification_document").put("document_id", createdDocumentId))
+                        }
+                    }
+                    documentUploadStatus = error.message ?: "The document could not be uploaded."
+                    notice = documentUploadStatus
+                } finally {
+                    loading = false
+                }
+            }
+        }
+    }
 
     fun replaceRows(target: MutableList<JSONObject>, source: JSONArray?) {
         target.clear()
@@ -95,6 +178,14 @@ internal fun NeaRerRoomsScreen(
         }
         val response = NeaRerOnlineApi.roomsGet("directory", params)
         replaceRows(rooms, response.optJSONArray("rooms"))
+    }
+
+    LaunchedEffect(onlineMode) {
+        if (onlineMode) {
+            runCatching { NeaRerOnlineApi.roomsGet("founder_access") }
+                .onSuccess { isRoomsFounder = it.optBoolean("is_founder") }
+                .onFailure { isRoomsFounder = false }
+        } else isRoomsFounder = false
     }
 
     LaunchedEffect(onlineMode, section, appliedSearch, selectedCategory, selectedLocationId, locationSearch, selectedRoom?.optString("id"), locationTrail.size) {
@@ -145,6 +236,14 @@ internal fun NeaRerRoomsScreen(
                     val response = NeaRerOnlineApi.roomsGet("my_rooms")
                     replaceRows(myRooms, response.optJSONArray("rooms"))
                 }
+                section == "My Organisations" -> {
+                    val response = NeaRerOnlineApi.roomsGet("my_organisations")
+                    replaceRows(myOrganisations, response.optJSONArray("organisations"))
+                }
+                section == "Verification Desk" && isRoomsFounder -> {
+                    val response = NeaRerOnlineApi.roomsGet("admin_pending_organisations")
+                    replaceRows(pendingOrganisations, response.optJSONArray("organisations"))
+                }
             }
         } catch (error: Exception) {
             notice = error.message ?: "NeaRer could not load Rooms right now."
@@ -176,7 +275,7 @@ internal fun NeaRerRoomsScreen(
             RoomsInfoCard("Rooms needs Online mode", "Turn on Online mode from Home. Your offline Chats and file sharing are not changed.")
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                roomsSections.forEach { item ->
+                (if (isRoomsFounder) roomsSections + "Verification Desk" else roomsSections).forEach { item ->
                     val selected = section == item
                     Surface(modifier = Modifier.clickable { selectedRoom = null; section = item; notice = "" }, shape = RoundedCornerShape(13.dp),
                         color = if (selected) NeaRerPalette.Gold.copy(alpha = 0.16f) else NeaRerPalette.Panel,
@@ -312,6 +411,114 @@ internal fun NeaRerRoomsScreen(
                 if (opportunities.isEmpty() && !loading) RoomsInfoCard("No published opportunities yet", "Jobs, internships, scholarships, training and volunteer opportunities will appear after review.")
                 opportunities.forEach { item -> RoomsInfoCard(item.optString("title"), item.optString("opportunity_type")) }
             }
+            if (section == "Verification Desk" && isRoomsFounder) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Official verification desk", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { scope.launch { runCatching { NeaRerOnlineApi.roomsGet("admin_pending_organisations") }.onSuccess { replaceRows(pendingOrganisations,it.optJSONArray("organisations")) }.onFailure { notice=it.message ?: "Could not refresh verification queue." } } }) { Text("Refresh", color = NeaRerPalette.Gold) }
+                }
+                Text("Only verified NeaRer founders can access legal details and temporary private document links.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                if (pendingOrganisations.isEmpty() && !loading) RoomsInfoCard("No applications awaiting review", "New church, brand, school and organisation applications will appear here.")
+                pendingOrganisations.forEach { org ->
+                    Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp,NeaRerPalette.Border), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(org.optString("public_name"), color = NeaRerPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(org.optString("organisation_type") + " • " + org.optString("country") + " • " + org.optString("state_or_region"), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            Text("Legal name: " + org.optString("legal_name"), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            Text("Registration payment: " + org.optString("registration_payment_status"), color = NeaRerPalette.Gold, fontSize = 10.sp)
+                            val owner = org.optJSONObject("owner")
+                            if (owner != null) Text("Applicant: " + owner.optString("full_name") + " • @" + owner.optString("username"), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            val docs = org.optJSONArray("documents")
+                            if (docs != null) for (index in 0 until docs.length()) {
+                                val doc = docs.optJSONObject(index) ?: continue
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(doc.optString("document_type"), color = NeaRerPalette.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(doc.optString("review_status"), color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                    }
+                                    TextButton(enabled = doc.optString("review_url").isNotBlank(), onClick = {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(doc.optString("review_url")))) }
+                                            .onFailure { notice = "No document viewer is available on this phone." }
+                                    }) { Text("View", color = NeaRerPalette.Gold, fontSize = 10.sp) }
+                                    TextButton(enabled = doc.optString("review_status") == "PENDING", onClick = {
+                                        scope.launch {
+                                            runCatching {
+                                                NeaRerOnlineApi.roomsPost(JSONObject().put("action","admin_review_document").put("document_id",doc.optString("id")).put("decision","APPROVE"))
+                                                val refreshed=NeaRerOnlineApi.roomsGet("admin_pending_organisations")
+                                                replaceRows(pendingOrganisations,refreshed.optJSONArray("organisations"))
+                                            }.onFailure { notice=it.message ?: "Document approval failed." }
+                                        }
+                                    }) { Text("Approve", color = NeaRerPalette.Mint, fontSize = 10.sp) }
+                                    TextButton(enabled = doc.optString("review_status") == "PENDING", onClick = {
+                                        scope.launch {
+                                            runCatching {
+                                                NeaRerOnlineApi.roomsPost(JSONObject().put("action","admin_review_document").put("document_id",doc.optString("id")).put("decision","REJECT").put("private_note","Document could not be verified. Please submit a clearer valid document."))
+                                                val refreshed=NeaRerOnlineApi.roomsGet("admin_pending_organisations")
+                                                replaceRows(pendingOrganisations,refreshed.optJSONArray("organisations"))
+                                            }.onFailure { notice=it.message ?: "Document rejection failed." }
+                                        }
+                                    }) { Text("Reject", color = NeaRerPalette.Coral, fontSize = 10.sp) }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    scope.launch {
+                                        runCatching {
+                                            NeaRerOnlineApi.roomsPost(JSONObject().put("action","admin_review_organisation").put("organisation_id",org.optString("id")).put("decision","APPROVE"))
+                                            val refreshed=NeaRerOnlineApi.roomsGet("admin_pending_organisations")
+                                            replaceRows(pendingOrganisations,refreshed.optJSONArray("organisations"))
+                                        }.onFailure { notice=it.message ?: "Organisation approval failed. Check document review and registration payment." }
+                                    }
+                                }, shape=RoundedCornerShape(12.dp), colors=ButtonDefaults.buttonColors(containerColor=NeaRerPalette.Mint,contentColor=NeaRerPalette.Midnight)) { Text("Approve official room",fontSize=10.sp,fontWeight=FontWeight.Bold) }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        runCatching {
+                                            NeaRerOnlineApi.roomsPost(JSONObject().put("action","admin_review_organisation").put("organisation_id",org.optString("id")).put("decision","REJECT").put("private_note","Organisation identity could not be verified from the submitted documents."))
+                                            val refreshed=NeaRerOnlineApi.roomsGet("admin_pending_organisations")
+                                            replaceRows(pendingOrganisations,refreshed.optJSONArray("organisations"))
+                                        }.onFailure { notice=it.message ?: "Organisation rejection failed." }
+                                    }
+                                }) { Text("Reject application",color=NeaRerPalette.Coral,fontSize=10.sp) }
+                            }
+                        }
+                    }
+                }
+            }
+            if (section == "My Organisations") {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your organisation applications", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { showOrganisationForm = true }) { Text("Register", color = NeaRerPalette.Gold) }
+                }
+                if (myOrganisations.isEmpty() && !loading) RoomsInfoCard("No organisation applications yet", "Register a church, brand, school or institution. Upload supporting documents for review before registration payment.")
+                myOrganisations.forEach { org ->
+                    Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, NeaRerPalette.Border), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(org.optString("public_name"), color = NeaRerPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(org.optString("organisation_type") + " • " + org.optString("country"), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            Text("Verification: " + org.optString("verification_status") + " • Registration: " + org.optString("registration_payment_status"), color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            val documents = org.optJSONArray("documents")
+                            if (documents == null || documents.length() == 0) {
+                                Text("No supporting documents uploaded yet.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            } else {
+                                for (index in 0 until documents.length()) {
+                                    val document = documents.optJSONObject(index) ?: continue
+                                    Text(document.optString("document_type") + " • " + document.optString("review_status"), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                                }
+                            }
+                            if (org.optString("verification_status") != "APPROVED") {
+                                Button(onClick = {
+                                    selectedOrganisationId = org.optString("id")
+                                    showDocumentUpload = true
+                                    documentUploadStatus = ""
+                                }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
+                                    Text("Upload supporting document", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                Text("✓ Official organisation approved", color = NeaRerPalette.Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
             if (section == "My Rooms") {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Your communities", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -401,6 +608,32 @@ internal fun NeaRerRoomsScreen(
         )
     }
 
+    if (showDocumentUpload) {
+        AlertDialog(
+            onDismissRequest = { if (!loading) showDocumentUpload = false },
+            containerColor = NeaRerPalette.Panel,
+            title = { Text("Upload verification document", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your document is stored privately. Only authorised NeaRer verification staff can review it. PDF, JPG or PNG up to 10 MB.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    Text("Document type", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("CAC Certificate","Certificate of Incorporation","Church Registration","Trademark Certificate","Authorisation Letter","Other").forEach { type ->
+                            RoomsCategoryChip(type, selectedDocumentType == type) { selectedDocumentType = type }
+                        }
+                    }
+                    if (documentUploadStatus.isNotBlank()) Text(documentUploadStatus, color = NeaRerPalette.Mint, fontSize = 10.sp)
+                    Button(enabled = !loading && selectedOrganisationId.isNotBlank(), onClick = {
+                        documentPicker.launch(arrayOf("application/pdf","image/jpeg","image/png"))
+                    }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)) {
+                        Text(if (loading) "Uploading…" else "Choose document", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDocumentUpload = false }) { Text("Close", color = NeaRerPalette.Gold) } }
+        )
+    }
+
     if (showOrganisationForm) {
         AlertDialog(onDismissRequest = { showOrganisationForm = false }, containerColor = NeaRerPalette.Panel,
             title = { Text("Register an official organisation", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold) },
@@ -410,8 +643,12 @@ internal fun NeaRerRoomsScreen(
                     OutlinedTextField(value = organisationName, onValueChange = { organisationName = it.take(120) }, label = { Text("Public organisation name") }, singleLine = true)
                     OutlinedTextField(value = organisationLegalName, onValueChange = { organisationLegalName = it.take(180) }, label = { Text("Registered legal name") }, singleLine = true)
                     OutlinedTextField(value = organisationCountry, onValueChange = { organisationCountry = it.take(80) }, label = { Text("Country") }, singleLine = true)
+                    OutlinedTextField(value = organisationState, onValueChange = { organisationState = it.take(80) }, label = { Text("State / region") }, singleLine = true)
+                    OutlinedTextField(value = organisationCity, onValueChange = { organisationCity = it.take(80) }, label = { Text("City") }, singleLine = true)
+                    OutlinedTextField(value = organisationWebsite, onValueChange = { organisationWebsite = it.take(300) }, label = { Text("Official website (optional)") }, singleLine = true)
+                    OutlinedTextField(value = organisationEmail, onValueChange = { organisationEmail = it.take(254) }, label = { Text("Official contact email (optional)") }, singleLine = true)
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("CHURCH","BRAND","SCHOOL","BUSINESS","NGO","OTHER").forEach { type -> RoomsCategoryChip(type, organisationType == type) { organisationType = type } }
+                        listOf("CHURCH","BRAND","SCHOOL","UNIVERSITY","BUSINESS","NGO","INSTITUTION","OTHER").forEach { type -> RoomsCategoryChip(type, organisationType == type) { organisationType = type } }
                     }
                 }
             },
@@ -419,9 +656,16 @@ internal fun NeaRerRoomsScreen(
                 scope.launch {
                     loading = true
                     try {
-                        NeaRerOnlineApi.roomsPost(JSONObject().put("action","apply_organisation").put("organisation_type",organisationType).put("public_name",organisationName).put("legal_name",organisationLegalName).put("country",organisationCountry))
-                        notice = "Application received. The verification-document upload step must be completed before registration payment and official activation."
-                        showOrganisationForm = false; organisationName = ""; organisationLegalName = ""
+                        val result = NeaRerOnlineApi.roomsPost(JSONObject().put("action","apply_organisation")
+                            .put("organisation_type",organisationType).put("public_name",organisationName)
+                            .put("legal_name",organisationLegalName).put("country",organisationCountry)
+                            .put("state_or_region",organisationState).put("city",organisationCity)
+                            .put("website_url",organisationWebsite).put("private_contact_email",organisationEmail))
+                        selectedOrganisationId = result.optJSONObject("application")?.optString("id").orEmpty()
+                        notice = "Application received. Upload the organisation's supporting registration document for verification."
+                        showOrganisationForm = false
+                        showDocumentUpload = selectedOrganisationId.isNotBlank()
+                        organisationName = ""; organisationLegalName = ""; organisationState = ""; organisationCity = ""; organisationWebsite = ""; organisationEmail = ""
                     } catch (error: Exception) { notice = error.message ?: "Organisation application could not be submitted." }
                     finally { loading = false }
                 }
