@@ -111,7 +111,8 @@ internal fun PremiumChatsScreen(
     profileAvatarId: String,
     profilePhotoPath: String?,
     nearbyIdentityId: String,
-    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
         onBackToInbox()
@@ -268,7 +269,7 @@ internal fun PremiumChatsScreen(
     )
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         NeaRerChatConversationHeader(
@@ -301,12 +302,12 @@ internal fun PremiumChatsScreen(
         )
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(24.dp),
             color = Panel
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.fillMaxSize().padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (chatAvailable || selectedRecipientUnavailable) {
@@ -354,9 +355,9 @@ internal fun PremiumChatsScreen(
                             )
                         }
                     } else {
-                        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
+                        Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 340.dp, max = 520.dp).verticalScroll(messageScrollState).padding(horizontal = 11.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxSize().verticalScroll(messageScrollState).padding(horizontal = 11.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                             filteredMessages.forEach { message ->
