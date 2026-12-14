@@ -3,9 +3,14 @@ package com.nearer.app
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -82,6 +89,10 @@ internal fun OnlineChatsScreen(
     var selectedConversationTitle by remember(initialConversationTitle) { mutableStateOf(initialConversationTitle?.takeIf { it.isNotBlank() } ?: "Online chat") }
     var searchText by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
+    var messageSearchQuery by remember(selectedConversationId) { mutableStateOf("") }
+    var showMessageSearch by remember(selectedConversationId) { mutableStateOf(false) }
+    var expandedMessageActions by remember { mutableStateOf<String?>(null) }
+    var forwardingMessage by remember { mutableStateOf<OnlineChatMessage?>(null) }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
@@ -187,9 +198,13 @@ internal fun OnlineChatsScreen(
     }
 
     val messageListState = rememberLazyListState()
-    LaunchedEffect(selectedConversationId, messages.size) {
-        if (messages.isNotEmpty()) {
-            messageListState.animateScrollToItem(messages.lastIndex)
+    val visibleMessages = remember(messages, messageSearchQuery) {
+        val query = messageSearchQuery.trim()
+        if (query.isBlank()) messages else messages.filter { it.text.contains(query, ignoreCase = true) }
+    }
+    LaunchedEffect(selectedConversationId, visibleMessages.size, messageSearchQuery) {
+        if (visibleMessages.isNotEmpty() && messageSearchQuery.isBlank()) {
+            messageListState.animateScrollToItem(visibleMessages.lastIndex)
         }
     }
 
@@ -367,6 +382,9 @@ internal fun OnlineChatsScreen(
                 avatarLabel = selectedConversationTitle,
                 onBack = { selectedConversationId = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
                 trailingContent = {
+                    TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
+                        Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
+                    }
                     TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
                         Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
                     }
@@ -409,12 +427,29 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
+            if (showMessageSearch) {
+                OutlinedTextField(
+                    value = messageSearchQuery,
+                    onValueChange = { messageSearchQuery = it.take(100) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Search messages in this chat") },
+                    trailingIcon = {
+                        if (messageSearchQuery.isNotBlank()) {
+                            TextButton(onClick = { messageSearchQuery = "" }) { Text("Clear") }
+                        }
+                    }
+                )
+            }
+            if (visibleMessages.isEmpty() && messageSearchQuery.isNotBlank()) {
+                Text("No messages match this search.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+            }
             LazyColumn(
                 state = messageListState,
                 modifier = Modifier.weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                items(messages, key = { it.id }) { message ->
+                items(visibleMessages, key = { it.id }) { message ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start
@@ -428,6 +463,35 @@ internal fun OnlineChatsScreen(
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 if (message.text.isNotBlank()) Text(message.text, color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
+                                if (message.text.isNotBlank()) {
+                                    Box {
+                                        TextButton(
+                                            onClick = { expandedMessageActions = message.id },
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 0.dp)
+                                        ) { Text("More", color = NeaRerPalette.TextMuted, fontSize = 10.sp) }
+                                        DropdownMenu(
+                                            expanded = expandedMessageActions == message.id,
+                                            onDismissRequest = { expandedMessageActions = null }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Copy message") },
+                                                onClick = {
+                                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    clipboard.setPrimaryClip(ClipData.newPlainText("NeaRer message", message.text))
+                                                    Toast.makeText(context, "Message copied", Toast.LENGTH_SHORT).show()
+                                                    expandedMessageActions = null
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Forward") },
+                                                onClick = {
+                                                    forwardingMessage = message
+                                                    expandedMessageActions = null
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -471,6 +535,58 @@ internal fun OnlineChatsScreen(
                     }
                 },
                 successMessage = "Voice note recorded. Sending to your online chat…"
+            )
+        }
+        forwardingMessage?.let { sourceMessage ->
+            AlertDialog(
+                onDismissRequest = { if (!busy) forwardingMessage = null },
+                title = { Text("Forward message") },
+                text = {
+                    Column(
+                        modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text("Choose another conversation. The message will be clearly labelled as forwarded.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        conversations
+                            .filter { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId }
+                            .take(40)
+                            .forEach { destination ->
+                                val destinationId = destination.optString("id")
+                                val destinationName = destination.optString("otherUserName")
+                                    .ifBlank { destination.optString("groupTitle", "Online conversation") }
+                                TextButton(
+                                    enabled = !busy,
+                                    onClick = {
+                                        val accessToken = token ?: return@TextButton
+                                        scope.launch {
+                                            busy = true
+                                            try {
+                                                NeaRerOnlineApi.sendMessage(
+                                                    accessToken,
+                                                    destinationId,
+                                                    message = "Forwarded message from ${sourceMessage.sender}:\\n${sourceMessage.text}"
+                                                )
+                                                forwardingMessage = null
+                                                notice = "Message forwarded to $destinationName."
+                                            } catch (error: Exception) {
+                                                notice = error.message ?: "Message could not be forwarded."
+                                            } finally {
+                                                busy = false
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(destinationName, color = NeaRerPalette.TextPrimary)
+                                }
+                            }
+                        if (conversations.none { it.optString("id").isNotBlank() && it.optString("id") != selectedConversationId }) {
+                            Text("Start another online conversation before forwarding.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { if (!busy) forwardingMessage = null }) { Text("Cancel") }
+                }
             )
         }
         if (showCreateGroup) {
