@@ -1139,7 +1139,7 @@ internal fun FileCentreScreen(
                     Text("${visible.size.coerceAtMost(displayLimit)} of ${visible.size} shown", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                     Text("${selectedItems.size} selected", color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Panel)
+                if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold, trackColor = Panel)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { if (!loading) refreshRequested++ },
