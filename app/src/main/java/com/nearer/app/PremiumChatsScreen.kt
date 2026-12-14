@@ -143,7 +143,8 @@ internal fun PremiumChatsScreen(
             profileAvatarId = profileAvatarId,
             profilePhotoPath = profilePhotoPath,
             nearbyIdentityId = nearbyIdentityId,
-            onSaveProfile = onSaveProfile
+            onSaveProfile = onSaveProfile,
+            modifier = modifier
         )
         return
     }
@@ -305,12 +306,12 @@ internal fun PremiumChatsScreen(
 
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(0.dp),
             color = Panel
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(7.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                modifier = Modifier.fillMaxSize().padding(0.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (chatAvailable || selectedRecipientUnavailable) {
                     if (showConversationSearch && visibleMessages.isNotEmpty()) {
@@ -370,7 +371,7 @@ internal fun PremiumChatsScreen(
                                     Surface(
                                         color = NeaRerChatBubbleColor(message.outgoing),
                                         shape = NeaRerChatBubbleShape(message.outgoing),
-                                        modifier = Modifier.fillMaxWidth(0.94f)
+                                        modifier = Modifier.fillMaxWidth(0.86f)
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             if (!message.deletedForEveryone && !message.replyToPreview.isNullOrBlank()) {
@@ -652,7 +653,8 @@ private fun PremiumChatsInboxScreen(
     profileAvatarId: String,
     profilePhotoPath: String?,
     nearbyIdentityId: String,
-    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -797,8 +799,8 @@ private fun PremiumChatsInboxScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
