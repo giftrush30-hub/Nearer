@@ -720,8 +720,10 @@ private fun PremiumChatsInboxScreen(
         savedPeople = NeaRerPeopleDirectory.saved(context)
     }
     var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
+    var showContactRequests by remember { mutableStateOf(contactRequests.isNotEmpty()) }
     LaunchedEffect(chatNotice) {
         contactRequests = ChatContactRequestStore.pending(context)
+        if (contactRequests.isNotEmpty()) showContactRequests = true
     }
     val inboxPreferences = remember(context) { ChatInboxPreferences(context) }
     var searchQuery by remember { mutableStateOf("") }
@@ -731,7 +733,6 @@ private fun PremiumChatsInboxScreen(
     var favouriteIds by remember { mutableStateOf(inboxPreferences.favouriteIds()) }
     var mutedIds by remember { mutableStateOf(inboxPreferences.mutedConversationIds()) }
     var expandedConversationActions by remember { mutableStateOf<String?>(null) }
-    var showContactRequests by remember { mutableStateOf(false) }
     var showNewChatMenu by remember { mutableStateOf(false) }
     var showChatsSettings by remember { mutableStateOf(false) }
     var showChatsProfile by remember { mutableStateOf(false) }
@@ -934,7 +935,7 @@ private fun PremiumChatsInboxScreen(
                     ) {
                         Text("Contact requests", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Check the message before adding this person to your chats.",
+                            "Accept once to add this person. Their held message will then appear in your Chats.",
                             color = Muted, fontSize = 12.sp
                         )
                         contactRequests.forEach { request ->
