@@ -98,6 +98,7 @@ internal fun OnlineChatsScreen(
     var expandedMessageActions by remember { mutableStateOf<String?>(null) }
     var forwardingMessage by remember { mutableStateOf<OnlineChatMessage?>(null) }
     var activeOnlinePeerId by remember { mutableStateOf("") }
+    var activeOnlinePeerPhotoUrl by remember { mutableStateOf<String?>(null) }
     var publicProfile by remember { mutableStateOf<NeaRerChatPublicProfile?>(null) }
     var profileLoading by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf("") }
@@ -163,8 +164,10 @@ internal fun OnlineChatsScreen(
         val activeToken = token ?: return false
         return try {
             val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
-            activeOnlinePeerId = response.optJSONObject("conversation")
-                ?.optString("otherUserId").orEmpty()
+            val conversation = response.optJSONObject("conversation")
+            activeOnlinePeerId = conversation?.optString("otherUserId").orEmpty()
+            activeOnlinePeerPhotoUrl = conversation?.optString("otherUserAvatar")
+                ?.takeIf { it.startsWith("https://") || it.startsWith("data:image/") }
             val rows = response.optJSONArray("messages").toObjectList()
             messages = rows.mapNotNull { row ->
                 val raw = row.optString("message")
@@ -446,7 +449,8 @@ internal fun OnlineChatsScreen(
                 title = selectedConversationTitle,
                 subtitle = "Online",
                 avatarLabel = selectedConversationTitle,
-                onBack = { selectedConversationId = null; activeOnlinePeerId = ""; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
+                onBack = { selectedConversationId = null; activeOnlinePeerId = ""; activeOnlinePeerPhotoUrl = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
+                avatarPhotoUrl = activeOnlinePeerPhotoUrl,
                 onAvatarClick = { openOnlineProfile(activeOnlinePeerId) },
                 trailingContent = {
                     TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
