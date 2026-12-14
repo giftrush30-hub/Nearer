@@ -1,5 +1,6 @@
 package com.nearer.app
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -110,55 +111,72 @@ internal fun NeaRerChatConversationHeader(
     onBack: (() -> Unit)? = null,
     trailingContent: @Composable RowScope.() -> Unit = {}
 ) {
+    val connectionAvailable = !subtitle.contains("offline", ignoreCase = true) &&
+        !subtitle.contains("not connected", ignoreCase = true)
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (onBack != null) {
-            TextButton(onClick = onBack) {
-                Text("‹", color = NeaRerPalette.Gold, fontSize = 30.sp, fontWeight = FontWeight.Light)
-            }
-        }
-        androidx.compose.material3.Surface(
-            shape = RoundedCornerShape(50),
-            color = Color(0xFF344B6B)
-        ) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier.size(46.dp),
-                contentAlignment = Alignment.Center
+            Surface(
+                modifier = Modifier.size(38.dp).clickable(onClick = onBack),
+                color = NeaRerPalette.Panel,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, NeaRerPalette.Border)
             ) {
-                Text(
-                    avatarLabel.trim().firstOrNull()?.uppercase() ?: "N",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Text("‹", color = NeaRerPalette.Gold, fontSize = 29.sp, fontWeight = FontWeight.Light)
+                }
             }
         }
-        androidx.compose.foundation.layout.Column(
+        Box(modifier = Modifier.size(48.dp)) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF344B6B),
+                border = BorderStroke(1.5.dp, NeaRerPalette.Gold.copy(alpha = 0.38f)),
+                modifier = Modifier.size(46.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        avatarLabel.trim().firstOrNull()?.uppercase() ?: "N",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier.align(Alignment.BottomEnd).size(12.dp),
+                shape = CircleShape,
+                color = if (connectionAvailable) NeaRerPalette.Mint else Color(0xFF7D8796),
+                border = BorderStroke(2.dp, NeaRerPalette.Midnight)
+            ) {}
+        }
+        Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 title,
                 color = NeaRerPalette.TextPrimary,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 subtitle,
                 color = subtitleColor,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         trailingContent()
     }
 }
-
 
 /**
  * Shared inbox row for remote conversations. Nearby rows keep their local
