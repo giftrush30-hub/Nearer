@@ -8,6 +8,9 @@
 - `20261214145340_nearer_rooms_entitlements_and_payment_ledger`
 - `20261214145354_nearer_rooms_payment_fulfilment_hardening`
 - `20261214150216_nearer_rooms_atomic_ownership_transfer`
+- `20261214150444_nearer_rooms_nigeria_states_and_lgas`
+- `20261214150525_nearer_rooms_normalize_legacy_lagos_lga_aliases`
+- `20261214150736_nearer_rooms_global_country_directory`
 
 ## Additive database work
 
@@ -28,9 +31,16 @@ Private server-only tables:
 - `nearer_room_live_session_private`
 - `nearer_room_verification_document_reviews`
 
-## Location seed
+## Location directory — database counts verified
 
-The starter hierarchy is Nigeria → Lagos → 20 Lagos LGAs, with Ikotun nested under Alimosho. The directory API expands a selected location to its descendant locations so selecting a state or LGA can include its neighbourhoods. This is intentionally not represented as a complete Nigeria/world directory. Remaining Nigerian states/LGAs, other countries, cities, neighbourhoods and campuses must be imported from validated, source-tracked datasets.
+Current live counts:
+- **236 country/area entries** with unique two-letter codes, sourced from Natural Earth Admin 0 Countries v5.1.1. This is a country/area directory, not a claim that all 236 are sovereign states. Natural Earth data is public domain: https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/
+- **37 Nigerian first-level units** (36 states plus the Federal Capital Territory) and **774 LGAs**, sourced from Open Admin Data's Nigeria administrative-divisions dataset, CC BY 4.0, updated 2026-06-01: https://github.com/open-admin-data/nigeria-administrative-divisions
+- **Ikotun** is curated under **Alimosho → Lagos → Nigeria**. The initial 20 Lagos LGA records were reconciled against the source spellings while preserving their UUIDs; legacy spellings are kept as aliases.
+
+The API supports parent-child browsing and descendant-aware room filtering. Selecting a country/state/LGA includes rooms assigned to its child areas. A global location search endpoint allows users to search for a place such as Ikotun directly.
+
+Important limitation: only Ikotun is currently seeded as a neighbourhood. More Nigerian neighbourhoods, campuses, cities and other countries' state/province hierarchies must be added from vetted, source-tracked datasets. The UI must not pretend that every street or neighbourhood has been catalogued.
 
 ## Security boundaries
 
@@ -46,10 +56,10 @@ The starter hierarchy is Nigeria → Lagos → 20 Lagos LGAs, with Ikotun nested
 
 ## Server functions deployed
 
-### `nearer-rooms` (JWT required, version 4)
+### `nearer-rooms` (JWT required, version 5)
 
 Implemented actions include:
-- Authenticated directory, descendant-aware location, organisation, live, event, opportunity and personal-room reads.
+- Authenticated directory, descendant-aware location browse/search, organisation, live, event, opportunity and personal-room reads.
 - Free public join and leave.
 - Paid-entitlement-gated member room creation.
 - Text messages with membership checks and rate limiting.
@@ -87,6 +97,7 @@ All are deliberately `active=false` with zero price until the owner approves com
 - Home now has a Rooms entry.
 - A premium navy/gold Rooms discovery screen connects to the authenticated Edge Function.
 - It presents Discover, Places, Churches, Organisations, Live, Events, Opportunities and My Rooms.
+- Places supports country → state/region → LGA → neighbourhood browsing, plus direct global location search.
 - Public room join and text conversation actions are wired.
 - The room screen links back into existing Chats, Share and Games.
 - Room creation form is wired to the paid-entitlement gate.
@@ -97,7 +108,7 @@ All are deliberately `active=false` with zero price until the owner approves com
 
 ## Remaining work
 
-1. Add verified full Nigeria/world location data, including state/LGA/neighbourhood/campus hierarchy.
+1. Curate and import more Nigerian neighbourhoods/campuses, and add validated state/province hierarchies for other countries.
 2. Add private document upload UI, upload confirmation and staff verification/review console.
 3. Implement room profile/avatar display, presence, voice replies, reactions, pinned messages and complete moderation controls.
 4. Select and load-test a WebRTC SFU; LiveKit remains a candidate, not yet committed. Then implement low-data open audio.

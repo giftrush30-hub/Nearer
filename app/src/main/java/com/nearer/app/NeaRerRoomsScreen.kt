@@ -52,6 +52,7 @@ internal fun NeaRerRoomsScreen(
     var appliedSearch by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("") }
     var selectedLocationId by remember { mutableStateOf("") }
+    var locationSearch by remember { mutableStateOf("") }
     var selectedRoom by remember { mutableStateOf<JSONObject?>(null) }
     var messageDraft by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
@@ -67,6 +68,7 @@ internal fun NeaRerRoomsScreen(
     var organisationType by remember { mutableStateOf("CHURCH") }
     val rooms = remember { mutableStateListOf<JSONObject>() }
     val locations = remember { mutableStateListOf<JSONObject>() }
+    val locationTrail = remember { mutableStateListOf<JSONObject>() }
     val organisations = remember { mutableStateListOf<JSONObject>() }
     val liveSessions = remember { mutableStateListOf<JSONObject>() }
     val events = remember { mutableStateListOf<JSONObject>() }
@@ -91,7 +93,7 @@ internal fun NeaRerRoomsScreen(
         replaceRows(rooms, response.optJSONArray("rooms"))
     }
 
-    LaunchedEffect(onlineMode, section, appliedSearch, selectedCategory, selectedLocationId, selectedRoom?.optString("id")) {
+    LaunchedEffect(onlineMode, section, appliedSearch, selectedCategory, selectedLocationId, locationSearch, selectedRoom?.optString("id"), locationTrail.size) {
         if (!onlineMode) {
             notice = "Turn on Online mode from Home to explore Rooms. Nearby Chats and Share remain separate."
             return@LaunchedEffect
@@ -106,7 +108,13 @@ internal fun NeaRerRoomsScreen(
                 }
                 section == "Discover" -> loadDirectory()
                 section == "Places" -> {
-                    val response = NeaRerOnlineApi.roomsGet("locations")
+                    val response = if (locationSearch.trim().length >= 2) {
+                        NeaRerOnlineApi.roomsGet("location_search", mapOf("q" to locationSearch.trim()))
+                    } else {
+                        val parentId = locationTrail.lastOrNull()?.optString("id").orEmpty()
+                        val params = if (parentId.isBlank()) mapOf("level" to "COUNTRY") else mapOf("parent_id" to parentId)
+                        NeaRerOnlineApi.roomsGet("locations", params)
+                    }
                     replaceRows(locations, response.optJSONArray("locations"))
                 }
                 section == "Churches" -> {
@@ -239,13 +247,32 @@ internal fun NeaRerRoomsScreen(
             }
             if (section == "Places" && selectedRoom == null) {
                 Text("Explore by place", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Country → State → Local Government → Neighbourhood → Campus", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                if (locations.isEmpty() && !loading) RoomsInfoCard("Location directory is expanding", "The initial Nigeria and Lagos hierarchy is seeded. More states, LGAs, cities and neighbourhoods will be imported from validated location data.")
+                Text("Country or area → State / region → Local Government → Neighbourhood → Campus", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                OutlinedTextField(value = locationSearch, onValueChange = { locationSearch = it.take(80) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search any country, state, LGA or neighbourhood") }, shape = RoundedCornerShape(14.dp))
+                Text(if (locationSearch.trim().length >= 2) "Matching places worldwide" else "236 country/area entries. Nigeria: 37 first-level units and all 774 LGAs. Neighbourhoods are curated separately.", color = NeaRerPalette.Mint, fontSize = 10.sp)
+                if (locationTrail.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { locationTrail.removeAt(locationTrail.lastIndex) }) { Text("‹ Back", color = NeaRerPalette.Gold) }
+                        Text(locationTrail.joinToString("  ›  ") { it.optString("name") }, color = NeaRerPalette.TextMuted, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+                if (locations.isEmpty() && !loading) RoomsInfoCard("No smaller areas listed here", "You can still view public rooms for the selected country or region. More neighbourhood and campus records will be added from validated local sources.")
                 locations.forEach { location ->
-                    Surface(modifier = Modifier.fillMaxWidth().clickable { selectedLocationId = location.optString("id"); selectedCategory = ""; section = "Discover"; appliedSearch = "" }, color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp,NeaRerPalette.Border)) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) { Text(location.optString("name"), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp); Text(location.optString("level").replace("_"," "), color = NeaRerPalette.TextMuted, fontSize = 10.sp) }
-                            Text("Explore ›", color = NeaRerPalette.Gold, fontSize = 11.sp)
+                    Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp,NeaRerPalette.Border), modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(location.optString("name"), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(location.optString("level").replace("_"," "), color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                            }
+                            TextButton(onClick = {
+                                selectedLocationId = location.optString("id")
+                                selectedCategory = ""
+                                appliedSearch = ""
+                                locationSearch = ""
+                                locationTrail.clear()
+                                section = "Discover"
+                            }) { Text("View rooms", color = NeaRerPalette.Gold, fontSize = 10.sp) }
+                            TextButton(onClick = { locationTrail.add(JSONObject(location.toString())); locationSearch = "" }) { Text("Open ›", color = NeaRerPalette.Mint, fontSize = 10.sp) }
                         }
                     }
                 }

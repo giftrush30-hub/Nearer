@@ -144,10 +144,20 @@ Deno.serve(async (req: Request) => {
         const level = cleanText(url.searchParams.get("level"),32);
         let query = db.from("nearer_room_locations")
           .select("id,parent_id,level,name,slug,country_code")
-          .eq("is_active",true).order("name").limit(150);
+          .eq("is_active",true).order("name").limit(300);
         if (parentId) query = query.eq("parent_id",parentId);
         else if (level) query = query.eq("level",level);
         const { data,error } = await query;
+        if (error) throw error;
+        return json({ locations:data || [] });
+      }
+      if (action === "location_search") {
+        const search = cleanText(url.searchParams.get("q"),80);
+        if (search.length < 2) return json({ locations:[] });
+        const { data,error } = await db.from("nearer_room_locations")
+          .select("id,parent_id,level,name,slug,country_code")
+          .eq("is_active",true).ilike("name","%"+search.replace(/[%_]/g,"")+"%")
+          .order("level").order("name").limit(40);
         if (error) throw error;
         return json({ locations:data || [] });
       }
