@@ -183,20 +183,6 @@ private fun StartupCrashRecoveryScreen(
 
 @androidx.media3.common.util.UnstableApi
 @androidx.media3.common.util.ExperimentalApi
-@Composable
-private fun StudioWorkspaceEntry(onBack: () -> Unit) {
-    StudioWorkspaceScreen(onBack = onBack)
-}
-
-@androidx.media3.common.util.UnstableApi
-@androidx.media3.common.util.ExperimentalApi
-@Composable
-private fun MoviesWorkspaceEntry(onBack: () -> Unit) {
-    MoviesWorkspaceScreen(onBack = onBack)
-}
-
-@androidx.media3.common.util.UnstableApi
-@androidx.media3.common.util.ExperimentalApi
 class MainActivity : ComponentActivity() {
     private var scanning by mutableStateOf(false)
     private var nearbyTransport: NearbyConnectionsTransport? = null
@@ -6902,13 +6888,31 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Wallet") {
-                WalletComingSoonScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Wallet",
+                    subtitle = "A simpler way to manage value in NeaRer.",
+                    description = "Wallet is being prepared. Its full experience will arrive in a future NeaRer update.",
+                    highlights = listOf("Personal wallet", "Nearer-to-Nearer transfers", "Payment tools"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Scanner") {
-                ScannerWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Scanner",
+                    subtitle = "Useful tools, all in one place.",
+                    description = "Scanner is being prepared for a future NeaRer update.",
+                    highlights = listOf("Document capture", "Helpful offline tools", "Private scan history"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Studio") {
-                StudioWorkspaceEntry(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Studio",
+                    subtitle = "Create videos, photos and sounds.",
+                    description = "Studio is being prepared. Your creative workspace will return in a future NeaRer update.",
+                    highlights = listOf("Movie editing", "Photo editing", "Audio editing"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Academy") {
                 NeaRerComingSoonScreen(
@@ -6920,7 +6924,13 @@ private fun NeaRerHome(
                 )
             }
             if (selectedTab == "Library") {
-                LibraryWorkspaceScreen(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "NeaRer Library",
+                    subtitle = "Read, listen and learn.",
+                    description = "Library is being prepared for a future NeaRer update.",
+                    highlights = listOf("Books and reading", "Bible and dictionary", "Audio learning"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "Community") {
                 SocialWorkspaceScreen(onlineMode = onlineMode, onBack = { returnToPreviousDepartment() })
@@ -6935,7 +6945,13 @@ private fun NeaRerHome(
                 )
             }
             if (selectedTab == "Movies") {
-                MoviesWorkspaceEntry(onBack = { returnToPreviousDepartment() })
+                NeaRerComingSoonScreen(
+                    title = "Movies",
+                    subtitle = "Your media space is coming soon.",
+                    description = "This experience is being prepared for a future NeaRer update.",
+                    highlights = listOf("Video library", "Easy playback"),
+                    onBack = { returnToPreviousDepartment() }
+                )
             }
             if (selectedTab == "File Hub") {
                 FileHubWorkspaceScreen(onBack = { returnToPreviousDepartment() })
@@ -6963,14 +6979,14 @@ private fun NeaRerHome(
                         Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         listOf(
                             "Games & Communities" to "Join a group or play with friends",
-                            "Wallet" to "Coming Soon · a new way to enjoy more of NeaRer",
-                            "Studio" to "Make videos, photos and sounds",
+                            "Wallet" to "Coming Soon · a simpler way to manage value",
+                            "Studio" to "Coming Soon · create videos, photos and sounds",
                             "Academy" to "Coming Soon · practical learning and guided courses",
-                            "Library" to "Read books, listen and learn",
+                            "Library" to "Coming Soon · read books, listen and learn",
                             "Business Center" to "Coming Soon · a home for businesses and entrepreneurs",
-                            "Movies" to "Watch videos saved on your phone",
+                            "Movies" to "Coming Soon · your personal media space",
                             "File Hub" to "Find and organise your files",
-                            "Scanner" to "Check, capture and explore with offline tools",
+                            "Scanner" to "Coming Soon · useful tools and private capture",
                             "Backup & Restore" to "Save or restore your encrypted chat history"
                         ).forEach { space ->
                             Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
@@ -6991,7 +7007,7 @@ private fun NeaRerHome(
                                     Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     Text(space.second, color = Muted, fontSize = 11.sp)
                                 }
-                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Studio" || space.first == "Library" || space.first == "Movies" || space.first == "Scanner" || space.first == "Backup & Restore"
+                                val isAvailable = space.first == "Games & Communities" || space.first == "File Hub" || space.first == "Backup & Restore"
                                 Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
