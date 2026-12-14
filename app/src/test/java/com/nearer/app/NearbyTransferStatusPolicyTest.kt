@@ -29,6 +29,12 @@ class NearbyTransferStatusPolicyTest {
         assertNull(NearbyTransferStatusPolicy.outgoingCompletionFileName("Nearby file transfer paused. Reconnect to resume."))
     }
 
+    @Test fun hidesOldCompletionWhileAnotherTransferIsLive() {
+        val completed = "File sent to the nearby phone and verified: video.mp4"
+        assertNull(NearbyTransferStatusPolicy.outgoingCompletionFileNameIfIdle(completed, hasLiveTransfer = true))
+        assertEquals("video.mp4", NearbyTransferStatusPolicy.outgoingCompletionFileNameIfIdle(completed, hasLiveTransfer = false))
+    }
+
     @Test fun doesNotTreatProgressOrRetryAsCompletion() {
         assertFalse(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion("Sending video.mp4 • 100%"))
         assertFalse(NearbyTransferStatusPolicy.isVerifiedOutgoingCompletion("The recipient could not verify the file. NeaRer is retrying safely…"))
