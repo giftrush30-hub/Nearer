@@ -224,11 +224,11 @@ internal fun NeaRerChatsSettingsDialog(
     )
 
     if (showEditProfile) {
-        NeaRerProfileEditor(
+        NeaRerChatsProfileEditorDialog(
             currentName = displayName,
             currentAvatarId = avatarId,
             currentPhotoPath = profilePhotoPath,
-            onSave = { name, avatar, photo, remove ->
+            onSave = { name: String, avatar: String, photo: Uri?, remove: Boolean ->
                 onSaveProfile(name, avatar, photo, remove)
                 showEditProfile = false
             },
@@ -277,7 +277,7 @@ private fun SettingsToggleRow(
 
 
 @Composable
-private fun NeaRerProfileEditor(
+private fun NeaRerChatsProfileEditorDialog(
     currentName: String,
     currentAvatarId: String,
     currentPhotoPath: String?,
