@@ -6434,7 +6434,7 @@ private fun NeaRerHome(
                             incomingTransferName != null -> incomingTransferName.orEmpty()
                             else -> completedShareTransferName
                         },
-                        transferPreviewUri = if (outgoingTransferId != null) activeOutgoingPreviewUri else null,
+                        transferPreviewUri = if (outgoingTransferId != null || (completedShareTransferName.isNotBlank() && !completedShareTransferIncoming)) activeOutgoingPreviewUri else null,
                         transferProgress = when {
                             completedShareTransferName.isNotBlank() -> 1f
                             outgoingTransferId != null -> outgoingProgress
@@ -6443,11 +6443,11 @@ private fun NeaRerHome(
                         transferStatus = chatNotice,
                         transferIsIncoming = if (completedShareTransferName.isNotBlank()) completedShareTransferIncoming else outgoingTransferId == null,
                         transferCompleted = completedShareTransferName.isNotBlank(),
-                        transferCurrentBytes = if (outgoingTransferId == null) incomingTransferredBytes else outgoingTransferredBytes,
-                        transferTotalBytes = if (outgoingTransferId == null) incomingTotalBytes else outgoingTotalBytes,
-                        transferCurrentRate = if (outgoingTransferId == null) incomingRateBytesPerSecond else outgoingRateBytesPerSecond,
-                        transferAverageRate = if (outgoingTransferId == null) incomingAverageRateBytesPerSecond else outgoingAverageRateBytesPerSecond,
-                        transferPeakRate = if (outgoingTransferId == null) incomingPeakRateBytesPerSecond else outgoingPeakRateBytesPerSecond,
+                        transferCurrentBytes = if (outgoingTransferId == null && (completedShareTransferName.isBlank() || completedShareTransferIncoming)) incomingTransferredBytes else outgoingTransferredBytes,
+                        transferTotalBytes = if (outgoingTransferId == null && (completedShareTransferName.isBlank() || completedShareTransferIncoming)) incomingTotalBytes else outgoingTotalBytes,
+                        transferCurrentRate = if (outgoingTransferId == null && (completedShareTransferName.isBlank() || completedShareTransferIncoming)) incomingRateBytesPerSecond else outgoingRateBytesPerSecond,
+                        transferAverageRate = if (outgoingTransferId == null && (completedShareTransferName.isBlank() || completedShareTransferIncoming)) incomingAverageRateBytesPerSecond else outgoingAverageRateBytesPerSecond,
+                        transferPeakRate = if (outgoingTransferId == null && (completedShareTransferName.isBlank() || completedShareTransferIncoming)) incomingPeakRateBytesPerSecond else outgoingPeakRateBytesPerSecond,
                         transferPaused = outgoingTransferPaused && completedShareTransferName.isBlank(),
                         canPauseTransfer = canPauseOutgoingTransfer,
                         canResumeTransfer = canResumeOutgoingTransfer,
