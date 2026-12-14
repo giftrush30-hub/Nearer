@@ -49,6 +49,7 @@ internal fun VoiceNoteComposer(
     val context = LocalContext.current
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
+    var previewFile by remember { mutableStateOf<File?>(null) }
     var recording by remember { mutableStateOf(false) }
     var elapsedSeconds by remember { mutableStateOf(0) }
     var notice by remember { mutableStateOf("") }
@@ -63,7 +64,7 @@ internal fun VoiceNoteComposer(
         file?.delete()
     }
 
-    fun stopAndSend() {
+    fun stopAndPreview() {
         val active = recorder
         val file = recordingFile
         recorder = null
@@ -87,16 +88,29 @@ internal fun VoiceNoteComposer(
             notice = "That voice note was empty or too long. Please record again."
             return
         }
+        previewFile?.takeIf { it != file }?.delete()
+        previewFile = file
+        notice = "Listen to your voice note before sending."
+    }
+
+    fun sendPreview() {
+        val file = previewFile ?: return
         val uri = runCatching {
             FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         }.getOrNull()
         if (uri == null) {
-            file.delete()
             notice = "NeaRer could not prepare the voice note for sharing."
             return
         }
+        previewFile = null
         onSend(uri)
         notice = successMessage
+    }
+
+    fun discardPreview() {
+        previewFile?.delete()
+        previewFile = null
+        notice = "Voice note discarded."
     }
 
     fun startRecording() {
@@ -146,7 +160,7 @@ internal fun VoiceNoteComposer(
         while (recording) {
             delay(1_000)
             if (elapsedSeconds + 1 >= (VoiceNotePolicy.MAX_DURATION_MILLIS / 1_000L).toInt()) {
-                stopAndSend()
+                stopAndPreview()
             } else {
                 elapsedSeconds += 1
             }
@@ -188,7 +202,7 @@ internal fun VoiceNoteComposer(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(
                 onClick = {
-                    if (recording) stopAndSend()
+                    if (recording) stopAndPreview()
                     else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                     else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 },
@@ -210,6 +224,27 @@ internal fun VoiceNoteComposer(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633D4B), contentColor = White)
                 ) { Text("×", fontSize = 12.sp) }
+            }
+        }
+        previewFile?.let { file ->
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 5.dp)
+                    .then(Modifier),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("VOICE NOTE PREVIEW · ${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                InlineVoiceNotePlayer(file)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { sendPreview() },
+                        enabled = enabled,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                    ) { Text("Send voice note", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { discardPreview() }) {
+                        Text("Discard", color = Muted, fontSize = 11.sp)
+                    }
+                }
             }
         }
         if (notice.isNotBlank()) {
