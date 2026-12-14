@@ -222,6 +222,9 @@ internal fun PremiumChatsScreen(
 
     val selectedRecipient = meshRecipients.firstOrNull { it.peerId == selectedMeshRecipientId }
     val savedSelectedRecipient = selectedMeshRecipientId?.let { NeaRerPeopleDirectory.find(context, it) }
+    val connectedSavedRecipient = connectedPeerStableId?.takeIf { selectedMeshRecipientId == null }
+        ?.let { NeaRerPeopleDirectory.find(context, it) }
+    val activePeerAvatarId = savedSelectedRecipient?.avatarId ?: connectedSavedRecipient?.avatarId
     val selectedRecipientUnavailable = selectedMeshRecipientId != null && selectedRecipient == null
     val chatAvailable = selectedRecipient != null || (selectedMeshRecipientId == null && chatReady)
     val activeName = selectedRecipient?.displayName
@@ -280,6 +283,7 @@ internal fun PremiumChatsScreen(
                 else -> "Not connected"
             },
             avatarLabel = activeName ?: "NeaRer",
+            avatarId = activePeerAvatarId,
             subtitleColor = if (chatAvailable) NeaRerPalette.Mint else Muted,
             onBack = onBackToInbox,
             trailingContent = {
