@@ -349,6 +349,11 @@ class MainActivity : ComponentActivity() {
                     verifiedPeerPhoneNumbers.remove(stableId)
                 }
                 if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
+                if (pendingHybridEndpoint == id) {
+                    pendingHybridEndpoint = null
+                    incomingRequesterName = null
+                    pairingCode = null
+                }
                 reconcileSelectedNearbyConnection()
             } }
             override fun onRequest(id: String, name: String, token: String) {
@@ -479,6 +484,7 @@ class MainActivity : ComponentActivity() {
                     if (pendingHybridEndpoint == id) {
                         pendingHybridEndpoint = null
                         incomingRequesterName = null
+                        pairingCode = null
                     }
 
                     chatNotice = when {
@@ -2073,6 +2079,7 @@ class MainActivity : ComponentActivity() {
         hybridSearching = false
         pendingHybridEndpoint = null
         incomingRequesterName = null
+        pairingCode = null
         if (outgoingTransferId?.startsWith("nearby:") == true) {
             outgoingTransferPaused = true
             chatNotice = "Nearby service restarted. Your saved transfer can continue when the same phone reconnects."
