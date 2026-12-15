@@ -207,6 +207,8 @@ class MainActivity : ComponentActivity() {
             nearbyTransport = local.transport()
             local.attachUiListener(nearbyListener)
             local.attachWifiDirectUiListener(wifiDirectUiListener)
+            // Wi-Fi Direct is a transfer-only fallback. Nearby Connections owns normal discovery;
+            // the binder starts Wi-Fi Direct lazily when an explicit transfer action needs it.
             runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId) }
             runCatching { nearbyTransport?.setDiscoverable(nearbyDiscoverable) }
             runCatching { nearbyTransport?.setMeshTransitEnabled(false) }
