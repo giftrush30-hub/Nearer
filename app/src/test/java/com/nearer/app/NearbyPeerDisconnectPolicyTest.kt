@@ -9,7 +9,7 @@ class NearbyPeerDisconnectPolicyTest {
     private val peerB = "23456789ABCE"
 
     @Test fun comparesStablePeerIdsAfterNormalization() {
-        assertTrue(NearbyPeerDisconnectPolicy.isSamePeer("NR-$peerA", peerA))
+        assertTrue(NearbyPeerDisconnectPolicy.isSamePeer(peerA.lowercase(), peerA))
         assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, peerB))
         assertFalse(NearbyPeerDisconnectPolicy.isSamePeer("", peerA))
         assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, null))
