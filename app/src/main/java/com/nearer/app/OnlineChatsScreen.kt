@@ -430,9 +430,11 @@ internal fun OnlineChatsScreen(
         if (selectedConversationId == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Online", color = NeaRerPalette.TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { scope.launch { loadConversations() } }, enabled = !busy) {
-                    Text("Reload", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                }
+                Text(
+                    if (realtimeStatus == "Connected") "Live updates" else "Updating automatically",
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 10.sp
+                )
                 Button(
                     onClick = {
                         scope.launch {
@@ -558,7 +560,7 @@ internal fun OnlineChatsScreen(
         } else {
             NeaRerChatConversationHeader(
                 title = selectedConversationTitle,
-                subtitle = "Online",
+                subtitle = if (realtimeStatus == "Connected") "Online · Live" else "Online",
                 avatarLabel = selectedConversationTitle,
                 onBack = { selectedConversationId = null; activeOnlinePeerId = ""; activeOnlinePeerPhotoUrl = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
                 avatarPhotoUrl = activeOnlinePeerPhotoUrl,
@@ -569,9 +571,11 @@ internal fun OnlineChatsScreen(
                     TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
                         Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
                     }
-                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy && myUserId.isNotBlank()) {
-                        Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
-                    }
+                    Text(
+                        if (realtimeStatus == "Connected") "Live" else "Auto-updating",
+                        color = NeaRerPalette.TextMuted,
+                        fontSize = 10.sp
+                    )
                 }
             )
             val conversationOutbox = pendingVoiceNotes.filter { it.conversationId == selectedConversationId }
