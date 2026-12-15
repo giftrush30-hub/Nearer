@@ -2038,7 +2038,7 @@ class MainActivity : ComponentActivity() {
     private fun clearNearbyPresenceAfterServiceLoss() {
         val lostPeers = hybridPeerStableIds.toMap()
         val lostPeerIds = (lostPeers.values + meshRecipients.keys)
-            .mapNotNull(NeaRerIdentity::normalize)
+            .mapNotNull { NeaRerIdentity.normalize(it) }
             .toSet()
         lostPeerIds.forEach { peerId ->
             requeueInFlightChatMessages(peerId)
