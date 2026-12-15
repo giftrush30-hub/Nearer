@@ -394,13 +394,11 @@ class MainActivity : ComponentActivity() {
                     val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
                     val canonicalName = savedName ?: name
                     connectedNearbyPeers[id] = canonicalName
-                    hybridConnected = true
-                    hybridConnectedEndpoint = id
-                    hybridConnectedStableId = stableId.ifBlank { null }
-                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
                     if (selectedMeshRecipientId == null) {
-                        selectedMeshRecipientId = stableId.takeIf { it.isNotBlank() }
+                        selectedMeshRecipientId = NeaRerIdentity.normalize(stableId)
                     }
+                    reconcileSelectedNearbyConnection()
+                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
                     val requestedIncomingResume = nearbyTransport?.requestPendingIncomingFilesForPeer(stableId, id) == true
                     val hasQueuedOutgoingFile = currentNearbyQueuedFile != null || pendingNearbyFileQueue.isNotEmpty()
                     if (hasQueuedOutgoingFile) {
@@ -478,42 +476,7 @@ class MainActivity : ComponentActivity() {
                     // Keep the selected person's direct route when possible. Losing one
                     // endpoint must not erase another authenticated connection or make
                     // Chats/Share/Games appear globally disconnected.
-                    val selectedConnectedEndpoint = selectedMeshRecipientId?.let { selectedId ->
-                        connectedNearbyPeers.entries.firstOrNull { (endpointId, _) ->
-                            NearbyPeerDisconnectPolicy.isSamePeer(
-                                selectedId, hybridPeerStableIds[endpointId]
-                            )
-                        }
-                    }
-                    val currentActiveEndpointStillConnected =
-                        hybridConnectedEndpoint?.let { it in connectedNearbyPeers } == true
-                    when {
-                        selectedConnectedEndpoint != null -> {
-                            hybridConnected = true
-                            hybridConnectedEndpoint = selectedConnectedEndpoint.key
-                            hybridConnectedStableId = NeaRerIdentity.normalize(
-                                hybridPeerStableIds[selectedConnectedEndpoint.key]
-                            )
-                            connectedDeviceName = selectedConnectedEndpoint.value
-                            chatReady = true
-                            connectionMessage = "Connected securely nearby."
-                        }
-                        currentActiveEndpointStillConnected -> {
-                            hybridConnected = true
-                        }
-                        else -> {
-                            hybridConnectedEndpoint = null
-                            hybridConnectedStableId = null
-                            hybridConnected = connectedNearbyPeers.isNotEmpty()
-                            connectedDeviceName = null
-                            chatReady = false
-                            connectionMessage = if (hybridConnected) {
-                                "Another nearby person is still connected. Choose them in People or Chats."
-                            } else {
-                                "Not connected"
-                            }
-                        }
-                    }
+                    reconcileSelectedNearbyConnection()
 
                     val lostActiveTransfer = wasActiveEndpoint || lostQueuedTransferPeer
                     if (lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true) {
@@ -1354,7 +1317,10 @@ class MainActivity : ComponentActivity() {
                     usingNearbyConnections = hybridConnected,
                     meshRecipients = meshRecipients.values.toList(),
                     selectedMeshRecipientId = selectedMeshRecipientId,
-                    onSelectMeshRecipient = { selectedMeshRecipientId = it },
+                    onSelectMeshRecipient = { peerId ->
+                        selectedMeshRecipientId = peerId
+                        reconcileSelectedNearbyConnection()
+                    },
                     connectedPeerStableId = hybridConnectedStableId,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
@@ -2068,6 +2034,41 @@ class MainActivity : ComponentActivity() {
             "Ultra Speed Mode saved. Restart NeaRer on BOTH phones before searching. It uses a one-to-one connection strategy; actual speed depends on both phones and their link."
         } else {
             "Standard mode saved. Restart NeaRer to use flexible nearby connections again."
+        }
+    }
+
+    /**
+     * Rebinds the direct transport handle to the selected stable person.
+     * Multiple connected endpoints must never make Chats use whichever peer
+     * happened to connect last.
+     */
+    private fun reconcileSelectedNearbyConnection() {
+        val selectedId = NeaRerIdentity.normalize(selectedMeshRecipientId)
+        val selectedEndpoint = selectedId?.let { wanted ->
+            NearbyPeerDisconnectPolicy.endpointForPeer(
+                wanted,
+                connectedNearbyPeers.keys.associateWith { hybridPeerStableIds[it].orEmpty() }
+            )
+        }
+        val existingEndpoint = hybridConnectedEndpoint?.takeIf { it in connectedNearbyPeers }
+        val resolvedEndpoint = selectedEndpoint ?: if (selectedId == null) existingEndpoint else null
+        hybridConnected = connectedNearbyPeers.isNotEmpty()
+        if (resolvedEndpoint != null) {
+            hybridConnectedEndpoint = resolvedEndpoint
+            hybridConnectedStableId = NeaRerIdentity.normalize(hybridPeerStableIds[resolvedEndpoint])
+            connectedDeviceName = connectedNearbyPeers[resolvedEndpoint]
+            chatReady = true
+            connectionMessage = "Connected securely nearby."
+        } else {
+            hybridConnectedEndpoint = null
+            hybridConnectedStableId = null
+            connectedDeviceName = null
+            chatReady = false
+            connectionMessage = if (hybridConnected) {
+                "Another nearby person is connected. Select that person to chat or share directly."
+            } else {
+                "Not connected"
+            }
         }
     }
 
