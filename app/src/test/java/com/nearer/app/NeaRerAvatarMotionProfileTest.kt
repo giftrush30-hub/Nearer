@@ -42,6 +42,15 @@ class NeaRerAvatarMotionProfileTest {
     }
 
     @Test
+    fun blinkClosesTheEyeFullyAndClampsOutOfRangeProgress() {
+        assertEquals(1f, nearerAvatarEyeOpening(0f), 0f)
+        assertEquals(0.5f, nearerAvatarEyeOpening(0.5f), 0f)
+        assertEquals(0f, nearerAvatarEyeOpening(1f), 0f)
+        assertEquals(1f, nearerAvatarEyeOpening(-0.4f), 0f)
+        assertEquals(0f, nearerAvatarEyeOpening(1.4f), 0f)
+    }
+
+    @Test
     fun onlyTheSelectedAvatarChoiceAnimatesInThePicker() {
         assertTrue(nearerAvatarChoiceShouldAnimate(true))
         assertEquals(false, nearerAvatarChoiceShouldAnimate(false))
