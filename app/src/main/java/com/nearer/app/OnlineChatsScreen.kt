@@ -219,6 +219,7 @@ internal fun OnlineChatsScreen(
     }
 
     LaunchedEffect(token) {
+        myUserId = ""
         pendingVoiceNotes = emptyList()
         if (token != null) {
             try {
