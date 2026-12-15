@@ -4849,14 +4849,23 @@ class MainActivity : ComponentActivity() {
             chatNotice = "The selected nearby person is no longer connected. Reconnect to them before sending."
             return
         }
+        val selectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+            selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+        )
+        if (!groupShareRequested && NeaRerIdentity.normalize(selectedMeshRecipientId) != null && !selectedNearbyDirect) {
+            chatNotice = "The selected person is not directly connected. Reconnect to them before sending."
+            return
+        }
         // A general Nearby connection is not enough: non-group Share sends only
         // through the exact selected direct Chat route. Group Share uses only its
         // explicitly selected live endpoints and never falls back to another peer.
-        val selectedForNearby = if (groupShareRequested) true else chatReady
+        val selectedForNearby = if (groupShareRequested) true else selectedNearbyDirect
         val expectedPeerId = if (groupShareRequested) {
             connectedGroupEndpoints.firstOrNull()?.let { messagingGateway?.stableIdentityForEndpoint(it) }
-        } else {
+        } else if (selectedForNearby) {
             hybridConnectedStableId
+        } else {
+            null
         }
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
         if (selectedForNearby) {
@@ -4922,8 +4931,11 @@ class MainActivity : ComponentActivity() {
                 val connectionStillValid = if (groupShareRequested) {
                     pendingGroupShareEndpoints.any { it in connectedNearbyPeers }
                 } else {
+                    val stillSelectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+                        selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+                    )
                     FilePreparationPolicy.sameConnection(
-                        selectedForNearby, expectedPeerId, chatReady, hybridConnectedStableId
+                        selectedForNearby, expectedPeerId, stillSelectedNearbyDirect, hybridConnectedStableId
                     )
                 }
                 if (!connectionStillValid) {
