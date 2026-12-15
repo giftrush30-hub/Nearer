@@ -236,7 +236,7 @@ internal fun OnlineChatsScreen(
     // Poll only while this screen is resumed. Android can keep a composed screen
     // alive while backgrounded; without the lifecycle gate it would continue
     // spending mobile data and waking the CPU after the user leaves NeaRer.
-    LaunchedEffect(selectedConversationId, token, newChatOnly, lifecycleOwner) {
+    LaunchedEffect(selectedConversationId, token, newChatOnly, lifecycleOwner, myUserId) {
         val interval = OnlineChatPollingPolicy.intervalMillis(
             hasSession = !token.isNullOrBlank(),
             conversationId = selectedConversationId,
