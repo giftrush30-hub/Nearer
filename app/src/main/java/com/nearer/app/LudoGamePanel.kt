@@ -149,6 +149,7 @@ fun LudoGamePanel(
     localAvatarId: String,
     onBack: () -> Unit
 ) {
+    var localHumanPlayers by remember { mutableIntStateOf(1) }
     var localGame by remember { mutableStateOf(LudoEngine.newLocalGame(1)) }
     var message by remember { mutableStateOf("Roll a six to bring your first token out.") }
     var rolling by remember { mutableStateOf(false) }
@@ -168,8 +169,9 @@ fun LudoGamePanel(
     val diceRotation by animateFloatAsState(if (rolling) 360f else 0f, spring(dampingRatio = .45f, stiffness = 500f), label = "diceRotation")
 
     fun resetLocalGame() {
-        localGame = LudoEngine.newLocalGame(1)
-        message = "New solo game. Roll a 6 to bring your first piece out."
+        localGame = LudoEngine.newLocalGame(localHumanPlayers)
+        message = if (localHumanPlayers == 1) "New solo game. Roll a 6 to bring your first piece out."
+            else "New two-player game. Take turns passing this phone."
     }
 
     LaunchedEffect(networkMatch?.state?.turnNumber, networkMatch?.state?.currentPlayerIndex, networkMatch?.state?.diceValue, networkMatch?.state?.winner, networkMatch?.revision) {
@@ -254,10 +256,10 @@ fun LudoGamePanel(
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text("NEARER LUDO", color = LudoGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
                     Text("CLASSIC LUDO", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text(when { incomingInvite != null && !networkMode -> "FRIEND INVITATION"; networkMode -> "${game.players.size} PLAYERS"; else -> "YOU VS 3 COMPUTER PLAYERS" }, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    Text(when { incomingInvite != null && !networkMode -> "FRIEND INVITATION"; networkMode -> "${game.players.size} PLAYERS"; localHumanPlayers == 2 -> "2 PEOPLE • ONE PHONE"; else -> "YOU VS 3 COMPUTER PLAYERS" }, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(30.dp)) {
-                    Text(when { incomingInvite != null && !networkMode -> "INVITE"; networkMode -> "NEARBY GAME"; else -> "SOLO GAME" }, color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
+                    Text(when { incomingInvite != null && !networkMode -> "INVITE"; networkMode -> "NEARBY GAME"; localHumanPlayers == 2 -> "ONE PHONE"; else -> "SOLO GAME" }, color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
                 }
             }
 
@@ -446,6 +448,16 @@ fun LudoGamePanel(
                 if (game.isFinished) {
                     Button(onClick = { resetLocalGame() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) { Text("PLAY AGAIN", fontWeight = FontWeight.Black) }
                 }
+                Text("HOW DO YOU WANT TO PLAY?", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { if (localHumanPlayers != 1) { localHumanPlayers = 1; resetLocalGame() } }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = if (localHumanPlayers == 1) LudoGold else NeaRerPalette.RaisedPanel, contentColor = if (localHumanPlayers == 1) LudoNavy else Color.White)) {
+                        Text("PLAY ALONE", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    }
+                    Button(onClick = { if (localHumanPlayers != 2) { localHumanPlayers = 2; resetLocalGame() } }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = if (localHumanPlayers == 2) LudoGold else NeaRerPalette.RaisedPanel, contentColor = if (localHumanPlayers == 2) LudoNavy else Color.White)) {
+                        Text("PLAY ON ONE PHONE", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    }
+                }
+                Text(if (localHumanPlayers == 1) "Play against the computer." else "Two people take turns on this phone. Pass it after your turn.", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(onClick = { resetLocalGame() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) {
                         Text("START NEW GAME", color = Color.White, fontWeight = FontWeight.Bold)
