@@ -1,0 +1,32 @@
+package com.nearer.app
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NearbyPeerDisconnectPolicyTest {
+    private val peerA = "23456789ABCD"
+    private val peerB = "23456789ABCE"
+
+    @Test fun comparesStablePeerIdsAfterNormalization() {
+        assertTrue(NearbyPeerDisconnectPolicy.isSamePeer("NR-$peerA", peerA))
+        assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, peerB))
+        assertFalse(NearbyPeerDisconnectPolicy.isSamePeer("", peerA))
+        assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, null))
+    }
+
+    @Test fun hostGamePausesOnlyWhenAnActualRemotePlayerDisconnects() {
+        assertTrue(NearbyPeerDisconnectPolicy.shouldPauseLudo(peerA, true, null, listOf(peerA, peerB)))
+        assertFalse(NearbyPeerDisconnectPolicy.shouldPauseLudo("23456789ABCF", true, null, listOf(peerA, peerB)))
+    }
+
+    @Test fun guestGamePausesOnlyWhenItsHostDisconnects() {
+        assertTrue(NearbyPeerDisconnectPolicy.shouldPauseLudo(peerA, false, peerA, emptyList()))
+        assertFalse(NearbyPeerDisconnectPolicy.shouldPauseLudo(peerB, false, peerA, emptyList()))
+    }
+
+    @Test fun aDisconnectedUnrelatedPeerDoesNotClearAnIncomingInvite() {
+        assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, peerB))
+        assertTrue(NearbyPeerDisconnectPolicy.isSamePeer(peerA, peerA))
+    }
+}
