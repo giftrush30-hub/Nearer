@@ -4831,11 +4831,11 @@ class MainActivity : ComponentActivity() {
                         chatNotice = "Finish or cancel the current transfer job before sharing this folder."
                         return@runOnUiThread
                     }
+                    if (pendingGroupShareEndpoints.distinct() != expectedGroupEndpoints) {
+                        chatNotice = "Your selected recipients changed while preparing the folder. Please choose it again."
+                        return@runOnUiThread
+                    }
                     if (groupShareRequested) {
-                        if (pendingGroupShareEndpoints.distinct() != expectedGroupEndpoints) {
-                            chatNotice = "Your selected recipients changed while preparing the folder. Please choose it again."
-                            return@runOnUiThread
-                        }
                         val activeEndpoints = expectedGroupEndpoints.filter { it in connectedNearbyPeers }
                         if (activeEndpoints.isEmpty()) {
                             chatNotice = "The selected people are no longer connected. Reconnect and choose the folder again."
@@ -4993,8 +4993,8 @@ class MainActivity : ComponentActivity() {
                 fileSelectionCheckPending = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val groupSelectionUnchanged = pendingGroupShareEndpoints.distinct() == expectedGroupEndpoints
-                val connectionStillValid = if (groupShareRequested) {
-                    groupSelectionUnchanged && expectedGroupEndpoints.any { it in connectedNearbyPeers }
+                val connectionStillValid = groupSelectionUnchanged && if (groupShareRequested) {
+                    expectedGroupEndpoints.any { it in connectedNearbyPeers }
                 } else {
                     val stillSelectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
                         selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
@@ -5016,7 +5016,7 @@ class MainActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 if (selectedForNearby) {
-                    if (pendingGroupShareEndpoints.isNotEmpty()) {
+                    if (groupShareRequested) {
                         val endpoints = expectedGroupEndpoints
                         val activeEndpoints = endpoints.filter { it in connectedNearbyPeers }
                         groupShareProgress.clear()
