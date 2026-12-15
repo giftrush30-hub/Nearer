@@ -597,7 +597,8 @@ internal object AndroidFileCatalog {
         val outputDir = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
         val output = java.io.File.createTempFile("nearer-contacts-", ".vcf", outputDir)
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
-            contacts.forEach { item ->                val id = requireNotNull(item.contactId) { "A selected contact is unavailable." }
+            contacts.forEach { item ->
+                val id = requireNotNull(item.contactId) { "A selected contact is unavailable." }
                 val phoneNumbers = ArrayList<String>()
                 resolver.query(
                     android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -1196,7 +1197,8 @@ internal fun FileCentreScreen(
             appsJob.join()
             mediaJob.join()
         }
-        notice = "$mediaNotice $appNotice"        val snapshot = items.toList()
+        notice = "$mediaNotice $appNotice"
+        val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
         loading = false
         initialCatalogReady = true
@@ -1716,7 +1718,8 @@ internal fun FileCentreScreen(
                             repeat(columnCount - rowItems.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
-                        }                    }
+                        }
+                    }
                 }
             }
         }
