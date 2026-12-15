@@ -7,8 +7,8 @@ package com.nearer.app
  * The UI additionally gates the loop on the Activity being RESUMED.
  */
 internal object OnlineChatPollingPolicy {
-    const val OPEN_CONVERSATION_INTERVAL_MS = 10_000L
-    const val INBOX_INTERVAL_MS = 30_000L
+    const val OPEN_CONVERSATION_INTERVAL_MS = 3_000L
+    const val INBOX_INTERVAL_MS = 3_000L
     const val MAX_RETRY_INTERVAL_MS = 120_000L
 
     fun intervalMillis(
