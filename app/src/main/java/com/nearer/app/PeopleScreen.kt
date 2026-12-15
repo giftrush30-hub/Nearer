@@ -3,7 +3,6 @@ package com.nearer.app
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -133,7 +132,6 @@ internal fun PeopleScreen(
     hybridPeers: Map<String, String>,
     hybridPeerStableIds: Map<String, String>,
     hybridPeerAvatarIds: Map<String, String>,
-    connectedEndpointIds: Set<String>,
     nearbyDiscoverable: Boolean,
     onNearbyDiscoverableChange: (Boolean) -> Unit,
     discovering: Boolean,
@@ -276,12 +274,6 @@ internal fun PeopleScreen(
                     it.peerId !in nearbyStableIds &&
                         (search.isBlank() || it.displayName.contains(search, true) || it.peerId.contains(search.removePrefix("NR-"), true))
                 }.forEach { person ->
-                    val route = meshRecipients.firstOrNull {
-                        it.peerId.equals(person.peerId, true) || NeaRerIdentity.normalize(it.peerId) == person.peerId
-                    }
-                    val endpoint = hybridPeerStableIds.entries.firstOrNull { (id, stable) ->
-                        NeaRerIdentity.normalize(stable) == person.peerId && id in connectedEndpointIds
-                    }?.key
                     Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             NeaRerProfileAvatar(person.avatarId, 40)
