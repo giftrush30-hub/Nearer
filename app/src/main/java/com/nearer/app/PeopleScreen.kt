@@ -136,7 +136,7 @@ internal fun PeopleScreen(
     connectedEndpointIds: Set<String>,
     nearbyDiscoverable: Boolean,
     onNearbyDiscoverableChange: (Boolean) -> Unit,
-    scanning: Boolean,
+    discovering: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
     onConnectNearby: (String) -> Unit,
@@ -207,9 +207,9 @@ internal fun PeopleScreen(
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (scanning) "Finding people nearby" else "Nearby search is paused", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(if (discovering) "Finding people nearby" else "Nearby search is paused", color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        if (scanning) "NeaRer will show available people here automatically."
+                        if (discovering) "NeaRer will show available people here automatically."
                         else "Turn on Wi-Fi and Bluetooth. NeaRer will start finding people automatically.",
                         color = NeaRerPalette.TextMuted,
                         fontSize = 10.sp
