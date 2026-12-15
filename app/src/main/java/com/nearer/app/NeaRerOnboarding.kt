@@ -423,7 +423,7 @@ internal fun NeaRerAvatarBadge(
                             // Small catchlights drift gently inside the illustrated eye area.
                             val glint = eyeGlint.value
                             drawCircle(
-                                color = Color.White.copy(alpha = 0.48f),
+                                color = Color.White.copy(alpha = 0.48f * (1f - amount)),
                                 radius = w * 0.007f,
                                 center = Offset(w * (0.365f + glint), h * 0.444f)
                             )
@@ -467,10 +467,12 @@ private fun NeaRerVectorAvatarPortrait(
         val h = size.height
         // Read animated values in the draw phase, not composition, to avoid rebuilding
         // the onboarding/profile UI on every animation frame.
-        val gazeOffsetX = gazeX().coerceIn(-0.014f, 0.014f)
-        val gazeOffsetY = gazeY().coerceIn(-0.008f, 0.008f)
+        val blinkAmount = blink().coerceIn(0f, 1f)
+        // Close the eye aperture completely at the blink peak; gaze settles as the lids meet.
+        val eyeOpening = 1f - blinkAmount
+        val gazeOffsetX = gazeX().coerceIn(-0.014f, 0.014f) * eyeOpening
+        val gazeOffsetY = gazeY().coerceIn(-0.008f, 0.008f) * eyeOpening
         val smileAmount = smile().coerceIn(0f, 1f)
-        val eyeOpening = (1f - blink().coerceIn(0f, 1f)).coerceAtLeast(0.015f)
         fun p(x: Float, y: Float) = Offset(w * x, h * y)
         val background = Brush.linearGradient(
             colors = listOf(avatar.tint.copy(alpha = 0.98f), avatar.tint.copy(alpha = 0.72f), Color(0xFF10233B)),
