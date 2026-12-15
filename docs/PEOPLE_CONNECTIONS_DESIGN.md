@@ -13,6 +13,15 @@ A saved or connected person is one reusable identity, not a separate contact cop
 
 Every shortcut must preserve the selected person's stable ID. It must not merely open a department landing page and force the user to search again.
 
+## Live presence and saved people
+
+- Show a green **Active now** dot only while a verified direct Nearby connection is established. A nearby advertisement alone is not proof that the person is connected or available.
+- When a previously connected endpoint disconnects, show a short in-screen notice naming the person and immediately reflect the saved person's state as **Disconnected**. The activity connection callback remains the source of truth and persists unavailable state in the local directory.
+- A discovered but not connected peer is labelled **Nearby · not connected**; never label it active.
+- Saved identities remain in the local directory after disconnect and are searchable without starting a global lookup. Saving requires a reachable/verified stable NeaRer identity; never persist temporary endpoint IDs.
+- Keep the visual indicator accessible: pair the green dot with the words **Active now**, and use text as well as colour for disconnected and nearby states.
+- Presence is a live local connection state, not a promise that the person is using the app generally. Do not imply global online presence or expose a last-seen timestamp that the app cannot verify.
+
 ## Discovery and privacy
 
 - Nearby discovery uses the existing Nearby Connections and Wi-Fi Direct foundations. Mobile data is not required.
@@ -23,7 +32,20 @@ Every shortcut must preserve the selected person's stable ID. It must not merely
 - Ask for Android Contacts permission only after an explicit user action. Keep contact rows in memory only and never transmit the address book.
 - Do not expose whether an arbitrary NeaRer ID or phone number belongs to an account to unauthenticated callers.
 
+## Accessibility and small-screen usability
+
+- Every compact action in People (save, dismiss, chat, connect, share, play, and tab selection) must provide at least a 48dp touch target.
+- Keep the visible status words alongside the green active indicator; never communicate presence by colour alone.
+- Keep person names and stable IDs readable at narrow phone widths; allow names to truncate rather than pushing actions off-screen.
+- Verify the People screen with TalkBack and Android Accessibility Scanner on a physical phone. Automated source checks do not replace this manual check.
+
 ## Acceptance checks
+- A person can be saved as soon as a stable NeaRer ID is known; saving must not imply that the person is connected or nearby.
+- Saved-person actions remain readable on narrow screens: Chat is primary, context actions sit on a separate row, and Remove is always available.
+- Saving a nearby person preserves their selected profile avatar in the local directory, including after rediscovery.
+- Android Back first clears People search, then returns from Saved to Nearby before leaving the department.
+- Removing a saved person works even while that person is disconnected and does not delete the Chats conversation history.
+- Nearby cards keep Save, Chat/Connect, Share and Play Ludo inside one grouped card; Share and Play Ludo appear only for a verified direct connection.
 
 1. Discover a nearby phone and authenticate its identity.
 2. Save the person and confirm the stable identity remains after disconnect.

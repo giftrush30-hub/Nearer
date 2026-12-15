@@ -59,6 +59,16 @@ class NeaRerPeopleDirectoryPolicyTest {
         assertFalse(discovered!!.isSaved)
     }
 
+    @Test fun explicitSaveDoesNotInventNearbyOrConnectedPresence() {
+        val saved = NeaRerPeopleDirectoryPolicy.merge(
+            null, id, "Ada", 100L, saveConnection = true
+        )!!
+        assertTrue(saved.isSaved)
+        assertFalse(saved.isNearby)
+        assertFalse(saved.isConnected)
+        assertEquals(0L, saved.lastConnectedAtMillis)
+    }
+
     @Test fun rediscoveryAndReconnectDoNotOverwriteLocallySavedDisplayName() {
         val saved = NeaRerPeopleDirectoryPolicy.merge(
             null, id, "Ada from Contacts", 100L, saveConnection = true
@@ -74,6 +84,19 @@ class NeaRerPeopleDirectoryPolicyTest {
         assertEquals("Ada from Contacts", reconnected.displayName)
         assertTrue(reconnected.isConnected)
         assertEquals(300L, reconnected.lastConnectedAtMillis)
+    }
+
+    @Test fun savedPersonKeepsTheSelectedAvatarAcrossRediscovery() {
+        val saved = NeaRerPeopleDirectoryPolicy.merge(
+            null, id, "Ada", 100L, saveConnection = true, avatarId = "spark"
+        )!!
+        val rediscovered = NeaRerPeopleDirectoryPolicy.merge(
+            saved, id, "Ada Official Profile", 200L, nearby = true
+        )!!
+        assertEquals("spark", rediscovered.avatarId)
+        assertTrue(rediscovered.isSaved)
+        assertTrue(rediscovered.isNearby)
+        assertFalse(rediscovered.isConnected)
     }
 
     @Test fun legacyIdsMigrateEvenWhenTheNewDirectoryIsEmpty() {
