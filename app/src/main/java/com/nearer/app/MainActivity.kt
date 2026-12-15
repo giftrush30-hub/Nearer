@@ -4880,7 +4880,7 @@ class MainActivity : ComponentActivity() {
                         groupShareProgress.clear()
                         endpoints.forEach { endpoint ->
                             val peerName = connectedNearbyPeers[endpoint] ?: "Nearby phone"
-                            val status = if (endpoint in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
+                            val status = if (endpoint in activeEndpoints) "Waiting for turn" else "Not sent: phone disconnected"
                             groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status, endpointId = endpoint)
                         }
                         endpoints.filter { it !in activeEndpoints }.forEach { endpoint ->
