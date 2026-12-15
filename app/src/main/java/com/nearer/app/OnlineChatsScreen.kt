@@ -60,6 +60,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -145,6 +146,16 @@ internal fun OnlineChatsScreen(
         } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
+    }
+
+    LaunchedEffect(searchText, selectedConversationId, token) {
+        val query = searchText.trim()
+        if (query.isBlank() || selectedConversationId != null || token.isNullOrBlank()) {
+            contacts = emptyList()
+            return@LaunchedEffect
+        }
+        delay(350L)
+        loadContacts(query)
     }
 
     fun openOnlineProfile(userId: String) {
@@ -470,35 +481,24 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
-            Text("Start a chat", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it.take(80) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    leadingIcon = { Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp) },
-                    placeholder = { Text("Search by name", color = NeaRerPalette.TextMuted) },
-                    shape = RoundedCornerShape(16.dp),
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = NeaRerPalette.TextPrimary,
-                        fontSize = 13.sp
-                    ),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeaRerPalette.Gold,
-                        unfocusedBorderColor = NeaRerPalette.Border,
-                        focusedContainerColor = NeaRerPalette.Panel,
-                        unfocusedContainerColor = NeaRerPalette.Panel,
-                        cursorColor = NeaRerPalette.Gold
-                    )
+            Text(if (searchText.isBlank()) "Start a chat" else "People", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it.take(80) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = { Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp) },
+                placeholder = { Text("Search people by name", color = NeaRerPalette.TextMuted) },
+                shape = RoundedCornerShape(16.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = NeaRerPalette.TextPrimary, fontSize = 13.sp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = NeaRerPalette.Gold,
+                    unfocusedBorderColor = NeaRerPalette.Border,
+                    focusedContainerColor = NeaRerPalette.Panel,
+                    unfocusedContainerColor = NeaRerPalette.Panel,
+                    cursorColor = NeaRerPalette.Gold
                 )
-                Button(
-                    onClick = { scope.launch { busy = true; loadContacts(searchText); busy = false } },
-                    enabled = !busy,
-                    shape = RoundedCornerShape(15.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Find", fontWeight = FontWeight.Bold) }
-            }
+            )
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
                 val name = person.optString("fullName").ifBlank { person.optString("username", "NeaRer member") }
