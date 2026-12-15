@@ -1435,6 +1435,70 @@ internal fun FileCentreScreen(
                 }
             }
         }
+        // Selection actions stay immediately below the category controls,
+        // so users never have to scroll to the bottom to send selected files.
+        if (selectedItems.isNotEmpty()) {
+            Surface(
+                color = Midnight,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Gold.copy(alpha = 0.42f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${selectedItems.size} selected", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes }), color = Muted, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = { selected.clear(); showBasketItems = false }) {
+                        Text("Clear", color = Muted, fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = {
+                            if (!connected) {
+                                notice = "No NeaRer phone is connected yet. Find a nearby phone, then send your selection."
+                                onFindNearby()
+                            } else {
+                                notice = "Preparing files for nearby NeaRer…"
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            val contactItems = selectedItems.filter { it.contactId != null }
+                                            val fileItems = selectedItems.filter { it.contactId == null }
+                                            val preparedFiles = fileItems.map { item ->
+                                                if (item.packageName == null || item.uri != null) item
+                                                else AndroidFileCatalog.exportAppBundle(context, item)
+                                            }
+                                            val contactBundle = if (contactItems.isNotEmpty()) AndroidFileCatalog.exportContactsBundle(context, contactItems) else null
+                                            preparedFiles + listOfNotNull(contactBundle)
+                                        }
+                                    }.onSuccess { prepared ->
+                                        val uris = prepared.mapNotNull { it.uri }.distinct()
+                                        if (uris.isNotEmpty()) {
+                                            val first = prepared.firstOrNull { it.uri != null }
+                                            val preview = first?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }?.uri
+                                            onSendFilesWithPreview(uris, preview)
+                                            notice = "Sending to nearby NeaRer."
+                                        } else {
+                                            notice = "No shareable files were prepared. Check file access and try again."
+                                        }
+                                    }.onFailure { error ->
+                                        notice = "Could not prepare the files: ${error.localizedMessage ?: "check file access and try again"}"
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                    ) { Text("SEND  ↗", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
+                }
+            }
+        }
+
         if (activeTransferName.isNotBlank()) {
             ShareTransferJourneyVisual(
                 fileName = activeTransferName,
@@ -1580,17 +1644,6 @@ internal fun FileCentreScreen(
             category == FileCentreCategory.DOWNLOADS ||
             category == FileCentreCategory.OTHER
         ) {
-            val browseTitle = when (category) {
-                FileCentreCategory.ALL_FILES -> "Find files on your phone"
-                FileCentreCategory.DOCUMENTS -> "Find documents"
-                FileCentreCategory.DOWNLOADS -> "Find downloads"
-                else -> "Find other files"
-            }
-            val browseDescription = when (category) {
-                FileCentreCategory.ALL_FILES -> "Choose files or a folder. You stay in control of access."
-                FileCentreCategory.DOWNLOADS -> "Pick the files you want from Downloads."
-                else -> "Choose the files or folders you want to share."
-            }
             // Keep Android's document/folder pickers available without a large
             // boxed panel that pushes the actual phone library down the screen.
             Row(
@@ -1610,70 +1663,6 @@ internal fun FileCentreScreen(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
                 ) { Text("Browse folder", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
-            }
-        }
-
-        // Selection actions stay immediately below the category controls,
-        // so users never have to scroll to the bottom to send selected files.
-        if (selectedItems.isNotEmpty()) {
-            Surface(
-                color = Midnight,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Gold.copy(alpha = 0.42f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("${selectedItems.size} selected", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text(AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes }), color = Muted, fontSize = 10.sp)
-                    }
-                    TextButton(onClick = { selected.clear(); showBasketItems = false }) {
-                        Text("Clear", color = Muted, fontSize = 11.sp)
-                    }
-                    Button(
-                        onClick = {
-                            if (!connected) {
-                                notice = "No NeaRer phone is connected yet. Find a nearby phone, then send your selection."
-                                onFindNearby()
-                            } else {
-                                notice = "Preparing files for nearby NeaRer…"
-                                scope.launch {
-                                    runCatching {
-                                        withContext(Dispatchers.IO) {
-                                            val contactItems = selectedItems.filter { it.contactId != null }
-                                            val fileItems = selectedItems.filter { it.contactId == null }
-                                            val preparedFiles = fileItems.map { item ->
-                                                if (item.packageName == null || item.uri != null) item
-                                                else AndroidFileCatalog.exportAppBundle(context, item)
-                                            }
-                                            val contactBundle = if (contactItems.isNotEmpty()) AndroidFileCatalog.exportContactsBundle(context, contactItems) else null
-                                            preparedFiles + listOfNotNull(contactBundle)
-                                        }
-                                    }.onSuccess { prepared ->
-                                        val uris = prepared.mapNotNull { it.uri }.distinct()
-                                        if (uris.isNotEmpty()) {
-                                            val first = prepared.firstOrNull { it.uri != null }
-                                            val preview = first?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }?.uri
-                                            onSendFilesWithPreview(uris, preview)
-                                            notice = "Sending to nearby NeaRer."
-                                        } else {
-                                            notice = "No shareable files were prepared. Check file access and try again."
-                                        }
-                                    }.onFailure { error ->
-                                        notice = "Could not prepare the files: ${error.localizedMessage ?: "check file access and try again"}"
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                    ) { Text("SEND  ↗", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
-                }
             }
         }
 
