@@ -248,6 +248,34 @@ internal object NeaRerOnlineApi {
             request("/api/users/public/${segment(userId)}", "GET", token = accessToken)
         }
 
+    /**
+     * Uploads the locally compressed owner photo through the existing authenticated
+     * NeaRer account endpoint. The app never writes directly to Supabase Storage.
+     */
+    suspend fun uploadMyProfilePhoto(accessToken: String, photoPath: String): String = withContext(Dispatchers.IO) {
+        require(accessToken.isNotBlank()) {
+            "Sign in to your NeaRer account to sync your profile photo."
+        }
+        val file = File(photoPath)
+        require(file.isFile && file.length() in 1..(5L * 1024L * 1024L)) {
+            "Choose a profile photo smaller than 5 MB."
+        }
+        val bytes = file.readBytes()
+        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val response = request(
+            "/api/users/profile-photo/upload",
+            "POST",
+            JSONObject()
+                .put("photoBase64", "data:image/jpeg;base64,$encoded")
+                .put("mimeType", "image/jpeg")
+                .put("fileName", "nearer-profile.jpg"),
+            accessToken
+        )
+        response.optString("profilePhotoUrl")
+            .takeIf { it.startsWith("https://") }
+            ?: throw IllegalStateException("The server did not return a secure profile photo URL.")
+    }
+
     suspend fun getMyCapabilities(accessToken: String): JSONObject =
         withContext(Dispatchers.IO) {
             request("/api/capabilities/me", "GET", token = accessToken)

@@ -1097,6 +1097,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NeaRerOnlineApi.configureSessionStore(this)
         captureExternalShareIntent(intent)
         window.statusBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.navigationBarColor = android.graphics.Color.rgb(7, 24, 42)
@@ -1855,10 +1856,31 @@ class MainActivity : ComponentActivity() {
                 profileAvatarId = avatarId
                 profilePhotoPath = newPhotoPath
                 runCatching { nearbyTransport?.setProfile(cleanName, avatarId) }
-                statusMessage = if (photoUri != null && newPhotoPath == oldPhotoPath) {
-                    "Your profile details were updated, but the new photo couldn't be saved. You can try again."
-                } else {
-                    "Your NeaRer profile has been updated."
+                var onlinePhotoSyncFailed = false
+                val onlinePhotoToken = if (onlineMode && NeaRerOnlineApi.isConfigured) {
+                    NeaRerOnlineSessionStore(this@MainActivity).readToken()
+                } else null
+                if (photoUri != null && newPhotoPath != null && !onlinePhotoToken.isNullOrBlank()) {
+                    try {
+                        NeaRerOnlineApi.uploadMyProfilePhoto(onlinePhotoToken, newPhotoPath)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        onlinePhotoSyncFailed = true
+                    }
+                }
+                statusMessage = when {
+                    photoUri != null && newPhotoPath == oldPhotoPath ->
+                        "Your profile details were updated, but the new photo couldn't be saved. You can try again."
+                    onlinePhotoSyncFailed ->
+                        "Your photo is saved on this phone, but Online profile sync failed. Reconnect and try selecting the photo again."
+                    photoUri != null && !onlinePhotoToken.isNullOrBlank() ->
+                        "Your profile photo is saved on this phone and synced to your Online profile."
+                    photoUri != null && onlineMode && NeaRerOnlineApi.isConfigured ->
+                        "Your photo is saved on this phone. Sign in to your NeaRer account to sync it Online."
+                    removePhoto && onlineMode ->
+                        "Your photo was removed from this phone. Your Online profile photo is unchanged."
+                    else -> "Your NeaRer profile has been updated."
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
