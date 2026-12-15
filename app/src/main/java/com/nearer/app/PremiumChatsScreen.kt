@@ -1111,7 +1111,7 @@ private fun PremiumChatsInboxScreen(
                             modifier = Modifier.size(52.dp)
                         ) {
                             ChatsProfileAvatar(
-                                recipient?.avatarId ?: savedPerson?.avatarId ?: "orbit",
+                                savedPerson?.avatarId ?: "orbit",
                                 null,
                                 Modifier.size(50.dp)
                             )
