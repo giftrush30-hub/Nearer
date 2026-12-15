@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 
 @Composable
@@ -89,7 +90,7 @@ internal fun PremiumChatsScreen(
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     draft: String,
     onDraftChange: (String) -> Unit,
-    onSendMessage: (String, ChatMessage?) -> Unit,
+    onSendMessage: (String, ChatMessage?) -> Boolean,
     isChatVisible: Boolean,
     onMarkConversationRead: (String?) -> Unit,
     readReceiptsEnabled: Boolean,
@@ -278,10 +279,13 @@ internal fun PremiumChatsScreen(
         conversationSearchQuery = ""
         showConversationSearch = false
     }
-    // File transfer still uses the single active direct endpoint. Never offer it
-    // when another direct peer is selected or when the selected peer is remote.
-    val directConversation = chatReady && (
-        selectedRecipient == null || selectedRecipient.peerId == connectedPeerStableId
+    // Attachments and voice notes must use the exact selected direct peer.
+    // A saved-but-unreachable person must never inherit another phone's route.
+    val directConversation = ChatDirectRoutePolicy.canUseConnectedDirectRoute(
+        chatReady = chatReady,
+        selectedPeerId = selectedMeshRecipientId,
+        connectedPeerId = connectedPeerStableId,
+        selectedPeerIsDirect = selectedRecipient?.isDirect
     )
 
     Column(
@@ -588,8 +592,9 @@ internal fun PremiumChatsScreen(
                                             onDraftChange("")
                                         }
                                     } else {
-                                        onSendMessage(draft, replyingTo)
-                                        replyingTo = null
+                                        if (onSendMessage(draft, replyingTo)) {
+                                            replyingTo = null
+                                        }
                                     }
                                 }
                             }
@@ -712,6 +717,8 @@ private fun PremiumChatsInboxScreen(
                 }
                 UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
                 onlineInboxNotice = ""
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
             } finally {

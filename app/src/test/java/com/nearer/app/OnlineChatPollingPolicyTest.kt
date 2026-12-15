@@ -65,4 +65,25 @@ class OnlineChatPollingPolicyTest {
     fun successfulRefreshCanReturnToBaseInterval() {
         assertEquals(30_000L, OnlineChatPollingPolicy.nextDelayMillis(30_000L, 0))
     }
+
+    @Test
+    fun openConversationWaitsUntilSignedInMemberIdentityIsResolved() {
+        assertNull(
+            OnlineChatPollingPolicy.intervalMillis(
+                hasSession = true,
+                conversationId = "conversation-1",
+                newChatOnly = false,
+                hasAccountIdentity = false
+            )
+        )
+        assertEquals(
+            OnlineChatPollingPolicy.OPEN_CONVERSATION_INTERVAL_MS,
+            OnlineChatPollingPolicy.intervalMillis(
+                hasSession = true,
+                conversationId = "conversation-1",
+                newChatOnly = false,
+                hasAccountIdentity = true
+            )
+        )
+    }
 }

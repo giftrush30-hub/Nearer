@@ -3213,16 +3213,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun sendChatMessage(rawText: String, replyTarget: ChatMessage? = null) {
+    private fun sendChatMessage(rawText: String, replyTarget: ChatMessage? = null): Boolean {
         if (chatHistoryRestorePending) {
             chatNotice = "Restoring your messages. Please try sending again in a moment."
-            return
+            return false
         }
         val body = rawText.trim()
-        if (body.isEmpty()) return
+        if (body.isEmpty()) return false
         if (replyTarget?.deletedForEveryone == true) {
             chatNotice = "You cannot reply to a message that was deleted for everyone."
-            return
+            return false
         }
         val id = UUID.randomUUID().toString()
         val targetPeerId = selectedMeshRecipientId ?: hybridConnectedStableId
@@ -3232,7 +3232,7 @@ class MainActivity : ComponentActivity() {
         ) else null
         if (replyTarget != null && replyQuote == null) {
             chatNotice = "That message cannot be quoted in this conversation."
-            return
+            return false
         }
         val meshRecipient = targetPeerId?.let { meshRecipients[it] }
         // Saved conversations remain writable while their person is out of range.
@@ -3253,11 +3253,11 @@ class MainActivity : ComponentActivity() {
                 if (!persistMessages()) {
                     chatMessages.removeAll { it.id == id }
                     chatNotice = "NeaRer could not save this message on your phone. It was not queued."
-                    return
+                    return false
                 }
                 trimChatMessages()
                 chatNotice = "Saved for " + savedPerson.displayName + ". NeaRer will retry when that same person reconnects."
-                return
+                return true
             }
         }
         if (meshRecipient != null) {
@@ -3271,7 +3271,7 @@ class MainActivity : ComponentActivity() {
             if (!persistMessages()) {
                 chatMessages.removeAll { it.id == id }
                 chatNotice = "NeaRer could not save this message on your phone. It was not sent."
-                return
+                return false
             }
             trimChatMessages()
             var sent = messagingGateway?.sendMesh(meshRecipient.peerId, body, id, replyQuote) == true
@@ -3286,27 +3286,27 @@ class MainActivity : ComponentActivity() {
                 if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Queued")
                 persistMessages()
                 chatNotice = "No working secure route to ${meshRecipient.displayName}. Your message is saved and will retry when the route is ready."
-                return
+                return true
             }
             chatNotice = if (meshRecipient.isDirect) {
                 "Sent over the secure nearby link • waiting for final delivery."
             } else {
                 "Queued for ${meshRecipient.displayName} through ${meshRecipient.hopCount} relay(s). Only that recipient can read it."
             }
-            return
+            return true
         }
         // Never fall back to a different connected phone when the user selected
         // a remote mesh recipient whose route has disappeared.
         if (selectedMeshRecipientId != null && selectedMeshRecipientId != hybridConnectedStableId) {
             chatNotice = "That recipient is no longer reachable. NeaRer has not sent the message to someone else."
-            return
+            return false
         }
-        if (!chatReady) return
+        if (!chatReady) return false
         if (hybridConnected) {
             val targetEndpoint = hybridConnectedEndpoint
             if (targetEndpoint.isNullOrBlank()) {
                 chatNotice = "Your private connection is not ready. Reconnect to the person before sending."
-                return
+                return false
             }
             // Add the pending bubble before dispatch so a very fast receipt cannot race the UI.
             chatMessages.add(ChatMessage(
@@ -3319,7 +3319,7 @@ class MainActivity : ComponentActivity() {
             if (!persistMessages()) {
                 chatMessages.removeAll { it.id == id }
                 chatNotice = "NeaRer could not save this message on your phone. It was not sent."
-                return
+                return false
             }
             trimChatMessages()
             if (messagingGateway?.sendDirect(body, id, targetEndpoint, replyQuote) != true) {
@@ -3327,18 +3327,18 @@ class MainActivity : ComponentActivity() {
                 if (index >= 0) chatMessages[index] = chatMessages[index].copy(delivery = "Queued")
                 persistMessages()
                 chatNotice = "Connection interrupted. Your message is saved and will retry when this person reconnects."
-                return
+                return true
             }
             chatNotice = "Sent over the offline link • waiting for the recipient's NeaRer app to acknowledge it."
-            return
+            return true
         }
         if (!LegacySocketChatPolicy.mayUseSocketChat()) {
             chatNotice = "This older Wi-Fi Direct link is not encrypted for chat. Your message was kept private. Reconnect through NeaRer Nearby Connections to send it securely."
-            return
+            return false
         }
         // Deliberately no plaintext socket-chat implementation remains here.
         chatNotice = "Private chat requires an authenticated, encrypted Nearby Connections session."
-
+        return false
     }
 
 
@@ -5635,7 +5635,7 @@ private fun NeaRerHome(
     externalShareUris: List<Uri>,
     onExternalShareConsumed: () -> Unit,
     transferHistory: List<NearbyTransferRecord>,
-    onSendMessage: (String, ChatMessage?) -> Unit,
+    onSendMessage: (String, ChatMessage?) -> Boolean,
     activityResumed: Boolean,
     connectionEpoch: Int,
     onMarkConversationRead: (String?) -> Unit,
@@ -6566,7 +6566,11 @@ private fun NeaRerHome(
                             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
                             draft = draft,
                             onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
-                            onSendMessage = { text, reply -> onSendMessage(text, reply); draft = "" },
+                            onSendMessage = { text, reply ->
+                                val accepted = onSendMessage(text, reply)
+                                if (accepted) draft = ""
+                                accepted
+                            },
                             isChatVisible = activityResumed && selectedTab == "Chats",
                             onMarkConversationRead = onMarkConversationRead,
                             readReceiptsEnabled = readReceiptsEnabled,

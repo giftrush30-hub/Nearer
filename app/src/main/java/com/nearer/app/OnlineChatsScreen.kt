@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -108,6 +109,7 @@ internal fun OnlineChatsScreen(
     var profileError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    val messageLoadMutex = remember { Mutex() }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
     var showCreateGroup by remember { mutableStateOf(false) }
     var newGroupTitle by remember { mutableStateOf("") }
@@ -135,6 +137,8 @@ internal fun OnlineChatsScreen(
             val response = NeaRerOnlineApi.getOnlineContacts(activeToken, query)
             contacts = response.optJSONArray("contacts").toObjectList()
             if (contacts.isEmpty()) notice = "No matching members were found."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
@@ -154,8 +158,8 @@ internal fun OnlineChatsScreen(
                 val response = NeaRerOnlineApi.getPublicChatProfile(activeToken, userId)
                 publicProfile = NeaRerChatPublicProfilePolicy.parse(response)
                     ?: throw IllegalStateException("This member profile is not available.")
-            } catch (error: CancellationException) {
-                throw error
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 profileError = error.message ?: "Could not load this member's profile."
             } finally {
@@ -165,70 +169,92 @@ internal fun OnlineChatsScreen(
     }
 
     suspend fun loadMessages(conversationId: String): Boolean {
-        val activeToken = token ?: return false
-        return try {
-            val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
-            val conversation = response.optJSONObject("conversation")
-            activeOnlinePeerId = conversation?.optString("otherUserId").orEmpty()
-            activeOnlinePeerPhotoUrl = conversation?.optString("otherUserAvatar")
-                ?.takeIf { it.startsWith("https://") || it.startsWith("data:image/") }
-            val rows = response.optJSONArray("messages").toObjectList()
-            messages = rows.mapNotNull { row ->
-                val raw = row.optString("message")
-                val rich = runCatching { JSONObject(raw) }.getOrNull()
-                val voice = rich?.optJSONObject("voiceNote")
-                val plainText = rich?.optString("text").orEmpty().ifBlank {
-                    if (voice == null) raw else ""
+        messageLoadMutex.lock()
+        try {
+            val activeToken = token ?: return false
+            if (myUserId.isBlank() || selectedConversationId != conversationId) return false
+            return try {
+                val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
+                // A slow response for a chat the user has already left must not
+                // replace the messages currently shown in the newly selected chat.
+                if (selectedConversationId != conversationId) return false
+                val conversation = response.optJSONObject("conversation")
+                activeOnlinePeerId = conversation?.optString("otherUserId").orEmpty()
+                activeOnlinePeerPhotoUrl = conversation?.optString("otherUserAvatar")
+                    ?.takeIf { it.startsWith("https://") || it.startsWith("data:image/") }
+                val rows = response.optJSONArray("messages").toObjectList()
+                messages = rows.mapNotNull { row ->
+                    val raw = row.optString("message")
+                    val rich = runCatching { JSONObject(raw) }.getOrNull()
+                    val voice = rich?.optJSONObject("voiceNote")
+                    val plainText = rich?.optString("text").orEmpty().ifBlank {
+                        if (voice == null) raw else ""
+                    }
+                    val voiceStoragePath = voice?.optString("storagePath")?.takeIf { it.isNotBlank() }
+                    if (plainText.isBlank() && voice?.optString("url").isNullOrBlank() && voiceStoragePath == null) {
+                        return@mapNotNull null
+                    }
+                    val senderId = row.optString("senderId")
+                    val mine = senderId.isNotBlank() && senderId == myUserId
+                    OnlineChatMessage(
+                        id = row.optString("id"),
+                        sender = if (mine) "You" else row.optString("senderName", "Member"),
+                        senderId = senderId,
+                        text = plainText,
+                        voiceUrl = voice?.optString("url")?.takeIf { it.startsWith("https://") },
+                        voiceStoragePath = voiceStoragePath,
+                        voiceWaveformData = voice?.optJSONArray("waveformData")?.let { values ->
+                            (0 until values.length()).map { index -> values.optInt(index).coerceIn(0, 100) }.take(48)
+                        }.orEmpty(),
+                        durationSeconds = voice?.optInt("duration", 0) ?: 0,
+                        mine = mine
+                    )
                 }
-                val voiceStoragePath = voice?.optString("storagePath")?.takeIf { it.isNotBlank() }
-                if (plainText.isBlank() && voice?.optString("url").isNullOrBlank() && voiceStoragePath == null) return@mapNotNull null
-                val senderId = row.optString("senderId")
-                val mine = senderId.isNotBlank() && senderId == myUserId
-                OnlineChatMessage(
-                    id = row.optString("id"),
-                    sender = if (mine) "You" else row.optString("senderName", "Member"),
-                    senderId = senderId,
-                    text = plainText,
-                    voiceUrl = voice?.optString("url")?.takeIf { it.startsWith("https://") },
-                    voiceStoragePath = voiceStoragePath,
-                    voiceWaveformData = voice?.optJSONArray("waveformData")?.let { values ->
-                        (0 until values.length()).map { index -> values.optInt(index).coerceIn(0, 100) }.take(48)
-                    }.orEmpty(),
-                    durationSeconds = voice?.optInt("duration", 0) ?: 0,
-                    mine = mine
-                )
+                notice = ""
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                notice = error.message ?: "Could not load this conversation."
+                false
             }
-            notice = ""
-            true
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            notice = error.message ?: "Could not load this conversation."
-            false
+        } finally {
+            messageLoadMutex.unlock()
         }
     }
 
     LaunchedEffect(token) {
+        myUserId = ""
         pendingVoiceNotes = emptyList()
         if (token != null) {
             try {
                 val account = NeaRerOnlineApi.getMyAccount(token)
                 myUserId = account.optJSONObject("user")?.optString("id").orEmpty()
                 if (myUserId.isNotBlank()) pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 notice = error.message ?: "Could not verify your online account."
             }
         }
     }
+    LaunchedEffect(selectedConversationId) {
+        // Never flash the previous conversation's history while a new thread loads.
+        messages = emptyList()
+        activeOnlinePeerId = ""
+        activeOnlinePeerPhotoUrl = null
+    }
+
     // The existing online API is request-based rather than a realtime socket.
     // Poll only while this screen is resumed. Android can keep a composed screen
     // alive while backgrounded; without the lifecycle gate it would continue
     // spending mobile data and waking the CPU after the user leaves NeaRer.
-    LaunchedEffect(selectedConversationId, token, newChatOnly, lifecycleOwner) {
+    LaunchedEffect(selectedConversationId, token, newChatOnly, lifecycleOwner, myUserId) {
         val interval = OnlineChatPollingPolicy.intervalMillis(
             hasSession = !token.isNullOrBlank(),
             conversationId = selectedConversationId,
-            newChatOnly = newChatOnly
+            newChatOnly = newChatOnly,
+            hasAccountIdentity = selectedConversationId.isNullOrBlank() || myUserId.isNotBlank()
         ) ?: return@LaunchedEffect
 
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -281,6 +307,10 @@ internal fun OnlineChatsScreen(
     fun sendCurrentDraft() {
         val id = selectedConversationId ?: return
         val accessToken = token ?: return
+        if (myUserId.isBlank()) {
+            notice = "Getting your online account ready. Please try again in a moment."
+            return
+        }
         val body = draft.trim()
         if (body.isEmpty() || busy) return
         scope.launch {
@@ -289,6 +319,8 @@ internal fun OnlineChatsScreen(
                 NeaRerOnlineApi.sendMessage(accessToken, id, message = body)
                 draft = ""
                 loadMessages(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 notice = error.message ?: "Message could not be sent."
             } finally {
@@ -434,7 +466,9 @@ internal fun OnlineChatsScreen(
                                     selectedConversationId = id
                                     loadConversations()
                                 } else notice = "Could not start that conversation."
-                            } catch (error: Exception) {
+                            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                                 notice = error.message ?: "Could not start that conversation."
                             } finally { busy = false }
                         }
@@ -488,7 +522,7 @@ internal fun OnlineChatsScreen(
                     TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
                         Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
                     }
-                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
+                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy && myUserId.isNotBlank()) {
                         Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
                     }
                 }
@@ -515,7 +549,9 @@ internal fun OnlineChatsScreen(
                                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                                             loadMessages(pending.conversationId)
                                             notice = if (cleaned) "Saved voice note sent." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
-                                        } catch (error: Exception) {
+                                        } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                                             notice = error.message ?: "Voice note is still saved. Please retry."
                                         } finally { busy = false }
                                     }
@@ -608,13 +644,13 @@ internal fun OnlineChatsScreen(
             NeaRerChatComposer(
                 value = draft,
                 onValueChange = { draft = it.take(4000) },
-                enabled = !busy,
-                sendEnabled = !busy && draft.isNotBlank(),
-                placeholder = "Write a message…",
+                enabled = !busy && myUserId.isNotBlank(),
+                sendEnabled = !busy && myUserId.isNotBlank() && draft.isNotBlank(),
+                placeholder = if (myUserId.isBlank()) "Getting your account ready…" else "Write a message…",
                 onSend = { sendCurrentDraft() }
             )
             VoiceNoteComposer(
-                enabled = !busy,
+                enabled = !busy && myUserId.isNotBlank(),
                 onSend = { uri ->
                     val id = selectedConversationId ?: return@VoiceNoteComposer
                     scope.launch {
@@ -634,7 +670,9 @@ internal fun OnlineChatsScreen(
                             pendingVoiceNotes = queue.listForAccount(myUserId)
                             loadMessages(id)
                             notice = if (cleaned) "Voice note sent to your online chat." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
-                        } catch (error: Exception) {
+                        } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                             notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
                         } finally {
@@ -695,7 +733,9 @@ internal fun OnlineChatsScreen(
                                                 }
                                                 forwardingMessage = null
                                                 notice = if (sourceMessage.voiceStoragePath != null) "Voice note forwarded to $destinationName." else "Message forwarded to $destinationName."
-                                            } catch (error: Exception) {
+                                            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                                                 notice = error.message ?: "Message could not be forwarded."
                                             } finally {
                                                 busy = false
@@ -795,7 +835,9 @@ internal fun OnlineChatsScreen(
                                     loadConversations()
                                     loadMessages(id)
                                     notice = "Your online group is ready."
-                                } catch (error: Exception) {
+                                } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                                     notice = error.message ?: "Could not create this group."
                                 } finally { busy = false }
                             }
