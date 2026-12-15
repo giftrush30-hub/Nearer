@@ -45,53 +45,52 @@ begin
   -- change, missing partition or Realtime outage must never block chat writes.
   begin
     event_payload := jsonb_build_object(
-    'message_id', new.id,
-    'conversation_id', new.conversation_id,
-    'sender_id', new.sender_id,
-    'created_at', new.created_at
-  );
-
-  -- A missing daily Realtime partition or a temporary Realtime outage must
-  -- never roll back the canonical chat message. The authenticated API remains
-  -- the source of truth and the Android reconciliation poll recovers missed wakes.
-  begin
-    perform realtime.send(
-      payload => event_payload,
-      event => 'message_created',
-      topic => 'nearer-chat:' || new.conversation_id,
-      private => true
+      'message_id', new.id,
+      'conversation_id', new.conversation_id,
+      'sender_id', new.sender_id,
+      'created_at', new.created_at
     );
-  exception when others then
-    raise warning 'NeaRer conversation broadcast was skipped: %', SQLERRM;
-  end;
 
-  for participant in
-    select distinct member_id
-    from (
-      select c.requester_id as member_id
-      from public.conversations c
-      where c.id = new.conversation_id
-      union
-      select c.helper_id as member_id
-      from public.conversations c
-      where c.id = new.conversation_id
-      union
-      select cm.user_id as member_id
-      from public.conversation_members cm
-      where cm.conversation_id = new.conversation_id
-    ) participants
-    where member_id is not null
-  loop
+    -- The canonical message row remains the source of truth. Reconciliation
+    -- polling recovers missed wake-up events when Realtime is unavailable.
     begin
       perform realtime.send(
-        payload => event_payload || jsonb_build_object('recipient_user_id', participant.member_id),
+        payload => event_payload,
         event => 'message_created',
-        topic => 'nearer-chat-inbox:' || participant.member_id::text,
+        topic => 'nearer-chat:' || new.conversation_id,
         private => true
       );
     exception when others then
-      raise warning 'NeaRer inbox broadcast was skipped: %', SQLERRM;
+      raise warning 'NeaRer conversation broadcast was skipped: %', SQLERRM;
     end;
+
+    for participant in
+      select distinct member_id
+      from (
+        select c.requester_id as member_id
+        from public.conversations c
+        where c.id = new.conversation_id
+        union
+        select c.helper_id as member_id
+        from public.conversations c
+        where c.id = new.conversation_id
+        union
+        select cm.user_id as member_id
+        from public.conversation_members cm
+        where cm.conversation_id = new.conversation_id
+      ) participants
+      where member_id is not null
+    loop
+      begin
+        perform realtime.send(
+          payload => event_payload || jsonb_build_object('recipient_user_id', participant.member_id),
+          event => 'message_created',
+          topic => 'nearer-chat-inbox:' || participant.member_id::text,
+          private => true
+        );
+      exception when others then
+        raise warning 'NeaRer inbox broadcast was skipped: %', SQLERRM;
+      end;
     end loop;
   exception when others then
     raise warning 'NeaRer chat broadcast trigger skipped: %', SQLERRM;
@@ -99,7 +98,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.broadcast_nearer_chat_message() from public, anon, authenticated;
 grant execute on function public.broadcast_nearer_chat_message() to service_role;
