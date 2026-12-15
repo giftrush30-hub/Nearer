@@ -337,12 +337,16 @@ class MainActivity : ComponentActivity() {
             } }
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
+                // The transport also reports a lost authenticated peer through onLost
+                // when other direct peers remain connected. Remove that endpoint from
+                // the live set and clear its saved connection state in this case.
+                val wasDirectlyConnected = connectedNearbyPeers.remove(id) != null
                 val name = hybridPeers.remove(id)
                 hybridPeerAvatarIds.remove(id)
                 hybridPeerStableIds.remove(id)
                 if (stableId.isNotBlank()) {
                     requeueInFlightChatMessages(stableId)
-                    NeaRerPeopleDirectory.markNotNearby(this@MainActivity, stableId)
+                    NeaRerPeopleDirectory.markEndpointLost(this@MainActivity, stableId, wasDirectlyConnected)
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
                     verifiedPeerPhoneNumbers.remove(stableId)
