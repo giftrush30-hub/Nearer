@@ -6391,22 +6391,12 @@ private fun NeaRerHome(
                     hybridPeers = hybridPeers,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
-                    connectedEndpointIds = connectedNearbyPeers.keys.toSet(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = onNearbyDiscoverableChange,
                     discovering = nearbySearching,
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
-                    onConnectNearby = onHybridConnect,
-                    onOpenShare = { endpointId ->
-                        onSetGroupShareEndpoints(listOf(endpointId))
-                        shareSection = "Files"
-                        selectedTab = "Share"
-                    },
-                    onOpenGames = { peerId, peerName ->
-                        onOpenGameForPeer(peerId, peerName)
-                        selectedTab = "Games"
-                    }
+                    onConnectNearby = onHybridConnect
                 )
             }
 
