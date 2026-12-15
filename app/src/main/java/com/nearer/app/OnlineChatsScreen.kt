@@ -174,6 +174,7 @@ internal fun OnlineChatsScreen(
 
     suspend fun loadMessages(conversationId: String): Boolean {
         val activeToken = token ?: return false
+        if (myUserId.isBlank()) return false
         return try {
             val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
             val conversation = response.optJSONObject("conversation")
@@ -295,6 +296,10 @@ internal fun OnlineChatsScreen(
     fun sendCurrentDraft() {
         val id = selectedConversationId ?: return
         val accessToken = token ?: return
+        if (myUserId.isBlank()) {
+            notice = "Getting your online account ready. Please try again in a moment."
+            return
+        }
         val body = draft.trim()
         if (body.isEmpty() || busy) return
         scope.launch {
@@ -506,7 +511,7 @@ internal fun OnlineChatsScreen(
                     TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
                         Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
                     }
-                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
+                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy && myUserId.isNotBlank()) {
                         Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
                     }
                 }
@@ -628,13 +633,13 @@ internal fun OnlineChatsScreen(
             NeaRerChatComposer(
                 value = draft,
                 onValueChange = { draft = it.take(4000) },
-                enabled = !busy,
-                sendEnabled = !busy && draft.isNotBlank(),
-                placeholder = "Write a message…",
+                enabled = !busy && myUserId.isNotBlank(),
+                sendEnabled = !busy && myUserId.isNotBlank() && draft.isNotBlank(),
+                placeholder = if (myUserId.isBlank()) "Getting your account ready…" else "Write a message…",
                 onSend = { sendCurrentDraft() }
             )
             VoiceNoteComposer(
-                enabled = !busy,
+                enabled = !busy && myUserId.isNotBlank(),
                 onSend = { uri ->
                     val id = selectedConversationId ?: return@VoiceNoteComposer
                     scope.launch {
