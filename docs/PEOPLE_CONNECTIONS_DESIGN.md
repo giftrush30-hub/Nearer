@@ -58,7 +58,7 @@ Every shortcut must preserve the selected person's stable ID. It must not merely
 - Verify the People screen with TalkBack and Android Accessibility Scanner on a physical phone. Automated source checks do not replace this manual check.
 
 ## Acceptance checks
-- A person can be saved as soon as a stable NeaRer ID is known; saving must not imply that the person is connected or nearby.
+- A person can be saved only after the direct identity handshake succeeds. An unverified discovery advertisement alone must not enter the trusted saved directory.
 - Saved-person actions remain readable on narrow screens: Chat is primary, context actions sit on a separate row, and Remove is always available.
 - Saving a nearby person preserves their selected profile avatar in the local directory, including after rediscovery.
 - Android Back first clears People search, then returns from Saved to Nearby before leaving the department.
@@ -67,7 +67,7 @@ Every shortcut must preserve the selected person's stable ID. It must not merely
 
 1. Discover a nearby phone and authenticate its identity.
 2. Save the person and confirm the stable identity remains after disconnect.
-3. Open the same local conversation from People and Chats.
+3. Open the same local conversation from People and Chats. If an Online conversation was open earlier, verify People opens the selected Nearby person instead of that stale Online conversation.
 4. Reconnect and open Share for the same person.
 5. Send a targeted Games invitation and verify it reaches the selected peer.
 6. Confirm Home mode changes select the corresponding Chats default.
