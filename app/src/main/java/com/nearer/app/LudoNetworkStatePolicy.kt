@@ -6,6 +6,10 @@ package com.nearer.app
  * structurally and logically safe to display.
  */
 internal object LudoNetworkStatePolicy {
+    /** A reconnect snapshot may restore state, but it must never reassign this phone's seat. */
+    fun canApplySnapshot(state: LudoGameState, expectedLocalColor: LudoColor, assignedLocalColor: LudoColor): Boolean =
+        expectedLocalColor == assignedLocalColor && state.players.any { it.color == assignedLocalColor }
+
     fun isValid(state: LudoGameState): Boolean {
         val players = state.players
         if (players.size !in 2..4) return false
