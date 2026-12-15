@@ -48,12 +48,19 @@ begin
     'created_at', new.created_at
   );
 
-  perform realtime.send(
-    payload => event_payload,
-    event => 'message_created',
-    topic => 'nearer-chat:' || new.conversation_id,
-    private => true
-  );
+  -- A missing daily Realtime partition or a temporary Realtime outage must
+  -- never roll back the canonical chat message. The authenticated API remains
+  -- the source of truth and the Android reconciliation poll recovers missed wakes.
+  begin
+    perform realtime.send(
+      payload => event_payload,
+      event => 'message_created',
+      topic => 'nearer-chat:' || new.conversation_id,
+      private => true
+    );
+  exception when others then
+    raise warning 'NeaRer conversation broadcast was skipped: %', SQLERRM;
+  end;
 
   for participant in
     select distinct member_id
@@ -72,12 +79,16 @@ begin
     ) participants
     where member_id is not null
   loop
-    perform realtime.send(
-      payload => event_payload || jsonb_build_object('recipient_user_id', participant.member_id),
-      event => 'message_created',
-      topic => 'nearer-chat-inbox:' || participant.member_id::text,
-      private => true
-    );
+    begin
+      perform realtime.send(
+        payload => event_payload || jsonb_build_object('recipient_user_id', participant.member_id),
+        event => 'message_created',
+        topic => 'nearer-chat-inbox:' || participant.member_id::text,
+        private => true
+      );
+    exception when others then
+      raise warning 'NeaRer inbox broadcast was skipped: %', SQLERRM;
+    end;
   end loop;
 
   return new;
