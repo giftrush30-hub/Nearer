@@ -673,17 +673,42 @@ private fun NeaRerVectorAvatarPortrait(
         drawPath(softTeeth, Color(0xFFFFF0E4).copy(alpha = 0.42f + smileAmount * 0.20f))
         // Soft cheek and forehead highlights add dimension without a plastic 3D effect.
         drawOval(Color.White.copy(alpha = 0.12f), p(0.31f, 0.31f), Size(w * 0.10f, h * 0.19f))
-        // Optional glasses / headwear details distinguish the selected identities.
-        if (avatar.accessory % 3 == 0) {
-            for (x in listOf(0.365f, 0.635f)) {
-                drawRoundRect(Color(0xFF263344), p(x - 0.09f, 0.414f), Size(w * 0.18f, h * 0.105f), CornerRadius(w * 0.035f), style = Stroke(width = w * 0.014f))
+        // Small identity details stay understated so the face remains the focus.
+        if (avatar.id == "wave" || avatar.id == "leaf") {
+            val freckle = avatar.hair.copy(alpha = 0.22f)
+            for (side in listOf(0, 1)) {
+                val baseX = if (side == 0) 0.365f else 0.635f
+                for (dot in 0..2) {
+                    drawCircle(freckle, w * 0.0035f, p(baseX + (dot - 1) * 0.018f, 0.574f + (dot % 2) * 0.012f))
+                }
             }
-            drawLine(Color(0xFF263344), p(0.455f, 0.46f), p(0.545f, 0.46f), w * 0.012f)
-        } else if (avatar.accessory % 3 == 1) {
-            drawCircle(avatar.tint.copy(alpha = 0.95f), w * 0.045f, p(0.76f, 0.23f))
-            drawCircle(Color(0xFFFFD84D), w * 0.018f, p(0.76f, 0.23f))
-        } else {
-            drawLine(Color(0xFFFFD84D), p(0.29f, 0.16f), p(0.71f, 0.16f), w * 0.025f)
+        }
+        when (avatar.accessory % 4) {
+            0 -> {
+                // Soft rounded glasses with a light bridge, never heavy dark blocks.
+                val frame = Color(0xFF39485A).copy(alpha = 0.82f)
+                for (x in listOf(0.365f, 0.635f)) {
+                    drawRoundRect(frame, p(x - 0.078f, 0.418f), Size(w * 0.156f, h * 0.088f), CornerRadius(w * 0.040f), style = Stroke(width = w * 0.010f))
+                }
+                drawLine(frame, p(0.443f, 0.458f), p(0.557f, 0.458f), w * 0.009f)
+            }
+            1 -> {
+                // A tiny warm hair clip adds personality without crowding the eyes.
+                drawRoundRect(avatar.tint.copy(alpha = 0.96f), p(0.705f, 0.235f), Size(w * 0.085f, h * 0.035f), CornerRadius(w * 0.018f))
+                drawCircle(Color(0xFFFFD84D), w * 0.010f, p(0.747f, 0.252f))
+            }
+            2 -> {
+                // A slim gold headband follows the hairline.
+                drawArc(Color(0xFFFFD84D).copy(alpha = 0.92f), 188f, 164f, false,
+                    p(0.18f, 0.075f), Size(w * 0.64f, h * 0.36f), style = Stroke(width = w * 0.018f))
+            }
+            else -> {
+                // Small matching earrings are visible but remain secondary to the face.
+                drawCircle(Color(0xFFFFD84D), w * 0.018f, p(0.245f, 0.585f))
+                drawCircle(Color(0xFFFFD84D), w * 0.018f, p(0.755f, 0.585f))
+                drawCircle(Color.White.copy(alpha = 0.62f), w * 0.006f, p(0.240f, 0.580f))
+                drawCircle(Color.White.copy(alpha = 0.62f), w * 0.006f, p(0.750f, 0.580f))
+            }
         }
     }
 }
