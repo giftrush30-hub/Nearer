@@ -207,8 +207,7 @@ class MainActivity : ComponentActivity() {
             nearbyTransport = local.transport()
             local.attachUiListener(nearbyListener)
             local.attachWifiDirectUiListener(wifiDirectUiListener)
-            // Wi-Fi Direct is a transfer-only fallback. Nearby Connections owns normal discovery;
-            // the binder starts Wi-Fi Direct lazily when an explicit transfer action needs it.
+            // Wi-Fi Direct is a transfer-only fallback; start it lazily on explicit transfer actions.
             runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId) }
             runCatching { nearbyTransport?.setDiscoverable(nearbyDiscoverable) }
             runCatching { nearbyTransport?.setMeshTransitEnabled(false) }
@@ -7262,142 +7261,78 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "More") {
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("YOUR NEARER SPACE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("One place to chat, share and have fun.", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Your chats come first. You can find more things to enjoy here whenever you need them.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { selectedTab = "Chats" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)) { Text("Open chats") }
-                            Button(onClick = { selectedTab = "People"; onFindNearby() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)) { Text("Find people") }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        color = Panel,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.18f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text("NEARER • MORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text("Explore what’s next", color = White, fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                "Your everyday essentials stay on Home. This is where you’ll find the extra NeaRer departments as they become ready.",
+                                color = Color(0xFFD4DCE8), fontSize = 13.sp, lineHeight = 19.sp
+                            )
                         }
                     }
-                }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("MORE TO EXPLORE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("There’s more to enjoy", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        listOf(
-                            "Games & Communities" to "Join a group or play with friends",
-                            "Backup & Restore" to "Save or restore your encrypted chat history"
-                        ).forEach { space ->
-                            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Midnight).clickable {
-                                when (space.first) {
-                                    "Games & Communities" -> selectedTab = "Games"
-                                    "Backup & Restore" -> selectedTab = "Backup & Restore"
-                                }
-                            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(space.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(space.second, color = Muted, fontSize = 11.sp)
-                                }
-                                val isAvailable = space.first == "Games & Communities" || space.first == "Backup & Restore"
-                                Text(if (isAvailable) "OPEN" else "COMING SOON", color = if (isAvailable) Mint else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                var profilePhoto by remember(profilePhotoPath) {
-                    mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
-                }
-                LaunchedEffect(profilePhotoPath) {
-                    profilePhoto = withContext(Dispatchers.IO) {
-                        profilePhotoPath?.let { path ->
-                            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
-                        }
-                    }
-                }
-                val displayedProfilePhoto = profilePhoto
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("YOUR PROFILE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (displayedProfilePhoto != null) {
-                                androidx.compose.foundation.Image(
-                                    bitmap = displayedProfilePhoto,
-                                    contentDescription = "Profile photo",
-                                    modifier = Modifier.size(58.dp).clip(CircleShape)
-                                )
-                            } else {
-                                Surface(modifier = Modifier.size(58.dp), shape = CircleShape, color = BrandBlue) {
-                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                        Text(displayName.take(1).uppercase(), color = White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("MORE FROM NEARER", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text("New departments are on the way", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "These sections are being prepared. They are not active yet, so nothing here will open an unfinished feature.",
+                            color = Color(0xFFD4DCE8), fontSize = 12.sp, lineHeight = 18.sp
+                        )
+                        val comingSoonDepartments = listOf(
+                            "Business Center" to "Find businesses, skills and services.",
+                            "NeaRer Academy" to "Learn useful skills and grow.",
+                            "Library" to "Books, reading and reference tools.",
+                            "Studio" to "Create and edit your media.",
+                            "Wallet" to "NeaRer payments and account tools.",
+                            "Health Scanner" to "Helpful everyday health tools."
+                        )
+                        comingSoonDepartments.chunked(2).forEach { departmentRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                departmentRow.forEach { department ->
+                                    Surface(
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(17.dp),
+                                        color = Color(0xFF17263B),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, White.copy(alpha = 0.07f))
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            Text(department.first, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp)
+                                            Text(department.second, color = Color(0xFFB9C6D8), fontSize = 11.sp, lineHeight = 15.sp)
+                                            Surface(shape = RoundedCornerShape(50), color = Gold.copy(alpha = 0.12f)) {
+                                                Text(
+                                                    "COMING SOON",
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    color = Gold, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp
+                                                )
+                                            }
+                                        }
                                     }
                                 }
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(displayName, color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                Text("Avatar: $profileAvatarId", color = Muted, fontSize = 10.sp)
-                                Text("NeaRer ID  •  $nearbyIdentityId", color = Mint, fontSize = 10.sp)
+                                if (departmentRow.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
-                        OutlinedTextField(
-                            value = nameDraft,
-                            onValueChange = { nameDraft = it.take(24) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Nearby display name") }
-                        )
-                        Button(
-                            onClick = { onSaveDisplayName(nameDraft) },
-                            enabled = nameDraft.isNotBlank() && nameDraft.trim() != displayName,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
-                        ) { Text("Save profile", fontWeight = FontWeight.Bold) }
-                        Button(
-                            onClick = { showProfileEditor = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
-                        ) { Text("Edit name, avatar and photo", fontWeight = FontWeight.Bold) }
                     }
-                }
-                var analyticsConsent by remember(context) {
-                    mutableStateOf(InstallTelemetryStore.hasAnalyticsConsent(context))
-                }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("OPTIONAL APP IMPROVEMENT", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text("Help improve NeaRer", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            "If you agree, NeaRer saves a random install token and basic app version/first-open information. It never includes your chats, files, contacts, phone number or location. This is optional and you can change your choice anytime.",
-                            color = Muted, fontSize = 12.sp, lineHeight = 18.sp
-                        )
-                        Text(
-                            if (analyticsConsent) "On · one install record is saved on this phone. It has not been uploaded."
-                            else "Off · no install record is created.",
-                            color = if (analyticsConsent) Mint else Muted, fontSize = 11.sp
-                        )
-                        Button(
-                            onClick = {
-                                val nextChoice = !analyticsConsent
-                                InstallTelemetryStore.setAnalyticsConsent(context, nextChoice)
-                                analyticsConsent = nextChoice
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (analyticsConsent) Panel else Gold,
-                                contentColor = if (analyticsConsent) Gold else Midnight
-                            )
-                        ) {
-                            Text(if (analyticsConsent) "Turn off optional measurement" else "Allow optional measurement", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("YOUR NEARER", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Text("Everything closer, even without mobile data.", color = White, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Your nearby identity and direct connections stay on this phone. NeaRer’s core nearby chat and file sharing are designed to work without mobile data.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    }
-                }
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Panel) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("CONNECTION & PRIVACY", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("Direct nearby chat is available after both phones approve a connection. Multi-hop relay remains paused while secure recipient routing is developed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    }
+
+
                 }
             }
             Spacer(modifier = Modifier.weight(1f, fill = false))
