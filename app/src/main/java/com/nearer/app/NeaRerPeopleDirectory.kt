@@ -111,14 +111,15 @@ internal object NeaRerPeopleDirectory {
         context: Context,
         peerId: String?,
         displayName: String,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        avatarId: String? = null
     ): Boolean {
         val id = NeaRerIdentity.normalize(peerId) ?: return false
         val entries = read(context).toMutableList()
         val index = entries.indexOfFirst { it.peerId == id }
         val old = entries.getOrNull(index)
         val merged = NeaRerPeopleDirectoryPolicy.merge(
-            old, id, displayName, nowMillis, saveConnection = true
+            old, id, displayName, nowMillis, saveConnection = true, avatarId = avatarId
         ) ?: return false
         if (index >= 0) entries[index] = merged else entries.add(merged)
         return write(context, entries)
