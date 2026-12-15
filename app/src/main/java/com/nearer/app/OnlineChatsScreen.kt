@@ -135,7 +135,7 @@ internal fun OnlineChatsScreen(
         try {
             val response = NeaRerOnlineApi.getOnlineContacts(activeToken, query)
             contacts = response.optJSONArray("contacts").toObjectList()
-            if (contacts.isEmpty()) notice = "No matching members were found."
+            notice = if (contacts.isEmpty()) "No matching members were found." else ""
         } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
