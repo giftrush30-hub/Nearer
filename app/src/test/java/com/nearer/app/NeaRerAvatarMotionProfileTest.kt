@@ -51,6 +51,14 @@ class NeaRerAvatarMotionProfileTest {
     }
 
     @Test
+    fun shapedEyeContoursCollapseToZeroAtFullBlinkClosure() {
+        assertEquals(0f, nearerAvatarEyeContourOffset(0.014f, 1f), 0f)
+        assertEquals(0f, nearerAvatarEyeContourOffset(0.010f, 1f), 0f)
+        assertEquals(0.007f, nearerAvatarEyeContourOffset(0.014f, 0.5f), 0.000001f)
+        assertEquals(0.014f, nearerAvatarEyeContourOffset(0.014f, 0f), 0f)
+    }
+
+    @Test
     fun onlyTheSelectedAvatarChoiceAnimatesInThePicker() {
         assertTrue(nearerAvatarChoiceShouldAnimate(true))
         assertEquals(false, nearerAvatarChoiceShouldAnimate(false))
