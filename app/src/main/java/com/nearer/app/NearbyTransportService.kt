@@ -469,7 +469,6 @@ class NearbyTransportService : Service() {
         } finally {
             android.os.Trace.endSection()
         }
-        createNotificationChannel()
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false)
         android.os.Trace.beginSection("NeaRer.NearbyService.transportInit")
