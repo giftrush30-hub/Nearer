@@ -800,8 +800,12 @@ private fun PremiumChatsInboxScreen(
     var contactRequests by remember { mutableStateOf(ChatContactRequestStore.pending(context)) }
     var showContactRequests by remember { mutableStateOf(contactRequests.isNotEmpty()) }
     LaunchedEffect(chatNotice) {
-        contactRequests = ChatContactRequestStore.pending(context)
-        if (contactRequests.isNotEmpty()) showContactRequests = true
+        val existingPeerIds = contactRequests.mapTo(mutableSetOf()) { it.peerId }
+        val refreshedRequests = ChatContactRequestStore.pending(context)
+        contactRequests = refreshedRequests
+        if (refreshedRequests.any { it.peerId !in existingPeerIds }) {
+            showContactRequests = true
+        }
     }
     val inboxPreferences = remember(context) { ChatInboxPreferences(context) }
     var searchQuery by remember { mutableStateOf("") }
