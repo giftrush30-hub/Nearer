@@ -128,6 +128,20 @@ internal fun nearerAvatarMotionPhaseMillis(avatarId: String): Int =
 /** Animate only the active choice; the large selected portrait remains expressive. */
 internal fun nearerAvatarChoiceShouldAnimate(isSelected: Boolean): Boolean = isSelected
 
+/** Older Android releases do not expose ValueAnimator.areAnimatorsEnabled(). */
+internal fun nearerAvatarSystemAnimationsEnabled(
+    sdkInt: Int,
+    platformAnimationsEnabled: Boolean
+): Boolean = sdkInt < 26 || platformAnimationsEnabled
+
+/** Convert blink progress into the remaining visible eye aperture. */
+internal fun nearerAvatarEyeOpening(blinkAmount: Float): Float =
+    1f - blinkAmount.coerceIn(0f, 1f)
+
+/** Scale eyelid contour offsets with the aperture so every eye shape closes cleanly. */
+internal fun nearerAvatarEyeContourOffset(offset: Float, blinkAmount: Float): Float =
+    offset * nearerAvatarEyeOpening(blinkAmount)
+
 internal data class NeaRerAvatarMotionProfile(
     val breathingMillis: Int,
     val swayMillis: Int,
@@ -208,10 +222,18 @@ internal fun NeaRerAvatarBadge(
 ) {
     // Keep stable IDs so existing saved profile choices continue to resolve.
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
-    val portraitIndex = nearerAvatarPortraitIndex(avatar.id)
     // Every illustrated identity receives the same living treatment, with slightly varied rhythms
     // so a row of avatars does not look like a synchronized animation loop.
-    val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
+    // ValueAnimator.areAnimatorsEnabled() exists from API 26 (Android 8.0).
+    // Older supported phones keep the lightweight avatar motion enabled without calling
+    // an unavailable framework method.
+    val platformAnimationsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+        ValueAnimator.areAnimatorsEnabled()
+    val systemAnimationsEnabled = nearerAvatarSystemAnimationsEnabled(
+        Build.VERSION.SDK_INT,
+        platformAnimationsEnabled
+    )
+    val motionEnabled = animateMotion && systemAnimationsEnabled
     val motionProfile = nearerAvatarMotionProfile(avatar.id)
     val breathingDuration = motionProfile.breathingMillis
     val swayDuration = motionProfile.swayMillis
@@ -232,15 +254,27 @@ internal fun NeaRerAvatarBadge(
         ),
         label = "avatar-breathing"
     ) else remember { mutableFloatStateOf(1f) }
+    // A tiny head-led settling motion: hold, lean, settle, then a smaller counter-tilt.
+    // Long still moments matter; continuous rocking reads as a loop rather than behaviour.
     val sway = if (motionEnabled) motion.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 0.35f,
+        initialValue = 0f,
+        targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(swayDuration, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
+            animation = keyframes {
+                durationMillis = swayDuration
+                0f at 0
+                0f at swayDuration * 2 / 10
+                0.48f at swayDuration * 3 / 10
+                0.48f at swayDuration * 4 / 10
+                0.08f at swayDuration * 5 / 10
+                0.08f at swayDuration * 6 / 10
+                -0.34f at swayDuration * 7 / 10
+                -0.34f at swayDuration * 8 / 10
+                0f at swayDuration
+            },
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
-        label = "avatar-natural-sway"
+        label = "avatar-natural-head-tilt"
     ) else remember { mutableFloatStateOf(0f) }
     // Tiny changing catchlights keep every portrait subtly attentive without moving the whole face.
     val eyeGlint = if (motionEnabled) motion.animateFloat(
@@ -264,8 +298,8 @@ internal fun NeaRerAvatarBadge(
         label = "avatar-smile-warmth"
     ) else remember { mutableFloatStateOf(0.035f) }
 
-    // Slow, deliberate eye glances: centre, a brief look to one side, then back.
-    // The small range keeps the gaze friendly rather than cartoon-like.
+    // Eyes make quick, purposeful jumps and then rest on a target. The long holds
+    // between glances prevent the familiar "robot scanning" effect.
     val gazeX = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
         targetValue = 0f,
@@ -273,17 +307,19 @@ internal fun NeaRerAvatarBadge(
             animation = keyframes {
                 durationMillis = gazeDuration
                 0f at 0
-                0f at gazeDuration * 2 / 10
-                0.012f at gazeDuration * 3 / 10
-                0.012f at gazeDuration * 4 / 10
-                0f at gazeDuration * 5 / 10
-                -0.012f at gazeDuration * 7 / 10
-                -0.012f at gazeDuration * 8 / 10
+                0f at gazeDuration * 22 / 100
+                0.017f at gazeDuration * 24 / 100
+                0.017f at gazeDuration * 34 / 100
+                0f at gazeDuration * 36 / 100
+                0f at gazeDuration * 57 / 100
+                -0.014f at gazeDuration * 59 / 100
+                -0.014f at gazeDuration * 69 / 100
+                0f at gazeDuration * 72 / 100
                 0f at gazeDuration
             },
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
-        label = "avatar-gaze-glance"
+        label = "avatar-purposeful-eye-saccades"
     ) else remember { mutableFloatStateOf(0f) }
     val gazeY = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
@@ -292,14 +328,18 @@ internal fun NeaRerAvatarBadge(
             animation = keyframes {
                 durationMillis = gazeDuration
                 0f at 0
-                0f at gazeDuration * 3 / 10
-                -0.006f at gazeDuration * 4 / 10
-                0f at gazeDuration * 5 / 10
+                0f at gazeDuration * 23 / 100
+                -0.006f at gazeDuration * 25 / 100
+                -0.006f at gazeDuration * 33 / 100
+                0f at gazeDuration * 36 / 100
+                0f at gazeDuration * 58 / 100
+                0.004f at gazeDuration * 60 / 100
+                0.004f at gazeDuration * 67 / 100
                 0f at gazeDuration
             },
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
-        label = "avatar-gaze-height"
+        label = "avatar-natural-eye-height"
     ) else remember { mutableFloatStateOf(0f) }
     // A tiny smile variation makes the face feel warm and responsive without changing identity.
     val expression = if (motionEnabled) motion.animateFloat(
@@ -320,19 +360,30 @@ internal fun NeaRerAvatarBadge(
         label = "avatar-changing-smile"
     ) else remember { mutableFloatStateOf(0.22f) }
 
-    // A relaxed blink with a long open-eye interval and a quick close/open.
+    // Mostly single blinks, with an occasional paired blink in a longer three-beat cycle.
+    // The extra pause makes the pattern less metronomic without adding random state or work.
     val blink = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = keyframes {
-                durationMillis = blinkDuration
+                durationMillis = blinkDuration * 3
                 0f at 0
+                // First relaxed blink.
                 0f at blinkDuration - blinkLead
                 0.82f at blinkDuration - blinkLead + 80
                 1f at blinkDuration - blinkLead + 140
                 0f at blinkDuration - blinkLead + 230
-                0f at blinkDuration
+                // A second single blink, then a short double-blink flourish.
+                0f at blinkDuration * 2 - blinkLead
+                0.82f at blinkDuration * 2 - blinkLead + 80
+                1f at blinkDuration * 2 - blinkLead + 140
+                0f at blinkDuration * 2 - blinkLead + 230
+                0f at blinkDuration * 2 - blinkLead + 360
+                0.82f at blinkDuration * 2 - blinkLead + 440
+                1f at blinkDuration * 2 - blinkLead + 500
+                0f at blinkDuration * 2 - blinkLead + 590
+                0f at blinkDuration * 3
             },
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
@@ -353,7 +404,9 @@ internal fun NeaRerAvatarBadge(
             modifier = Modifier.fillMaxSize(),
             gazeX = { gazeX.value },
             gazeY = { gazeY.value },
-            smile = { expression.value }
+            smile = { expression.value },
+            blink = { blink.value },
+            glint = { eyeGlint.value }
         )
         // Lightweight eyelid pass: no extra bitmaps, network calls, or animation library.
         // Coordinates are normalized to the face crop and stay clipped to the portrait.
@@ -367,10 +420,10 @@ internal fun NeaRerAvatarBadge(
                         val w = size.width
                         val h = size.height
                         val lidLine = Path().apply {
-                            moveTo(w * 0.292f, h * 0.438f)
-                            quadraticTo(w * 0.365f, h * 0.452f, w * 0.438f, h * 0.438f)
-                            moveTo(w * 0.562f, h * 0.438f)
-                            quadraticTo(w * 0.635f, h * 0.452f, w * 0.708f, h * 0.438f)
+                            moveTo(w * 0.315f, h * 0.462f)
+                            quadraticTo(w * 0.365f, h * 0.480f, w * 0.415f, h * 0.462f)
+                            moveTo(w * 0.585f, h * 0.462f)
+                            quadraticTo(w * 0.635f, h * 0.480f, w * 0.685f, h * 0.462f)
                         }
                         onDrawBehind {
                             val amount = blink.value.coerceIn(0f, 1f)
@@ -386,25 +439,12 @@ internal fun NeaRerAvatarBadge(
                                 topLeft = Offset(w * 0.615f, h * 0.535f),
                                 size = Size(w * 0.15f, h * 0.055f)
                             )
-                            // Small catchlights drift gently inside the illustrated eye area.
-                            val glint = eyeGlint.value
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.48f),
-                                radius = w * 0.007f,
-                                center = Offset(w * (0.365f + glint), h * 0.444f)
-                            )
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.48f),
-                                radius = w * 0.007f,
-                                center = Offset(w * (0.635f + glint), h * 0.444f)
-                            )
                             if (amount > 0.02f) {
-                                val lidPaint = avatar.skin.copy(alpha = amount * 0.96f)
-                                drawOval(lidPaint, Offset(w * 0.285f, h * 0.405f), Size(w * 0.16f, h * 0.067f * amount))
-                                drawOval(lidPaint, Offset(w * 0.555f, h * 0.405f), Size(w * 0.16f, h * 0.067f * amount))
+                                // The eye geometry itself closes below; this fine curved lid
+                                // line completes the closed-eye expression without a flat overlay.
                                 drawPath(
                                     lidLine,
-                                    color = Color(0xFF49352F).copy(alpha = amount * 0.82f),
+                                    color = Color(0xFF49352F).copy(alpha = amount * 0.88f),
                                     style = Stroke(width = w * 0.009f)
                                 )
                             }
@@ -425,16 +465,22 @@ private fun NeaRerVectorAvatarPortrait(
     modifier: Modifier = Modifier,
     gazeX: () -> Float = { 0f },
     gazeY: () -> Float = { 0f },
-    smile: () -> Float = { 0.5f }
+    smile: () -> Float = { 0.5f },
+    blink: () -> Float = { 0f },
+    glint: () -> Float = { 0f }
 ) {
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         // Read animated values in the draw phase, not composition, to avoid rebuilding
         // the onboarding/profile UI on every animation frame.
-        val gazeOffsetX = gazeX().coerceIn(-0.014f, 0.014f)
-        val gazeOffsetY = gazeY().coerceIn(-0.008f, 0.008f)
+        val blinkAmount = blink().coerceIn(0f, 1f)
+        // Close the eye aperture completely at the blink peak; gaze settles as the lids meet.
+        val eyeOpening = nearerAvatarEyeOpening(blinkAmount)
+        val gazeOffsetX = gazeX().coerceIn(-0.014f, 0.014f) * eyeOpening
+        val gazeOffsetY = gazeY().coerceIn(-0.008f, 0.008f) * eyeOpening
         val smileAmount = smile().coerceIn(0f, 1f)
+        val glintOffset = glint().coerceIn(-0.012f, 0.012f)
         fun p(x: Float, y: Float) = Offset(w * x, h * y)
         val background = Brush.linearGradient(
             colors = listOf(avatar.tint.copy(alpha = 0.98f), avatar.tint.copy(alpha = 0.72f), Color(0xFF10233B)),
@@ -597,64 +643,139 @@ private fun NeaRerVectorAvatarPortrait(
                 }
             }
         }
-        // Brows and eyes.
+        // Each portrait has its own gentle eye and brow character, while all expressions
+        // remain open, calm and welcoming at small avatar sizes.
+        val irisColor = when (avatar.id) {
+            "aurora" -> Color(0xFF80533F)
+            "spark" -> Color(0xFF56372F)
+            "wave" -> Color(0xFF967044)
+            "sun" -> Color(0xFF684332)
+            "orbit" -> Color(0xFF8B5B3D)
+            "bloom" -> Color(0xFF765044)
+            "leaf" -> Color(0xFF694A36)
+            else -> Color(0xFF94643E)
+        }
         for (x in listOf(0.365f, 0.635f)) {
-            drawLine(avatar.hair, p(x - 0.065f, 0.405f), p(x + 0.055f, 0.395f), w * 0.018f)
-            when (avatar.eyeShape % 3) {
-                0 -> drawOval(Color(0xFF2C2020), p(x - 0.042f, 0.438f), Size(w * 0.085f, h * 0.044f))
-                1 -> {
-                    val eye = Path().apply {
-                        moveTo(w * (x - 0.05f), h * 0.455f)
-                        quadraticTo(w * x, h * 0.405f, w * (x + 0.05f), h * 0.455f)
-                        quadraticTo(w * x, h * 0.49f, w * (x - 0.05f), h * 0.455f)
+            val brow = Path().apply {
+                moveTo(w * (x - 0.052f), h * 0.405f)
+                quadraticTo(
+                    w * x,
+                    h * ((if (avatar.eyeShape % 3 == 2) 0.379f else if (avatar.eyeShape % 3 == 1) 0.386f else 0.383f) - smileAmount * 0.006f),
+                    w * (x + 0.052f),
+                    h * 0.405f
+                )
+            }
+            drawPath(brow, avatar.hair.copy(alpha = 0.70f), style = Stroke(width = w * 0.009f))
+            // A smile gently narrows the eyes, linking two facial features into one
+            // expression instead of animating the mouth in isolation.
+            val eyeRelaxation = (1f - smileAmount.coerceIn(0f, 1f) * 0.12f).coerceIn(0.88f, 1f)
+            val eyeCenterY = 0.461f
+            val eyeHalfHeight = 0.029f * eyeRelaxation * eyeOpening
+            val eyeTop = eyeCenterY - eyeHalfHeight
+            val eyeBottom = eyeCenterY + eyeHalfHeight
+            val eyeWhite = Path().apply {
+                when (avatar.eyeShape % 3) {
+                    0 -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.046f), h * eyeTop, w * (x + 0.046f), h * eyeBottom))
+                    1 -> {
+                        moveTo(w * (x - 0.049f), h * eyeCenterY)
+                        quadraticTo(
+                            w * x,
+                            h * (eyeTop - nearerAvatarEyeContourOffset(0.014f, blinkAmount)),
+                            w * (x + 0.049f),
+                            h * eyeCenterY
+                        )
+                        quadraticTo(
+                            w * x,
+                            h * (eyeBottom + nearerAvatarEyeContourOffset(0.010f, blinkAmount)),
+                            w * (x - 0.049f),
+                            h * eyeCenterY
+                        )
                         close()
                     }
-                    drawPath(eye, Color(0xFF2C2020))
+                    else -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.041f), h * (eyeTop - 0.004f), w * (x + 0.041f), h * (eyeBottom + 0.004f)))
                 }
-                else -> drawOval(Color(0xFF2C2020), p(x - 0.036f, 0.432f), Size(w * 0.072f, h * 0.055f))
             }
-            drawOval(Color(0xFF76503D), p(x - 0.020f + gazeOffsetX, 0.438f + gazeOffsetY), Size(w * 0.040f, h * 0.044f))
-            drawOval(Color(0xFF17191F), p(x - 0.012f + gazeOffsetX, 0.441f + gazeOffsetY), Size(w * 0.024f, h * 0.036f))
-            drawCircle(Color.White.copy(alpha = 0.96f), w * 0.012f, p(x - 0.012f + gazeOffsetX, 0.447f + gazeOffsetY))
-            drawCircle(Color.White.copy(alpha = 0.48f), w * 0.005f, p(x + 0.014f + gazeOffsetX, 0.463f + gazeOffsetY))
+            drawPath(eyeWhite, Color(0xFFFFF8F0))
+            val irisWidth = if (avatar.eyeShape % 3 == 2) 0.038f else 0.041f
+            val irisTop = 0.4615f - 0.0235f * eyeOpening + gazeOffsetY
+            drawOval(irisColor.copy(red = (irisColor.red * 0.88f).coerceAtLeast(0f)), p(x - irisWidth / 2f + gazeOffsetX, irisTop), Size(w * irisWidth, h * 0.047f * eyeOpening))
+            drawOval(irisColor, p(x - irisWidth * 0.39f + gazeOffsetX, irisTop + h * 0.002f * eyeOpening), Size(w * irisWidth * 0.78f, h * 0.043f * eyeOpening))
+            drawOval(Color(0xFF30252A), p(x - 0.0105f + gazeOffsetX, 0.461f - 0.019f * eyeOpening + gazeOffsetY), Size(w * 0.021f, h * 0.036f * eyeOpening))
+            // Catchlights live inside the eye geometry, so they follow gaze and disappear
+            // completely at full closure instead of floating over a closed eyelid.
+            drawCircle(Color.White.copy(alpha = 0.98f * eyeOpening), w * 0.010f * eyeOpening, p(x - 0.010f + gazeOffsetX + glintOffset, 0.461f - 0.014f * eyeOpening + gazeOffsetY))
+            drawCircle(Color.White.copy(alpha = 0.58f * eyeOpening), w * 0.004f * eyeOpening, p(x + 0.013f + gazeOffsetX + glintOffset, 0.461f + 0.002f * eyeOpening + gazeOffsetY))
+            drawArc(avatar.hair.copy(alpha = 0.20f), 190f, 160f, false,
+                p(x - 0.048f, 0.427f), Size(w * 0.096f, h * 0.064f), style = Stroke(width = w * 0.004f))
         }
-        // Nose, warm cheeks and a clear friendly smile.
-        drawLine(Color(0xFF805A4B).copy(alpha = 0.25f), p(0.505f, 0.475f), p(0.49f, 0.545f), w * 0.010f)
-        drawArc(Color(0xFF805A4B).copy(alpha = 0.42f), 15f, 150f, false, p(0.465f, 0.535f), Size(w * 0.075f, h * 0.035f), style = Stroke(w * 0.009f))
-        drawCircle(Color(0xFF805A4B).copy(alpha = 0.30f), w * 0.006f, p(0.47f, 0.566f))
-        drawCircle(Color(0xFF805A4B).copy(alpha = 0.30f), w * 0.006f, p(0.53f, 0.566f))
-        drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.34f, 0.57f))
-        drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.66f, 0.57f))
-        val smileDepth = 0.055f + smileAmount * 0.035f
+        // A delicate nose, softly blended cheeks and a small relaxed smile.
+        drawLine(Color(0xFF805A4B).copy(alpha = 0.19f), p(0.505f, 0.478f), p(0.495f, 0.542f), w * 0.008f)
+        drawArc(Color(0xFF805A4B).copy(alpha = 0.32f), 15f, 150f, false, p(0.466f, 0.535f), Size(w * 0.068f, h * 0.032f), style = Stroke(w * 0.007f))
+        drawCircle(Color(0xFF805A4B).copy(alpha = 0.24f), w * 0.005f, p(0.475f, 0.565f))
+        drawCircle(Color(0xFF805A4B).copy(alpha = 0.24f), w * 0.005f, p(0.525f, 0.565f))
+        drawOval(Color(0xFFFFA39A).copy(alpha = 0.13f), p(0.285f, 0.548f), Size(w * 0.12f, h * 0.075f))
+        drawOval(Color(0xFFFFA39A).copy(alpha = 0.13f), p(0.595f, 0.548f), Size(w * 0.12f, h * 0.075f))
+        drawCircle(Color(0xFFE98B83).copy(alpha = 0.19f), w * 0.045f, p(0.34f, 0.57f))
+        drawCircle(Color(0xFFE98B83).copy(alpha = 0.19f), w * 0.045f, p(0.66f, 0.57f))
+        // A consistent closed, rounded smile; only its curve changes slightly over time.
+        val smileDepth = 0.029f + smileAmount * 0.014f
         val smile = Path().apply {
-            moveTo(w * 0.385f, h * 0.625f)
-            quadraticTo(w * 0.50f, h * (0.625f + smileDepth), w * 0.615f, h * 0.625f)
+            moveTo(w * 0.414f, h * 0.626f)
+            quadraticTo(w * 0.50f, h * (0.626f + smileDepth), w * 0.586f, h * 0.626f)
+            quadraticTo(w * 0.50f, h * (0.640f + smileAmount * 0.009f), w * 0.414f, h * 0.626f)
+            close()
         }
-        drawPath(smile, Color(0xFF713B3A), style = Stroke(width = w * 0.025f))
-        drawArc(
-            Color(0xFF713B3A).copy(alpha = 0.76f + smileAmount * 0.18f),
-            0f, 180f, false,
-            p(0.405f, 0.622f - smileAmount * 0.008f),
-            Size(w * 0.19f, h * (0.065f + smileAmount * 0.022f))
-        )
-        drawLine(
-            Color.White.copy(alpha = 0.30f + smileAmount * 0.52f),
-            p(0.435f, 0.646f), p(0.565f, 0.646f),
-            w * (0.006f + smileAmount * 0.004f)
-        )
+        drawPath(smile, Color(0xFF985C58).copy(alpha = 0.78f))
+        drawCircle(Color(0xFF985C58).copy(alpha = 0.35f), w * 0.0045f, p(0.414f, 0.626f))
+        drawCircle(Color(0xFF985C58).copy(alpha = 0.35f), w * 0.0045f, p(0.586f, 0.626f))
+        val softTeeth = Path().apply {
+            moveTo(w * 0.444f, h * 0.628f)
+            quadraticTo(w * 0.50f, h * 0.640f, w * 0.556f, h * 0.628f)
+            quadraticTo(w * 0.50f, h * 0.635f, w * 0.444f, h * 0.628f)
+            close()
+        }
+        drawPath(softTeeth, Color(0xFFFFF0E4).copy(alpha = 0.42f + smileAmount * 0.20f))
         // Soft cheek and forehead highlights add dimension without a plastic 3D effect.
         drawOval(Color.White.copy(alpha = 0.12f), p(0.31f, 0.31f), Size(w * 0.10f, h * 0.19f))
-        // Optional glasses / headwear details distinguish the selected identities.
-        if (avatar.accessory % 3 == 0) {
-            for (x in listOf(0.365f, 0.635f)) {
-                drawRoundRect(Color(0xFF263344), p(x - 0.09f, 0.414f), Size(w * 0.18f, h * 0.105f), CornerRadius(w * 0.035f), style = Stroke(width = w * 0.014f))
+        // Small identity details stay understated so the face remains the focus.
+        if (avatar.id == "wave" || avatar.id == "leaf") {
+            val freckle = avatar.hair.copy(alpha = 0.22f)
+            for (side in listOf(0, 1)) {
+                val baseX = if (side == 0) 0.365f else 0.635f
+                for (dot in 0..2) {
+                    drawCircle(freckle, w * 0.0035f, p(baseX + (dot - 1) * 0.018f, 0.574f + (dot % 2) * 0.012f))
+                }
             }
-            drawLine(Color(0xFF263344), p(0.455f, 0.46f), p(0.545f, 0.46f), w * 0.012f)
-        } else if (avatar.accessory % 3 == 1) {
-            drawCircle(avatar.tint.copy(alpha = 0.95f), w * 0.045f, p(0.76f, 0.23f))
-            drawCircle(Color(0xFFFFD84D), w * 0.018f, p(0.76f, 0.23f))
-        } else {
-            drawLine(Color(0xFFFFD84D), p(0.29f, 0.16f), p(0.71f, 0.16f), w * 0.025f)
+        }
+        when (avatar.accessory % 4) {
+            0 -> {
+                // Soft rounded glasses with a light bridge, never heavy dark blocks.
+                val frame = Color(0xFF39485A).copy(alpha = 0.82f)
+                for (x in listOf(0.365f, 0.635f)) {
+                    drawRoundRect(frame, p(x - 0.078f, 0.418f), Size(w * 0.156f, h * 0.088f), CornerRadius(w * 0.040f), style = Stroke(width = w * 0.010f))
+                }
+                drawLine(frame, p(0.443f, 0.458f), p(0.557f, 0.458f), w * 0.009f)
+            }
+            1 -> {
+                // A tiny warm hair clip adds personality without crowding the eyes.
+                drawRoundRect(avatar.tint.copy(alpha = 0.96f), p(0.705f, 0.235f), Size(w * 0.085f, h * 0.035f), CornerRadius(w * 0.018f))
+                drawCircle(Color(0xFFFFD84D), w * 0.010f, p(0.747f, 0.252f))
+            }
+            2 -> {
+                // A slim gold headband follows the hairline.
+                val band = Path().apply {
+                    moveTo(w * 0.23f, h * 0.30f)
+                    quadraticTo(w * 0.50f, h * 0.16f, w * 0.77f, h * 0.30f)
+                }
+                drawPath(band, Color(0xFFFFD84D).copy(alpha = 0.92f), style = Stroke(width = w * 0.018f))
+            }
+            else -> {
+                // Small matching earrings are visible but remain secondary to the face.
+                drawCircle(Color(0xFFFFD84D), w * 0.018f, p(0.245f, 0.585f))
+                drawCircle(Color(0xFFFFD84D), w * 0.018f, p(0.755f, 0.585f))
+                drawCircle(Color.White.copy(alpha = 0.62f), w * 0.006f, p(0.240f, 0.580f))
+                drawCircle(Color.White.copy(alpha = 0.62f), w * 0.006f, p(0.750f, 0.580f))
+            }
         }
     }
 }
