@@ -13,7 +13,7 @@ A member should be able to find someone, open one conversation, send a message, 
 5. Android joins with the current member access token and the project's publishable key. Realtime RLS checks conversation membership or the exact signed-in inbox owner.
 6. Broadcasts are wake-up signals only. Android reloads canonical history through the authenticated API, so socket payloads never become trusted message history and dropped events are recovered.
 7. Channels run only while the relevant Chats screen is RESUMED. The client sends Phoenix heartbeats, reconnects with bounded backoff, and reloads after a successful join.
-8. The three-second online refresh remains as a recovery fallback and reconciliation path.
+8. The 10-second open-conversation and 30-second inbox refreshes remain as recovery and reconciliation fallbacks; both pause when the app is backgrounded.
 
 ## Nearby delivery
 
