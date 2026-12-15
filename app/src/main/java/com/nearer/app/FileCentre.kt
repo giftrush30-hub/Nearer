@@ -1522,6 +1522,7 @@ internal fun FileCentreScreen(
                                         item.status.contains("saved", ignoreCase = true) -> "Saved on this phone"
                                         item.status.contains("paused", ignoreCase = true) -> "Sending paused. Your progress is safe."
                                         item.status.contains("connection lost", ignoreCase = true) -> "Waiting for the phone to reconnect…"
+                                        item.status.contains("waiting for turn", ignoreCase = true) -> "Waiting for your turn…"
                                         item.status.contains("prepar", ignoreCase = true) -> "Getting files ready…"
                                         item.status.contains("connect", ignoreCase = true) -> "Connecting…"
                                         item.status.contains("send", ignoreCase = true) -> "Sending…"
