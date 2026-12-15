@@ -6383,7 +6383,6 @@ private fun NeaRerHome(
                     scanning = scanning,
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
-                    onFindNearby = onFindNearby,
                     onConnectNearby = onHybridConnect,
                     onOpenShare = { endpointId ->
                         onSetGroupShareEndpoints(listOf(endpointId))
