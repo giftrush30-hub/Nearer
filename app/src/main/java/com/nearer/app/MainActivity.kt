@@ -6380,7 +6380,7 @@ private fun NeaRerHome(
                     connectedEndpointIds = connectedNearbyPeers.keys.toSet(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = onNearbyDiscoverableChange,
-                    discovering = hybridSearching,
+                    discovering = nearbySearching,
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
                     onConnectNearby = onHybridConnect,
