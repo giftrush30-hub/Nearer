@@ -5,9 +5,13 @@ import org.junit.Test
 
 class OnlineChatModePolicyTest {
     @Test
-    fun offlineMasterModeAlwaysSelectsNearby() {
-        assertEquals("Nearby", nearerChatsModeForGlobalSetting(false, "Online"))
-        assertEquals("Nearby", nearerChatsModeForGlobalSetting(false, "Nearby"))
+    fun selectingOnlineInChatsEnablesTheGlobalOnlineMode() {
+        assertEquals(true, nearerGlobalOnlineModeForChatsSelection("Online"))
+    }
+
+    @Test
+    fun selectingNearbyInChatsDisablesTheGlobalOnlineMode() {
+        assertEquals(false, nearerGlobalOnlineModeForChatsSelection("Nearby"))
     }
 
     @Test
@@ -17,8 +21,7 @@ class OnlineChatModePolicyTest {
     }
 
     @Test
-    fun onlineMasterModeAllowsEitherChatRoute() {
-        assertEquals("Online", nearerChatsModeForGlobalSetting(true, "Online"))
-        assertEquals("Nearby", nearerChatsModeForGlobalSetting(true, "Nearby"))
+    fun unknownChatsSelectionSafelyFallsBackToNearby() {
+        assertEquals(false, nearerGlobalOnlineModeForChatsSelection("Other"))
     }
 }

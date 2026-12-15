@@ -64,15 +64,19 @@ class NeaRerNavigationTest {
     }
 
     @Test
-    fun globalOfflineModeAlwaysKeepsChatsOnNearby() {
-        assertEquals("Nearby", nearerChatsModeForGlobalSetting(onlineMode = false, requestedMode = "Online"))
-        assertEquals("Nearby", nearerChatsModeForGlobalSetting(onlineMode = false, requestedMode = "Nearby"))
+    fun chatsOnlineSelectionEnablesTheSharedGlobalMode() {
+        assertTrue(nearerGlobalOnlineModeForChatsSelection("Online"))
     }
 
     @Test
-    fun globalOnlineModeAllowsTheChosenChatsRoute() {
-        assertEquals("Online", nearerChatsModeForGlobalSetting(onlineMode = true, requestedMode = "Online"))
-        assertEquals("Nearby", nearerChatsModeForGlobalSetting(onlineMode = true, requestedMode = "Nearby"))
+    fun chatsNearbySelectionDisablesTheSharedGlobalMode() {
+        assertFalse(nearerGlobalOnlineModeForChatsSelection("Nearby"))
+    }
+
+    @Test
+    fun chatsRouteAlwaysReflectsTheSharedGlobalMode() {
+        assertEquals("Online", nearerChatsDefaultModeForGlobalSetting(onlineMode = true))
+        assertEquals("Nearby", nearerChatsDefaultModeForGlobalSetting(onlineMode = false))
     }
 
     @Test

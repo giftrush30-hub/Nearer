@@ -1,12 +1,12 @@
 package com.nearer.app
 
 /**
- * The Home connection mode is the master gate for NeaRer-backed Chats.
- * Nearby chats remain the safe default whenever global Online mode is off.
+ * Chats and Home share one persisted app-wide connection mode.
+ * Selecting a route in Chats updates the same global Online setting used by Home.
  */
-internal fun nearerChatsModeForGlobalSetting(onlineMode: Boolean, requestedMode: String): String =
-    if (onlineMode && requestedMode == "Online") "Online" else "Nearby"
+internal fun nearerGlobalOnlineModeForChatsSelection(requestedMode: String): Boolean =
+    requestedMode == "Online"
 
-/** The Home switch chooses the matching default route whenever its value changes. */
+/** The default Chats route is always derived from the global Home setting. */
 internal fun nearerChatsDefaultModeForGlobalSetting(onlineMode: Boolean): String =
     if (onlineMode) "Online" else "Nearby"
