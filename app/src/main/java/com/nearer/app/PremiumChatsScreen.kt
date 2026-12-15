@@ -1078,22 +1078,30 @@ private fun PremiumChatsInboxScreen(
                     ?: latest?.conversationName?.takeIf { it.isNotBlank() }
                     ?: "NeaRer ${id.takeLast(4)}"
                 Surface(
-                    color = Color(0xFF19283E),
-                    shape = RoundedCornerShape(20.dp),
+                    color = NeaRerPalette.Panel,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Border.copy(alpha = 0.72f)),
                     modifier = Modifier.fillMaxWidth().clickable {
                         markConversationRead(id)
                         onSelectConversation(id)
                     }
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(color = Color(0xFF344B6B), shape = CircleShape, modifier = Modifier.size(54.dp)) {
-                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text(displayName.take(1).uppercase(), color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                            }
+                        Surface(
+                            color = NeaRerPalette.RaisedPanel,
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.28f)),
+                            modifier = Modifier.size(52.dp)
+                        ) {
+                            ChatsProfileAvatar(
+                                recipient?.avatarId ?: savedPerson?.avatarId ?: "orbit",
+                                null,
+                                Modifier.size(50.dp)
+                            )
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(
