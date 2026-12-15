@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 
 @Composable
@@ -715,6 +716,8 @@ private fun PremiumChatsInboxScreen(
                 }
                 UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
                 onlineInboxNotice = ""
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
             } finally {
