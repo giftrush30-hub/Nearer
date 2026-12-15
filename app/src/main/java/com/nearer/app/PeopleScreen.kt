@@ -361,7 +361,8 @@ internal fun PeopleScreen(
                 val route = normalizedId?.let { peerId ->
                     meshRecipients.firstOrNull { NeaRerIdentity.normalize(it.peerId) == peerId }
                 }
-                val directlyConnected = endpointId in connectedEndpointIds
+                // A transport endpoint alone is not a verified NeaRer person. Require a stable identity before showing Active or exposing person actions.
+                val directlyConnected = endpointId in connectedEndpointIds && normalizedId != null
                 val canChat = directlyConnected || route != null
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
