@@ -2077,21 +2077,28 @@ class MainActivity : ComponentActivity() {
             )
         }
         val existingEndpoint = hybridConnectedEndpoint?.takeIf { it in connectedNearbyPeers }
-        val resolvedEndpoint = selectedEndpoint ?: if (selectedId == null) existingEndpoint else null
+        // Keep an existing transport handle alive while the user views a different
+        // saved/offline person. Chat's exact-peer policy still blocks sending to the
+        // wrong person, while in-flight work to the currently connected peer can finish.
+        val resolvedEndpoint = selectedEndpoint ?: existingEndpoint
         hybridConnected = connectedNearbyPeers.isNotEmpty()
         if (resolvedEndpoint != null) {
             hybridConnectedEndpoint = resolvedEndpoint
             hybridConnectedStableId = NeaRerIdentity.normalize(hybridPeerStableIds[resolvedEndpoint])
             connectedDeviceName = connectedNearbyPeers[resolvedEndpoint]
-            chatReady = true
-            connectionMessage = "Connected securely nearby."
+            chatReady = selectedId == null || selectedEndpoint != null
+            connectionMessage = if (chatReady) {
+                "Connected securely nearby."
+            } else {
+                "Your selected person is not directly connected. Another nearby connection is still available."
+            }
         } else {
             hybridConnectedEndpoint = null
             hybridConnectedStableId = null
             connectedDeviceName = null
             chatReady = false
             connectionMessage = if (hybridConnected) {
-                "Another nearby person is connected. Select that person to chat or share directly."
+                "Another nearby person is connected. Select them to chat or share directly."
             } else {
                 "Not connected"
             }
